@@ -1,10 +1,9 @@
 /**
- * On-device ML Kit text recognition (Capacitor Android/iOS).
- * Web builds skip this and send the image to the server parser.
- * Optional plugins are loaded with runtime-only module ids so Vite/Rollup
- * does not fail when Cap 6 lacks @capacitor-mlkit/text-recognition (8.x only).
+ * On-device ML Kit text recognition (Capacitor Android/iOS),
+ * then Tesseract.js in the browser / WebView.
  */
 import { Capacitor } from "@capacitor/core";
+import { recognizeWithTesseract } from "@/lib/tesseract-ocr";
 
 export function isNativePlatform(): boolean {
   try {
@@ -25,7 +24,6 @@ async function fileToDataUrl(file: File): Promise<string> {
 
 async function importOptional(moduleId: string): Promise<any | null> {
   try {
-    // Build a non-literal specifier so Rollup cannot resolve at build time.
     const id = ["@", ...moduleId.replace(/^@/, "").split("/")].join("/");
     return await import(/* @vite-ignore */ id);
   } catch {
@@ -33,15 +31,10 @@ async function importOptional(moduleId: string): Promise<any | null> {
   }
 }
 
-/**
- * Returns recognized text or null when the plugin is missing / web / empty.
- */
-export async function recognizeTextFromFile(file: File): Promise<string | null> {
+async function recognizeMlKit(file: File): Promise<string | null> {
   if (!file || !isNativePlatform()) return null;
-
   const dataUrl = await fileToDataUrl(file);
   const rawBase64 = dataUrl.replace(/^data:[^;]+;base64,/, "");
-
   try {
     const fsMod = await import("@capacitor/filesystem");
     const path = `msh-ocr-${Date.now()}.jpg`;
@@ -63,18 +56,7 @@ export async function recognizeTextFromFile(file: File): Promise<string | null> 
           path: uri.uri,
           script: Script?.Latin,
         });
-        let text = String(first?.text || "").trim();
-        if (!text) {
-          try {
-            const second = await kit.TextRecognition.processImage({
-              path: uri.uri,
-              script: Script?.Chinese,
-            });
-            text = String(second?.text || "").trim();
-          } catch {
-            /* Chinese/Arabic model may be absent */
-          }
-        }
+        const text = String(first?.text || "").trim();
         if (text) return text;
       } catch {
         /* plugin present but call failed */
@@ -94,4 +76,18 @@ export async function recognizeTextFromFile(file: File): Promise<string | null> 
     return null;
   }
   return null;
+}
+
+/**
+ * ML Kit on native, Tesseract.js on web. Returns null if both fail.
+ */
+export async function recognizeTextFromFile(file: File): Promise<string | null> {
+  if (!file) return null;
+  try {
+    const native = await recognizeMlKit(file);
+    if (native && native.trim().length >= 2) return native.trim();
+  } catch {
+    /* fall through */
+  }
+  return recognizeWithTesseract(file);
 }
