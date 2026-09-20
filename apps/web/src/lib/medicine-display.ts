@@ -48,3 +48,25 @@ export {
   scrubCatalogNameRaw,
   formatCatalogPriceRange,
 } from "./encyclopedia-catalog";
+
+/**
+ * Prefer locale-primary trade name; expose the other language as secondary when both exist.
+ */
+export function localeMedicineNames(
+  language: "en" | "ar",
+  nameEn?: string | null,
+  nameAr?: string | null,
+  fallback?: string | null,
+): { primary: string; secondary: string | null } {
+  const en = String(nameEn ?? "").trim();
+  const ar = String(nameAr ?? "").trim();
+  const fb = String(fallback ?? "").trim();
+  if (language === "ar") {
+    const primary = ar || en || fb;
+    const secondary = ar && en && ar !== en ? en : null;
+    return { primary, secondary };
+  }
+  const primary = en || ar || fb;
+  const secondary = en && ar && ar !== en ? ar : null;
+  return { primary, secondary };
+}
