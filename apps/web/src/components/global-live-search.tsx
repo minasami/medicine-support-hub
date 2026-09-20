@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, X, Sparkles, ArrowRight } from "lucide-react";
 import { searchCollection, SearchableMedicine } from "@/lib/search-engine";
+import { localeMedicineNames } from "@/lib/medicine-display";
 import { BABY_FORMULAS_DATA } from "@/data/baby-formulas-data";
 import { logSearchClick } from "@/lib/search-logs";
 
@@ -146,17 +147,30 @@ export function GlobalLiveSearch() {
                         className="h-11 w-11"
                       />
                       <div className="truncate">
-                        <div className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
-                          <span>{isAr ? item.name_ar || item.name_en : item.name_en}</span>
-                          {isFormula && (
-                            <Badge className="bg-sky-500/90 text-white text-[9px] px-1 py-0">
-                              Formula
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-[10px] text-slate-500 truncate">
-                          {item.manufacturer} • {item.scientific_name || item.category || item.dosage_form}
-                        </div>
+                        {(() => {
+                          const { primary, secondary } = localeMedicineNames(
+                            language,
+                            item.name_en,
+                            item.name_ar,
+                          );
+                          return (
+                            <>
+                              <div className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+                                <span>{primary}</span>
+                                {isFormula && (
+                                  <Badge className="bg-sky-500/90 text-white text-[9px] px-1 py-0">
+                                    {t("Formula", "تركيبة")}
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-slate-500 truncate">
+                                {[secondary, item.manufacturer, item.scientific_name || item.category || item.dosage_form]
+                                  .filter(Boolean)
+                                  .join(" • ")}
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
 
