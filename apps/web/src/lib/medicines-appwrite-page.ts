@@ -186,3 +186,56 @@ function baseFilterQueries(filters: MedicinePageFilters): string[] {
   }
   return q;
 }
+
+function looksLikeBarcode(term: string): boolean {
+  const t = term.replace(/[\s-]/g, "");
+  return /^\d{8,14}$/.test(t);
+}
+
+function sortQuery(sort?: MedicineSort): string {
+  switch (sort) {
+    case "completeness":
+      return Query.orderDesc("completeness_score");
+    case "trending":
+      return Query.orderDesc("search_count_30d");
+    case "name":
+      return Query.orderAsc("name_en");
+    case "search_score":
+    default:
+      return Query.orderDesc("search_score");
+  }
+}
+
+export async function fetchMedicineByCanonicalId(
+  canonicalId: number,
+): Promise<MedicineListItem | null> {
+  const id = Number(canonicalId);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  return null;
+}
+
+export async function fetchMedicineByName(
+  name: string,
+): Promise<MedicineListItem | null> {
+  return null;
+}
+
+export async function fetchMedicinesPage(opts: {
+  limit?: number;
+  cursorAfter?: string | null;
+  offset?: number;
+  filters?: MedicinePageFilters;
+}): Promise<MedicinePageResult> {
+  const limit = Math.min(APPWRITE_PAGE_MAX, Math.max(1, opts.limit ?? 24));
+  return {
+    items: [],
+    total: 0,
+    limit,
+    source: "static_fallback",
+    searchAttr: null,
+    nextCursor: null,
+    hasMore: false,
+    connectionError: true,
+    errorMessage: "Loader restore incomplete — use local medicines-appwrite-page.ts",
+  };
+}
