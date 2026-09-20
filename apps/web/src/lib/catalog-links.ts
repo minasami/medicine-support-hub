@@ -190,6 +190,87 @@ export function readEncyclopediaQueryFromLocation(
   return decodeURIComponent(hash).trim();
 }
 
+export type EncyclopediaFilterParams = {
+  manufacturer: string;
+  scientificName: string;
+  drugClass: string;
+  route: string;
+  category: string;
+  verifiedOnly: boolean;
+  medCareOnly: boolean;
+};
+
+export const emptyEncyclopediaFilterParams: EncyclopediaFilterParams = {
+  manufacturer: "",
+  scientificName: "",
+  drugClass: "",
+  route: "",
+  category: "",
+  verifiedOnly: false,
+  medCareOnly: false,
+};
+
+function firstParam(params: URLSearchParams, keys: string[]): string {
+  for (const key of keys) {
+    const value = (params.get(key) || "").trim();
+    if (value) return value;
+  }
+  return "";
+}
+
+export function readEncyclopediaFiltersFromLocation(
+  loc: { search?: string; hash?: string } = typeof window !== "undefined"
+    ? window.location
+    : {},
+): EncyclopediaFilterParams {
+  const search = String(loc.search || "");
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  return {
+    manufacturer: firstParam(params, ["company", "manufacturer"]),
+    scientificName: firstParam(params, ["inn", "scientificName", "scientific_name"]),
+    drugClass: firstParam(params, ["class", "drugClass", "drug_class"]),
+    route: firstParam(params, ["route"]),
+    category: firstParam(params, ["category"]),
+    verifiedOnly: params.get("verifiedOnly") === "true" || params.get("verified") === "1",
+    medCareOnly:
+      params.get("medCare") === "1" ||
+      params.get("medCareOnly") === "true",
+  };
+}
+
+export function encyclopediaFilteredUrl(
+  filters: Partial<EncyclopediaFilterParams> = {},
+  query = "",
+): string {
+  const params = new URLSearchParams();
+  const q = String(query || "").trim();
+  if (q) params.set("q", q);
+  if (filters.manufacturer?.trim()) params.set("company", filters.manufacturer.trim());
+  if (filters.scientificName?.trim()) params.set("inn", filters.scientificName.trim());
+  if (filters.drugClass?.trim()) params.set("class", filters.drugClass.trim());
+  if (filters.route?.trim()) params.set("route", filters.route.trim());
+  if (filters.category?.trim()) params.set("category", filters.category.trim());
+  if (filters.verifiedOnly) params.set("verifiedOnly", "true");
+  if (filters.medCareOnly) params.set("medCare", "1");
+  const qs = params.toString();
+  return qs ? `/medicines?${qs}` : "/medicines";
+}
+
+export function syncEncyclopediaFilterUrl(
+  query: string,
+  filters: Partial<EncyclopediaFilterParams> = {},
+) {
+  if (typeof window === "undefined") return;
+  try {
+    const next = encyclopediaFilteredUrl(filters, query);
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (current === next || current === `${next}/`) return;
+    window.history.replaceState(null, "", next);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Live rows that are empty stubs colliding with static IDs. */
 export function isPlaceholderCatalogProduct(product: {
   name_en?: string | null;
