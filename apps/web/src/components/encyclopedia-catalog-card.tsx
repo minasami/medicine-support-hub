@@ -14,6 +14,7 @@ import {
   formatCatalogTitle,
   type CatalogCardModel,
 } from "@/lib/encyclopedia-catalog";
+import { localeMedicineNames } from "@/lib/medicine-display";
 import { PackshotFrame } from "@/components/packshot-frame";
 import {
   classifyProductType,
@@ -87,9 +88,14 @@ export function EncyclopediaCatalogCard({
   showManufacturer: boolean;
   onAdminChanged?: (patch: Partial<CatalogCardModel>) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const href = monographHref(item);
-  const rawTitle = item.name_en || item.name_ar || "";
+  const { primary, secondary } = localeMedicineNames(
+    language,
+    item.name_en,
+    item.name_ar,
+  );
+  const rawTitle = primary || item.name_en || item.name_ar || "";
   const title = formatCatalogTitle(rawTitle) || t("Unnamed product", "منتج بدون اسم");
   const img = displayImageUrl(item.image_url);
   const isList = view === "list";
@@ -154,8 +160,13 @@ export function EncyclopediaCatalogCard({
                 {title}
               </h4>
             </Link>
-            {item.name_ar && item.name_en && scrubArabicDiffers(item.name_ar, title) ? (
-              <p className="text-[10px] text-muted-foreground dir-rtl line-clamp-1">{item.name_ar}</p>
+            {secondary && scrubArabicDiffers(secondary, title) ? (
+              <p
+                className="text-[10px] text-muted-foreground line-clamp-1"
+                dir={language === "ar" ? "ltr" : "rtl"}
+              >
+                {secondary}
+              </p>
             ) : null}
             {formLine ? (
               <p className="text-[10px] text-muted-foreground line-clamp-1">{formLine}</p>
