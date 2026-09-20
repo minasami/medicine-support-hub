@@ -8,6 +8,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { searchCollection } from "@/lib/search-engine";
 import { BABY_FORMULAS_DATA } from "@/data/baby-formulas-data";
 import { encyclopediaProductUrl } from "@/lib/catalog-links";
+import { localeMedicineNames } from "@/lib/medicine-display";
 import { fetchMedicinesPage } from "@/lib/medicines-appwrite-page";
 
 function HighlightMatch({ text, search }: { text: string; search: string }) {
@@ -111,7 +112,7 @@ export function GlobalMedicineSearch({
 }: {
   isStaffPage: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -338,7 +339,7 @@ export function GlobalMedicineSearch({
       {expanded ? (
         <form onSubmit={submit} className="w-full max-w-3xl">
           <label className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:left-4 sm:h-5 sm:w-5" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:start-4 sm:h-5 sm:w-5" />
             <Input
               ref={inputRef}
               role="combobox"
@@ -356,8 +357,11 @@ export function GlobalMedicineSearch({
               onKeyDown={handleKeyDown}
               autoComplete="off"
               enterKeyHint="search"
-              placeholder={t("Search medicines…", "ابحث عن دواء…")}
-              className={`h-10 rounded-full border border-slate-200 dark:border-slate-800 pl-10 pr-16 text-base shadow-sm ring-offset-background transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary/50 sm:h-11 sm:pl-12 sm:pr-20 ${isStaffPage ? "bg-slate-800 border-slate-700 text-white placeholder:text-slate-400" : "bg-background text-foreground"}`}
+              placeholder={t(
+                "Name, barcode, company…",
+                "الاسم أو الباركود أو الشركة…",
+              )}
+              className={`h-11 min-h-11 rounded-full border border-slate-200 dark:border-slate-800 ps-10 pe-16 text-base shadow-sm ring-offset-background transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary/50 sm:h-11 sm:ps-12 sm:pe-20 ${isStaffPage ? "bg-slate-800 border-slate-700 text-white placeholder:text-slate-400" : "bg-background text-foreground"}`}
             />
             {query ? (
               <button
@@ -367,7 +371,7 @@ export function GlobalMedicineSearch({
                   inputRef.current?.focus();
                 }}
                 aria-label={t("Clear search", "مسح البحث")}
-                className="absolute right-10 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground sm:right-12"
+                className="absolute end-10 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground sm:end-12"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -376,7 +380,7 @@ export function GlobalMedicineSearch({
                 type="button"
                 onClick={() => setExpanded(false)}
                 aria-label={t("Close search", "إغلاق البحث")}
-                className="absolute right-10 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted sm:hidden"
+                className="absolute end-10 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted sm:hidden"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -384,7 +388,7 @@ export function GlobalMedicineSearch({
             <button
               type="submit"
               aria-label={t("Search", "بحث")}
-              className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground sm:right-2 sm:h-8 sm:w-8"
+              className="absolute end-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-foreground sm:end-2"
             >
               <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
@@ -402,7 +406,7 @@ export function GlobalMedicineSearch({
         >
           <Search className="h-4 w-4 shrink-0" />
           <span className="hidden truncate text-muted-foreground sm:inline">
-            {t("Search medicines…", "ابحث عن دواء…")}
+            {t("Name, barcode, company…", "الاسم أو الباركود أو الشركة…")}
           </span>
         </Button>
       )}
@@ -447,11 +451,26 @@ export function GlobalMedicineSearch({
               ))}
             </>
           ) : loading ? (
-            <p className="px-3 py-4 text-sm text-muted-foreground">
-              {t("Finding medicines…", "جارٍ البحث عن الأدوية…")}
-            </p>
+            <div className="space-y-1 px-1 py-2" aria-busy="true" aria-label={t("Finding medicines…", "جارٍ البحث عن الأدوية…")}>
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2">
+                  <div className="h-11 w-11 shrink-0 animate-pulse rounded-xl bg-muted/50" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="h-3.5 w-[70%] animate-pulse rounded bg-muted/60" />
+                    <div className="h-2.5 w-[45%] animate-pulse rounded bg-muted/40" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : suggestions.length ? (
-            suggestions.map((item, index) => (
+            suggestions.map((item, index) => {
+              const { primary, secondary } = localeMedicineNames(
+                language,
+                item.name_en,
+                item.name_ar,
+                item.scientific_name,
+              );
+              return (
               <button
                 id={`medicine-suggestion-${index}`}
                 key={`${item.canonical_id}-${item.name_en}`}
@@ -460,29 +479,31 @@ export function GlobalMedicineSearch({
                 aria-selected={activeIndex === index}
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => openMedicine(item)}
-                className={`flex min-h-[3.25rem] w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-primary/5 focus-visible:bg-primary/5 focus-visible:outline-none ${activeIndex === index ? "bg-primary/5" : ""}`}
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-start hover:bg-primary/5 focus-visible:bg-primary/5 focus-visible:outline-none ${activeIndex === index ? "bg-primary/5" : ""}`}
               >
                 <PackshotFrame url={suggestionImageUrl(item.image_url)} variant="thumb" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">
-                    <HighlightMatch text={item.name_en || ""} search={query} />
+                    <HighlightMatch text={primary || ""} search={query} />
                   </span>
                   <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                    {[item.scientific_name, item.manufacturer]
+                    {[secondary, item.scientific_name, item.manufacturer]
                       .filter(Boolean)
+                      .filter((v, i, a) => a.indexOf(v) === i)
                       .join(" · ")}
                   </span>
                 </span>
               </button>
-            ))
+              );
+            })
           ) : (
             <button
               type="button"
               onClick={() => searchAll()}
-              className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-accent"
+              className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start text-sm hover:bg-accent"
             >
               <Search className="h-4 w-4 text-muted-foreground" />
-              {t("Search all medicines for", "ابحث في كل الأدوية عن")} “
+              {t("No exact match — search all for", "لا تطابق دقيق — ابحث في الكل عن")} “
               {query.trim()}”
             </button>
           )}

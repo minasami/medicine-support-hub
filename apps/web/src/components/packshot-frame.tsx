@@ -92,11 +92,14 @@ export function PackshotFrame({
         />
       ) : (
         <div className="flex flex-col items-center justify-center gap-1 px-2 text-muted-foreground/55">
-          <span className={cfg.emoji} aria-hidden>
+          <span
+            className={`${cfg.emoji} drop-shadow-sm`}
+            aria-hidden
+          >
             {emoji}
           </span>
-          {cfg.showCaption ? (
-            <span className="text-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70 sm:text-xs">
+          {cfg.showCaption || variant === "card" || variant === "comfort" ? (
+            <span className="text-center text-[9px] font-medium uppercase tracking-wide text-muted-foreground/65 sm:text-[10px]">
               {t("No packshot yet", "لا توجد صورة عبوة بعد")}
             </span>
           ) : null}

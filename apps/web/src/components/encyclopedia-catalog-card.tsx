@@ -14,6 +14,7 @@ import {
   formatCatalogTitle,
   type CatalogCardModel,
 } from "@/lib/encyclopedia-catalog";
+import { localeMedicineNames } from "@/lib/medicine-display";
 import { PackshotFrame } from "@/components/packshot-frame";
 import {
   classifyProductType,
@@ -87,9 +88,14 @@ export function EncyclopediaCatalogCard({
   showManufacturer: boolean;
   onAdminChanged?: (patch: Partial<CatalogCardModel>) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const href = monographHref(item);
-  const rawTitle = item.name_en || item.name_ar || "";
+  const { primary, secondary } = localeMedicineNames(
+    language,
+    item.name_en,
+    item.name_ar,
+  );
+  const rawTitle = primary || item.name_en || item.name_ar || "";
   const title = formatCatalogTitle(rawTitle) || t("Unnamed product", "منتج بدون اسم");
   const img = displayImageUrl(item.image_url);
   const isList = view === "list";
@@ -145,7 +151,7 @@ export function EncyclopediaCatalogCard({
           className={`flex-1 min-w-0 flex flex-col justify-between ${isList ? "py-2 px-2.5" : "p-2.5"} gap-1`}
         >
           <div className="min-w-0 space-y-0.5">
-            <Link href={href} className="min-w-0">
+            <Link href={href} className="min-w-0 block py-0.5">
               <h4
                 className={`font-semibold text-foreground group-hover:text-emerald-700 dark:group-hover:text-emerald-300 line-clamp-2 leading-snug tracking-tight ${
                   isList || isComfort ? "text-sm" : "text-[13px] sm:text-sm"
@@ -154,8 +160,13 @@ export function EncyclopediaCatalogCard({
                 {title}
               </h4>
             </Link>
-            {item.name_ar && item.name_en && scrubArabicDiffers(item.name_ar, title) ? (
-              <p className="text-[10px] text-muted-foreground dir-rtl line-clamp-1">{item.name_ar}</p>
+            {secondary && scrubArabicDiffers(secondary, title) ? (
+              <p
+                className="text-[10px] text-muted-foreground line-clamp-1"
+                dir={language === "ar" ? "ltr" : "rtl"}
+              >
+                {secondary}
+              </p>
             ) : null}
             {formLine ? (
               <p className="text-[10px] text-muted-foreground line-clamp-1">{formLine}</p>
@@ -175,7 +186,7 @@ export function EncyclopediaCatalogCard({
                           : t("Product", "منتج")}
               </span>
             ) : null}
-            {(showIngredient || showDrugClass || showManufacturer) && (inn || klass || company) ? (
+            {(showIngredient && inn) || (showDrugClass && klass) || company ? (
               <div className="mt-0.5 space-y-0.5 text-[10px]">
                 {showIngredient && inn ? (
                   <Link
@@ -193,19 +204,23 @@ export function EncyclopediaCatalogCard({
                     {klass}
                   </Link>
                 ) : null}
-                {showManufacturer && company ? (
-                  <Link
-                    href={companyCollectionUrl(company)}
-                    className="block truncate font-medium text-sky-800 hover:underline"
-                  >
-                    {company}
-                  </Link>
+                {company ? (
+                  showManufacturer ? (
+                    <Link
+                      href={companyCollectionUrl(company)}
+                      className="block truncate font-medium text-sky-800 hover:underline"
+                    >
+                      {company}
+                    </Link>
+                  ) : (
+                    <p className="truncate text-muted-foreground">{company}</p>
+                  )
                 ) : null}
               </div>
             ) : null}
           </div>
           <div className="pt-0.5 space-y-1">
-            <p className="text-[13px] font-bold text-emerald-700 dark:text-emerald-400 tabular-nums leading-none">
+            <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums leading-none tracking-tight">
               {priceLabel || t("Price on request", "السعر حسب الطلب")}
             </p>
             {inn || klass ? (
@@ -213,18 +228,18 @@ export function EncyclopediaCatalogCard({
                 {inn ? (
                   <Link
                     href={similarsCollectionUrl(inn)}
-                    className="inline-flex items-center gap-0.5 rounded-full border border-sky-200/80 bg-sky-50/80 px-1.5 py-0.5 text-[9px] font-medium text-sky-800 hover:bg-sky-100"
+                    className="inline-flex min-h-8 items-center gap-1 rounded-full border border-sky-200/80 bg-sky-50/80 px-2 py-1 text-[10px] font-medium text-sky-800 hover:bg-sky-100"
                   >
-                    <FlaskConical className="h-2.5 w-2.5" />
+                    <FlaskConical className="h-3 w-3" />
                     {t("Similars", "مثائل")}
                   </Link>
                 ) : null}
                 {klass ? (
                   <Link
                     href={alternativesCollectionUrl(klass)}
-                    className="inline-flex items-center gap-0.5 rounded-full border border-teal-200/80 bg-teal-50/80 px-1.5 py-0.5 text-[9px] font-medium text-teal-800 hover:bg-teal-100"
+                    className="inline-flex min-h-8 items-center gap-1 rounded-full border border-teal-200/80 bg-teal-50/80 px-2 py-1 text-[10px] font-medium text-teal-800 hover:bg-teal-100"
                   >
-                    <Layers className="h-2.5 w-2.5" />
+                    <Layers className="h-3 w-3" />
                     {t("Alternatives", "بدائل")}
                   </Link>
                 ) : null}

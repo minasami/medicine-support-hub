@@ -1,6 +1,14 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
+import {
+  type Language,
+  detectDeviceLanguage,
+  readStoredLanguage,
+  persistLanguage,
+  applyDocumentLocale,
+} from "./i18n-locale";
 
-type Language = "en" | "ar";
+export type { Language };
+export { detectDeviceLanguage } from "./i18n-locale";
 
 interface LanguageContextType {
   language: Language;
@@ -12,13 +20,14 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguage] = useState<Language>(() => {
-    return (localStorage.getItem("app-language") as Language) || "en";
+    const lang = detectDeviceLanguage(readStoredLanguage());
+    applyDocumentLocale(lang);
+    return lang;
   });
 
   useEffect(() => {
-    localStorage.setItem("app-language", language);
-    document.documentElement.lang = language;
-    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+    persistLanguage(language);
+    applyDocumentLocale(language);
   }, [language]);
 
   const t = (en: string, ar: string) => {
