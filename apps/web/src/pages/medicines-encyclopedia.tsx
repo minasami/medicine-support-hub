@@ -19,8 +19,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import { Link, useLocation } from "wouter";
-import { readEncyclopediaQueryFromLocation, companyCollectionUrl } from "@/lib/catalog-links";
+import {
+  readEncyclopediaQueryFromLocation,
+  companyCollectionUrl,
+} from "@/lib/catalog-links";
+import {
+  catalogSliceFromFilters,
+  countActiveFilters,
+  emptyEncyclopediaFilters,
+  filtersEqual,
+  readEncyclopediaFiltersFromLocation,
+  syncEncyclopediaFilterUrl,
+  type EncyclopediaFilters,
+} from "@/lib/encyclopedia-filters";
 import { fetchMedicinesPage, type MedicineListItem, type MedicineSort } from "@/lib/medicines-appwrite-page";
+import { EncyclopediaFilterBar } from "@/components/encyclopedia-filter-bar";
 import { logSearchClick } from "@/lib/search-logs";
 import { applyLocalProductUpdates } from "@/lib/search-engine";
 import { adaptiveRankMedicineResults, recordAdaptiveEvent, resolveAdaptiveQuery } from "@/lib/adaptive";
@@ -38,25 +51,13 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { useRole } from "@/lib/role";
 import { isPlatformAdminUser } from "@/lib/platform-admin";
 
-type Filters = {
-  manufacturer: string;
-  drugClass: string;
-  route: string;
-  category: string;
-  scientificName: string;
-  verifiedOnly: boolean;
-  medCareOnly: boolean;
-};
+type Filters = EncyclopediaFilters;
+const defaultFilters: Filters = emptyEncyclopediaFilters;
 
-const defaultFilters: Filters = {
-  manufacturer: "",
-  drugClass: "",
-  route: "",
-  category: "",
-  scientificName: "",
-  verifiedOnly: false,
-  medCareOnly: false,
-};
+function readFiltersFromWindow(): Filters {
+  if (typeof window === "undefined") return defaultFilters;
+  return readEncyclopediaFiltersFromLocation(window.location);
+}
 
 const PAGE_SIZE = 24;
 type CatalogView = "grid" | "comfortable" | "list";
@@ -77,19 +78,8 @@ function isMedicinesPath(pathname: string) {
   return pathname === "/medicines" || pathname === "/medicines/";
 }
 
-function syncMedicinesQueryUrl(term: string) {
-  if (typeof window === "undefined") return;
-  try {
-    const url = new URL(window.location.href);
-    url.pathname = "/medicines";
-    if (term.trim()) url.searchParams.set("q", term.trim());
-    else url.searchParams.delete("q");
-    url.searchParams.delete("query");
-    url.hash = "";
-    window.history.replaceState(null, "", url.toString());
-  } catch {
-    /* ignore */
-  }
+function syncMedicinesQueryUrl(term: string, nextFilters: Filters = defaultFilters) {
+  syncEncyclopediaFilterUrl(term, nextFilters);
 }
 
 export default function MedicinesEncyclopediaPage() {
@@ -109,7 +99,8 @@ export default function MedicinesEncyclopediaPage() {
       ""
     );
   });
-  const [filters] = useState<Filters>(defaultFilters);
+  const [filters, setFilters] = useState<Filters>(() => readFiltersFromWindow());
+  const [filtersOpen, setFiltersOpen] = useState(() => countActiveFilters(readFiltersFromWindow()) > 0);
   const [items, setItems] = useState<MedicineListItem[]>([]);
   const [companies, setCompanies] = useState<CompanyHit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -152,14 +143,8 @@ export default function MedicinesEncyclopediaPage() {
           limit: PAGE_SIZE,
           cursorAfter: mode === "append" ? nextCursorRef.current : null,
           filters: {
+            ...catalogSliceFromFilters(nextFilters),
             query: term,
-            manufacturer: nextFilters.manufacturer,
-            drugClass: nextFilters.drugClass,
-            route: nextFilters.route,
-            category: nextFilters.category,
-            scientificName: nextFilters.scientificName,
-            verifiedOnly: nextFilters.verifiedOnly,
-            medCareOnly: nextFilters.medCareOnly,
             searchAttr: mode === "append" ? searchAttrRef.current : null,
             sort: catalogSort,
             includeHidden: isAdmin,
@@ -236,6 +221,9 @@ export default function MedicinesEncyclopediaPage() {
       "";
     skipDebounceOnce.current = true;
     setQuery(q);
+    const nextFilters = readFiltersFromWindow();
+    setFilters((prev) => (filtersEqual(prev, nextFilters) ? prev : nextFilters));
+    if (countActiveFilters(nextFilters) > 0) setFiltersOpen(true);
     void location;
   }, [location]);
 
@@ -246,7 +234,7 @@ export default function MedicinesEncyclopediaPage() {
     skipDebounceOnce.current = false;
     const delay = immediate || !query.trim() ? 0 : 280;
     const handle = window.setTimeout(() => {
-      syncMedicinesQueryUrl(query);
+      syncMedicinesQueryUrl(query, filters);
       void load(query, filters, "replace");
     }, delay);
     return () => window.clearTimeout(handle);
@@ -256,7 +244,7 @@ export default function MedicinesEncyclopediaPage() {
     e.preventDefault();
     nextCursorRef.current = null;
     searchAttrRef.current = null;
-    syncMedicinesQueryUrl(query);
+    syncMedicinesQueryUrl(query, filters);
     void load(query, filters, "replace");
   };
 
@@ -264,7 +252,7 @@ export default function MedicinesEncyclopediaPage() {
     setQuery("");
     nextCursorRef.current = null;
     searchAttrRef.current = null;
-    syncMedicinesQueryUrl("");
+    syncMedicinesQueryUrl("", filters);
   };
 
   const loadMore = () => {
@@ -374,6 +362,19 @@ export default function MedicinesEncyclopediaPage() {
             {t("Upload prescription", "رفع الروشتة")}
           </Link>
         </div>
+        <EncyclopediaFilterBar
+          filters={filters}
+          onChange={(next) => {
+            skipDebounceOnce.current = true;
+            nextCursorRef.current = null;
+            searchAttrRef.current = null;
+            setFilters(next);
+            if (countActiveFilters(next) > 0) setFiltersOpen(true);
+          }}
+          items={items}
+          open={filtersOpen}
+          onToggle={() => setFiltersOpen((v) => !v)}
+        />
         {didYouMean && query.trim() ? (
           <div className="mt-2 text-xs text-muted-foreground">
             {t("Did you mean", "هل تقصد")}{" "}
