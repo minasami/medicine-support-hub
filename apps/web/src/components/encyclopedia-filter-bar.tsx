@@ -10,6 +10,7 @@ export type EncyclopediaFilters = {
   route: string;
   category: string;
   scientificName: string;
+  dosageForm: string;
   verifiedOnly: boolean;
   medCareOnly: boolean;
 };
@@ -20,6 +21,7 @@ export const emptyEncyclopediaFilters: EncyclopediaFilters = {
   route: "",
   category: "",
   scientificName: "",
+  dosageForm: "",
   verifiedOnly: false,
   medCareOnly: false,
 };
@@ -45,6 +47,7 @@ export function countActiveFilters(f: EncyclopediaFilters): number {
   if (f.scientificName.trim()) n++;
   if (f.drugClass.trim()) n++;
   if (f.route.trim()) n++;
+  if (f.dosageForm.trim()) n++;
   if (f.category.trim()) n++;
   if (f.verifiedOnly) n++;
   if (f.medCareOnly) n++;
@@ -70,6 +73,7 @@ export function EncyclopediaFilterBar({
   const inns = uniqueField(items, "scientific_name");
   const classes = uniqueField(items, "drug_class");
   const routes = uniqueField(items, "route");
+  const forms = uniqueField(items, "dosage_form");
   const categories = uniqueField(items, "category");
 
   const set = (patch: Partial<EncyclopediaFilters>) => onChange({ ...filters, ...patch });
@@ -101,6 +105,9 @@ export function EncyclopediaFilterBar({
         ) : null}
         {filters.route ? (
           <Chip label={`${t("Route", "طريق الإعطاء")}: ${filters.route}`} onClear={() => set({ route: "" })} />
+        ) : null}
+        {filters.dosageForm ? (
+          <Chip label={`${t("Form", "الشكل")}: ${filters.dosageForm}`} onClear={() => set({ dosageForm: "" })} />
         ) : null}
         {filters.category ? (
           <Chip label={`${t("Category", "التصنيف")}: ${filters.category}`} onClear={() => set({ category: "" })} />
@@ -157,6 +164,14 @@ export function EncyclopediaFilterBar({
             onChange={(v) => set({ route: v })}
             options={routes}
             placeholder={t("Oral, injection…", "فموي، حقن…")}
+          />
+          <FilterField
+            id="enc-form"
+            label={t("Dosage form", "الشكل الصيدلاني")}
+            value={filters.dosageForm}
+            onChange={(v) => set({ dosageForm: v })}
+            options={forms}
+            placeholder={t("Tablet, syrup, cream…", "أقراص، شراب، كريم…")}
           />
           <FilterField
             id="enc-cat"
