@@ -11,6 +11,7 @@ import {
   similarsCollectionUrl,
 } from "@/lib/catalog-links";
 import { useLanguage } from "@/lib/i18n";
+import { localeMedicineNames } from "@/lib/medicine-display";
 
 export type ProductActionFields = {
   name_en?: string | null;
@@ -33,8 +34,14 @@ export function ProductActionCard({
   product: ProductActionFields;
   showMonograph?: boolean;
 }) {
-  const { t } = useLanguage();
-  const title = product.name_en || product.name_ar || product.scientific_name || "—";
+  const { t, language } = useLanguage();
+  const { primary, secondary } = localeMedicineNames(
+    language,
+    product.name_en,
+    product.name_ar,
+    product.scientific_name,
+  );
+  const title = primary || "—";
   const price = product.current_price_egp ?? product.price_egp;
   const inn = String(product.scientific_name || "").trim();
   const company = String(product.manufacturer || "").trim();
@@ -49,10 +56,12 @@ export function ProductActionCard({
   return (
     <Card className="shadow-sm">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base leading-6">{title}</CardTitle>
-        {product.name_ar && product.name_en ? (
-          <p className="text-sm text-muted-foreground" dir="rtl">
-            {product.name_ar}
+        <CardTitle className="text-base leading-6" dir={language === "ar" && primary === (product.name_ar || "").trim() ? "rtl" : undefined}>
+          {title}
+        </CardTitle>
+        {secondary ? (
+          <p className="text-sm text-muted-foreground" dir={language === "ar" ? "ltr" : "rtl"}>
+            {secondary}
           </p>
         ) : null}
       </CardHeader>
