@@ -60,7 +60,7 @@ export function EncyclopediaFilterBar({
         <button
           type="button"
           onClick={onToggle}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
+          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${
             open || active
               ? "border-teal-500/40 bg-teal-50 text-teal-800 dark:bg-teal-950/40 dark:text-teal-200"
               : "border-border bg-background text-muted-foreground"
@@ -104,7 +104,7 @@ export function EncyclopediaFilterBar({
       </div>
 
       {open ? (
-        <div className="grid gap-2 rounded-2xl border bg-card/70 p-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2.5 rounded-2xl border bg-card/70 p-3 sm:grid-cols-2 lg:grid-cols-3">
           {TEXT_FILTERS.map((spec) => (
             <FilterField
               key={spec.key}
@@ -118,7 +118,7 @@ export function EncyclopediaFilterBar({
           ))}
           <div className="flex flex-wrap items-end gap-2">
             {FLAG_FILTERS.map((spec) => (
-              <label key={spec.key} className="inline-flex items-center gap-2 text-xs">
+              <label key={spec.key} className="inline-flex min-h-9 items-center gap-2 text-xs">
                 <input
                   type="checkbox"
                   checked={filters[spec.key]}
@@ -139,7 +139,7 @@ function Chip({ label, onClear }: { label: string; onClear: () => void }) {
     <button
       type="button"
       onClick={onClear}
-      className="inline-flex max-w-[14rem] items-center gap-1 rounded-full border border-teal-500/30 bg-teal-50/80 px-2 py-0.5 text-[11px] text-teal-900 dark:bg-teal-950/50 dark:text-teal-100"
+      className="inline-flex max-w-[min(14rem,calc(100vw-4rem))] min-h-8 items-center gap-1 rounded-full border border-teal-500/30 bg-teal-50/80 px-2.5 py-1 text-[11px] text-teal-900 dark:bg-teal-950/50 dark:text-teal-100"
     >
       <span className="truncate">{label}</span>
       <X className="h-3 w-3 shrink-0" />
@@ -170,7 +170,7 @@ function FilterField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-9 rounded-xl text-sm font-normal text-foreground"
+        className="h-9 rounded-xl text-start text-sm font-normal text-foreground"
       />
       <datalist id={`${id}-list`}>
         {options.map((opt) => (
