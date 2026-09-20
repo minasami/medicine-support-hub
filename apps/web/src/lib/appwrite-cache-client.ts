@@ -1,5 +1,6 @@
 // apps/web/src/lib/appwrite-cache-client.ts
 import { Client, Databases, Query } from "appwrite";
+import { hasArabicScript } from "@/lib/arabic-transliterate";
 
 const APPWRITE_ENDPOINT = import.meta.env.VITE_APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const APPWRITE_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
@@ -43,18 +44,39 @@ export async function fetchMedicinesFastCache(
 ): Promise<CachedMedicine[]> {
   if (databases && APPWRITE_PROJECT_ID) {
     try {
-      const queries = [Query.limit(50)];
-      if (searchQuery.trim()) {
-        queries.push(Query.search("name_en", searchQuery.trim()));
+      const term = searchQuery.trim();
+      const attrs = term
+        ? (hasArabicScript(term)
+            ? (["name_ar", "name_en", "scientific_name"] as const)
+            : (["name_en", "name_ar", "scientific_name"] as const))
+        : ([null] as const);
+      const seen = new Set<string>();
+      const docs: any[] = [];
+      for (const attr of attrs) {
+        const queries = [Query.limit(50)];
+        if (attr && term) queries.push(Query.search(attr, term));
+        try {
+          const response = await databases.listDocuments(
+            APPWRITE_DATABASE_ID,
+            MEDICINES_COLLECTION_ID,
+            queries
+          );
+          for (const doc of response.documents) {
+            const key = String(doc.$id || doc.canonical_id || "");
+            if (!key || seen.has(key)) continue;
+            seen.add(key);
+            docs.push(doc);
+            if (docs.length >= 50) break;
+          }
+        } catch {
+          /* next attr */
+        }
+        if (docs.length >= 50) break;
+        if (!term) break;
       }
-      const response = await databases.listDocuments(
-        APPWRITE_DATABASE_ID,
-        MEDICINES_COLLECTION_ID,
-        queries
-      );
 
-      if (response.documents.length > 0) {
-        return response.documents.map((doc) => ({
+      if (docs.length > 0) {
+        return docs.map((doc) => ({
           canonical_id: doc.canonical_id,
           name_en: doc.name_en || "",
           name_ar: doc.name_ar || "",

@@ -1,5 +1,6 @@
 // apps/web/src/lib/appwrite-fast-data.ts
 import { Client, Databases, Query } from "appwrite";
+import { hasArabicScript } from "@/lib/arabic-transliterate";
 
 const APPWRITE_ENDPOINT = import.meta.env.VITE_APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const APPWRITE_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
@@ -64,13 +65,35 @@ export async function getFastMedicines(
 ): Promise<FastMedicine[]> {
   if (databases && APPWRITE_PROJECT_ID) {
     try {
-      const queries = [Query.limit(limit)];
-      if (searchQuery.trim()) {
-        queries.push(Query.search("name_en", searchQuery.trim()));
+      const term = searchQuery.trim();
+      const attrs = term
+        ? (hasArabicScript(term)
+            ? (["name_ar", "name_en", "scientific_name"] as const)
+            : (["name_en", "name_ar", "scientific_name"] as const))
+        : [];
+      const seen = new Set<string>();
+      const docs: any[] = [];
+      const probeAttrs = attrs.length ? attrs : ([null] as const);
+      for (const attr of probeAttrs) {
+        const queries = [Query.limit(limit)];
+        if (attr && term) queries.push(Query.search(attr, term));
+        try {
+          const res = await databases.listDocuments(DATABASE_ID, COLLECTIONS.MEDICINES, queries);
+          for (const doc of res.documents) {
+            const key = String(doc.$id || doc.canonical_id || "");
+            if (!key || seen.has(key)) continue;
+            seen.add(key);
+            docs.push(doc);
+            if (docs.length >= limit) break;
+          }
+        } catch {
+          /* try next attr */
+        }
+        if (docs.length >= limit) break;
+        if (!term) break; // browse path: one unfiltered list is enough
       }
-      const res = await databases.listDocuments(DATABASE_ID, COLLECTIONS.MEDICINES, queries);
-      if (res.documents.length > 0) {
-        return res.documents.map((doc) => ({
+      if (docs.length > 0) {
+        return docs.map((doc) => ({
           canonical_id: doc.canonical_id,
           name_en: doc.name_en || "",
           name_ar: doc.name_ar || "",

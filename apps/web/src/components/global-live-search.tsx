@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, X, Sparkles, ArrowRight } from "lucide-react";
 import { searchCollection, SearchableMedicine } from "@/lib/search-engine";
+import { localeMedicineNames } from "@/lib/medicine-display";
 import { BABY_FORMULAS_DATA } from "@/data/baby-formulas-data";
 import { logSearchClick } from "@/lib/search-logs";
 
@@ -90,7 +91,7 @@ export function GlobalLiveSearch() {
   return (
     <div ref={containerRef} className="relative w-full max-w-md">
       <div className="relative flex items-center">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+        <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
         <Input
           type="text"
           value={query}
@@ -100,8 +101,8 @@ export function GlobalLiveSearch() {
           }}
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder={t("Search medicines, formulas, active ingredients...", "بحث عن الأدوية، حليب الأطفال، المواد الفعالة...")}
-          className="pl-9 pr-8 h-9 text-xs bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-full focus-visible:ring-blue-500 shadow-sm transition-all"
+          placeholder={t("Name, formula, ingredient…", "الاسم أو التركيبة أو المادة…")}
+          className="ps-9 pe-9 h-11 min-h-11 text-sm bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-full focus-visible:ring-blue-500 shadow-sm transition-all"
         />
         {query && (
           <button
@@ -109,7 +110,7 @@ export function GlobalLiveSearch() {
               setQuery("");
               setIsOpen(false);
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            className="absolute end-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:text-slate-600"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -136,7 +137,7 @@ export function GlobalLiveSearch() {
                   <button
                     key={item.canonical_id || itemAny.id || item.name_en}
                     onClick={() => handleSelect(item)}
-                    className="w-full min-h-11 px-3 py-2.5 text-left flex items-center justify-between hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition-colors group"
+                    className="w-full min-h-11 px-3 py-2.5 text-start flex items-center justify-between hover:bg-blue-50/70 dark:hover:bg-blue-950/40 transition-colors group"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 pr-2">
                       <PackshotFrame
@@ -146,21 +147,34 @@ export function GlobalLiveSearch() {
                         className="h-11 w-11"
                       />
                       <div className="truncate">
-                        <div className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
-                          <span>{isAr ? item.name_ar || item.name_en : item.name_en}</span>
-                          {isFormula && (
-                            <Badge className="bg-sky-500/90 text-white text-[9px] px-1 py-0">
-                              Formula
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-[10px] text-slate-500 truncate">
-                          {item.manufacturer} • {item.scientific_name || item.category || item.dosage_form}
-                        </div>
+                        {(() => {
+                          const { primary, secondary } = localeMedicineNames(
+                            language,
+                            item.name_en,
+                            item.name_ar,
+                          );
+                          return (
+                            <>
+                              <div className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+                                <span>{primary}</span>
+                                {isFormula && (
+                                  <Badge className="bg-sky-500/90 text-white text-[9px] px-1 py-0">
+                                    {t("Formula", "تركيبة")}
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-slate-500 truncate">
+                                {[secondary, item.manufacturer, item.scientific_name || item.category || item.dosage_form]
+                                  .filter(Boolean)
+                                  .join(" • ")}
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
+                    <div className="text-end shrink-0">
                       {item.current_price_egp ? (
                         <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
                           {item.current_price_egp} EGP
@@ -173,8 +187,13 @@ export function GlobalLiveSearch() {
                 );
               })
             ) : (
-              <div className="p-4 text-center text-slate-500 text-xs">
-                {t("No matching medicines found", "لم يتم العثور على أدوية مطابقة")}
+              <div className="p-4 text-center text-slate-500 text-xs space-y-1">
+                <p>{t("No matching medicines found", "لم يتم العثور على أدوية مطابقة")}</p>
+                <p className="text-[11px] text-slate-400">
+                  {dataset.length === 0
+                    ? t("Catalog still loading — try again in a moment.", "الكتالوج لا يزال يُحمّل — حاول بعد لحظات.")
+                    : t("Try a shorter name, barcode, or company.", "جرّب اسمًا أقصر أو باركودًا أو شركة.")}
+                </p>
               </div>
             )}
           </div>
