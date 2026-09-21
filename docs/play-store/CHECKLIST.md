@@ -68,3 +68,10 @@ Category: **Medical**. Website: https://medicinesupport.app
 ## G. Then
 
 Closed testing → Production when listing + data safety + content rating are complete.
+
+## H. Automated CI (Internal + Closed)
+
+GitHub Actions dual-publishes every release AAB to **Internal** and **Closed (alpha)** testing.
+
+Setup secrets + service account: [`ANDROID_CI.md`](./ANDROID_CI.md).  
+Play Console account: **octoberservice1@gmail.com** only.
