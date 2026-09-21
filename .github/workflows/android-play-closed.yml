@@ -1,0 +1,264 @@
+# Build a signed Android App Bundle and dual-publish to Google Play
+# Internal testing + Closed testing (default track: alpha).
+#
+# Account: octoberservice1@gmail.com (Play Console)
+# Package: com.medicinesupporthub.app
+#
+# Required secrets (see docs/play-store/ANDROID_CI.md):
+#   PLAY_SERVICE_ACCOUNT_JSON, ANDROID_KEYSTORE_BASE64,
+#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#
+# Policy: ALWAYS publish to Closed testing; dual-publish Internal + Closed on every release.
+
+name: Android Play Closed (+ Internal)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: Play Console release notes (en-US)
+        required: false
+        default: Bug fixes and improvements
+      skip_upload:
+        description: Build AAB only; skip Play upload
+        type: boolean
+        default: false
+      closed_track:
+        description: Closed testing track name (usually alpha)
+        required: false
+        default: alpha
+      internal_track:
+        description: Internal testing track (internal or qa per Play API)
+        required: false
+        default: internal
+      version_code:
+        description: Optional override for versionCode (else auto +1)
+        required: false
+        default: ""
+      version_name:
+        description: Optional override for versionName (else bump patch)
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "android/**"
+      - "capacitor.config.*"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "scripts/build-android-bundle.mjs"
+      - "scripts/bump-android-version.mjs"
+      - ".github/workflows/android-play-closed.yml"
+
+concurrency:
+  group: android-play-upload
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  PACKAGE_NAME: com.medicinesupporthub.app
+  AAB_PATH: android/app/build/outputs/bundle/release/app-release.aab
+  CLOSED_TRACK: ${{ github.event.inputs.closed_track || 'alpha' }}
+  INTERNAL_TRACK: ${{ github.event.inputs.internal_track || 'internal' }}
+
+jobs:
+  build-and-publish:
+    name: Build AAB · Dual-publish Play
+    # Avoid infinite loop when the version-bump commit lands on main
+    if: |
+      github.event_name != 'push'
+      || !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      version_code: ${{ steps.bump.outputs.version_code }}
+      version_name: ${{ steps.bump.outputs.version_name }}
+      uploaded: ${{ steps.upload_gate.outputs.uploaded }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # Needed so we can push version bumps on protected branches when allowed
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install npm dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bump versionCode / versionName
+        id: bump
+        run: |
+          set -euo pipefail
+          ARGS=()
+          if [ -n "${{ github.event.inputs.version_code }}" ]; then
+            ARGS+=(--version-code "${{ github.event.inputs.version_code }}")
+          fi
+          if [ -n "${{ github.event.inputs.version_name }}" ]; then
+            ARGS+=(--version-name "${{ github.event.inputs.version_name }}")
+          fi
+          node scripts/bump-android-version.mjs "${ARGS[@]}"
+          VC=$(grep -E '^[[:space:]]*versionCode[[:space:]]+[0-9]+' android/app/build.gradle | awk '{print $2}')
+          VN=$(grep -E '^[[:space:]]*versionName[[:space:]]+' android/app/build.gradle | sed -E 's/.*"([^"]+)".*/\1/')
+          {
+            echo "version_code=$VC"
+            echo "version_name=$VN"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Android version bump"
+            echo "- **versionCode:** \`$VC\`"
+            echo "- **versionName:** \`$VN\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Decode upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "::error::Missing secret ANDROID_KEYSTORE_BASE64 — cannot sign the AAB."
+            exit 1
+          fi
+          mkdir -p "$HOME/android-ci"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$HOME/android-ci/upload.keystore"
+          chmod 600 "$HOME/android-ci/upload.keystore"
+          echo "KEYSTORE_FILE=$HOME/android-ci/upload.keystore" >> "$GITHUB_ENV"
+
+      - name: Build signed AAB
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ env.KEYSTORE_FILE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] || [ -z "${ANDROID_KEY_ALIAS:-}" ] || [ -z "${ANDROID_KEY_PASSWORD:-}" ]; then
+            echo "::error::Missing ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD secrets."
+            exit 1
+          fi
+          pnpm mobile:build:android
+          test -f "$AAB_PATH"
+          ls -lh "$AAB_PATH"
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-${{ steps.bump.outputs.version_name }}-${{ steps.bump.outputs.version_code }}
+          path: ${{ env.AAB_PATH }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare Play release notes
+        id: notes
+        run: |
+          set -euo pipefail
+          NOTES_DIR=play-whatsnew
+          mkdir -p "$NOTES_DIR"
+          NOTES="${{ github.event.inputs.release_notes }}"
+          if [ -z "$NOTES" ]; then
+            NOTES="Medicine Support Hub ${{ steps.bump.outputs.version_name }} (${{ steps.bump.outputs.version_code }}) — bug fixes and improvements."
+          fi
+          printf '%s\n' "$NOTES" > "$NOTES_DIR/whatsnew-en-US"
+          echo "dir=$NOTES_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Decide upload gate
+        id: upload_gate
+        env:
+          PLAY_SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          SKIP_UPLOAD: ${{ github.event.inputs.skip_upload }}
+        run: |
+          set -euo pipefail
+          UPLOADED=false
+          if [ "${SKIP_UPLOAD:-false}" = "true" ]; then
+            echo "::notice::skip_upload=true — AAB artifact only; Play upload skipped."
+            echo "### Play upload" >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped (\`skip_upload=true\`)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -z "${PLAY_SA:-}" ]; then
+            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON secret is not set. Built AAB was uploaded as a workflow artifact only. Soft-fail: this job succeeds so other CD workflows are unaffected. See docs/play-store/ANDROID_CI.md"
+            echo "### Play upload" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Soft-skip:** \`PLAY_SERVICE_ACCOUNT_JSON\` missing. Artifact only." >> "$GITHUB_STEP_SUMMARY"
+          else
+            UPLOADED=pending
+          fi
+          echo "uploaded=$UPLOADED" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Play (Internal + Closed)
+        id: play_upload
+        if: steps.upload_gate.outputs.uploaded == 'pending'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: ${{ env.AAB_PATH }}
+          tracks: ${{ env.INTERNAL_TRACK }},${{ env.CLOSED_TRACK }}
+          status: completed
+          releaseName: ${{ steps.bump.outputs.version_name }} (${{ steps.bump.outputs.version_code }})
+          whatsNewDirectory: ${{ steps.notes.outputs.dir }}
+
+      - name: Mark upload success
+        if: steps.upload_gate.outputs.uploaded == 'pending' && success()
+        id: uploaded_ok
+        run: |
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
+          echo "### Play upload" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Tracks:** \`${{ env.INTERNAL_TRACK }}\` + \`${{ env.CLOSED_TRACK }}\` (status: completed)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Package:** \`${{ env.PACKAGE_NAME }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Release:** ${{ steps.bump.outputs.version_name }} (${{ steps.bump.outputs.version_code }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Play Console account:** octoberservice1@gmail.com" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit version bump (after successful upload)
+        if: |
+          (steps.uploaded_ok.outputs.uploaded == 'true')
+          && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet -- android/app/build.gradle; then
+            echo "No version file changes to commit."
+            exit 0
+          fi
+
+          git add android/app/build.gradle
+          git commit -m "chore(android): bump to ${{ steps.bump.outputs.version_name }} (${{ steps.bump.outputs.version_code }}) [skip ci]"
+
+          BRANCH="${GITHUB_REF_NAME}"
+          echo "Attempting to push version bump to origin/${BRANCH} ..."
+          if git push origin "HEAD:${BRANCH}"; then
+            echo "Version bump committed and pushed to ${BRANCH}."
+            echo "### Version commit" >> "$GITHUB_STEP_SUMMARY"
+            echo "Pushed bump to \`${BRANCH}\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Could not push version bump (branch may be protected). Apply manually:"
+            echo "  versionCode ${{ steps.bump.outputs.version_code }}"
+            echo "  versionName \"${{ steps.bump.outputs.version_name }}\""
+            echo "### Version commit" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Push skipped** (protected branch or missing write access)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Set \`android/app/build.gradle\` to **versionCode ${{ steps.bump.outputs.version_code }}** / **versionName \"${{ steps.bump.outputs.version_name }}\"** before the next release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
