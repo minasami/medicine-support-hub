@@ -48,7 +48,7 @@ function splitCsvLine(line) {
     }
     cur += ch;
   }
-  out.push(cur.map ? cur : cur);
+  out.push(cur);
   return out.map((s) => s.trim());
 }
 

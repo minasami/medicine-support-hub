@@ -18,7 +18,7 @@ There is **no stable public bulk API** published by EDA for the full national pr
 |-------|---------|
 | `official_tariff_egp` | Latest known **MOH/EDA tariff** (EGP) |
 | `current_price_egp` | Display price (prefer official tariff when present) |
-| `price_source` | `moh_eda_tariff` \\| `drugeye` \\| `egyptdwa` \\| `pharmacy_list` \\| `company` |
+| `price_source` | `moh_eda_tariff` \| `drugeye` \| `egyptdwa` \| `pharmacy_list` \| `company` |
 | `tariff_updated_at` | ISO time of last official tariff write |
 | `tariff_list_version` | Optional filename / circular id |
 | `has_verified_dataset` | EDA-verified monograph / dataset (separate from price) |
