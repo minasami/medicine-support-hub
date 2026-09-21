@@ -18,18 +18,20 @@ There is **no stable public bulk API** published by EDA for the full national pr
 |-------|---------|
 | `official_tariff_egp` | Latest known **MOH/EDA tariff** (EGP) |
 | `current_price_egp` | Display price (prefer official tariff when present) |
-| `price_source` | `moh_eda_tariff` \| `drugeye` \| `egyptdwa` \| `pharmacy_list` \| `company` |
+| `price_source` | `moh_eda_tariff` \\| `drugeye` \\| `egyptdwa` \\| `pharmacy_list` \\| `company` |
 | `tariff_updated_at` | ISO time of last official tariff write |
 | `tariff_list_version` | Optional filename / circular id |
 | `has_verified_dataset` | EDA-verified monograph / dataset (separate from price) |
 
-**Rule:** when applying MOH/EDA tariffs, set both `official_tariff_egp` and `current_price_egp` (unless `--official-only`).
+**Rule:** default enrichment fills empty fields only (null, missing, or blank strings; zero is non-empty). An existing official tariff skips the row entirely. `--force` explicitly replaces tariff fields and display price; `--official-only` always excludes display price. Existing observed display prices and source labels are preserved by default, even when an empty official tariff is filled. Prefer `official_tariff_egp` for official-price presentation.
 
-Optional columns to add in Appwrite Console if missing:
+Only operator-supplied official files establish tariff provenance. A source label is an operator assertion, not authentication: verify the file's regulator origin before parsing. Never parse scraped prices as an official tariff.
+
+Run `node scripts/ensure-moh-tariff-attributes.mjs --dry-run` to inspect, then `--write` to create missing attributes and wait for availability. Node >=20.12 loads root `.env` automatically without overriding exported environment variables. The API key needs attribute read/write access. `appwrite.json` currently declares functions only; the ensure script owns these optional medicine attributes:
 
 - `official_tariff_egp` (double)
 - `price_source` (string, 64)
-- `tariff_updated_at` (string/datetime)
+- `tariff_updated_at` (string, 64; existing datetime accepted)
 - `tariff_list_version` (string, 128)
 
 ---
@@ -49,7 +51,7 @@ node scripts/export-appwrite-medicines.mjs
 # 3) Dry-run
 node scripts/enrich-appwrite-from-moh-tariff.mjs --dry-run
 
-# 4) Apply (authoritative prices)
+# 4) Apply (fill empty fields; review dry-run first)
 node scripts/enrich-appwrite-from-moh-tariff.mjs --write --limit 500
 ```
 
@@ -72,7 +74,7 @@ English or Arabic headers, case-insensitive:
 | name_en | Trade Name, English Name, الاسم الانجليزي, Product Name |
 | name_ar | Arabic Name, الاسم العربي, الاسم التجاري |
 | scientific_name | Scientific Name, Generic, المادة الفعالة |
-| price | Price, Tariff, السعر, السعر الرسمي, Public Price |
+| price | Price, Tariff, السعر، السعر الرسمي, Public Price |
 | manufacturer | Manufacturer, Company, الشركة |
 | strength | Strength, التركيز |
 | pack | Pack, العبوة |
@@ -88,7 +90,7 @@ Path: `functions/eda-tariff-sync/`
 |------|------|
 | Cron / schedule | `{}` or `{ "mode": "cron", "limit": 50 }` |
 | Manual file URL | `{ "mode": "url", "url": "https://.../moh-eda-tariff.json" }` |
-| Single product | `{ "name_en": "Panadol", "price_egp": 32.5 }` |
+| Single product | Disabled: an official tariff JSON file is required |
 
 **Env:** `APPWRITE_API_KEY`, `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_DATABASE_ID`, `APPWRITE_MEDICINES_COLLECTION_ID`, optional `TARIFF_JSON_URL`, `TARIFF_CRON_LIMIT`.
 
@@ -114,3 +116,21 @@ EgyptDwa and pharmacy scripts should **not** overwrite `official_tariff_egp`. Th
 - Tariff circulars change; re-run parse + enrich after each official list release.
 - Do not scrape EDA portals aggressively; use official downloads or licensed data feeds when available.
 - `has_verified_dataset` remains independent (monograph quality), not automatic from price alone.
+
+## Offline fixture and real-file drop-in
+
+The fixture contains synthetic products and prices, **not official medicine prices**. Always parse it with `--fixture`; both CLI and scheduled function refuse marked fixtures in write mode.
+
+```bash
+node scripts/parse-moh-eda-tariff.mjs --fixture --input scripts/fixtures/moh-eda-tariff.csv --out /tmp/moh-eda-fixture.json
+node scripts/enrich-appwrite-from-moh-tariff.mjs --dry-run --data /tmp/moh-eda-fixture.json --export scripts/fixtures/moh-eda-medicines.json --report /tmp/moh-eda-dry-run.json
+node scripts/test-moh-tariff.mjs
+```
+
+Expected: 5 scanned, 3 matched, 2 unmatched, 2 planned, 1 skipped, 0 patched. The existing tariff stays unchanged; the observed display price and source stay unchanged; negative prices and ambiguous medicine names cannot produce updates.
+
+For real data, place a verified regulator CSV outside version control, replace `--input` with its path, omit `--fixture`, and use `--version <circular-id>` (maximum 128 characters). Export current medicines, run schema ensure, dry-run, review the report, then use `--write`. Do not use fixture exports for production. No full official CSV is bundled.
+
+Matching requires a unique exact normalized English/Arabic name and agreement on every supplied strength, pack, and registration number. Missing catalog identity fields, duplicate tariff matches, and ambiguous names are skipped for operator review; fuzzy matching is disabled. The exporter preserves tariff and identity fields. Writes re-read each live document before building the patch; run with other price writers paused because read-then-patch is not atomic. Schema errors fail without a display-only retry. Reports with write errors exit nonzero.
+
+The scheduled function is also fill-only, rejects manual prices and fixture files, and requires exact unique matches. Deploy its updated code before resuming an existing scheduled deployment; repository changes do not update the deployed function automatically.

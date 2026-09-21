@@ -1,0 +1,8 @@
+[
+  {"$id":"fixture-empty","name_en":"Fixture Empty","official_tariff_egp":null},
+  {"$id":"fixture-existing","name_en":"Fixture Existing","official_tariff_egp":20,"current_price_egp":20,"price_source":"moh_eda_tariff","tariff_updated_at":"2026-01-01T00:00:00.000Z","tariff_list_version":"original"},
+  {"$id":"fixture-observed","name_en":"Fixture Observed","current_price_egp":27,"price_source":"drugeye"},
+  {"$id":"fixture-invalid","name_en":"Fixture Invalid"},
+  {"$id":"fixture-ambiguous-1","name_en":"Fixture Ambiguous"},
+  {"$id":"fixture-ambiguous-2","name_en":"Fixture Ambiguous"}
+]

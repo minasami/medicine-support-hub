@@ -13,6 +13,7 @@
  *   scripts/reports/appwrite-medicines-export.json
  */
 
+import "./lib/tariff-appwrite.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,6 +92,13 @@ function pick(doc) {
     product_type: doc.product_type || null,
     current_price_egp:
       doc.current_price_egp != null ? Number(doc.current_price_egp) : null,
+    official_tariff_egp: doc.official_tariff_egp ?? null,
+    price_source: doc.price_source ?? null,
+    tariff_updated_at: doc.tariff_updated_at ?? null,
+    tariff_list_version: doc.tariff_list_version ?? null,
+    strength: doc.strength ?? null,
+    pack: doc.pack ?? null,
+    registration_no: doc.registration_no ?? null,
     has_verified_dataset: Boolean(doc.has_verified_dataset),
   };
 }

@@ -1,0 +1,6 @@
+الاسم الانجليزي,الاسم التجاري,السعر الرسمي
+Fixture Empty,تجريبي فارغ,١٢٫٥٠
+Fixture Existing,تجريبي موجود,99
+Fixture Observed,تجريبي مرصود,30
+Fixture Invalid,تجريبي غير صالح,-25
+Fixture Ambiguous,تجريبي متكرر,40
