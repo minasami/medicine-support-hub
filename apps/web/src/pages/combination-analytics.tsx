@@ -4,15 +4,15 @@ import { databases } from "@/lib/appwrite";
 import { useLanguage } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  rankCombinationPairs,
-  seedObservationItems,
-  type CombinationSourceItem,
-} from "@/lib/medicine-combinations";
+import { seedObservationItems, type CombinationSourceItem } from "@/lib/medicine-combinations";
+import { rankObservedPairs, sortRanked } from "@/lib/pair-ranking";
+import { companionsForAgent } from "@/lib/pair-recommendations";
+import { ObservedCompanions } from "@/components/observed-companions";
 import { DB } from "@/components/rx/rx-types";
 import { Link } from "wouter";
 
 type Source = "live" | "seed" | "empty";
+type SortMode = "frequency" | "alerts-first";
 
 async function loadLiveItems(): Promise<CombinationSourceItem[]> {
   const list = await databases.listDocuments(DB, "prescription_items", [
@@ -36,6 +36,8 @@ export default function CombinationAnalyticsPage() {
   const [source, setSource] = useState<Source>("empty");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>("frequency");
+  const [focus, setFocus] = useState("");
 
   const load = async (preferLive: boolean) => {
     setLoading(true);
@@ -64,7 +66,12 @@ export default function CombinationAnalyticsPage() {
     void load(true);
   }, []);
 
-  const report = useMemo(() => rankCombinationPairs(items, 30), [items]);
+  const report = useMemo(() => rankObservedPairs(items, 30), [items]);
+  const rows = useMemo(() => sortRanked(report.ranked, sortMode), [report.ranked, sortMode]);
+  const companions = useMemo(
+    () => (focus ? companionsForAgent(focus, report.ranked, 8) : []),
+    [focus, report.ranked],
+  );
 
   return (
     <div className="container mx-auto max-w-5xl px-3 py-6 pb-24">
@@ -75,8 +82,8 @@ export default function CombinationAnalyticsPage() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {t(
-              "Observed pairs from multi-item prescriptions. Counts are aggregated — no patient identifiers.",
-              "أزواج ملاحظة من الروشتات متعددة الأصناف. الأعداد مجمّعة — بلا معرفات مرضى.",
+              "Observed pairs from multi-item prescriptions. Counts are aggregated — no patient identifiers. Badges are curated overlays, not a clinical checker.",
+              "أزواج ملاحظة من الروشتات متعددة الأصناف. الأعداد مجمّعة — بلا معرفات مرضى. الشارات طبقات مرجعية وليست فاحصًا سريريًا.",
             )}
           </p>
         </div>
@@ -104,13 +111,30 @@ export default function CombinationAnalyticsPage() {
           [t("Regimens", "الروشتات"), report.regimens],
           [t("Multi-drug", "متعددة"), report.multiDrugRegimens],
           [t("Unique agents", "مواد فريدة"), report.uniqueAgents],
-          [t("Ranked pairs", "أزواج مرتبة"), report.pairs.length],
+          [t("Ranked pairs", "أزواج مرتبة"), report.ranked.length],
         ].map(([label, value]) => (
           <div key={String(label)} className="rounded-2xl border bg-card p-3">
             <div className="text-[11px] text-muted-foreground">{label}</div>
             <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
           </div>
         ))}
+      </div>
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant={sortMode === "frequency" ? "default" : "outline"}
+          onClick={() => setSortMode("frequency")}
+        >
+          {t("Rank by frequency", "ترتيب حسب التكرار")}
+        </Button>
+        <Button
+          size="sm"
+          variant={sortMode === "alerts-first" ? "default" : "outline"}
+          onClick={() => setSortMode("alerts-first")}
+        >
+          {t("Alerts first", "التنبيهات أولًا")}
+        </Button>
       </div>
 
       <section className="mb-6">
@@ -121,30 +145,47 @@ export default function CombinationAnalyticsPage() {
           <table className="w-full text-sm">
             <thead className="bg-emerald-800 text-white">
               <tr>
+                <th className="p-2 text-left">#</th>
                 <th className="p-2 text-left">{t("Pair", "الزوج")}</th>
                 <th className="p-2 text-right">{t("Regimens", "روشتات")}</th>
-                <th className="p-2 text-right">{t("Share of multi-drug", "نسبة المتعددة")}</th>
+                <th className="p-2 text-right">{t("Share", "النسبة")}</th>
+                <th className="p-2 text-left">{t("Overlay", "طبقة")}</th>
               </tr>
             </thead>
             <tbody>
-              {report.pairs.map((p) => (
+              {rows.map((p) => (
                 <tr key={p.key} className="border-t">
+                  <td className="p-2 tabular-nums text-muted-foreground">{p.rank}</td>
                   <td className="p-2">
-                    <Link href={`/medicines?q=${encodeURIComponent(p.a)}`} className="font-medium text-emerald-800 hover:underline">
+                    <button type="button" className="font-medium text-emerald-800 hover:underline" onClick={() => setFocus(p.a)}>
                       {p.a}
-                    </Link>
+                    </button>
                     <span className="mx-1.5 text-muted-foreground">+</span>
-                    <Link href={`/medicines?q=${encodeURIComponent(p.b)}`} className="font-medium text-emerald-800 hover:underline">
+                    <button type="button" className="font-medium text-emerald-800 hover:underline" onClick={() => setFocus(p.b)}>
                       {p.b}
-                    </Link>
+                    </button>
                   </td>
                   <td className="p-2 text-right tabular-nums">{p.count}</td>
                   <td className="p-2 text-right tabular-nums">{Math.round(p.share * 100)}%</td>
+                  <td className="p-2">
+                    <div className="flex flex-wrap gap-1">
+                      {p.overlay.oncHigh ? (
+                        <Badge variant="destructive">{t("ONC high", "تنبيه ONC")}</Badge>
+                      ) : null}
+                      {p.overlay.ddinterLevel ? (
+                        <Badge variant={p.overlay.ddinterLevel === "major" ? "destructive" : "secondary"}>
+                          DDInter {p.overlay.ddinterLevel}
+                        </Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
-              {!report.pairs.length ? (
+              {!rows.length ? (
                 <tr>
-                  <td colSpan={3} className="p-4 text-center text-muted-foreground">
+                  <td colSpan={5} className="p-4 text-center text-muted-foreground">
                     {t("No multi-drug regimens yet.", "لا توجد روشتات متعددة بعد.")}
                   </td>
                 </tr>
@@ -154,22 +195,30 @@ export default function CombinationAnalyticsPage() {
         </div>
       </section>
 
-      <section>
+      {focus ? <ObservedCompanions agentLabel={focus} items={companions} /> : null}
+
+      <section className="mt-6">
         <h2 className="mb-2 text-sm font-semibold">
           {t("Agents appearing most often", "المواد الأكثر ظهورًا")}
         </h2>
         <div className="flex flex-wrap gap-1.5">
           {report.topAgents.map((a) => (
-            <Link
+            <button
               key={a.key}
-              href={`/medicines?q=${encodeURIComponent(a.label)}`}
+              type="button"
+              onClick={() => setFocus(a.label)}
               className="rounded-full border bg-card px-3 py-1 text-xs hover:border-emerald-500/40"
             >
               {a.label}
               <span className="ms-1.5 tabular-nums text-muted-foreground">{a.count}</span>
-            </Link>
+            </button>
           ))}
         </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          <Link href="/medicines" className="text-emerald-800 hover:underline">
+            {t("Back to encyclopedia", "العودة للموسوعة")}
+          </Link>
+        </p>
       </section>
     </div>
   );
