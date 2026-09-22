@@ -57,6 +57,11 @@ onlyBuiltDependencies:
   - core-js
 
 overrides:
+  # @capacitor/cli@6 uses tslib __importDefault(require('tar')).extract.
+  # tar@7 is ESM (__esModule, no .default) so extractTemplate crashes:
+  # TypeError: Cannot read properties of undefined (reading 'extract').
+  # CLI declares tar@^6.1.11; pin 6.x so pnpm cannot hoist tar@7 into the CLI.
+  tar: 6.2.1
   '@esbuild-kit/esm-loader': npm:tsx@^4.21.0
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-arm64': '-'
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-x64': '-'
@@ -79,7 +84,6 @@ overrides:
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-arm64-msvc': '-'
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc': '-'
   esbuild: 0.27.3
-  tar: ^7.5.22
   postcss: ^8.5.26
   nanoid: ^3.3.17
   esbuild>@esbuild/aix-ppc64: '-'

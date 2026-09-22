@@ -115,6 +115,33 @@ versionName "<x.y.z>"
 3. Play Console (`octoberservice1@gmail.com`) → **Testing → Internal testing** and **Closed testing (Alpha)** show the new release as completed.
 4. Install from the tester join link on a device.
 
+
+## Troubleshooting: `cap sync android` / extractTemplate
+
+If **Build signed AAB** fails with:
+
+```text
+TypeError: Cannot read properties of undefined (reading 'extract')
+  at extractTemplate (.../@capacitor/cli/.../util/template.js)
+```
+
+Root cause under pnpm: `@capacitor/cli@6` does `tslib.__importDefault(require('tar')).extract`. **tar@7** is ESM (`__esModule`, no `.default`), so `.extract` throws. Do **not** override `tar` to `^7`.
+
+Fix (already in `pnpm-workspace.yaml`):
+
+```yaml
+overrides:
+  tar: 6.2.1
+```
+
+Verify locally after `pnpm install`:
+
+```bash
+node -e "console.log(require('@capacitor/cli/package.json') && require(require.resolve('tar',{paths:[require.resolve('@capacitor/cli')]} )/package.json').version)"
+# expect 6.x under the CLI; then:
+npx cap sync android
+```
+
 ## Related
 
 - Manual checklist: [`CHECKLIST.md`](./CHECKLIST.md)
