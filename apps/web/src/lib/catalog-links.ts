@@ -98,6 +98,13 @@ export function companyCollectionUrl(name: string): string {
   return `/company-products/${encodeCollectionValue(value)}`;
 }
 
+/** Filterable manufacturer collection (sort / form / INN), not the SEO profile. */
+export function companyProductsFilterUrl(name: string): string {
+  const value = String(name || "").trim();
+  if (!value) return "/companies";
+  return `/company-products/${encodeCollectionValue(value)}`;
+}
+
 /**
  * Build monograph URL.
  */

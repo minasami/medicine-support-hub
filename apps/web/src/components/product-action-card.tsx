@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   alternativesCollectionUrl,
   companyCollectionUrl,
+  companyProductsFilterUrl,
   encyclopediaProductUrl,
   genericCollectionUrl,
   similarsCollectionUrl,
@@ -125,9 +126,9 @@ export function ProductActionCard({
 
         {company ? (
           <Button asChild variant="ghost" size="sm" className="w-full">
-            <Link href={companyCollectionUrl(company)}>
+            <Link href={companyProductsFilterUrl(company)}>
               <Building2 className="mr-1 h-4 w-4" />
-              {t("Company portfolio", "محفظة الشركة")}
+              {t("Filter company products", "تصفية منتجات الشركة")}
             </Link>
           </Button>
         ) : null}
