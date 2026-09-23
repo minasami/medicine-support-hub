@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { seedObservationItems, type CombinationSourceItem } from "@/lib/medicine-combinations";
 import { rankObservedPairs, sortRanked, type PairSortMode } from "@/lib/pair-ranking";
 import { companionsForAgent } from "@/lib/pair-recommendations";
-import { recordPairEvent } from "@/lib/pair-interactions";
+import { hydrateInterestFromAppwrite, recordPairEvent } from "@/lib/pair-interactions";
 import { ObservedCompanions } from "@/components/observed-companions";
 import { DB } from "@/components/rx/rx-types";
 import { Link } from "wouter";
@@ -38,11 +38,14 @@ export default function CombinationAnalyticsPage() {
   const [error, setError] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<PairSortMode>("frequency");
   const [focus, setFocus] = useState("");
+  const [interestEpoch, setInterestEpoch] = useState(0);
 
   const load = async (preferLive: boolean) => {
     setLoading(true);
     setError(null);
     try {
+      await hydrateInterestFromAppwrite();
+      setInterestEpoch((n) => n + 1);
       if (preferLive) {
         const live = await loadLiveItems();
         if (live.length) {
@@ -66,7 +69,7 @@ export default function CombinationAnalyticsPage() {
     void load(true);
   }, []);
 
-  const report = useMemo(() => rankObservedPairs(items, 30), [items]);
+  const report = useMemo(() => rankObservedPairs(items, 30), [items, interestEpoch]);
   const rows = useMemo(() => sortRanked(report.ranked, sortMode), [report.ranked, sortMode]);
   const companions = useMemo(
     () => (focus ? companionsForAgent(focus, report.ranked, 8) : []),
@@ -82,8 +85,8 @@ export default function CombinationAnalyticsPage() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {t(
-              "Observed pairs from multi-item prescriptions. Counts are aggregated — no patient identifiers. Interest is optional and device-local.",
-              "أزواج ملاحظة من الروشتات متعددة الأصناف. الأعداد مجمّعة — بلا معرفات مرضى. الاهتمام اختياري ومحلي على الجهاز.",
+              "Observed pairs from multi-item prescriptions. Counts are aggregated — no patient identifiers. Interest counters are stored in Appwrite without user ids.",
+              "أزواج ملاحظة من الروشتات متعددة الأصناف. الأعداد مجمّعة — بلا معرفات مرضى. عدادات الاهتمام في Appwrite بلا معرّف مستخدم.",
             )}
           </p>
         </div>
