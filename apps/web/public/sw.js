@@ -1,3 +1,37 @@
+/* Capacitor local WebView origins must never keep a service worker.
+ * Old https://localhost registrations poison Cache Storage across Play updates
+ * (stale shell → blank white screen). Self-destruct + clear caches immediately.
+ */
+const CAPACITOR_LOCAL_HOSTS = new Set(["localhost", "app.medicinesupport.local"]);
+function isCapacitorLocalOrigin() {
+  const host = self.location.hostname || "";
+  return CAPACITOR_LOCAL_HOSTS.has(host) || /\.local$/i.test(host);
+}
+
+if (isCapacitorLocalOrigin()) {
+  self.addEventListener("install", (event) => {
+    event.waitUntil(self.skipWaiting());
+  });
+  self.addEventListener("activate", (event) => {
+    event.waitUntil(
+      (async () => {
+        try {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((key) => caches.delete(key)));
+        } catch (_) {}
+        try {
+          await self.registration.unregister();
+        } catch (_) {}
+        try {
+          const clients = await self.clients.matchAll({ type: "window" });
+          await Promise.all(clients.map((client) => client.navigate(client.url)));
+        } catch (_) {}
+      })(),
+    );
+  });
+  // No fetch handler — never intercept Capacitor asset loads.
+} else {
+
 const CACHE_VERSION = "msh-pwa-v3-20260714";
 const APP_SHELL = [
   "/",
@@ -146,3 +180,5 @@ self.addEventListener("fetch", (event) => {
     })(),
   );
 });
+
+}

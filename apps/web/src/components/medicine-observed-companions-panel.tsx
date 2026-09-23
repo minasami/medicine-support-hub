@@ -65,9 +65,14 @@ export function MedicineObservedCompanionsPanel({
         ? parseNameKeyedCatalogId(catalogId)
         : null;
       const byName = await fetchMedicineByName(nameKey || catalogId).catch(() => null);
-      const byId =
-        byName ||
-        (await fetchMedicineByCanonicalId(catalogId).catch(() => null));
+      const numericId = Number(catalogId);
+      const byCanonical =
+        !byName &&
+        Number.isFinite(numericId) &&
+        String(numericId) === String(catalogId).trim()
+          ? await fetchMedicineByCanonicalId(numericId).catch(() => null)
+          : null;
+      const byId = byName || byCanonical;
       const label =
         byId?.scientific_name ||
         byId?.name_en ||

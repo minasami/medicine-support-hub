@@ -3,6 +3,58 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <style id="msh-boot-style">
+      html, body { margin: 0; min-height: 100%; background: #0f766e; }
+      #msh-boot {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 1.5rem;
+        font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+        color: #ecfdf5;
+        text-align: center;
+      }
+      #msh-boot .en { font-size: 1.05rem; font-weight: 600; }
+      #msh-boot .ar { font-size: 1rem; opacity: 0.95; direction: rtl; }
+    </style>
+    <script>
+      /* Cap native / local WebView: kill SW + Cache Storage BEFORE the module
+         bundle loads. Critical when an old SW serves a stale index that never
+         reaches the main.tsx unregister path (blank white screen). */
+      (function () {
+        try {
+          var host = location.hostname || "";
+          var isLocalCapOrigin =
+            host === "localhost" ||
+            host === "app.medicinesupport.local" ||
+            /\.local$/i.test(host);
+          var hasCap = typeof window.Capacitor !== "undefined";
+          var native =
+            hasCap &&
+            window.Capacitor &&
+            typeof window.Capacitor.isNativePlatform === "function" &&
+            window.Capacitor.isNativePlatform();
+          if (!(native || isLocalCapOrigin || hasCap)) return;
+          if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (r) {
+                try { r.unregister(); } catch (e) {}
+              });
+            }).catch(function () {});
+          }
+          if ("caches" in window && caches.keys) {
+            caches.keys().then(function (keys) {
+              keys.forEach(function (k) {
+                try { caches.delete(k); } catch (e) {}
+              });
+            }).catch(function () {});
+          }
+        } catch (e) {}
+      })();
+    </script>
     <!-- Google Tag Manager -->
     <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
     new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -133,7 +185,12 @@
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WLV5JX7C"
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <!-- End Google Tag Manager (noscript) -->
-    <div id="root"></div>
+    <div id="root">
+      <div id="msh-boot" role="status" aria-live="polite">
+        <div class="en">Loading Medicine Support Hub…</div>
+        <div class="ar">جاري تحميل منصة دعم الدواء…</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
