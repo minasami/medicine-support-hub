@@ -8,8 +8,10 @@ import { databases } from "@/lib/appwrite";
 import { DB } from "@/components/rx/rx-types";
 
 const KEY = "msh:pair-interest:v1";
+const SESSION_WRITES = "msh:pair-interest-writes:v1";
 const COLLECTION = "pair_interest";
 const lastSent = new Map<string, number>();
+const MAX_REMOTE_WRITES_PER_SESSION = 40;
 
 export type PairInterest = {
   impressions: number;
@@ -21,6 +23,27 @@ export type InterestStore = Record<string, PairInterest>;
 
 function empty(): PairInterest {
   return { impressions: 0, clicks: 0, openBoth: 0 };
+}
+
+function sessionWrites(): number {
+  if (typeof window === "undefined") return MAX_REMOTE_WRITES_PER_SESSION;
+  try {
+    return Number(sessionStorage.getItem(SESSION_WRITES) || 0);
+  } catch {
+    return MAX_REMOTE_WRITES_PER_SESSION;
+  }
+}
+
+function bumpSessionWrites(): boolean {
+  if (typeof window === "undefined") return false;
+  const n = sessionWrites();
+  if (n >= MAX_REMOTE_WRITES_PER_SESSION) return false;
+  try {
+    sessionStorage.setItem(SESSION_WRITES, String(n + 1));
+  } catch {
+    return false;
+  }
+  return true;
 }
 
 export function loadInterest(): InterestStore {
@@ -79,6 +102,7 @@ async function persistRemote(
   const now = Date.now();
   if ((lastSent.get(gate) || 0) > now - 2500 && kind === "impression") return;
   lastSent.set(gate, now);
+  if (!bumpSessionWrites()) return;
 
   const field = kind === "openBoth" ? "open_both" : kind === "click" ? "clicks" : "impressions";
   try {
