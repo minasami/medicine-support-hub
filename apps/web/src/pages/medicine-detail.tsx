@@ -7,7 +7,9 @@ export default function MedicineDetail() {
   const [, p2] = useRoute("/drug/:id");
   const [, p3] = useRoute("/catalog/:id");
   const [, p4] = useRoute("/medicine/:id");
-  const catalogId = String(p1?.id || p2?.id || p3?.id || p4?.id || "");
+  const catalogId = String(
+    p1?.id || p2?.id || p3?.id || p4?.id || "",
+  );
 
   return (
     <>
