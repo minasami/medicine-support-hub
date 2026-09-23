@@ -1,3 +1,4 @@
+import { collectPages, comparePrices } from "@/lib/collection-results";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { ArrowLeft } from "lucide-react";
@@ -143,31 +144,18 @@ export default function RelatedProductsPage() {
             : mode === "alternatives"
               ? { drugClass: value }
               : { manufacturer: value };
-        const collected: MedicineListItem[] = [];
-        const seen = new Set<string>();
-        let cursor: string | null = null;
-        for (let page = 0; page < 5; page++) {
-          const exact = await fetchMedicinesPage({
-            limit: 100,
-            cursorAfter: cursor,
-            filters: baseFilters,
-          });
-          for (const row of exact.items || []) {
-            const key = `${row.canonical_id}-${row.name_en || ""}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            collected.push(row);
-          }
-          if (!exact.hasMore || !exact.nextCursor) break;
-          cursor = exact.nextCursor;
-        }
-        let rows = collected;
+        const keyOf = (row: MedicineListItem) => `${row.canonical_id}-${row.name_en || ""}`;
+        let rows = await collectPages(
+          (cursor) => fetchMedicinesPage({ limit: 100, cursorAfter: cursor, filters: baseFilters }),
+          keyOf, () => cancelled,
+        );
+        if (cancelled) return;
         if (!rows.length) {
-          const fallback = await fetchMedicinesPage({
-            limit: 100,
-            filters: { query: value },
-          });
-          rows = (fallback.items || []).filter((row) => {
+          const fallback = await collectPages(
+            (cursor) => fetchMedicinesPage({ limit: 100, cursorAfter: cursor, filters: { query: value } }),
+            keyOf, () => cancelled,
+          );
+          rows = fallback.filter((row) => {
             const needle = value.toLowerCase();
             if (mode === "similars") {
               return String(row.scientific_name || "").toLowerCase().includes(needle);
@@ -228,8 +216,9 @@ export default function RelatedProductsPage() {
           String(b.name_en || b.name_ar || ""),
         );
       }
-      if (sort === "price-asc") return priceOf(a) - priceOf(b);
-      if (sort === "price-desc") return priceOf(b) - priceOf(a);
+      if (sort === "price-asc" || sort === "price-desc") {
+        return comparePrices(priceOf(a), priceOf(b), sort === "price-desc");
+      }
       if (sort === "form") {
         return String(a.dosage_form || "").localeCompare(String(b.dosage_form || ""));
       }

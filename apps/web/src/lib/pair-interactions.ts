@@ -3,8 +3,8 @@
  * Local cache + Appwrite collection `pair_interest`.
  */
 
-import { ID, Query } from "appwrite";
-import { databases } from "@/lib/appwrite";
+import { Query } from "appwrite";
+import { databases, functions } from "@/lib/appwrite";
 import { DB } from "@/components/rx/rx-types";
 
 const KEY = "msh:pair-interest:v1";
@@ -104,24 +104,8 @@ async function persistRemote(
   lastSent.set(gate, now);
   if (!bumpSessionWrites()) return;
 
-  const field = kind === "openBoth" ? "open_both" : kind === "click" ? "clicks" : "impressions";
   try {
-    const found = await databases.listDocuments(DB, COLLECTION, [
-      Query.equal("pair_key", pairKey),
-      Query.limit(1),
-    ]);
-    const doc = found.documents[0] as { $id: string; impressions?: number; clicks?: number; open_both?: number } | undefined;
-    if (!doc) {
-      await databases.createDocument(DB, COLLECTION, ID.unique(), {
-        pair_key: pairKey.slice(0, 128),
-        impressions: kind === "impression" ? 1 : 0,
-        clicks: kind === "click" ? 1 : 0,
-        open_both: kind === "openBoth" ? 1 : 0,
-      });
-      return;
-    }
-    const next = Number(doc[field] || 0) + 1;
-    await databases.updateDocument(DB, COLLECTION, doc.$id, { [field]: next });
+    await functions.createExecution("record-pair-interest", JSON.stringify({ pairKey, kind }), false);
   } catch {
     /* stay local */
   }

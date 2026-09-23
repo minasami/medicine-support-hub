@@ -233,6 +233,7 @@ export function PlatformFieldStandardizer() {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mapElementRef = useRef<HTMLDivElement | null>(null);
+  const [leaflet, setLeaflet] = useState<LeafletGlobal | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const markerRef = useRef<LeafletMarker | null>(null);
 
@@ -338,12 +339,19 @@ export function PlatformFieldStandardizer() {
   }, [target, cityQuery, country?.code, t]);
 
   useEffect(() => {
-    if (!target || !mapElementRef.current) return;
-    const L = (window as unknown as { L?: LeafletGlobal }).L;
-    if (!L) {
-      setError(t("The map library could not load. City search still works.", "تعذر تحميل مكتبة الخريطة، لكن البحث عن المدينة ما زال متاحًا."));
-      return;
-    }
+    if (!target) return;
+    let cancelled = false;
+    void import("@/lib/leaflet").then(({ default: L }) => {
+      if (!cancelled) setLeaflet(L as unknown as LeafletGlobal);
+    }).catch(() => {
+      if (!cancelled) setError(t("The map library could not load. City search still works.", "تعذر تحميل مكتبة الخريطة، لكن البحث عن المدينة ما زال متاحًا."));
+    });
+    return () => { cancelled = true; };
+  }, [target, t]);
+
+  useEffect(() => {
+    if (!target || !mapElementRef.current || !leaflet) return;
+    const L = leaflet;
     const start: [number, number] = [
       latitude ?? country?.lat ?? DEFAULT_CENTER[0],
       longitude ?? country?.lon ?? DEFAULT_CENTER[1],
@@ -366,13 +374,14 @@ export function PlatformFieldStandardizer() {
     });
     mapRef.current = map;
     markerRef.current = marker;
-    window.setTimeout(() => map.invalidateSize(), 80);
+    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 80);
     return () => {
+      window.clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
     };
-  }, [target]);
+  }, [target, leaflet]);
 
   useEffect(() => {
     if (!target || latitude == null || longitude == null) return;
