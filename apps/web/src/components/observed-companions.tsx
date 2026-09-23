@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import type { CompanionRec } from "@/lib/pair-recommendations";
+import { recordPairEvent } from "@/lib/pair-interactions";
 import { useLanguage } from "@/lib/i18n";
 
 export function ObservedCompanions({
@@ -11,6 +13,11 @@ export function ObservedCompanions({
   items: CompanionRec[];
 }) {
   const { t } = useLanguage();
+
+  useEffect(() => {
+    for (const c of items) recordPairEvent(c.pairKey, "impression");
+  }, [items]);
+
   if (!items.length) return null;
   return (
     <section className="mt-6">
@@ -32,6 +39,7 @@ export function ObservedCompanions({
             <Link
               href={`/medicines?q=${encodeURIComponent(c.agentLabel)}`}
               className="font-medium text-emerald-800 hover:underline"
+              onClick={() => recordPairEvent(c.pairKey, "click")}
             >
               {c.agentLabel}
             </Link>

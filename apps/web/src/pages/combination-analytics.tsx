@@ -5,14 +5,14 @@ import { useLanguage } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { seedObservationItems, type CombinationSourceItem } from "@/lib/medicine-combinations";
-import { rankObservedPairs, sortRanked } from "@/lib/pair-ranking";
+import { rankObservedPairs, sortRanked, type PairSortMode } from "@/lib/pair-ranking";
 import { companionsForAgent } from "@/lib/pair-recommendations";
+import { hydrateInterestFromAppwrite, recordPairEvent } from "@/lib/pair-interactions";
 import { ObservedCompanions } from "@/components/observed-companions";
 import { DB } from "@/components/rx/rx-types";
 import { Link } from "wouter";
 
 type Source = "live" | "seed" | "empty";
-type SortMode = "frequency" | "alerts-first";
 
 async function loadLiveItems(): Promise<CombinationSourceItem[]> {
   const list = await databases.listDocuments(DB, "prescription_items", [
@@ -36,13 +36,16 @@ export default function CombinationAnalyticsPage() {
   const [source, setSource] = useState<Source>("empty");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sortMode, setSortMode] = useState<SortMode>("frequency");
+  const [sortMode, setSortMode] = useState<PairSortMode>("frequency");
   const [focus, setFocus] = useState("");
+  const [interestEpoch, setInterestEpoch] = useState(0);
 
   const load = async (preferLive: boolean) => {
     setLoading(true);
     setError(null);
     try {
+      await hydrateInterestFromAppwrite();
+      setInterestEpoch((n) => n + 1);
       if (preferLive) {
         const live = await loadLiveItems();
         if (live.length) {
@@ -66,7 +69,7 @@ export default function CombinationAnalyticsPage() {
     void load(true);
   }, []);
 
-  const report = useMemo(() => rankObservedPairs(items, 30), [items]);
+  const report = useMemo(() => rankObservedPairs(items, 30), [items, interestEpoch]);
   const rows = useMemo(() => sortRanked(report.ranked, sortMode), [report.ranked, sortMode]);
   const companions = useMemo(
     () => (focus ? companionsForAgent(focus, report.ranked, 8) : []),
@@ -82,16 +85,14 @@ export default function CombinationAnalyticsPage() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {t(
-              "Observed pairs from multi-item prescriptions. Counts are aggregated — no patient identifiers. Badges are curated overlays, not a clinical checker.",
-              "أزواج ملاحظة من الروشتات متعددة الأصناف. الأعداد مجمّعة — بلا معرفات مرضى. الشارات طبقات مرجعية وليست فاحصًا سريريًا.",
+              "Observed pairs from multi-item prescriptions. Counts are aggregated — no patient identifiers. Interest counters are stored in Appwrite without user ids.",
+              "أزواج ملاحظة من الروشتات متعددة الأصناف. الأعداد مجمّعة — بلا معرفات مرضى. عدادات الاهتمام في Appwrite بلا معرّف مستخدم.",
             )}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={source === "live" ? "default" : "secondary"}>
-            {source === "live"
-              ? t("Live items", "بيانات حية")
-              : t("Seed preview", "معاينة تجريبية")}
+            {source === "live" ? t("Live items", "بيانات حية") : t("Seed preview", "معاينة تجريبية")}
           </Badge>
           <Button size="sm" variant="outline" onClick={() => void load(true)} disabled={loading}>
             {t("Refresh", "تحديث")}
@@ -101,8 +102,7 @@ export default function CombinationAnalyticsPage() {
 
       {error ? (
         <p className="mb-3 text-xs text-amber-800">
-          {t("Live collection unavailable — showing seed pairs.", "المجموعة الحية غير متاحة — عرض أزواج تجريبية.")}{" "}
-          {error}
+          {t("Live collection unavailable — showing seed pairs.", "المجموعة الحية غير متاحة — عرض أزواج تجريبية.")} {error}
         </p>
       ) : null}
 
@@ -121,26 +121,19 @@ export default function CombinationAnalyticsPage() {
       </div>
 
       <div className="mb-3 flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant={sortMode === "frequency" ? "default" : "outline"}
-          onClick={() => setSortMode("frequency")}
-        >
+        <Button size="sm" variant={sortMode === "frequency" ? "default" : "outline"} onClick={() => setSortMode("frequency")}>
           {t("Rank by frequency", "ترتيب حسب التكرار")}
         </Button>
-        <Button
-          size="sm"
-          variant={sortMode === "alerts-first" ? "default" : "outline"}
-          onClick={() => setSortMode("alerts-first")}
-        >
+        <Button size="sm" variant={sortMode === "interest" ? "default" : "outline"} onClick={() => setSortMode("interest")}>
+          {t("Interest", "الاهتمام")}
+        </Button>
+        <Button size="sm" variant={sortMode === "alerts-first" ? "default" : "outline"} onClick={() => setSortMode("alerts-first")}>
           {t("Alerts first", "التنبيهات أولًا")}
         </Button>
       </div>
 
       <section className="mb-6">
-        <h2 className="mb-2 text-sm font-semibold">
-          {t("Most common pairs", "الأزواج الأكثر شيوعًا")}
-        </h2>
+        <h2 className="mb-2 text-sm font-semibold">{t("Most common pairs", "الأزواج الأكثر شيوعًا")}</h2>
         <div className="overflow-x-auto rounded-2xl border">
           <table className="w-full text-sm">
             <thead className="bg-emerald-800 text-white">
@@ -157,11 +150,25 @@ export default function CombinationAnalyticsPage() {
                 <tr key={p.key} className="border-t">
                   <td className="p-2 tabular-nums text-muted-foreground">{p.rank}</td>
                   <td className="p-2">
-                    <button type="button" className="font-medium text-emerald-800 hover:underline" onClick={() => setFocus(p.a)}>
+                    <button
+                      type="button"
+                      className="font-medium text-emerald-800 hover:underline"
+                      onClick={() => {
+                        recordPairEvent(p.key, "click");
+                        setFocus(p.a);
+                      }}
+                    >
                       {p.a}
                     </button>
                     <span className="mx-1.5 text-muted-foreground">+</span>
-                    <button type="button" className="font-medium text-emerald-800 hover:underline" onClick={() => setFocus(p.b)}>
+                    <button
+                      type="button"
+                      className="font-medium text-emerald-800 hover:underline"
+                      onClick={() => {
+                        recordPairEvent(p.key, "click");
+                        setFocus(p.b);
+                      }}
+                    >
                       {p.b}
                     </button>
                   </td>
@@ -169,9 +176,7 @@ export default function CombinationAnalyticsPage() {
                   <td className="p-2 text-right tabular-nums">{Math.round(p.share * 100)}%</td>
                   <td className="p-2">
                     <div className="flex flex-wrap gap-1">
-                      {p.overlay.oncHigh ? (
-                        <Badge variant="destructive">{t("ONC high", "تنبيه ONC")}</Badge>
-                      ) : null}
+                      {p.overlay.oncHigh ? <Badge variant="destructive">{t("ONC high", "تنبيه ONC")}</Badge> : null}
                       {p.overlay.ddinterLevel ? (
                         <Badge variant={p.overlay.ddinterLevel === "major" ? "destructive" : "secondary"}>
                           DDInter {p.overlay.ddinterLevel}
@@ -198,9 +203,7 @@ export default function CombinationAnalyticsPage() {
       {focus ? <ObservedCompanions agentLabel={focus} items={companions} /> : null}
 
       <section className="mt-6">
-        <h2 className="mb-2 text-sm font-semibold">
-          {t("Agents appearing most often", "المواد الأكثر ظهورًا")}
-        </h2>
+        <h2 className="mb-2 text-sm font-semibold">{t("Agents appearing most often", "المواد الأكثر ظهورًا")}</h2>
         <div className="flex flex-wrap gap-1.5">
           {report.topAgents.map((a) => (
             <button

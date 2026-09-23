@@ -9,6 +9,8 @@ import {
 } from "@/lib/medicine-combinations";
 import { rankObservedPairs } from "@/lib/pair-ranking";
 import { companionsForAgent } from "@/lib/pair-recommendations";
+import { hydrateInterestFromAppwrite } from "@/lib/pair-interactions";
+import { noteSessionAgentView } from "@/lib/session-coview";
 import {
   fetchMedicineByCanonicalId,
   fetchMedicineByName,
@@ -44,10 +46,13 @@ export function MedicineObservedCompanionsPanel({
 }) {
   const [agent, setAgent] = useState("");
   const [items, setItems] = useState<CombinationSourceItem[]>([]);
+  const [interestEpoch, setInterestEpoch] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
+      await hydrateInterestFromAppwrite();
+      if (!cancelled) setInterestEpoch((n) => n + 1);
       const live = await loadLiveItems();
       if (!cancelled) setItems(live.length ? live : seedObservationItems());
     };
@@ -87,11 +92,15 @@ export function MedicineObservedCompanionsPanel({
     };
   }, [catalogId]);
 
+  useEffect(() => {
+    if (agent) noteSessionAgentView(agent);
+  }, [agent]);
+
   const companions = useMemo(() => {
     if (!agent) return [];
     const report = rankObservedPairs(items, 40);
     return companionsForAgent(agent, report.ranked, 8);
-  }, [agent, items]);
+  }, [agent, items, interestEpoch]);
 
   if (!agent || !companions.length) return null;
   return (
