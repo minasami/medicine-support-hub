@@ -43,9 +43,6 @@
       #msh-boot .msh-boot-reload:active { opacity: 0.85; }
     </style>
     <script>
-      /* Cap native / local WebView: kill SW + Cache Storage BEFORE the module
-         bundle loads. Critical when an old SW serves a stale index that never
-         reaches the main.tsx unregister path (blank white screen). */
       (function () {
         try {
           var host = location.hostname || "";
@@ -53,13 +50,8 @@
             host === "localhost" ||
             host === "app.medicinesupport.local" ||
             /\.local$/i.test(host);
-          var hasCap = typeof window.Capacitor !== "undefined";
-          var native =
-            hasCap &&
-            window.Capacitor &&
-            typeof window.Capacitor.isNativePlatform === "function" &&
-            window.Capacitor.isNativePlatform();
-          if (!(native || isLocalCapOrigin || hasCap)) return;
+          window.__MSH_NATIVE_SHELL__ = isLocalCapOrigin || typeof window.Capacitor !== "undefined";
+          if (!window.__MSH_NATIVE_SHELL__) return;
           if ("serviceWorker" in navigator) {
             navigator.serviceWorker.getRegistrations().then(function (regs) {
               regs.forEach(function (r) {
@@ -77,12 +69,16 @@
         } catch (e) {}
       })();
     </script>
-    <!-- Third-party tags stay in source for web; native shell still pays parse cost. -->
-    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-WLV5JX7C');</script>
+    <script>
+      (function () {
+        if (window.__MSH_NATIVE_SHELL__) return;
+        (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+        new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+        j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+        'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+        })(window,document,'script','dataLayer','GTM-WLV5JX7C');
+      })();
+    </script>
     <title>Medicine Support Hub | Connected Healthcare and Medicines Platform</title>
     <meta name="description" content="Medicine Support Hub connects medicine discovery, verified product intelligence, pharmaceutical company profiles and portfolios, patient support, NGO programs, pharmacy operations, procurement, and impact reporting." />
     <meta name="theme-color" content="#0b1f33" />
@@ -101,29 +97,40 @@
       (function () {
         var WAIT_MS = 20000;
         var BOOT_MS = 60000;
-        var started = Date.now();
+        var lastErr = "";
         function stillBooting() {
           return !!document.getElementById("msh-boot");
         }
+        function noteErr(msg) {
+          lastErr = String(msg || "").slice(0, 280);
+        }
+        window.addEventListener("error", function (ev) {
+          noteErr((ev && ev.message) || (ev && ev.filename) || "script error");
+        });
+        window.addEventListener("unhandledrejection", function (ev) {
+          noteErr(ev && ev.reason ? ev.reason : "unhandledrejection");
+        });
         function showStillWaiting() {
           var boot = document.getElementById("msh-boot");
           if (!boot || boot.className.indexOf("msh-boot-error") !== -1) return;
           var en = boot.querySelector(".en");
           var ar = boot.querySelector(".ar");
-          if (en) en.textContent = "Still loading… this can take a minute on a slow network.";
-          if (ar) ar.textContent = "ما زال التحميل… قد يستغرق دقيقة على شبكة بطيئة.";
+          if (en) en.textContent = "Still loading… bundled UI should not need the mobile network.";
+          if (ar) ar.textContent = "ما زال التحميل… الواجهة المحلية لا تحتاج الشبكة.";
         }
         function showFail() {
           var boot = document.getElementById("msh-boot");
           if (!boot) return;
           boot.className = (boot.className ? boot.className + " " : "") + "msh-boot-error";
           boot.setAttribute("role", "alert");
+          var detail = lastErr || ("hostname=" + (location.hostname || "") + " href=" + (location.href || ""));
           boot.innerHTML =
             '<div class="en">Something went wrong loading the app.</div>' +
             '<div class="ar" dir="rtl">حدث خطأ أثناء تحميل التطبيق.</div>' +
-            '<div class="msh-boot-detail en">Waited 60s and the interface did not start. Tap Reload once, then leave it — do not keep tapping.</div>' +
-            '<div class="msh-boot-detail ar" dir="rtl">انتظرنا 60 ثانية ولم تبدأ الواجهة. اضغط إعادة التحميل مرة واحدة ولا تكرر الضغط.</div>' +
+            '<div class="msh-boot-detail en"></div>' +
             '<button type="button" class="msh-boot-reload" id="msh-boot-reload">Reload / إعادة التحميل</button>';
+          var d = boot.querySelector(".msh-boot-detail");
+          if (d) d.textContent = detail;
           var btn = document.getElementById("msh-boot-reload");
           if (btn) {
             btn.addEventListener("click", function () {
