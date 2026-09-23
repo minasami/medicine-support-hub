@@ -1,6 +1,5 @@
 /**
  * Companion recommendations from observed co-prescription — not therapeutic alternatives.
- * Never claims "take this instead" or "this is safe together."
  */
 
 import { normalizeAgentName, pairKey } from "./medicine-combinations";
@@ -13,6 +12,7 @@ export type CompanionRec = {
   pairKey: string;
   count: number;
   share: number;
+  blend: number;
   overlay: ReturnType<typeof overlayForPairKey>;
   reason: "observed-together";
 };
@@ -36,9 +36,10 @@ export function companionsForAgent(
       pairKey: pairKey(self, other),
       count: p.count,
       share: p.share,
+      blend: p.blend ?? p.count,
       overlay: p.overlay,
       reason: "observed-together",
     });
   }
-  return hits.sort((x, y) => y.count - x.count).slice(0, limit);
+  return hits.sort((x, y) => y.blend - x.blend || y.count - x.count).slice(0, limit);
 }
