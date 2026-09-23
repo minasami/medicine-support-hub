@@ -274,6 +274,7 @@ export function PwaExperience() {
       } catch {
         setNotifications([]);
       }
+      // Never touch serviceWorker on Capacitor native (avoids re-claiming a SW).
       if (native) return;
       if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
       try {

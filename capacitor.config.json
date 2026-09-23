@@ -3,6 +3,7 @@
   "appName": "Medicine Support Hub",
   "webDir": "apps/web/dist/public",
   "server": {
+    "hostname": "app.medicinesupport.local",
     "androidScheme": "https",
     "cleartext": false
   },

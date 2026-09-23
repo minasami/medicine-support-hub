@@ -18,8 +18,9 @@ const isNativeCapacitor = Capacitor.isNativePlatform();
 
 if ("serviceWorker" in navigator) {
   if (isNativeCapacitor) {
-    // PWA SW on Capacitor https://localhost poisons the WebView cache across
-    // Play updates (stale index/chunks → blank white screen). Never register;
+    // PWA SW on Capacitor local origins (legacy https://localhost or
+    // https://app.medicinesupport.local) poisons WebView cache across Play
+    // updates (stale index/chunks → blank white screen). Never register;
     // purge any leftover registration + Cache Storage from older builds.
     void (async () => {
       try {
