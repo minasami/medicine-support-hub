@@ -190,6 +190,14 @@ export function readEncyclopediaQueryFromLocation(
   return decodeURIComponent(hash).trim();
 }
 
+export {
+  emptyEncyclopediaFilterParams,
+  encyclopediaFilteredUrl,
+  readEncyclopediaFiltersFromLocation,
+  syncEncyclopediaFilterUrl,
+  type EncyclopediaFilterParams,
+} from "./encyclopedia-filters";
+
 /** Live rows that are empty stubs colliding with static IDs. */
 export function isPlaceholderCatalogProduct(product: {
   name_en?: string | null;

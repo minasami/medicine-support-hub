@@ -6,16 +6,16 @@
  */
 
 import { Client, Databases, Query } from "appwrite";
+import {
+  applyClientFilters as applyEncyclopediaClientFilters,
+  FLAG_FILTERS,
+  TEXT_FILTERS,
+  type EncyclopediaFilters,
+} from "@/lib/encyclopedia-filters";
 import { isPubliclyVisible } from "@/lib/data-governance";
 import { expandSearchQuery, EXPAND_MAX } from "@/lib/expand-search-query";
 import { fuzzyMatchScore, isStrongFuzzyMatch, normalizeFuzzy } from "@/lib/fuzzy-search";
 
-/**
- * Query strategy limits (Appwrite fulltext is not fuzzy):
- * - Probe up to EXPAND_MAX alternate forms (aliases, AR normalize, prefixes)
- * - Cap merged candidate docs at VARIANT_CANDIDATE_CAP before client re-rank
- * - Prefer sticky searchAttr on pagination (append) to avoid re-probing
- */
 const VARIANT_CANDIDATE_CAP = 80;
 
 const ENDPOINT =
@@ -58,7 +58,6 @@ export type MedicineListItem = {
   completeness_score?: number | null;
   description?: string | null;
   ingredients?: string | null;
-  /** Soft-hide from public catalog; admins still see with badge. */
   is_hidden?: boolean | null;
   merged_into_id?: string | null;
   merged_into_canonical_id?: number | null;
@@ -76,13 +75,12 @@ export type MedicinePageFilters = {
   route?: string;
   category?: string;
   scientificName?: string;
+  dosageForm?: string;
   verifiedOnly?: boolean;
   medCareOnly?: boolean;
   query?: string;
   searchAttr?: string | null;
-  /** Default: search_score DESC (encyclopedia ranking). */
   sort?: MedicineSort;
-  /** When true (platform admin browse), include is_hidden rows. */
   includeHidden?: boolean;
 };
 
@@ -157,31 +155,35 @@ function mapDoc(doc: Record<string, unknown>): MedicineListItem {
   };
 }
 
+function containsOrSearch(attr: string, value: string): string {
+  const v = value.trim();
+  if ((FULLTEXT_SEARCH_ATTRS as readonly string[]).includes(attr)) {
+    return Query.search(attr, v);
+  }
+  if (typeof (Query as { contains?: (a: string, b: string) => string }).contains === "function") {
+    return Query.contains(attr, v);
+  }
+  return Query.equal(attr, v);
+}
+
+export function applyClientFilters(
+  items: MedicineListItem[],
+  filters: MedicinePageFilters,
+): MedicineListItem[] {
+  return applyEncyclopediaClientFilters(items, filters);
+}
+
 function baseFilterQueries(filters: MedicinePageFilters): string[] {
   const q: string[] = [];
-  if (filters.manufacturer?.trim()) {
-    q.push(Query.equal("manufacturer", filters.manufacturer.trim()));
+  const catalog = filters as Partial<EncyclopediaFilters>;
+  for (const spec of TEXT_FILTERS) {
+    const value = String(catalog[spec.key] || "").trim();
+    if (value) q.push(containsOrSearch(spec.appwriteAttr, value));
   }
-  if (filters.drugClass?.trim()) {
-    q.push(Query.equal("drug_class", filters.drugClass.trim()));
+  for (const spec of FLAG_FILTERS) {
+    if (!catalog[spec.key] || !spec.appwrite) continue;
+    q.push(Query.equal(spec.appwrite.attr, spec.appwrite.value));
   }
-  if (filters.route?.trim()) {
-    q.push(Query.equal("route", filters.route.trim()));
-  }
-  if (filters.category?.trim()) {
-    q.push(Query.equal("category", filters.category.trim()));
-  }
-  if (filters.scientificName?.trim()) {
-    q.push(Query.equal("scientific_name", filters.scientificName.trim()));
-  }
-  if (filters.verifiedOnly) {
-    q.push(Query.equal("has_verified_dataset", true));
-  }
-  if (filters.medCareOnly) {
-    q.push(Query.equal("is_medcare_toll", true));
-  }
-  // Hide filter is applied client-side in toResult so legacy rows without
-  // is_hidden remain visible. Appwrite equal(false) would drop unset attrs.
   return q;
 }
 
@@ -218,9 +220,7 @@ function buildQueries(opts: {
     sortQuery(opts.filters.sort),
     ...baseFilterQueries(opts.filters),
   ];
-  if (opts.cursorAfter) {
-    q.push(Query.cursorAfter(opts.cursorAfter));
-  }
+  if (opts.cursorAfter) q.push(Query.cursorAfter(opts.cursorAfter));
   const term = (opts.term || "").trim();
   if (!term || opts.mode === "browse") return q;
   if (opts.mode === "barcode") {
@@ -243,8 +243,9 @@ function toResult(
   limit: number,
   searchAttr: string | null,
   includeHidden = false,
+  filters?: MedicinePageFilters,
 ): MedicinePageResult {
-  const items = (res.documents || [])
+  let items = (res.documents || [])
     .filter((d) => {
       const row = d as Record<string, unknown>;
       const status = typeof row.lifecycle_status === "string" ? row.lifecycle_status : null;
@@ -253,11 +254,11 @@ function toResult(
         if (hidden) return false;
         return isPubliclyVisible(status);
       }
-      // Platform-admin browse: include hidden/archived merge sources
       if (hidden || status === "archived") return true;
       return isPubliclyVisible(status);
     })
     .map((d) => mapDoc(d as Record<string, unknown>));
+  if (filters) items = applyClientFilters(items, filters);
   const last = items[items.length - 1];
   const nextCursor = last?.$id || null;
   const total = typeof res.total === "number" ? res.total : items.length;
@@ -286,8 +287,8 @@ async function listSafe(
     let stripped = queries.filter(
       (q) => !String(q).includes("orderAsc") && !String(q).includes("orderDesc"),
     );
-    // Attribute may not exist yet pre-provision
     stripped = stripped.filter((q) => !String(q).includes("is_hidden"));
+    stripped = stripped.filter((q) => !String(q).includes("contains("));
     if (filters?.medCareOnly) {
       stripped = stripped.filter((q) => !String(q).includes("is_medcare_toll"));
       stripped.push(Query.search("manufacturer", "Med-Care"));
@@ -301,28 +302,9 @@ async function listSafe(
 }
 
 const SEARCH_STOP = new Set([
-  "mg",
-  "ml",
-  "tab",
-  "tabs",
-  "tablet",
-  "tablets",
-  "cap",
-  "caps",
-  "capsule",
-  "and",
-  "or",
-  "the",
-  "of",
-  "for",
-  "with",
-  "by",
-  "co",
-  "company",
-  "pharma",
-  "pharmaceuticals",
-  "egypt",
-  "from",
+  "mg", "ml", "tab", "tabs", "tablet", "tablets", "cap", "caps", "capsule",
+  "and", "or", "the", "of", "for", "with", "by", "co", "company",
+  "pharma", "pharmaceuticals", "egypt", "from",
 ]);
 
 function splitSearchTokens(term: string): string[] {
@@ -343,26 +325,15 @@ function tokenMatchesHay(hay: string, token: string): boolean {
 }
 
 function matchesTerm(m: MedicineListItem, term: string): boolean {
-  const fields = [
-    m.name_en,
-    m.name_ar,
-    m.scientific_name,
-    m.manufacturer,
-    m.barcode,
-  ].filter(Boolean) as string[];
-
+  const fields = [m.name_en, m.name_ar, m.scientific_name, m.manufacturer, m.barcode].filter(Boolean) as string[];
   const hay = fields.map((f) => normalizeFuzzy(f)).join(" ");
   const qn = normalizeFuzzy(term);
   const tokens = splitSearchTokens(term);
-
   if (tokens.length >= 2) {
     const hitCount = tokens.filter((t) => tokenMatchesHay(hay, normalizeFuzzy(t) || t)).length;
     if (hitCount === tokens.length) return true;
   }
-
   if (qn && hay.includes(qn)) return true;
-
-  // Fault-tolerant: strong fuzzy against any name field
   for (const f of fields) {
     if (isStrongFuzzyMatch(term, f) || fuzzyMatchScore(term, f) >= 0.78) return true;
   }
@@ -378,12 +349,10 @@ async function loadStaticDataset(): Promise<MedicineListItem[]> {
     if (!res.ok) return [];
     const data = await res.json();
     const list = Array.isArray(data?.medicines) ? data.medicines : [];
-    const mapped: MedicineListItem[] = list.map(
-      (d: Record<string, unknown>) => ({
-        ...mapDoc(d),
-        id_source: "static_dataset" as const,
-      }),
-    );
+    const mapped: MedicineListItem[] = list.map((d: Record<string, unknown>) => ({
+      ...mapDoc(d),
+      id_source: "static_dataset" as const,
+    }));
     staticCache = mapped;
     return mapped;
   } catch {
@@ -395,22 +364,14 @@ async function staticPage(
   term: string,
   limit: number,
   cursorAfter: string | null,
-  medCareOnly: boolean,
+  filters: MedicinePageFilters = {},
 ): Promise<MedicinePageResult> {
   const list = await loadStaticDataset();
   let filtered = term ? list.filter((m) => matchesTerm(m, term)) : list;
-  if (medCareOnly) {
-    filtered = filtered.filter(
-      (m) =>
-        m.is_medcare_toll ||
-        (m.manufacturer && /med[-\s]?care/i.test(m.manufacturer)),
-    );
-  }
+  filtered = applyClientFilters(filtered, filters);
   let start = 0;
   if (cursorAfter) {
-    const idx = filtered.findIndex(
-      (m) => m.$id === cursorAfter || String(m.canonical_id) === cursorAfter,
-    );
+    const idx = filtered.findIndex((m) => m.$id === cursorAfter || String(m.canonical_id) === cursorAfter);
     start = idx >= 0 ? idx + 1 : 0;
   }
   const slice = filtered.slice(start, start + limit);
@@ -421,18 +382,14 @@ async function staticPage(
     limit,
     source: "static_fallback",
     searchAttr: null,
-    nextCursor: slice.length >= limit && last
-      ? last.$id || String(last.canonical_id)
-      : null,
+    nextCursor: slice.length >= limit && last ? last.$id || String(last.canonical_id) : null,
     hasMore: start + slice.length < filtered.length,
     connectionError: false,
     errorMessage: null,
   };
 }
 
-export async function fetchMedicineByCanonicalId(
-  canonicalId: number,
-): Promise<MedicineListItem | null> {
+export async function fetchMedicineByCanonicalId(canonicalId: number): Promise<MedicineListItem | null> {
   const id = Number(canonicalId);
   if (!Number.isFinite(id) || id <= 0) return null;
   const db = getDatabases();
@@ -456,26 +413,17 @@ export async function fetchMedicineByCanonicalId(
   }
 }
 
-export async function fetchMedicineByName(
-  name: string,
-): Promise<MedicineListItem | null> {
+export async function fetchMedicineByName(name: string): Promise<MedicineListItem | null> {
   const term = (name || "").trim();
   if (!term) return null;
   try {
-    const page = await fetchMedicinesPage({
-      limit: 24,
-      filters: { query: term },
-    });
+    const page = await fetchMedicinesPage({ limit: 24, filters: { query: term } });
     const items = page?.items || [];
     if (!items.length) return null;
     const key = term.toUpperCase();
-    const exact = items.find(
-      (p) => (p.name_en || "").trim().toUpperCase() === key,
-    );
+    const exact = items.find((p) => (p.name_en || "").trim().toUpperCase() === key);
     if (exact) return exact;
-    const starts = items.find((p) =>
-      (p.name_en || "").trim().toUpperCase().startsWith(key),
-    );
+    const starts = items.find((p) => (p.name_en || "").trim().toUpperCase().startsWith(key));
     if (starts) return starts;
     const live = items.find((p) => p.id_source === "live_db");
     return live || items[0] || null;
@@ -493,9 +441,7 @@ function mergeDocs(batches: Array<{ documents: unknown[]; total: number }>): {
   for (const batch of batches) {
     for (const doc of batch.documents || []) {
       const d = doc as Record<string, unknown>;
-      const key =
-        (typeof d.$id === "string" && d.$id) ||
-        `c:${d.canonical_id ?? ""}|${d.name_en ?? ""}`;
+      const key = (typeof d.$id === "string" && d.$id) || `c:${d.canonical_id ?? ""}|${d.name_en ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
       documents.push(doc);
@@ -504,10 +450,6 @@ function mergeDocs(batches: Array<{ documents: unknown[]; total: number }>): {
   return { documents, total: documents.length };
 }
 
-/**
- * Multi-token search: "paracetamol eva" / "eva paracetamol".
- * Field-aware ranking prefers scientific_name + manufacturer cross matches.
- */
 async function multiTokenSearch(
   db: Databases,
   term: string,
@@ -517,11 +459,9 @@ async function multiTokenSearch(
 ): Promise<{ documents: unknown[]; total: number } | null> {
   const tokens = splitSearchTokens(term);
   if (tokens.length < 2) return null;
-
   const probe = tokens.slice(0, 4);
   const attrs = ["name_en", "scientific_name", "manufacturer"] as const;
   const batches: Array<{ documents: unknown[]; total: number }> = [];
-
   for (const token of probe) {
     for (const attr of attrs) {
       try {
@@ -540,16 +480,13 @@ async function multiTokenSearch(
         );
         if (res.documents?.length) batches.push(res);
       } catch {
-        /* next attr */
+        /* next */
       }
     }
   }
-
   if (!batches.length) return null;
-
   const merged = mergeDocs(batches);
   if (!merged.documents.length) return null;
-
   const tokenInField = (field: string, token: string): boolean => {
     const f = (field || "").toLowerCase();
     const t = token.toLowerCase();
@@ -560,7 +497,6 @@ async function multiTokenSearch(
     }
     return f.includes(t);
   };
-
   const scored = merged.documents
     .map((doc) => {
       const m = mapDoc(doc as Record<string, unknown>);
@@ -568,11 +504,7 @@ async function multiTokenSearch(
       const ar = String(m.name_ar || "");
       const sci = String(m.scientific_name || "").toLowerCase();
       const mfr = String(m.manufacturer || "").toLowerCase();
-
-      let cover = 0;
-      let sciHits = 0;
-      let mfrHits = 0;
-      let nameHits = 0;
+      let cover = 0, sciHits = 0, mfrHits = 0, nameHits = 0;
       for (const t of probe) {
         const inSci = tokenInField(sci, t);
         const inMfr = tokenInField(mfr, t);
@@ -582,7 +514,6 @@ async function multiTokenSearch(
         if (inMfr) mfrHits++;
         if (inName) nameHits++;
       }
-
       const sciMfrCross = sciHits >= 1 && mfrHits >= 1;
       const nameMfrCross = nameHits >= 1 && mfrHits >= 1;
       let rank = 1000;
@@ -596,47 +527,22 @@ async function multiTokenSearch(
       else if (sciHits >= 1) rank = 40;
       else if (mfrHits >= 1) rank = 50;
       else rank = 80;
-
       return { doc, cover, rank, m };
     })
     .filter((x) => x.cover >= 1)
-    .sort(
-      (a, b) =>
-        a.rank - b.rank ||
-        b.cover - a.cover ||
-        String(a.m.name_en || "").localeCompare(String(b.m.name_en || "")),
-    );
-
+    .sort((a, b) => a.rank - b.rank || b.cover - a.cover || String(a.m.name_en || "").localeCompare(String(b.m.name_en || "")));
   const full = scored.filter((x) => x.cover >= probe.length);
   const strongPartial = scored.filter((x) => x.cover >= 2 && x.rank <= 10);
-  const chosen = (
-    full.length
-      ? full
-      : strongPartial.length
-        ? strongPartial
-        : scored.filter((x) => x.rank <= 40)
-  ).slice(0, Math.max(limit * 3, 60));
-
+  const chosen = (full.length ? full : strongPartial.length ? strongPartial : scored.filter((x) => x.rank <= 40)).slice(0, Math.max(limit * 3, 60));
   let start = 0;
   if (cursorAfter) {
-    const idx = chosen.findIndex((x) => {
-      const id = (x.doc as Record<string, unknown>).$id;
-      return id === cursorAfter;
-    });
+    const idx = chosen.findIndex((x) => (x.doc as Record<string, unknown>).$id === cursorAfter);
     start = idx >= 0 ? idx + 1 : 0;
   }
   const page = chosen.slice(start, start + limit);
-  return {
-    documents: page.map((x) => x.doc),
-    total: chosen.length,
-  };
+  return { documents: page.map((x) => x.doc), total: chosen.length };
 }
 
-/**
- * Broader candidate fetch for typos / AR spelling variants.
- * Runs a small set of alternate Appwrite probes, merges docs, caps size.
- * Client re-ranks via adaptiveRankMedicineResults.
- */
 async function variantExpandedSearch(
   db: Databases,
   term: string,
@@ -645,12 +551,9 @@ async function variantExpandedSearch(
 ): Promise<{ documents: unknown[]; total: number; searchAttr: string | null } | null> {
   const variants = expandSearchQuery(term, Math.min(EXPAND_MAX, 8));
   if (variants.length <= 1) return null;
-
   const attrs = ["name_en", "name_ar", "scientific_name"] as const;
   const batches: Array<{ documents: unknown[]; total: number }> = [];
   let hitAttr: string | null = null;
-
-  // Skip original (index 0) — caller already tried it; probe alternates
   for (const variant of variants.slice(1, 6)) {
     if (batches.length >= 6) break;
     for (const attr of attrs) {
@@ -671,13 +574,12 @@ async function variantExpandedSearch(
         if (res.documents?.length) {
           batches.push(res);
           if (!hitAttr) hitAttr = attr;
-          break; // next variant
+          break;
         }
       } catch {
         /* next */
       }
     }
-    // Also try startsWith on name_en for prefix probes
     if (variant.length >= 4 && variant.length <= 10) {
       try {
         const res = await listSafe(
@@ -701,7 +603,6 @@ async function variantExpandedSearch(
       }
     }
   }
-
   if (!batches.length) return null;
   const merged = mergeDocs(batches);
   if (!merged.documents.length) return null;
@@ -723,7 +624,6 @@ export async function fetchMedicinesPage(opts: {
   const cursorAfter = opts.cursorAfter || null;
   const db = getDatabases();
   const term = (filters.query || "").trim();
-
   const emptyOk = (): MedicinePageResult => ({
     items: [],
     total: 0,
@@ -735,38 +635,22 @@ export async function fetchMedicinesPage(opts: {
     connectionError: false,
     errorMessage: null,
   });
-
   if (!db) {
-    const fb = await staticPage(term, limit, cursorAfter, Boolean(filters.medCareOnly));
-    return {
-      ...fb,
-      connectionError: true,
-      errorMessage: "Appwrite client not configured",
-    };
+    const fb = await staticPage(term, limit, cursorAfter, filters);
+    return { ...fb, connectionError: true, errorMessage: "Appwrite client not configured" };
   }
-
   try {
     if (!term) {
-      const res = await listSafe(
-        db,
-        buildQueries({ limit, cursorAfter, filters, mode: "browse" }),
-        filters,
-      );
+      const res = await listSafe(db, buildQueries({ limit, cursorAfter, filters, mode: "browse" }), filters);
       if ((res.documents || []).length || res.total > 0) {
-        return toResult(res, limit, null, Boolean(filters.includeHidden));
+        return toResult(res, limit, null, Boolean(filters.includeHidden), filters);
       }
-      return staticPage("", limit, cursorAfter, Boolean(filters.medCareOnly));
+      return staticPage("", limit, cursorAfter, filters);
     }
-
     const sticky = (filters.searchAttr || "").trim();
-    if (
-      sticky &&
-      sticky !== "compound" &&
-      (FULLTEXT_SEARCH_ATTRS as readonly string[]).includes(sticky)
-    ) {
+    if (sticky && sticky !== "compound" && (FULLTEXT_SEARCH_ATTRS as readonly string[]).includes(sticky)) {
       try {
-        const mode =
-          term.length < 3 && sticky !== "barcode" ? "startsWith" : "search";
+        const mode = term.length < 3 && sticky !== "barcode" ? "startsWith" : "search";
         const res = await listSafe(
           db,
           buildQueries({
@@ -779,67 +663,46 @@ export async function fetchMedicinesPage(opts: {
           }),
           filters,
         );
-        if (res.documents?.length) return toResult(res, limit, sticky, Boolean(filters.includeHidden));
+        if (res.documents?.length) return toResult(res, limit, sticky, Boolean(filters.includeHidden), filters);
       } catch {
         /* fall through */
       }
     }
-
     if (looksLikeBarcode(term)) {
       try {
-        const res = await listSafe(
-          db,
-          buildQueries({
-            limit,
-            cursorAfter,
-            filters,
-            mode: "barcode",
-            term,
-          }),
-          filters,
-        );
-        if (res.documents?.length) return toResult(res, limit, "barcode", Boolean(filters.includeHidden));
+        const res = await listSafe(db, buildQueries({ limit, cursorAfter, filters, mode: "barcode", term }), filters);
+        if (res.documents?.length) return toResult(res, limit, "barcode", Boolean(filters.includeHidden), filters);
       } catch {
         /* continue */
       }
     }
-
     if (splitSearchTokens(term).length >= 2) {
       try {
         const multi = await multiTokenSearch(db, term, limit, cursorAfter, filters);
         if (multi?.documents?.length) {
-          return toResult(multi, limit, "compound", Boolean(filters.includeHidden));
+          return toResult(multi, limit, "compound", Boolean(filters.includeHidden), filters);
         }
       } catch {
         /* fall through */
       }
     }
-
     if (term.length < 3) {
       for (const attr of ["name_en", "name_ar"] as const) {
         try {
           const res = await listSafe(
             db,
-            buildQueries({
-              limit,
-              cursorAfter,
-              filters,
-              mode: "startsWith",
-              searchAttr: attr,
-              term,
-            }),
+            buildQueries({ limit, cursorAfter, filters, mode: "startsWith", searchAttr: attr, term }),
             filters,
           );
-          if (res.documents?.length) return toResult(res, limit, attr, Boolean(filters.includeHidden));
+          if (res.documents?.length) return toResult(res, limit, attr, Boolean(filters.includeHidden), filters);
         } catch {
           /* next */
         }
       }
-      const fb = await staticPage(term, limit, cursorAfter, Boolean(filters.medCareOnly));
+      const fb = await staticPage(term, limit, cursorAfter, filters);
       if (fb.items.length) return fb;
       return emptyOk();
     }
-
     let lastError: unknown = null;
     const primaryBatches: Array<{ documents: unknown[]; total: number }> = [];
     let primaryAttr: string | null = null;
@@ -860,18 +723,14 @@ export async function fetchMedicinesPage(opts: {
         if (res.documents?.length) {
           primaryBatches.push(res);
           if (!primaryAttr) primaryAttr = attr;
-          // Keep first strong page for sticky pagination; still allow variant merge below
           if (res.documents.length >= Math.min(8, limit)) break;
         }
       } catch (e) {
         lastError = e;
       }
     }
-
-    // Fault-tolerant: expand aliases / AR forms / prefixes when primary is thin or empty
     const needVariants =
-      !primaryBatches.length ||
-      (primaryBatches[0]?.documents?.length || 0) < Math.min(6, limit);
+      !primaryBatches.length || (primaryBatches[0]?.documents?.length || 0) < Math.min(6, limit);
     if (needVariants && !cursorAfter) {
       try {
         const expanded = await variantExpandedSearch(db, term, limit, filters);
@@ -883,56 +742,37 @@ export async function fetchMedicinesPage(opts: {
         lastError = e;
       }
     }
-
     if (primaryBatches.length) {
       const merged = mergeDocs(primaryBatches);
       return toResult(
-        {
-          documents: merged.documents.slice(0, Math.max(limit, VARIANT_CANDIDATE_CAP)),
-          total: merged.total,
-        },
+        { documents: merged.documents.slice(0, Math.max(limit, VARIANT_CANDIDATE_CAP)), total: merged.total },
         limit,
         primaryAttr,
         Boolean(filters.includeHidden),
+        filters,
       );
     }
-
     try {
       const res = await listSafe(
         db,
-        buildQueries({
-          limit,
-          cursorAfter,
-          filters,
-          mode: "startsWith",
-          searchAttr: "name_en",
-          term,
-        }),
+        buildQueries({ limit, cursorAfter, filters, mode: "startsWith", searchAttr: "name_en", term }),
         filters,
       );
-      if (res.documents?.length) return toResult(res, limit, "name_en", Boolean(filters.includeHidden));
+      if (res.documents?.length) return toResult(res, limit, "name_en", Boolean(filters.includeHidden), filters);
     } catch (e) {
       lastError = e;
     }
-
-    // Last resort: variant startsWith / alias probes already tried; static fuzzy filter
-    const fb = await staticPage(term, limit, cursorAfter, Boolean(filters.medCareOnly));
+    const fb = await staticPage(term, limit, cursorAfter, filters);
     if (fb.items.length) return fb;
-
     if (!lastError) return emptyOk();
-
     return {
       ...fb,
       connectionError: true,
-      errorMessage: String(
-        (lastError as { message?: string })?.message ||
-          lastError ||
-          "query failed",
-      ),
+      errorMessage: String((lastError as { message?: string })?.message || lastError || "query failed"),
     };
   } catch (err) {
     console.warn("[medicines-appwrite-page] listDocuments failed:", err);
-    const fb = await staticPage(term, limit, cursorAfter, Boolean(filters.medCareOnly));
+    const fb = await staticPage(term, limit, cursorAfter, filters);
     return {
       ...fb,
       connectionError: fb.items.length === 0,

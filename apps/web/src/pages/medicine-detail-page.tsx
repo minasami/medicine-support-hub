@@ -13,6 +13,7 @@ import { PackshotFrame } from "@/components/packshot-frame";
 import {
   alternativesCollectionUrl,
   companyCollectionUrl,
+  encyclopediaFilteredUrl,
   genericCollectionUrl,
   isNameKeyedCatalogId,
   isPlaceholderCatalogProduct,
@@ -38,6 +39,8 @@ type Product = {
   scientific_name?: string | null;
   manufacturer?: string | null;
   drug_class?: string | null;
+  dosage_form?: string | null;
+  route?: string | null;
   indications?: string | null;
   description?: string | null;
   price_egp?: number | null;
@@ -55,6 +58,8 @@ function fromAppwriteItem(item: MedicineListItem): Product {
     scientific_name: item.scientific_name,
     manufacturer: item.manufacturer,
     drug_class: item.drug_class,
+    dosage_form: item.dosage_form,
+    route: item.route,
     price_egp: item.current_price_egp,
     image_url: item.image_url,
     barcode: item.barcode,
@@ -282,7 +287,7 @@ export default function MedicineDetailPage() {
             >
               {t("Search encyclopedia for this name", "ابحث في الموسوعة عن هذا الاسم")}
             </a>
-            {" · "}
+            {" \u00b7 "}
             <a
               href={`/world-search?q=${encodeURIComponent(
                 isNameKeyedCatalogId(id)
@@ -337,10 +342,10 @@ export default function MedicineDetailPage() {
             scientific_name: product.scientific_name || null,
             manufacturer: product.manufacturer || null,
             category: null,
-            dosage_form: null,
+            dosage_form: product.dosage_form || null,
             strength: null,
             drug_class: product.drug_class || null,
-            route: null,
+            route: product.route || null,
             product_type: null,
             current_price_egp: product.price_egp ?? null,
             image_url: product.image_url || null,
@@ -406,6 +411,13 @@ export default function MedicineDetailPage() {
               >
                 {product.scientific_name}
               </Link>
+              {" \u00b7 "}
+              <Link
+                href={encyclopediaFilteredUrl({ scientificName: String(product.scientific_name) })}
+                className="text-xs text-teal-700 underline-offset-4 hover:underline"
+              >
+                {t("Filter encyclopedia", "تصفية الموسوعة")}
+              </Link>
             </p>
           )}
           {product.manufacturer && (
@@ -416,6 +428,13 @@ export default function MedicineDetailPage() {
                 className="text-sky-700 underline-offset-4 hover:underline"
               >
                 {product.manufacturer}
+              </Link>
+              {" \u00b7 "}
+              <Link
+                href={encyclopediaFilteredUrl({ manufacturer: String(product.manufacturer) })}
+                className="text-xs text-teal-700 underline-offset-4 hover:underline"
+              >
+                {t("Filter encyclopedia", "تصفية الموسوعة")}
               </Link>
             </p>
           )}
@@ -428,8 +447,37 @@ export default function MedicineDetailPage() {
               >
                 {product.drug_class}
               </Link>
+              {" \u00b7 "}
+              <Link
+                href={encyclopediaFilteredUrl({ drugClass: String(product.drug_class) })}
+                className="text-xs text-teal-700 underline-offset-4 hover:underline"
+              >
+                {t("Filter encyclopedia", "تصفية الموسوعة")}
+              </Link>
             </p>
           )}
+          {product.dosage_form ? (
+            <p>
+              <span className="text-muted-foreground">{t("Dosage form", "الشكل الصيدلاني")}: </span>
+              <Link
+                href={encyclopediaFilteredUrl({ dosageForm: String(product.dosage_form) })}
+                className="text-sky-700 underline-offset-4 hover:underline"
+              >
+                {String(product.dosage_form)}
+              </Link>
+            </p>
+          ) : null}
+          {product.route ? (
+            <p>
+              <span className="text-muted-foreground">{t("Route", "طريق الإعطاء")}: </span>
+              <Link
+                href={encyclopediaFilteredUrl({ route: String(product.route) })}
+                className="text-sky-700 underline-offset-4 hover:underline"
+              >
+                {String(product.route)}
+              </Link>
+            </p>
+          ) : null}
           {product.price_egp != null && (
             <p>
               <span className="text-muted-foreground">{t("Price (EGP)", "السعر")}: </span>
@@ -504,7 +552,7 @@ export default function MedicineDetailPage() {
         >
           {t("World medicine search", "بحث عالمي عن الأدوية")}
         </a>
-        {" · "}
+        {" \u00b7 "}
         <a href="/medicines" className="text-sky-700 underline-offset-4 hover:underline">
           {t("Local encyclopedia", "الموسوعة المحلية")}
         </a>

@@ -66,22 +66,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isStaffPage = role !== null;
   const isPublicPage = !isStaffPage;
   const roleHome = role ? ROLE_HOME[role] : undefined;
+  // Horizontal strip: consumer-critical only (full set remains in sidebar drawer).
   const publicNav = [
-    { href: "/journey", labelEn: "Journey", labelAr: "الرحلة" },
     { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية" },
-    { href: "/scan", labelEn: "Scan Barcode", labelAr: "مسح الباركود" },
-    { href: "/rx/upload", labelEn: "Upload prescription", labelAr: "رفع الروشتة" },
-    { href: "/world-search", labelEn: "World Search", labelAr: "بحث عالمي" },
-    { href: "/formulas", labelEn: "Baby Formulas", labelAr: "حليب الأطفال" },
-    { href: "/marketplace", labelEn: "Marketplace", labelAr: "السوق" },
-    { href: "/ngos", labelEn: "NGO Network", labelAr: "الجمعيات الأهلية" },
-    { href: "/psps", labelEn: "PSPs Directory", labelAr: "دليل برامج الدعم" },
+    { href: "/scan", labelEn: "Scan", labelAr: "مسح" },
+    { href: "/rx/upload", labelEn: "Prescription", labelAr: "روشتة" },
+    { href: "/world-search", labelEn: "World", labelAr: "عالمي" },
+    { href: "/formulas", labelEn: "Formulas", labelAr: "حليب" },
     { href: "/companies", labelEn: "Companies", labelAr: "الشركات" },
-    { href: "/jobs", labelEn: "Jobs", labelAr: "الوظائف" },
-    { href: "/clinics", labelEn: "Care Network", labelAr: "شبكة الرعاية" },
-    { href: "/learn", labelEn: "Learning", labelAr: "التعلم" },
-    { href: "/industry", labelEn: "Industry", labelAr: "قطاع الصناعة" },
-    { href: "/request", labelEn: "Request Support", labelAr: "طلب دعم" },
+    { href: "/marketplace", labelEn: "Marketplace", labelAr: "السوق" },
+    { href: "/request", labelEn: "Request", labelAr: "طلب دعم" },
   ];
 
   return (
@@ -223,7 +217,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`whitespace-nowrap rounded-full px-3 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
+                    className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-full px-3 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
                       isActive
                         ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"

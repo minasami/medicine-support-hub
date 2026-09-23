@@ -20,8 +20,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import { Link, useLocation } from "wouter";
-import { readEncyclopediaQueryFromLocation, companyCollectionUrl } from "@/lib/catalog-links";
+import {
+  readEncyclopediaQueryFromLocation,
+  companyCollectionUrl,
+} from "@/lib/catalog-links";
+import {
+  catalogSliceFromFilters,
+  countActiveFilters,
+  emptyEncyclopediaFilters,
+  filtersEqual,
+  readEncyclopediaFiltersFromLocation,
+  syncEncyclopediaFilterUrl,
+  type EncyclopediaFilters,
+} from "@/lib/encyclopedia-filters";
 import { fetchMedicinesPage, type MedicineListItem, type MedicineSort } from "@/lib/medicines-appwrite-page";
+import { EncyclopediaFilterBar } from "@/components/encyclopedia-filter-bar";
 import { logSearchClick } from "@/lib/search-logs";
 import { applyLocalProductUpdates } from "@/lib/search-engine";
 import { adaptiveRankMedicineResults, recordAdaptiveEvent, resolveAdaptiveQuery } from "@/lib/adaptive";
@@ -39,25 +52,13 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { useRole } from "@/lib/role";
 import { isPlatformAdminUser } from "@/lib/platform-admin";
 
-type Filters = {
-  manufacturer: string;
-  drugClass: string;
-  route: string;
-  category: string;
-  scientificName: string;
-  verifiedOnly: boolean;
-  medCareOnly: boolean;
-};
+type Filters = EncyclopediaFilters;
+const defaultFilters: Filters = emptyEncyclopediaFilters;
 
-const defaultFilters: Filters = {
-  manufacturer: "",
-  drugClass: "",
-  route: "",
-  category: "",
-  scientificName: "",
-  verifiedOnly: false,
-  medCareOnly: false,
-};
+function readFiltersFromWindow(): Filters {
+  if (typeof window === "undefined") return defaultFilters;
+  return readEncyclopediaFiltersFromLocation(window.location);
+}
 
 const PAGE_SIZE = 24;
 type CatalogView = "grid" | "comfortable" | "list";
@@ -78,19 +79,8 @@ function isMedicinesPath(pathname: string) {
   return pathname === "/medicines" || pathname === "/medicines/";
 }
 
-function syncMedicinesQueryUrl(term: string) {
-  if (typeof window === "undefined") return;
-  try {
-    const url = new URL(window.location.href);
-    url.pathname = "/medicines";
-    if (term.trim()) url.searchParams.set("q", term.trim());
-    else url.searchParams.delete("q");
-    url.searchParams.delete("query");
-    url.hash = "";
-    window.history.replaceState(null, "", url.toString());
-  } catch {
-    /* ignore */
-  }
+function syncMedicinesQueryUrl(term: string, nextFilters: Filters = defaultFilters) {
+  syncEncyclopediaFilterUrl(term, nextFilters);
 }
 
 export default function MedicinesEncyclopediaPage() {
@@ -110,7 +100,8 @@ export default function MedicinesEncyclopediaPage() {
       ""
     );
   });
-  const [filters] = useState<Filters>(defaultFilters);
+  const [filters, setFilters] = useState<Filters>(() => readFiltersFromWindow());
+  const [filtersOpen, setFiltersOpen] = useState(() => countActiveFilters(readFiltersFromWindow()) > 0);
   const [items, setItems] = useState<MedicineListItem[]>([]);
   const [companies, setCompanies] = useState<CompanyHit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,7 +112,7 @@ export default function MedicinesEncyclopediaPage() {
   const [view, setView] = useState<CatalogView>(() => readStoredView());
   const [showIngredient, setShowIngredient] = useState(true);
   const [showDrugClass, setShowDrugClass] = useState(false);
-  const [showManufacturer, setShowManufacturer] = useState(false);
+  const [showManufacturer, setShowManufacturer] = useState(true);
   const [displayOpen, setDisplayOpen] = useState(false);
   const [catalogSort, setCatalogSort] = useState<MedicineSort>("search_score");
   const [didYouMean, setDidYouMean] = useState<DidYouMeanSuggestion | null>(null);
@@ -153,14 +144,8 @@ export default function MedicinesEncyclopediaPage() {
           limit: PAGE_SIZE,
           cursorAfter: mode === "append" ? nextCursorRef.current : null,
           filters: {
+            ...catalogSliceFromFilters(nextFilters),
             query: term,
-            manufacturer: nextFilters.manufacturer,
-            drugClass: nextFilters.drugClass,
-            route: nextFilters.route,
-            category: nextFilters.category,
-            scientificName: nextFilters.scientificName,
-            verifiedOnly: nextFilters.verifiedOnly,
-            medCareOnly: nextFilters.medCareOnly,
             searchAttr: mode === "append" ? searchAttrRef.current : null,
             sort: catalogSort,
             includeHidden: isAdmin,
@@ -237,6 +222,9 @@ export default function MedicinesEncyclopediaPage() {
       "";
     skipDebounceOnce.current = true;
     setQuery(q);
+    const nextFilters = readFiltersFromWindow();
+    setFilters((prev) => (filtersEqual(prev, nextFilters) ? prev : nextFilters));
+    if (countActiveFilters(nextFilters) > 0) setFiltersOpen(true);
     void location;
   }, [location]);
 
@@ -247,7 +235,7 @@ export default function MedicinesEncyclopediaPage() {
     skipDebounceOnce.current = false;
     const delay = immediate || !query.trim() ? 0 : 280;
     const handle = window.setTimeout(() => {
-      syncMedicinesQueryUrl(query);
+      syncMedicinesQueryUrl(query, filters);
       void load(query, filters, "replace");
     }, delay);
     return () => window.clearTimeout(handle);
@@ -258,7 +246,7 @@ export default function MedicinesEncyclopediaPage() {
     rememberRecentSearch(query);
     nextCursorRef.current = null;
     searchAttrRef.current = null;
-    syncMedicinesQueryUrl(query);
+    syncMedicinesQueryUrl(query, filters);
     void load(query, filters, "replace");
   };
 
@@ -266,7 +254,7 @@ export default function MedicinesEncyclopediaPage() {
     setQuery("");
     nextCursorRef.current = null;
     searchAttrRef.current = null;
-    syncMedicinesQueryUrl("");
+    syncMedicinesQueryUrl("", filters);
   };
 
   const loadMore = () => {
@@ -308,7 +296,7 @@ export default function MedicinesEncyclopediaPage() {
             </p>
           </div>
           <Link href={query.trim() ? `/world-search?q=${encodeURIComponent(query.trim())}` : "/world-search"}>
-            <Button variant="ghost" size="sm" className="gap-1.5 text-teal-700 h-8 shrink-0">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-teal-700 h-11 min-h-11 shrink-0 sm:h-8 sm:min-h-8">
               <Globe2 className="h-4 w-4" />
               {t("World", "عالمي")}
             </Button>
@@ -318,7 +306,7 @@ export default function MedicinesEncyclopediaPage() {
           <div className="relative flex-1 min-w-0">
             <button
               type="submit"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-emerald-700"
+              className="absolute start-2.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:text-emerald-700"
               aria-label={t("Search", "بحث")}
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -328,22 +316,22 @@ export default function MedicinesEncyclopediaPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t(
-                "Search name, barcode, company, ingredient…",
-                "ابحث بالاسم أو الباركود أو الشركة أو المادة…",
+                "Name, barcode, company, or ingredient…",
+                "الاسم أو الباركود أو الشركة أو المادة…",
               )}
-              className="pl-9 pr-[4.5rem] h-11 rounded-2xl bg-muted/25 border-emerald-500/20 text-sm shadow-sm focus-visible:ring-emerald-500/30"
+              className="ps-11 pe-[5.5rem] h-11 min-h-11 rounded-2xl bg-muted/25 border-emerald-500/20 text-sm shadow-sm focus-visible:ring-emerald-500/30"
               autoComplete="off"
               enterKeyHint="search"
             />
-            <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+            <div className="absolute end-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
               {query ? (
                 <button
                   type="button"
                   onClick={clearQuery}
-                  className="p-1.5 text-muted-foreground hover:text-foreground"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground"
                   aria-label={t("Clear", "مسح")}
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               ) : null}
               <Link href="/scan" className="shrink-0">
@@ -351,13 +339,13 @@ export default function MedicinesEncyclopediaPage() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 rounded-xl text-muted-foreground hover:text-emerald-700"
+                  className="h-9 w-9 min-h-9 min-w-9 rounded-xl text-muted-foreground hover:text-emerald-700"
                   aria-label={t("Scan barcode", "مسح باركود")}
                 >
                   <Scan className="h-4 w-4" />
                 </Button>
               </Link>
-              <div className="shrink-0 [&_button]:h-8 [&_button]:w-8 [&_button]:rounded-xl [&_button]:border-0 [&_button]:shadow-none [&_button]:bg-transparent [&_button]:text-muted-foreground">
+              <div className="shrink-0 [&_button]:h-9 [&_button]:w-9 [&_button]:min-h-9 [&_button]:min-w-9 [&_button]:rounded-xl [&_button]:border-0 [&_button]:shadow-none [&_button]:bg-transparent [&_button]:text-muted-foreground">
                 <MobileVoiceSearchButton
                   onTranscript={(text) => {
                     setQuery(text);
@@ -376,6 +364,19 @@ export default function MedicinesEncyclopediaPage() {
             {t("Upload prescription", "رفع الروشتة")}
           </Link>
         </div>
+        <EncyclopediaFilterBar
+          filters={filters}
+          onChange={(next) => {
+            skipDebounceOnce.current = true;
+            nextCursorRef.current = null;
+            searchAttrRef.current = null;
+            setFilters(next);
+            if (countActiveFilters(next) > 0) setFiltersOpen(true);
+          }}
+          items={items}
+          open={filtersOpen}
+          onToggle={() => setFiltersOpen((v) => !v)}
+        />
         {didYouMean && query.trim() ? (
           <div className="mt-2 text-xs text-muted-foreground">
             {t("Did you mean", "هل تقصد")}{" "}
@@ -439,7 +440,7 @@ export default function MedicinesEncyclopediaPage() {
                           : null,
                       ]
                         .filter(Boolean)
-                        .join(" \u00b7 ")}
+                        .join(" · ")}
                     </p>
                   </div>
                   {company.verification_status ? (
@@ -460,7 +461,7 @@ export default function MedicinesEncyclopediaPage() {
             { id: "search_score" as const, en: "Best match", ar: "الأفضل" },
             { id: "completeness" as const, en: "Most Complete", ar: "الأكمل" },
             { id: "trending" as const, en: "Trending", ar: "الرائج" },
-            { id: "name" as const, en: "A\u2013Z", ar: "أ\u2013ي" },
+            { id: "name" as const, en: "A–Z", ar: "أ–ي" },
           ] as const
         ).map((opt) => (
           <button
@@ -471,7 +472,7 @@ export default function MedicinesEncyclopediaPage() {
               nextCursorRef.current = null;
               searchAttrRef.current = null;
             }}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors ${
+            className={`inline-flex min-h-9 items-center rounded-full px-3 py-1.5 text-[11px] font-medium border transition-colors ${
               catalogSort === opt.id
                 ? "bg-emerald-600 text-white border-emerald-600"
                 : "bg-card text-muted-foreground border-border/60 hover:text-foreground"
@@ -485,12 +486,12 @@ export default function MedicinesEncyclopediaPage() {
       <div className="flex items-center gap-2 mb-2">
         <p className="text-xs text-muted-foreground flex-1 tabular-nums">
           {loading && items.length === 0
-            ? t("Searching\u2026", "جاري البحث\u2026")
+            ? t("Searching…", "جاري البحث…")
             : query.trim()
               ? displayItems.length !== items.length
                 ? t(
-                    `${displayItems.length.toLocaleString()} shown \u00b7 ${total.toLocaleString()} matches`,
-                    `${displayItems.length.toLocaleString()} معروض \u00b7 ${total.toLocaleString()} مطابقة`,
+                    `${displayItems.length.toLocaleString()} shown · ${total.toLocaleString()} matches`,
+                    `${displayItems.length.toLocaleString()} معروض · ${total.toLocaleString()} مطابقة`,
                   )
                 : t(
                     `${displayItems.length.toLocaleString()} / ${total.toLocaleString()} matches`,
@@ -498,8 +499,8 @@ export default function MedicinesEncyclopediaPage() {
                   )
               : showBrowseHint
                 ? t(
-                    `${displayItems.length.toLocaleString()} shown \u00b7 browse or search above`,
-                    `${displayItems.length.toLocaleString()} معروض \u00b7 تصفح أو ابحث أعلاه`,
+                    `${displayItems.length.toLocaleString()} shown · browse or search above`,
+                    `${displayItems.length.toLocaleString()} معروض · تصفح أو ابحث أعلاه`,
                   )
                 : `${displayItems.length.toLocaleString()} / ${total.toLocaleString()}`}
         </p>
@@ -515,7 +516,7 @@ export default function MedicinesEncyclopediaPage() {
               key={id}
               type="button"
               onClick={() => persistView(id)}
-              className={`rounded-full p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
                 view === id ? "bg-emerald-600 text-white" : "text-muted-foreground hover:text-foreground"
               }`}
               aria-label={t(labelEn, labelAr)}
@@ -529,7 +530,7 @@ export default function MedicinesEncyclopediaPage() {
           <button
             type="button"
             onClick={() => setDisplayOpen((o) => !o)}
-            className="inline-flex items-center gap-1 rounded-full border border-border/50 px-2 py-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border/50 px-2.5 py-1.5 text-[11px] text-muted-foreground hover:text-foreground"
           >
             <Settings2 className="h-3.5 w-3.5" />
             <span className="hidden xs:inline sm:inline">{t("Details", "التفاصيل")}</span>
@@ -554,9 +555,37 @@ export default function MedicinesEncyclopediaPage() {
       </div>
 
       {loading && items.length === 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="animate-pulse rounded-2xl bg-muted/40 h-36" />
+        <div
+          className={
+            view === "list"
+              ? "flex flex-col gap-1.5"
+              : view === "comfortable"
+                ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"
+                : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"
+          }
+          aria-busy="true"
+          aria-label={t("Loading medicines", "جاري تحميل الأدوية")}
+        >
+          {Array.from({ length: view === "list" ? 6 : 8 }).map((_, i) => (
+            <div
+              key={i}
+              className={`overflow-hidden rounded-2xl border border-border/50 bg-card ${
+                view === "list" ? "flex flex-row gap-0" : "flex flex-col"
+              }`}
+            >
+              <div
+                className={`animate-pulse bg-muted/50 ${
+                  view === "list"
+                    ? "h-14 w-14 shrink-0 sm:h-16 sm:w-16"
+                    : "aspect-[5/4] w-full max-h-[88px] sm:max-h-[104px]"
+                }`}
+              />
+              <div className={`flex-1 space-y-2 p-2.5 ${view === "list" ? "py-2" : ""}`}>
+                <div className="h-3.5 w-[85%] animate-pulse rounded bg-muted/60" />
+                <div className="h-2.5 w-[55%] animate-pulse rounded bg-muted/45" />
+                <div className="h-3 w-[40%] animate-pulse rounded bg-emerald-500/15" />
+              </div>
+            </div>
           ))}
         </div>
       ) : displayItems.length === 0 ? (

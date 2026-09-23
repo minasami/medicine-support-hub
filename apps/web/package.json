@@ -19,7 +19,8 @@
     "@capacitor/push-notifications": "^6.0.5",
     "@capacitor/share": "^6.0.4",
     "barcode-detector": "^3.0.0",
-    "capacitor-native-settings": "^6.0.6"
+    "capacitor-native-settings": "^6.0.6",
+    "tesseract.js": "^5.1.1"
   },
   "devDependencies": {
     "@hookform/resolvers": "^3.10.0",

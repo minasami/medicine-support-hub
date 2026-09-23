@@ -11,6 +11,7 @@ const { t } = useLanguage();
 ```
 
 - `LanguageProvider` sets `dir` / `lang` on `<html>`.
+- **First visit:** if `localStorage.app-language` is unset, language is taken from the device/browser locale (`navigator.language` / `navigator.languages`). Any `ar*` tag selects Arabic + RTL; otherwise English + LTR. Manual toggle still overrides and persists.
 - Prefer **inline** `t(en, ar)` for UI chrome (current project standard).
 - Do **not** translate medicine names, ICD codes, or API field keys.
 
