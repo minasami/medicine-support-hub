@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { seedObservationItems, type CombinationSourceItem } from "@/lib/medicine-combinations";
 import { rankObservedPairs, sortRanked, type PairSortMode } from "@/lib/pair-ranking";
 import { companionsForAgent } from "@/lib/pair-recommendations";
-import { hydrateInterestFromAppwrite, recordPairEvent } from "@/lib/pair-interactions";
+import { hydrateInterestFromAppwrite, interestFor, recordPairEvent } from "@/lib/pair-interactions";
 import { ObservedCompanions } from "@/components/observed-companions";
 import { DB } from "@/components/rx/rx-types";
 import { Link } from "wouter";
@@ -85,8 +85,8 @@ export default function CombinationAnalyticsPage() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {t(
-              "Observed pairs from multi-item prescriptions. Counts are aggregated — no patient identifiers. Interest counters are stored in Appwrite without user ids.",
-              "أزواج ملاحظة من الروشتات متعددة الأصناف. الأعداد مجمّعة — بلا معرفات مرضى. عدادات الاهتمام في Appwrite بلا معرّف مستخدم.",
+              "Observed pairs from multi-item prescriptions. Counts are aggregated — no patient identifiers. Interest is views/clicks, not clinical rank.",
+              "أزواج ملاحظة من الروشتات متعددة الأصناف. الأعداد مجمّعة — بلا معرفات مرضى. الاهتمام عروض/نقرات وليس ترتيبًا سريريًا.",
             )}
           </p>
         </div>
@@ -142,11 +142,14 @@ export default function CombinationAnalyticsPage() {
                 <th className="p-2 text-left">{t("Pair", "الزوج")}</th>
                 <th className="p-2 text-right">{t("Regimens", "روشتات")}</th>
                 <th className="p-2 text-right">{t("Share", "النسبة")}</th>
+                <th className="p-2 text-right">{t("Interest", "اهتمام")}</th>
                 <th className="p-2 text-left">{t("Overlay", "طبقة")}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((p) => (
+              {rows.map((p) => {
+                const i = interestFor(p.key);
+                return (
                 <tr key={p.key} className="border-t">
                   <td className="p-2 tabular-nums text-muted-foreground">{p.rank}</td>
                   <td className="p-2">
@@ -174,6 +177,9 @@ export default function CombinationAnalyticsPage() {
                   </td>
                   <td className="p-2 text-right tabular-nums">{p.count}</td>
                   <td className="p-2 text-right tabular-nums">{Math.round(p.share * 100)}%</td>
+                  <td className="p-2 text-right tabular-nums text-muted-foreground">
+                    {i.clicks}·{i.openBoth}
+                  </td>
                   <td className="p-2">
                     <div className="flex flex-wrap gap-1">
                       {p.overlay.oncHigh ? <Badge variant="destructive">{t("ONC high", "تنبيه ONC")}</Badge> : null}
@@ -187,10 +193,10 @@ export default function CombinationAnalyticsPage() {
                     </div>
                   </td>
                 </tr>
-              ))}
+              ); })}
               {!rows.length ? (
                 <tr>
-                  <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                  <td colSpan={6} className="p-4 text-center text-muted-foreground">
                     {t("No multi-drug regimens yet.", "لا توجد روشتات متعددة بعد.")}
                   </td>
                 </tr>
@@ -198,6 +204,9 @@ export default function CombinationAnalyticsPage() {
             </tbody>
           </table>
         </div>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {t("Interest column = clicks · session co-views. Not used unless you pick Interest sort.", "عمود الاهتمام = نقرات · مشاهدة جلسة. لا يغيّر الترتيب إلا عند اختيار Interest.")}
+        </p>
       </section>
 
       {focus ? <ObservedCompanions agentLabel={focus} items={companions} /> : null}
