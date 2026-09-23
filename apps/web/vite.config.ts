@@ -45,7 +45,9 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
-    target: "esnext",
+    // esnext emits syntax many Android System WebViews cannot parse, so
+    // type=module never evaluates and the teal boot UI stays forever.
+    target: ["es2020", "chrome80"],
     minify: "esbuild",
     cssMinify: true,
     chunkSizeWarningLimit: 2000,
