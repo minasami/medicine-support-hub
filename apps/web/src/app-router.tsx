@@ -3,7 +3,8 @@ import { Switch, Route } from "wouter";
 
 /** Full route table (from main App.tsx) plus /combinations and /regimens. */
 
-const Landing = lazy(() => import("@/pages/landing"));
+// Eager home: Capacitor must not depend on a failed lazy chunk for "/".
+import Landing from "@/pages/landing";
 const Manifesto = lazy(() => import("@/pages/manifesto"));
 const PublicInfoPage = lazy(() => import("@/pages/public-info"));
 const BrandPage = lazy(() => import("@/pages/brand"));
@@ -184,8 +185,13 @@ export function AppRouter() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
-          Loading…
+        <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 bg-background px-4 text-center">
+          <div
+            className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent"
+            aria-hidden
+          />
+          <p className="text-sm font-medium text-foreground">Loading…</p>
+          <p className="text-xs text-muted-foreground">جار التحميل…</p>
         </div>
       }
     >
