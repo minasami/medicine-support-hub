@@ -29,7 +29,10 @@ import {
   getFallbackSourceProfile,
 } from "@/lib/company-profile-fallbacks";
 import { matchesCompanyInDataset } from "@/lib/resolve-public-company";
-import { encyclopediaProductUrl } from "@/lib/catalog-links";
+import {
+  companyProductsFilterUrl,
+  encyclopediaProductUrl,
+} from "@/lib/catalog-links";
 
 type ProductRow = {
   id: string;
@@ -216,17 +219,27 @@ export default function EvaPharmaCompanyPage() {
       </section>
 
       <section id="products" className="mt-6">
-        <h2 className="text-2xl font-semibold">
-          {t("Company medicine portfolio", "محفظة أدوية الشركة")}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {loading
-            ? t("Loading portfolio…", "جاري تحميل المحفظة…")
-            : t(
-                `${filtered.length} matching records from the encyclopedia dataset`,
-                `${filtered.length} سجل مطابق من بيانات الموسوعة`,
-              )}
-        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-2xl font-semibold">
+              {t("Company medicine portfolio", "محفظة أدوية الشركة")}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {loading
+                ? t("Loading portfolio…", "جاري تحميل المحفظة…")
+                : t(
+                    `${filtered.length} matching records from the encyclopedia dataset`,
+                    `${filtered.length} سجل مطابق من بيانات الموسوعة`,
+                  )}
+            </p>
+          </div>
+          <Button asChild variant="outline" size="sm" className="shrink-0 rounded-xl">
+            <a href={companyProductsFilterUrl(official.display_name || "EVA Pharma")}>
+              <Building2 className="mr-1.5 h-4 w-4" />
+              {t("Filter catalog", "تصفية الكتالوج")}
+            </a>
+          </Button>
+        </div>
         <div className="mt-4 flex gap-2">
           <Input
             value={query}
