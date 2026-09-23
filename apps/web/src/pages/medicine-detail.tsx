@@ -2,19 +2,15 @@ import { useRoute } from "wouter";
 import MedicineDetailPage from "./medicine-detail-page";
 import { MedicineObservedCompanionsPanel } from "@/components/medicine-observed-companions-panel";
 
-const DETAIL_PATHS = [
-  "/medicines/:id",
-  "/drug/:id",
-  "/catalog/:id",
-  "/medicine/:id",
-];
-
 export default function MedicineDetail() {
-  let catalogId = "";
-  for (const path of DETAIL_PATHS) {
-    const [ok, params] = useRoute(path);
-    if (ok && params?.id) catalogId = params.id;
-  }
+  const [, p1] = useRoute("/medicines/:id");
+  const [, p2] = useRoute("/drug/:id");
+  const [, p3] = useRoute("/catalog/:id");
+  const [, p4] = useRoute("/medicine/:id");
+  const catalogId = String(
+    p1?.id || p2?.id || p3?.id || p4?.id || "",
+  );
+
   return (
     <>
       <MedicineDetailPage />
