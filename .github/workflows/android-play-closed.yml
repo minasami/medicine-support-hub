@@ -62,6 +62,9 @@ env:
   AAB_PATH: android/app/build/outputs/bundle/release/app-release.aab
   CLOSED_TRACK: ${{ github.event.inputs.closed_track || 'alpha' }}
   INTERNAL_TRACK: ${{ github.event.inputs.internal_track || 'internal' }}
+  VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+  VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+  VITE_APPWRITE_DATABASE_ID: medicine_support_hub
 
 jobs:
   build-and-publish:
@@ -158,6 +161,9 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+          VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+          VITE_APPWRITE_DATABASE_ID: medicine_support_hub
         run: |
           set -euo pipefail
           if [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] || [ -z "${ANDROID_KEY_ALIAS:-}" ] || [ -z "${ANDROID_KEY_PASSWORD:-}" ]; then

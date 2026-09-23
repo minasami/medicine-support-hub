@@ -1,14 +1,13 @@
 import { Client, Account, Databases, Storage, Functions } from "appwrite";
 
-const APPWRITE_ENDPOINT =
-  import.meta.env.VITE_APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
-const APPWRITE_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID;
+/** Public production project. Safe to ship in the client; not an API key. */
+const DEFAULT_ENDPOINT = "https://appwrite.medicinesupport.app/v1";
+const DEFAULT_PROJECT_ID = "6a54ac3a00272c02d6e0";
 
-if (!APPWRITE_PROJECT_ID) {
-  throw new Error(
-    "VITE_APPWRITE_PROJECT_ID is required to initialize the Appwrite client.",
-  );
-}
+const APPWRITE_ENDPOINT =
+  import.meta.env.VITE_APPWRITE_ENDPOINT || DEFAULT_ENDPOINT;
+const APPWRITE_PROJECT_ID =
+  import.meta.env.VITE_APPWRITE_PROJECT_ID || DEFAULT_PROJECT_ID;
 
 const client = new Client()
   .setEndpoint(APPWRITE_ENDPOINT)
