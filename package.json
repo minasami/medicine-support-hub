@@ -66,7 +66,8 @@
     "photos:enrich:pass7:scrape": "node scripts/enrich-product-photos-pass7-crawl4ai.mjs --scrape --dry-run",
     "photos:enrich:pass7:dry": "node scripts/enrich-product-photos-pass7-crawl4ai.mjs --dry-run",
     "photos:enrich:pass7": "node scripts/enrich-product-photos-pass7-crawl4ai.mjs --write",
-    "photos:enrich:pass7:all": "node scripts/enrich-product-photos-pass7-crawl4ai.mjs --scrape --write"
+    "photos:enrich:pass7:all": "node scripts/enrich-product-photos-pass7-crawl4ai.mjs --scrape --write",
+    "test:eptts-phase1": "node --experimental-strip-types --test apps/web/src/lib/eptts-phase1.test.ts"
   },
   "private": true,
   "devDependencies": {

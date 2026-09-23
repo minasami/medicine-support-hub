@@ -79,39 +79,29 @@ export function hasValidGs1CheckDigit(digits: string): boolean {
 
 export function parseCsvText(text: string): string[][] {
   const raw = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  const lines = raw.split("\n").filter((line, index, all) => {
-    if (line.trim() !== "") return true;
-    return index < all.length - 1 && all.slice(index + 1).some((l) => l.trim() !== "");
-  });
-  return lines.map(parseCsvLine);
-}
-
-function parseCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let current = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (inQuotes) {
-      if (ch === '"' && line[i + 1] === '"') {
-        current += '"';
-        i += 1;
-      } else if (ch === '"') {
-        inQuotes = false;
-      } else {
-        current += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ",") {
-      out.push(current);
-      current = "";
+  const table: string[][] = [];
+  let row: string[] = [], cell = "", quoted = false, closed = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (quoted) {
+      if (ch === '"' && raw[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') { quoted = false; closed = true; }
+      else cell += ch;
+    } else if (ch === ',' || ch === '\n') {
+      row.push(cell); cell = ""; closed = false;
+      if (ch === '\n') { table.push(row); row = []; }
+    } else if (ch === '"' && !cell && !closed) {
+      quoted = true;
     } else {
-      current += ch;
+      if (closed || ch === '"') throw new Error("Invalid CSV quoting");
+      cell += ch;
     }
   }
-  out.push(current);
-  return out.map((cell) => cell.trim());
+  if (quoted) throw new Error("Unclosed CSV quote");
+  if (cell || row.length || closed) table.push([...row, cell]);
+  // Ignore trailing empty lines only; internal blank records retain their row numbers.
+  while (table.length && table[table.length - 1].length === 1 && table[table.length - 1][0] === "") table.pop();
+  return table;
 }
 
 function cellsToRow(cells: string[]): EpttsPhase1Row {
@@ -133,13 +123,13 @@ function cellsToRow(cells: string[]): EpttsPhase1Row {
 function parseEventTimeMs(value: string): number | null {
   if (!EVENT_TIME_RE.test(value)) return null;
   const ms = Date.parse(value);
-  return Number.isNaN(ms) ? null : ms;
+  return Number.isNaN(ms) || new Date(ms).toISOString() !== value ? null : ms;
 }
 
 function parseDateT(value: string): number | null {
   if (!DATE_T_RE.test(value)) return null;
   const ms = Date.parse(`${value.slice(0, 10)}T00:00:00.000Z`);
-  return Number.isNaN(ms) ? null : ms;
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== value.slice(0, 10) ? null : ms;
 }
 
 function classifyEpc(epc: string): { kind: "sgtin" | "sscc" | "unknown"; digits?: string; serial?: string } {
@@ -152,7 +142,13 @@ function classifyEpc(epc: string): { kind: "sgtin" | "sscc" | "unknown"; digits?
 
 export function validateEpttsPhase1Csv(text: string): EpttsValidationResult {
   const issues: EpttsIssue[] = [];
-  const table = parseCsvText(text);
+  let table: string[][];
+  try { table = parseCsvText(text); }
+  catch {
+    return { ok: false, headerOk: false, rowCount: 0, uniqueSgtins: 0,
+      distinctLots: [], commissionedEpcs: [], packedChildren: [], rows: [],
+      issues: [{ severity: "error", code: "csv_syntax", messageEn: "Malformed CSV quoting.", messageAr: "علامات الاقتباس في ملف CSV غير صحيحة." }] };
+  }
 
   if (table.length === 0) {
     issues.push({
@@ -187,7 +183,7 @@ export function validateEpttsPhase1Csv(text: string): EpttsValidationResult {
     });
   }
 
-  const dataLines = table.slice(1).filter((cells) => cells.some((c) => c !== ""));
+  const dataLines = table.slice(1);
   const rows = dataLines.map(cellsToRow);
   const commissioned = new Set<string>();
   const packed = new Set<string>();
@@ -198,6 +194,11 @@ export function validateEpttsPhase1Csv(text: string): EpttsValidationResult {
   rows.forEach((row, index) => {
     const rowNo = index + 2;
     const expectedSeq = String(index + 1);
+    if (dataLines[index].length !== EPTTS_PHASE1_COLUMNS.length) {
+      issues.push({ severity: "error", row: rowNo, code: "column_count",
+        messageEn: "Each record must contain exactly 11 columns.",
+        messageAr: "يجب أن يحتوي كل صف على ١١ عموداً بالضبط." });
+    }
     if (row.seqNo !== expectedSeq) {
       issues.push({
         severity: "error",
@@ -242,7 +243,7 @@ export function validateEpttsPhase1Csv(text: string): EpttsValidationResult {
     }
     if (eventMs !== null) previousEventMs = eventMs;
 
-    if (!OFFSET_RE.test(row.timeOffset)) {
+    if (!OFFSET_RE.test(row.timeOffset) || Number(row.timeOffset.slice(1, 3)) > 23 || Number(row.timeOffset.slice(4)) > 59) {
       issues.push({
         severity: "error",
         row: rowNo,
@@ -271,14 +272,14 @@ export function validateEpttsPhase1Csv(text: string): EpttsValidationResult {
         messageEn: "readPointGLN must equal bizLocationGLN.",
         messageAr: "يجب أن يتساوى readPointGLN مع bizLocationGLN.",
       });
-    } else if (!hasValidGs1CheckDigit(row.readPointGLN) && !/^\d{13}$/.test(row.readPointGLN)) {
+    } else if (!hasValidGs1CheckDigit(row.readPointGLN) || !/^\d{13}$/.test(row.readPointGLN)) {
       issues.push({
-        severity: "warning",
+        severity: "error",
         row: rowNo,
         field: "readPointGLN",
         code: "gln_format",
-        messageEn: "GLN should be a 13-digit GS1 identifier.",
-        messageAr: "يفضّل أن يكون GLN معرّفاً من 13 رقماً وفق GS1.",
+        messageEn: "GLN must contain 13 digits with a valid GS1 check digit.",
+        messageAr: "يجب أن يتكون GLN من ١٣ رقماً مع رقم تحقق GS1 صالح.",
       });
     }
 
@@ -329,7 +330,7 @@ export function validateEpttsPhase1Csv(text: string): EpttsValidationResult {
             messageAr: "حقل import يكون I للمستورد أو فارغاً للمحلي.",
           });
         }
-        if (!DATE_T_RE.test(row.expiryDate)) {
+        if (parseDateT(row.expiryDate) === null) {
           issues.push({
             severity: "error",
             row: rowNo,
@@ -352,7 +353,7 @@ export function validateEpttsPhase1Csv(text: string): EpttsValidationResult {
           }
         }
         if (row.manufDate) {
-          if (!DATE_T_RE.test(row.manufDate)) {
+          if (parseDateT(row.manufDate) === null) {
             issues.push({
               severity: "error",
               row: rowNo,

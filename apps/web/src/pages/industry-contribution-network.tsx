@@ -286,6 +286,9 @@ export default function IndustryContributionNetwork() {
         </p>
       </div>
 
+      <Button asChild variant="outline" className="mb-4">
+        <a href="/industry/eptts">{t("EPTTS CSV workshop", "ورشة ملفات التتبع الدوائي CSV")}</a>
+      </Button>
       <Card className="border-emerald-500/20 shadow-xl overflow-hidden">
         <CardHeader className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 text-white p-6">
           <CardTitle className="text-xl flex items-center gap-2">

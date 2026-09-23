@@ -34,5 +34,7 @@ Reference: Egyptian Drug Authority `EDREX:NP.CIP.004/2026` version 2/0.
 ## Test
 
 ```bash
-npx tsx apps/web/src/lib/eptts-phase1.test.ts
+pnpm test:eptts-phase1
 ```
+
+Validation checks local file structure and supported rules; it cannot confirm EDA acceptance, identifier ownership, or earlier uploads. The page does not submit or persist CSV contents.

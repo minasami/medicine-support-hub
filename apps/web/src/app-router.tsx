@@ -57,6 +57,7 @@ const VerifiedProductDatabase = lazy(
 );
 const CompanyProfiles = lazy(() => import("@/pages/company-profiles"));
 const PatientAuthPage = lazy(() => import("@/pages/patient-auth-page"));
+const IndustryEpttsWorkshop = lazy(() => import("@/pages/industry-eptts-workshop"));
 const IndustryContributionNetwork = lazy(
   () => import("@/pages/industry-contribution-network"),
 );
@@ -242,6 +243,7 @@ export function AppRouter() {
         <Route path="/diseases" component={DiseaseDirectory} />
         <Route path="/categories" component={TherapeuticCategories} />
         <Route path="/verified-database" component={VerifiedProductDatabase} />
+        <Route path="/industry/eptts" component={IndustryEpttsWorkshop} />
         <Route path="/industry" component={IndustryContributionNetwork} />
         <Route
           path="/industry/opportunities"

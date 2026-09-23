@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, ShieldAlert, UploadCloud } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import {
@@ -33,6 +33,9 @@ export default function IndustryEpttsWorkshopPage() {
   const arabic = language === "ar";
   const [result, setResult] = useState<EpttsValidationResult | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  const readId = useRef(0);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const splitHints = useMemo(() => (result ? summarizeForSplit(result) : []), [result]);
 
   return (
@@ -74,7 +77,7 @@ export default function IndustryEpttsWorkshopPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Download className="h-5 w-5 text-emerald-600" />
-              {t("Official template", "القالب الرسمي")}
+              {t("CSV template", "قالب CSV")}
             </CardTitle>
             <CardDescription>
               {t("Fixed 11-column header. Do not rename columns or change order.", "أحد عشر عموداً بترتيب ثابت. لا تغيّر الأسماء أو الترتيب.")}
@@ -98,7 +101,7 @@ export default function IndustryEpttsWorkshopPage() {
           </CardHeader>
           <CardContent>
             <Button onClick={() => downloadText("eptts-phase1-example-batch003.csv", buildWorkedExampleCsv())}>
-              {t("Download valid example CSV", "تنزيل مثال CSV صالح")}
+              {t("Download example CSV", "تنزيل مثال CSV")}
             </Button>
           </CardContent>
         </Card>
@@ -121,7 +124,7 @@ export default function IndustryEpttsWorkshopPage() {
           <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-emerald-500/40 bg-emerald-50/40 px-4 py-8 text-center dark:bg-emerald-950/20">
             <UploadCloud className="mb-2 h-8 w-8 text-emerald-700" />
             <span className="text-sm font-semibold">
-              {t("Drop a CSV here or click to choose", "أفلت ملف CSV هنا أو اضغط للاختيار")}
+              {t("Choose a CSV file (up to 10 MB)", "اختر ملف CSV (حتى ١٠ ميجابايت)")}
             </span>
             <span className="mt-1 text-xs text-muted-foreground">
               {fileName || t("Client-side only · file is not uploaded to our servers", "على جهازك فقط · لا يُرفع الملف إلى خوادمنا")}
@@ -133,20 +136,41 @@ export default function IndustryEpttsWorkshopPage() {
               onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
+                const id = ++readId.current;
                 setFileName(file.name);
-                setResult(validateEpttsPhase1Csv(await file.text()));
+                setResult(null);
+                setFileError(null);
+                setReading(false);
+                event.target.value = "";
+                if (file.size > 10 * 1024 * 1024) {
+                  setFileError(t("File exceeds the 10 MB browser limit.", "الملف يتجاوز حد المتصفح البالغ ١٠ ميجابايت."));
+                  return;
+                }
+                setReading(true);
+                try {
+                  const text = await file.text();
+                  if (id === readId.current) setResult(validateEpttsPhase1Csv(text));
+                } catch {
+                  if (id === readId.current) setFileError(t("Could not read this file.", "تعذر قراءة الملف."));
+                } finally {
+                  if (id === readId.current) setReading(false);
+                }
               }}
             />
           </label>
 
+          {reading && <p role="status">{t("Reading file…", "جار قراءة الملف…")}</p>}
+          {fileError && <p role="alert">{fileError}</p>}
           {result && (
             <div className="space-y-3">
               <Alert className={result.ok ? "border-emerald-500/40 bg-emerald-50" : "border-red-500/40 bg-red-50"}>
                 {result.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4" />}
                 <AlertTitle>
                   {result.ok
-                    ? t("No blocking errors", "لا توجد أخطاء مانعة")
-                    : t("File would be rejected atomically", "الملف سيُرفض بالكامل")}
+                    ? result.rowCount === 0
+                      ? t("Empty template — no events to check", "قالب فارغ — لا توجد أحداث للتحقق")
+                      : t("Local checks passed — EDA acceptance not verified", "اجتاز الفحص المحلي — لم يتم التحقق من قبول هيئة الدواء")
+                    : t("Fix the listed file errors", "صحح أخطاء الملف الموضحة")}
                 </AlertTitle>
                 <AlertDescription>
                   {t(`Rows ${result.rowCount} · SGTINs ${result.uniqueSgtins} · lots ${result.distinctLots.length}`, `صفوف ${result.rowCount} · أرقام تسلسلية ${result.uniqueSgtins} · تشغيلات ${result.distinctLots.length}`)}
@@ -156,7 +180,7 @@ export default function IndustryEpttsWorkshopPage() {
                 <p key={hint} className="text-sm text-muted-foreground">{hint}</p>
               ))}
               <ul className="space-y-2">
-                {result.issues.map((issue: EpttsIssue, index) => (
+                {result.issues.slice(0, 200).map((issue: EpttsIssue, index) => (
                   <li key={`${issue.code}-${issue.row ?? "file"}-${index}`} className="rounded-lg border px-3 py-2 text-sm">
                     <strong>
                       {issue.severity === "error" ? (arabic ? "خطأ" : "Error") : arabic ? "تنبيه" : "Warning"}
@@ -166,6 +190,7 @@ export default function IndustryEpttsWorkshopPage() {
                   </li>
                 ))}
               </ul>
+              {result.issues.length > 200 && <p>{t(`Showing 200 of ${result.issues.length} issues.`, `عرض ٢٠٠ من ${result.issues.length} مشكلة.`)}</p>}
             </div>
           )}
         </CardContent>
