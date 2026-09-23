@@ -8,7 +8,9 @@
 #   PLAY_SERVICE_ACCOUNT_JSON, ANDROID_KEYSTORE_BASE64,
 #   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #
-# Policy: ALWAYS publish to Closed testing; dual-publish Internal + Closed on every release.
+# Policy: publish only when Android/Capacitor packaging changes, or via
+# workflow_dispatch. Do NOT auto-upload on encyclopedia/catalog web merges —
+# those raced versionCode and left testers on a boot-loop AAB.
 
 name: Android Play Closed (+ Internal)
 
@@ -42,11 +44,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "apps/web/**"
       - "android/**"
       - "capacitor.config.*"
-      - "package.json"
-      - "pnpm-lock.yaml"
       - "scripts/build-android-bundle.mjs"
       - "scripts/bump-android-version.mjs"
       - ".github/workflows/android-play-closed.yml"
@@ -67,10 +66,15 @@ env:
 jobs:
   build-and-publish:
     name: Build AAB · Dual-publish Play
-    # Avoid infinite loop when the version-bump commit lands on main
+    # Avoid loop when the version-bump commit lands on main.
+    # Also skip auto-publish if the commit says [skip play] or [skip ci].
     if: |
-      github.event_name != 'push'
-      || !contains(github.event.head_commit.message, '[skip ci]')
+      github.event_name == 'workflow_dispatch'
+      || (
+        github.event_name == 'push'
+        && !contains(github.event.head_commit.message, '[skip ci]')
+        && !contains(github.event.head_commit.message, '[skip play]')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -82,7 +86,6 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          # Needed so we can push version bumps on protected branches when allowed
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -106,10 +109,6 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          # v3 default packages include obsolete `tools`, which Google removed from
-          # the SDK repo → sdkmanager fails with: Failed to find package 'tools'
-          # (see actions runs 35744923978 / 35589897004).
-          # v4 defaults to platform-tools; pin explicitly and preinstall compileSdk 36.
           packages: 'platform-tools platforms;android-36'
 
       - name: Install npm dependencies
