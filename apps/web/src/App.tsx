@@ -14,6 +14,7 @@ import { client as appwriteClient } from "@/lib/appwrite";
 import { startAdaptiveBeacon } from "@/lib/adaptive";
 import { startDeepLinkListener } from "@/lib/deep-links";
 import { AppRouter } from "@/app-router";
+import { AppErrorBoundary } from "@/components/app-error-boundary";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,26 +44,28 @@ export default function App() {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <LanguageProvider>
-          <RoleProvider>
-            <AuthProvider>
-              <PatientAuthProvider>
-                <WouterRouter>
-                  <DeepLinkBridge />
-                  <RouteSeo />
-                  <Layout>
-                    <AppRouter />
-                    <JourneyContinuity />
-                  </Layout>
-                </WouterRouter>
-              </PatientAuthProvider>
-            </AuthProvider>
-          </RoleProvider>
-        </LanguageProvider>
-      </TooltipProvider>
-      <Toaster />
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <LanguageProvider>
+            <RoleProvider>
+              <AuthProvider>
+                <PatientAuthProvider>
+                  <WouterRouter>
+                    <DeepLinkBridge />
+                    <RouteSeo />
+                    <Layout>
+                      <AppRouter />
+                      <JourneyContinuity />
+                    </Layout>
+                  </WouterRouter>
+                </PatientAuthProvider>
+              </AuthProvider>
+            </RoleProvider>
+          </LanguageProvider>
+        </TooltipProvider>
+        <Toaster />
+      </QueryClientProvider>
+    </AppErrorBoundary>
   );
 }
