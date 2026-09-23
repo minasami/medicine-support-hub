@@ -3,10 +3,19 @@ html, body, #root { min-height: 100dvh; max-width: 100vw; overflow-x: clip; }
 img, video, canvas, svg { max-width: 100%; height: auto; }
 iframe, embed, object { max-width: 100%; }
 table { max-width: 100%; }
+button, a, input, select, textarea { max-width: 100%; }
+input, select, textarea { min-width: 0; }
 .page-shell {
   width: 100%;
   min-width: 0;
   padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 @media (max-width: 380px) { html { font-size: 15px; } }
 @media (min-width: 1440px) { html { font-size: 17px; } }
@@ -14,5 +23,10 @@ table { max-width: 100%; }
   .page-shell { padding-block: 0.75rem; }
 }
 @media (min-aspect-ratio: 16/9) {
-  .page-shell { max-width: min(72rem, 100%); }
+  .page-shell { max-width: min(72rem, 100%); margin-inline: auto; }
+}
+@media (pointer: coarse) {
+  button, [role="button"], a.inline-flex, select {
+    min-height: 2.5rem;
+  }
 }
