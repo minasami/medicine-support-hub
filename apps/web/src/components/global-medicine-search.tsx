@@ -67,7 +67,9 @@ function isMobileViewport() {
 function medicinesSearchHref(q: string) {
   const n = String(q || "").trim();
   if (!n) return "/medicines";
-  return `/medicines?q=${encodeURIComponent(n)}`;
+  // Appwrite serves this static route as a directory. Its slash redirect drops
+  // the query string, so navigate directly to the directory entry point.
+  return `/medicines/?q=${encodeURIComponent(n)}`;
 }
 
 export function GlobalMedicineSearch({
