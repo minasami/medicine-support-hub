@@ -19,6 +19,28 @@
       }
       #msh-boot .en { font-size: 1.05rem; font-weight: 600; }
       #msh-boot .ar { font-size: 1rem; opacity: 0.95; direction: rtl; }
+      #msh-boot.msh-boot-error .en,
+      #msh-boot.msh-boot-error .ar { font-weight: 600; }
+      #msh-boot .msh-boot-detail {
+        margin-top: 0.35rem;
+        font-size: 0.85rem;
+        opacity: 0.9;
+        max-width: 22rem;
+        line-height: 1.4;
+      }
+      #msh-boot .msh-boot-reload {
+        margin-top: 1rem;
+        appearance: none;
+        border: 1px solid #a7f3d0;
+        background: #ecfdf5;
+        color: #0f766e;
+        font: inherit;
+        font-weight: 600;
+        padding: 0.65rem 1.25rem;
+        border-radius: 0.5rem;
+        cursor: pointer;
+      }
+      #msh-boot .msh-boot-reload:active { opacity: 0.85; }
     </style>
     <script>
       /* Cap native / local WebView: kill SW + Cache Storage BEFORE the module
@@ -191,6 +213,55 @@
         <div class="ar">جاري تحميل منصة دعم الدواء…</div>
       </div>
     </div>
+    <script>
+      /* Fail-visible: if the module never mounts (createRoot never replaces
+         #root), stop showing infinite "Loading…" and offer Reload. Runs even
+         when the ES module fails to load. */
+      (function () {
+        var BOOT_MS = 10000;
+        var started = Date.now();
+        function stillBooting() {
+          return !!document.getElementById("msh-boot");
+        }
+        function showFail() {
+          var boot = document.getElementById("msh-boot");
+          if (!boot) return;
+          try {
+            console.error(
+              "[MSH boot] React module did not replace #root after " +
+                BOOT_MS +
+                "ms (elapsed " +
+                (Date.now() - started) +
+                "ms). hostname=" +
+                (location.hostname || "") +
+                " href=" +
+                (location.href || "")
+            );
+          } catch (e) {}
+          boot.className = (boot.className ? boot.className + " " : "") + "msh-boot-error";
+          boot.setAttribute("role", "alert");
+          boot.innerHTML =
+            '<div class="en">Something went wrong loading the app.</div>' +
+            '<div class="ar" dir="rtl">حدث خطأ أثناء تحميل التطبيق.</div>' +
+            '<div class="msh-boot-detail en">The interface did not start. Tap Reload, or reinstall the update if this keeps happening.</div>' +
+            '<div class="msh-boot-detail ar" dir="rtl">لم يبدأ الواجهة. اضغط إعادة التحميل، أو أعد تثبيت التحديث إذا استمر ذلك.</div>' +
+            '<button type="button" class="msh-boot-reload" id="msh-boot-reload">Reload / إعادة التحميل</button>';
+          var btn = document.getElementById("msh-boot-reload");
+          if (btn) {
+            btn.addEventListener("click", function () {
+              try {
+                location.reload();
+              } catch (e) {
+                location.href = location.href;
+              }
+            });
+          }
+        }
+        setTimeout(function () {
+          if (stillBooting()) showFail();
+        }, BOOT_MS);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

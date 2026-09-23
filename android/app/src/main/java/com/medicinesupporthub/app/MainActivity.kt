@@ -5,8 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.webkit.CookieManager
-import android.webkit.WebStorage
 import com.getcapacitor.BridgeActivity
 import io.appwrite.Client
 import kotlinx.coroutines.CoroutineScope
@@ -18,10 +16,15 @@ import java.io.File
  * Play APK updates preserve app data. An older PWA service worker registered for
  * https://localhost (Capacitor default) can keep serving stale index.html / JS
  * chunks from Cache Storage and the HTTP disk cache — so new JS that would
- * unregister the SW never executes (blank white screen).
+ * unregister the SW never executes (blank white / stuck boot screen).
  *
- * On versionCode change we wipe WebView / cookie / Cache Storage dirs once
- * before Bridge loads packaged assets, then clear the live WebView after.
+ * On versionCode change we wipe WebView profile dirs once **before** Bridge
+ * loads packaged assets. Do NOT clearCache / WebStorage.deleteAllData() after
+ * super.onCreate — that races the in-flight module load and can leave the
+ * already-painted HTML boot UI stuck forever while React never mounts.
+ *
+ * Hostname change (app.medicinesupport.local) + pre-Bridge filesystem wipe is
+ * enough; live Document must stay untouched after Bridge starts.
  */
 class MainActivity : BridgeActivity() {
     companion object {
@@ -30,16 +33,9 @@ class MainActivity : BridgeActivity() {
         private const val KEY_LAST_CLEARED_VC = "last_cleared_version_code"
     }
 
-    private var clearLiveWebViewAfterBridge = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         maybeClearWebCachesOnUpgrade()
         super.onCreate(savedInstanceState)
-
-        if (clearLiveWebViewAfterBridge) {
-            clearLiveWebView()
-            clearLiveWebViewAfterBridge = false
-        }
 
         // Keep Android SDK endpoint aligned with the JS client (custom domain).
         val client = Client(applicationContext)
@@ -79,7 +75,7 @@ class MainActivity : BridgeActivity() {
         val last = prefs.getLong(KEY_LAST_CLEARED_VC, -1L)
         if (last == vc) return
 
-        Log.i(TAG, "versionCode $last → $vc: clearing WebView/HTTP/SW caches before Bridge load")
+        Log.i(TAG, "versionCode $last → $vc: clearing WebView dirs before Bridge load (no live clear)")
         try {
             deleteDirQuiet(cacheDir)
             deleteDirQuiet(codeCacheDir)
@@ -93,31 +89,9 @@ class MainActivity : BridgeActivity() {
             Log.w(TAG, "filesystem cache wipe notice: ${e.message}")
         }
 
-        clearLiveWebViewAfterBridge = true
+        // Record only after pre-Bridge wipe. Never set a post-Bridge clear flag —
+        // clearCache / WebStorage.deleteAllData() after Bridge aborts module load.
         prefs.edit().putLong(KEY_LAST_CLEARED_VC, vc).apply()
-    }
-
-    private fun clearLiveWebView() {
-        try {
-            bridge?.webView?.let { webView ->
-                webView.clearCache(true)
-                webView.clearFormData()
-                webView.clearHistory()
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "webView.clearCache notice: ${e.message}")
-        }
-        try {
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
-        } catch (e: Exception) {
-            Log.w(TAG, "CookieManager clear notice: ${e.message}")
-        }
-        try {
-            WebStorage.getInstance().deleteAllData()
-        } catch (e: Exception) {
-            Log.w(TAG, "WebStorage clear notice: ${e.message}")
-        }
     }
 
     private fun deleteDirQuiet(dir: File?) {

@@ -47,4 +47,27 @@ if ("serviceWorker" in navigator) {
   }
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+function paintMountError(err: unknown) {
+  const root = document.getElementById("root");
+  if (!root) return;
+  const message = err instanceof Error ? err.message : String(err);
+  console.error("[MSH] createRoot / App mount failed", err);
+  root.innerHTML = `
+    <div id="msh-boot" class="msh-boot-error" role="alert" style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.5rem;padding:1.5rem;font-family:system-ui,sans-serif;color:#ecfdf5;text-align:center;background:#0f766e">
+      <div style="font-size:1.05rem;font-weight:600">Something went wrong starting the app.</div>
+      <div style="font-size:1rem;opacity:0.95;direction:rtl">حدث خطأ أثناء بدء التطبيق.</div>
+      <div style="margin-top:0.35rem;font-size:0.85rem;opacity:0.9;max-width:22rem;line-height:1.4">${message.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c] as string))}</div>
+      <button type="button" onclick="location.reload()" style="margin-top:1rem;border:1px solid #a7f3d0;background:#ecfdf5;color:#0f766e;font:inherit;font-weight:600;padding:0.65rem 1.25rem;border-radius:0.5rem;cursor:pointer">Reload / إعادة التحميل</button>
+    </div>
+  `;
+}
+
+try {
+  const el = document.getElementById("root");
+  if (!el) {
+    throw new Error("Missing #root element");
+  }
+  createRoot(el).render(<App />);
+} catch (err) {
+  paintMountError(err);
+}
