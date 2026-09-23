@@ -148,13 +148,8 @@
     overflow-x: clip;
     padding-bottom: env(safe-area-inset-bottom);
   }
-  img, video, canvas, svg {
+  img, video, canvas {
     max-width: 100%;
-  }
-  table {
-    display: block;
-    max-width: 100%;
-    overflow-x: auto;
   }
 }
 
