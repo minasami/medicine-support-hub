@@ -259,10 +259,10 @@ function toResult(
     })
     .map((d) => mapDoc(d as Record<string, unknown>));
   if (filters) items = applyClientFilters(items, filters);
-  const last = items[items.length - 1];
+  const last = res.documents[res.documents.length - 1] as { $id?: string } | undefined;
   const nextCursor = last?.$id || null;
   const total = typeof res.total === "number" ? res.total : items.length;
-  const hasMoreStrict = items.length >= limit;
+  const hasMoreStrict = res.documents.length >= limit;
   return {
     items,
     total: total || items.length,

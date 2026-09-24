@@ -147,3 +147,13 @@ npx cap sync android
 - Manual checklist: [`CHECKLIST.md`](./CHECKLIST.md)
 - Internal tester install notes: [`../INTERNAL_TESTERS.md`](../INTERNAL_TESTERS.md)
 - Publisher action: [r0adkll/upload-google-play](https://github.com/r0adkll/upload-google-play)
+
+## Startup gate
+
+Pull requests run `StartupSmokeTest` on an API 35 emulator with packaged production
+web assets in a debug Android shell (no Play credentials). The Play workflow runs
+the same test against the signed release build before the upload step. It waits
+for the app header and main content to replace the boot screen, then recreates the
+activity and checks again. A failure blocks upload and retains instrumentation
+reports as an artifact. This checks startup and activity recreation; it does not
+prove an upgrade from every previously installed version or cover every WebView.

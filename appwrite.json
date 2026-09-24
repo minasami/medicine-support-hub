@@ -234,6 +234,24 @@
       "entrypoint": "src/main.js",
       "commands": "npm install",
       "path": "functions/detectCatalogQuality"
+    },
+    {
+      "$id": "record-pair-interest",
+      "name": "Record pair interest",
+      "runtime": "node-22",
+      "execute": [
+        "any"
+      ],
+      "scopes": [
+        "documents.read",
+        "documents.write"
+      ],
+      "timeout": 30,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/record-pair-interest"
     }
   ]
 }

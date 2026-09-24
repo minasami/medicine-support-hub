@@ -10,6 +10,7 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace "com.medicinesupporthub.app"
     compileSdk rootProject.ext.compileSdkVersion
+    testBuildType project.findProperty("mshTestBuildType") ?: "debug"
     defaultConfig {
         applicationId "com.medicinesupporthub.app"
         minSdkVersion rootProject.ext.minSdkVersion
