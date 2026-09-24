@@ -15,6 +15,7 @@ import {
   rememberOAuthNext,
   stripOAuthParamsFromUrl,
 } from "@/lib/native-oauth";
+import { isProfessionalOperation } from "@/lib/pharmalink";
 import egyptianDataset from "@/data/egyptian-medicines-dataset.json";
 
 let EGYPTIAN_MEDICINES = (egyptianDataset as any)?.medicines || [];
@@ -1109,6 +1110,12 @@ export function PatientAuthProvider({
   ): Promise<T> {
     const { url, key } = getConfig();
     const method = String(init.method || "GET").toUpperCase();
+
+    if (APPWRITE_PROJECT_ID && isProfessionalOperation(path)) {
+      throw new Error(
+        "PharmaLink storage is not connected yet. Nothing was saved. / تخزين PharmaLink غير متصل بعد. لم يتم حفظ أي بيانات.",
+      );
+    }
 
     if (APPWRITE_PROJECT_ID) {
       try {

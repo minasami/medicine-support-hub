@@ -39,6 +39,9 @@ jobs:
       - name: Analytics and collection regressions
         run: node --experimental-strip-types --test apps/web/src/lib/collection-results.test.ts functions/record-pair-interest/src/counter.test.js
 
+      - name: PharmaLink integration regressions
+        run: node --experimental-strip-types --test apps/web/src/lib/pharmalink.test.ts
+
       - name: Typecheck
         run: pnpm run typecheck
 

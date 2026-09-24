@@ -24,6 +24,11 @@ import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 
+import {
+  CareerSummary,
+  SharedSkills,
+} from "@/components/pharmalink/career-summary";
+
 type Profile = {
   id: string;
   user_id: string;
@@ -638,7 +643,10 @@ export default function ProfessionalJobs() {
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-primary">
               <Sparkles className="h-4 w-4" />
-              {t("Pharma professional network", "الشبكة المهنية لقطاع الدواء")}
+              {t(
+                "PharmaLink · Pharma professional network",
+                "PharmaLink · الشبكة المهنية لقطاع الدواء",
+              )}
             </p>
             <h1 className="mt-4 text-4xl font-bold tracking-tight md:text-5xl">
               {t(
@@ -735,6 +743,14 @@ export default function ProfessionalJobs() {
         </p>
       )}
 
+      {isAuthenticated && !loading && !error && (
+        <CareerSummary
+          profile={profile}
+          employment={employment}
+          applications={applications}
+        />
+      )}
+
       <section id="open-jobs" className="mt-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -806,6 +822,12 @@ export default function ProfessionalJobs() {
                     </Badge>
                   ))}
                 </div>
+                {profile && !loading && !error && (
+                  <SharedSkills
+                    profileSkills={profile.skills}
+                    jobSkills={job.skills}
+                  />
+                )}
                 <Button
                   className="w-full"
                   onClick={() => setSelectedJob(job)}
@@ -819,7 +841,7 @@ export default function ProfessionalJobs() {
             </Card>
           ))}
         </div>
-        {!loading && filteredJobs.length === 0 && (
+        {!loading && !error && filteredJobs.length === 0 && (
           <Card className="mt-6 border-dashed">
             <CardContent className="p-8 text-center">
               <BriefcaseBusiness className="mx-auto h-10 w-10 text-primary" />
@@ -1537,7 +1559,7 @@ export default function ProfessionalJobs() {
       )}
 
       {isAuthenticated && applications.length > 0 && (
-        <section className="mt-12">
+        <section id="my-applications" className="mt-12">
           <h2 className="text-3xl font-bold">
             {t("Your applications", "طلبات التقديم")}
           </h2>
