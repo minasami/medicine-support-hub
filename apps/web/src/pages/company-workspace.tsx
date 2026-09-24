@@ -271,6 +271,9 @@ export default function CompanyWorkspace() {
 
   return (
     <main className="container mx-auto max-w-6xl px-4 py-8">
+      <Button asChild variant="outline" className="mb-4">
+        <a href="/industry/eptts">{t("EPTTS CSV workshop", "ورشة ملفات التتبع الدوائي CSV")}</a>
+      </Button>
       <header className="mb-6 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>

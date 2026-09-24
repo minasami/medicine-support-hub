@@ -129,6 +129,10 @@ const seoByPath: Record<string, SeoDefinition> = {
     keywords:
       "pharmaceutical company profile, medical device company profile, medicine data contribution, healthcare industry platform, patient support programs",
   },
+  "/industry/eptts": {
+    title: "EPTTS CSV Workshop | Medicine Support Hub",
+    description: "Prepare and check commissioning and packing CSV files locally in your browser.",
+  },
   "/industry/opportunities": {
     title:
       "Healthcare Industry Opportunities and Company Growth | Medicine Support Hub",
