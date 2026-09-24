@@ -38,7 +38,9 @@ export default function Landing() {
       navigate("/medicines");
       return;
     }
-    navigate(`/medicines?q=${encodeURIComponent(term)}#q=${encodeURIComponent(term)}`);
+    navigate(
+      `/medicines?q=${encodeURIComponent(term)}#q=${encodeURIComponent(term)}`,
+    );
   }
 
   return (
@@ -123,6 +125,15 @@ export default function Landing() {
             ))}
           </div>
 
+          <Link
+            href="/start"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/5 px-5 py-3 font-semibold text-primary hover:bg-primary/10"
+          >
+            {t(
+              "New here? Let us guide you step by step",
+              "أول مرة هنا؟ نساعدك خطوة بخطوة",
+            )}
+          </Link>
           <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
             <Button
               size="lg"
@@ -161,11 +172,12 @@ export default function Landing() {
             </div>
           </div>
           <div>
-            <div className="text-2xl font-bold">
-              {t("Free", "مجاني")}
-            </div>
+            <div className="text-2xl font-bold">{t("Free", "مجاني")}</div>
             <div className="text-sm text-emerald-200/90">
-              {t("Public encyclopedia · no account required", "موسوعة عامة · بدون حساب")}
+              {t(
+                "Public encyclopedia · no account required",
+                "موسوعة عامة · بدون حساب",
+              )}
             </div>
           </div>
         </div>
@@ -176,7 +188,10 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl space-y-8">
           <div className="text-center max-w-2xl mx-auto">
             <h2 className="text-2xl font-bold md:text-3xl">
-              {t("Built for every role in the care chain", "مصممة لكل دور في سلسلة الرعاية")}
+              {t(
+                "Built for every role in the care chain",
+                "مصممة لكل دور في سلسلة الرعاية",
+              )}
             </h2>
             <p className="mt-2 text-muted-foreground text-sm md:text-base">
               {t(
@@ -255,7 +270,10 @@ export default function Landing() {
       <section className="border-y border-slate-200/70 bg-muted/30 px-4 py-14 dark:border-slate-800 dark:bg-slate-900/30">
         <div className="mx-auto max-w-4xl">
           <h2 className="text-center text-2xl font-bold md:text-3xl">
-            {t("Three steps to the right product", "ثلاث خطوات للمستحضر الصحيح")}
+            {t(
+              "Three steps to the right product",
+              "ثلاث خطوات للمستحضر الصحيح",
+            )}
           </h2>
           <ol className="mt-10 grid gap-6 md:grid-cols-3">
             {[
@@ -284,12 +302,17 @@ export default function Landing() {
                 ),
               },
             ].map((s) => (
-              <li key={s.n} className="rounded-2xl border bg-card p-5 text-center">
+              <li
+                key={s.n}
+                className="rounded-2xl border bg-card p-5 text-center"
+              >
                 <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-emerald-600 text-sm font-bold text-white">
                   {s.n}
                 </div>
                 <h3 className="mt-3 font-semibold">{s.title}</h3>
-                <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{s.body}</p>
+                <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+                  {s.body}
+                </p>
               </li>
             ))}
           </ol>
@@ -301,7 +324,10 @@ export default function Landing() {
         <div className="mx-auto max-w-5xl grid gap-8 lg:grid-cols-2 lg:items-center">
           <div>
             <h2 className="text-2xl font-bold md:text-3xl">
-              {t("Designed for clarity and accountability", "مصممة للوضوح والمساءلة")}
+              {t(
+                "Designed for clarity and accountability",
+                "مصممة للوضوح والمساءلة",
+              )}
             </h2>
             <ul className="mt-6 space-y-3 text-sm text-muted-foreground">
               {[
@@ -342,15 +368,27 @@ export default function Landing() {
                 {t("Medicines encyclopedia", "موسوعة الأدوية")}
                 <ArrowRight className="h-4 w-4" />
               </Button>
-              <Button variant="outline" className="justify-between h-11" onClick={() => navigate("/scan")}>
+              <Button
+                variant="outline"
+                className="justify-between h-11"
+                onClick={() => navigate("/scan")}
+              >
                 {t("Barcode scanner", "ماسح الباركود")}
                 <Scan className="h-4 w-4" />
               </Button>
-              <Button variant="outline" className="justify-between h-11" onClick={() => navigate("/request")}>
+              <Button
+                variant="outline"
+                className="justify-between h-11"
+                onClick={() => navigate("/request")}
+              >
                 {t("Request medicine support", "طلب دعم دوائي")}
                 <HeartHandshake className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" className="justify-between h-11" onClick={() => navigate("/industry")}>
+              <Button
+                variant="ghost"
+                className="justify-between h-11"
+                onClick={() => navigate("/industry")}
+              >
                 {t("Contribute as industry", "ساهم كقطاع صناعي")}
                 <Building2 className="h-4 w-4" />
               </Button>

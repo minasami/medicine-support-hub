@@ -28,3 +28,11 @@ Replace the unsupported-operation guard only after those authenticated handlers 
 - Do not import demo passwords, seeded identities, synthetic employer reviews, arbitrary reputation weights or invented verification timelines. Any reputation/endorsement feature needs consent, attribution and correction/dispute handling consistent with the existing professional trust charter.
 
 No Android release, Play upload, Appwrite schema deployment or EPTTS change is part of this draft.
+
+## Navigation and guided onboarding
+
+The `/start` page offers five bilingual, goal-based guides: medicine search, support, company access, EPTTS CSV preparation and staff access. A contextual guide bar stays in the shared layout with previous/next instructions, minimize, close and restart. Session storage contains only the guide ID, step and minimized flag. Stored values are validated, and storage failure does not block the app. Guide progress is instructional; it does not infer business-task completion or submit anything.
+
+Entry points: home-page invitation, desktop navigation, drawer, mobile Guide tab and shared Home/help row. The existing EPTTS workflow is linked directly and its local-only validation limitation is preserved. PharmaLink is marked as in preparation until backend integration is completed.
+
+Validation: nine unit tests cover profile evidence, unsupported professional routes, corrupt guide state, resume/completion, untrusted persisted values, bilingual instructions and route existence. TypeScript and production build are checked separately. Browser visual/interaction testing could not run because the provided cloud browser blocked the local preview address; responsive, keyboard and RTL visual acceptance remain required before release.

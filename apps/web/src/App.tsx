@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Router as WouterRouter, useLocation as useWouterLocation } from "wouter";
+import {
+  Router as WouterRouter,
+  useLocation as useWouterLocation,
+} from "wouter";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RouteSeo } from "@/components/route-seo";
@@ -8,6 +11,7 @@ import { LanguageProvider } from "@/lib/i18n";
 import { RoleProvider } from "@/lib/role";
 import { AuthProvider } from "@/lib/auth";
 import { PatientAuthProvider } from "@/lib/patient-auth";
+import { PlatformGuideProvider } from "@/components/platform-guide";
 import { Layout } from "@/components/layout";
 import { JourneyContinuity } from "@/components/journey-continuity";
 import { client as appwriteClient } from "@/lib/appwrite";
@@ -33,7 +37,8 @@ export default function App() {
     if (import.meta.env.VITE_APPWRITE_PROJECT_ID) {
       try {
         appwriteClient.setEndpoint(
-          import.meta.env.VITE_APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1",
+          import.meta.env.VITE_APPWRITE_ENDPOINT ||
+            "https://fra.cloud.appwrite.io/v1",
         );
         appwriteClient.setProject(import.meta.env.VITE_APPWRITE_PROJECT_ID);
       } catch (e) {
@@ -54,10 +59,12 @@ export default function App() {
                   <WouterRouter>
                     <DeepLinkBridge />
                     <RouteSeo />
-                    <Layout>
-                      <AppRouter />
-                      <JourneyContinuity />
-                    </Layout>
+                    <PlatformGuideProvider>
+                      <Layout>
+                        <AppRouter />
+                        <JourneyContinuity />
+                      </Layout>
+                    </PlatformGuideProvider>
                   </WouterRouter>
                 </PatientAuthProvider>
               </AuthProvider>

@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowUpRight,
+  Compass,
   BadgeCheck,
   Briefcase,
   Building2,
@@ -354,13 +355,13 @@ export function MobilePlatformNav({
     ? [
         { href: roleHome || "/portal", labelEn: "Workspace", labelAr: "العمل", icon: LayoutDashboard },
         { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية", icon: Pill },
-        { href: "/learn", labelEn: "Learn", labelAr: "تعلم", icon: GraduationCap },
+        { href: "/start", labelEn: "Guide", labelAr: "الدليل", icon: Compass },
         { href: "/network", labelEn: "Network", labelAr: "الشبكة", icon: Network },
       ]
     : [
         { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية", icon: Pill },
         { href: "/scan", labelEn: "Scan", labelAr: "مسح", icon: Scan },
-        { href: "/network", labelEn: "Network", labelAr: "الشبكة", icon: Network },
+        { href: "/start", labelEn: "Guide", labelAr: "الدليل", icon: Compass },
         { href: "/account", labelEn: "Account", labelAr: "الحساب", icon: UserRound },
       ];
 

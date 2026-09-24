@@ -5,6 +5,7 @@ import { Switch, Route } from "wouter";
 
 // Eager home: Capacitor must not depend on a failed lazy chunk for "/".
 import Landing from "@/pages/landing";
+const GettingStarted = lazy(() => import("@/pages/getting-started"));
 const Manifesto = lazy(() => import("@/pages/manifesto"));
 const PublicInfoPage = lazy(() => import("@/pages/public-info"));
 const BrandPage = lazy(() => import("@/pages/brand"));
@@ -14,9 +15,7 @@ const MedicinesEncyclopedia = lazy(
   () => import("@/pages/medicines-encyclopedia"),
 );
 const MedicineDetail = lazy(() => import("@/pages/medicine-detail"));
-const MedicineWorldSearch = lazy(
-  () => import("@/pages/medicine-world-search"),
-);
+const MedicineWorldSearch = lazy(() => import("@/pages/medicine-world-search"));
 const PrivacyPolicy = lazy(() => import("@/pages/privacy-policy"));
 const ManufacturerTerms = lazy(() => import("@/pages/manufacturer-terms"));
 const MedicineMarketplace = lazy(() => import("@/pages/medicine-marketplace"));
@@ -41,11 +40,17 @@ const MedicineEnrichmentAdmin = lazy(
 const AdminPackshotQueue = lazy(() => import("@/pages/admin-packshot-queue"));
 const InvitePage = lazy(() => import("@/pages/invite"));
 const PrescriptionOcr = lazy(() => import("@/pages/prescription-ocr"));
-const PrescriptionUploadPage = lazy(() => import("@/pages/prescription-upload-page"));
-const PrescriptionReviewPage = lazy(() => import("@/pages/prescription-review-page"));
+const PrescriptionUploadPage = lazy(
+  () => import("@/pages/prescription-upload-page"),
+);
+const PrescriptionReviewPage = lazy(
+  () => import("@/pages/prescription-review-page"),
+);
 const OrderTrackingPage = lazy(() => import("@/pages/order-tracking-page"));
 const OrderChatPage = lazy(() => import("@/pages/order-chat-page"));
-const AnnotationDashboardPage = lazy(() => import("@/pages/annotation-dashboard-page"));
+const AnnotationDashboardPage = lazy(
+  () => import("@/pages/annotation-dashboard-page"),
+);
 const PharmacyQuotePage = lazy(() => import("@/pages/pharmacy-quote-page"));
 
 const AnnotationReview = lazy(() => import("@/pages/annotation-review"));
@@ -57,7 +62,9 @@ const VerifiedProductDatabase = lazy(
 );
 const CompanyProfiles = lazy(() => import("@/pages/company-profiles"));
 const PatientAuthPage = lazy(() => import("@/pages/patient-auth-page"));
-const IndustryEpttsWorkshop = lazy(() => import("@/pages/industry-eptts-workshop"));
+const IndustryEpttsWorkshop = lazy(
+  () => import("@/pages/industry-eptts-workshop"),
+);
 const IndustryContributionNetwork = lazy(
   () => import("@/pages/industry-contribution-network"),
 );
@@ -178,7 +185,9 @@ const AdminHealthcareNetwork = lazy(
 );
 const BarcodeScanPage = lazy(() => import("@/pages/barcode-scan"));
 const RelatedProductsPage = lazy(() => import("@/pages/related-products"));
-const CombinationAnalyticsPage = lazy(() => import("@/pages/combination-analytics"));
+const CombinationAnalyticsPage = lazy(
+  () => import("@/pages/combination-analytics"),
+);
 const AiMcpPage = lazy(() => import("@/pages/ai-mcp"));
 const McpOAuthPage = lazy(() => import("@/pages/mcp-oauth"));
 
@@ -198,6 +207,7 @@ export function AppRouter() {
     >
       <Switch>
         <Route path="/" component={Landing} />
+        <Route path="/start" component={GettingStarted} />
         <Route path="/manifesto" component={Manifesto} />
         <Route path="/about" component={PublicInfoPage} />
         <Route path="/ai" component={AiMcpPage} />
@@ -211,11 +221,17 @@ export function AppRouter() {
         <Route path="/medicines/:id" component={MedicineDetail} />
         <Route path="/drug/:id" component={MedicineDetail} />
         <Route path="/rx/upload" component={PrescriptionUploadPage} />
-        <Route path="/prescription/review/:id" component={PrescriptionReviewPage} />
+        <Route
+          path="/prescription/review/:id"
+          component={PrescriptionReviewPage}
+        />
         <Route path="/order/chat/:order_id" component={OrderChatPage} />
         <Route path="/order/:order_id" component={OrderTrackingPage} />
         <Route path="/pharmacy/quote/:order_id" component={PharmacyQuotePage} />
-        <Route path="/pharmacist/annotations" component={AnnotationDashboardPage} />
+        <Route
+          path="/pharmacist/annotations"
+          component={AnnotationDashboardPage}
+        />
         <Route path="/rx/:id" component={RequestDetail} />
         <Route path="/invite" component={InvitePage} />
         <Route path="/prescription-ocr" component={PrescriptionOcr} />
@@ -235,7 +251,10 @@ export function AppRouter() {
         <Route path="/barcode" component={BarcodeScanPage} />
         <Route path="/similars/:value" component={RelatedProductsPage} />
         <Route path="/alternatives/:value" component={RelatedProductsPage} />
-        <Route path="/company-products/:value" component={RelatedProductsPage} />
+        <Route
+          path="/company-products/:value"
+          component={RelatedProductsPage}
+        />
         <Route path="/companies/eva-pharma" component={EvaPharmaCompanyPage} />
         <Route path="/companies/:slug" component={EntityDetail} />
         <Route path="/companies" component={CompanyProfiles} />
@@ -365,4 +384,3 @@ export function AppRouter() {
     </Suspense>
   );
 }
-
