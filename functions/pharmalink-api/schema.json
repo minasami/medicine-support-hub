@@ -1,0 +1,82 @@
+{
+  "databaseId": "medicine_support_hub",
+  "collectionId": "professional_records",
+  "name": "PharmaLink private career records",
+  "permissions": [],
+  "documentSecurity": false,
+  "attributes": [
+    {
+      "key": "kind",
+      "type": "varchar",
+      "size": 32,
+      "required": true
+    },
+    {
+      "key": "owner",
+      "type": "varchar",
+      "size": 36,
+      "required": true
+    },
+    {
+      "key": "org",
+      "type": "varchar",
+      "size": 36,
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "parent",
+      "type": "varchar",
+      "size": 36,
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "status",
+      "type": "varchar",
+      "size": 32,
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "payload",
+      "type": "text",
+      "required": true
+    }
+  ],
+  "indexes": [
+    {
+      "key": "kind_owner",
+      "type": "key",
+      "attributes": [
+        "kind",
+        "owner"
+      ]
+    },
+    {
+      "key": "kind_org",
+      "type": "key",
+      "attributes": [
+        "kind",
+        "org"
+      ]
+    },
+    {
+      "key": "kind_status",
+      "type": "key",
+      "attributes": [
+        "kind",
+        "status"
+      ]
+    },
+    {
+      "key": "kind_status_org",
+      "type": "key",
+      "attributes": [
+        "kind",
+        "status",
+        "org"
+      ]
+    }
+  ]
+}

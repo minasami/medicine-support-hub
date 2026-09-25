@@ -252,6 +252,45 @@
       "entrypoint": "src/main.js",
       "commands": "npm install",
       "path": "functions/record-pair-interest"
+    },
+    {
+      "$id": "pharmalink-api",
+      "name": "PharmaLink careers API",
+      "runtime": "node-22",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 60,
+      "enabled": true,
+      "logging": false,
+      "entrypoint": "src/main.js",
+      "commands": "npm install --omit=dev",
+      "path": "functions/pharmalink-api",
+      "scopes": [
+        "documents.read",
+        "documents.write"
+      ]
+    },
+    {
+      "$id": "pharmalink-public",
+      "name": "PharmaLink public vacancies (read only)",
+      "runtime": "node-22",
+      "execute": [
+        "any"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 60,
+      "enabled": true,
+      "logging": false,
+      "entrypoint": "src/public.js",
+      "commands": "npm install --omit=dev",
+      "path": "functions/pharmalink-api",
+      "scopes": [
+        "documents.read"
+      ]
     }
   ]
 }

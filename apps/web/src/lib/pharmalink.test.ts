@@ -60,7 +60,7 @@ test("missing skills remain missing evidence, not an inferred negative rating", 
   });
 });
 
-test("all current careers operations are blocked before the legacy empty-success interceptor", () => {
+test("all careers operations are routed outside the legacy empty-success interceptor", () => {
   for (const table of [
     "professional_profiles",
     "professional_employment_records",

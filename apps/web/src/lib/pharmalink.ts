@@ -44,8 +44,7 @@ export function skillOverlap(profileSkills: string[], jobSkills: string[]) {
   return { shared, notListed };
 }
 
-// Keep professional operations out of the legacy interceptor's [] default.
-// Replace this guard only when an authenticated Appwrite implementation exists.
+// Route professional operations to the authenticated careers service, never the legacy [] fallback.
 export function isProfessionalOperation(path: string) {
   const pathname = path.split("?")[0];
   return (
