@@ -1249,7 +1249,9 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     let failParentUpdate = true;
     sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, permissions) {
       if (docId === rxId && failParentUpdate) {
-        throw new Error('Database connection timeout during parent update');
+        const err = new Error('Database constraint violation during parent update');
+        err.code = 400;
+        throw err;
       }
       return origUpdateDocument.call(this, dbId, colId, docId, data, permissions);
     };
@@ -1665,6 +1667,238 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     } finally {
       sdk.Databases.prototype.updateDocument = origUpdateDocument;
       sdk.Databases.prototype.getDocument = origGetDocument;
+    }
+  });
+
+  // Test 33: Transition commit succeeds, its response is lost, and a second worker starts before first worker enters recovery
+  it('TEST-33: Transition commit succeeds, its response is lost, and a second worker starts before first worker enters recovery: Rollback is prevented and successor state is preserved', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    const rxId = 'rx_commit_timeout_successor_test';
+    const itemId = 'item_commit_timeout_successor_test';
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest_a`, {
+      $id: 'pharm_dest_a', is_active: true, team_id: 'team_pharm_a',
+    });
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest_b`, {
+      $id: 'pharm_dest_b', is_active: true, team_id: 'team_pharm_b',
+    });
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId,
+      user_id: 'patient_alice',
+      status: 'pending_review',
+      ai_parsed_json: JSON.stringify({ version: 1 }),
+      $permissions: ['read("user:patient_alice")'],
+    });
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${itemId}`, {
+      $id: itemId,
+      prescription_id: rxId,
+      drug_name: 'Amoxicillin 500mg',
+      $permissions: ['read("user:patient_alice")'],
+    });
+
+    const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+    let simulateCommitResponseLoss = true;
+
+    // Separate worker instances (distinct local mutex locks)
+    const worker1 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+    const worker2 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+
+    sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, permissions) {
+      if (docId === `tx_${rxId}_v2` && data.status === 'transition_committed' && simulateCommitResponseLoss) {
+        simulateCommitResponseLoss = false;
+        // The commit write SUCCEEDS in the database:
+        await origUpdateDocument.call(this, dbId, colId, docId, data, permissions);
+
+        // BEFORE Worker 1 receives the response or enters recovery, Worker 2 runs and reassigns to pharm_dest_b (version 3)!
+        const ctx2 = createMockExecutionContext({
+          body: { action: 'reassign', prescription_id: rxId, new_pharmacy_id: 'pharm_dest_b' },
+        });
+        await worker2(ctx2);
+        const res2 = ctx2.getResult();
+        assert.equal(res2.status, 200, 'Worker 2 must successfully reassign to version 3');
+        assert.equal(res2.data.version, 3);
+
+        // Now Worker 1 experiences response drop / timeout from its commit request
+        const timeoutErr = new Error('ETIMEDOUT: Server response timed out on transition commit');
+        timeoutErr.code = 'ETIMEDOUT';
+        throw timeoutErr;
+      }
+      return origUpdateDocument.call(this, dbId, colId, docId, data, permissions);
+    };
+
+    try {
+      const ctx1 = createMockExecutionContext({
+        body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest_a' },
+      });
+      await worker1(ctx1);
+      const res1 = ctx1.getResult();
+
+      // Worker 1 must NOT roll back Worker 2's version 3 state!
+      // Worker 1's recovery detects that tx_..._v2 was either committed or parent was superseded by version 3
+      assert.ok(
+        res1.status === 200 || (res1.status === 409 && res1.data.fencingConflict === true),
+        `Worker 1 must either reconcile committed (200) or report fencing conflict (409), got ${res1.status}`
+      );
+
+      // Verify prescription is STILL at version 3 with pharmacy_dest_b!
+      const parentAfter = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`);
+      const parentMeta = JSON.parse(parentAfter.ai_parsed_json);
+      assert.equal(parentMeta.version, 3, 'Prescription must remain at version 3 (not rolled back)');
+      assert.equal(parentAfter.pharmacy_id, 'pharm_dest_b', 'Prescription must remain assigned to Worker 2 pharmacy');
+      assert.ok(parentAfter.$permissions.includes('read("team:team_pharm_b")'), 'Prescription retains Worker 2 permissions');
+      assert.ok(!parentAfter.ai_parsed_json.includes('"quarantined":true'), 'Prescription must NOT be quarantined');
+
+      // Verify child item retains Worker 2 pharmacy permissions
+      const itemAfter = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${itemId}`);
+      assert.ok(itemAfter.$permissions.includes('read("team:team_pharm_b")'), 'Child item retains Worker 2 pharmacy permissions');
+    } finally {
+      sdk.Databases.prototype.updateDocument = origUpdateDocument;
+    }
+  });
+
+  // Test 34: Parent update times out, reconciliation initially sees old state, and original write completes later
+  it('TEST-34: Parent update times out, reconciliation initially sees old state, and original write completes later: Transition is held in transition_recovering and subsequent operations are blocked with 409 Conflict', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    const rxId = 'rx_delayed_parent_write_test';
+    const itemId = 'item_delayed_parent_write_test';
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+      $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+    });
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId,
+      user_id: 'patient_alice',
+      status: 'pending_review',
+      ai_parsed_json: JSON.stringify({ version: 1 }),
+      $permissions: ['read("user:patient_alice")'],
+    });
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${itemId}`, {
+      $id: itemId,
+      prescription_id: rxId,
+      drug_name: 'Amoxicillin 500mg',
+      $permissions: ['read("user:patient_alice")'],
+    });
+
+    const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+    let simulateParentTimeoutOnce = true;
+    let delayedWritePayload = null;
+
+    // Intercept updateDocument on parent to simulate timeout before commit, followed by delayed commit
+    sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, permissions) {
+      if (docId === rxId && simulateParentTimeoutOnce) {
+        simulateParentTimeoutOnce = false;
+        // Save payload to apply later (simulating delayed completion on database server)
+        delayedWritePayload = { dbId, colId, docId, data, permissions };
+        // At this instant, the server write has NOT finished, and client connection times out:
+        const timeoutErr = new Error('ETIMEDOUT: Connection timed out waiting for server response');
+        timeoutErr.code = 'ETIMEDOUT';
+        throw timeoutErr;
+      }
+      return origUpdateDocument.call(this, dbId, colId, docId, data, permissions);
+    };
+
+    try {
+      const worker1 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+      const worker2 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+
+      const ctx1 = createMockExecutionContext({
+        body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+      });
+      await worker1(ctx1);
+      const res1 = ctx1.getResult();
+
+      // 1. Worker 1 receives 500 with uncertain_outcome: true
+      assert.equal(res1.status, 500, 'Must return 500 on uncertain parent write outcome');
+      assert.equal(res1.data.uncertain_outcome, true, 'Response must identify outcome as uncertain');
+
+      // 2. CRITICAL: The transition document MUST remain in transition_recovering (NOT transition_aborted!)
+      const txDoc = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:tx_${rxId}_v2`);
+      assert.ok(txDoc, 'Transition document must exist');
+      assert.equal(txDoc.status, 'transition_recovering', 'Transition must remain locked in transition_recovering');
+
+      // 3. NOW the delayed write finishes on the database server!
+      assert.ok(delayedWritePayload, 'Delayed write payload must have been captured');
+      await origUpdateDocument.call(
+        this,
+        delayedWritePayload.dbId,
+        delayedWritePayload.colId,
+        delayedWritePayload.docId,
+        delayedWritePayload.data,
+        delayedWritePayload.permissions
+      );
+
+      // Verify parent in database is now updated with active_tx: tx_..._v2
+      const parentAfterDelayed = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`);
+      const metaAfterDelayed = JSON.parse(parentAfterDelayed.ai_parsed_json);
+      assert.equal(metaAfterDelayed.version, 2, 'Delayed write updated version to 2');
+      assert.equal(metaAfterDelayed.active_tx, `tx_${rxId}_v2`, 'Delayed write set active_tx');
+
+      // 4. A subsequent worker (Worker 2) attempts an operation on this prescription
+      const ctx2 = createMockExecutionContext({
+        body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+      });
+      await worker2(ctx2);
+      const res2 = ctx2.getResult();
+
+      // 5. Worker 2 MUST BE BLOCKED with HTTP 409 Conflict because tx_..._v2 is in transition_recovering!
+      assert.equal(res2.status, 409, 'Subsequent worker must be blocked with 409 Conflict');
+      assert.match(res2.data.error, /Conflict: A concurrent routing operation is already in progress or recovering/);
+    } finally {
+      sdk.Databases.prototype.updateDocument = origUpdateDocument;
+    }
+  });
+
+  // Test 35: Parent update error surfaces transitionStatusError when setTransitionStatus fails
+  it('TEST-35: Parent update error surfaces transitionStatusError when setTransitionStatus fails', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    const rxId = 'rx_status_err_surface_test';
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+      $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+    });
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId,
+      user_id: 'patient_alice',
+      status: 'pending_review',
+      ai_parsed_json: JSON.stringify({ version: 1 }),
+      $permissions: ['read("user:patient_alice")'],
+    });
+
+    const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+    // Parent update fails with timeout, AND setting transition status also fails
+    sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, permissions) {
+      if (docId === rxId) {
+        throw new Error('ETIMEDOUT: Parent update timed out');
+      }
+      if (docId.startsWith('tx_') && data.status === 'transition_recovering') {
+        throw new Error('Simulated failure updating transition status to transition_recovering');
+      }
+      return origUpdateDocument.call(this, dbId, colId, docId, data, permissions);
+    };
+
+    try {
+      const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+      const ctx = createMockExecutionContext({
+        body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+      });
+      await handler(ctx);
+      const res = ctx.getResult();
+
+      assert.equal(res.status, 500, 'Must return 500');
+      assert.ok(res.data.transitionStatusError, 'Response must surface transitionStatusError');
+      assert.match(res.data.transitionStatusError, /Failed to update transition document/);
+    } finally {
+      sdk.Databases.prototype.updateDocument = origUpdateDocument;
     }
   });
 

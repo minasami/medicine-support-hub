@@ -306,6 +306,11 @@ export function createPrescriptionHandler(injected = {}) {
         }
         try {
           const existingTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
+          // Reconcile: If already committed in database (response to previous attempt was lost/timed out), succeed immediately
+          if (existingTx && existingTx.status === 'transition_committed') {
+            log(`Transition ${txDocId} is already transition_committed in database. Reconciled successfully.`);
+            return;
+          }
           let meta = {};
           try { meta = JSON.parse(existingTx.ai_parsed_json || '{}'); } catch {}
           await db.updateDocument(
@@ -326,6 +331,16 @@ export function createPrescriptionHandler(injected = {}) {
           lastErr = err;
         }
       }
+
+      // Check one last time before throwing: did the update commit despite the network error?
+      try {
+        const finalTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
+        if (finalTx && finalTx.status === 'transition_committed') {
+          log(`Transition ${txDocId} confirmed transition_committed on final check. Reconciled successfully.`);
+          return;
+        }
+      } catch {}
+
       throw new Error(`Failed to commit transition document ${txDocId} after 3 attempts: ${lastErr?.message}`);
     }
 
@@ -858,23 +873,11 @@ export function createPrescriptionHandler(injected = {}) {
           return res.json({ ok: false, error: 'Forbidden: Caller not authorized to route prescription' }, 403);
         }
 
-        // 3. Validate state machine transition
-        if (!VALID_TRANSITIONS[existing.status]?.includes('routed')) {
-          return res.json(
-            { ok: false, error: `Invalid transition: cannot route prescription currently in '${existing.status}' status` },
-            400
-          );
-        }
-
-        // 4. Resolve destination pharmacy team
-        const { teamId: pharmacyTeamId } = await resolveAuthoritativePharmacyTeam(pharmacy_id);
-
-        // 5. Monotonically Versioned State Transition Claim
         let meta = {};
         try { meta = JSON.parse(existing.ai_parsed_json || '{}'); } catch {}
         const currentVersion = typeof meta.version === 'number' ? meta.version : 1;
 
-        // Check if an existing transition is still pending or recovering on this prescription
+        // 3. Fenced Concurrency Check: Active transition still pending or recovering blocks subsequent operations
         if (meta.active_tx) {
           try {
             const activeTxDoc = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, meta.active_tx);
@@ -890,6 +893,17 @@ export function createPrescriptionHandler(injected = {}) {
             }
           }
         }
+
+        // 4. Validate state machine transition
+        if (!VALID_TRANSITIONS[existing.status]?.includes('routed')) {
+          return res.json(
+            { ok: false, error: `Invalid transition: cannot route prescription currently in '${existing.status}' status` },
+            400
+          );
+        }
+
+        // 5. Resolve destination pharmacy team
+        const { teamId: pharmacyTeamId } = await resolveAuthoritativePharmacyTeam(pharmacy_id);
 
         try {
           const claimRes = await claimVersionedTransition(
@@ -964,25 +978,59 @@ export function createPrescriptionHandler(injected = {}) {
             log(`Reconciliation determined parent update committed despite error (${parentErr.message}). Continuing cascade with reconciled state.`);
             updatedPrescription = reconciled;
           } else {
-            // Write definitely did not commit or is unknown:
-            if (!reconciled) {
-              // Outcome is completely uncertain! FENCE the transition in transition_recovering to prevent concurrent writes!
+            // Write has NOT committed at this moment.
+            // Only a deterministic 4xx client rejection where the parent state strictly matches original version can be marked aborted.
+            // Any timeout, transport drop, 5xx server error, or unverified state must be held in transition_recovering.
+            const isDeterministicClientError = [400, 403, 404, 409].includes(parentErr.code);
+            const isStrictlyUnchangedOriginal = Boolean(
+              reconciled &&
+              reconciledMeta.version === currentVersion &&
+              reconciledMeta.active_tx === meta.active_tx
+            );
+
+            let transitionStatusError = null;
+
+            if (isDeterministicClientError && isStrictlyUnchangedOriginal) {
+              try {
+                await abortTransition(txDocId, {
+                  reason: 'parent_update_failed_definitive_rejection',
+                  error: parentErr.message,
+                  original_version: currentVersion,
+                });
+              } catch (stErr) {
+                transitionStatusError = stErr.message;
+                error(`Failed to abort transition ${txDocId}: ${stErr.message}`);
+              }
+
+              return res.json({
+                ok: false,
+                error: `Failed to update prescription state: ${parentErr.message}`,
+                transitionStatusError: transitionStatusError || undefined,
+              }, 500);
+            } else {
+              // UNCERTAIN OUTCOME: Timeout, transport error, 5xx server error, or unverified state.
+              // An outstanding write could still complete on the database server later!
+              // The transition MUST remain blocked in transition_recovering to prevent concurrent writes.
               try {
                 await setTransitionStatus(txDocId, 'transition_recovering', {
                   uncertain_outcome: true,
-                  error: `Parent update threw error and reconciliation failed: ${parentErr.message}`,
+                  error: `Parent update threw error and outcome is uncertain: ${parentErr.message}`,
+                  observed_version: reconciledMeta.version ?? null,
+                  expected_version: nextVersion,
+                  original_version: currentVersion,
                 });
-              } catch {}
-            } else {
-              // Confirmed: parent state was NOT changed by this transition. Mark transition_aborted without deleting.
-              try {
-                await abortTransition(txDocId, {
-                  reason: 'parent_update_failed_confirmed_unchanged',
-                  error: parentErr.message,
-                });
-              } catch {}
+              } catch (stErr) {
+                transitionStatusError = stErr.message;
+                error(`Failed to lock transition ${txDocId} in transition_recovering: ${stErr.message}`);
+              }
+
+              return res.json({
+                ok: false,
+                error: `Failed to update prescription state (uncertain write outcome): ${parentErr.message}`,
+                uncertain_outcome: true,
+                transitionStatusError: transitionStatusError || undefined,
+              }, 500);
             }
-            return res.json({ ok: false, error: `Failed to update prescription state: ${parentErr.message}` }, 500);
           }
         }
 
@@ -1006,6 +1054,56 @@ export function createPrescriptionHandler(injected = {}) {
           return res.json({ ok: true, prescription: updatedPrescription, itemsUpdated: totalUpdated, version: nextVersion, transitionId: txDocId });
         } catch (cascadeErr) {
           error(`Cascade or commit failed during routing of ${prescription_id}: ${cascadeErr.message}. Executing recovery.`);
+
+          // GUARD 1: Fencing check on parent prescription
+          // Has another worker observed a committed state or superseded this prescription with a newer version?
+          let currentParent = null;
+          try {
+            currentParent = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
+          } catch (pGetErr) {
+            error(`Failed to read parent prescription during recovery: ${pGetErr.message}`);
+          }
+          let currentParentMeta = {};
+          if (currentParent) {
+            try { currentParentMeta = JSON.parse(currentParent.ai_parsed_json || '{}'); } catch {}
+          }
+
+          const isSuperseded = Boolean(
+            currentParent &&
+            (currentParentMeta.version > nextVersion ||
+             (currentParentMeta.version === nextVersion && currentParentMeta.active_tx && currentParentMeta.active_tx !== txDocId))
+          );
+
+          if (isSuperseded) {
+            error(`Conflict: Prescription ${prescription_id} was superseded by another operation (current version: ${currentParentMeta.version}, active_tx: ${currentParentMeta.active_tx}). Aborting recovery to protect newer state.`);
+            return res.json({
+              ok: false,
+              error: `Conflict: Operation encountered error (${cascadeErr.message}), and recovery was aborted because prescription was superseded by a newer operation (version ${currentParentMeta.version})`,
+              fencingConflict: true,
+              currentVersion: currentParentMeta.version,
+            }, 409);
+          }
+
+          // GUARD 2: Reconcile transition commit status
+          // If the commit actually succeeded in the database, return success without rollback!
+          let currentTx = null;
+          try {
+            currentTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
+          } catch (txGetErr) {
+            error(`Failed to read transition document during recovery: ${txGetErr.message}`);
+          }
+
+          if (currentTx && currentTx.status === 'transition_committed') {
+            log(`Reconciliation determined transition ${txDocId} was committed despite error (${cascadeErr.message}). Returning success without rollback.`);
+            return res.json({
+              ok: true,
+              prescription: updatedPrescription,
+              version: nextVersion,
+              transitionId: txDocId,
+              recovered_from_error: cascadeErr.message,
+            });
+          }
+
           let transitionStatusError = null;
           // STEP 1: KEEP TRANSITION BLOCKING DURING RECOVERY!
           try {
@@ -1163,26 +1261,11 @@ export function createPrescriptionHandler(injected = {}) {
           return res.json({ ok: false, error: 'Forbidden: Caller not authorized to reassign prescription' }, 403);
         }
 
-        // 3. Validate state machine transition
-        if (!VALID_TRANSITIONS[existing.status]?.includes('reassigned')) {
-          return res.json(
-            {
-              ok: false,
-              error: `Invalid transition: cannot reassign prescription in terminal or non-reassignable status '${existing.status}'`,
-            },
-            400
-          );
-        }
-
-        // 4. Resolve destination pharmacy team
-        const { teamId: newPharmacyTeamId } = await resolveAuthoritativePharmacyTeam(new_pharmacy_id);
-
-        // 5. Monotonically Versioned State Transition Claim
         let meta = {};
         try { meta = JSON.parse(existing.ai_parsed_json || '{}'); } catch {}
         const currentVersion = typeof meta.version === 'number' ? meta.version : 1;
 
-        // Check if an existing transition is still pending or recovering on this prescription
+        // 3. Fenced Concurrency Check: Active transition still pending or recovering blocks subsequent operations
         if (meta.active_tx) {
           try {
             const activeTxDoc = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, meta.active_tx);
@@ -1198,6 +1281,20 @@ export function createPrescriptionHandler(injected = {}) {
             }
           }
         }
+
+        // 4. Validate state machine transition
+        if (!VALID_TRANSITIONS[existing.status]?.includes('reassigned')) {
+          return res.json(
+            {
+              ok: false,
+              error: `Invalid transition: cannot reassign prescription in terminal or non-reassignable status '${existing.status}'`,
+            },
+            400
+          );
+        }
+
+        // 5. Resolve destination pharmacy team
+        const { teamId: newPharmacyTeamId } = await resolveAuthoritativePharmacyTeam(new_pharmacy_id);
 
         try {
           const claimRes = await claimVersionedTransition(
@@ -1272,25 +1369,59 @@ export function createPrescriptionHandler(injected = {}) {
             log(`Reconciliation determined parent update committed despite error (${parentErr.message}). Continuing cascade with reconciled state.`);
             updatedPrescription = reconciled;
           } else {
-            // Write definitely did not commit or is unknown:
-            if (!reconciled) {
-              // Outcome is completely uncertain! FENCE the transition in transition_recovering to prevent concurrent writes!
+            // Write has NOT committed at this moment.
+            // Only a deterministic 4xx client rejection where the parent state strictly matches original version can be marked aborted.
+            // Any timeout, transport drop, 5xx server error, or unverified state must be held in transition_recovering.
+            const isDeterministicClientError = [400, 403, 404, 409].includes(parentErr.code);
+            const isStrictlyUnchangedOriginal = Boolean(
+              reconciled &&
+              reconciledMeta.version === currentVersion &&
+              reconciledMeta.active_tx === meta.active_tx
+            );
+
+            let transitionStatusError = null;
+
+            if (isDeterministicClientError && isStrictlyUnchangedOriginal) {
+              try {
+                await abortTransition(txDocId, {
+                  reason: 'parent_update_failed_definitive_rejection',
+                  error: parentErr.message,
+                  original_version: currentVersion,
+                });
+              } catch (stErr) {
+                transitionStatusError = stErr.message;
+                error(`Failed to abort transition ${txDocId}: ${stErr.message}`);
+              }
+
+              return res.json({
+                ok: false,
+                error: `Failed to update prescription state: ${parentErr.message}`,
+                transitionStatusError: transitionStatusError || undefined,
+              }, 500);
+            } else {
+              // UNCERTAIN OUTCOME: Timeout, transport error, 5xx server error, or unverified state.
+              // An outstanding write could still complete on the database server later!
+              // The transition MUST remain blocked in transition_recovering to prevent concurrent writes.
               try {
                 await setTransitionStatus(txDocId, 'transition_recovering', {
                   uncertain_outcome: true,
-                  error: `Parent update threw error and reconciliation failed: ${parentErr.message}`,
+                  error: `Parent update threw error and outcome is uncertain: ${parentErr.message}`,
+                  observed_version: reconciledMeta.version ?? null,
+                  expected_version: nextVersion,
+                  original_version: currentVersion,
                 });
-              } catch {}
-            } else {
-              // Confirmed: parent state was NOT changed by this transition. Mark transition_aborted without deleting.
-              try {
-                await abortTransition(txDocId, {
-                  reason: 'parent_update_failed_confirmed_unchanged',
-                  error: parentErr.message,
-                });
-              } catch {}
+              } catch (stErr) {
+                transitionStatusError = stErr.message;
+                error(`Failed to lock transition ${txDocId} in transition_recovering: ${stErr.message}`);
+              }
+
+              return res.json({
+                ok: false,
+                error: `Failed to update prescription state (uncertain write outcome): ${parentErr.message}`,
+                uncertain_outcome: true,
+                transitionStatusError: transitionStatusError || undefined,
+              }, 500);
             }
-            return res.json({ ok: false, error: `Failed to update prescription state: ${parentErr.message}` }, 500);
           }
         }
 
@@ -1314,6 +1445,56 @@ export function createPrescriptionHandler(injected = {}) {
           return res.json({ ok: true, prescription: updatedPrescription, itemsUpdated: totalUpdated, version: nextVersion, transitionId: txDocId });
         } catch (cascadeErr) {
           error(`Cascade or commit failed during reassignment of ${prescription_id}: ${cascadeErr.message}. Executing recovery.`);
+
+          // GUARD 1: Fencing check on parent prescription
+          // Has another worker observed a committed state or superseded this prescription with a newer version?
+          let currentParent = null;
+          try {
+            currentParent = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
+          } catch (pGetErr) {
+            error(`Failed to read parent prescription during recovery: ${pGetErr.message}`);
+          }
+          let currentParentMeta = {};
+          if (currentParent) {
+            try { currentParentMeta = JSON.parse(currentParent.ai_parsed_json || '{}'); } catch {}
+          }
+
+          const isSuperseded = Boolean(
+            currentParent &&
+            (currentParentMeta.version > nextVersion ||
+             (currentParentMeta.version === nextVersion && currentParentMeta.active_tx && currentParentMeta.active_tx !== txDocId))
+          );
+
+          if (isSuperseded) {
+            error(`Conflict: Prescription ${prescription_id} was superseded by another operation (current version: ${currentParentMeta.version}, active_tx: ${currentParentMeta.active_tx}). Aborting recovery to protect newer state.`);
+            return res.json({
+              ok: false,
+              error: `Conflict: Operation encountered error (${cascadeErr.message}), and recovery was aborted because prescription was superseded by a newer operation (version ${currentParentMeta.version})`,
+              fencingConflict: true,
+              currentVersion: currentParentMeta.version,
+            }, 409);
+          }
+
+          // GUARD 2: Reconcile transition commit status
+          // If the commit actually succeeded in the database, return success without rollback!
+          let currentTx = null;
+          try {
+            currentTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
+          } catch (txGetErr) {
+            error(`Failed to read transition document during recovery: ${txGetErr.message}`);
+          }
+
+          if (currentTx && currentTx.status === 'transition_committed') {
+            log(`Reconciliation determined transition ${txDocId} was committed despite error (${cascadeErr.message}). Returning success without rollback.`);
+            return res.json({
+              ok: true,
+              prescription: updatedPrescription,
+              version: nextVersion,
+              transitionId: txDocId,
+              recovered_from_error: cascadeErr.message,
+            });
+          }
+
           let transitionStatusError = null;
           // STEP 1: KEEP TRANSITION BLOCKING DURING RECOVERY!
           try {
