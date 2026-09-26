@@ -375,7 +375,17 @@ async function runLiveIntegrationSuite() {
     }
     assertTest('LIVE-12', 'Prescription child items verified in database', itemsList.total === 2);
 
-    // 3.2 Full Service Operations Concurrency Race: Two concurrent route calls competing for the same prescription
+    // 3.2 Full Service Operations Concurrency Race: Two distinct worker instances competing for the same prescription
+    // Uses INDEPENDENT handler instances with separate activeLocks sets to exercise authentic cross-worker DB coordination
+    const worker1 = createPrescriptionHandler({
+      Client, Databases, Storage, Teams, Users, Account, ID, Query, Permission, Role,
+      env: liveEnv, rejectProductionResources: true,
+    });
+    const worker2 = createPrescriptionHandler({
+      Client, Databases, Storage, Teams, Users, Account, ID, Query, Permission, Role,
+      env: liveEnv, rejectProductionResources: true,
+    });
+
     const raceCtx1 = createExecutionContext({
       jwt: patientJwt,
       body: { action: 'route', prescription_id: prescriptionId, pharmacy_id: pharmacyDocA.$id },
@@ -385,16 +395,17 @@ async function runLiveIntegrationSuite() {
       body: { action: 'route', prescription_id: prescriptionId, pharmacy_id: pharmacyDocB.$id },
     });
 
-    await Promise.all([handler(raceCtx1), handler(raceCtx2)]);
+    await Promise.all([worker1(raceCtx1), worker2(raceCtx2)]);
 
     const raceRes1 = raceCtx1.getResult();
     const raceRes2 = raceCtx2.getResult();
     const raceStatuses = [raceRes1.status, raceRes2.status].sort();
+    const losingRes = raceRes1.status === 409 ? raceRes1 : raceRes2;
     assertTest(
       'LIVE-13',
-      'Full service operation concurrency race: exactly 1 succeeds (200) and 1 rejected (409 Conflict)',
-      raceStatuses[0] === 200 && raceStatuses[1] === 409,
-      { statuses: raceStatuses }
+      'Full service operation concurrency race between distinct workers: exactly 1 succeeds (200) and 1 rejected (409 Conflict)',
+      raceStatuses[0] === 200 && raceStatuses[1] === 409 && !losingRes.data?.error?.includes('In-process operation already running'),
+      { statuses: raceStatuses, losingError: losingRes.data?.error }
     );
 
     const winningRes = raceRes1.status === 200 ? raceRes1 : raceRes2;
@@ -429,25 +440,50 @@ async function runLiveIntegrationSuite() {
     const pharmacyDbB = new Databases(clientB);
 
     // 4.1 Under Pharmacy Alpha routing:
-    // Pharmacy User A session CAN read parent and child items
-    let pharmACanReadBefore = false;
+    // Pharmacy User A session CAN read parent prescription
+    let pharmACanReadParent = false;
     try {
       const docA = await pharmacyDbA.getDocument(TEST_DATABASE_ID, TEST_RX_COL, prescriptionId);
-      pharmACanReadBefore = Boolean(docA.$id === prescriptionId);
-    } catch (readErr) {
-      pharmACanReadBefore = false;
+      pharmACanReadParent = Boolean(docA.$id === prescriptionId);
+    } catch {
+      pharmACanReadParent = false;
     }
-    assertTest('LIVE-14', 'Pharmacy User A session successfully reads prescription when assigned', pharmACanReadBefore);
+    assertTest('LIVE-14A', 'Pharmacy User A session reads parent prescription when assigned', pharmACanReadParent);
 
-    // Pharmacy User B session CANNOT read parent prescription (unauthorized)
-    let pharmBCanReadBefore = false;
+    // Pharmacy User A session CAN read child items
+    let pharmACanReadItems = false;
+    try {
+      const itemsA = await pharmacyDbA.listDocuments(TEST_DATABASE_ID, TEST_ITEMS_COL, [
+        Query.equal('prescription_id', prescriptionId),
+      ]);
+      pharmACanReadItems = Boolean(itemsA.documents && itemsA.documents.length > 0);
+    } catch {
+      pharmACanReadItems = false;
+    }
+    assertTest('LIVE-14B', 'Pharmacy User A session reads child items when assigned', pharmACanReadItems);
+
+    // Pharmacy User B session CANNOT read parent prescription (assert explicit 401/403/404 authorization rejection)
+    let pharmBDeniedParent = false;
+    let pharmBDeniedParentCode = null;
     try {
       await pharmacyDbB.getDocument(TEST_DATABASE_ID, TEST_RX_COL, prescriptionId);
-      pharmBCanReadBefore = true;
-    } catch {
-      pharmBCanReadBefore = false;
+    } catch (err) {
+      pharmBDeniedParentCode = err.code;
+      pharmBDeniedParent = Boolean(err.code === 404 || err.code === 403 || err.code === 401);
     }
-    assertTest('LIVE-15', 'Pharmacy User B session denied read access when not assigned (403/404)', !pharmBCanReadBefore);
+    assertTest('LIVE-15A', 'Pharmacy User B session explicitly denied parent read (HTTP 401/403/404)', pharmBDeniedParent, { code: pharmBDeniedParentCode });
+
+    // Pharmacy User B session CANNOT read child items (empty list or 401/403/404)
+    let pharmBDeniedItems = false;
+    try {
+      const itemsB = await pharmacyDbB.listDocuments(TEST_DATABASE_ID, TEST_ITEMS_COL, [
+        Query.equal('prescription_id', prescriptionId),
+      ]);
+      pharmBDeniedItems = Boolean(!itemsB.documents || itemsB.documents.length === 0);
+    } catch (err) {
+      pharmBDeniedItems = Boolean(err.code === 404 || err.code === 403 || err.code === 401);
+    }
+    assertTest('LIVE-15B', 'Pharmacy User B session denied child items when not assigned (0 items / 401/403/404)', pharmBDeniedItems);
 
     // 4.2 Reassign prescription to Pharmacy Beta
     const reassignCtx = createExecutionContext({
@@ -464,24 +500,49 @@ async function runLiveIntegrationSuite() {
 
     // 4.3 After reassignment to Pharmacy Beta:
     // Pharmacy User B session now CAN read parent prescription
-    let pharmBCanReadAfter = false;
+    let pharmBCanReadParentAfter = false;
     try {
       const docB = await pharmacyDbB.getDocument(TEST_DATABASE_ID, TEST_RX_COL, prescriptionId);
-      pharmBCanReadAfter = Boolean(docB.$id === prescriptionId);
+      pharmBCanReadParentAfter = Boolean(docB.$id === prescriptionId);
     } catch {
-      pharmBCanReadAfter = false;
+      pharmBCanReadParentAfter = false;
     }
-    assertTest('LIVE-17', 'Pharmacy User B session successfully reads prescription after reassignment', pharmBCanReadAfter);
+    assertTest('LIVE-17A', 'Pharmacy User B session reads parent prescription after reassignment', pharmBCanReadParentAfter);
 
-    // Pharmacy User A session access is completely REVOKED
-    let pharmACanReadAfter = false;
+    // Pharmacy User B session now CAN read child items
+    let pharmBCanReadItemsAfter = false;
+    try {
+      const itemsB = await pharmacyDbB.listDocuments(TEST_DATABASE_ID, TEST_ITEMS_COL, [
+        Query.equal('prescription_id', prescriptionId),
+      ]);
+      pharmBCanReadItemsAfter = Boolean(itemsB.documents && itemsB.documents.length > 0);
+    } catch {
+      pharmBCanReadItemsAfter = false;
+    }
+    assertTest('LIVE-17B', 'Pharmacy User B session reads child items after reassignment', pharmBCanReadItemsAfter);
+
+    // Pharmacy User A session access is completely REVOKED on parent prescription (explicit 401/403/404)
+    let pharmADeniedParentAfter = false;
+    let pharmADeniedParentCode = null;
     try {
       await pharmacyDbA.getDocument(TEST_DATABASE_ID, TEST_RX_COL, prescriptionId);
-      pharmACanReadAfter = true;
-    } catch {
-      pharmACanReadAfter = false;
+    } catch (err) {
+      pharmADeniedParentCode = err.code;
+      pharmADeniedParentAfter = Boolean(err.code === 404 || err.code === 403 || err.code === 401);
     }
-    assertTest('LIVE-18', 'Pharmacy User A session access is completely REVOKED after reassignment (Session Security)', !pharmACanReadAfter);
+    assertTest('LIVE-18A', 'Pharmacy User A session access REVOKED on parent prescription (HTTP 401/403/404)', pharmADeniedParentAfter, { code: pharmADeniedParentCode });
+
+    // Pharmacy User A session access is completely REVOKED on child items
+    let pharmADeniedItemsAfter = false;
+    try {
+      const itemsA = await pharmacyDbA.listDocuments(TEST_DATABASE_ID, TEST_ITEMS_COL, [
+        Query.equal('prescription_id', prescriptionId),
+      ]);
+      pharmADeniedItemsAfter = Boolean(!itemsA.documents || itemsA.documents.length === 0);
+    } catch (err) {
+      pharmADeniedItemsAfter = Boolean(err.code === 404 || err.code === 403 || err.code === 401);
+    }
+    assertTest('LIVE-18B', 'Pharmacy User A session access REVOKED on child items (0 items / 401/403/404)', pharmADeniedItemsAfter);
 
     // -------------------------------------------------------------------------
     // STEP 5: OVERLAPPING ROLLBACK / RECOVERY CONCURRENCY CHECK
@@ -524,11 +585,17 @@ async function runLiveIntegrationSuite() {
       [Permission.read(Role.user(patientUser.$id))]
     );
 
+    // Use an independent worker instance to verify that DB state blocks cross-worker operations
+    const recoveryWorker = createPrescriptionHandler({
+      Client, Databases, Storage, Teams, Users, Account, ID, Query, Permission, Role,
+      env: liveEnv, rejectProductionResources: true,
+    });
+
     const overlapCtx = createExecutionContext({
       jwt: patientJwt,
       body: { action: 'reassign', prescription_id: recRxId, new_pharmacy_id: pharmacyDocB.$id },
     });
-    await handler(overlapCtx);
+    await recoveryWorker(overlapCtx);
     const overlapRes = overlapCtx.getResult();
     assertTest(
       'LIVE-19',

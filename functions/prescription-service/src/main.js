@@ -2,6 +2,7 @@
 // Node 22 ESM Serverless Function for Medicine Support Hub
 // Hardened Prescription Ingestion & Access Gateway with Monotonically Versioned State Transitions
 
+import crypto from 'node:crypto';
 import {
   Client as DefaultClient,
   Databases as DefaultDatabases,
@@ -210,82 +211,99 @@ export function createPrescriptionHandler(injected = {}) {
     // Monotonically Versioned State Transition Engine (Database-Enforced Epoch Fencing)
     // Eliminates expiring locks, TTL timeouts, and read-then-delete TOCTOU races
     // -------------------------------------------------------------------------
+
+    function timingSafeEqualStr(a, b) {
+      if (typeof a !== 'string' || typeof b !== 'string') return false;
+      const bufA = Buffer.from(a, 'utf-8');
+      const bufB = Buffer.from(b, 'utf-8');
+      if (bufA.length !== bufB.length) return false;
+      return crypto.timingSafeEqual(bufA, bufB);
+    }
+
+    const baseBackoffMs = Number(env.BACKOFF_BASE_MS || (env.NODE_ENV === 'test' ? 5 : 50));
+    async function backoffDelay(attempt, baseMs = baseBackoffMs) {
+      const ms = baseMs * Math.pow(2, attempt);
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
     async function claimVersionedTransition(prescriptionId, expectedVersion, targetStatus, callerUserId, actionName, extraDetails = {}) {
       const nextVersion = expectedVersion + 1;
-      const txDocId = `tx_${prescriptionId}_v${nextVersion}`;
+      const baseTxDocId = `tx_${prescriptionId}_v${nextVersion}`;
 
-      const txPayload = {
-        user_id: callerUserId,
-        status: 'transition_pending',
-        image_id: prescriptionId,
-        parse_source: 'state_transition',
-        confidence_score: 1.0,
-        ai_parsed_json: JSON.stringify({
-          prescription_id: prescriptionId,
-          from_version: expectedVersion,
-          to_version: nextVersion,
-          action: actionName,
-          target_status: targetStatus,
-          caller_user_id: callerUserId,
-          claimed_at: Date.now(),
-          ...extraDetails,
-        }),
-      };
+      // Database-enforced atomic transition claim via append-only attempt documents.
+      // If attempt 1 previously aborted, subsequent claims advance to attempt 2, 3, etc.
+      // Crucially, NO WORKER EVER DELETES AN ABORTED TRANSITION DOCUMENT, eliminating
+      // delete-recreate TOCTOU races between concurrent reclaiming workers.
+      let attempt = 1;
+      const maxAttempts = 10;
 
-      const txPermissions = [
-        Permission.read(Role.user(callerUserId)),
-        Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
-      ];
+      while (attempt <= maxAttempts) {
+        const currentTxDocId = attempt === 1 ? baseTxDocId : `${baseTxDocId}_a${attempt}`;
 
-      try {
-        await db.createDocument(
-          DATABASE_ID,
-          PRESCRIPTIONS_COLLECTION_ID,
-          txDocId,
-          txPayload,
-          txPermissions
-        );
-        return { txDocId, nextVersion, claimed: true };
-      } catch (err) {
-        if (err.code === 409 || err.message?.includes('already exists')) {
-          // Inspect the existing transition document to determine if it is active, recovering, or aborted
-          try {
-            const existingTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
+        const txPayload = {
+          user_id: callerUserId,
+          status: 'transition_pending',
+          image_id: prescriptionId,
+          parse_source: 'state_transition',
+          confidence_score: 1.0,
+          ai_parsed_json: JSON.stringify({
+            prescription_id: prescriptionId,
+            from_version: expectedVersion,
+            to_version: nextVersion,
+            attempt,
+            action: actionName,
+            target_status: targetStatus,
+            caller_user_id: callerUserId,
+            claimed_at: Date.now(),
+            ...extraDetails,
+          }),
+        };
+
+        const txPermissions = [
+          Permission.read(Role.user(callerUserId)),
+          Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
+        ];
+
+        try {
+          await db.createDocument(
+            DATABASE_ID,
+            PRESCRIPTIONS_COLLECTION_ID,
+            currentTxDocId,
+            txPayload,
+            txPermissions
+          );
+          return { txDocId: currentTxDocId, nextVersion, claimed: true, attempt };
+        } catch (err) {
+          if (err.code === 409 || err.message?.includes('already exists')) {
+            // Document already exists - inspect its state in the database
+            const existingTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, currentTxDocId);
             if (existingTx.status === 'transition_pending' || existingTx.status === 'transition_recovering') {
-              throw new Error(`Conflict: A concurrent ${actionName} operation or recovery is already in progress for this prescription (${txDocId} is ${existingTx.status})`);
+              throw new Error(`Conflict: A concurrent ${actionName} operation or recovery is already in progress for this prescription (${currentTxDocId} is ${existingTx.status})`);
             }
             if (existingTx.status === 'transition_committed') {
               throw new Error(`Conflict: Version ${nextVersion} has already been committed for this prescription`);
             }
             if (existingTx.status === 'transition_aborted') {
-              // The previous transition for this version failed and was cleanly aborted.
-              // Atomically reclaim: purge the aborted record and recreate with transition_pending.
-              await db.deleteDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
-              await db.createDocument(
-                DATABASE_ID,
-                PRESCRIPTIONS_COLLECTION_ID,
-                txDocId,
-                txPayload,
-                txPermissions
-              );
-              return { txDocId, nextVersion, claimed: true };
+              // The previous attempt aborted. Do NOT delete it!
+              // Advance to the next attempt ID and let Appwrite's createDocument atomically arbitrate claims.
+              attempt++;
+              continue;
             }
-          } catch (inspectErr) {
-            if (inspectErr.message?.startsWith('Conflict:')) throw inspectErr;
-            if (inspectErr.code === 409 || inspectErr.message?.includes('already exists')) {
-              throw new Error(`Conflict: A concurrent ${actionName} operation is already in progress for this prescription`);
-            }
+            throw new Error(`Conflict: Transition ${currentTxDocId} is in unrecognized status '${existingTx.status}'`);
           }
-          throw new Error(`Conflict: A concurrent ${actionName} operation is already in progress or has completed for this prescription (transition version ${nextVersion} already claimed)`);
+          throw err;
         }
-        throw err;
       }
+      throw new Error(`Conflict: Exceeded maximum transition claim attempts (${maxAttempts}) for version ${nextVersion}`);
     }
 
     async function commitTransition(txDocId, completionDetails = {}) {
       if (!txDocId) return;
       let lastErr = null;
       for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+          await backoffDelay(attempt - 1, baseBackoffMs);
+        }
         try {
           const existingTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
           let meta = {};
@@ -308,13 +326,16 @@ export function createPrescriptionHandler(injected = {}) {
           lastErr = err;
         }
       }
-      throw new Error(`Failed to commit transition document ${txDocId} after retries: ${lastErr?.message}`);
+      throw new Error(`Failed to commit transition document ${txDocId} after 3 attempts: ${lastErr?.message}`);
     }
 
     async function setTransitionStatus(txDocId, status, details = {}) {
       if (!txDocId) return;
       let lastErr = null;
       for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+          await backoffDelay(attempt - 1, baseBackoffMs);
+        }
         try {
           const existingTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
           let meta = {};
@@ -337,7 +358,9 @@ export function createPrescriptionHandler(injected = {}) {
           lastErr = err;
         }
       }
-      error(`Failed to update transition document ${txDocId} to ${status}: ${lastErr?.message}`);
+      const failMsg = `Failed to update transition document ${txDocId} to '${status}' after 3 attempts: ${lastErr?.message}`;
+      error(failMsg);
+      throw new Error(failMsg);
     }
 
     async function abortTransition(txDocId, failureDetails = {}) {
@@ -568,7 +591,7 @@ export function createPrescriptionHandler(injected = {}) {
             return res.json({ ok: false, error: "Missing required 'upload_token' for referenced image" }, 400);
           }
 
-          // 2. Verify upload provenance reservation exists and belongs to caller
+          // 2. Verify upload provenance reservation exists, belongs to caller, and is in 'registered' status
           let uploadRec;
           try {
             uploadRec = await db.getDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, uploadDocId);
@@ -589,10 +612,17 @@ export function createPrescriptionHandler(injected = {}) {
             );
           }
 
-          // 3. Validate cryptographic upload token match
+          if (uploadRec.status !== 'registered') {
+            return res.json(
+              { ok: false, error: `Invalid image reservation: Upload reservation is in '${uploadRec.status}' status (must be 'registered')` },
+              400
+            );
+          }
+
+          // 3. Validate cryptographic upload token match using timing-safe comparison
           let uploadMeta = {};
           try { uploadMeta = JSON.parse(uploadRec.ai_parsed_json || '{}'); } catch {}
-          if (!uploadMeta.upload_token || uploadMeta.upload_token !== upload_token.trim()) {
+          if (!uploadMeta.upload_token || !timingSafeEqualStr(uploadMeta.upload_token, upload_token.trim())) {
             return res.json(
               { ok: false, error: 'Forbidden: Invalid or mismatched upload token for referenced image' },
               403
@@ -657,6 +687,26 @@ export function createPrescriptionHandler(injected = {}) {
               );
             }
             return res.json({ ok: false, error: `Failed to register image claim: ${claimErr.message}` }, 500);
+          }
+
+          // 6. Transition upload reservation status from 'registered' to 'claimed'
+          try {
+            await db.updateDocument(
+              DATABASE_ID,
+              CLAIMS_COLLECTION_ID,
+              uploadDocId,
+              {
+                status: 'claimed',
+                ai_parsed_json: JSON.stringify({
+                  ...uploadMeta,
+                  status: 'claimed',
+                  claimed_by: callerId,
+                  claimed_at: Date.now(),
+                }),
+              }
+            );
+          } catch (updateUploadErr) {
+            error(`Warning: Failed to update upload reservation ${uploadDocId} to claimed: ${updateUploadErr.message}`);
           }
         }
 
@@ -731,6 +781,25 @@ export function createPrescriptionHandler(injected = {}) {
               await db.deleteDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, claimDocId);
             } catch (delClaimErr) {
               deletionErrors.push(`Failed to release claim ${claimDocId}: ${delClaimErr.message}`);
+            }
+          }
+
+          if (cleanImageId) {
+            const uploadDocId = `upload_${cleanImageId}`;
+            try {
+              const currentUpload = await db.getDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, uploadDocId);
+              let curMeta = {};
+              try { curMeta = JSON.parse(currentUpload.ai_parsed_json || '{}'); } catch {}
+              await db.updateDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, uploadDocId, {
+                status: 'registered',
+                ai_parsed_json: JSON.stringify({
+                  ...curMeta,
+                  status: 'registered',
+                  claim_reverted_at: Date.now(),
+                }),
+              });
+            } catch (revErr) {
+              deletionErrors.push(`Failed to revert upload reservation ${uploadDocId}: ${revErr.message}`);
             }
           }
 
@@ -871,13 +940,50 @@ export function createPrescriptionHandler(injected = {}) {
             targetPermissions
           );
         } catch (parentErr) {
-          error(`Parent update failed during routing of ${prescription_id}: ${parentErr.message}. Cleaning up claimed transition.`);
+          error(`Parent update threw error during routing of ${prescription_id}: ${parentErr.message}. Reconciling database state.`);
+          // Reconcile uncertain write outcome: read parent from database to verify if write actually committed
+          let reconciled = null;
           try {
-            await db.deleteDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
-          } catch (delErr) {
-            await setTransitionStatus(txDocId, 'transition_aborted', { error: `Parent update failed: ${parentErr.message}` });
+            reconciled = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
+          } catch (reconcileErr) {
+            error(`Failed to reconcile parent state after error: ${reconcileErr.message}`);
           }
-          return res.json({ ok: false, error: `Failed to update prescription state: ${parentErr.message}` }, 500);
+
+          let reconciledMeta = {};
+          if (reconciled) {
+            try { reconciledMeta = JSON.parse(reconciled.ai_parsed_json || '{}'); } catch {}
+          }
+
+          const writeCommitted = Boolean(
+            reconciled &&
+            reconciledMeta.version === nextVersion &&
+            reconciledMeta.active_tx === txDocId
+          );
+
+          if (writeCommitted) {
+            log(`Reconciliation determined parent update committed despite error (${parentErr.message}). Continuing cascade with reconciled state.`);
+            updatedPrescription = reconciled;
+          } else {
+            // Write definitely did not commit or is unknown:
+            if (!reconciled) {
+              // Outcome is completely uncertain! FENCE the transition in transition_recovering to prevent concurrent writes!
+              try {
+                await setTransitionStatus(txDocId, 'transition_recovering', {
+                  uncertain_outcome: true,
+                  error: `Parent update threw error and reconciliation failed: ${parentErr.message}`,
+                });
+              } catch {}
+            } else {
+              // Confirmed: parent state was NOT changed by this transition. Mark transition_aborted without deleting.
+              try {
+                await abortTransition(txDocId, {
+                  reason: 'parent_update_failed_confirmed_unchanged',
+                  error: parentErr.message,
+                });
+              } catch {}
+            }
+            return res.json({ ok: false, error: `Failed to update prescription state: ${parentErr.message}` }, 500);
+          }
         }
 
         const expectedParentState = {
@@ -900,11 +1006,17 @@ export function createPrescriptionHandler(injected = {}) {
           return res.json({ ok: true, prescription: updatedPrescription, itemsUpdated: totalUpdated, version: nextVersion, transitionId: txDocId });
         } catch (cascadeErr) {
           error(`Cascade or commit failed during routing of ${prescription_id}: ${cascadeErr.message}. Executing recovery.`);
+          let transitionStatusError = null;
           // STEP 1: KEEP TRANSITION BLOCKING DURING RECOVERY!
-          await setTransitionStatus(txDocId, 'transition_recovering', {
-            error: cascadeErr.message,
-            recovering_at: Date.now(),
-          });
+          try {
+            await setTransitionStatus(txDocId, 'transition_recovering', {
+              error: cascadeErr.message,
+              recovering_at: Date.now(),
+            });
+          } catch (stErr) {
+            transitionStatusError = stErr.message;
+            error(`CRITICAL: Failed to set transition ${txDocId} to transition_recovering: ${stErr.message}`);
+          }
 
           let parentRollbackError = null;
           let parentQuarantineVerificationFailed = false;
@@ -968,16 +1080,21 @@ export function createPrescriptionHandler(injected = {}) {
           const isConflict = cascadeErr.message.includes('Conflict:');
 
           // STEP 2: ONLY AFTER RECOVERY IS COMPLETED AND VERIFIED, MARK AS ABORTED!
-          await setTransitionStatus(txDocId, 'transition_aborted', {
-            error: cascadeErr.message,
-            quarantineEnforced,
-            quarantineFailed,
-            parentRestored: parentRollbackError === null,
-            childrenRestored: childErrors.length === 0,
-            recovered_at: Date.now(),
-          });
+          try {
+            await setTransitionStatus(txDocId, 'transition_aborted', {
+              error: cascadeErr.message,
+              quarantineEnforced,
+              quarantineFailed,
+              parentRestored: parentRollbackError === null,
+              childrenRestored: childErrors.length === 0,
+              recovered_at: Date.now(),
+            });
+          } catch (stErr) {
+            transitionStatusError = (transitionStatusError ? transitionStatusError + '; ' : '') + stErr.message;
+            error(`CRITICAL: Failed to set transition ${txDocId} to transition_aborted: ${stErr.message}`);
+          }
 
-          if (hasRollbackFailures) {
+          if (hasRollbackFailures || transitionStatusError) {
             return res.json(
               {
                 ok: false,
@@ -985,6 +1102,7 @@ export function createPrescriptionHandler(injected = {}) {
                 quarantineEnforced,
                 quarantineFailed,
                 quarantineVerificationFailures: quarantineVerificationFailures.length > 0 ? quarantineVerificationFailures : undefined,
+                transitionStatusError: transitionStatusError || undefined,
                 rollbackErrors: {
                   parent: parentRollbackError,
                   children: childErrors,
@@ -1130,13 +1248,50 @@ export function createPrescriptionHandler(injected = {}) {
             targetPermissions
           );
         } catch (parentErr) {
-          error(`Parent update failed during reassignment of ${prescription_id}: ${parentErr.message}. Cleaning up claimed transition.`);
+          error(`Parent update threw error during reassignment of ${prescription_id}: ${parentErr.message}. Reconciling database state.`);
+          // Reconcile uncertain write outcome: read parent from database to verify if write actually committed
+          let reconciled = null;
           try {
-            await db.deleteDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
-          } catch (delErr) {
-            await setTransitionStatus(txDocId, 'transition_aborted', { error: `Parent update failed: ${parentErr.message}` });
+            reconciled = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
+          } catch (reconcileErr) {
+            error(`Failed to reconcile parent state after error: ${reconcileErr.message}`);
           }
-          return res.json({ ok: false, error: `Failed to update prescription state: ${parentErr.message}` }, 500);
+
+          let reconciledMeta = {};
+          if (reconciled) {
+            try { reconciledMeta = JSON.parse(reconciled.ai_parsed_json || '{}'); } catch {}
+          }
+
+          const writeCommitted = Boolean(
+            reconciled &&
+            reconciledMeta.version === nextVersion &&
+            reconciledMeta.active_tx === txDocId
+          );
+
+          if (writeCommitted) {
+            log(`Reconciliation determined parent update committed despite error (${parentErr.message}). Continuing cascade with reconciled state.`);
+            updatedPrescription = reconciled;
+          } else {
+            // Write definitely did not commit or is unknown:
+            if (!reconciled) {
+              // Outcome is completely uncertain! FENCE the transition in transition_recovering to prevent concurrent writes!
+              try {
+                await setTransitionStatus(txDocId, 'transition_recovering', {
+                  uncertain_outcome: true,
+                  error: `Parent update threw error and reconciliation failed: ${parentErr.message}`,
+                });
+              } catch {}
+            } else {
+              // Confirmed: parent state was NOT changed by this transition. Mark transition_aborted without deleting.
+              try {
+                await abortTransition(txDocId, {
+                  reason: 'parent_update_failed_confirmed_unchanged',
+                  error: parentErr.message,
+                });
+              } catch {}
+            }
+            return res.json({ ok: false, error: `Failed to update prescription state: ${parentErr.message}` }, 500);
+          }
         }
 
         const expectedParentState = {
@@ -1159,11 +1314,17 @@ export function createPrescriptionHandler(injected = {}) {
           return res.json({ ok: true, prescription: updatedPrescription, itemsUpdated: totalUpdated, version: nextVersion, transitionId: txDocId });
         } catch (cascadeErr) {
           error(`Cascade or commit failed during reassignment of ${prescription_id}: ${cascadeErr.message}. Executing recovery.`);
+          let transitionStatusError = null;
           // STEP 1: KEEP TRANSITION BLOCKING DURING RECOVERY!
-          await setTransitionStatus(txDocId, 'transition_recovering', {
-            error: cascadeErr.message,
-            recovering_at: Date.now(),
-          });
+          try {
+            await setTransitionStatus(txDocId, 'transition_recovering', {
+              error: cascadeErr.message,
+              recovering_at: Date.now(),
+            });
+          } catch (stErr) {
+            transitionStatusError = stErr.message;
+            error(`CRITICAL: Failed to set transition ${txDocId} to transition_recovering: ${stErr.message}`);
+          }
 
           let parentRollbackError = null;
           let parentQuarantineVerificationFailed = false;
@@ -1227,16 +1388,21 @@ export function createPrescriptionHandler(injected = {}) {
           const isConflict = cascadeErr.message.includes('Conflict:');
 
           // STEP 2: ONLY AFTER RECOVERY IS COMPLETED AND VERIFIED, MARK AS ABORTED!
-          await setTransitionStatus(txDocId, 'transition_aborted', {
-            error: cascadeErr.message,
-            quarantineEnforced,
-            quarantineFailed,
-            parentRestored: parentRollbackError === null,
-            childrenRestored: childErrors.length === 0,
-            recovered_at: Date.now(),
-          });
+          try {
+            await setTransitionStatus(txDocId, 'transition_aborted', {
+              error: cascadeErr.message,
+              quarantineEnforced,
+              quarantineFailed,
+              parentRestored: parentRollbackError === null,
+              childrenRestored: childErrors.length === 0,
+              recovered_at: Date.now(),
+            });
+          } catch (stErr) {
+            transitionStatusError = (transitionStatusError ? transitionStatusError + '; ' : '') + stErr.message;
+            error(`CRITICAL: Failed to set transition ${txDocId} to transition_aborted: ${stErr.message}`);
+          }
 
-          if (hasRollbackFailures) {
+          if (hasRollbackFailures || transitionStatusError) {
             return res.json(
               {
                 ok: false,
@@ -1244,6 +1410,7 @@ export function createPrescriptionHandler(injected = {}) {
                 quarantineEnforced,
                 quarantineFailed,
                 quarantineVerificationFailures: quarantineVerificationFailures.length > 0 ? quarantineVerificationFailures : undefined,
+                transitionStatusError: transitionStatusError || undefined,
                 rollbackErrors: {
                   parent: parentRollbackError,
                   children: childErrors,
