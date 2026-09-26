@@ -765,9 +765,11 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
 
     // Inject failure on child item update in Worker 1 to trigger rollback
     const origUpdate = sdk.Databases.prototype.updateDocument;
+    let competitorRan = false;
     let competitorAttemptResult = null;
     sdk.Databases.prototype.updateDocument = async function (dbId, colId, docId, data, perms) {
-      if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === 'item_comp') {
+      if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === 'item_comp' && !competitorRan) {
+        competitorRan = true;
         // While Worker 1 is failing and about to roll back, Worker 2 attempts reassignment
         const ctx2 = createMockExecutionContext({
           body: { action: 'reassign', prescription_id: rxId, new_pharmacy_id: 'pharm_competitor' },
@@ -790,13 +792,15 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     assert.equal(competitorAttemptResult.status, 409, 'Worker 2 must be rejected with 409 Conflict');
     assert.match(competitorAttemptResult.data.error, /Conflict: A concurrent reassignment operation is already in progress/);
 
-    // After rollback finishes, parent and child are restored and lock is released
+    // After rollback finishes, parent and child are restored and transition document is recorded as aborted
     const finalParent = sdk.store.documents.get(rxKey);
     assert.equal(finalParent.pharmacy_id, 'pharm_orig');
     assert.equal(finalParent.status, 'routed');
 
-    const lockKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:lock_${rxId}`;
-    assert.equal(sdk.store.documents.has(lockKey), false, 'Lock must be released post-rollback');
+    const txKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:tx_${rxId}_v2`;
+    const txDoc = sdk.store.documents.get(txKey);
+    assert.ok(txDoc, 'Transition document must exist');
+    assert.equal(txDoc.status, 'transition_aborted', 'Failed transition must be recorded as aborted');
   });
 
   // Test 18: Guaranteed access quarantine strips target pharmacy grant when child restoration encounters failure
@@ -1024,89 +1028,83 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     assert.equal(malCtx.getResult().status, 403);
   });
 
-  // Test 22: Lock protocol verifies ownership token and does not delete successor lock upon release
-  it('TEST-22: Lock protocol verifies ownership token and does not delete successor lock upon release', async () => {
+  // Test 22: Versioned transition engine: Transition document uniqueness atomically blocks concurrent transition attempts
+  it('TEST-22: Versioned transition engine: Transition document uniqueness atomically blocks concurrent transition attempts for same version', async () => {
     const sdk = createMockSdkState();
     sdk.store.callerAccount = { $id: 'worker_alpha' };
 
     const rxId = 'rx_fencing_test';
     sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
       $id: rxId, user_id: 'worker_alpha', status: 'pending_review',
+      ai_parsed_json: JSON.stringify({ version: 1 }),
       $permissions: ['read("user:worker_alpha")'],
     });
     sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
       $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
     });
 
-    // Simulate worker alpha acquiring lock, then timing out, and worker beta acquiring successor lock
-    const lockKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:lock_${rxId}`;
-    const successorToken = 'tok_successor_beta_999';
-    sdk.store.documents.set(lockKey, {
-      $id: `lock_${rxId}`,
-      user_id: 'SYSTEM_LOCK',
-      status: 'locked',
+    // Simulate transition v2 already claimed by another worker
+    const txKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:tx_${rxId}_v2`;
+    sdk.store.documents.set(txKey, {
+      $id: `tx_${rxId}_v2`,
+      user_id: 'worker_beta',
+      status: 'transition_pending',
       ai_parsed_json: JSON.stringify({
-        lock_token: successorToken,
-        worker_id: 'worker_beta',
-        expires_at: Date.now() + 60000,
         prescription_id: rxId,
+        from_version: 1,
+        to_version: 2,
+        action: 'route',
       }),
     });
 
     const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
-    // An attempt to reassign/route by worker_alpha will fail with 409 because successor's lock is active
     const ctx = createMockExecutionContext({
       body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
     });
     await handler(ctx);
     const res = ctx.getResult();
     assert.equal(res.status, 409);
-    assert.match(res.data.error, /database lock active/);
+    assert.match(res.data.error, /transition version 2 already claimed/);
 
-    // Verify successor lock was NOT deleted or disturbed
-    const currentLock = sdk.store.documents.get(lockKey);
-    assert.ok(currentLock, 'Successor lock must remain intact');
-    const meta = JSON.parse(currentLock.ai_parsed_json);
-    assert.equal(meta.lock_token, successorToken, 'Successor token must be preserved');
+    // Verify existing transition document was NOT overwritten or disturbed
+    const currentTx = sdk.store.documents.get(txKey);
+    assert.ok(currentTx, 'Existing transition document must remain intact');
+    assert.equal(currentTx.user_id, 'worker_beta');
   });
 
-  // Test 23: Stale lock (>30s) is safely evicted and claimed by successor worker
-  it('TEST-23: Stale lock (>30s) is safely evicted and claimed by successor worker', async () => {
+  // Test 23: Versioned transition engine: Active pending transition blocks subsequent operations with HTTP 409
+  it('TEST-23: Versioned transition engine: Active pending transition blocks subsequent operations with HTTP 409', async () => {
     const sdk = createMockSdkState();
     sdk.store.callerAccount = { $id: 'worker_new' };
 
-    const rxId = 'rx_stale_lock_test';
+    const rxId = 'rx_active_tx_test';
+    const txId = `tx_${rxId}_v2`;
+    // Parent prescription has active_tx pointing to pending transition
     sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
-      $id: rxId, user_id: 'worker_new', status: 'pending_review',
+      $id: rxId, user_id: 'worker_new', status: 'routed', pharmacy_id: 'pharm_dest',
+      ai_parsed_json: JSON.stringify({ version: 2, active_tx: txId }),
       $permissions: ['read("user:worker_new")'],
     });
-    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
-      $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest2`, {
+      $id: 'pharm_dest2', is_active: true, team_id: 'team_pharm_dest2',
     });
 
-    // Create a stale lock from 45 seconds ago
-    const lockKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:lock_${rxId}`;
-    sdk.store.documents.set(lockKey, {
-      $id: `lock_${rxId}`,
-      user_id: 'SYSTEM_LOCK',
-      status: 'locked',
-      $createdAt: new Date(Date.now() - 45000).toISOString(),
-      ai_parsed_json: JSON.stringify({
-        lock_token: 'tok_crashed_worker',
-        worker_id: 'crashed_worker',
-        expires_at: Date.now() - 15000,
-        prescription_id: rxId,
-      }),
+    // The pending transition document exists with status transition_pending
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${txId}`, {
+      $id: txId,
+      user_id: 'worker_prev',
+      status: 'transition_pending',
+      ai_parsed_json: JSON.stringify({ prescription_id: rxId, to_version: 2 }),
     });
 
     const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
     const ctx = createMockExecutionContext({
-      body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+      body: { action: 'reassign', prescription_id: rxId, new_pharmacy_id: 'pharm_dest2' },
     });
     await handler(ctx);
     const res = ctx.getResult();
-    assert.equal(res.status, 200, 'Worker must successfully evict stale lock and route prescription');
-    assert.equal(res.data.ok, true);
+    assert.equal(res.status, 409, 'Must return 409 Conflict when previous transition is still pending');
+    assert.match(res.data.error, /A concurrent reassignment operation is already in progress/);
   });
 
   // Test 24: register_upload verifies storage file delete permission and rejects non-owners

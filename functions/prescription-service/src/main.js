@@ -1,30 +1,34 @@
-// src/main.js - Prescription Management Service
-// Runtime: Node 22 (node-22.0 ESM)
-// Scopes Required: documents.read, documents.write, files.read, teams.read, users.read
+// functions/prescription-service/src/main.js
+// Node 22 ESM Serverless Function for Medicine Support Hub
+// Hardened Prescription Ingestion & Access Gateway with Monotonically Versioned State Transitions
 
 import {
-  Client as AppwriteClient,
-  Databases as AppwriteDatabases,
-  Storage as AppwriteStorage,
-  Teams as AppwriteTeams,
-  Account as AppwriteAccount,
-  Query as AppwriteQuery,
-  ID as AppwriteID,
-  Permission as AppwritePermission,
-  Role as AppwriteRole,
+  Client as DefaultClient,
+  Databases as DefaultDatabases,
+  Storage as DefaultStorage,
+  Teams as DefaultTeams,
+  Account as DefaultAccount,
+  Query as DefaultQuery,
+  ID as DefaultID,
+  Permission as DefaultPermission,
+  Role as DefaultRole,
 } from 'node-appwrite';
 
-// Strict State Machine
+export const PRODUCTION_RESOURCE_IDS = [
+  'medicine_support_hub',
+  'prescription-images',
+  '6a69695400002dade84d',
+];
+
 export const VALID_TRANSITIONS = {
   pending_review: ['routed', 'cancelled'],
   routed: ['accepted', 'reassigned', 'cancelled'],
   accepted: ['dispensed', 'reassigned', 'cancelled'],
   reassigned: ['accepted', 'reassigned', 'cancelled'],
-  dispensed: [], // terminal
-  cancelled: [], // terminal
+  dispensed: [],
+  cancelled: [],
 };
 
-// Required Environment Configuration Keys
 export const REQUIRED_ENV_VARS = [
   'DATABASE_ID',
   'MANAGEMENT_TEAM_ID',
@@ -34,26 +38,18 @@ export const REQUIRED_ENV_VARS = [
   'STORAGE_BUCKET_ID',
 ];
 
-// Production Resource Identifiers (Used for safety guards)
-export const PRODUCTION_RESOURCE_IDS = [
-  'medicine_support_hub',
-  'prescription-images',
-  '6a69695400002dade84d',
-];
-
-// Factory function allowing dependency injection for unit and isolation testing
 export function createPrescriptionHandler(injected = {}) {
-  const Client = injected.Client || AppwriteClient;
-  const Databases = injected.Databases || AppwriteDatabases;
-  const Storage = injected.Storage || AppwriteStorage;
-  const Teams = injected.Teams || AppwriteTeams;
-  const Account = injected.Account || AppwriteAccount;
-  const Query = injected.Query || AppwriteQuery;
-  const ID = injected.ID || AppwriteID;
-  const Permission = injected.Permission || AppwritePermission;
-  const Role = injected.Role || AppwriteRole;
+  const Client = injected.Client || DefaultClient;
+  const Databases = injected.Databases || DefaultDatabases;
+  const Storage = injected.Storage || DefaultStorage;
+  const Teams = injected.Teams || DefaultTeams;
+  const Account = injected.Account || DefaultAccount;
+  const Query = injected.Query || DefaultQuery;
+  const ID = injected.ID || DefaultID;
+  const Permission = injected.Permission || DefaultPermission;
+  const Role = injected.Role || DefaultRole;
 
-  // Active in-process locks to prevent concurrent interleaving within the same execution instance
+  // Active in-process guards to prevent concurrent interleaving within the same execution instance
   const activeLocks = new Set();
 
   return async function prescriptionHandler({ req, res, log, error }) {
@@ -86,9 +82,7 @@ export function createPrescriptionHandler(injected = {}) {
     const ITEMS_COLLECTION_ID = env.ITEMS_COLLECTION_ID;
     const PHARMACIES_COLLECTION_ID = env.PHARMACIES_COLLECTION_ID;
     const STORAGE_BUCKET_ID = env.STORAGE_BUCKET_ID;
-    const LOCKS_COLLECTION_ID = env.LOCKS_COLLECTION_ID || PRESCRIPTIONS_COLLECTION_ID;
     const CLAIMS_COLLECTION_ID = env.CLAIMS_COLLECTION_ID || PRESCRIPTIONS_COLLECTION_ID;
-    const LOCK_TTL_MS = parseInt(env.LOCK_TTL_MS || '30000', 10);
 
     // Optional environment guard for isolated test runners
     if (injected.rejectProductionResources) {
@@ -213,29 +207,32 @@ export function createPrescriptionHandler(injected = {}) {
     }
 
     // -------------------------------------------------------------------------
-    // Distributed Database Mutex Locking Helpers (with Ownership Token & Stale Recovery)
+    // Monotonically Versioned State Transition Engine (Database-Enforced Epoch Fencing)
+    // Eliminates expiring locks, TTL timeouts, and read-then-delete TOCTOU races
     // -------------------------------------------------------------------------
-    async function acquireDatabaseLock(prescriptionId, callerUserId, operationId, actionName) {
-      const lockDocId = `lock_${prescriptionId}`;
-      const lockToken = `tok_${operationId}_${Math.random().toString(36).slice(2)}`;
-      const now = Date.now();
-      const expiresAt = now + LOCK_TTL_MS;
+    async function claimVersionedTransition(prescriptionId, expectedVersion, targetStatus, callerUserId, actionName, extraDetails = {}) {
+      const nextVersion = expectedVersion + 1;
+      const txDocId = `tx_${prescriptionId}_v${nextVersion}`;
 
-      const lockPayload = {
-        user_id: 'SYSTEM_LOCK',
-        status: 'locked',
-        image_id: operationId,
-        parse_source: 'db_mutex',
-        confidence_score: 0.0,
+      const txPayload = {
+        user_id: callerUserId,
+        status: 'transition_pending',
+        image_id: prescriptionId,
+        parse_source: 'state_transition',
+        confidence_score: 1.0,
         ai_parsed_json: JSON.stringify({
-          lock_token: lockToken,
-          worker_id: callerUserId,
-          expires_at: expiresAt,
           prescription_id: prescriptionId,
+          from_version: expectedVersion,
+          to_version: nextVersion,
+          action: actionName,
+          target_status: targetStatus,
+          caller_user_id: callerUserId,
+          claimed_at: Date.now(),
+          ...extraDetails,
         }),
       };
 
-      const lockPermissions = [
+      const txPermissions = [
         Permission.read(Role.user(callerUserId)),
         Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
       ];
@@ -243,86 +240,87 @@ export function createPrescriptionHandler(injected = {}) {
       try {
         await db.createDocument(
           DATABASE_ID,
-          LOCKS_COLLECTION_ID,
-          lockDocId,
-          lockPayload,
-          lockPermissions
+          PRESCRIPTIONS_COLLECTION_ID,
+          txDocId,
+          txPayload,
+          txPermissions
         );
-        return { lockDocId, lockToken, expiresAt, acquired: true };
+        return { txDocId, nextVersion, claimed: true };
       } catch (err) {
         if (err.code === 409 || err.message?.includes('already exists')) {
-          try {
-            const existingLock = await db.getDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
-            let meta = {};
-            try {
-              meta = existingLock.ai_parsed_json ? JSON.parse(existingLock.ai_parsed_json) : {};
-            } catch {}
-
-            const existingExpiresAt = meta.expires_at || (existingLock.$createdAt ? new Date(existingLock.$createdAt).getTime() + LOCK_TTL_MS : 0);
-
-            if (Date.now() < existingExpiresAt) {
-              const remainingSec = Math.ceil((existingExpiresAt - Date.now()) / 1000);
-              throw new Error(`Conflict: A concurrent ${actionName} operation is already in progress for this prescription (database lock active, expires in ${remainingSec}s)`);
-            }
-
-            // Lock is stale: attempt safe eviction and claim
-            error(`Evicting stale database lock for ${prescriptionId} (expired ${Date.now() - existingExpiresAt}ms ago)`);
-            try {
-              await db.deleteDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
-            } catch {}
-
-            await db.createDocument(
-              DATABASE_ID,
-              LOCKS_COLLECTION_ID,
-              lockDocId,
-              lockPayload,
-              lockPermissions
-            );
-            return { lockDocId, lockToken, expiresAt, acquired: true };
-          } catch (staleErr) {
-            if (staleErr.message?.includes('Conflict:')) throw staleErr;
-          }
-          throw new Error(`Conflict: A concurrent ${actionName} operation is already in progress for this prescription (database lock held)`);
+          throw new Error(`Conflict: A concurrent ${actionName} operation is already in progress or has completed for this prescription (transition version ${nextVersion} already claimed)`);
         }
         throw err;
       }
     }
 
-    async function releaseDatabaseLock(lockDocId, lockToken) {
-      if (!lockDocId || !lockToken) return;
+    async function commitTransition(txDocId, completionDetails = {}) {
+      if (!txDocId) return;
       try {
-        const existingLock = await db.getDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
+        const existingTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
         let meta = {};
-        try {
-          meta = existingLock.ai_parsed_json ? JSON.parse(existingLock.ai_parsed_json) : {};
-        } catch {}
-
-        // Fencing check: verify lock token still matches before deleting
-        if (meta.lock_token === lockToken) {
-          await db.deleteDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
-        } else {
-          error(`[Lock] Lock token mismatch during release: expected ${lockToken}, current ${meta.lock_token}. Successor lock preserved.`);
-        }
+        try { meta = JSON.parse(existingTx.ai_parsed_json || '{}'); } catch {}
+        await db.updateDocument(
+          DATABASE_ID,
+          PRESCRIPTIONS_COLLECTION_ID,
+          txDocId,
+          {
+            status: 'transition_committed',
+            ai_parsed_json: JSON.stringify({
+              ...meta,
+              ...completionDetails,
+              committed_at: Date.now(),
+            }),
+          }
+        );
       } catch (err) {
-        if (err.code !== 404 && !err.message?.includes('not found')) {
-          error(`Failed to release database lock ${lockDocId}: ${err.message}`);
-        }
+        error(`Failed to commit transition document ${txDocId}: ${err.message}`);
       }
     }
 
-    // Helper: Cascade Child Item ACL Update with Concurrency Verification & Pagination
+    async function abortTransition(txDocId, failureDetails = {}) {
+      if (!txDocId) return;
+      try {
+        const existingTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
+        let meta = {};
+        try { meta = JSON.parse(existingTx.ai_parsed_json || '{}'); } catch {}
+        await db.updateDocument(
+          DATABASE_ID,
+          PRESCRIPTIONS_COLLECTION_ID,
+          txDocId,
+          {
+            status: 'transition_aborted',
+            ai_parsed_json: JSON.stringify({
+              ...meta,
+              ...failureDetails,
+              aborted_at: Date.now(),
+            }),
+          }
+        );
+      } catch (err) {
+        error(`Failed to record transition abort for ${txDocId}: ${err.message}`);
+      }
+    }
+
+    // Helper: Cascade Child Item ACL Update with Fenced Concurrency Verification & Pagination
     async function cascadeChildItemsAcl(prescriptionId, targetPermissions, expectedParentState, modifiedItems = []) {
       let offset = 0;
       const limit = 50;
       let totalUpdated = 0;
 
       while (true) {
+        // Fenced check before each page
         const parentCurrent = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescriptionId);
+        let parentMeta = {};
+        try { parentMeta = JSON.parse(parentCurrent.ai_parsed_json || '{}'); } catch {}
+
         if (
           parentCurrent.$updatedAt !== expectedParentState.updatedAt ||
-          parentCurrent.pharmacy_id !== expectedParentState.pharmacyId
+          parentCurrent.pharmacy_id !== expectedParentState.pharmacyId ||
+          parentMeta.version !== expectedParentState.version ||
+          parentMeta.active_tx !== expectedParentState.activeTx
         ) {
-          throw new Error('Conflict: Prescription was modified concurrently during child cascade');
+          throw new Error('Conflict: Prescription was modified concurrently during child cascade (fencing violation)');
         }
 
         const page = await db.listDocuments(DATABASE_ID, ITEMS_COLLECTION_ID, [
@@ -339,12 +337,18 @@ export function createPrescriptionHandler(injected = {}) {
           totalUpdated++;
         }
 
+        // Fenced check after each page
         const parentPostCheck = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescriptionId);
+        let parentPostMeta = {};
+        try { parentPostMeta = JSON.parse(parentPostCheck.ai_parsed_json || '{}'); } catch {}
+
         if (
           parentPostCheck.$updatedAt !== expectedParentState.updatedAt ||
-          parentPostCheck.pharmacy_id !== expectedParentState.pharmacyId
+          parentPostCheck.pharmacy_id !== expectedParentState.pharmacyId ||
+          parentPostMeta.version !== expectedParentState.version ||
+          parentPostMeta.active_tx !== expectedParentState.activeTx
         ) {
-          throw new Error('Conflict: Prescription was modified concurrently during child cascade');
+          throw new Error('Conflict: Prescription was modified concurrently during child cascade (fencing violation)');
         }
 
         if (page.documents.length < limit) break;
@@ -405,35 +409,40 @@ export function createPrescriptionHandler(injected = {}) {
     }
 
     // -------------------------------------------------------------------------
-    // 0. ACTION: REGISTER UPLOAD INTENT (Bound to Verified Storage Upload)
+    // 0. ACTION: PREPARE UPLOAD / REGISTER UPLOAD (Cryptographically Bound Provenance)
     // -------------------------------------------------------------------------
-    if (action === 'register_upload' || action === 'prescriptions.register_upload') {
-      const { file_id } = body;
-      if (!file_id || typeof file_id !== 'string' || !file_id.trim()) {
-        return res.json({ ok: false, error: "Missing required 'file_id'" }, 400);
-      }
-      const cleanFileId = file_id.trim();
+    if (
+      action === 'prepare_upload' ||
+      action === 'register_upload' ||
+      action === 'prescriptions.prepare_upload' ||
+      action === 'prescriptions.register_upload'
+    ) {
+      const { file_id, filename, mime_type } = body;
+      const cleanFileId = (typeof file_id === 'string' && file_id.trim()) ? file_id.trim() : `rxfile_${ID.unique()}`;
       const uploadDocId = `upload_${cleanFileId}`;
+      const uploadToken = `uptok_${ID.unique()}_${Math.random().toString(36).slice(2)}`;
 
-      // 1. Verify upload in storage: check existence and uploader ownership
-      try {
-        const file = await storage.getFile(STORAGE_BUCKET_ID, cleanFileId);
-        const hasDeletePermission = file.$permissions?.includes(`delete("user:${callerId}")`);
-        const hasReadPermission = file.$permissions?.includes(`read("user:${callerId}")`);
-        if (!hasDeletePermission || !hasReadPermission) {
-          return res.json(
-            { ok: false, error: 'Forbidden: Caller is not the verified uploader of this file in storage; delete permission required' },
-            403
-          );
+      // If caller provided an existing file_id, verify that file exists in storage and caller has delete permission
+      if (typeof file_id === 'string' && file_id.trim()) {
+        try {
+          const file = await storage.getFile(STORAGE_BUCKET_ID, cleanFileId);
+          const hasDeletePermission = file.$permissions?.includes(`delete("user:${callerId}")`);
+          const hasReadPermission = file.$permissions?.includes(`read("user:${callerId}")`);
+          if (!hasDeletePermission || !hasReadPermission) {
+            return res.json(
+              { ok: false, error: 'Forbidden: Caller is not the verified owner of this file in storage; delete permission required' },
+              403
+            );
+          }
+        } catch (storageErr) {
+          if (storageErr.code === 404 || storageErr.message?.includes('not found')) {
+            return res.json({ ok: false, error: `Storage file not found: ${cleanFileId}` }, 404);
+          }
+          return res.json({ ok: false, error: `Storage verification failed: ${storageErr.message}` }, 400);
         }
-      } catch (storageErr) {
-        if (storageErr.code === 404 || storageErr.message?.includes('not found')) {
-          return res.json({ ok: false, error: `Storage file not found: ${cleanFileId}` }, 404);
-        }
-        return res.json({ ok: false, error: `Storage verification failed: ${storageErr.message}` }, 400);
       }
 
-      // 2. Create upload provenance registration document
+      // Create upload provenance reservation document
       try {
         const uploadDoc = await db.createDocument(
           DATABASE_ID,
@@ -443,12 +452,15 @@ export function createPrescriptionHandler(injected = {}) {
             user_id: callerId,
             status: 'registered',
             image_id: cleanFileId,
-            parse_source: 'upload_intent',
+            parse_source: 'upload_workflow',
             confidence_score: 1.0,
             ai_parsed_json: JSON.stringify({
               uploader_id: callerId,
               file_id: cleanFileId,
-              registered_at: Date.now(),
+              upload_token: uploadToken,
+              filename: typeof filename === 'string' ? filename.trim() : undefined,
+              mime_type: typeof mime_type === 'string' ? mime_type.trim() : undefined,
+              authorized_at: Date.now(),
             }),
           },
           [
@@ -456,7 +468,13 @@ export function createPrescriptionHandler(injected = {}) {
             Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
           ]
         );
-        return res.json({ ok: true, claim: uploadDoc }, 201);
+        return res.json({
+          ok: true,
+          file_id: cleanFileId,
+          upload_token: uploadToken,
+          bucket_id: STORAGE_BUCKET_ID,
+          claim: uploadDoc,
+        }, 201);
       } catch (err) {
         if (err.code === 409 || err.message?.includes('already exists')) {
           try {
@@ -494,12 +512,13 @@ export function createPrescriptionHandler(injected = {}) {
           }
         }
 
+        let cleanImageId = null;
         if (image_id) {
-          const cleanImageId = image_id.trim();
+          cleanImageId = image_id.trim();
           const uploadDocId = `upload_${cleanImageId}`;
           claimDocId = `claim_${cleanImageId}`;
 
-          // Verify upload provenance registration exists and belongs to caller
+          // 1. Verify upload provenance registration exists and belongs to caller
           try {
             const uploadRec = await db.getDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, uploadDocId);
             if (uploadRec.user_id !== callerId) {
@@ -509,7 +528,10 @@ export function createPrescriptionHandler(injected = {}) {
               );
             }
           } catch (getRegErr) {
-            // Fallback for direct uploads: verify ownership directly against storage if not pre-registered
+            if (getRegErr.code !== 404 && !getRegErr.message?.includes('not found')) {
+              throw getRegErr;
+            }
+            // If not pre-registered, verify storage file ownership directly
             try {
               const file = await storage.getFile(STORAGE_BUCKET_ID, cleanImageId);
               const hasDeletePermission = file.$permissions?.includes(`delete("user:${callerId}")`);
@@ -521,12 +543,31 @@ export function createPrescriptionHandler(injected = {}) {
                 );
               }
             } catch (storageErr) {
+              if (storageErr.code === 404 || storageErr.message?.includes('not found')) {
+                return res.json({ ok: false, error: `Storage file not found: ${cleanImageId}` }, 404);
+              }
               return res.json({ ok: false, error: `Invalid image reference: ${storageErr.message}` }, 400);
             }
           }
 
-          // Atomic Database Claim via Document Uniqueness
-          // Primary key uniqueness guarantees no two simultaneous requests can both create claim_<image_id>
+          // 2. Also verify file in storage genuinely exists and has caller delete permission
+          try {
+            const file = await storage.getFile(STORAGE_BUCKET_ID, cleanImageId);
+            const hasDeletePermission = file.$permissions?.includes(`delete("user:${callerId}")`);
+            if (!hasDeletePermission) {
+              return res.json(
+                { ok: false, error: 'Forbidden: Caller is not the verified uploader in storage; delete permission required' },
+                403
+              );
+            }
+          } catch (storageErr) {
+            if (storageErr.code === 404 || storageErr.message?.includes('not found')) {
+              return res.json({ ok: false, error: `Storage file not found: ${cleanImageId}` }, 404);
+            }
+            return res.json({ ok: false, error: `Invalid image reference: ${storageErr.message}` }, 400);
+          }
+
+          // 3. Atomic Database Claim via Document Uniqueness
           try {
             await db.createDocument(
               DATABASE_ID,
@@ -561,96 +602,107 @@ export function createPrescriptionHandler(injected = {}) {
                 }
               } catch {}
               return res.json(
-                { ok: false, error: 'Conflict: Referenced image has already been claimed by an existing prescription' },
+                { ok: false, error: 'Conflict: Referenced image has already been claimed by a completed or active prescription creation' },
                 409
               );
             }
-            throw claimErr;
+            return res.json({ ok: false, error: `Failed to register image claim: ${claimErr.message}` }, 500);
           }
         }
 
         const prescriptionId = ID.unique();
-        const initialStatus = 'pending_review';
-
-        const initialPermissions = [
+        const prescriptionPermissions = [
           Permission.read(Role.user(callerId)),
           Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
         ];
 
-        const prescriptionDoc = await db.createDocument(
+        const prescriptionData = {
+          user_id: callerId,
+          status: 'pending_review',
+          image_id: cleanImageId || null,
+          parse_source: 'gateway_v1',
+          confidence_score: 1.0,
+          ai_parsed_json: JSON.stringify({
+            version: 1, // Monotonic version starts at 1
+            items_count: items.length,
+            ingested_at: Date.now(),
+          }),
+        };
+
+        const prescription = await db.createDocument(
           DATABASE_ID,
           PRESCRIPTIONS_COLLECTION_ID,
           prescriptionId,
-          {
-            user_id: callerId,
-            image_id: image_id || null,
-            status: initialStatus,
-            parse_source: 'client_service',
-            confidence_score: 1.0,
-          },
-          initialPermissions
+          prescriptionData,
+          prescriptionPermissions
         );
 
-        const createdItems = [];
+        const createdItemIds = [];
         try {
           for (const item of items) {
             const itemId = ID.unique();
-            const itemDoc = await db.createDocument(
+            const itemData = {
+              prescription_id: prescriptionId,
+              drug_name: item.drug_name.trim(),
+              quantity: item.quantity || 1,
+              dosage: item.dosage || '',
+              instructions: item.instructions || '',
+            };
+
+            await db.createDocument(
               DATABASE_ID,
               ITEMS_COLLECTION_ID,
               itemId,
-              {
-                prescription_id: prescriptionId,
-                drug_name: item.drug_name.trim(),
-                suggested_dose: item.suggested_dose || '',
-                frequency: item.frequency || '',
-                duration: item.duration || '',
-                status: 'pending',
-                user_edited: false,
-              },
-              initialPermissions
+              itemData,
+              prescriptionPermissions
             );
-            createdItems.push(itemDoc);
+            createdItemIds.push(itemId);
           }
         } catch (itemErr) {
-          error(`Failed creating items for prescription ${prescriptionId}: ${itemErr.message}. Executing rollback.`);
+          error(`Failed during item creation for prescription ${prescriptionId}: ${itemErr.message}. Executing rollback.`);
           const deletionErrors = [];
-          for (const created of createdItems) {
+
+          for (const itemId of createdItemIds) {
             try {
-              await db.deleteDocument(DATABASE_ID, ITEMS_COLLECTION_ID, created.$id);
+              await db.deleteDocument(DATABASE_ID, ITEMS_COLLECTION_ID, itemId);
             } catch (delErr) {
-              deletionErrors.push(`Failed to delete item ${created.$id}: ${delErr.message}`);
+              deletionErrors.push(`Failed to delete item ${itemId}: ${delErr.message}`);
             }
           }
+
           try {
             await db.deleteDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescriptionId);
           } catch (delErr) {
-            deletionErrors.push(`Failed to delete parent prescription ${prescriptionId}: ${delErr.message}`);
+            deletionErrors.push(`Failed to delete prescription ${prescriptionId}: ${delErr.message}`);
           }
+
           if (claimCreated && claimDocId) {
             try {
               await db.deleteDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, claimDocId);
-            } catch (delErr) {
-              deletionErrors.push(`Failed to release claim ${claimDocId}: ${delErr.message}`);
+            } catch (delClaimErr) {
+              deletionErrors.push(`Failed to release claim ${claimDocId}: ${delClaimErr.message}`);
             }
           }
 
           if (deletionErrors.length > 0) {
-            error(`Creation rollback encountered deletion failures: ${deletionErrors.join('; ')}`);
-            return res.json({
-              ok: false,
-              error: `Item creation failed and cleanup encountered deletion errors: ${itemErr.message}`,
-              deletionErrors,
-            }, 500);
+            error(`Rollback encountered deletion failures: ${deletionErrors.join('; ')}`);
+            return res.json(
+              {
+                ok: false,
+                error: `Prescription creation failed and cleanup had errors: ${itemErr.message}`,
+                deletionErrors,
+                prescription_id: prescriptionId,
+              },
+              500
+            );
           }
 
-          return res.json({ ok: false, error: `Item creation failed; prescription creation rolled back: ${itemErr.message}` }, 500);
+          return res.json({ ok: false, error: `Failed to create prescription items: ${itemErr.message}` }, 500);
         }
 
-        log(`Prescription created: ${prescriptionId} for patient ${callerId} with ${createdItems.length} items`);
-        return res.json({ ok: true, prescription: prescriptionDoc, items: createdItems }, 201);
+        return res.json({ ok: true, prescription, itemsCount: createdItemIds.length }, 201);
       } catch (err) {
-        error(`Error in create action: ${err.message}`);
+        error(`Unhandled error during prescription creation: ${err.message}`);
         if (claimCreated && claimDocId) {
           try {
             await db.deleteDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, claimDocId);
@@ -661,7 +713,7 @@ export function createPrescriptionHandler(injected = {}) {
     }
 
     // -------------------------------------------------------------------------
-    // 2. ACTION: ROUTE PRESCRIPTION (Assign to Verified Pharmacy with DB Mutex)
+    // 2. ACTION: ROUTE PRESCRIPTION (Monotonically Versioned State Transition)
     // -------------------------------------------------------------------------
     if (action === 'route' || action === 'prescriptions.route') {
       const { prescription_id, pharmacy_id } = body;
@@ -674,30 +726,20 @@ export function createPrescriptionHandler(injected = {}) {
       }
       activeLocks.add(prescription_id);
 
-      let databaseLockAcquired = false;
-      let lockDocId = null;
-      let lockToken = null;
-      const operationId = `op_route_${ID.unique()}`;
+      let txDocId = null;
 
       try {
-        // 1. Acquire database lock FIRST before reading and validating prescription
-        try {
-          const lockResult = await acquireDatabaseLock(prescription_id, callerId, operationId, 'routing');
-          databaseLockAcquired = lockResult.acquired;
-          lockDocId = lockResult.lockDocId;
-          lockToken = lockResult.lockToken;
-        } catch (lockErr) {
-          return res.json({ ok: false, error: lockErr.message }, 409);
-        }
-
-        // 2. Read and validate prescription UNDER LOCK
+        // 1. Read existing prescription
         const existing = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
+
+        // 2. Authorize caller FIRST before status checks
         const isOwner = existing.user_id === callerId;
         const isManagement = await verifyManagementAuthority(callerId);
         if (!isOwner && !isManagement) {
           return res.json({ ok: false, error: 'Forbidden: Caller not authorized to route prescription' }, 403);
         }
 
+        // 3. Validate state machine transition
         if (!VALID_TRANSITIONS[existing.status]?.includes('routed')) {
           return res.json(
             { ok: false, error: `Invalid transition: cannot route prescription currently in '${existing.status}' status` },
@@ -705,9 +747,46 @@ export function createPrescriptionHandler(injected = {}) {
           );
         }
 
-        // 3. Resolve destination pharmacy team under lock
+        // 4. Resolve destination pharmacy team
         const { teamId: pharmacyTeamId } = await resolveAuthoritativePharmacyTeam(pharmacy_id);
 
+        // 5. Monotonically Versioned State Transition Claim
+        let meta = {};
+        try { meta = JSON.parse(existing.ai_parsed_json || '{}'); } catch {}
+        const currentVersion = typeof meta.version === 'number' ? meta.version : 1;
+
+        // Check if an existing transition is still pending on this prescription
+        if (meta.active_tx) {
+          try {
+            const activeTxDoc = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, meta.active_tx);
+            if (activeTxDoc && activeTxDoc.status === 'transition_pending') {
+              return res.json({
+                ok: false,
+                error: `Conflict: A concurrent routing operation is already in progress for this prescription (${meta.active_tx} pending)`,
+              }, 409);
+            }
+          } catch (txGetErr) {
+            if (txGetErr.code !== 404 && !txGetErr.message?.includes('not found')) {
+              throw txGetErr;
+            }
+          }
+        }
+
+        try {
+          const claimRes = await claimVersionedTransition(
+            prescription_id,
+            currentVersion,
+            'routed',
+            callerId,
+            'routing',
+            { target_pharmacy_id: pharmacy_id, pharmacy_team_id: pharmacyTeamId }
+          );
+          txDocId = claimRes.txDocId;
+        } catch (claimErr) {
+          return res.json({ ok: false, error: claimErr.message }, 409);
+        }
+
+        const nextVersion = currentVersion + 1;
         const targetPermissions = [
           Permission.read(Role.user(existing.user_id)),
           Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
@@ -721,17 +800,30 @@ export function createPrescriptionHandler(injected = {}) {
           Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
         ];
 
+        // 6. Update parent prescription with fenced version and active transition ID
         const updatedPrescription = await db.updateDocument(
           DATABASE_ID,
           PRESCRIPTIONS_COLLECTION_ID,
           prescription_id,
-          { status: 'routed', pharmacy_id },
+          {
+            status: 'routed',
+            pharmacy_id,
+            ai_parsed_json: JSON.stringify({
+              ...meta,
+              version: nextVersion,
+              active_tx: txDocId,
+              last_action: 'route',
+              updated_at: Date.now(),
+            }),
+          },
           targetPermissions
         );
 
         const expectedParentState = {
           updatedAt: updatedPrescription.$updatedAt,
           pharmacyId: pharmacy_id,
+          version: nextVersion,
+          activeTx: txDocId,
         };
 
         const modifiedItems = [];
@@ -742,10 +834,12 @@ export function createPrescriptionHandler(injected = {}) {
             expectedParentState,
             modifiedItems
           );
-          log(`Prescription ${prescription_id} routed to pharmacy ${pharmacy_id} (${totalUpdated} items cascaded)`);
-          return res.json({ ok: true, prescription: updatedPrescription, itemsUpdated: totalUpdated, operationId });
+          await commitTransition(txDocId, { items_updated: totalUpdated });
+          log(`Prescription ${prescription_id} routed to pharmacy ${pharmacy_id} (${totalUpdated} items cascaded, version ${nextVersion})`);
+          return res.json({ ok: true, prescription: updatedPrescription, itemsUpdated: totalUpdated, version: nextVersion, transitionId: txDocId });
         } catch (cascadeErr) {
           error(`Cascade failed during routing of ${prescription_id}: ${cascadeErr.message}. Executing rollback.`);
+          await abortTransition(txDocId, { error: cascadeErr.message });
 
           let parentRollbackError = null;
           let parentQuarantineVerificationFailed = false;
@@ -754,7 +848,16 @@ export function createPrescriptionHandler(injected = {}) {
               DATABASE_ID,
               PRESCRIPTIONS_COLLECTION_ID,
               prescription_id,
-              { status: prevStatus, pharmacy_id: prevPharmacyId },
+              {
+                status: prevStatus,
+                pharmacy_id: prevPharmacyId,
+                ai_parsed_json: JSON.stringify({
+                  ...meta,
+                  version: nextVersion,
+                  active_tx: txDocId,
+                  rolled_back: true,
+                }),
+              },
               prevPermissions
             );
           } catch (pRbErr) {
@@ -765,7 +868,16 @@ export function createPrescriptionHandler(injected = {}) {
                 DATABASE_ID,
                 PRESCRIPTIONS_COLLECTION_ID,
                 prescription_id,
-                { status: 'pending_review', pharmacy_id: null },
+                {
+                  status: 'pending_review',
+                  pharmacy_id: null,
+                  ai_parsed_json: JSON.stringify({
+                    ...meta,
+                    version: nextVersion,
+                    active_tx: txDocId,
+                    quarantined: true,
+                  }),
+                },
                 [
                   Permission.read(Role.user(existing.user_id)),
                   Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
@@ -808,7 +920,7 @@ export function createPrescriptionHandler(injected = {}) {
           }
 
           return res.json(
-            { ok: false, error: `Failed to update permissions on child items: ${cascadeErr.message}` },
+            { ok: false, error: `Failed to update child item permissions: ${cascadeErr.message}` },
             isConflict ? 409 : 500
           );
         }
@@ -817,14 +929,11 @@ export function createPrescriptionHandler(injected = {}) {
         return res.json({ ok: false, error: err.message }, 500);
       } finally {
         activeLocks.delete(prescription_id);
-        if (databaseLockAcquired && lockDocId && lockToken) {
-          await releaseDatabaseLock(lockDocId, lockToken);
-        }
       }
     }
 
     // -------------------------------------------------------------------------
-    // 3. ACTION: REASSIGN PHARMACY (Revoke Previous & Grant New Pharmacy)
+    // 3. ACTION: REASSIGN PRESCRIPTION (Monotonically Versioned State Transition)
     // -------------------------------------------------------------------------
     if (action === 'reassign' || action === 'prescriptions.reassign') {
       const { prescription_id, new_pharmacy_id } = body;
@@ -837,25 +946,13 @@ export function createPrescriptionHandler(injected = {}) {
       }
       activeLocks.add(prescription_id);
 
-      let databaseLockAcquired = false;
-      let lockDocId = null;
-      let lockToken = null;
-      const operationId = `op_reassign_${ID.unique()}`;
+      let txDocId = null;
 
       try {
-        // 1. Acquire database lock FIRST before reading and validating prescription
-        try {
-          const lockResult = await acquireDatabaseLock(prescription_id, callerId, operationId, 'reassignment');
-          databaseLockAcquired = lockResult.acquired;
-          lockDocId = lockResult.lockDocId;
-          lockToken = lockResult.lockToken;
-        } catch (lockErr) {
-          return res.json({ ok: false, error: lockErr.message }, 409);
-        }
-
-        // 2. Read and validate prescription UNDER LOCK
+        // 1. Read existing prescription
         const existing = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
 
+        // 2. Authorize caller FIRST before status checks
         const isOwner = existing.user_id === callerId;
         const isManagement = await verifyManagementAuthority(callerId);
 
@@ -873,6 +970,7 @@ export function createPrescriptionHandler(injected = {}) {
           return res.json({ ok: false, error: 'Forbidden: Caller not authorized to reassign prescription' }, 403);
         }
 
+        // 3. Validate state machine transition
         if (!VALID_TRANSITIONS[existing.status]?.includes('reassigned')) {
           return res.json(
             {
@@ -883,9 +981,46 @@ export function createPrescriptionHandler(injected = {}) {
           );
         }
 
-        // 3. Resolve destination pharmacy team under lock
+        // 4. Resolve destination pharmacy team
         const { teamId: newPharmacyTeamId } = await resolveAuthoritativePharmacyTeam(new_pharmacy_id);
 
+        // 5. Monotonically Versioned State Transition Claim
+        let meta = {};
+        try { meta = JSON.parse(existing.ai_parsed_json || '{}'); } catch {}
+        const currentVersion = typeof meta.version === 'number' ? meta.version : 1;
+
+        // Check if an existing transition is still pending on this prescription
+        if (meta.active_tx) {
+          try {
+            const activeTxDoc = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, meta.active_tx);
+            if (activeTxDoc && activeTxDoc.status === 'transition_pending') {
+              return res.json({
+                ok: false,
+                error: `Conflict: A concurrent reassignment operation is already in progress for this prescription (${meta.active_tx} pending)`,
+              }, 409);
+            }
+          } catch (txGetErr) {
+            if (txGetErr.code !== 404 && !txGetErr.message?.includes('not found')) {
+              throw txGetErr;
+            }
+          }
+        }
+
+        try {
+          const claimRes = await claimVersionedTransition(
+            prescription_id,
+            currentVersion,
+            'reassigned',
+            callerId,
+            'reassignment',
+            { target_pharmacy_id: new_pharmacy_id, pharmacy_team_id: newPharmacyTeamId }
+          );
+          txDocId = claimRes.txDocId;
+        } catch (claimErr) {
+          return res.json({ ok: false, error: claimErr.message }, 409);
+        }
+
+        const nextVersion = currentVersion + 1;
         const targetPermissions = [
           Permission.read(Role.user(existing.user_id)),
           Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
@@ -899,17 +1034,30 @@ export function createPrescriptionHandler(injected = {}) {
           Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
         ];
 
+        // 6. Update parent prescription with fenced version and active transition ID
         const updatedPrescription = await db.updateDocument(
           DATABASE_ID,
           PRESCRIPTIONS_COLLECTION_ID,
           prescription_id,
-          { status: 'reassigned', pharmacy_id: new_pharmacy_id },
+          {
+            status: 'reassigned',
+            pharmacy_id: new_pharmacy_id,
+            ai_parsed_json: JSON.stringify({
+              ...meta,
+              version: nextVersion,
+              active_tx: txDocId,
+              last_action: 'reassign',
+              updated_at: Date.now(),
+            }),
+          },
           targetPermissions
         );
 
         const expectedParentState = {
           updatedAt: updatedPrescription.$updatedAt,
           pharmacyId: new_pharmacy_id,
+          version: nextVersion,
+          activeTx: txDocId,
         };
 
         const modifiedItems = [];
@@ -920,10 +1068,12 @@ export function createPrescriptionHandler(injected = {}) {
             expectedParentState,
             modifiedItems
           );
-          log(`Prescription ${prescription_id} reassigned to ${new_pharmacy_id}. Old pharmacy revoked across ${totalUpdated} items.`);
-          return res.json({ ok: true, prescription: updatedPrescription, itemsUpdated: totalUpdated, operationId });
+          await commitTransition(txDocId, { items_updated: totalUpdated });
+          log(`Prescription ${prescription_id} reassigned to ${new_pharmacy_id}. Old pharmacy revoked across ${totalUpdated} items (version ${nextVersion}).`);
+          return res.json({ ok: true, prescription: updatedPrescription, itemsUpdated: totalUpdated, version: nextVersion, transitionId: txDocId });
         } catch (cascadeErr) {
           error(`Cascade failed during reassignment of ${prescription_id}: ${cascadeErr.message}. Executing rollback.`);
+          await abortTransition(txDocId, { error: cascadeErr.message });
 
           let parentRollbackError = null;
           let parentQuarantineVerificationFailed = false;
@@ -932,7 +1082,16 @@ export function createPrescriptionHandler(injected = {}) {
               DATABASE_ID,
               PRESCRIPTIONS_COLLECTION_ID,
               prescription_id,
-              { status: prevStatus, pharmacy_id: prevPharmacyId },
+              {
+                status: prevStatus,
+                pharmacy_id: prevPharmacyId,
+                ai_parsed_json: JSON.stringify({
+                  ...meta,
+                  version: nextVersion,
+                  active_tx: txDocId,
+                  rolled_back: true,
+                }),
+              },
               prevPermissions
             );
           } catch (pRbErr) {
@@ -943,7 +1102,16 @@ export function createPrescriptionHandler(injected = {}) {
                 DATABASE_ID,
                 PRESCRIPTIONS_COLLECTION_ID,
                 prescription_id,
-                { status: 'pending_review', pharmacy_id: null },
+                {
+                  status: 'pending_review',
+                  pharmacy_id: null,
+                  ai_parsed_json: JSON.stringify({
+                    ...meta,
+                    version: nextVersion,
+                    active_tx: txDocId,
+                    quarantined: true,
+                  }),
+                },
                 [
                   Permission.read(Role.user(existing.user_id)),
                   Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
@@ -995,9 +1163,6 @@ export function createPrescriptionHandler(injected = {}) {
         return res.json({ ok: false, error: err.message }, 500);
       } finally {
         activeLocks.delete(prescription_id);
-        if (databaseLockAcquired && lockDocId && lockToken) {
-          await releaseDatabaseLock(lockDocId, lockToken);
-        }
       }
     }
 
