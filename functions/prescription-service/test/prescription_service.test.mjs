@@ -575,7 +575,7 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
       if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === 'item_2') {
         throw new Error('Simulated failure during child item 2 update');
       }
-      if (updateCount > 2 && colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID) {
+      if (updateCount > 2 && colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID && docId === rxId) {
         throw new Error('Simulated parent restoration failure');
       }
       return origUpdate.call(this, dbId, colId, docId, data, perms);
@@ -1902,5 +1902,364 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     }
   });
 
+  // Test 36: Stop recovery when coordination state is unknown
+  // If parent/transition cannot be read, or entering transition_recovering fails, do not proceed with rollback or quarantine writes
+  describe('TEST-36: Stop recovery when coordination state is unknown', () => {
+    it('36A: Halts recovery immediately without rollback/quarantine writes when parent cannot be read', async () => {
+      const sdk = createMockSdkState();
+      sdk.store.callerAccount = { $id: 'patient_alice' };
+      const rxId = 'rx_unknown_coord_parent_fail';
+      const itemId = 'item_unknown_coord_parent_fail';
+
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+        $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+        $id: rxId, user_id: 'patient_alice', status: 'pending_review',
+        ai_parsed_json: JSON.stringify({ version: 1 }),
+        $permissions: ['read("user:patient_alice")'],
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${itemId}`, {
+        $id: itemId, prescription_id: rxId, drug_name: 'Drug 1',
+        $permissions: ['read("user:patient_alice")'],
+      });
+
+      const origGetDocument = sdk.Databases.prototype.getDocument;
+      const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+      let recoveryWritesAttempted = 0;
+      let parentUpdateSucceeded = false;
+
+      // Make child item update fail to trigger cascade error
+      sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, perms) {
+        if (colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID && docId === rxId && !parentUpdateSucceeded) {
+          parentUpdateSucceeded = true;
+          return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+        }
+        if (colId === TEST_ENV.ITEMS_COLLECTION_ID) {
+          throw new Error('Simulated cascade child failure');
+        }
+        recoveryWritesAttempted++;
+        return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+      };
+
+      // In recovery, reading parent throws
+      sdk.Databases.prototype.getDocument = async function(dbId, colId, docId) {
+        if (parentUpdateSucceeded && colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID && docId === rxId) {
+          throw new Error('Database connection dropped while reading parent');
+        }
+        return origGetDocument.call(this, dbId, colId, docId);
+      };
+
+      try {
+        const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+        const ctx = createMockExecutionContext({
+          body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+        });
+        await handler(ctx);
+        const res = ctx.getResult();
+
+        assert.equal(res.status, 500, 'Must return HTTP 500');
+        assert.equal(res.data.ok, false);
+        assert.equal(res.data.recoveryHalted, true, 'Recovery must be explicitly marked halted');
+        assert.equal(res.data.coordinationStateUnknown, true, 'coordinationStateUnknown must be true');
+        assert.match(res.data.error, /Recovery halted: failed to read parent prescription state/);
+        assert.equal(recoveryWritesAttempted, 0, 'Zero rollback or quarantine writes must be executed when parent read fails');
+      } finally {
+        sdk.Databases.prototype.getDocument = origGetDocument;
+        sdk.Databases.prototype.updateDocument = origUpdateDocument;
+      }
+    });
+
+    it('36B: Halts recovery immediately without rollback/quarantine writes when transition document cannot be read', async () => {
+      const sdk = createMockSdkState();
+      sdk.store.callerAccount = { $id: 'patient_alice' };
+      const rxId = 'rx_unknown_coord_tx_fail';
+      const itemId = 'item_unknown_coord_tx_fail';
+
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+        $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+        $id: rxId, user_id: 'patient_alice', status: 'pending_review',
+        ai_parsed_json: JSON.stringify({ version: 1 }),
+        $permissions: ['read("user:patient_alice")'],
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${itemId}`, {
+        $id: itemId, prescription_id: rxId, drug_name: 'Drug 1',
+        $permissions: ['read("user:patient_alice")'],
+      });
+
+      const origGetDocument = sdk.Databases.prototype.getDocument;
+      const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+      let recoveryWritesAttempted = 0;
+      let parentUpdateSucceeded = false;
+
+      sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, perms) {
+        if (colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID && docId === rxId && !parentUpdateSucceeded) {
+          parentUpdateSucceeded = true;
+          return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+        }
+        if (colId === TEST_ENV.ITEMS_COLLECTION_ID) {
+          throw new Error('Simulated cascade child failure');
+        }
+        recoveryWritesAttempted++;
+        return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+      };
+
+      // In recovery, reading transition doc throws
+      sdk.Databases.prototype.getDocument = async function(dbId, colId, docId) {
+        if (parentUpdateSucceeded && colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID && docId.startsWith('tx_')) {
+          throw new Error('Database transport error reading transition doc');
+        }
+        return origGetDocument.call(this, dbId, colId, docId);
+      };
+
+      try {
+        const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+        const ctx = createMockExecutionContext({
+          body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+        });
+        await handler(ctx);
+        const res = ctx.getResult();
+
+        assert.equal(res.status, 500, 'Must return HTTP 500');
+        assert.equal(res.data.ok, false);
+        assert.equal(res.data.recoveryHalted, true, 'Recovery must be explicitly marked halted');
+        assert.equal(res.data.coordinationStateUnknown, true, 'coordinationStateUnknown must be true');
+        assert.match(res.data.error, /Recovery halted: failed to read transition document state/);
+        assert.equal(recoveryWritesAttempted, 0, 'Zero rollback or quarantine writes must be executed when transition read fails');
+      } finally {
+        sdk.Databases.prototype.getDocument = origGetDocument;
+        sdk.Databases.prototype.updateDocument = origUpdateDocument;
+      }
+    });
+
+    it('36C: Halts recovery immediately without rollback/quarantine writes when entering transition_recovering fails', async () => {
+      const sdk = createMockSdkState();
+      sdk.store.callerAccount = { $id: 'patient_alice' };
+      const rxId = 'rx_unknown_coord_lock_fail';
+      const itemId = 'item_unknown_coord_lock_fail';
+
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+        $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+        $id: rxId, user_id: 'patient_alice', status: 'pending_review',
+        ai_parsed_json: JSON.stringify({ version: 1 }),
+        $permissions: ['read("user:patient_alice")'],
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${itemId}`, {
+        $id: itemId, prescription_id: rxId, drug_name: 'Drug 1',
+        $permissions: ['read("user:patient_alice")'],
+      });
+
+      const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+      let rollbackWritesAttempted = 0;
+      let parentUpdateSucceeded = false;
+
+      sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, perms) {
+        if (colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID && docId === rxId && !parentUpdateSucceeded) {
+          parentUpdateSucceeded = true;
+          return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+        }
+        if (colId === TEST_ENV.ITEMS_COLLECTION_ID) {
+          throw new Error('Simulated cascade child failure');
+        }
+        // When setting transition status to transition_recovering:
+        if (docId.startsWith('tx_') && data?.status === 'transition_recovering') {
+          throw new Error('ETIMEDOUT: Failed to lock transition in transition_recovering');
+        }
+        // If recovery proceeds to rollback:
+        rollbackWritesAttempted++;
+        return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+      };
+
+      try {
+        const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+        const ctx = createMockExecutionContext({
+          body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+        });
+        await handler(ctx);
+        const res = ctx.getResult();
+
+        assert.equal(res.status, 500, 'Must return HTTP 500');
+        assert.equal(res.data.ok, false);
+        assert.equal(res.data.recoveryHalted, true, 'Recovery must be marked halted');
+        assert.ok(res.data.transitionStatusError, 'Must surface transitionStatusError');
+        assert.match(res.data.error, /Recovery halted: failed to lock transition in transition_recovering/);
+        assert.equal(rollbackWritesAttempted, 0, 'Zero rollback or quarantine writes must be executed when entering transition_recovering fails');
+      } finally {
+        sdk.Databases.prototype.updateDocument = origUpdateDocument;
+      }
+    });
+  });
+
+  // Test 37: Keep failed recovery blocking
+  // Do not mark a transition transition_aborted when restoration or quarantine remains unsuccessful
+  describe('TEST-37: Keep failed recovery blocking', () => {
+    it('37A: Unsuccessful parent restoration leaves transition in transition_recovering and blocks subsequent operations with 409 Conflict', async () => {
+      const sdk = createMockSdkState();
+      sdk.store.callerAccount = { $id: 'patient_alice' };
+      const rxId = 'rx_failed_recovery_parent_block';
+      const item1Id = 'item1_parent_block';
+      const item2Id = 'item2_parent_block';
+
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+        $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+        $id: rxId, user_id: 'patient_alice', status: 'pending_review',
+        ai_parsed_json: JSON.stringify({ version: 1 }),
+        $permissions: ['read("user:patient_alice")'],
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${item1Id}`, {
+        $id: item1Id, prescription_id: rxId, drug_name: 'Drug 1',
+        $permissions: ['read("user:patient_alice")'],
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${item2Id}`, {
+        $id: item2Id, prescription_id: rxId, drug_name: 'Drug 2',
+        $permissions: ['read("user:patient_alice")'],
+      });
+
+      const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+      let parentUpdateDone = false;
+
+      sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, perms) {
+        if (colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID && docId === rxId && !parentUpdateDone) {
+          parentUpdateDone = true;
+          return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+        }
+        if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === item2Id) {
+          throw new Error('Cascade failure on item2');
+        }
+        // During rollback recovery:
+        if (colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID && docId === rxId && parentUpdateDone) {
+          throw new Error('Simulated parent rollback and quarantine disk write error');
+        }
+        return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+      };
+
+      try {
+        const worker1 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+        const ctx1 = createMockExecutionContext({
+          body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+        });
+        await worker1(ctx1);
+        const res1 = ctx1.getResult();
+
+        assert.equal(res1.status, 500, 'Worker 1 must return 500 on unsuccessful recovery');
+        assert.equal(res1.data.ok, false);
+        assert.equal(res1.data.recoveryBlocked, true, 'Response must indicate recovery is blocked');
+        assert.match(res1.data.error, /recovery was unsuccessful.*Transition remains blocked in transition_recovering/);
+
+        // Verify the transition document in the database
+        const txDoc = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:tx_${rxId}_v2`);
+        assert.ok(txDoc, 'Transition document must exist');
+        assert.equal(txDoc.status, 'transition_recovering', 'Transition MUST NOT be marked transition_aborted; must remain transition_recovering');
+        assert.notEqual(txDoc.status, 'transition_aborted', 'Transition MUST NOT be transition_aborted');
+        const txMeta = JSON.parse(txDoc.ai_parsed_json);
+        assert.equal(txMeta.recovery_failed, true, 'Transition meta must record recovery_failed: true');
+
+        // Now Worker 2 attempts an operation on the same prescription
+        const worker2 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+        const ctx2 = createMockExecutionContext({
+          body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+        });
+        await worker2(ctx2);
+        const res2 = ctx2.getResult();
+
+        // Worker 2 MUST BE REJECTED WITH HTTP 409 CONFLICT!
+        assert.equal(res2.status, 409, 'Subsequent worker must be blocked with HTTP 409 Conflict');
+        assert.equal(res2.data.ok, false);
+        assert.match(res2.data.error, /Conflict: A concurrent routing operation is already in progress or recovering/);
+      } finally {
+        sdk.Databases.prototype.updateDocument = origUpdateDocument;
+      }
+    });
+
+    it('37B: Unsuccessful child restoration and quarantine failure leaves transition in transition_recovering and blocks subsequent operations with 409 Conflict', async () => {
+      const sdk = createMockSdkState();
+      sdk.store.callerAccount = { $id: 'patient_alice' };
+      const rxId = 'rx_failed_child_recovery_block';
+      const item1Id = 'item1_child_block';
+      const item2Id = 'item2_child_block';
+
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+        $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+        $id: rxId, user_id: 'patient_alice', status: 'pending_review',
+        ai_parsed_json: JSON.stringify({ version: 1 }),
+        $permissions: ['read("user:patient_alice")'],
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${item1Id}`, {
+        $id: item1Id, prescription_id: rxId, drug_name: 'Drug 1',
+        $permissions: ['read("user:patient_alice")'],
+      });
+      sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${item2Id}`, {
+        $id: item2Id, prescription_id: rxId, drug_name: 'Drug 2',
+        $permissions: ['read("user:patient_alice")'],
+      });
+
+      const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+      let parentUpdateDone = false;
+      let cascadeItem1Done = false;
+
+      sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, perms) {
+        if (colId === TEST_ENV.PRESCRIPTIONS_COLLECTION_ID && docId === rxId && !parentUpdateDone) {
+          parentUpdateDone = true;
+          return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+        }
+        if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === item1Id && !cascadeItem1Done) {
+          cascadeItem1Done = true;
+          return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+        }
+        if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === item2Id) {
+          throw new Error('Cascade failure on item2');
+        }
+        // During rollback: parent restores ok, but child item 1 restore throws, and quarantine also throws!
+        if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === item1Id && cascadeItem1Done) {
+          throw new Error('Simulated child restore and quarantine failure');
+        }
+        return origUpdateDocument.call(this, dbId, colId, docId, data, perms);
+      };
+
+      try {
+        const worker1 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+        const ctx1 = createMockExecutionContext({
+          body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+        });
+        await worker1(ctx1);
+        const res1 = ctx1.getResult();
+
+        assert.equal(res1.status, 500, 'Worker 1 must return 500 on child recovery failure');
+        assert.equal(res1.data.ok, false);
+        assert.equal(res1.data.recoveryBlocked, true, 'Response must indicate recovery is blocked');
+        assert.match(res1.data.error, /recovery was unsuccessful.*Transition remains blocked in transition_recovering/);
+
+        // Verify transition document is still transition_recovering (NOT transition_aborted)
+        const txDoc = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:tx_${rxId}_v2`);
+        assert.ok(txDoc, 'Transition document must exist');
+        assert.equal(txDoc.status, 'transition_recovering', 'Transition MUST NOT be transition_aborted');
+        assert.notEqual(txDoc.status, 'transition_aborted');
+
+        // Worker 2 attempts an operation on the same prescription
+        const worker2 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+        const ctx2 = createMockExecutionContext({
+          body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+        });
+        await worker2(ctx2);
+        const res2 = ctx2.getResult();
+
+        assert.equal(res2.status, 409, 'Subsequent worker must be blocked with HTTP 409 Conflict');
+        assert.equal(res2.data.ok, false);
+        assert.match(res2.data.error, /Conflict: A concurrent routing operation is already in progress or recovering/);
+      } finally {
+        sdk.Databases.prototype.updateDocument = origUpdateDocument;
+      }
+    });
+  });
+
 });
+
 

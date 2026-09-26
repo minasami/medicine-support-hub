@@ -1055,23 +1055,28 @@ export function createPrescriptionHandler(injected = {}) {
         } catch (cascadeErr) {
           error(`Cascade or commit failed during routing of ${prescription_id}: ${cascadeErr.message}. Executing recovery.`);
 
-          // GUARD 1: Fencing check on parent prescription
-          // Has another worker observed a committed state or superseded this prescription with a newer version?
+          // GUARD 1: Stop recovery if parent prescription cannot be read (coordination state unknown)
           let currentParent = null;
           try {
             currentParent = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
           } catch (pGetErr) {
-            error(`Failed to read parent prescription during recovery: ${pGetErr.message}`);
+            error(`CRITICAL: Cannot read parent prescription ${prescription_id} during recovery: ${pGetErr.message}. Halting recovery writes.`);
+            return res.json({
+              ok: false,
+              error: `Recovery halted: failed to read parent prescription state (${pGetErr.message}) following error (${cascadeErr.message})`,
+              coordinationStateUnknown: true,
+              recoveryHalted: true,
+            }, 500);
           }
+
           let currentParentMeta = {};
           if (currentParent) {
             try { currentParentMeta = JSON.parse(currentParent.ai_parsed_json || '{}'); } catch {}
           }
 
           const isSuperseded = Boolean(
-            currentParent &&
-            (currentParentMeta.version > nextVersion ||
-             (currentParentMeta.version === nextVersion && currentParentMeta.active_tx && currentParentMeta.active_tx !== txDocId))
+            currentParentMeta.version > nextVersion ||
+            (currentParentMeta.version === nextVersion && currentParentMeta.active_tx && currentParentMeta.active_tx !== txDocId)
           );
 
           if (isSuperseded) {
@@ -1084,13 +1089,18 @@ export function createPrescriptionHandler(injected = {}) {
             }, 409);
           }
 
-          // GUARD 2: Reconcile transition commit status
-          // If the commit actually succeeded in the database, return success without rollback!
+          // GUARD 2: Stop recovery if transition document cannot be read (coordination state unknown)
           let currentTx = null;
           try {
             currentTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
           } catch (txGetErr) {
-            error(`Failed to read transition document during recovery: ${txGetErr.message}`);
+            error(`CRITICAL: Cannot read transition document ${txDocId} during recovery: ${txGetErr.message}. Halting recovery writes.`);
+            return res.json({
+              ok: false,
+              error: `Recovery halted: failed to read transition document state (${txGetErr.message}) following error (${cascadeErr.message})`,
+              coordinationStateUnknown: true,
+              recoveryHalted: true,
+            }, 500);
           }
 
           if (currentTx && currentTx.status === 'transition_committed') {
@@ -1104,16 +1114,21 @@ export function createPrescriptionHandler(injected = {}) {
             });
           }
 
-          let transitionStatusError = null;
-          // STEP 1: KEEP TRANSITION BLOCKING DURING RECOVERY!
+          // GUARD 3: Atomically lock transition into transition_recovering.
+          // IF THIS FAILS, DO NOT PROCEED WITH ROLLBACK OR QUARANTINE WRITES!
           try {
             await setTransitionStatus(txDocId, 'transition_recovering', {
               error: cascadeErr.message,
               recovering_at: Date.now(),
             });
           } catch (stErr) {
-            transitionStatusError = stErr.message;
-            error(`CRITICAL: Failed to set transition ${txDocId} to transition_recovering: ${stErr.message}`);
+            error(`CRITICAL: Failed to enter transition_recovering for ${txDocId}: ${stErr.message}. Halting recovery writes to prevent unfenced writes.`);
+            return res.json({
+              ok: false,
+              error: `Recovery halted: failed to lock transition in transition_recovering (${stErr.message}) following error (${cascadeErr.message})`,
+              transitionStatusError: stErr.message,
+              recoveryHalted: true,
+            }, 500);
           }
 
           let parentRollbackError = null;
@@ -1175,32 +1190,37 @@ export function createPrescriptionHandler(injected = {}) {
           const quarantineVerificationFailed = quarantineVerificationFailures.length > 0 || parentQuarantineVerificationFailed;
           const quarantineEnforced = hasRollbackFailures && !quarantineVerificationFailed;
           const quarantineFailed = quarantineVerificationFailed;
-          const isConflict = cascadeErr.message.includes('Conflict:');
+          const recoveryUnsuccessful = hasRollbackFailures || quarantineFailed;
 
-          // STEP 2: ONLY AFTER RECOVERY IS COMPLETED AND VERIFIED, MARK AS ABORTED!
-          try {
-            await setTransitionStatus(txDocId, 'transition_aborted', {
-              error: cascadeErr.message,
-              quarantineEnforced,
-              quarantineFailed,
-              parentRestored: parentRollbackError === null,
-              childrenRestored: childErrors.length === 0,
-              recovered_at: Date.now(),
-            });
-          } catch (stErr) {
-            transitionStatusError = (transitionStatusError ? transitionStatusError + '; ' : '') + stErr.message;
-            error(`CRITICAL: Failed to set transition ${txDocId} to transition_aborted: ${stErr.message}`);
-          }
-
-          if (hasRollbackFailures || transitionStatusError) {
-            return res.json(
-              {
-                ok: false,
-                error: `Routing failed and rollback encountered errors: ${cascadeErr.message}`,
+          if (recoveryUnsuccessful) {
+            // FAILED RECOVERY MUST REMAIN BLOCKING!
+            // Do NOT mark transition_aborted! The transition remains in transition_recovering.
+            let recordStatusErr = null;
+            try {
+              await setTransitionStatus(txDocId, 'transition_recovering', {
+                recovery_failed: true,
+                error: cascadeErr.message,
+                parentRollbackError,
+                childErrors,
                 quarantineEnforced,
                 quarantineFailed,
                 quarantineVerificationFailures: quarantineVerificationFailures.length > 0 ? quarantineVerificationFailures : undefined,
-                transitionStatusError: transitionStatusError || undefined,
+                updated_at: Date.now(),
+              });
+            } catch (stErr) {
+              recordStatusErr = stErr.message;
+              error(`Failed to record recovery failure in ${txDocId}: ${stErr.message}`);
+            }
+
+            return res.json(
+              {
+                ok: false,
+                error: `Routing failed and recovery was unsuccessful: ${cascadeErr.message}. Transition remains blocked in transition_recovering.`,
+                quarantineEnforced,
+                quarantineFailed,
+                quarantineVerificationFailures: quarantineVerificationFailures.length > 0 ? quarantineVerificationFailures : undefined,
+                transitionStatusError: recordStatusErr || undefined,
+                recoveryBlocked: true,
                 rollbackErrors: {
                   parent: parentRollbackError,
                   children: childErrors,
@@ -1210,6 +1230,32 @@ export function createPrescriptionHandler(injected = {}) {
             );
           }
 
+          // Case A: All restoration verified completely successful! Safe to mark transition_aborted.
+          let transitionStatusError = null;
+          try {
+            await setTransitionStatus(txDocId, 'transition_aborted', {
+              error: cascadeErr.message,
+              parentRestored: true,
+              childrenRestored: true,
+              recovered_at: Date.now(),
+            });
+          } catch (stErr) {
+            transitionStatusError = stErr.message;
+            error(`CRITICAL: Failed to set transition ${txDocId} to transition_aborted: ${stErr.message}`);
+          }
+
+          if (transitionStatusError) {
+            return res.json(
+              {
+                ok: false,
+                error: `Rollback succeeded but failed to update transition status: ${transitionStatusError}`,
+                transitionStatusError,
+              },
+              500
+            );
+          }
+
+          const isConflict = cascadeErr.message.includes('Conflict:');
           return res.json(
             { ok: false, error: `Failed to update child item permissions: ${cascadeErr.message}` },
             isConflict ? 409 : 500
@@ -1446,23 +1492,28 @@ export function createPrescriptionHandler(injected = {}) {
         } catch (cascadeErr) {
           error(`Cascade or commit failed during reassignment of ${prescription_id}: ${cascadeErr.message}. Executing recovery.`);
 
-          // GUARD 1: Fencing check on parent prescription
-          // Has another worker observed a committed state or superseded this prescription with a newer version?
+          // GUARD 1: Stop recovery if parent prescription cannot be read (coordination state unknown)
           let currentParent = null;
           try {
             currentParent = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
           } catch (pGetErr) {
-            error(`Failed to read parent prescription during recovery: ${pGetErr.message}`);
+            error(`CRITICAL: Cannot read parent prescription ${prescription_id} during recovery: ${pGetErr.message}. Halting recovery writes.`);
+            return res.json({
+              ok: false,
+              error: `Recovery halted: failed to read parent prescription state (${pGetErr.message}) following error (${cascadeErr.message})`,
+              coordinationStateUnknown: true,
+              recoveryHalted: true,
+            }, 500);
           }
+
           let currentParentMeta = {};
           if (currentParent) {
             try { currentParentMeta = JSON.parse(currentParent.ai_parsed_json || '{}'); } catch {}
           }
 
           const isSuperseded = Boolean(
-            currentParent &&
-            (currentParentMeta.version > nextVersion ||
-             (currentParentMeta.version === nextVersion && currentParentMeta.active_tx && currentParentMeta.active_tx !== txDocId))
+            currentParentMeta.version > nextVersion ||
+            (currentParentMeta.version === nextVersion && currentParentMeta.active_tx && currentParentMeta.active_tx !== txDocId)
           );
 
           if (isSuperseded) {
@@ -1475,13 +1526,18 @@ export function createPrescriptionHandler(injected = {}) {
             }, 409);
           }
 
-          // GUARD 2: Reconcile transition commit status
-          // If the commit actually succeeded in the database, return success without rollback!
+          // GUARD 2: Stop recovery if transition document cannot be read (coordination state unknown)
           let currentTx = null;
           try {
             currentTx = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, txDocId);
           } catch (txGetErr) {
-            error(`Failed to read transition document during recovery: ${txGetErr.message}`);
+            error(`CRITICAL: Cannot read transition document ${txDocId} during recovery: ${txGetErr.message}. Halting recovery writes.`);
+            return res.json({
+              ok: false,
+              error: `Recovery halted: failed to read transition document state (${txGetErr.message}) following error (${cascadeErr.message})`,
+              coordinationStateUnknown: true,
+              recoveryHalted: true,
+            }, 500);
           }
 
           if (currentTx && currentTx.status === 'transition_committed') {
@@ -1495,16 +1551,21 @@ export function createPrescriptionHandler(injected = {}) {
             });
           }
 
-          let transitionStatusError = null;
-          // STEP 1: KEEP TRANSITION BLOCKING DURING RECOVERY!
+          // GUARD 3: Atomically lock transition into transition_recovering.
+          // IF THIS FAILS, DO NOT PROCEED WITH ROLLBACK OR QUARANTINE WRITES!
           try {
             await setTransitionStatus(txDocId, 'transition_recovering', {
               error: cascadeErr.message,
               recovering_at: Date.now(),
             });
           } catch (stErr) {
-            transitionStatusError = stErr.message;
-            error(`CRITICAL: Failed to set transition ${txDocId} to transition_recovering: ${stErr.message}`);
+            error(`CRITICAL: Failed to enter transition_recovering for ${txDocId}: ${stErr.message}. Halting recovery writes to prevent unfenced writes.`);
+            return res.json({
+              ok: false,
+              error: `Recovery halted: failed to lock transition in transition_recovering (${stErr.message}) following error (${cascadeErr.message})`,
+              transitionStatusError: stErr.message,
+              recoveryHalted: true,
+            }, 500);
           }
 
           let parentRollbackError = null;
@@ -1566,32 +1627,37 @@ export function createPrescriptionHandler(injected = {}) {
           const quarantineVerificationFailed = quarantineVerificationFailures.length > 0 || parentQuarantineVerificationFailed;
           const quarantineEnforced = hasRollbackFailures && !quarantineVerificationFailed;
           const quarantineFailed = quarantineVerificationFailed;
-          const isConflict = cascadeErr.message.includes('Conflict:');
+          const recoveryUnsuccessful = hasRollbackFailures || quarantineFailed;
 
-          // STEP 2: ONLY AFTER RECOVERY IS COMPLETED AND VERIFIED, MARK AS ABORTED!
-          try {
-            await setTransitionStatus(txDocId, 'transition_aborted', {
-              error: cascadeErr.message,
-              quarantineEnforced,
-              quarantineFailed,
-              parentRestored: parentRollbackError === null,
-              childrenRestored: childErrors.length === 0,
-              recovered_at: Date.now(),
-            });
-          } catch (stErr) {
-            transitionStatusError = (transitionStatusError ? transitionStatusError + '; ' : '') + stErr.message;
-            error(`CRITICAL: Failed to set transition ${txDocId} to transition_aborted: ${stErr.message}`);
-          }
-
-          if (hasRollbackFailures || transitionStatusError) {
-            return res.json(
-              {
-                ok: false,
-                error: `Reassignment failed and rollback encountered errors: ${cascadeErr.message}`,
+          if (recoveryUnsuccessful) {
+            // FAILED RECOVERY MUST REMAIN BLOCKING!
+            // Do NOT mark transition_aborted! The transition remains in transition_recovering.
+            let recordStatusErr = null;
+            try {
+              await setTransitionStatus(txDocId, 'transition_recovering', {
+                recovery_failed: true,
+                error: cascadeErr.message,
+                parentRollbackError,
+                childErrors,
                 quarantineEnforced,
                 quarantineFailed,
                 quarantineVerificationFailures: quarantineVerificationFailures.length > 0 ? quarantineVerificationFailures : undefined,
-                transitionStatusError: transitionStatusError || undefined,
+                updated_at: Date.now(),
+              });
+            } catch (stErr) {
+              recordStatusErr = stErr.message;
+              error(`Failed to record recovery failure in ${txDocId}: ${stErr.message}`);
+            }
+
+            return res.json(
+              {
+                ok: false,
+                error: `Reassignment failed and recovery was unsuccessful: ${cascadeErr.message}. Transition remains blocked in transition_recovering.`,
+                quarantineEnforced,
+                quarantineFailed,
+                quarantineVerificationFailures: quarantineVerificationFailures.length > 0 ? quarantineVerificationFailures : undefined,
+                transitionStatusError: recordStatusErr || undefined,
+                recoveryBlocked: true,
                 rollbackErrors: {
                   parent: parentRollbackError,
                   children: childErrors,
@@ -1601,6 +1667,32 @@ export function createPrescriptionHandler(injected = {}) {
             );
           }
 
+          // Case A: All restoration verified completely successful! Safe to mark transition_aborted.
+          let transitionStatusError = null;
+          try {
+            await setTransitionStatus(txDocId, 'transition_aborted', {
+              error: cascadeErr.message,
+              parentRestored: true,
+              childrenRestored: true,
+              recovered_at: Date.now(),
+            });
+          } catch (stErr) {
+            transitionStatusError = stErr.message;
+            error(`CRITICAL: Failed to set transition ${txDocId} to transition_aborted: ${stErr.message}`);
+          }
+
+          if (transitionStatusError) {
+            return res.json(
+              {
+                ok: false,
+                error: `Rollback succeeded but failed to update transition status: ${transitionStatusError}`,
+                transitionStatusError,
+              },
+              500
+            );
+          }
+
+          const isConflict = cascadeErr.message.includes('Conflict:');
           return res.json(
             { ok: false, error: `Failed to update child item permissions: ${cascadeErr.message}` },
             isConflict ? 409 : 500
