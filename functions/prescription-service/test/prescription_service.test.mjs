@@ -826,17 +826,19 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
       $permissions: ['read("user:patient_alice")'],
     });
 
-    // Make item 2 fail on initial update, and item 1 fail on restoration
+    // Make item 2 fail on initial update, and item 1 fail on restoration but succeed on quarantine
     const origUpdate = sdk.Databases.prototype.updateDocument;
-    let updatePass = 0;
+    let item1RestoreCount = 0;
+    let cascadeFailed = false;
     sdk.Databases.prototype.updateDocument = async function (dbId, colId, docId, data, perms) {
-      updatePass++;
       // Item 2 fails during cascade
-      if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === 'item_q2') {
+      if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === 'item_q2' && !cascadeFailed) {
+        cascadeFailed = true;
         throw new Error('Cascade failure on item 2');
       }
-      // When restoring item 1 during rollback, simulate restore error
-      if (updatePass > 2 && colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === 'item_q1' && perms.length === 1) {
+      // When restoring item 1 during rollback (after cascade failed), simulate restore failure on attempts 0 and 1, then let quarantine succeed
+      if (cascadeFailed && colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === 'item_q1' && item1RestoreCount < 2) {
+        item1RestoreCount++;
         throw new Error('Simulated restore failure on item 1');
       }
       return origUpdate.call(this, dbId, colId, docId, data, perms);
@@ -852,10 +854,63 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     assert.equal(res.status, 500);
     assert.equal(res.data.ok, false);
     assert.equal(res.data.quarantineEnforced, true, 'Quarantine must be enforced');
+    assert.equal(res.data.quarantineFailed, false, 'Quarantine must not be marked failed');
 
     // Access Quarantine Verification: Item 1 MUST NOT have team_pharm_target in permissions!
     const item1Final = sdk.store.documents.get(item1Key);
     assert.ok(!item1Final.$permissions.includes('read("team:team_pharm_target")'), 'Quarantine must have stripped target pharmacy team grant');
+  });
+
+  // Test 18B: Quarantine write failure is explicitly reported (quarantineEnforced: false, quarantineFailed: true)
+  it('TEST-18B: Quarantine write failure is explicitly reported (quarantineEnforced: false, quarantineFailed: true)', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_target`, {
+      $id: 'pharm_target', is_active: true, team_id: 'team_pharm_target',
+    });
+
+    const rxId = 'rx_quarantine_fail_test';
+    const rxKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`;
+    sdk.store.documents.set(rxKey, {
+      $id: rxId, user_id: 'patient_alice', status: 'routed', pharmacy_id: 'pharm_orig',
+      $permissions: ['read("user:patient_alice")'],
+    });
+
+    const itemKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:item_q_fail`;
+    sdk.store.documents.set(itemKey, {
+      $id: 'item_q_fail', prescription_id: rxId, drug_name: 'Med Fail',
+      $permissions: ['read("user:patient_alice")'],
+    });
+
+    const origUpdate = sdk.Databases.prototype.updateDocument;
+    let updateCount = 0;
+    sdk.Databases.prototype.updateDocument = async function (dbId, colId, docId, data, perms) {
+      updateCount++;
+      // Initial cascade update fails
+      if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === 'item_q_fail' && updateCount === 1) {
+        throw new Error('Simulated cascade error');
+      }
+      // Rollback restore and quarantine writes all fail
+      if (colId === TEST_ENV.ITEMS_COLLECTION_ID && docId === 'item_q_fail' && updateCount > 1) {
+        throw new Error('Network error during quarantine write');
+      }
+      return origUpdate.call(this, dbId, colId, docId, data, perms);
+    };
+
+    const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+    const ctx = createMockExecutionContext({
+      body: { action: 'reassign', prescription_id: rxId, new_pharmacy_id: 'pharm_target' },
+    });
+
+    await handler(ctx);
+    const res = ctx.getResult();
+    assert.equal(res.status, 500);
+    assert.equal(res.data.ok, false);
+    assert.equal(res.data.quarantineEnforced, false, 'Quarantine must NOT be reported as enforced when write fails');
+    assert.equal(res.data.quarantineFailed, true, 'Quarantine must be reported as failed');
+    assert.ok(Array.isArray(res.data.quarantineVerificationFailures), 'Verification failures array must be returned');
+    assert.ok(res.data.quarantineVerificationFailures.length > 0);
   });
 
   // Test 19: Atomic image-claim mechanism: Simultaneous submissions for same image atomically rejected with HTTP 409
@@ -967,6 +1022,120 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     });
     await handler(malCtx);
     assert.equal(malCtx.getResult().status, 403);
+  });
+
+  // Test 22: Lock protocol verifies ownership token and does not delete successor lock upon release
+  it('TEST-22: Lock protocol verifies ownership token and does not delete successor lock upon release', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'worker_alpha' };
+
+    const rxId = 'rx_fencing_test';
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId, user_id: 'worker_alpha', status: 'pending_review',
+      $permissions: ['read("user:worker_alpha")'],
+    });
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+      $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+    });
+
+    // Simulate worker alpha acquiring lock, then timing out, and worker beta acquiring successor lock
+    const lockKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:lock_${rxId}`;
+    const successorToken = 'tok_successor_beta_999';
+    sdk.store.documents.set(lockKey, {
+      $id: `lock_${rxId}`,
+      user_id: 'SYSTEM_LOCK',
+      status: 'locked',
+      ai_parsed_json: JSON.stringify({
+        lock_token: successorToken,
+        worker_id: 'worker_beta',
+        expires_at: Date.now() + 60000,
+        prescription_id: rxId,
+      }),
+    });
+
+    const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+    // An attempt to reassign/route by worker_alpha will fail with 409 because successor's lock is active
+    const ctx = createMockExecutionContext({
+      body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+    });
+    await handler(ctx);
+    const res = ctx.getResult();
+    assert.equal(res.status, 409);
+    assert.match(res.data.error, /database lock active/);
+
+    // Verify successor lock was NOT deleted or disturbed
+    const currentLock = sdk.store.documents.get(lockKey);
+    assert.ok(currentLock, 'Successor lock must remain intact');
+    const meta = JSON.parse(currentLock.ai_parsed_json);
+    assert.equal(meta.lock_token, successorToken, 'Successor token must be preserved');
+  });
+
+  // Test 23: Stale lock (>30s) is safely evicted and claimed by successor worker
+  it('TEST-23: Stale lock (>30s) is safely evicted and claimed by successor worker', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'worker_new' };
+
+    const rxId = 'rx_stale_lock_test';
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId, user_id: 'worker_new', status: 'pending_review',
+      $permissions: ['read("user:worker_new")'],
+    });
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+      $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+    });
+
+    // Create a stale lock from 45 seconds ago
+    const lockKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:lock_${rxId}`;
+    sdk.store.documents.set(lockKey, {
+      $id: `lock_${rxId}`,
+      user_id: 'SYSTEM_LOCK',
+      status: 'locked',
+      $createdAt: new Date(Date.now() - 45000).toISOString(),
+      ai_parsed_json: JSON.stringify({
+        lock_token: 'tok_crashed_worker',
+        worker_id: 'crashed_worker',
+        expires_at: Date.now() - 15000,
+        prescription_id: rxId,
+      }),
+    });
+
+    const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+    const ctx = createMockExecutionContext({
+      body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+    });
+    await handler(ctx);
+    const res = ctx.getResult();
+    assert.equal(res.status, 200, 'Worker must successfully evict stale lock and route prescription');
+    assert.equal(res.data.ok, true);
+  });
+
+  // Test 24: register_upload verifies storage file delete permission and rejects non-owners
+  it('TEST-24: register_upload verifies storage file delete permission and rejects non-owners', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    const fileId = 'img_unauthorized_upload';
+    // File exists in storage, but belongs to patient_bob (no delete permission for alice)
+    sdk.store.files.set(`${TEST_ENV.STORAGE_BUCKET_ID}:${fileId}`, {
+      $id: fileId,
+      $permissions: ['read("user:patient_bob")', 'delete("user:patient_bob")'],
+    });
+
+    const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+    const ctx = createMockExecutionContext({
+      body: { action: 'register_upload', file_id: fileId },
+    });
+    await handler(ctx);
+    const res = ctx.getResult();
+    assert.equal(res.status, 403, 'Must reject registration if caller is not the verified uploader');
+    assert.match(res.data.error, /delete permission required/);
+
+    // And test with non-existent file
+    const ctx404 = createMockExecutionContext({
+      body: { action: 'register_upload', file_id: 'non_existent_file' },
+    });
+    await handler(ctx404);
+    assert.equal(ctx404.getResult().status, 404, 'Must return 404 if file does not exist in storage');
   });
 
 });

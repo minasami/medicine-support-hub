@@ -213,10 +213,28 @@ export function createPrescriptionHandler(injected = {}) {
     }
 
     // -------------------------------------------------------------------------
-    // Distributed Database Mutex Locking Helpers
+    // Distributed Database Mutex Locking Helpers (with Ownership Token & Stale Recovery)
     // -------------------------------------------------------------------------
     async function acquireDatabaseLock(prescriptionId, callerUserId, operationId, actionName) {
       const lockDocId = `lock_${prescriptionId}`;
+      const lockToken = `tok_${operationId}_${Math.random().toString(36).slice(2)}`;
+      const now = Date.now();
+      const expiresAt = now + LOCK_TTL_MS;
+
+      const lockPayload = {
+        user_id: 'SYSTEM_LOCK',
+        status: 'locked',
+        image_id: operationId,
+        parse_source: 'db_mutex',
+        confidence_score: 0.0,
+        ai_parsed_json: JSON.stringify({
+          lock_token: lockToken,
+          worker_id: callerUserId,
+          expires_at: expiresAt,
+          prescription_id: prescriptionId,
+        }),
+      };
+
       const lockPermissions = [
         Permission.read(Role.user(callerUserId)),
         Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
@@ -227,54 +245,68 @@ export function createPrescriptionHandler(injected = {}) {
           DATABASE_ID,
           LOCKS_COLLECTION_ID,
           lockDocId,
-          {
-            user_id: callerUserId,
-            status: 'locked',
-            image_id: operationId,
-            parse_source: 'db_mutex',
-            confidence_score: 0.0,
-          },
+          lockPayload,
           lockPermissions
         );
-        return { lockDocId, acquired: true };
+        return { lockDocId, lockToken, expiresAt, acquired: true };
       } catch (err) {
         if (err.code === 409 || err.message?.includes('already exists')) {
           try {
             const existingLock = await db.getDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
-            const createdAt = new Date(existingLock.$createdAt || 0).getTime();
-            if (Date.now() - createdAt > LOCK_TTL_MS) {
-              error(`Evicting stale database lock for ${prescriptionId} (age: ${Date.now() - createdAt}ms)`);
-              try {
-                await db.deleteDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
-              } catch {}
-              await db.createDocument(
-                DATABASE_ID,
-                LOCKS_COLLECTION_ID,
-                lockDocId,
-                {
-                  user_id: callerUserId,
-                  status: 'locked',
-                  image_id: operationId,
-                  parse_source: 'db_mutex',
-                  confidence_score: 0.0,
-                },
-                lockPermissions
-              );
-              return { lockDocId, acquired: true };
+            let meta = {};
+            try {
+              meta = existingLock.ai_parsed_json ? JSON.parse(existingLock.ai_parsed_json) : {};
+            } catch {}
+
+            const existingExpiresAt = meta.expires_at || (existingLock.$createdAt ? new Date(existingLock.$createdAt).getTime() + LOCK_TTL_MS : 0);
+
+            if (Date.now() < existingExpiresAt) {
+              const remainingSec = Math.ceil((existingExpiresAt - Date.now()) / 1000);
+              throw new Error(`Conflict: A concurrent ${actionName} operation is already in progress for this prescription (database lock active, expires in ${remainingSec}s)`);
             }
-          } catch {}
+
+            // Lock is stale: attempt safe eviction and claim
+            error(`Evicting stale database lock for ${prescriptionId} (expired ${Date.now() - existingExpiresAt}ms ago)`);
+            try {
+              await db.deleteDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
+            } catch {}
+
+            await db.createDocument(
+              DATABASE_ID,
+              LOCKS_COLLECTION_ID,
+              lockDocId,
+              lockPayload,
+              lockPermissions
+            );
+            return { lockDocId, lockToken, expiresAt, acquired: true };
+          } catch (staleErr) {
+            if (staleErr.message?.includes('Conflict:')) throw staleErr;
+          }
           throw new Error(`Conflict: A concurrent ${actionName} operation is already in progress for this prescription (database lock held)`);
         }
         throw err;
       }
     }
 
-    async function releaseDatabaseLock(lockDocId) {
-      if (!lockDocId) return;
+    async function releaseDatabaseLock(lockDocId, lockToken) {
+      if (!lockDocId || !lockToken) return;
       try {
-        await db.deleteDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
+        const existingLock = await db.getDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
+        let meta = {};
+        try {
+          meta = existingLock.ai_parsed_json ? JSON.parse(existingLock.ai_parsed_json) : {};
+        } catch {}
+
+        // Fencing check: verify lock token still matches before deleting
+        if (meta.lock_token === lockToken) {
+          await db.deleteDocument(DATABASE_ID, LOCKS_COLLECTION_ID, lockDocId);
+        } else {
+          error(`[Lock] Lock token mismatch during release: expected ${lockToken}, current ${meta.lock_token}. Successor lock preserved.`);
+        }
       } catch (err) {
-        error(`Failed to release database lock ${lockDocId}: ${err.message}`);
+        if (err.code !== 404 && !err.message?.includes('not found')) {
+          error(`Failed to release database lock ${lockDocId}: ${err.message}`);
+        }
       }
     }
 
@@ -322,42 +354,58 @@ export function createPrescriptionHandler(injected = {}) {
       return totalUpdated;
     }
 
-    // Helper: Safe Rollback for Child Items with Access Quarantine Guarantee
+    // Helper: Safe Rollback for Child Items with Verified Access Quarantine Guarantee
     async function rollbackChildItems(modifiedItems, targetTeamId) {
       const childErrors = [];
+      const quarantineVerificationFailures = [];
+
       for (const item of modifiedItems) {
         let restored = false;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
-            await db.updateDocument(DATABASE_ID, ITEMS_COLLECTION_ID, item.id, {}, item.prevPermissions);
-            restored = true;
-            break;
+            const updated = await db.updateDocument(DATABASE_ID, ITEMS_COLLECTION_ID, item.id, {}, item.prevPermissions);
+            const remainingTargetPerm = (updated.$permissions || []).some((p) => p.includes(`team:${targetTeamId}`));
+            if (!remainingTargetPerm) {
+              restored = true;
+              break;
+            }
           } catch (rbErr) {
             if (attempt === 1) {
-              const msg = `Failed to restore item ${item.id}: ${rbErr.message}`;
-              error(msg);
-              childErrors.push(msg);
+              childErrors.push(`Failed to restore item ${item.id}: ${rbErr.message}`);
             }
           }
         }
 
         if (!restored) {
+          // Execute Access Quarantine: forcefully strip target team grant
           try {
             const currentItem = await db.getDocument(DATABASE_ID, ITEMS_COLLECTION_ID, item.id);
             const currentPerms = currentItem.$permissions || [];
             const sanitizedPerms = currentPerms.filter((p) => !p.includes(`team:${targetTeamId}`));
-            await db.updateDocument(DATABASE_ID, ITEMS_COLLECTION_ID, item.id, {}, sanitizedPerms);
-            error(`ACCESS QUARANTINE: Stripped team:${targetTeamId} from item ${item.id} following rollback failure`);
+            const qUpdated = await db.updateDocument(DATABASE_ID, ITEMS_COLLECTION_ID, item.id, {}, sanitizedPerms);
+
+            // Explicit Verification: Check that the update actually removed the team grant
+            const verifyPerms = qUpdated.$permissions || [];
+            const hasForbiddenTeam = verifyPerms.some((p) => p.includes(`team:${targetTeamId}`));
+            if (hasForbiddenTeam) {
+              const verifyMsg = `CRITICAL: Quarantine verification failed for item ${item.id}: team:${targetTeamId} still present`;
+              error(verifyMsg);
+              quarantineVerificationFailures.push(verifyMsg);
+            } else {
+              error(`ACCESS QUARANTINE VERIFIED: Stripped team:${targetTeamId} from item ${item.id}`);
+            }
           } catch (qErr) {
-            childErrors.push(`Quarantine purge failed for item ${item.id}: ${qErr.message}`);
+            const failMsg = `CRITICAL: Quarantine write failed for item ${item.id}: ${qErr.message}`;
+            error(failMsg);
+            quarantineVerificationFailures.push(failMsg);
           }
         }
       }
-      return childErrors;
+      return { childErrors, quarantineVerificationFailures };
     }
 
     // -------------------------------------------------------------------------
-    // 0. ACTION: REGISTER UPLOAD INTENT
+    // 0. ACTION: REGISTER UPLOAD INTENT (Bound to Verified Storage Upload)
     // -------------------------------------------------------------------------
     if (action === 'register_upload' || action === 'prescriptions.register_upload') {
       const { file_id } = body;
@@ -365,36 +413,60 @@ export function createPrescriptionHandler(injected = {}) {
         return res.json({ ok: false, error: "Missing required 'file_id'" }, 400);
       }
       const cleanFileId = file_id.trim();
-      const claimDocId = `claim_${cleanFileId}`;
+      const uploadDocId = `upload_${cleanFileId}`;
 
+      // 1. Verify upload in storage: check existence and uploader ownership
       try {
-        const claimDoc = await db.createDocument(
+        const file = await storage.getFile(STORAGE_BUCKET_ID, cleanFileId);
+        const hasDeletePermission = file.$permissions?.includes(`delete("user:${callerId}")`);
+        const hasReadPermission = file.$permissions?.includes(`read("user:${callerId}")`);
+        if (!hasDeletePermission || !hasReadPermission) {
+          return res.json(
+            { ok: false, error: 'Forbidden: Caller is not the verified uploader of this file in storage; delete permission required' },
+            403
+          );
+        }
+      } catch (storageErr) {
+        if (storageErr.code === 404 || storageErr.message?.includes('not found')) {
+          return res.json({ ok: false, error: `Storage file not found: ${cleanFileId}` }, 404);
+        }
+        return res.json({ ok: false, error: `Storage verification failed: ${storageErr.message}` }, 400);
+      }
+
+      // 2. Create upload provenance registration document
+      try {
+        const uploadDoc = await db.createDocument(
           DATABASE_ID,
           CLAIMS_COLLECTION_ID,
-          claimDocId,
+          uploadDocId,
           {
             user_id: callerId,
             status: 'registered',
             image_id: cleanFileId,
             parse_source: 'upload_intent',
             confidence_score: 1.0,
+            ai_parsed_json: JSON.stringify({
+              uploader_id: callerId,
+              file_id: cleanFileId,
+              registered_at: Date.now(),
+            }),
           },
           [
             Permission.read(Role.user(callerId)),
             Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
           ]
         );
-        return res.json({ ok: true, claim: claimDoc }, 201);
+        return res.json({ ok: true, claim: uploadDoc }, 201);
       } catch (err) {
         if (err.code === 409 || err.message?.includes('already exists')) {
           try {
-            const existing = await db.getDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, claimDocId);
+            const existing = await db.getDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, uploadDocId);
             if (existing.user_id !== callerId) {
-              return res.json({ ok: false, error: 'Forbidden: File ID claimed by another user' }, 403);
+              return res.json({ ok: false, error: 'Forbidden: File ID registered by another user' }, 403);
             }
-            return res.json({ ok: false, error: 'Conflict: File upload already registered or claimed' }, 409);
+            return res.json({ ok: false, error: 'Conflict: File upload already registered' }, 409);
           } catch {
-            return res.json({ ok: false, error: 'Conflict: File claim exists' }, 409);
+            return res.json({ ok: false, error: 'Conflict: File upload already registered' }, 409);
           }
         }
         return res.json({ ok: false, error: err.message }, 500);
@@ -424,22 +496,37 @@ export function createPrescriptionHandler(injected = {}) {
 
         if (image_id) {
           const cleanImageId = image_id.trim();
+          const uploadDocId = `upload_${cleanImageId}`;
           claimDocId = `claim_${cleanImageId}`;
 
+          // Verify upload provenance registration exists and belongs to caller
           try {
-            const file = await storage.getFile(STORAGE_BUCKET_ID, cleanImageId);
-            const hasDeletePermission = file.$permissions?.includes(`delete("user:${callerId}")`);
-            const hasReadPermission = file.$permissions?.includes(`read("user:${callerId}")`);
-            if (!hasDeletePermission || !hasReadPermission) {
+            const uploadRec = await db.getDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, uploadDocId);
+            if (uploadRec.user_id !== callerId) {
               return res.json(
-                { ok: false, error: 'Forbidden: Caller does not hold upload ownership for this file; delete permission required' },
+                { ok: false, error: 'Forbidden: Referenced image is registered or claimed by another user' },
                 403
               );
             }
-          } catch (storageErr) {
-            return res.json({ ok: false, error: `Invalid image reference: ${storageErr.message}` }, 400);
+          } catch (getRegErr) {
+            // Fallback for direct uploads: verify ownership directly against storage if not pre-registered
+            try {
+              const file = await storage.getFile(STORAGE_BUCKET_ID, cleanImageId);
+              const hasDeletePermission = file.$permissions?.includes(`delete("user:${callerId}")`);
+              const hasReadPermission = file.$permissions?.includes(`read("user:${callerId}")`);
+              if (!hasDeletePermission || !hasReadPermission) {
+                return res.json(
+                  { ok: false, error: 'Forbidden: Caller does not hold upload ownership for this file; delete permission required' },
+                  403
+                );
+              }
+            } catch (storageErr) {
+              return res.json({ ok: false, error: `Invalid image reference: ${storageErr.message}` }, 400);
+            }
           }
 
+          // Atomic Database Claim via Document Uniqueness
+          // Primary key uniqueness guarantees no two simultaneous requests can both create claim_<image_id>
           try {
             await db.createDocument(
               DATABASE_ID,
@@ -451,6 +538,10 @@ export function createPrescriptionHandler(injected = {}) {
                 image_id: cleanImageId,
                 parse_source: 'image_claim',
                 confidence_score: 1.0,
+                ai_parsed_json: JSON.stringify({
+                  claimed_by: callerId,
+                  claimed_at: Date.now(),
+                }),
               },
               [
                 Permission.read(Role.user(callerId)),
@@ -460,25 +551,21 @@ export function createPrescriptionHandler(injected = {}) {
             claimCreated = true;
           } catch (claimErr) {
             if (claimErr.code === 409 || claimErr.message?.includes('already exists')) {
-              const existingClaim = await db.getDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, claimDocId);
-              if (existingClaim.user_id !== callerId) {
-                return res.json(
-                  { ok: false, error: 'Forbidden: Referenced image is registered or claimed by another user' },
-                  403
-                );
-              }
-              if (existingClaim.status === 'registered') {
-                await db.updateDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, claimDocId, { status: 'claimed' });
-                claimCreated = true;
-              } else {
-                return res.json(
-                  { ok: false, error: 'Conflict: Referenced image has already been claimed by an existing prescription' },
-                  409
-                );
-              }
-            } else {
-              throw claimErr;
+              try {
+                const existingClaim = await db.getDocument(DATABASE_ID, CLAIMS_COLLECTION_ID, claimDocId);
+                if (existingClaim.user_id !== callerId) {
+                  return res.json(
+                    { ok: false, error: 'Forbidden: Referenced image is registered or claimed by another user' },
+                    403
+                  );
+                }
+              } catch {}
+              return res.json(
+                { ok: false, error: 'Conflict: Referenced image has already been claimed by an existing prescription' },
+                409
+              );
             }
+            throw claimErr;
           }
         }
 
@@ -589,9 +676,21 @@ export function createPrescriptionHandler(injected = {}) {
 
       let databaseLockAcquired = false;
       let lockDocId = null;
+      let lockToken = null;
       const operationId = `op_route_${ID.unique()}`;
 
       try {
+        // 1. Acquire database lock FIRST before reading and validating prescription
+        try {
+          const lockResult = await acquireDatabaseLock(prescription_id, callerId, operationId, 'routing');
+          databaseLockAcquired = lockResult.acquired;
+          lockDocId = lockResult.lockDocId;
+          lockToken = lockResult.lockToken;
+        } catch (lockErr) {
+          return res.json({ ok: false, error: lockErr.message }, 409);
+        }
+
+        // 2. Read and validate prescription UNDER LOCK
         const existing = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
         const isOwner = existing.user_id === callerId;
         const isManagement = await verifyManagementAuthority(callerId);
@@ -606,15 +705,8 @@ export function createPrescriptionHandler(injected = {}) {
           );
         }
 
+        // 3. Resolve destination pharmacy team under lock
         const { teamId: pharmacyTeamId } = await resolveAuthoritativePharmacyTeam(pharmacy_id);
-
-        try {
-          const lockResult = await acquireDatabaseLock(prescription_id, callerId, operationId, 'routing');
-          databaseLockAcquired = lockResult.acquired;
-          lockDocId = lockResult.lockDocId;
-        } catch (lockErr) {
-          return res.json({ ok: false, error: lockErr.message }, 409);
-        }
 
         const targetPermissions = [
           Permission.read(Role.user(existing.user_id)),
@@ -656,6 +748,7 @@ export function createPrescriptionHandler(injected = {}) {
           error(`Cascade failed during routing of ${prescription_id}: ${cascadeErr.message}. Executing rollback.`);
 
           let parentRollbackError = null;
+          let parentQuarantineVerificationFailed = false;
           try {
             await db.updateDocument(
               DATABASE_ID,
@@ -668,25 +761,33 @@ export function createPrescriptionHandler(injected = {}) {
             parentRollbackError = `Parent rollback failed: ${pRbErr.message}`;
             error(parentRollbackError);
             try {
-              await db.updateDocument(
+              const qParent = await db.updateDocument(
                 DATABASE_ID,
                 PRESCRIPTIONS_COLLECTION_ID,
                 prescription_id,
-                { status: 'pending_review' },
+                { status: 'pending_review', pharmacy_id: null },
                 [
                   Permission.read(Role.user(existing.user_id)),
                   Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
                 ]
               );
-            } catch {}
+              if ((qParent.$permissions || []).some((p) => p.includes(`team:${pharmacyTeamId}`))) {
+                parentQuarantineVerificationFailed = true;
+              }
+            } catch (qErr) {
+              parentQuarantineVerificationFailed = true;
+              error(`Parent quarantine update failed: ${qErr.message}`);
+            }
           }
 
-          let childRollbackErrors = [];
-          if (modifiedItems.length > 0) {
-            childRollbackErrors = await rollbackChildItems(modifiedItems, pharmacyTeamId);
-          }
+          const { childErrors, quarantineVerificationFailures } = modifiedItems.length > 0
+            ? await rollbackChildItems(modifiedItems, pharmacyTeamId)
+            : { childErrors: [], quarantineVerificationFailures: [] };
 
-          const hasRollbackFailures = parentRollbackError !== null || childRollbackErrors.length > 0;
+          const hasRollbackFailures = parentRollbackError !== null || childErrors.length > 0;
+          const quarantineVerificationFailed = quarantineVerificationFailures.length > 0 || parentQuarantineVerificationFailed;
+          const quarantineEnforced = hasRollbackFailures && !quarantineVerificationFailed;
+          const quarantineFailed = quarantineVerificationFailed;
           const isConflict = cascadeErr.message.includes('Conflict:');
 
           if (hasRollbackFailures) {
@@ -694,10 +795,12 @@ export function createPrescriptionHandler(injected = {}) {
               {
                 ok: false,
                 error: `Routing failed and rollback encountered errors: ${cascadeErr.message}`,
-                quarantineEnforced: true,
+                quarantineEnforced,
+                quarantineFailed,
+                quarantineVerificationFailures: quarantineVerificationFailures.length > 0 ? quarantineVerificationFailures : undefined,
                 rollbackErrors: {
                   parent: parentRollbackError,
-                  children: childRollbackErrors,
+                  children: childErrors,
                 },
               },
               500
@@ -714,8 +817,8 @@ export function createPrescriptionHandler(injected = {}) {
         return res.json({ ok: false, error: err.message }, 500);
       } finally {
         activeLocks.delete(prescription_id);
-        if (databaseLockAcquired && lockDocId) {
-          await releaseDatabaseLock(lockDocId);
+        if (databaseLockAcquired && lockDocId && lockToken) {
+          await releaseDatabaseLock(lockDocId, lockToken);
         }
       }
     }
@@ -736,9 +839,21 @@ export function createPrescriptionHandler(injected = {}) {
 
       let databaseLockAcquired = false;
       let lockDocId = null;
+      let lockToken = null;
       const operationId = `op_reassign_${ID.unique()}`;
 
       try {
+        // 1. Acquire database lock FIRST before reading and validating prescription
+        try {
+          const lockResult = await acquireDatabaseLock(prescription_id, callerId, operationId, 'reassignment');
+          databaseLockAcquired = lockResult.acquired;
+          lockDocId = lockResult.lockDocId;
+          lockToken = lockResult.lockToken;
+        } catch (lockErr) {
+          return res.json({ ok: false, error: lockErr.message }, 409);
+        }
+
+        // 2. Read and validate prescription UNDER LOCK
         const existing = await db.getDocument(DATABASE_ID, PRESCRIPTIONS_COLLECTION_ID, prescription_id);
 
         const isOwner = existing.user_id === callerId;
@@ -768,15 +883,8 @@ export function createPrescriptionHandler(injected = {}) {
           );
         }
 
+        // 3. Resolve destination pharmacy team under lock
         const { teamId: newPharmacyTeamId } = await resolveAuthoritativePharmacyTeam(new_pharmacy_id);
-
-        try {
-          const lockResult = await acquireDatabaseLock(prescription_id, callerId, operationId, 'reassignment');
-          databaseLockAcquired = lockResult.acquired;
-          lockDocId = lockResult.lockDocId;
-        } catch (lockErr) {
-          return res.json({ ok: false, error: lockErr.message }, 409);
-        }
 
         const targetPermissions = [
           Permission.read(Role.user(existing.user_id)),
@@ -818,6 +926,7 @@ export function createPrescriptionHandler(injected = {}) {
           error(`Cascade failed during reassignment of ${prescription_id}: ${cascadeErr.message}. Executing rollback.`);
 
           let parentRollbackError = null;
+          let parentQuarantineVerificationFailed = false;
           try {
             await db.updateDocument(
               DATABASE_ID,
@@ -830,25 +939,33 @@ export function createPrescriptionHandler(injected = {}) {
             parentRollbackError = `Parent rollback failed: ${pRbErr.message}`;
             error(parentRollbackError);
             try {
-              await db.updateDocument(
+              const qParent = await db.updateDocument(
                 DATABASE_ID,
                 PRESCRIPTIONS_COLLECTION_ID,
                 prescription_id,
-                { status: 'pending_review' },
+                { status: 'pending_review', pharmacy_id: null },
                 [
                   Permission.read(Role.user(existing.user_id)),
                   Permission.read(Role.team(MANAGEMENT_TEAM_ID)),
                 ]
               );
-            } catch {}
+              if ((qParent.$permissions || []).some((p) => p.includes(`team:${newPharmacyTeamId}`))) {
+                parentQuarantineVerificationFailed = true;
+              }
+            } catch (qErr) {
+              parentQuarantineVerificationFailed = true;
+              error(`Parent quarantine update failed: ${qErr.message}`);
+            }
           }
 
-          let childRollbackErrors = [];
-          if (modifiedItems.length > 0) {
-            childRollbackErrors = await rollbackChildItems(modifiedItems, newPharmacyTeamId);
-          }
+          const { childErrors, quarantineVerificationFailures } = modifiedItems.length > 0
+            ? await rollbackChildItems(modifiedItems, newPharmacyTeamId)
+            : { childErrors: [], quarantineVerificationFailures: [] };
 
-          const hasRollbackFailures = parentRollbackError !== null || childRollbackErrors.length > 0;
+          const hasRollbackFailures = parentRollbackError !== null || childErrors.length > 0;
+          const quarantineVerificationFailed = quarantineVerificationFailures.length > 0 || parentQuarantineVerificationFailed;
+          const quarantineEnforced = hasRollbackFailures && !quarantineVerificationFailed;
+          const quarantineFailed = quarantineVerificationFailed;
           const isConflict = cascadeErr.message.includes('Conflict:');
 
           if (hasRollbackFailures) {
@@ -856,10 +973,12 @@ export function createPrescriptionHandler(injected = {}) {
               {
                 ok: false,
                 error: `Reassignment failed and rollback encountered errors: ${cascadeErr.message}`,
-                quarantineEnforced: true,
+                quarantineEnforced,
+                quarantineFailed,
+                quarantineVerificationFailures: quarantineVerificationFailures.length > 0 ? quarantineVerificationFailures : undefined,
                 rollbackErrors: {
                   parent: parentRollbackError,
-                  children: childRollbackErrors,
+                  children: childErrors,
                 },
               },
               500
@@ -876,8 +995,8 @@ export function createPrescriptionHandler(injected = {}) {
         return res.json({ ok: false, error: err.message }, 500);
       } finally {
         activeLocks.delete(prescription_id);
-        if (databaseLockAcquired && lockDocId) {
-          await releaseDatabaseLock(lockDocId);
+        if (databaseLockAcquired && lockDocId && lockToken) {
+          await releaseDatabaseLock(lockDocId, lockToken);
         }
       }
     }
