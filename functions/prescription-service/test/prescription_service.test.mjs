@@ -430,9 +430,19 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     const sdk = createMockSdkState();
     sdk.store.callerAccount = { $id: 'user_1' };
 
-    const fileKey = `${TEST_ENV.STORAGE_BUCKET_ID}:file_shared_only`;
+    const fileId = 'file_shared_only';
+    const uploadKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:upload_${fileId}`;
+    sdk.store.documents.set(uploadKey, {
+      $id: `upload_${fileId}`,
+      user_id: 'user_1',
+      status: 'registered',
+      image_id: fileId,
+      ai_parsed_json: JSON.stringify({ upload_token: 'tok_test_10', uploader_id: 'user_1' }),
+    });
+
+    const fileKey = `${TEST_ENV.STORAGE_BUCKET_ID}:${fileId}`;
     sdk.store.files.set(fileKey, {
-      $id: 'file_shared_only',
+      $id: fileId,
       $permissions: ['read("user:user_1")', 'update("user:user_1")'],
     });
 
@@ -440,7 +450,8 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     const ctx = createMockExecutionContext({
       body: {
         action: 'create',
-        image_id: 'file_shared_only',
+        image_id: fileId,
+        upload_token: 'tok_test_10',
         items: [{ drug_name: 'Aspirin' }],
       },
     });
@@ -923,6 +934,14 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     sdk.store.callerAccount = { $id: 'patient_alice' };
 
     const fileId = 'img_atomic_claim_123';
+    const uploadToken = 'tok_claim_19';
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:upload_${fileId}`, {
+      $id: `upload_${fileId}`,
+      user_id: 'patient_alice',
+      status: 'registered',
+      image_id: fileId,
+      ai_parsed_json: JSON.stringify({ upload_token: uploadToken, uploader_id: 'patient_alice' }),
+    });
     sdk.store.files.set(`${TEST_ENV.STORAGE_BUCKET_ID}:${fileId}`, {
       $id: fileId,
       $permissions: ['read("user:patient_alice")', 'delete("user:patient_alice")'],
@@ -931,12 +950,12 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     const worker1 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
     const worker2 = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
 
-    // Both workers attempt creation with the exact same image_id
+    // Both workers attempt creation with the exact same image_id and valid upload_token
     const ctx1 = createMockExecutionContext({
-      body: { action: 'create', image_id: fileId, items: [{ drug_name: 'Paracetamol' }] },
+      body: { action: 'create', image_id: fileId, upload_token: uploadToken, items: [{ drug_name: 'Paracetamol' }] },
     });
     const ctx2 = createMockExecutionContext({
-      body: { action: 'create', image_id: fileId, items: [{ drug_name: 'Paracetamol' }] },
+      body: { action: 'create', image_id: fileId, upload_token: uploadToken, items: [{ drug_name: 'Paracetamol' }] },
     });
 
     await Promise.all([worker1(ctx1), worker2(ctx2)]);
@@ -957,25 +976,24 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     const sdk = createMockSdkState();
 
     const fileId = 'img_alice_private';
+    const uploadToken = 'tok_alice_20';
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:upload_${fileId}`, {
+      $id: `upload_${fileId}`,
+      user_id: 'patient_alice',
+      status: 'registered',
+      image_id: fileId,
+      ai_parsed_json: JSON.stringify({ upload_token: uploadToken, uploader_id: 'patient_alice' }),
+    });
     sdk.store.files.set(`${TEST_ENV.STORAGE_BUCKET_ID}:${fileId}`, {
       $id: fileId,
       $permissions: ['read("user:patient_bob")', 'delete("user:patient_bob")'],
-    });
-
-    // An existing claim exists owned by patient_alice
-    const claimKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:claim_${fileId}`;
-    sdk.store.documents.set(claimKey, {
-      $id: `claim_${fileId}`,
-      user_id: 'patient_alice',
-      status: 'claimed',
-      image_id: fileId,
     });
 
     sdk.store.callerAccount = { $id: 'patient_bob' };
 
     const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
     const ctx = createMockExecutionContext({
-      body: { action: 'create', image_id: fileId, items: [{ drug_name: 'Amoxicillin' }] },
+      body: { action: 'create', image_id: fileId, upload_token: uploadToken, items: [{ drug_name: 'Amoxicillin' }] },
     });
 
     await handler(ctx);
@@ -1005,10 +1023,12 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     const regRes = regCtx.getResult();
     assert.equal(regRes.status, 201);
     assert.equal(regRes.data.claim.status, 'registered');
+    const uploadToken = regRes.data.upload_token;
+    assert.ok(uploadToken, 'Upload token must be generated');
 
-    // Step 2: Patient 1 creates prescription with this pre-registered image
+    // Step 2: Patient 1 creates prescription with this pre-registered image and valid token
     const createCtx = createMockExecutionContext({
-      body: { action: 'create', image_id: fileId, items: [{ drug_name: 'Metformin' }] },
+      body: { action: 'create', image_id: fileId, upload_token: uploadToken, items: [{ drug_name: 'Metformin' }] },
     });
     await handler(createCtx);
     const createRes = createCtx.getResult();
@@ -1022,7 +1042,7 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     // Step 4: Subsequent creation attempt by another user is blocked with 403
     sdk.store.callerAccount = { $id: 'patient_mallory' };
     const malCtx = createMockExecutionContext({
-      body: { action: 'create', image_id: fileId, items: [{ drug_name: 'Metformin' }] },
+      body: { action: 'create', image_id: fileId, upload_token: uploadToken, items: [{ drug_name: 'Metformin' }] },
     });
     await handler(malCtx);
     assert.equal(malCtx.getResult().status, 403);
@@ -1064,7 +1084,7 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     await handler(ctx);
     const res = ctx.getResult();
     assert.equal(res.status, 409);
-    assert.match(res.data.error, /transition version 2 already claimed/);
+    assert.match(res.data.error, /transition_pending|transition version 2 already claimed/);
 
     // Verify existing transition document was NOT overwritten or disturbed
     const currentTx = sdk.store.documents.get(txKey);
@@ -1134,6 +1154,298 @@ describe('Hardened Prescription Service - Multi-Worker & Security Suite', () => 
     });
     await handler(ctx404);
     assert.equal(ctx404.getResult().status, 404, 'Must return 404 if file does not exist in storage');
+  });
+
+  // Test 25: Overlapping rollback and reassignment: Transition in transition_recovering blocks concurrent operations with HTTP 409
+  it('TEST-25: Overlapping rollback and reassignment: Transition in transition_recovering blocks concurrent operations with HTTP 409', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    const rxId = 'rx_overlap_test';
+    const txId = `tx_${rxId}_v2`;
+
+    // Prescription is in routed status with active_tx pointing to txId
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId,
+      user_id: 'patient_alice',
+      status: 'routed',
+      pharmacy_id: 'pharm_orig',
+      ai_parsed_json: JSON.stringify({ version: 1, active_tx: txId }),
+      $permissions: ['read("user:patient_alice")'],
+    });
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_orig`, {
+      $id: 'pharm_orig', is_active: true, team_id: 'team_pharm_orig',
+    });
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+      $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+    });
+
+    // An in-flight recovery is running: txId has status transition_recovering
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${txId}`, {
+      $id: txId,
+      user_id: 'patient_alice',
+      status: 'transition_recovering',
+      ai_parsed_json: JSON.stringify({ prescription_id: rxId, from_version: 1, to_version: 2 }),
+    });
+
+    const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+
+    // Worker 2 attempts reassignment while recovery is running -> Must be blocked with 409 Conflict
+    const ctx = createMockExecutionContext({
+      body: { action: 'reassign', prescription_id: rxId, new_pharmacy_id: 'pharm_dest' },
+    });
+    await handler(ctx);
+    const res = ctx.getResult();
+    assert.equal(res.status, 409, 'Must reject with 409 Conflict while transition is in transition_recovering');
+    assert.match(res.data.error, /is transition_recovering/);
+
+    // After recovery finishes and marks transition_aborted, retry can atomically reclaim and succeed
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${txId}`, {
+      $id: txId,
+      user_id: 'patient_alice',
+      status: 'transition_aborted',
+      ai_parsed_json: JSON.stringify({ prescription_id: rxId, from_version: 1, to_version: 2 }),
+    });
+
+    // Parent has rolled back
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId,
+      user_id: 'patient_alice',
+      status: 'routed',
+      pharmacy_id: 'pharm_orig',
+      ai_parsed_json: JSON.stringify({ version: 1, active_tx: txId }),
+      $permissions: ['read("user:patient_alice")'],
+    });
+
+    const retryCtx = createMockExecutionContext({
+      body: { action: 'reassign', prescription_id: rxId, new_pharmacy_id: 'pharm_dest' },
+    });
+    await handler(retryCtx);
+    const retryRes = retryCtx.getResult();
+    assert.equal(retryRes.status, 200, 'Must succeed after previous aborted transition is reclaimed');
+    assert.equal(retryRes.data.ok, true);
+  });
+
+  // Test 26: Failed parent update recovery: transition is purged and retries do not collide
+  it('TEST-26: Failed parent update recovery: transition is purged and retries do not collide', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    const rxId = 'rx_fail_parent_test';
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId,
+      user_id: 'patient_alice',
+      status: 'pending_review',
+      ai_parsed_json: JSON.stringify({ version: 1 }),
+      $permissions: ['read("user:patient_alice")'],
+    });
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+      $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+    });
+
+    // Cause parent update to fail on first attempt
+    const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+    let failParentUpdate = true;
+    sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, permissions) {
+      if (docId === rxId && failParentUpdate) {
+        throw new Error('Database connection timeout during parent update');
+      }
+      return origUpdateDocument.call(this, dbId, colId, docId, data, permissions);
+    };
+
+    try {
+      const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+
+      // Attempt routing -> parent update fails
+      const ctx1 = createMockExecutionContext({
+        body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+      });
+      await handler(ctx1);
+      const res1 = ctx1.getResult();
+      assert.equal(res1.status, 500, 'Must return 500 when parent update fails');
+      assert.match(res1.data.error, /Failed to update prescription state/);
+
+      // Verify transition document was purged or aborted so the prescription is not stuck
+      const txKey = `${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:tx_${rxId}_v2`;
+      const txDoc = sdk.store.documents.get(txKey);
+      assert.ok(!txDoc || txDoc.status === 'transition_aborted', 'Transition document must not remain pending');
+
+      // Second attempt (retry) with working parent update succeeds without collision
+      failParentUpdate = false;
+      const ctx2 = createMockExecutionContext({
+        body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+      });
+      await handler(ctx2);
+      const res2 = ctx2.getResult();
+      assert.equal(res2.status, 200, 'Retry must succeed without collision');
+      assert.equal(res2.data.ok, true);
+      assert.equal(res2.data.version, 2);
+    } finally {
+      sdk.Databases.prototype.updateDocument = origUpdateDocument;
+    }
+  });
+
+  // Test 27: Failed transition commit: Error is propagated and triggers recovery (no false 200 success)
+  it('TEST-27: Failed transition commit: Error is propagated and triggers recovery (no false 200 success)', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    const rxId = 'rx_fail_commit_test';
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId,
+      user_id: 'patient_alice',
+      status: 'pending_review',
+      ai_parsed_json: JSON.stringify({ version: 1 }),
+      $permissions: ['read("user:patient_alice")'],
+    });
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_dest`, {
+      $id: 'pharm_dest', is_active: true, team_id: 'team_pharm_dest',
+    });
+
+    // Cause commitTransition update to fail
+    const origUpdateDocument = sdk.Databases.prototype.updateDocument;
+    sdk.Databases.prototype.updateDocument = async function(dbId, colId, docId, data, permissions) {
+      if (docId.startsWith('tx_') && data.status === 'transition_committed') {
+        throw new Error('Database disk full on commit transition');
+      }
+      return origUpdateDocument.call(this, dbId, colId, docId, data, permissions);
+    };
+
+    try {
+      const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+
+      const ctx = createMockExecutionContext({
+        body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_dest' },
+      });
+      await handler(ctx);
+      const res = ctx.getResult();
+
+      // Must NOT return 200 success! Must return error and trigger rollback
+      assert.notEqual(res.status, 200, 'Service must NOT return 200 success if commitTransition fails');
+      assert.match(res.data.error, /Failed to commit transition document/);
+
+      // Parent must have been restored or quarantined
+      const parentDoc = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`);
+      assert.equal(parentDoc.status, 'pending_review');
+    } finally {
+      sdk.Databases.prototype.updateDocument = origUpdateDocument;
+    }
+  });
+
+  // Test 28: Cryptographic upload token enforcement: Missing, mismatched, or un-registered tokens rejected
+  it('TEST-28: Cryptographic upload token enforcement: Missing, mismatched, or un-registered tokens rejected', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    const fileId = 'img_token_enforce_test';
+    const validToken = 'tok_valid_secret_123';
+    sdk.store.files.set(`${TEST_ENV.STORAGE_BUCKET_ID}:${fileId}`, {
+      $id: fileId,
+      $permissions: ['read("user:patient_alice")', 'delete("user:patient_alice")'],
+    });
+
+    // Register upload with valid token
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:upload_${fileId}`, {
+      $id: `upload_${fileId}`,
+      user_id: 'patient_alice',
+      status: 'registered',
+      image_id: fileId,
+      ai_parsed_json: JSON.stringify({ upload_token: validToken, uploader_id: 'patient_alice' }),
+    });
+
+    const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+
+    // Case 1: Missing upload_token
+    const ctxMissing = createMockExecutionContext({
+      body: { action: 'create', image_id: fileId, items: [{ drug_name: 'Med A' }] },
+    });
+    await handler(ctxMissing);
+    assert.equal(ctxMissing.getResult().status, 400);
+    assert.match(ctxMissing.getResult().data.error, /Missing required 'upload_token'/);
+
+    // Case 2: Mismatched upload_token
+    const ctxMismatched = createMockExecutionContext({
+      body: { action: 'create', image_id: fileId, upload_token: 'tok_forged_wrong', items: [{ drug_name: 'Med A' }] },
+    });
+    await handler(ctxMismatched);
+    assert.equal(ctxMismatched.getResult().status, 403);
+    assert.match(ctxMismatched.getResult().data.error, /Invalid or mismatched upload token/);
+
+    // Case 3: Image that was never registered via prepare_upload
+    const ctxUnregistered = createMockExecutionContext({
+      body: { action: 'create', image_id: 'never_registered_img', upload_token: 'tok_any', items: [{ drug_name: 'Med A' }] },
+    });
+    await handler(ctxUnregistered);
+    assert.equal(ctxUnregistered.getResult().status, 400);
+    assert.match(ctxUnregistered.getResult().data.error, /must be registered via prepare_upload/);
+  });
+
+  // Test 29: Actual pharmacy-session access before and after reassignment
+  it('TEST-29: Actual pharmacy-session access before and after reassignment', async () => {
+    const sdk = createMockSdkState();
+    sdk.store.callerAccount = { $id: 'patient_alice' };
+
+    const rxId = 'rx_pharm_access_test';
+    const itemId = 'item_pharm_access_test';
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_alpha`, {
+      $id: 'pharm_alpha', is_active: true, team_id: 'team_alpha',
+    });
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PHARMACIES_COLLECTION_ID}:pharm_beta`, {
+      $id: 'pharm_beta', is_active: true, team_id: 'team_beta',
+    });
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`, {
+      $id: rxId,
+      user_id: 'patient_alice',
+      status: 'pending_review',
+      ai_parsed_json: JSON.stringify({ version: 1 }),
+      $permissions: ['read("user:patient_alice")', 'read("team:msh_admin_test")'],
+    });
+
+    sdk.store.documents.set(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${itemId}`, {
+      $id: itemId,
+      prescription_id: rxId,
+      drug_name: 'Amoxicillin 500mg',
+      $permissions: ['read("user:patient_alice")', 'read("team:msh_admin_test")'],
+    });
+
+    const handler = createPrescriptionHandler({ ...sdk, env: TEST_ENV });
+
+    // 1. Route to Pharmacy Alpha
+    const routeCtx = createMockExecutionContext({
+      body: { action: 'route', prescription_id: rxId, pharmacy_id: 'pharm_alpha' },
+    });
+    await handler(routeCtx);
+    assert.equal(routeCtx.getResult().status, 200);
+
+    // Verify session permissions before reassignment:
+    // Pharmacy Alpha HAS read access; Pharmacy Beta DOES NOT have read access
+    const parentAfterRoute = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`);
+    const itemAfterRoute = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${itemId}`);
+
+    assert.ok(parentAfterRoute.$permissions.includes('read("team:team_alpha")'), 'Pharmacy Alpha team granted parent read');
+    assert.ok(itemAfterRoute.$permissions.includes('read("team:team_alpha")'), 'Pharmacy Alpha team granted item read');
+    assert.ok(!parentAfterRoute.$permissions.includes('read("team:team_beta")'), 'Pharmacy Beta team lacks parent read');
+    assert.ok(!itemAfterRoute.$permissions.includes('read("team:team_beta")'), 'Pharmacy Beta team lacks item read');
+
+    // 2. Reassign to Pharmacy Beta
+    const reassignCtx = createMockExecutionContext({
+      body: { action: 'reassign', prescription_id: rxId, new_pharmacy_id: 'pharm_beta' },
+    });
+    await handler(reassignCtx);
+    assert.equal(reassignCtx.getResult().status, 200);
+
+    // Verify session permissions after reassignment:
+    // Pharmacy Beta HAS read access; Pharmacy Alpha read access is REVOKED
+    const parentAfterReassign = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.PRESCRIPTIONS_COLLECTION_ID}:${rxId}`);
+    const itemAfterReassign = sdk.store.documents.get(`${TEST_ENV.DATABASE_ID}:${TEST_ENV.ITEMS_COLLECTION_ID}:${itemId}`);
+
+    assert.ok(parentAfterReassign.$permissions.includes('read("team:team_beta")'), 'Pharmacy Beta team granted parent read');
+    assert.ok(itemAfterReassign.$permissions.includes('read("team:team_beta")'), 'Pharmacy Beta team granted item read');
+    assert.ok(!parentAfterReassign.$permissions.includes('read("team:team_alpha")'), 'Pharmacy Alpha team parent read REVOKED');
+    assert.ok(!itemAfterReassign.$permissions.includes('read("team:team_alpha")'), 'Pharmacy Alpha team item read REVOKED');
   });
 
 });
