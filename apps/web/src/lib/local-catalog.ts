@@ -101,7 +101,8 @@ export async function verifyManifestSignature(manifest: CatalogManifest): Promis
 type Stored = { snapshot: CatalogSnapshot; checkedAt: number };
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 const DEFAULT_MANIFEST = '/data/catalog/manifest.json';
-export const isLocalCatalogEnabled = () => (import.meta as any).env?.VITE_LOCAL_CATALOG_ENABLED === "true";
+/** On by default (Appwrite database reads are exhausted until 11 Oct 2026); build with VITE_LOCAL_CATALOG_ENABLED=false to roll back. */
+export const isLocalCatalogEnabled = () => (import.meta as any).env?.VITE_LOCAL_CATALOG_ENABLED !== "false";
 const configuredManifest = (import.meta as any).env?.VITE_CATALOG_MANIFEST_URL;
 const manifestUrl = configuredManifest || DEFAULT_MANIFEST;
 let active: Stored | null = null;

@@ -15,6 +15,8 @@ export const MAX_PARTS = 64;
 const hash = text => createHash('sha256').update(text).digest('hex');
 const TRUSTED_KEYS_PATH = path.join(root, 'apps/web/src/lib/catalog-trusted-keys.json');
 /** Domain-separation prefix: a catalog signature can never be replayed as some other signed message. */
+/** Matches the app: the local catalog is on unless VITE_LOCAL_CATALOG_ENABLED=false. */
+const localCatalogEnabled = () => process.env.VITE_LOCAL_CATALOG_ENABLED !== 'false';
 export const SIGNATURE_CONTEXT = 'msh-catalog-manifest-v1\n';
 
 /**
@@ -79,8 +81,8 @@ function signingMode(options) {
   const key = options.signingKey ?? process.env.CATALOG_SIGNING_PRIVATE_KEY;
   if (key && key.trim()) return { key };
   if (options.unsignedDev ?? process.env.CATALOG_UNSIGNED_DEV === '1') {
-    if (process.env.VITE_LOCAL_CATALOG_ENABLED === 'true' && process.env.NODE_ENV !== 'development') {
-      throw new Error('Unsigned dev catalogs cannot be published for a build with VITE_LOCAL_CATALOG_ENABLED=true');
+    if (localCatalogEnabled() && process.env.NODE_ENV !== 'development') {
+      throw new Error('Unsigned dev catalogs are only allowed with NODE_ENV=development (or VITE_LOCAL_CATALOG_ENABLED=false)');
     }
     return { unsignedDev: true };
   }
@@ -230,7 +232,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     readPublishedSnapshot(output, existing); // Throws on any checksum mismatch or missing piece.
     if (existing.signature?.alg === 'Ed25519') {
       if (!verifyManifestSignature(existing)) throw new Error('Existing catalog manifest signature is invalid or from an untrusted key');
-    } else if (process.env.VITE_LOCAL_CATALOG_ENABLED === 'true' && process.env.NODE_ENV !== 'development') {
+    } else if (localCatalogEnabled() && process.env.NODE_ENV !== 'development') {
       throw new Error('Existing catalog manifest is unsigned; production builds with the local catalog enabled require a signed manifest');
     }
     console.log(`Keeping published catalog ${existing.version} (${existing.signature?.alg === 'Ed25519' ? `signed by ${existing.signature.kid}` : 'unsigned dev'})`);

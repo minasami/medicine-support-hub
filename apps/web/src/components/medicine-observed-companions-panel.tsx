@@ -8,6 +8,7 @@ import {
   type CombinationSourceItem,
 } from "@/lib/medicine-combinations";
 import { rankObservedPairs } from "@/lib/pair-ranking";
+import { isLocalCatalogEnabled } from "@/lib/local-catalog";
 import { companionsForAgent } from "@/lib/pair-recommendations";
 import { hydrateInterestFromAppwrite } from "@/lib/pair-interactions";
 import { noteSessionAgentView } from "@/lib/session-coview";
@@ -21,6 +22,8 @@ import {
 } from "@/lib/catalog-links";
 
 async function loadLiveItems(): Promise<CombinationSourceItem[]> {
+  // Public medicine pages make no Appwrite database reads while the local catalog is enabled.
+  if (isLocalCatalogEnabled()) return [];
   try {
     const list = await databases.listDocuments(DB, "prescription_items", [
       Query.limit(200),

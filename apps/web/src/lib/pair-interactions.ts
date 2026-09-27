@@ -4,6 +4,7 @@
  */
 
 import { Query } from "appwrite";
+import { isLocalCatalogEnabled } from "@/lib/local-catalog";
 import { databases, functions } from "@/lib/appwrite";
 import { DB } from "@/components/rx/rx-types";
 
@@ -122,6 +123,7 @@ export function recordPairEvent(
 
 export async function hydrateInterestFromAppwrite(): Promise<InterestStore> {
   const local = loadInterest();
+  if (isLocalCatalogEnabled()) return local; // Public pages: no Appwrite database reads.
   try {
     const list = await databases.listDocuments(DB, COLLECTION, [Query.limit(200)]);
     for (const raw of list.documents) {

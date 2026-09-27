@@ -1,3 +1,4 @@
+import "./lib/appwrite-db-guard"; // Must run before any Appwrite Databases client is used.
 import { createRoot } from "react-dom/client";
 import { Capacitor } from "@capacitor/core";
 import App from "./App";

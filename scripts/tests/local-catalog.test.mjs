@@ -20,6 +20,8 @@ const publishCatalog = (input, output, kind, options = {}) =>
   publishRaw(input, output, kind, { signingKey: KEY.pem, trustedKeys: TRUSTED, ...options });
 import { applyCatalogDelta, validateSnapshot } from '../../apps/web/src/lib/local-catalog.ts';
 
+// Unsigned dev publishing is only allowed in development; tests that need production set it explicitly.
+process.env.NODE_ENV = 'development';
 const row = (id, extra = {}) => ({ canonical_id: id, name_en: `Medicine ${id}`, ...extra });
 test('public export excludes private fields and unpublished, hidden, merged and withdrawn rows', () => {
   const result = publicRows({ medicines: [row(1, { patient_email: 'private', notes: 'private', $permissions: ['private'] }),
@@ -221,7 +223,7 @@ test('publishing without a key fails unless explicit unsigned dev mode is reques
     const dev = publishRaw(input, path.join(dir, 'b'), 'live_db', { unsignedDev: true });
     assert.deepEqual(dev.signature, { alg: 'none', mode: 'unsigned-dev' });
     process.env.VITE_LOCAL_CATALOG_ENABLED = 'true'; process.env.NODE_ENV = 'production';
-    assert.throws(() => publishRaw(input, path.join(dir, 'c'), 'live_db', { unsignedDev: true }), /Unsigned dev catalogs cannot/);
+    assert.throws(() => publishRaw(input, path.join(dir, 'c'), 'live_db', { unsignedDev: true }), /Unsigned dev catalogs are only allowed/);
     assert.throws(() => publishRaw(input, path.join(dir, 'd'), 'live_db', { signingKey: 'garbage', trustedKeys: TRUSTED }));
     assert.equal(fs.existsSync(path.join(dir, 'd', 'manifest.json')), false, 'failed signing publishes nothing');
   } finally { process.env = saved; fs.rmSync(dir, { recursive: true, force: true }); }
@@ -314,4 +316,32 @@ test('verification falls back to @noble/ed25519 when WebCrypto lacks Ed25519 (ol
     assert.deepEqual(await client.verifyEd25519(b64(KEY.pub), b64(manifest.signature.sig), msg), { valid: true, via: 'webcrypto' });
     assert.deepEqual(await client.verifyEd25519(b64(KEY.pub), b64(manifest.signature.sig), tampered), { valid: false, via: 'webcrypto' });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---- Appwrite database read guard ----
+test('db guard: catalog collections never reach Appwrite; a 402 read-limit pauses other reads with a clear message', async () => {
+  const guard = await import('../../apps/web/src/lib/appwrite-db-guard.ts');
+  guard.resetCloudPauseForTesting();
+  const calls = [];
+  const proto = {
+    async listDocuments(db, collection) { calls.push(collection);
+      if (collection === 'user_profiles') { const e = new Error('Database reads limit for the current billing cycle has been exceeded.'); e.code = 402; e.type = 'limit_databases_reads_exceeded'; throw e; }
+      return { documents: [], total: 0 }; },
+    async getDocument(db, collection) { calls.push(collection); return { $id: 'x' }; },
+  };
+  guard.installAppwriteDbGuard(proto);
+  for (const c of ['medicines', 'facets', 'company_profiles']) {
+    await assert.rejects(proto.listDocuments('db', c), e => e.name === 'LocalCatalogOnlyError');
+    await assert.rejects(proto.getDocument('db', c, 'id'), e => e.name === 'LocalCatalogOnlyError');
+  }
+  assert.deepEqual(calls, [], 'no network call for public catalog collections');
+  assert.deepEqual(await proto.listDocuments('db', 'orders'), { documents: [], total: 0 });
+  await assert.rejects(proto.listDocuments('db', 'user_profiles'), e => e.name === 'CloudDataUnavailableError' && /temporarily unavailable/.test(e.message) && /غير متاحة/.test(e.message));
+  const before = calls.length;
+  await assert.rejects(proto.listDocuments('db', 'orders'), e => e.name === 'CloudDataUnavailableError');
+  await assert.rejects(proto.getDocument('db', 'orders', 'id'), e => e.name === 'CloudDataUnavailableError');
+  assert.equal(calls.length, before, 'breaker open: no further requests');
+  assert.equal(guard.isCloudDataPaused(), true);
+  assert.equal(guard.isCloudDataPaused(Date.now() + 31 * 60 * 1000), false, 'breaker closes after 30 minutes');
+  guard.resetCloudPauseForTesting();
 });

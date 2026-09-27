@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "version": "5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378",
+  "publishedAt": "2026-09-27T10:38:42.111Z",
+  "dataAsOf": "2026-09-20T17:58:33.910Z",
+  "rowCount": 85896,
+  "snapshot": {
+    "sha256": "c26eb7baa9c670bfd0d300efca36fa31cba926bd83774df0ffd84e0f03491c30",
+    "parts": [
+      {
+        "url": "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-01-of-05.json",
+        "sha256": "f06953a3e36f138610dd01eafd1f8edad3b05f59ba6a6b6d2c97e6c9def24436",
+        "rows": 14429,
+        "bytes": 6644260
+      },
+      {
+        "url": "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-02-of-05.json",
+        "sha256": "72f086e703a28db2453e1b07ecc3e21510bb0e1d65b46066441e289de032c6af",
+        "rows": 12846,
+        "bytes": 6643991
+      },
+      {
+        "url": "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-03-of-05.json",
+        "sha256": "c7216663a91b34262d07d6fd29f69138bcc38e8f1172f1a9548072affe472c67",
+        "rows": 17371,
+        "bytes": 6644124
+      },
+      {
+        "url": "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-04-of-05.json",
+        "sha256": "b0dd189bafd7c57b1e1b649db5550563529a64e6667b8de56f60c23d17019460",
+        "rows": 21379,
+        "bytes": 6644124
+      },
+      {
+        "url": "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-05-of-05.json",
+        "sha256": "46ed03382815aa3f08eaf0d8c5cb4a1b93e30df6468c81b606a4603cbbccaf2e",
+        "rows": 19871,
+        "bytes": 6643350
+      }
+    ]
+  },
+  "signature": {
+    "alg": "Ed25519",
+    "kid": "msh-cat-ed25519-56500e1f7dd138d0",
+    "sig": "Wg1ldwEJ6XoTx9AiOcq0kJ2KVQPrliEu4VDYJ8JDmV8cAqIOhPLIBIq6hCqC6PwuR0cb-W0P7ESaNANILxtNBA"
+  }
+}

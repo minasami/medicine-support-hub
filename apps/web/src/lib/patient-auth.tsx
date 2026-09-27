@@ -1,4 +1,5 @@
 import { isLocalCatalogEnabled } from "./local-catalog";
+import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
 import { fetchMedicinesPage } from "./medicines-appwrite-page";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider } from "appwrite";
@@ -1124,6 +1125,15 @@ export function PatientAuthProvider({
         has_company_verified_source: false, marketplace_offer_count: 0, marketplace_seller_count: 0,
         min_price_egp: row.current_price_egp, max_price_egp: row.current_price_egp,
         catalog_data_as_of: page.catalogDataAsOf })) as T;
+    }
+    if (isLocalCatalogEnabled() && path.includes("/rest/v1/rpc/company_medicine_portfolio_page")) {
+      const params = new URLSearchParams(path.split("?")[1] || "");
+      let body: Record<string, unknown> = {};
+      try { body = init.body ? JSON.parse(String(init.body)) : {}; } catch { /* query-string form */ }
+      const slug = String(params.get("p_company_slug") || body.p_company_slug || body.company_slug || "");
+      const rows = await companyPortfolioFromLocalCatalog(slug, String(params.get("p_query") || body.p_query || ""),
+        Number(params.get("p_limit") || body.p_limit || 50), Number(params.get("p_offset") || body.p_offset || 0));
+      if (rows) return rows as T; // No verified catalog: fall through to the existing path.
     }
 
 
