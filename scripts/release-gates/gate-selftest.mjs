@@ -17,7 +17,7 @@ const cases = [
     args: ['--scenarios', 'cpu4x', '--no-known-gaps', '--fixture', path.join(here, 'broken-fixture.selftest.json')], env: {},
     expect: /\[identity\] \/medicine\/med_1002: expected "Panadol Extra 500mg\/65mg Tablets", got "Concor 5mg Film-Coated Tablets"/ },
   { name: 'impossible search threshold (GATE_SEARCH_MS=1)',
-    args: ['--scenarios', 'cpu4x', '--no-known-gaps'], env: { GATE_SEARCH_MS: '1' }, expect: /results after last key \d+ ms > 1 ms/ },
+    args: ['--scenarios', 'cpu4x', '--no-known-gaps'], env: { GATE_SEARCH_MS: '1' }, expect: /results after last key \d+ ms \(median of \d+\) > 1 ms/ },
 ];
 let bad = 0;
 for (const c of cases) {
