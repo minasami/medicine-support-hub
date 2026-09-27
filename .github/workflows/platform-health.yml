@@ -39,6 +39,15 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # check-production.mjs parses sitemaps with the fast-xml-parser devDependency.
+      - run: pnpm install --frozen-lockfile
       # Production is Appwrite Sites at https://medicinesupport.app (the Vercel project is not the
       # production deployment and has been failing to build). Also verifies that machine-readable
       # files are real files, not the SPA index.html fallback, and that the signed catalog is served.
