@@ -1,0 +1,100 @@
+{
+  "measuredFrom": "2026-09-27 18:14:31 UTC",
+  "measuredTo": "2026-09-27 18:15:18 UTC",
+  "method": "authenticated read-only Appwrite console session via the Appwrite MCP; one listDocuments per range with between(canonical_id, from, to), limit 1, reading `total`; each range is below Appwrite's 5,000 count cap; no key or permission created or changed",
+  "exportAt": "2026-09-27 17:33:54 UTC",
+  "ranges": [
+    {
+      "from": 1,
+      "to": 6295,
+      "count": 4800
+    },
+    {
+      "from": 6296,
+      "to": 11192,
+      "count": 4800
+    },
+    {
+      "from": 11193,
+      "to": 15995,
+      "count": 4800
+    },
+    {
+      "from": 15996,
+      "to": 20800,
+      "count": 4800
+    },
+    {
+      "from": 20801,
+      "to": 25602,
+      "count": 4800
+    },
+    {
+      "from": 25603,
+      "to": 30405,
+      "count": 4800
+    },
+    {
+      "from": 30406,
+      "to": 35208,
+      "count": 4800
+    },
+    {
+      "from": 35209,
+      "to": 40008,
+      "count": 4800
+    },
+    {
+      "from": 40009,
+      "to": 44808,
+      "count": 4800
+    },
+    {
+      "from": 44809,
+      "to": 49608,
+      "count": 4800
+    },
+    {
+      "from": 49609,
+      "to": 54408,
+      "count": 4800
+    },
+    {
+      "from": 54409,
+      "to": 59208,
+      "count": 4800
+    },
+    {
+      "from": 59209,
+      "to": 64010,
+      "count": 4800
+    },
+    {
+      "from": 64011,
+      "to": 68810,
+      "count": 4800
+    },
+    {
+      "from": 68811,
+      "to": 73610,
+      "count": 4800
+    },
+    {
+      "from": 73611,
+      "to": 78410,
+      "count": 4800
+    },
+    {
+      "from": 78411,
+      "to": 83210,
+      "count": 4800
+    },
+    {
+      "from": 83211,
+      "to": 4125048216007969,
+      "count": 4296
+    }
+  ],
+  "nullCanonicalId": 0,
+  "belowFirst": 0
+}

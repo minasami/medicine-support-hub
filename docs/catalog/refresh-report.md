@@ -4,7 +4,35 @@ Export: 2026-09-27T17:43:34.513Z (Appwrite `medicines`, anonymous public read). 
 
 ## Records not visible to this export
 
-**0, measured.** Source: authenticated, read-only document counts from Appwrite (console session through the Appwrite MCP, no key or permission changes), measured 2026-09-27 ~17:45 UTC over 18 contiguous `canonical_id` ranges, each under Appwrite's 5,000 count cap: 17 x 4,800 + 4,296 = **85,896**, plus 0 documents with a null `canonical_id`. That matches the 85,896 documents exported anonymously. Future scheduled runs do not repeat this measurement and report the figure as **UNKNOWN**.
+**0** (authenticated total 85896 vs 85896 exported anonymously; sum of the 18 authenticated range counts below).
+
+Point-in-time comparison, measured 2026-09-27 18:14:31 UTC to 2026-09-27 18:15:18 UTC (authenticated read-only Appwrite console session via the Appwrite MCP; one listDocuments per range with between(canonical_id, from, to), limit 1, reading `total`; each range is below Appwrite's 5,000 count cap; no key or permission created or changed). The 18 range counts were read one after another, not in one transaction, and some time after the anonymous export. They show the totals matched at the time of measurement; they are **not** a transactional completeness guarantee (a document created, deleted or re-numbered between reads could be missed or double-counted).
+
+| # | canonical_id from | canonical_id to | documents |
+|---:|---:|---:|---:|
+| 1 | 1 | 6295 | 4800 |
+| 2 | 6296 | 11192 | 4800 |
+| 3 | 11193 | 15995 | 4800 |
+| 4 | 15996 | 20800 | 4800 |
+| 5 | 20801 | 25602 | 4800 |
+| 6 | 25603 | 30405 | 4800 |
+| 7 | 30406 | 35208 | 4800 |
+| 8 | 35209 | 40008 | 4800 |
+| 9 | 40009 | 44808 | 4800 |
+| 10 | 44809 | 49608 | 4800 |
+| 11 | 49609 | 54408 | 4800 |
+| 12 | 54409 | 59208 | 4800 |
+| 13 | 59209 | 64010 | 4800 |
+| 14 | 64011 | 68810 | 4800 |
+| 15 | 68811 | 73610 | 4800 |
+| 16 | 73611 | 78410 | 4800 |
+| 17 | 78411 | 83210 | 4800 |
+| 18 | 83211 | 4125048216007969 | 4296 |
+| | | **total** | **85896** |
+
+Documents with a null `canonical_id`: 0; with `canonical_id` < 1: 0.
+
+The first measurement (about 17:45 UTC) gave the same totals (17 x 4,800 + 4,296 = 85,896, 0 null) but did not record its range boundaries, so the table above is a re-measurement with the boundaries, per-range counts and timestamps recorded (raw data: docs/catalog/authenticated-count-2026-09-27.json). Scheduled runs do not repeat this measurement and report the figure as **UNKNOWN**.
 
 ## Counts (records exported, then excluded after inspecting visibility fields)
 
@@ -37,11 +65,15 @@ Changed fields: search_score 15866, search_count_30d 15866, completeness_score 1
 ## Visibility policy
 
 A record is published only if every visibility signal says public. Missing or ambiguous values are **excluded, never included by default**; a record without the visibility keys fails the export and the publish.
-- `is_hidden`: `false` is public and `true` means hidden. `null` is public **only** for records created before the attribute was added (2026-09-15 07:47 UTC). Appwrite does not backfill defaults, so `null` there means the flag was never set, and hiding always writes `true`. `null` on any later record, or any other value, is excluded as `invalid_ambiguous_is_hidden`.
+- `is_hidden = true` means hidden (excluded); `false` is public.
 - A value in `merged_into_id` or `merged_into_canonical_id` means merged, so excluded.
-- `lifecycle_status = published` is public. `withdrawn` and `archived` are excluded. `null` is public only for imported records (`source_kind` null) created before the attribute was added (2026-09-13 11:00 UTC). `null` on a contributed record, or any other value, is excluded as `invalid_lifecycle_status`.
-- Records with an invalid `canonical_id` or no name are excluded.
-- Legacy nulls relied on in this export: is_hidden null 70029, lifecycle_status null 85895 (all created before the attributes existed).
+- `lifecycle_status = published` is public; `withdrawn` and `archived` are excluded; any other non-null value is excluded as `invalid_lifecycle_status`.
+
+**Legacy-null rule: PROPOSED policy, PENDING APPROVAL** (not an established status; see docs/catalog/legacy-null-policy.md):
+- `is_hidden = null` is treated as public **only** for records created before the attribute was added (2026-09-15 07:47 UTC); `null` on a later record is excluded as `invalid_ambiguous_is_hidden`.
+- `lifecycle_status = null` is treated as public **only** for imported records (`source_kind` null) created before the attribute was added (2026-09-13 11:00 UTC); otherwise excluded as `invalid_lifecycle_status`.
+- No backfill is performed; the stored values stay null until the policy is approved or changed.
+- Legacy nulls relied on in this export: is_hidden null 70029, lifecycle_status null 85895 (all created before the attributes existed; treated as public only under the PENDING APPROVAL rule above).
 - Same-name records are **not** merged or dropped (same name is not the same product): 8446 same-name pairs remain among published rows.
 
 ## Placeholder text in published rows (counted, not changed)

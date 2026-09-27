@@ -67,8 +67,26 @@ export function buildReport(input, previous) {
   };
 }
 
+/**
+ * Optional authenticated range counts (JSON: { measuredFrom, measuredTo, method, ranges: [{ from, to, count }], nullCanonicalId }).
+ * Rendered as a point-in-time comparison: the counts were taken range by range, not in one transaction, so they
+ * show that the totals matched when measured; they are not a transactional completeness guarantee.
+ */
+export function renderRanges(m) {
+  if (!m?.ranges?.length) return [];
+  const sum = m.ranges.reduce((a, x) => a + x.count, 0);
+  return [
+    `Point-in-time comparison, measured ${m.measuredFrom} to ${m.measuredTo} (${m.method}). The ${m.ranges.length} range counts were read one after another, not in one transaction, and some time after the anonymous export. They show the totals matched at the time of measurement; they are **not** a transactional completeness guarantee (a document created, deleted or re-numbered between reads could be missed or double-counted).`, '',
+    '| # | canonical_id from | canonical_id to | documents |', '|---:|---:|---:|---:|',
+    ...m.ranges.map((x, i) => `| ${i + 1} | ${x.from} | ${x.to} | ${x.count} |`),
+    `| | | **total** | **${sum}** |`, '',
+    `Documents with a null \`canonical_id\`: ${m.nullCanonicalId ?? 'not measured'}; with \`canonical_id\` < ${m.ranges[0].from}: ${m.belowFirst ?? 'not measured'}.`, '',
+  ];
+}
+
 export function renderMarkdown(r, { exportedAt, authenticatedTotal = process.env.CATALOG_AUTHENTICATED_TOTAL,
-  authenticatedSource = process.env.CATALOG_AUTHENTICATED_TOTAL_SOURCE } = {}) {
+  authenticatedSource = process.env.CATALOG_AUTHENTICATED_TOTAL_SOURCE,
+  authenticatedRanges = process.env.CATALOG_AUTHENTICATED_RANGES ? JSON.parse(fs.readFileSync(process.env.CATALOG_AUTHENTICATED_RANGES, 'utf8')) : null } = {}) {
   const c = r.counts, d = r.diff;
   const authTotal = authenticatedTotal == null || authenticatedTotal === '' ? null : Number(authenticatedTotal);
   const notVisible = authTotal == null
@@ -77,7 +95,7 @@ export function renderMarkdown(r, { exportedAt, authenticatedTotal = process.env
   const lines = [
     '# Catalog refresh report', '',
     `Export: ${exportedAt || 'unknown'} (Appwrite \`medicines\`, anonymous public read). Previous snapshot: \`${d.previousVersion || 'none'}\` (${d.previousRows} rows).`, '',
-    '## Records not visible to this export', '', notVisible, '',
+    '## Records not visible to this export', '', notVisible, '', ...renderRanges(authenticatedRanges),
     '## Counts (records exported, then excluded after inspecting visibility fields)', '', '| | rows |', '|---|---:|',
     `| exported | ${c.exported} |`, `| **published** | **${c.published}** |`, `| excluded (total records) | ${c.excluded} |`,
     '| _flags on excluded records (one record can carry several):_ | |',
@@ -89,11 +107,15 @@ export function renderMarkdown(r, { exportedAt, authenticatedTotal = process.env
     Object.keys(d.fieldChanges).length ? `Changed fields: ${Object.entries(d.fieldChanges).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}` : 'No field changes.', '',
     '## Visibility policy', '',
     'A record is published only if every visibility signal says public. Missing or ambiguous values are **excluded, never included by default**; a record without the visibility keys fails the export and the publish.',
-    '- `is_hidden`: `false` is public and `true` means hidden. `null` is public **only** for records created before the attribute was added (2026-09-15 07:47 UTC). Appwrite does not backfill defaults, so `null` there means the flag was never set, and hiding always writes `true`. `null` on any later record, or any other value, is excluded as `invalid_ambiguous_is_hidden`.',
+    '- `is_hidden = true` means hidden (excluded); `false` is public.',
     '- A value in `merged_into_id` or `merged_into_canonical_id` means merged, so excluded.',
-    '- `lifecycle_status = published` is public. `withdrawn` and `archived` are excluded. `null` is public only for imported records (`source_kind` null) created before the attribute was added (2026-09-13 11:00 UTC). `null` on a contributed record, or any other value, is excluded as `invalid_lifecycle_status`.',
-    '- Records with an invalid `canonical_id` or no name are excluded.',
-    `- Legacy nulls relied on in this export: is_hidden null ${r.legacyNulls.is_hidden}, lifecycle_status null ${r.legacyNulls.lifecycle_status} (all created before the attributes existed).`,
+    '- `lifecycle_status = published` is public; `withdrawn` and `archived` are excluded; any other non-null value is excluded as `invalid_lifecycle_status`.',
+    '',
+    '**Legacy-null rule: PROPOSED policy, PENDING APPROVAL** (not an established status; see docs/catalog/legacy-null-policy.md):',
+    '- `is_hidden = null` is treated as public **only** for records created before the attribute was added (2026-09-15 07:47 UTC); `null` on a later record is excluded as `invalid_ambiguous_is_hidden`.',
+    '- `lifecycle_status = null` is treated as public **only** for imported records (`source_kind` null) created before the attribute was added (2026-09-13 11:00 UTC); otherwise excluded as `invalid_lifecycle_status`.',
+    '- No backfill is performed; the stored values stay null until the policy is approved or changed.',
+    `- Legacy nulls relied on in this export: is_hidden null ${r.legacyNulls.is_hidden}, lifecycle_status null ${r.legacyNulls.lifecycle_status} (all created before the attributes existed; treated as public only under the PENDING APPROVAL rule above).`,
     `- Same-name records are **not** merged or dropped (same name is not the same product): ${r.sameNamePairs} same-name pairs remain among published rows.`, '',
     '## Placeholder text in published rows (counted, not changed)', '',
     `${r.placeholders.rowsWithPlaceholder} published rows contain at least one generic placeholder value.`, '', '| field = value | rows |', '|---|---:|',

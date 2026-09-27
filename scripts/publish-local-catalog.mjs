@@ -104,6 +104,7 @@ const isEmpty = value => value === null || value === undefined || (typeof value 
  * Visibility policy for live database exports (source kind "live_db"). A record is published only when
  * every visibility signal says "public"; anything missing or ambiguous is EXCLUDED (never included by
  * default), and a record without the visibility keys at all fails the publish.
+ * The legacy-null parts below are a PROPOSED policy, PENDING APPROVAL (docs/catalog/legacy-null-policy.md); no backfill.
  *   - is_hidden: false -> public; true -> hidden. null -> public ONLY for records created before the
  *     is_hidden attribute existed (Appwrite does not backfill defaults, so null there means "never set";
  *     hiding always writes true). null on a record created later, or any other value, is
