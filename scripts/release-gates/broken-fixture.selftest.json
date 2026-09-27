@@ -1,0 +1,7 @@
+{
+  "description": "Self-test only: a deliberately wrong expectation. The gate MUST fail on this fixture.",
+  "cases": [
+    { "path": "/medicines/1002", "name": "Concor 5mg Film-Coated Tablets" },
+    { "path": "/medicine/med_1002", "name": "Panadol Extra 500mg/65mg Tablets" }
+  ]
+}

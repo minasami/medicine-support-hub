@@ -70,12 +70,15 @@
     "test:eptts-phase1": "node --experimental-strip-types --test apps/web/src/lib/eptts-phase1.test.ts",
     "catalog:publish": "node scripts/publish-local-catalog.mjs",
     "catalog:publish:dev": "NODE_ENV=development CATALOG_UNSIGNED_DEV=1 node scripts/publish-local-catalog.mjs",
+    "gate:web": "node scripts/release-gates/web-release-gates.mjs",
+    "gate:selftest": "node scripts/release-gates/gate-selftest.mjs",
     "test:local-catalog": "node --experimental-strip-types --test scripts/tests/local-catalog.test.mjs scripts/tests/catalog-search.test.mjs",
     "bench:catalog-search": "node scripts/bench-catalog-search.mjs"
   },
   "private": true,
   "devDependencies": {
     "@capacitor/cli": "^6.2.0",
+    "playwright-core": "1.59.0",
     "prettier": "^3.8.3",
     "typescript": "~5.9.3"
   },
@@ -96,4 +99,3 @@
   },
   "packageManager": "pnpm@11.20.0"
 }
-
