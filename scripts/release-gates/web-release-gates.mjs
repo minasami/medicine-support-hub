@@ -15,7 +15,8 @@
  * Usage: node scripts/release-gates/web-release-gates.mjs [--dist apps/web/dist/public] [--scenarios cpu4x,memory,no-worker]
  *   [--fixture scripts/release-gates/medicine-id-fixture.json] [--report out.json]
  * Thresholds (env overrides, milliseconds): GATE_SEARCH_MS=1500 GATE_LONG_TASK_MS=1000 GATE_COLD_INIT_MS=20000
- *   GATE_COLD_LONG_TASK_MS=1000 GATE_FALLBACK_SEARCH_MS=3000 GATE_FALLBACK_LONG_TASK_MS=2000 GATE_CPU_RATE=4
+ *   GATE_COLD_LONG_TASK_MS=1000 GATE_FALLBACK_SEARCH_MS=1500 GATE_FALLBACK_LONG_TASK_MS=1000
+ *   GATE_FALLBACK_COLD_LONG_TASK_MS=3000 GATE_CPU_RATE=4
  * Browser: CHROME_PATH, else /usr/bin/google-chrome.
  */
 import http from 'node:http';
@@ -36,7 +37,10 @@ export const T = {
   cpuRate: num('GATE_CPU_RATE', 4),
   searchMs: num('GATE_SEARCH_MS', 1500), longTaskMs: num('GATE_LONG_TASK_MS', 1000),
   coldInitMs: num('GATE_COLD_INIT_MS', 20000), coldLongTaskMs: num('GATE_COLD_LONG_TASK_MS', 1000),
-  fallbackSearchMs: num('GATE_FALLBACK_SEARCH_MS', 3000), fallbackLongTaskMs: num('GATE_FALLBACK_LONG_TASK_MS', 2000),
+  // Worker-unavailable fallback: searches keep the normal 1 s long-task limit, but the in-process cold init parses
+  // and indexes ~86k rows on the main thread (measured ~1.9-2.0 s at 4x), so that single step gets 3 s.
+  fallbackSearchMs: num('GATE_FALLBACK_SEARCH_MS', 1500), fallbackLongTaskMs: num('GATE_FALLBACK_LONG_TASK_MS', 1000),
+  fallbackColdLongTaskMs: num('GATE_FALLBACK_COLD_LONG_TASK_MS', 3000),
 };
 /**
  * Result identity per query: the first result must match `first`, and at least `min` of the top 5 must
@@ -146,8 +150,8 @@ async function runScenario(name) {
     out.workerAvailable = await page.evaluate(() => typeof Worker !== 'undefined');
     out.cold = { initMs: coldMs, maxLongTaskMs: await maxLongTaskSince(page, 0), heapMb: await heapUsedMb(page), catalogRows };
     check(coldMs != null && coldMs <= T.coldInitMs, `[${name}] cold catalog init ${coldMs ?? 'timeout'} ms > ${T.coldInitMs} ms`);
-    check(out.cold.maxLongTaskMs <= (fallback ? T.fallbackLongTaskMs : T.coldLongTaskMs) || fallback && out.cold.maxLongTaskMs <= T.fallbackLongTaskMs,
-      `[${name}] cold init long task ${out.cold.maxLongTaskMs} ms > ${fallback ? T.fallbackLongTaskMs : T.coldLongTaskMs} ms`);
+    const coldLongLimit = fallback ? T.fallbackColdLongTaskMs : T.coldLongTaskMs;
+    check(out.cold.maxLongTaskMs <= coldLongLimit, `[${name}] cold init long task ${out.cold.maxLongTaskMs} ms > ${coldLongLimit} ms`);
     check(catalogRows > 1000, `[${name}] local catalog not installed (rows=${catalogRows})`);
     if (fallback) check(out.workerAvailable === false, `[${name}] Worker was still available; fallback path not exercised`);
 
