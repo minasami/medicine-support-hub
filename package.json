@@ -72,6 +72,7 @@
     "catalog:publish:dev": "NODE_ENV=development CATALOG_UNSIGNED_DEV=1 node scripts/publish-local-catalog.mjs",
     "test:local-catalog": "node --experimental-strip-types --test scripts/tests/local-catalog.test.mjs scripts/tests/catalog-search.test.mjs apps/web/src/lib/publication-eligibility.test.ts",
     "test:e2e:cloud-visibility": "node scripts/e2e/cloud-fallback-visibility.mjs",
+    "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
     "bench:catalog-search": "node scripts/bench-catalog-search.mjs"
   },
   "private": true,

@@ -66,7 +66,23 @@ export type MedicineListItem = {
   merged_into_canonical_id?: number | null;
   /** Content lifecycle (published / withdrawn / archived / ...); null on legacy imported rows. */
   lifecycle_status?: string | null;
+  /** Provenance and creation time: inputs of the shared visibility policy (catalog-visibility-policy.mjs). */
+  source_kind?: string | null;
+  $createdAt?: string | null;
+  /** Where this row came from; only "signed_catalog" rows skip the detail page's eligibility check. */
+  visibility_source?: "signed_catalog" | "cloud" | "static_unverified" | null;
 };
+
+/** The cloud could not confirm a record's visibility (quota, 5xx, timeout, offline): never guess. */
+export class CatalogVerificationError extends Error {
+  type = "msh_catalog_unverified";
+  constructor(cause?: unknown) {
+    super("Could not verify this product right now.");
+    this.name = "CatalogVerificationError";
+    (this as { cause?: unknown }).cause = cause;
+  }
+}
+export const LIVE_LOOKUP_TIMEOUT_MS = 10_000;
 
 export type MedicineSort =
   | "search_score"
@@ -123,7 +139,7 @@ function getDatabases(): Databases | null {
 
 function mapDoc(doc: Record<string, unknown>): MedicineListItem {
   const cid = Number(doc.canonical_id ?? 0);
-  return {
+  const item: MedicineListItem = {
     $id: typeof doc.$id === "string" ? doc.$id : undefined,
     canonical_id: cid || 0,
     name_en: (doc.name_en as string) || null,
@@ -161,7 +177,16 @@ function mapDoc(doc: Record<string, unknown>): MedicineListItem {
         : null,
     lifecycle_status:
       typeof doc.lifecycle_status === "string" ? doc.lifecycle_status : null,
+    visibility_source: "cloud",
   };
+  // Visibility inputs are copied RAW and only when present: the shared policy distinguishes null
+  // ("never set", legacy rule) from a missing key (unverifiable -> never public).
+  const out = item as Record<string, unknown>;
+  for (const key of ["is_hidden", "merged_into_id", "merged_into_canonical_id", "lifecycle_status", "source_kind", "$createdAt"]) {
+    if (Object.prototype.hasOwnProperty.call(doc, key)) out[key] = doc[key] ?? null;
+    else delete out[key];
+  }
+  return item;
 }
 
 function containsOrSearch(attr: string, value: string): string {
@@ -361,6 +386,7 @@ async function loadLegacyStaticDataset(): Promise<MedicineListItem[]> {
     const mapped: MedicineListItem[] = list.map((d: Record<string, unknown>) => ({
       ...mapDoc(d),
       id_source: "static_dataset" as const,
+      visibility_source: "static_unverified" as const,
     }));
     staticCache = mapped;
     return mapped;
@@ -398,9 +424,6 @@ async function legacyStaticPage(
   };
 }
 
-async function loadStaticDataset(): Promise<MedicineListItem[]> {
-  return loadLegacyStaticDataset();
-}
 
 /**
  * Local-catalog page: answered by the catalog Web Worker from a precomputed index
@@ -419,7 +442,7 @@ async function staticPage(
       filters: { ...filters, query: undefined, searchAttr: undefined, includeHidden: undefined } });
     // No complete verified catalog (e.g. a missing or corrupt piece): keep the pre-catalog behaviour.
     if (!page) return legacyStaticPage(term, limit, cursorAfter && cursorAfter.includes(":") ? null : cursorAfter, filters);
-    return { items: page.items, total: page.total, limit, source: "local_catalog", searchAttr: null,
+    return { items: page.items.map((item) => ({ ...item, visibility_source: "signed_catalog" as const })), total: page.total, limit, source: "local_catalog", searchAttr: null,
       catalogVersion: page.version, catalogDataAsOf: page.dataAsOf,
       nextCursor: page.nextCursor, hasMore: page.hasMore, connectionError: false, errorMessage: null };
   } catch (error) {
@@ -428,43 +451,50 @@ async function staticPage(
   }
 }
 
-async function fetchLiveMedicineByCanonicalId(canonicalId: number): Promise<MedicineListItem | null> {
+/**
+ * Single-record lookup in the live collection (used when the verified on-device catalog is unavailable).
+ * Returns the live document (the detail page then applies the shared visibility policy) or null when the
+ * collection authoritatively has no such record. ANY failure to get that answer (read quota 402, 5xx, timeout,
+ * offline, no client) throws CatalogVerificationError: the bundled static dataset is NOT used here, because its
+ * rows carry no visibility fields and could show a hidden / merged record or supply an unverified merge target.
+ */
+async function fetchLiveMedicineByCanonicalId(canonicalId: number, opts: LookupOptions = {}): Promise<MedicineListItem | null> {
   const id = Number(canonicalId);
   if (!Number.isFinite(id) || id <= 0) return null;
   const db = getDatabases();
-  if (db) {
-    try {
-      const queries = [Query.equal("canonical_id", [id]), Query.limit(1)];
-      // With the local catalog enabled the db guard blocks ordinary `medicines` reads, which used to send this
-      // fallback straight to the bundled static dataset: rows there carry no visibility fields, so a hidden or
-      // merged record was shown as a normal product. Read the single live document instead (one narrow,
-      // read-limit-aware request, only when the verified on-device catalog is unavailable) so the detail page
-      // can apply publication eligibility (see publication-eligibility.ts).
-      const res = isLocalCatalogEnabled()
-        ? await listCatalogDocumentsFromCloud(db, DATABASE_ID, COLLECTION_ID, queries)
-        : await db.listDocuments(DATABASE_ID, COLLECTION_ID, queries);
-      const docs = res?.documents || [];
-      if (docs.length) return mapDoc(docs[0] as Record<string, unknown>);
-      return null; // Authoritative answer: no such live record.
-    } catch {
-      /* offline / unavailable: fall through to the bundled static dataset */
-    }
-  }
+  if (!db) throw new CatalogVerificationError("no Appwrite client");
+  const queries = [Query.equal("canonical_id", [id]), Query.limit(1)];
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const list = await loadStaticDataset();
-    return list.find((m) => Number(m.canonical_id) === id) || null;
-  } catch {
-    return null;
+    // With the local catalog enabled the db guard blocks ordinary `medicines` reads; use the narrow,
+    // read-limit-aware cloud read instead.
+    const read = isLocalCatalogEnabled()
+      ? listCatalogDocumentsFromCloud(db, DATABASE_ID, COLLECTION_ID, queries, { fresh: opts.fresh })
+      : db.listDocuments(DATABASE_ID, COLLECTION_ID, queries);
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`timed out after ${LIVE_LOOKUP_TIMEOUT_MS} ms`)), LIVE_LOOKUP_TIMEOUT_MS);
+    });
+    const res = (await Promise.race([read, timeout])) as { documents?: unknown[] };
+    const docs = res?.documents || [];
+    return docs.length ? mapDoc(docs[0] as Record<string, unknown>) : null;
+  } catch (error) {
+    throw new CatalogVerificationError(error);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
-export async function fetchMedicineByCanonicalId(canonicalId: number): Promise<MedicineListItem | null> {
-  if (!isLocalCatalogEnabled()) return fetchLiveMedicineByCanonicalId(canonicalId);
+/** `fresh`: user-initiated retry; performs a new live request (no reuse of a previous error or breaker state). */
+export type LookupOptions = { fresh?: boolean };
+
+export async function fetchMedicineByCanonicalId(canonicalId: number, opts: LookupOptions = {}): Promise<MedicineListItem | null> {
+  if (!isLocalCatalogEnabled()) return fetchLiveMedicineByCanonicalId(canonicalId, opts);
   const id = Number(canonicalId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
-  if (!(await isLocalCatalogReadyInWorker())) return fetchLiveMedicineByCanonicalId(id); // Cloud fallback.
+  if (!(await isLocalCatalogReadyInWorker())) return fetchLiveMedicineByCanonicalId(id, opts); // Cloud fallback.
   // O(1) id lookup in the worker (previously: map all ~86k rows, then a linear find).
-  return localCatalogItem(id);
+  const item = await localCatalogItem(id);
+  return item ? { ...item, visibility_source: "signed_catalog" } : null;
 }
 
 export async function fetchMedicineByName(name: string): Promise<MedicineListItem | null> {

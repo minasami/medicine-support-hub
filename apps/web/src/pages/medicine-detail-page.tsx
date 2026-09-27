@@ -26,6 +26,7 @@ import {
   fetchMedicineByCanonicalId,
   fetchMedicineByName,
   fetchMedicinesPage,
+  CatalogVerificationError,
   type MedicineListItem,
 } from "@/lib/medicines-appwrite-page";
 import { mergeProductWithSession } from "@/lib/session-medicine-enrichment";
@@ -58,7 +59,7 @@ type Product = {
 };
 
 function fromAppwriteItem(item: MedicineListItem): Product {
-  return {
+  const product: Product = {
     id: item.$id || String(item.canonical_id),
     canonical_id: item.canonical_id,
     name_en: item.name_en,
@@ -77,11 +78,23 @@ function fromAppwriteItem(item: MedicineListItem): Product {
     merged_into_id: item.merged_into_id,
     merged_into_canonical_id: item.merged_into_canonical_id,
     lifecycle_status: item.lifecycle_status ?? null,
+    source_kind: item.source_kind,
+    $createdAt: item.$createdAt,
+    visibility_source: item.visibility_source ?? null,
   };
+  // Keep "absent" distinct from null for the shared visibility policy (absent = unverifiable).
+  for (const key of ["is_hidden", "merged_into_id", "merged_into_canonical_id", "lifecycle_status", "source_kind", "$createdAt"] as const) {
+    if (!Object.prototype.hasOwnProperty.call(item, key)) delete (product as Record<string, unknown>)[key];
+  }
+  return product;
 }
+
+/** Error code for "visibility could not be verified online" (rendered as the load-error state with retry). */
+const UNVERIFIED = "__catalog_unverified__";
 
 async function resolveCatalogProduct(
   idOrName: string,
+  fresh = false,
 ): Promise<Product | null> {
   const nameKey = isNameKeyedCatalogId(idOrName)
     ? parseNameKeyedCatalogId(idOrName)
@@ -92,17 +105,20 @@ async function resolveCatalogProduct(
   // Resolve them by id; never fuzzy-search the literal "med_1002" (that matched unrelated products).
   const legacyDocId = /^med_(\d+)$/i.exec(searchKey);
   if (legacyDocId && !nameKey) {
-    const byId = await fetchMedicineByCanonicalId(Number(legacyDocId[1]));
+    const byId = await fetchMedicineByCanonicalId(Number(legacyDocId[1]), { fresh });
     if (byId && !isPlaceholderCatalogProduct(fromAppwriteItem(byId))) return fromAppwriteItem(byId);
     return null;
   }
 
   if (/^\d+$/.test(searchKey) && !isSyntheticStaticCatalogId(searchKey)) {
-    const byId = await fetchMedicineByCanonicalId(Number(searchKey));
+    const byId = await fetchMedicineByCanonicalId(Number(searchKey), { fresh });
     if (byId) {
       const p = fromAppwriteItem(byId);
       if (!isPlaceholderCatalogProduct(p)) return p;
     }
+    // A canonical id lookup is authoritative (signed catalog or live collection): no name/API guessing that
+    // could surface an unverified row for this id.
+    return null;
   }
 
   if (nameKey || !/^\d+$/.test(searchKey)) {
@@ -188,7 +204,7 @@ async function resolveCatalogProduct(
   return null;
 }
 
-function useCatalogProduct(idOrName: string | undefined): {
+function useCatalogProduct(idOrName: string | undefined, retryNonce = 0): {
   product: Product | null;
   loading: boolean;
   error: string | null;
@@ -209,7 +225,7 @@ function useCatalogProduct(idOrName: string | undefined): {
       setLoading(true);
       setError(null);
       try {
-        const best = await resolveCatalogProduct(idOrName);
+        const best = await resolveCatalogProduct(idOrName, retryNonce > 0);
         if (!cancelled) {
           if (!best) {
             setError("Product not found");
@@ -220,7 +236,8 @@ function useCatalogProduct(idOrName: string | undefined): {
         }
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : String(e));
+          setProduct(null);
+          setError(e instanceof CatalogVerificationError ? UNVERIFIED : e instanceof Error ? e.message : String(e));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -230,7 +247,7 @@ function useCatalogProduct(idOrName: string | undefined): {
     return () => {
       cancelled = true;
     };
-  }, [idOrName]);
+  }, [idOrName, retryNonce]);
 
   return { product, loading, error, setProduct };
 }
@@ -244,7 +261,9 @@ export default function MedicineDetailPage() {
   const { language } = useLanguage();
   const ar = language === "ar";
   const t = (en: string, arText: string) => (ar ? arText : en);
-  const { product: loadedProduct, loading, error, setProduct } = useCatalogProduct(id);
+  // Retry = a new nonce: the lookup (and any merge-target lookup) runs again with a fresh live request.
+  const [retryNonce, setRetryNonce] = useState(0);
+  const { product: loadedProduct, loading, error: rawError, setProduct } = useCatalogProduct(id, retryNonce);
   const [, navigate] = useLocation();
   const { session, profile, loading: authLoading } = usePatientAuth();
   const { user } = useRole();
@@ -261,7 +280,7 @@ export default function MedicineDetailPage() {
     if (!loadedProduct || !blocked || isAdmin || authLoading) return;
     let cancelled = false;
     void resolvePublicRecord<Product>(loadedProduct, async (cid) => {
-      const item = await fetchMedicineByCanonicalId(cid);
+      const item = await fetchMedicineByCanonicalId(cid, { fresh: retryNonce > 0 });
       return item ? fromAppwriteItem(item) : null;
     }).then((r) => {
       if (cancelled) return;
@@ -271,10 +290,20 @@ export default function MedicineDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [loadedProduct, blocked, isAdmin, authLoading, navigate]);
+  }, [loadedProduct, blocked, isAdmin, authLoading, navigate, retryNonce]);
   const publicBlocked = Boolean(loadedProduct && blocked && !isAdmin);
   // A blocked record is never rendered for public visitors: it falls through to the unavailable state below.
   const product = publicBlocked ? null : loadedProduct;
+  // Visibility could not be verified (initial lookup or merge-target lookup failed): load-error state with retry,
+  // never a guessed product, never "unavailable", never a redirect.
+  const unverified = rawError === UNVERIFIED || (publicBlocked && resolution?.kind === "error");
+  const error = unverified
+    ? t(
+        "We couldn't verify this product right now. Check your connection and try again.",
+        "تعذّر التحقق من هذا المنتج الآن. تحقّق من اتصالك وحاول مرة أخرى.",
+      )
+    : rawError;
+  const canRetry = Boolean(error && error !== "Product not found" && error !== "Missing product id");
 
   const whoEssential = useMemo(() => {
     if (!product) return false;
@@ -334,6 +363,16 @@ export default function MedicineDetailPage() {
             {t("Back to encyclopedia", "العودة للموسوعة")}
           </a>
         </Button>
+        {canRetry ? (
+          <Button
+            variant="default"
+            className="ms-2"
+            data-testid="medicine-retry"
+            onClick={() => setRetryNonce((n) => n + 1)}
+          >
+            {t("Try again", "حاول مرة أخرى")}
+          </Button>
+        ) : null}
         {id && (
           <p className="text-sm text-muted-foreground space-x-2">
             <a
