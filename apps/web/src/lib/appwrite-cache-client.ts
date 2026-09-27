@@ -1,3 +1,5 @@
+import { isLocalCatalogEnabled } from "./local-catalog";
+import { fetchMedicinesPage } from "./medicines-appwrite-page";
 // apps/web/src/lib/appwrite-cache-client.ts
 import { Client, Databases, Query } from "appwrite";
 import { hasArabicScript } from "@/lib/arabic-transliterate";
@@ -42,6 +44,18 @@ export async function fetchMedicinesFastCache(
   searchQuery: string,
   fallbackSupabaseFetch: () => Promise<CachedMedicine[]>
 ): Promise<CachedMedicine[]> {
+  if (isLocalCatalogEnabled()) {
+    const page = await fetchMedicinesPage({ limit: 50, filters: { query: searchQuery } });
+    if (page.connectionError) throw new Error(page.errorMessage || "Local catalog unavailable");
+    return page.items.map(doc => ({
+      canonical_id: doc.canonical_id, name_en: doc.name_en || "", name_ar: doc.name_ar || "",
+      scientific_name: doc.scientific_name || "", manufacturer: doc.manufacturer || "",
+      drug_class: doc.drug_class || "", route: doc.route || "", category: doc.category || "",
+      dosage_form: doc.dosage_form || "", strength: doc.strength || "",
+      current_price_egp: doc.current_price_egp || 0, image_url: doc.image_url || "",
+    }));
+  }
+
   if (databases && APPWRITE_PROJECT_ID) {
     try {
       const term = searchQuery.trim();
@@ -99,3 +113,4 @@ export async function fetchMedicinesFastCache(
   // Transparent fallback to Supabase PostgreSQL
   return fallbackSupabaseFetch();
 }
+

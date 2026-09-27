@@ -7,7 +7,7 @@
     "dev": "pnpm --filter @workspace/web dev",
     "typecheck": "pnpm exec tsc -b lib/api-client-react/tsconfig.json && pnpm --filter @workspace/web typecheck",
     "generate:seo": "node scripts/generate-seo-artifacts.mjs",
-    "build": "pnpm run generate:seo && pnpm --filter @workspace/web build",
+    "build": "pnpm run catalog:publish && pnpm run generate:seo && pnpm --filter @workspace/web build",
     "build:appwrite": "node scripts/prepare-static-dataset.mjs && node scripts/prepare-appwrite-native-deps.mjs && pnpm run build && node scripts/prepare-appwrite-static.mjs",
     "validate": "pnpm run typecheck && pnpm run build",
     "validate:ts": "node node_modules/typescript/lib/tsc.js -p lib/api-client-react/tsconfig.json --noEmit && node node_modules/typescript/lib/tsc.js -p apps/web/tsconfig.json --noEmit && echo TypeScript OK",
@@ -67,7 +67,10 @@
     "photos:enrich:pass7:dry": "node scripts/enrich-product-photos-pass7-crawl4ai.mjs --dry-run",
     "photos:enrich:pass7": "node scripts/enrich-product-photos-pass7-crawl4ai.mjs --write",
     "photos:enrich:pass7:all": "node scripts/enrich-product-photos-pass7-crawl4ai.mjs --scrape --write",
-    "test:eptts-phase1": "node --experimental-strip-types --test apps/web/src/lib/eptts-phase1.test.ts"
+    "test:eptts-phase1": "node --experimental-strip-types --test apps/web/src/lib/eptts-phase1.test.ts",
+    "catalog:publish": "node scripts/publish-local-catalog.mjs",
+    "catalog:publish:dev": "NODE_ENV=development CATALOG_UNSIGNED_DEV=1 node scripts/publish-local-catalog.mjs",
+    "test:local-catalog": "node --experimental-strip-types --test scripts/tests/local-catalog.test.mjs"
   },
   "private": true,
   "devDependencies": {
@@ -92,3 +95,4 @@
   },
   "packageManager": "pnpm@11.20.0"
 }
+

@@ -1,3 +1,5 @@
+import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
+import { rankMedicineResults } from "./rank-medicine-results";
 /**
  * Appwrite-backed medicines catalog page loader.
  * Resilient: retries without order on failure; static JSON fallback;
@@ -88,7 +90,9 @@ export type MedicinePageResult = {
   items: MedicineListItem[];
   total: number;
   limit: number;
-  source: "appwrite" | "static_fallback";
+  source: "appwrite" | "static_fallback" | "local_catalog";
+  catalogVersion?: string;
+  catalogDataAsOf?: string | null;
   searchAttr?: string | null;
   nextCursor: string | null;
   hasMore: boolean;
@@ -342,7 +346,7 @@ function matchesTerm(m: MedicineListItem, term: string): boolean {
 
 let staticCache: MedicineListItem[] | null = null;
 
-async function loadStaticDataset(): Promise<MedicineListItem[]> {
+async function loadLegacyStaticDataset(): Promise<MedicineListItem[]> {
   if (staticCache) return staticCache;
   try {
     const res = await fetch("/data/egyptian-medicines-dataset.json");
@@ -360,13 +364,13 @@ async function loadStaticDataset(): Promise<MedicineListItem[]> {
   }
 }
 
-async function staticPage(
+async function legacyStaticPage(
   term: string,
   limit: number,
   cursorAfter: string | null,
   filters: MedicinePageFilters = {},
 ): Promise<MedicinePageResult> {
-  const list = await loadStaticDataset();
+  const list = await loadLegacyStaticDataset();
   let filtered = term ? list.filter((m) => matchesTerm(m, term)) : list;
   filtered = applyClientFilters(filtered, filters);
   let start = 0;
@@ -389,7 +393,57 @@ async function staticPage(
   };
 }
 
-export async function fetchMedicineByCanonicalId(canonicalId: number): Promise<MedicineListItem | null> {
+async function loadStaticDataset(): Promise<MedicineListItem[]> {
+  if (!isLocalCatalogEnabled()) return loadLegacyStaticDataset();
+  const snapshot = await getLocalCatalogOrNull();
+  if (!snapshot) return loadLegacyStaticDataset();
+  return snapshot.medicines.map(row => ({ ...mapDoc(row), id_source: row.id_source }));
+}
+
+async function staticPage(
+  term: string,
+  limit: number,
+  cursorAfter: string | null,
+  filters: MedicinePageFilters = {},
+  offset = 0,
+): Promise<MedicinePageResult> {
+  if (!isLocalCatalogEnabled()) return legacyStaticPage(term, limit, cursorAfter, filters);
+  try {
+    const snapshot = await getLocalCatalogOrNull();
+    // No complete verified catalog (e.g. a missing or corrupt piece): keep the pre-catalog behaviour.
+    if (!snapshot) return legacyStaticPage(term, limit, cursorAfter && cursorAfter.includes(":") ? null : cursorAfter, filters);
+    const list = snapshot.medicines.map(row => ({ ...mapDoc(row), id_source: row.id_source }));
+    const variants = term ? expandSearchQuery(term, EXPAND_MAX) : [];
+    let filtered = applyClientFilters(list, filters);
+    if (term) filtered = filtered.filter(m => variants.some(q => matchesTerm(m, q)));
+    const sort = filters.sort || "search_score";
+    filtered.sort((a, b) => {
+      if (sort === "name") return String(a.name_en).localeCompare(String(b.name_en)) || a.canonical_id - b.canonical_id;
+      const field = sort === "trending" ? "search_count_30d" : sort === "completeness" ? "completeness_score" : "search_score";
+      return Number(b[field] || 0) - Number(a[field] || 0) || a.canonical_id - b.canonical_id;
+    });
+    if (term && sort === "search_score") filtered = rankMedicineResults(filtered, term);
+    let start = Math.max(0, Math.floor(offset));
+    if (cursorAfter) {
+      const [version, id] = cursorAfter.split(":");
+      if (version !== snapshot.version) throw new Error("Catalog updated. Search again to refresh results.");
+      const index = filtered.findIndex(row => String(row.canonical_id) === id);
+      if (index < 0) throw new Error("Catalog page changed. Search again to refresh results.");
+      start = index + 1;
+    }
+    const items = filtered.slice(start, start + limit);
+    const hasMore = start + items.length < filtered.length;
+    return { items, total: filtered.length, limit, source: "local_catalog", searchAttr: null,
+      catalogVersion: snapshot.version, catalogDataAsOf: snapshot.dataAsOf,
+      nextCursor: hasMore && items.length ? `${snapshot.version}:${items[items.length - 1].canonical_id}` : null,
+      hasMore, connectionError: false, errorMessage: null };
+  } catch (error) {
+    return { items: [], total: 0, limit, source: "local_catalog", nextCursor: null, hasMore: false,
+      connectionError: true, errorMessage: error instanceof Error ? error.message : "Catalog unavailable offline" };
+  }
+}
+
+async function fetchLiveMedicineByCanonicalId(canonicalId: number): Promise<MedicineListItem | null> {
   const id = Number(canonicalId);
   if (!Number.isFinite(id) || id <= 0) return null;
   const db = getDatabases();
@@ -411,6 +465,15 @@ export async function fetchMedicineByCanonicalId(canonicalId: number): Promise<M
   } catch {
     return null;
   }
+}
+
+export async function fetchMedicineByCanonicalId(canonicalId: number): Promise<MedicineListItem | null> {
+  if (!isLocalCatalogEnabled()) return fetchLiveMedicineByCanonicalId(canonicalId);
+  const id = Number(canonicalId);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  if (!(await getLocalCatalogOrNull())) return fetchLiveMedicineByCanonicalId(id); // Cloud fallback.
+  const list = await loadStaticDataset();
+  return list.find(row => row.canonical_id === id) || null;
 }
 
 export async function fetchMedicineByName(name: string): Promise<MedicineListItem | null> {
@@ -622,8 +685,12 @@ export async function fetchMedicinesPage(opts: {
   const limit = Math.min(APPWRITE_PAGE_MAX, Math.max(1, opts.limit ?? 24));
   const filters = opts.filters || {};
   const cursorAfter = opts.cursorAfter || null;
-  const db = getDatabases();
   const term = (filters.query || "").trim();
+  if (isLocalCatalogEnabled() && !filters.includeHidden) {
+    // Serve from the verified local catalog; if none is available, continue with the cloud path below.
+    if (await getLocalCatalogOrNull()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
+  }
+  const db = getDatabases();
   const emptyOk = (): MedicinePageResult => ({
     items: [],
     total: 0,
@@ -780,3 +847,4 @@ export async function fetchMedicinesPage(opts: {
     };
   }
 }
+

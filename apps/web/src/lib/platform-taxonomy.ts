@@ -1,3 +1,4 @@
+import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
 /**
  * Platform taxonomy (active learning / crowdsourced catalog enrichment).
  *
@@ -308,6 +309,18 @@ export async function loadScientificIngredientOptions(): Promise<
     });
   }
 
+  const snapshot = isLocalCatalogEnabled() ? await getLocalCatalogOrNull() : null;
+  if (snapshot) {
+  for (const doc of snapshot.medicines) {
+    const name = String(doc.scientific_name || "").trim();
+    if (!name || /^active (pharmaceutical )?ingredient/i.test(name)) continue;
+    const cls = String(doc.drug_class || "").trim();
+    const key = normalizeTaxonomyKey(name);
+    if (!byName.has(key)) byName.set(key, { label: name, value: name, drugClasses: new Set() });
+    if (cls && !/^therapeutic category$/i.test(cls)) byName.get(key)!.drugClasses.add(cls);
+  }
+
+  } else {
   const db = getDatabases();
   if (db) {
     try {
@@ -349,6 +362,8 @@ export async function loadScientificIngredientOptions(): Promise<
     }
   }
 
+  }
+
   return Array.from(byName.values())
     .map((row) => {
       const classList = Array.from(row.drugClasses);
@@ -381,3 +396,4 @@ export function invalidateTaxonomyCache(kind?: TaxonomyKind) {
     inFlight.clear();
   }
 }
+

@@ -30,18 +30,18 @@ const DATABASE_ID = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const COLLECTION_ID =
   process.env.APPWRITE_MEDICINES_COLLECTION_ID || "medicines";
 
-const PAGE = 2500;
+const PAGE = 100;
 
 if (!API_KEY) {
   console.error("APPWRITE_API_KEY is required");
   process.exit(1);
 }
 
-async function listPage(offset) {
+async function listPage(cursor) {
   const queries = [
     JSON.stringify({ method: "limit", values: [PAGE] }),
-    JSON.stringify({ method: "offset", values: [offset] }),
-    JSON.stringify({ method: "orderAsc", values: ["canonical_id"] }),
+    JSON.stringify({ method: "orderAsc", attribute: "$id" }),
+    ...(cursor ? [JSON.stringify({ method: "cursorAfter", values: [cursor] })] : []),
   ];
   // Appwrite REST: queries[] as query params
   const qs = queries
@@ -63,11 +63,13 @@ async function listPage(offset) {
 
       if (!res.ok) {
         const text = await res.text();
-        throw new Error(`Appwrite ${res.status}: ${text.slice(0, 400)}`);
+        const error = new Error(`Appwrite ${res.status}: ${text.slice(0, 400)}`);
+        error.noRetry = res.status >= 400 && res.status < 500 && res.status !== 429;
+        throw error;
       }
       return await res.json();
     } catch (err) {
-      if (attempts >= 5) throw err;
+      if (err.noRetry || attempts >= 5) throw err;
       console.warn(`[export-appwrite-medicines] Fetch attempt ${attempts} failed (${err.message}), retrying in ${attempts * 2}s...`);
       await new Promise((r) => setTimeout(r, attempts * 2000));
     }
@@ -77,6 +79,21 @@ async function listPage(offset) {
 function pick(doc) {
   return {
     $id: doc.$id,
+    lifecycle_status: doc.lifecycle_status ?? null,
+    is_hidden: doc.is_hidden === true,
+    merged_into_id: doc.merged_into_id ?? null,
+    merged_into_canonical_id: doc.merged_into_canonical_id ?? null,
+    dosage_form: doc.dosage_form ?? null,
+    strength: doc.strength ?? null,
+    company_slug: doc.company_slug ?? null,
+    ingredients: doc.ingredients ?? null,
+    description: doc.description ?? null,
+    image_url: doc.image_url ?? null,
+    is_medcare_toll: doc.is_medcare_toll === true,
+    toll_manufacturer: doc.toll_manufacturer ?? null,
+    search_score: doc.search_score ?? null,
+    search_count_30d: doc.search_count_30d ?? null,
+    completeness_score: doc.completeness_score ?? null,
     canonical_id:
       doc.canonical_id != null ? Number(doc.canonical_id) : null,
     name_en: doc.name_en || null,
@@ -100,19 +117,20 @@ async function main() {
   console.log(`  ${ENDPOINT} / ${DATABASE_ID} / ${COLLECTION_ID}`);
 
   const all = [];
-  let offset = 0;
+  let cursor = null;
   let total = null;
 
   for (;;) {
-    const page = await listPage(offset);
+    const page = await listPage(cursor);
     const docs = page.documents || [];
     if (total == null) total = page.total ?? docs.length;
     for (const d of docs) all.push(pick(d));
     console.log(`  fetched ${all.length}${total != null ? ` / ${total}` : ""}`);
     if (docs.length < PAGE) break;
-    offset += PAGE;
-    // safety cap
-    if (offset > 500000) break;
+    const nextCursor = docs[docs.length - 1].$id;
+    if (!nextCursor || nextCursor === cursor) throw new Error("Export cursor did not advance");
+    cursor = nextCursor;
+    if (all.length > 500000) throw new Error("Export safety limit exceeded; refusing a partial snapshot");
   }
 
   fs.mkdirSync(reportDir, { recursive: true });
@@ -134,3 +152,4 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+

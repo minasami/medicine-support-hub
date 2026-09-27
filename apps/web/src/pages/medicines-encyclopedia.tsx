@@ -108,6 +108,7 @@ export default function MedicinesEncyclopediaPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
+  const [catalogDataAsOf, setCatalogDataAsOf] = useState<string | null | undefined>(undefined);
   const [hasMore, setHasMore] = useState(false);
   const [view, setView] = useState<CatalogView>(() => readStoredView());
   const [showIngredient, setShowIngredient] = useState(true);
@@ -167,6 +168,7 @@ export default function MedicinesEncyclopediaPage() {
           nextQuery,
         );
         setTotal(page.total);
+        setCatalogDataAsOf(page.source === "local_catalog" ? page.catalogDataAsOf ?? null : undefined);
         setHasMore(page.hasMore);
         nextCursorRef.current = page.nextCursor;
         if (mode === "replace") {
@@ -290,8 +292,8 @@ export default function MedicinesEncyclopediaPage() {
             </h1>
             <p className="hidden sm:block text-xs text-muted-foreground mt-0.5">
               {t(
-                "Search and browse the live catalog — one place for names, barcodes, companies, and ingredients.",
-                "ابحث وتصفح الكتالوج المباشر — مكان واحد للأسماء والباركود والشركات والمواد الفعالة.",
+                "Search medicines by name, barcode, company, or ingredient.",
+                "ابحث عن الأدوية بالاسم أو الباركود أو الشركة أو المادة الفعالة.",
               )}
             </p>
           </div>
@@ -302,6 +304,14 @@ export default function MedicinesEncyclopediaPage() {
             </Button>
           </Link>
         </div>
+        {catalogDataAsOf !== undefined && (
+          <p className="mb-2 text-xs text-muted-foreground" role="status">
+            {catalogDataAsOf
+              ? t(`Catalog updated ${new Date(catalogDataAsOf).toLocaleDateString()}.`, `آخر تحديث للكتالوج ${new Date(catalogDataAsOf).toLocaleDateString()}.`)
+              : t("Catalog update date unavailable.", "تاريخ تحديث الكتالوج غير متاح.")}
+            {" "}{t("Prices are estimates; confirm price and availability with the pharmacy.", "الأسعار استرشادية؛ تأكد من السعر والتوفر لدى الصيدلية.")}
+          </p>
+        )}
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5">
           <div className="relative flex-1 min-w-0">
             <button
@@ -648,3 +658,4 @@ export default function MedicinesEncyclopediaPage() {
     </div>
   );
 }
+

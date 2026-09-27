@@ -1,8 +1,9 @@
 /**
  * Resolve a scanned product barcode or QR payload to encyclopedia candidates.
- * Order: Appwrite → static dataset → name search → Open Product Facts.
+ * Order: local catalog → local name search → Open Product Facts.
  */
 import { Client, Databases, Query } from "appwrite";
+import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
 import { lookupOpenProductFacts } from "./open-product-facts";
 import { encyclopediaProductUrl } from "./catalog-links";
 import { parseScanPayload } from "./scan-payload";
@@ -105,7 +106,7 @@ async function lookupAppwrite(barcode: string): Promise<BarcodeHit[]> {
   }
 }
 
-async function lookupStatic(barcode: string): Promise<BarcodeHit[]> {
+async function lookupLegacyStatic(barcode: string): Promise<BarcodeHit[]> {
   try {
     const res = await fetch("/data/egyptian-medicines-dataset.json");
     const data = await res.json();
@@ -114,6 +115,39 @@ async function lookupStatic(barcode: string): Promise<BarcodeHit[]> {
       : Array.isArray(data)
         ? data
         : [];
+    const hits: BarcodeHit[] = [];
+    for (const m of list) {
+      const bc = String(m.barcode || "");
+      if (!bc || !barcodesMatch(bc, barcode)) continue;
+      hits.push({
+        canonical_id: Number(m.canonical_id || m.id || 0),
+        name_en: String(m.name_en || m.name || ""),
+        name_ar: m.name_ar ? String(m.name_ar) : undefined,
+        manufacturer: m.manufacturer ? String(m.manufacturer) : undefined,
+        scientific_name: m.scientific_name ? String(m.scientific_name) : undefined,
+        drug_class: m.drug_class ? String(m.drug_class) : undefined,
+        barcode: bc,
+        code: m.code ? String(m.code) : undefined,
+        current_price_egp:
+          m.current_price_egp == null ? null : Number(m.current_price_egp),
+        product_type: m.product_type ? String(m.product_type) : undefined,
+        image_url: m.image_url ? String(m.image_url) : undefined,
+        source: "static",
+      });
+      if (hits.length >= 10) break;
+    }
+    return hits.filter((h) => h.name_en);
+  } catch {
+    return [];
+  }
+}
+
+async function lookupStatic(barcode: string): Promise<BarcodeHit[]> {
+  if (!isLocalCatalogEnabled()) return lookupLegacyStatic(barcode);
+  try {
+    const snapshot = await getLocalCatalogOrNull();
+    if (!snapshot) return lookupLegacyStatic(barcode);
+    const list = snapshot.medicines;
     const hits: BarcodeHit[] = [];
     for (const m of list) {
       const bc = String(m.barcode || "");
@@ -187,10 +221,10 @@ export async function lookupBarcode(raw: string): Promise<{
     return { barcode: raw, hits: named };
   }
 
-  const [remote, local] = await Promise.all([
-    lookupAppwrite(barcode),
-    lookupStatic(barcode),
-  ]);
+  const local = await lookupStatic(barcode);
+  // Only skip the cloud when a complete verified local catalog answered the lookup.
+  const localCatalogReady = isLocalCatalogEnabled() && (await getLocalCatalogOrNull()) !== null;
+  const remote = localCatalogReady ? [] : await lookupAppwrite(barcode);
 
   const byKey = new Map<string, BarcodeHit>();
   for (const h of [...remote, ...local]) {
@@ -227,3 +261,4 @@ export function medicineUrlForHit(hit: BarcodeHit): string {
     idSource: hit.source === "appwrite" ? "live_db" : "unknown",
   });
 }
+
