@@ -84,8 +84,9 @@ let unguardedList: ReadFn | null = null;
  * read-limit circuit breaker.
  */
 export async function listCatalogDocumentsFromCloud(db: Databases, databaseId: string, collectionId: string,
-  queries: string[]): Promise<{ documents: unknown[]; total: number }> {
-  if (isCloudDataPaused()) throw new CloudDataUnavailableError();
+  queries: string[], options: { fresh?: boolean } = {}): Promise<{ documents: unknown[]; total: number }> {
+  // `fresh`: a user-initiated retry sends one real request even while the read-limit breaker is open.
+  if (!options.fresh && isCloudDataPaused()) throw new CloudDataUnavailableError();
   const list = unguardedList || (Databases.prototype as unknown as { listDocuments: ReadFn }).listDocuments;
   try {
     return await list.call(db, databaseId, collectionId, queries) as { documents: unknown[]; total: number };

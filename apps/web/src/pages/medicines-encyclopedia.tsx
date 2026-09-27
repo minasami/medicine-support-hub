@@ -495,7 +495,11 @@ export default function MedicinesEncyclopediaPage() {
       </div>
 
       <div className="flex items-center gap-2 mb-2">
-        <p className="text-xs text-muted-foreground flex-1 tabular-nums">
+        <p
+          className="text-xs text-muted-foreground flex-1 tabular-nums"
+          data-testid="medicines-result-count"
+          data-loading={loading ? "true" : "false"}
+        >
           {loading && items.length === 0
             ? t("Searching…", "جاري البحث…")
             : query.trim()
