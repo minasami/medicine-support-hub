@@ -72,14 +72,14 @@ export function MedicineObservedCompanionsPanel({
       const nameKey = isNameKeyedCatalogId(catalogId)
         ? parseNameKeyedCatalogId(catalogId)
         : null;
-      const byName = await fetchMedicineByName(nameKey || catalogId).catch(() => null);
-      const numericId = Number(catalogId);
-      const byCanonical =
-        !byName &&
-        Number.isFinite(numericId) &&
-        String(numericId) === String(catalogId).trim()
-          ? await fetchMedicineByCanonicalId(numericId).catch(() => null)
-          : null;
+      // Ids ("1002", legacy "med_1002") resolve by canonical id; only real names use text search.
+      const idMatch = nameKey ? null : /^(?:med_)?(\d+)$/i.exec(String(catalogId).trim());
+      const byCanonical = idMatch
+        ? await fetchMedicineByCanonicalId(Number(idMatch[1])).catch(() => null)
+        : null;
+      const byName = byCanonical || idMatch
+        ? null
+        : await fetchMedicineByName(nameKey || catalogId).catch(() => null);
       const byId = byName || byCanonical;
       const label =
         byId?.scientific_name ||

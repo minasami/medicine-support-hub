@@ -60,8 +60,6 @@ type LeafletGlobal = {
   marker: (coords: [number, number], options?: Record<string, unknown>) => LeafletMarker;
 };
 
-const COUNTRY_CACHE_KEY = "msh_reference_countries_v1";
-const COUNTRY_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 const COUNTRY_DATALIST_ID = "msh-standard-country-options";
 const CITY_DATALIST_ID = "msh-standard-city-options";
 const LARGE_SELECT_THRESHOLD = 12;
@@ -138,42 +136,32 @@ function countryFromValue(countries: Country[], value: string) {
   );
 }
 
-async function fetchCountries(): Promise<Country[]> {
-  try {
-    const cached = JSON.parse(localStorage.getItem(COUNTRY_CACHE_KEY) || "null") as
-      | { savedAt: number; countries: Country[] }
-      | null;
-    if (cached && Date.now() - cached.savedAt < COUNTRY_CACHE_TTL && cached.countries.length > 150) {
-      return cached.countries;
-    }
-  } catch {
-    // Ignore malformed local cache.
-  }
+/** ISO 3166-1 alpha-2 codes; names come from the runtime (Intl.DisplayNames), so no third-party request. */
+const ISO_COUNTRY_CODES =
+  "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(" ");
 
-  const response = await fetch(
-    "https://restcountries.com/v3.1/all?fields=name,cca2,region,latlng",
-    { headers: { Accept: "application/json" } },
-  );
-  if (!response.ok) throw new Error(`Country directory unavailable: HTTP ${response.status}`);
-  const rows = (await response.json()) as Array<{
-    name?: { common?: string; official?: string };
-    cca2?: string;
-    region?: string;
-    latlng?: number[];
-  }>;
-  const countries = rows
-    .map((row) => ({
-      name: String(row.name?.common || "").trim(),
-      officialName: String(row.name?.official || row.name?.common || "").trim(),
-      code: String(row.cca2 || "").toUpperCase(),
-      region: String(row.region || ""),
-      lat: Number.isFinite(row.latlng?.[0]) ? Number(row.latlng?.[0]) : null,
-      lon: Number.isFinite(row.latlng?.[1]) ? Number(row.latlng?.[1]) : null,
-    }))
-    .filter((country) => country.name && country.code)
+/**
+ * Country directory built locally. (restcountries.com rejected cross-origin requests from the app,
+ * which logged a CORS error on every page.)
+ */
+async function fetchCountries(): Promise<Country[]> {
+  const known = new Map(fallbackCountries.map((country) => [country.code, country]));
+  let names: { of(code: string): string | undefined } | null = null;
+  try {
+    const DisplayNames = (Intl as unknown as { DisplayNames?: new (locales: string[], options: { type: string }) => { of(code: string): string | undefined } }).DisplayNames;
+    if (DisplayNames) names = new DisplayNames(["en"], { type: "region" });
+  } catch {
+    names = null;
+  }
+  if (!names) return fallbackCountries;
+  const countries = ISO_COUNTRY_CODES.map((code) => {
+    const base = known.get(code);
+    const name = base?.name || names!.of(code) || code;
+    return { name, officialName: base?.officialName || name, code, region: base?.region || "",
+      lat: base?.lat ?? null, lon: base?.lon ?? null };
+  }).filter((country) => country.name && country.name !== country.code)
     .sort((left, right) => left.name.localeCompare(right.name));
-  localStorage.setItem(COUNTRY_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), countries }));
-  return countries;
+  return countries.length > 150 ? countries : fallbackCountries;
 }
 
 async function fetchCities(query: string, countryCode?: string): Promise<City[]> {
@@ -307,9 +295,15 @@ export function PlatformFieldStandardizer() {
     };
 
     scan();
-    const observer = new MutationObserver(scan);
+    // Coalesce DOM mutations (e.g. search results re-rendering on every keystroke) into one scan.
+    let pendingScan: number | null = null;
+    const scheduleScan = () => {
+      if (pendingScan !== null) return;
+      pendingScan = window.setTimeout(() => { pendingScan = null; scan(); }, 150);
+    };
+    const observer = new MutationObserver(scheduleScan);
     observer.observe(document.body, { subtree: true, childList: true });
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); if (pendingScan !== null) window.clearTimeout(pendingScan); };
   }, [openPicker, t]);
 
   useEffect(() => {

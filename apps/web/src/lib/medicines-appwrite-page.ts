@@ -1,5 +1,5 @@
-import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
-import { rankMedicineResults } from "./rank-medicine-results";
+import { isLocalCatalogEnabled } from "./local-catalog";
+import { isLocalCatalogReadyInWorker, localCatalogItem, searchLocalCatalogStrict } from "./catalog-client";
 /**
  * Appwrite-backed medicines catalog page loader.
  * Resilient: retries without order on failure; static JSON fallback;
@@ -394,12 +394,13 @@ async function legacyStaticPage(
 }
 
 async function loadStaticDataset(): Promise<MedicineListItem[]> {
-  if (!isLocalCatalogEnabled()) return loadLegacyStaticDataset();
-  const snapshot = await getLocalCatalogOrNull();
-  if (!snapshot) return loadLegacyStaticDataset();
-  return snapshot.medicines.map(row => ({ ...mapDoc(row), id_source: row.id_source }));
+  return loadLegacyStaticDataset();
 }
 
+/**
+ * Local-catalog page: answered by the catalog Web Worker from a precomputed index
+ * (catalog-search-core.ts), so typing never scans ~86k rows on the UI thread.
+ */
 async function staticPage(
   term: string,
   limit: number,
@@ -409,34 +410,13 @@ async function staticPage(
 ): Promise<MedicinePageResult> {
   if (!isLocalCatalogEnabled()) return legacyStaticPage(term, limit, cursorAfter, filters);
   try {
-    const snapshot = await getLocalCatalogOrNull();
+    const page = await searchLocalCatalogStrict({ term, limit, cursorAfter, offset,
+      filters: { ...filters, query: undefined, searchAttr: undefined, includeHidden: undefined } });
     // No complete verified catalog (e.g. a missing or corrupt piece): keep the pre-catalog behaviour.
-    if (!snapshot) return legacyStaticPage(term, limit, cursorAfter && cursorAfter.includes(":") ? null : cursorAfter, filters);
-    const list = snapshot.medicines.map(row => ({ ...mapDoc(row), id_source: row.id_source }));
-    const variants = term ? expandSearchQuery(term, EXPAND_MAX) : [];
-    let filtered = applyClientFilters(list, filters);
-    if (term) filtered = filtered.filter(m => variants.some(q => matchesTerm(m, q)));
-    const sort = filters.sort || "search_score";
-    filtered.sort((a, b) => {
-      if (sort === "name") return String(a.name_en).localeCompare(String(b.name_en)) || a.canonical_id - b.canonical_id;
-      const field = sort === "trending" ? "search_count_30d" : sort === "completeness" ? "completeness_score" : "search_score";
-      return Number(b[field] || 0) - Number(a[field] || 0) || a.canonical_id - b.canonical_id;
-    });
-    if (term && sort === "search_score") filtered = rankMedicineResults(filtered, term);
-    let start = Math.max(0, Math.floor(offset));
-    if (cursorAfter) {
-      const [version, id] = cursorAfter.split(":");
-      if (version !== snapshot.version) throw new Error("Catalog updated. Search again to refresh results.");
-      const index = filtered.findIndex(row => String(row.canonical_id) === id);
-      if (index < 0) throw new Error("Catalog page changed. Search again to refresh results.");
-      start = index + 1;
-    }
-    const items = filtered.slice(start, start + limit);
-    const hasMore = start + items.length < filtered.length;
-    return { items, total: filtered.length, limit, source: "local_catalog", searchAttr: null,
-      catalogVersion: snapshot.version, catalogDataAsOf: snapshot.dataAsOf,
-      nextCursor: hasMore && items.length ? `${snapshot.version}:${items[items.length - 1].canonical_id}` : null,
-      hasMore, connectionError: false, errorMessage: null };
+    if (!page) return legacyStaticPage(term, limit, cursorAfter && cursorAfter.includes(":") ? null : cursorAfter, filters);
+    return { items: page.items, total: page.total, limit, source: "local_catalog", searchAttr: null,
+      catalogVersion: page.version, catalogDataAsOf: page.dataAsOf,
+      nextCursor: page.nextCursor, hasMore: page.hasMore, connectionError: false, errorMessage: null };
   } catch (error) {
     return { items: [], total: 0, limit, source: "local_catalog", nextCursor: null, hasMore: false,
       connectionError: true, errorMessage: error instanceof Error ? error.message : "Catalog unavailable offline" };
@@ -471,9 +451,9 @@ export async function fetchMedicineByCanonicalId(canonicalId: number): Promise<M
   if (!isLocalCatalogEnabled()) return fetchLiveMedicineByCanonicalId(canonicalId);
   const id = Number(canonicalId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
-  if (!(await getLocalCatalogOrNull())) return fetchLiveMedicineByCanonicalId(id); // Cloud fallback.
-  const list = await loadStaticDataset();
-  return list.find(row => row.canonical_id === id) || null;
+  if (!(await isLocalCatalogReadyInWorker())) return fetchLiveMedicineByCanonicalId(id); // Cloud fallback.
+  // O(1) id lookup in the worker (previously: map all ~86k rows, then a linear find).
+  return localCatalogItem(id);
 }
 
 export async function fetchMedicineByName(name: string): Promise<MedicineListItem | null> {
@@ -688,7 +668,7 @@ export async function fetchMedicinesPage(opts: {
   const term = (filters.query || "").trim();
   if (isLocalCatalogEnabled() && !filters.includeHidden) {
     // Serve from the verified local catalog; if none is available, continue with the cloud path below.
-    if (await getLocalCatalogOrNull()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
+    if (await isLocalCatalogReadyInWorker()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
   }
   const db = getDatabases();
   const emptyOk = (): MedicinePageResult => ({

@@ -164,32 +164,60 @@ async function readStored(): Promise<Stored | null> {
     const db = await openStore();
     try {
       return await new Promise((resolve, reject) => {
-        const request = db.transaction('catalog').objectStore('catalog').get('active');
-        request.onsuccess = () => {
+        const store = db.transaction('catalog').objectStore('catalog');
+        const request = store.get('active');
+        const checked = store.get('checked');
+        checked.onsuccess = () => {
           try {
             const stored = request.result;
-            resolve(stored ? { snapshot: validateSnapshot(stored.snapshot), checkedAt: Number(stored.checkedAt) || 0 } : null);
+            const lastChecked = Math.max(Number(stored?.checkedAt) || 0, Number(checked.result) || 0);
+            resolve(stored ? { snapshot: validateSnapshot(stored.snapshot), checkedAt: lastChecked } : null);
           } catch { resolve(null); }
         };
-        request.onerror = () => reject(request.error);
+        request.onerror = checked.onerror = () => reject(request.error || checked.error);
       });
     } finally { db.close(); }
   } catch { return null; }
 }
-async function writeStored(value: Stored): Promise<void> {
+async function putValues(values: Record<string, unknown>): Promise<void> {
   const db = await openStore();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction('catalog', 'readwrite');
-      tx.objectStore('catalog').put(value, 'active');
+      const store = tx.objectStore('catalog');
+      for (const [key, value] of Object.entries(values)) store.put(value, key);
       tx.oncomplete = () => resolve();
       tx.onabort = tx.onerror = () => reject(tx.error || new Error('Catalog storage failed'));
     });
   } finally { db.close(); }
 }
+async function writeStored(value: Stored): Promise<void> {
+  // A new version also invalidates the derived search keys of the previous one.
+  await putValues({ active: value, checked: value.checkedAt, 'search-keys': null });
+}
+/** Same version re-verified: record the check without rewriting the ~30 MB snapshot. */
+async function writeChecked(checkedAt: number): Promise<void> {
+  await putValues({ checked: checkedAt });
+}
+/** Derived, public search keys for the active version (see catalog-search-core). Never trusted across versions. */
+export async function readCatalogDerived<T>(key: 'search-keys'): Promise<T | null> {
+  try {
+    const db = await openStore();
+    try {
+      return await new Promise((resolve) => {
+        const request = db.transaction('catalog').objectStore('catalog').get(key);
+        request.onsuccess = () => resolve((request.result ?? null) as T | null);
+        request.onerror = () => resolve(null);
+      });
+    } finally { db.close(); }
+  } catch { return null; }
+}
+export async function writeCatalogDerived(key: 'search-keys', value: unknown): Promise<void> {
+  await putValues({ [key]: value }).catch(() => {});
+}
 async function fetchText(url: string): Promise<string> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15_000);
+  const timer = setTimeout(() => controller.abort(), 45_000); // 5-6 MB pieces on slow mobile networks
   try {
     const response = await fetch(url, { signal: controller.signal, cache: 'no-cache', credentials: 'omit' });
     if (!response.ok) throw new Error(`Catalog download failed (${response.status})`);
@@ -286,7 +314,8 @@ export async function getLocalCatalog(): Promise<CatalogSnapshot> {
       const next = { snapshot, checkedAt: Date.now() };
       // A single transaction replaces the whole version, including deleted records.
       // If persistence is unavailable (private browsing/storage quota), memory still works.
-      await writeStored(next).catch(() => {});
+      if (active && snapshot === active.snapshot) await writeChecked(next.checkedAt).catch(() => {});
+      else await writeStored(next).catch(() => {});
       active = next;
       lastError = null;
       return snapshot;

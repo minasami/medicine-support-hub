@@ -1,5 +1,7 @@
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
+import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
+import { encyclopediaProductUrl as portfolioProductUrl } from "./catalog-links";
 import { fetchMedicinesPage } from "./medicines-appwrite-page";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider } from "appwrite";
@@ -1133,7 +1135,48 @@ export function PatientAuthProvider({
       const slug = String(params.get("p_company_slug") || body.p_company_slug || body.company_slug || "");
       const rows = await companyPortfolioFromLocalCatalog(slug, String(params.get("p_query") || body.p_query || ""),
         Number(params.get("p_limit") || body.p_limit || 50), Number(params.get("p_offset") || body.p_offset || 0));
-      if (rows) return rows as T; // No verified catalog: fall through to the existing path.
+      if (rows && rows.length) return rows as T;
+      // Most on-device catalog rows carry no company link, so an empty local portfolio is not
+      // authoritative: read this company's products from Appwrite (reads are available again).
+      const limit = Math.min(100, Math.max(1, Number(params.get("p_limit") || body.p_limit || 50)));
+      const offset = Math.max(0, Number(params.get("p_offset") || body.p_offset || 0));
+      const query = String(params.get("p_query") || body.p_query || "").trim();
+      if (slug && appwriteDatabases) {
+        try {
+          const queries = [AppwriteQuery.equal("company_slug", slug), AppwriteQuery.limit(limit),
+            AppwriteQuery.offset(offset)];
+          if (query) queries.push(AppwriteQuery.search("name_en", query));
+          const res = await listCatalogDocumentsFromCloud(appwriteDatabases, APPWRITE_DATABASE_ID, "medicines", queries);
+          const docs = (res.documents || []) as any[];
+          const visible = docs.filter(doc => !doc.is_hidden && !doc.merged_into_canonical_id &&
+            (!doc.lifecycle_status || doc.lifecycle_status === "published"));
+          return visible.map(doc => ({
+            id: String(doc.canonical_id || doc.$id),
+            canonical_id: doc.canonical_id,
+            product_name: String(doc.name_en || doc.name_ar || ""),
+            name_en: String(doc.name_en || ""),
+            name_ar: String(doc.name_ar || ""),
+            product_url: portfolioProductUrl({ nameEn: doc.name_en, nameAr: doc.name_ar,
+              canonicalId: doc.canonical_id, idSource: "live_db" }),
+            disease_name: String(doc.category || doc.drug_class || "") || null,
+            final_price: doc.current_price_egp != null ? Number(doc.current_price_egp) : null,
+            current_price_egp: doc.current_price_egp != null ? Number(doc.current_price_egp) : null,
+            price_currency: "EGP",
+            prescription_required: null,
+            drug_variant: String(doc.strength || doc.dosage_form || doc.scientific_name || "") || null,
+            company_name: String(doc.manufacturer || ""),
+            manufacturer: String(doc.manufacturer || ""),
+            company_slug: slug,
+            generic_name: String(doc.scientific_name || ""),
+            scientific_name: String(doc.scientific_name || ""),
+            image_url: String(doc.image_url || ""),
+            total_count: Number(res.total || visible.length),
+          })) as T;
+        } catch (err) {
+          console.warn("Company portfolio cloud fallback unavailable:", err);
+        }
+      }
+      if (rows) return rows as T; // Verified catalog, and no cloud data either: an empty portfolio.
     }
 
 

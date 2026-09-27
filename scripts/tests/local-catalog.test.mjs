@@ -330,11 +330,14 @@ test('db guard: catalog collections never reach Appwrite; a 402 read-limit pause
     async getDocument(db, collection) { calls.push(collection); return { $id: 'x' }; },
   };
   guard.installAppwriteDbGuard(proto);
-  for (const c of ['medicines', 'facets', 'company_profiles']) {
+  for (const c of ['medicines', 'facets']) {
     await assert.rejects(proto.listDocuments('db', c), e => e.name === 'LocalCatalogOnlyError');
     await assert.rejects(proto.getDocument('db', c, 'id'), e => e.name === 'LocalCatalogOnlyError');
   }
   assert.deepEqual(calls, [], 'no network call for public catalog collections');
+  // Company profiles are not in the on-device catalog: they are read from Appwrite.
+  assert.deepEqual(await proto.listDocuments('db', 'company_profiles'), { documents: [], total: 0 });
+  calls.length = 0;
   assert.deepEqual(await proto.listDocuments('db', 'orders'), { documents: [], total: 0 });
   await assert.rejects(proto.listDocuments('db', 'user_profiles'), e => e.name === 'CloudDataUnavailableError' && /temporarily unavailable/.test(e.message) && /غير متاحة/.test(e.message));
   const before = calls.length;

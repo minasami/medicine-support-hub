@@ -79,6 +79,14 @@ async function resolveCatalogProduct(
     : null;
   const searchKey = (nameKey || idOrName).trim();
   if (!searchKey) return null;
+  // Legacy links use the Appwrite document id "med_<canonical_id>" (e.g. /medicine/med_1002 = Concor 5mg).
+  // Resolve them by id; never fuzzy-search the literal "med_1002" (that matched unrelated products).
+  const legacyDocId = /^med_(\d+)$/i.exec(searchKey);
+  if (legacyDocId && !nameKey) {
+    const byId = await fetchMedicineByCanonicalId(Number(legacyDocId[1]));
+    if (byId && !isPlaceholderCatalogProduct(fromAppwriteItem(byId))) return fromAppwriteItem(byId);
+    return null;
+  }
 
   if (/^\d+$/.test(searchKey) && !isSyntheticStaticCatalogId(searchKey)) {
     const byId = await fetchMedicineByCanonicalId(Number(searchKey));

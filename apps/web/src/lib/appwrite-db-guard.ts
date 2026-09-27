@@ -13,7 +13,8 @@ import { Databases } from "appwrite";
 // Same rule as isLocalCatalogEnabled() in local-catalog.ts (kept dependency-free so the guard loads first).
 const isLocalCatalogEnabled = () => (import.meta as any).env?.VITE_LOCAL_CATALOG_ENABLED !== "false";
 
-export const LOCAL_ONLY_COLLECTIONS = new Set(["medicines", "facets", "company_profiles"]);
+// company_profiles is not part of the on-device catalog, so it is read from Appwrite (reads work again on Pro).
+export const LOCAL_ONLY_COLLECTIONS = new Set(["medicines", "facets"]);
 const PAUSE_KEY = "msh-db-reads-paused-until";
 const PAUSE_MS = 30 * 60 * 1000;
 
@@ -76,10 +77,28 @@ function showNotice() {
 
 type ReadFn = (this: Databases, databaseId: string, collectionId: string, ...rest: unknown[]) => Promise<unknown>;
 let installed = false;
+let unguardedList: ReadFn | null = null;
+/**
+ * Narrow, explicit cloud read of a public catalog collection for data the on-device catalog does
+ * not carry (e.g. company portfolios: most catalog rows have no company link). Still honours the
+ * read-limit circuit breaker.
+ */
+export async function listCatalogDocumentsFromCloud(db: Databases, databaseId: string, collectionId: string,
+  queries: string[]): Promise<{ documents: unknown[]; total: number }> {
+  if (isCloudDataPaused()) throw new CloudDataUnavailableError();
+  const list = unguardedList || (Databases.prototype as unknown as { listDocuments: ReadFn }).listDocuments;
+  try {
+    return await list.call(db, databaseId, collectionId, queries) as { documents: unknown[]; total: number };
+  } catch (error) {
+    if (isReadLimitError(error)) { pauseCloudReads(); throw new CloudDataUnavailableError(); }
+    throw error;
+  }
+}
 export function installAppwriteDbGuard(proto: { listDocuments: ReadFn; getDocument: ReadFn } =
   Databases.prototype as unknown as { listDocuments: ReadFn; getDocument: ReadFn }) {
   if (installed && proto === (Databases.prototype as unknown)) return;
   if (proto === (Databases.prototype as unknown)) installed = true;
+  if (proto === (Databases.prototype as unknown)) unguardedList = proto.listDocuments;
   for (const method of ["listDocuments", "getDocument"] as const) {
     const original = proto[method];
     proto[method] = async function guarded(this: Databases, databaseId: string, collectionId: string, ...rest: unknown[]) {

@@ -366,12 +366,26 @@ export function rankMedicineResults<T extends RankableMedicine>(
   const q = (query || "").trim();
   if (!q || !items?.length) return items || [];
 
+  // Score each item once (the comparator used to re-score both sides on every comparison).
+  const scores = new Map<T, number>();
+  const fuzzy = new Map<T, number>();
+  const scoreOf = (item: T) => {
+    let s = scores.get(item);
+    if (s === undefined) { s = medicineQueryScore(item, q); scores.set(item, s); }
+    return s;
+  };
+  const nameOf = (item: T) => String(item.name_en || item.name_ar || "");
+  const fuzzyOf = (item: T) => {
+    let f = fuzzy.get(item);
+    if (f === undefined) { f = fuzzyMatchScore(q, nameOf(item)); fuzzy.set(item, f); }
+    return f;
+  };
   return [...items].sort((a, b) => {
-    const sa = medicineQueryScore(a, q);
-    const sb = medicineQueryScore(b, q);
+    const sa = scoreOf(a);
+    const sb = scoreOf(b);
     if (sa !== sb) return sa - sb;
-    const na = String(a.name_en || a.name_ar || "");
-    const nb = String(b.name_en || b.name_ar || "");
+    const na = nameOf(a);
+    const nb = nameOf(b);
     // Prefer short standalone over long combos for strong matches
     if (sa <= 65) {
       const pa = comboPenalty(na);
@@ -380,8 +394,8 @@ export function rankMedicineResults<T extends RankableMedicine>(
       if (na.length !== nb.length) return na.length - nb.length;
     }
     if (sa >= 45 && sa <= 65) {
-      const fa = fuzzyMatchScore(q, na);
-      const fb = fuzzyMatchScore(q, nb);
+      const fa = fuzzyOf(a);
+      const fb = fuzzyOf(b);
       if (fa !== fb) return fb - fa;
     }
     return na.localeCompare(nb);

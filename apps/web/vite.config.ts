@@ -52,6 +52,12 @@ export default defineConfig({
     cssMinify: true,
     chunkSizeWarningLimit: 2000,
   },
+  // The catalog search worker (src/lib/catalog-worker.ts) is bundled as an ES module worker with the
+  // same es2020/chrome80 syntax target as the app; catalog-client.ts falls back to in-process search
+  // on WebViews that cannot start module workers.
+  worker: {
+    format: "es",
+  },
   server: {
     port,
     strictPort: true,
