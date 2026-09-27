@@ -32,7 +32,12 @@ jobs:
   gate:
     name: Build gate
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
+    # Public production config (same values as the Android workflow) so the gated bundle boots like production.
+    env:
+      VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+      VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+      VITE_APPWRITE_DATABASE_ID: medicine_support_hub
     steps:
       - uses: actions/checkout@v4
         with:

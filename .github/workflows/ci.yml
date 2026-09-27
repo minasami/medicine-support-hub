@@ -142,9 +142,13 @@ jobs:
 
   release-gates:
     name: Release gates (search perf, memory, worker fallback, medicine IDs)
-    needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    # Built here with the public production config: the plain CI build has no VITE_APPWRITE_* and fails at boot.
+    env:
+      VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+      VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+      VITE_APPWRITE_DATABASE_ID: medicine_support_hub
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -155,11 +159,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Download the web build from this run
-        uses: actions/download-artifact@v4
-        with:
-          name: web-dist
-          path: apps/web/dist
+      - name: Build the web bundle (production public config)
+        run: pnpm run build
       - name: Release gates (blocking)
         run: node scripts/release-gates/web-release-gates.mjs --dist apps/web/dist/public --report release-gates-report.json
       - name: Gate self-test (a broken identity and a broken threshold must both block)
