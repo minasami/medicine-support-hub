@@ -6,6 +6,17 @@ The public catalog can be downloaded once and searched on the device. Appwrite r
 
 `VITE_LOCAL_CATALOG_ENABLED=true` enables the new path at build time. It is disabled by default. The existing bundled dataset contains only 2,000 medicines: do not enable production against that bootstrap. No production settings or billing changes are part of this change.
 
+### Go-live (27 Sep 2026, emergency)
+
+Appwrite database reads returned HTTP 402 (`limit_databases_reads_exceeded`) until the billing cycle resets on 11 Oct 2026. No billing changes were made. To keep the public service working:
+
+- The local catalog is **on by default**. Build with `VITE_LOCAL_CATALOG_ENABLED=false` to roll back.
+- The committed catalog (`apps/web/public/data/catalog`) is signed with `msh-cat-ed25519-56500e1f7dd138d0`. It has 85,896 medicines from the 20 Sep 2026 export, enriched by `$id` from the same-day raw export (image, strength and company slug fields), split into 5 pieces of about 6.6 MB each.
+  - **Caveat:** that export has no `is_hidden`, `merged_into_*` or `lifecycle_status` fields, so hidden, merged or withdrawn medicines cannot be excluded yet. Five exact duplicate pairs are known (same name, company, price and ingredient) and were kept so that no links break.
+  - **Replace it with a fresh verified export after 11 Oct.**
+- `appwrite-db-guard.ts` blocks Appwrite reads of `medicines`, `facets` and `company_profiles`. For other collections, the first 402 pauses cloud reads for 30 minutes and shows a bilingual notice. Sign-in uses the Account API, which is not a database read.
+- Native apps use the catalog bundled in the app until `VITE_CATALOG_MANIFEST_URL` is set.
+
 ### Status (27 Sep 2026)
 
 - The live catalog is about **86,000 medicines** (85,896 in the last available export, dated 20 Sep 2026), not about 5,000. A single snapshot file would be about 29 MB raw, which is above Cloudflare Workers' 25 MiB per-file asset limit.
