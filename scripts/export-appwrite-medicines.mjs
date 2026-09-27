@@ -2,8 +2,16 @@
 /**
  * Export all live medicines from Appwrite Cloud for ID unification.
  *
+ * Access: the medicines collection is public (collection permission read("any"), no document security),
+ * so the export reads anonymously by default and needs no secret. APPWRITE_API_KEY is optional; if it is
+ * set it must be a read-only key (documents.read). Anonymous and keyed reads see the same documents.
+ *
+ * Visibility fields (is_hidden, merged_into_id, merged_into_canonical_id, lifecycle_status, source_kind)
+ * are selected explicitly. If any document comes back without one of those keys the export fails:
+ * publish-local-catalog.mjs must never guess whether a record is public.
+ *
  * Env:
- *   APPWRITE_API_KEY (required)
+ *   APPWRITE_API_KEY (optional, read-only)
  *   APPWRITE_PROJECT_ID (default 6a54ac3a00272c02d6e0)
  *   APPWRITE_ENDPOINT (default https://fra.cloud.appwrite.io/v1)
  *   APPWRITE_DATABASE_ID (default medicine_support_hub)
@@ -32,15 +40,17 @@ const COLLECTION_ID =
 
 const PAGE = 100;
 
-if (!API_KEY) {
-  console.error("APPWRITE_API_KEY is required");
-  process.exit(1);
-}
+export const VISIBILITY_FIELDS = ["is_hidden", "merged_into_id", "merged_into_canonical_id", "lifecycle_status", "source_kind"];
+const SELECT = ["$id", "$createdAt", "$updatedAt", "canonical_id", "name_en", "name_ar", "scientific_name", "manufacturer",
+  "company_slug", "drug_class", "route", "category", "product_type", "dosage_form", "strength", "current_price_egp",
+  "image_url", "barcode", "code", "description", "ingredients", "has_verified_dataset", "is_medcare_toll",
+  "toll_manufacturer", "search_score", "search_count_30d", "completeness_score", ...VISIBILITY_FIELDS];
 
 async function listPage(cursor) {
   const queries = [
     JSON.stringify({ method: "limit", values: [PAGE] }),
     JSON.stringify({ method: "orderAsc", attribute: "$id" }),
+    JSON.stringify({ method: "select", values: SELECT }),
     ...(cursor ? [JSON.stringify({ method: "cursorAfter", values: [cursor] })] : []),
   ];
   // Appwrite REST: queries[] as query params
@@ -56,7 +66,7 @@ async function listPage(cursor) {
       const res = await fetch(url, {
         headers: {
           "X-Appwrite-Project": PROJECT,
-          "X-Appwrite-Key": API_KEY,
+          ...(API_KEY ? { "X-Appwrite-Key": API_KEY } : {}),
           "Content-Type": "application/json",
         },
       });
@@ -77,12 +87,20 @@ async function listPage(cursor) {
 }
 
 function pick(doc) {
+  const missing = VISIBILITY_FIELDS.filter((f) => !Object.prototype.hasOwnProperty.call(doc, f));
+  if (missing.length) {
+    throw new Error(`Document ${doc.$id} is missing visibility field(s) ${missing.join(", ")}; refusing to export (cannot tell whether it is public)`);
+  }
   return {
     $id: doc.$id,
-    lifecycle_status: doc.lifecycle_status ?? null,
-    is_hidden: doc.is_hidden === true,
-    merged_into_id: doc.merged_into_id ?? null,
-    merged_into_canonical_id: doc.merged_into_canonical_id ?? null,
+    $createdAt: doc.$createdAt ?? null,
+    $updatedAt: doc.$updatedAt ?? null,
+    lifecycle_status: doc.lifecycle_status,
+    source_kind: doc.source_kind,
+    // Raw value kept: publish-local-catalog.mjs excludes anything that is not exactly false.
+    is_hidden: doc.is_hidden,
+    merged_into_id: doc.merged_into_id,
+    merged_into_canonical_id: doc.merged_into_canonical_id,
     dosage_form: doc.dosage_form ?? null,
     strength: doc.strength ?? null,
     company_slug: doc.company_slug ?? null,
@@ -114,7 +132,7 @@ function pick(doc) {
 
 async function main() {
   console.log("Exporting Appwrite medicines…");
-  console.log(`  ${ENDPOINT} / ${DATABASE_ID} / ${COLLECTION_ID}`);
+  console.log(`  ${ENDPOINT} / ${DATABASE_ID} / ${COLLECTION_ID} (${API_KEY ? "API key" : "anonymous public read"})`);
 
   const all = [];
   let cursor = null;
@@ -125,7 +143,7 @@ async function main() {
     const docs = page.documents || [];
     if (total == null) total = page.total ?? docs.length;
     for (const d of docs) all.push(pick(d));
-    console.log(`  fetched ${all.length}${total != null ? ` / ${total}` : ""}`);
+    if (all.length % 5000 === 0 || docs.length < PAGE) console.log(`  fetched ${all.length}`);
     if (docs.length < PAGE) break;
     const nextCursor = docs[docs.length - 1].$id;
     if (!nextCursor || nextCursor === cursor) throw new Error("Export cursor did not advance");
@@ -133,6 +151,9 @@ async function main() {
     if (all.length > 500000) throw new Error("Export safety limit exceeded; refusing a partial snapshot");
   }
 
+  const ids = new Set(all.map((d) => d.$id));
+  if (ids.size !== all.length) throw new Error("Export returned duplicate document IDs");
+  if (all.length < 1000) throw new Error(`Export returned only ${all.length} rows; refusing a partial snapshot`);
   fs.mkdirSync(reportDir, { recursive: true });
   const outPath = path.join(reportDir, "appwrite-medicines-export.json");
   const payload = {
@@ -148,8 +169,10 @@ async function main() {
   console.log(`\nWrote ${all.length} rows → ${outPath}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
 

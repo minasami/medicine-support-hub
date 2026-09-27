@@ -100,13 +100,57 @@ function applySignature(manifest, mode, trustedKeys) {
 }
 const isEmpty = value => value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
 
-export function publicRows(input, sourceKind = 'static_dataset') {
+/**
+ * Visibility policy for live database exports (source kind "live_db"). A record is published only when
+ * every visibility signal is explicit and says "public"; anything missing or ambiguous is EXCLUDED
+ * (never included by default), and a record without the visibility keys at all fails the publish.
+ *   - is_hidden must be exactly false            (true -> hidden; null/other -> invalid_ambiguous_is_hidden)
+ *   - merged_into_id / merged_into_canonical_id  (any value -> merged)
+ *   - lifecycle_status: "published" -> public; null -> public only for imported legacy records
+ *     (source_kind null: the bulk import predates the lifecycle field); "withdrawn"/"archived" -> excluded;
+ *     null on a contributed record (source_kind set) or any other value -> invalid_lifecycle_status
+ *   - canonical_id must be a positive safe integer; a name (name_en or name_ar) is required
+ * Same-name records are NOT merged or dropped here: same name is not the same product.
+ */
+export const LIVE_VISIBILITY_KEYS = ['is_hidden', 'merged_into_id', 'merged_into_canonical_id', 'lifecycle_status', 'source_kind'];
+export const EXCLUSION_REASONS = ['hidden', 'merged', 'withdrawn', 'archived', 'invalid_ambiguous_is_hidden',
+  'invalid_lifecycle_status', 'invalid_canonical_id', 'invalid_missing_name'];
+export function liveExclusionReason(raw) {
+  const missing = LIVE_VISIBILITY_KEYS.filter(k => !Object.prototype.hasOwnProperty.call(raw, k));
+  if (missing.length) {
+    throw new Error(`Record ${raw.$id ?? raw.canonical_id} has no ${missing.join(', ')}; re-run the export (visibility must be explicit)`);
+  }
+  if (raw.is_hidden === true) return 'hidden';
+  if (!isEmpty(raw.merged_into_id) || (raw.merged_into_canonical_id !== null && raw.merged_into_canonical_id !== undefined)) return 'merged';
+  const status = raw.lifecycle_status;
+  if (status === 'withdrawn') return 'withdrawn';
+  if (status === 'archived') return 'archived';
+  if (raw.is_hidden !== false) return 'invalid_ambiguous_is_hidden';
+  if (!(status === 'published' || (status === null && isEmpty(raw.source_kind)))) return 'invalid_lifecycle_status';
+  const id = Number(raw.canonical_id);
+  if (!Number.isSafeInteger(id) || id <= 0) return 'invalid_canonical_id';
+  if (isEmpty(raw.name_en) && isEmpty(raw.name_ar)) return 'invalid_missing_name';
+  return null;
+}
+
+/** Split an input into published rows and excluded records (with reasons). */
+export function classifyCatalog(input, sourceKind = 'static_dataset') {
   const list = Array.isArray(input) ? input : input.medicines;
   if (!Array.isArray(list) || !list.length) throw new Error('Catalog input is empty or invalid');
   const rows = new Map();
+  const excluded = [];
   for (const raw of list) {
-    if (raw.is_hidden || raw.merged_into_id || raw.merged_into_canonical_id ||
-        (raw.lifecycle_status && raw.lifecycle_status !== 'published')) continue;
+    if (sourceKind === 'live_db') {
+      const reason = liveExclusionReason(raw);
+      if (reason) {
+        excluded.push({ id: raw.$id ?? null, canonical_id: Number.isSafeInteger(Number(raw.canonical_id)) ? Number(raw.canonical_id) : null,
+          name_en: raw.name_en ?? null, reason, lifecycle_status: raw.lifecycle_status ?? null });
+        continue;
+      }
+    } else if (raw.is_hidden || raw.merged_into_id || raw.merged_into_canonical_id ||
+        (raw.lifecycle_status && raw.lifecycle_status !== 'published')) {
+      continue; // Bundled static dataset (build-time bootstrap only): unchanged legacy rule.
+    }
     const id = Number(raw.canonical_id || raw.id);
     if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Catalog has an invalid canonical ID');
     if (rows.has(id)) throw new Error(`Duplicate canonical ID: ${id}`);
@@ -122,7 +166,11 @@ export function publicRows(input, sourceKind = 'static_dataset') {
     row.has_verified_dataset = raw.has_verified_dataset === true;
     rows.set(id, row);
   }
-  return [...rows.values()].sort((a, b) => a.canonical_id - b.canonical_id);
+  return { rows: [...rows.values()].sort((a, b) => a.canonical_id - b.canonical_id), excluded, total: list.length };
+}
+
+export function publicRows(input, sourceKind = 'static_dataset') {
+  return classifyCatalog(input, sourceKind).rows;
 }
 
 /** Split rows into balanced, ordered pieces, each at most maxPartBytes of serialized rows. */
@@ -220,7 +268,15 @@ export function publishCatalog(inputPath, outputDir, sourceKind = 'static_datase
   applySignature(manifest, mode, trustedKeys);
   // Publish assets first, manifest last. CDN deployments must preserve this ordering.
   writeManifest(manifestPath, manifest);
+  pruneStaleAssets(outputDir, manifest);
   return manifest;
+}
+/** Remove snapshot/delta files the current manifest no longer references (after the manifest is written). */
+export function pruneStaleAssets(outputDir, manifest) {
+  const keep = new Set([...(manifest.snapshot?.parts || []).map(p => p.url), manifest.snapshot?.url, manifest.delta?.url].filter(Boolean));
+  for (const name of fs.readdirSync(outputDir)) {
+    if (/^(snapshot|delta)-.*\.json$/.test(name) && !keep.has(name)) fs.rmSync(path.join(outputDir, name));
+  }
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const input = process.argv[2] || path.join(root, 'apps/web/public/data/egyptian-medicines-dataset.json');

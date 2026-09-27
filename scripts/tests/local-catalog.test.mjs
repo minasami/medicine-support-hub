@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { publicRows, publishCatalog as publishRaw, readPublishedSnapshot, splitRows, keyIdFor, signManifest,
+import { publicRows, classifyCatalog, liveExclusionReason, pruneStaleAssets, publishCatalog as publishRaw, readPublishedSnapshot, splitRows, keyIdFor, signManifest,
   verifyManifestSignature, manifestSigningBytes } from '../publish-local-catalog.mjs';
 
 // Test-only signing keys, generated per run. The production private key never appears in tests or CI logs.
@@ -22,7 +22,9 @@ import { applyCatalogDelta, validateSnapshot } from '../../apps/web/src/lib/loca
 
 // Unsigned dev publishing is only allowed in development; tests that need production set it explicitly.
 process.env.NODE_ENV = 'development';
-const row = (id, extra = {}) => ({ canonical_id: id, name_en: `Medicine ${id}`, ...extra });
+// Live exports always carry explicit visibility fields (the exporter fails otherwise).
+const VISIBLE = { is_hidden: false, merged_into_id: null, merged_into_canonical_id: null, lifecycle_status: null, source_kind: null };
+const row = (id, extra = {}) => ({ canonical_id: id, name_en: `Medicine ${id}`, ...VISIBLE, ...extra });
 test('public export excludes private fields and unpublished, hidden, merged and withdrawn rows', () => {
   const result = publicRows({ medicines: [row(1, { patient_email: 'private', notes: 'private', $permissions: ['private'] }),
     row(2, { lifecycle_status: 'pending_review' }), row(3, { is_hidden: true }),
@@ -33,6 +35,33 @@ test('public export excludes private fields and unpublished, hidden, merged and 
   assert.equal(result[0].$permissions, undefined);
   assert.equal(result[0].has_verified_dataset, false);
   assert.equal(result[0].id_source, 'static_dataset');
+});
+test('live visibility policy: explicit public only; missing or ambiguous values are excluded, missing keys fail', () => {
+  const { rows, excluded } = classifyCatalog({ medicines: [
+    row(1), row(2, { lifecycle_status: 'published', source_kind: 'user_contribution' }),
+    row(3, { is_hidden: true }), row(4, { merged_into_id: 'med_1' }), row(5, { merged_into_canonical_id: 1 }),
+    row(6, { lifecycle_status: 'withdrawn' }), row(7, { lifecycle_status: 'archived' }),
+    row(8, { is_hidden: null }), row(9, { lifecycle_status: null, source_kind: 'user_contribution' }),
+    row(10, { lifecycle_status: 'pending_review' }), row(11, { name_en: '', name_ar: null }),
+    row(12, { is_hidden: 'false' }),
+  ] }, 'live_db');
+  assert.deepEqual(rows.map(r => r.canonical_id), [1, 2]);
+  assert.deepEqual(Object.fromEntries(excluded.map(e => [e.canonical_id, e.reason])), {
+    3: 'hidden', 4: 'merged', 5: 'merged', 6: 'withdrawn', 7: 'archived', 8: 'invalid_ambiguous_is_hidden',
+    9: 'invalid_lifecycle_status', 10: 'invalid_lifecycle_status', 11: 'invalid_missing_name', 12: 'invalid_ambiguous_is_hidden' });
+  const { is_hidden: _drop, ...noHidden } = row(13);
+  assert.throws(() => classifyCatalog({ medicines: [row(1), noHidden] }, 'live_db'), /visibility must be explicit/);
+  assert.throws(() => liveExclusionReason({ canonical_id: 1, name_en: 'x' }), /is_hidden/);
+});
+test('same-name records are kept as separate products (never auto-merged)', () => {
+  const rows = publicRows({ medicines: [row(1, { name_en: 'Panadol 500mg' }), row(2, { name_en: 'Panadol 500mg' })] }, 'live_db');
+  assert.deepEqual(rows.map(r => r.canonical_id), [1, 2]);
+});
+test('publishing prunes snapshot and delta files the new manifest no longer references', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-prune-'));
+  for (const f of ['snapshot-old-01-of-01.json', 'delta-a-b.json', 'snapshot-new-01-of-01.json', 'manifest.json', 'other.json']) fs.writeFileSync(path.join(dir, f), '{}');
+  pruneStaleAssets(dir, { snapshot: { parts: [{ url: 'snapshot-new-01-of-01.json' }] } });
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['manifest.json', 'other.json', 'snapshot-new-01-of-01.json']);
 });
 test('duplicate canonical IDs fail publication rather than silently remap products', () => {
   assert.throws(() => publicRows([row(1), row(1)]), /Duplicate/);
