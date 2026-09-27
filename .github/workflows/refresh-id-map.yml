@@ -26,7 +26,11 @@ jobs:
           APPWRITE_DATABASE_ID: ${{ vars.APPWRITE_DATABASE_ID || 'medicine_support_hub' }}
         run: node scripts/export-appwrite-medicines.mjs
 
-      - name: Publish public local catalog and delta
+      - name: Publish signed public local catalog and delta
+        # Signing is mandatory here: without the secret the publish step fails and nothing is committed.
+        # The secret is scoped to this step only and is never echoed.
+        env:
+          CATALOG_SIGNING_PRIVATE_KEY: ${{ secrets.CATALOG_SIGNING_PRIVATE_KEY }}
         run: node scripts/publish-local-catalog.mjs scripts/reports/appwrite-medicines-export.json apps/web/public/data/catalog live_db
 
       - name: Build ID map
