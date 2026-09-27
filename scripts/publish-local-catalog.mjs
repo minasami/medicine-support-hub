@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, createPrivateKey, createPublicKey, sign as edSign, verify as edVerify } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { liveExclusionReason } from '../apps/web/src/lib/catalog-visibility-policy.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fields = ['canonical_id', 'name_en', 'name_ar', 'scientific_name', 'manufacturer', 'company_slug',
   'drug_class', 'route', 'category', 'product_type', 'dosage_form', 'strength', 'current_price_egp',
@@ -101,46 +102,15 @@ function applySignature(manifest, mode, trustedKeys) {
 const isEmpty = value => value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
 
 /**
- * Visibility policy for live database exports (source kind "live_db"). A record is published only when
- * every visibility signal says "public"; anything missing or ambiguous is EXCLUDED (never included by
- * default), and a record without the visibility keys at all fails the publish.
- * The legacy-null parts below are a PROPOSED policy, PENDING APPROVAL (docs/catalog/legacy-null-policy.md); no backfill.
- *   - is_hidden: false -> public; true -> hidden. null -> public ONLY for records created before the
- *     is_hidden attribute existed (Appwrite does not backfill defaults, so null there means "never set";
- *     hiding always writes true). null on a record created later, or any other value, is
- *     invalid_ambiguous_is_hidden (excluded).
- *   - merged_into_id / merged_into_canonical_id: any value -> merged (excluded)
- *   - lifecycle_status: "published" -> public; "withdrawn"/"archived" -> excluded. null -> public ONLY for
- *     imported records (source_kind null) created before the lifecycle attribute existed; otherwise
- *     invalid_lifecycle_status (excluded), as is any other value.
- *   - canonical_id must be a positive safe integer; a name (name_en or name_ar) is required.
- * Same-name records are NOT merged or dropped here: same name is not the same product.
+ * Visibility policy for live database exports (source kind "live_db"): implemented ONCE in
+ * apps/web/src/lib/catalog-visibility-policy.mjs and shared with the web app's detail page, so the two cannot
+ * drift. A record is published only when every visibility signal says "public"; anything missing or ambiguous is
+ * EXCLUDED (never included by default), and a record without the visibility keys at all fails the publish.
+ * The legacy-null part of the rule is a PROPOSED policy, PENDING APPROVAL (docs/catalog/legacy-null-policy.md);
+ * no backfill. Same-name records are NOT merged or dropped here: same name is not the same product.
  */
-export const LIVE_VISIBILITY_KEYS = ['is_hidden', 'merged_into_id', 'merged_into_canonical_id', 'lifecycle_status', 'source_kind', '$createdAt'];
-/** When the attributes were added to the Appwrite medicines collection ($createdAt of each attribute). */
-export const IS_HIDDEN_ADDED_AT = Date.parse('2026-09-15T07:47:02.448Z');
-export const LIFECYCLE_ADDED_AT = Date.parse('2026-09-13T11:00:44.790Z');
-export const EXCLUSION_REASONS = ['hidden', 'merged', 'withdrawn', 'archived', 'invalid_ambiguous_is_hidden',
-  'invalid_lifecycle_status', 'invalid_canonical_id', 'invalid_missing_name'];
-export function liveExclusionReason(raw) {
-  const missing = LIVE_VISIBILITY_KEYS.filter(k => !Object.prototype.hasOwnProperty.call(raw, k));
-  if (missing.length) {
-    throw new Error(`Record ${raw.$id ?? raw.canonical_id} has no ${missing.join(', ')}; re-run the export (visibility must be explicit)`);
-  }
-  if (raw.is_hidden === true) return 'hidden';
-  if (!isEmpty(raw.merged_into_id) || (raw.merged_into_canonical_id !== null && raw.merged_into_canonical_id !== undefined)) return 'merged';
-  const status = raw.lifecycle_status;
-  if (status === 'withdrawn') return 'withdrawn';
-  if (status === 'archived') return 'archived';
-  const created = Date.parse(raw.$createdAt);
-  const legacy = addedAt => Number.isFinite(created) && created < addedAt;
-  if (!(raw.is_hidden === false || (raw.is_hidden === null && legacy(IS_HIDDEN_ADDED_AT)))) return 'invalid_ambiguous_is_hidden';
-  if (!(status === 'published' || (status === null && isEmpty(raw.source_kind) && legacy(LIFECYCLE_ADDED_AT)))) return 'invalid_lifecycle_status';
-  const id = Number(raw.canonical_id);
-  if (!Number.isSafeInteger(id) || id <= 0) return 'invalid_canonical_id';
-  if (isEmpty(raw.name_en) && isEmpty(raw.name_ar)) return 'invalid_missing_name';
-  return null;
-}
+export { LIVE_VISIBILITY_KEYS, IS_HIDDEN_ADDED_AT, LIFECYCLE_ADDED_AT, EXCLUSION_REASONS, liveExclusionReason }
+  from '../apps/web/src/lib/catalog-visibility-policy.mjs';
 
 /** Split an input into published rows and excluded records (with reasons). */
 export function classifyCatalog(input, sourceKind = 'static_dataset') {

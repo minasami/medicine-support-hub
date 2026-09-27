@@ -76,7 +76,7 @@ export function renderRanges(m) {
   if (!m?.ranges?.length) return [];
   const sum = m.ranges.reduce((a, x) => a + x.count, 0);
   return [
-    `Point-in-time comparison, measured ${m.measuredFrom} to ${m.measuredTo} (${m.method}). The ${m.ranges.length} range counts were read one after another, not in one transaction, and some time after the anonymous export. They show the totals matched at the time of measurement; they are **not** a transactional completeness guarantee (a document created, deleted or re-numbered between reads could be missed or double-counted).`, '',
+    `Point-in-time comparison, measured ${m.measuredFrom} to ${m.measuredTo} (${m.method}). The ${m.ranges.length} range counts were read one after another, not in one transaction, and some time after the anonymous export. They show matching totals (difference 0 when the totals match) at the time of measurement; they are **not** a transactional completeness guarantee (a document created, deleted or re-numbered between reads could be missed or double-counted), and equal per-range counts do not prove identical record sets.`, '',
     '| # | canonical_id from | canonical_id to | documents |', '|---:|---:|---:|---:|',
     ...m.ranges.map((x, i) => `| ${i + 1} | ${x.from} | ${x.to} | ${x.count} |`),
     `| | | **total** | **${sum}** |`, '',
@@ -91,7 +91,7 @@ export function renderMarkdown(r, { exportedAt, authenticatedTotal = process.env
   const authTotal = authenticatedTotal == null || authenticatedTotal === '' ? null : Number(authenticatedTotal);
   const notVisible = authTotal == null
     ? '**UNKNOWN** (not measured by this job). The export reads anonymously, so it cannot see or count records whose permissions hide them from anonymous users. The collection is configured `read("any")` with document security off, so none are expected, but this job does not verify that.'
-    : `**${authTotal - c.exported}** (authenticated total ${authTotal} vs ${c.exported} exported anonymously${authenticatedSource ? `; ${authenticatedSource}` : ''}).`;
+    : `**Matching totals; difference ${authTotal - c.exported} at measurement time** (authenticated total ${authTotal} vs ${c.exported} exported anonymously${authenticatedSource ? `; ${authenticatedSource}` : ''}). Equal counts do **not** prove the two sets contain the same records (a record missing from one side and a different extra record on the other would still give equal totals); only an ID-by-ID comparison would show that.`;
   const lines = [
     '# Catalog refresh report', '',
     `Export: ${exportedAt || 'unknown'} (Appwrite \`medicines\`, anonymous public read). Previous snapshot: \`${d.previousVersion || 'none'}\` (${d.previousRows} rows).`, '',

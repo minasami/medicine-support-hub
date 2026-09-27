@@ -1,10 +1,10 @@
 # Legacy-null visibility rule: PROPOSED policy, PENDING APPROVAL
 
-**Status: PENDING APPROVAL.** This is a proposed policy, not an established or approved status. The catalog
+**Status: PENDING APPROVAL. This is a merge gate for #253 (and #254, which applies the same rule): merging requires explicit owner approval of this policy.** This is a proposed policy, not an established or approved status. The catalog
 publisher applies it today so that the refresh can run, but it needs an explicit decision. **No backfill has
 been done or is proposed in this PR**: stored values stay `null`. The reviewer asked us not to backfill flags.
 
-## What the rule does (scripts/publish-local-catalog.mjs, `liveExclusionReason`)
+## What the rule does (`apps/web/src/lib/catalog-visibility-policy.mjs`, `liveExclusionReason`: one module shared by the catalog publisher and, in #254, the detail page)
 
 | field | value | treated as |
 |---|---|---|

@@ -4,9 +4,9 @@ Export: 2026-09-27T17:43:34.513Z (Appwrite `medicines`, anonymous public read). 
 
 ## Records not visible to this export
 
-**0** (authenticated total 85896 vs 85896 exported anonymously; sum of the 18 authenticated range counts below).
+**Matching totals; difference 0 at measurement time** (authenticated total 85896 vs 85896 exported anonymously; sum of the 18 authenticated range counts below). Equal counts do **not** prove the two sets contain the same records (a record missing from one side and a different extra record on the other would still give equal totals); only an ID-by-ID comparison would show that.
 
-Point-in-time comparison, measured 2026-09-27 18:14:31 UTC to 2026-09-27 18:15:18 UTC (authenticated read-only Appwrite console session via the Appwrite MCP; one listDocuments per range with between(canonical_id, from, to), limit 1, reading `total`; each range is below Appwrite's 5,000 count cap; no key or permission created or changed). The 18 range counts were read one after another, not in one transaction, and some time after the anonymous export. They show the totals matched at the time of measurement; they are **not** a transactional completeness guarantee (a document created, deleted or re-numbered between reads could be missed or double-counted).
+Point-in-time comparison, measured 2026-09-27 18:14:31 UTC to 2026-09-27 18:15:18 UTC (authenticated read-only Appwrite console session via the Appwrite MCP; one listDocuments per range with between(canonical_id, from, to), limit 1, reading `total`; each range is below Appwrite's 5,000 count cap; no key or permission created or changed). The 18 range counts were read one after another, not in one transaction, and some time after the anonymous export. They show matching totals (difference 0 when the totals match) at the time of measurement; they are **not** a transactional completeness guarantee (a document created, deleted or re-numbered between reads could be missed or double-counted), and equal per-range counts do not prove identical record sets.
 
 | # | canonical_id from | canonical_id to | documents |
 |---:|---:|---:|---:|
