@@ -1,4 +1,4 @@
-import { getLocalCatalog, isLocalCatalogEnabled } from "./local-catalog";
+import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
 /**
  * Platform taxonomy (active learning / crowdsourced catalog enrichment).
  *
@@ -309,8 +309,8 @@ export async function loadScientificIngredientOptions(): Promise<
     });
   }
 
-  if (isLocalCatalogEnabled()) {
-  const snapshot = await getLocalCatalog();
+  const snapshot = isLocalCatalogEnabled() ? await getLocalCatalogOrNull() : null;
+  if (snapshot) {
   for (const doc of snapshot.medicines) {
     const name = String(doc.scientific_name || "").trim();
     if (!name || /^active (pharmaceutical )?ingredient/i.test(name)) continue;

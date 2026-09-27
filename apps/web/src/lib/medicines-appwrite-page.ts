@@ -1,4 +1,4 @@
-import { getLocalCatalog, isLocalCatalogEnabled } from "./local-catalog";
+import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
 import { rankMedicineResults } from "./rank-medicine-results";
 /**
  * Appwrite-backed medicines catalog page loader.
@@ -395,7 +395,8 @@ async function legacyStaticPage(
 
 async function loadStaticDataset(): Promise<MedicineListItem[]> {
   if (!isLocalCatalogEnabled()) return loadLegacyStaticDataset();
-  const snapshot = await getLocalCatalog();
+  const snapshot = await getLocalCatalogOrNull();
+  if (!snapshot) return loadLegacyStaticDataset();
   return snapshot.medicines.map(row => ({ ...mapDoc(row), id_source: row.id_source }));
 }
 
@@ -408,7 +409,9 @@ async function staticPage(
 ): Promise<MedicinePageResult> {
   if (!isLocalCatalogEnabled()) return legacyStaticPage(term, limit, cursorAfter, filters);
   try {
-    const snapshot = await getLocalCatalog();
+    const snapshot = await getLocalCatalogOrNull();
+    // No complete verified catalog (e.g. a missing or corrupt piece): keep the pre-catalog behaviour.
+    if (!snapshot) return legacyStaticPage(term, limit, cursorAfter && cursorAfter.includes(":") ? null : cursorAfter, filters);
     const list = snapshot.medicines.map(row => ({ ...mapDoc(row), id_source: row.id_source }));
     const variants = term ? expandSearchQuery(term, EXPAND_MAX) : [];
     let filtered = applyClientFilters(list, filters);
@@ -468,6 +471,7 @@ export async function fetchMedicineByCanonicalId(canonicalId: number): Promise<M
   if (!isLocalCatalogEnabled()) return fetchLiveMedicineByCanonicalId(canonicalId);
   const id = Number(canonicalId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
+  if (!(await getLocalCatalogOrNull())) return fetchLiveMedicineByCanonicalId(id); // Cloud fallback.
   const list = await loadStaticDataset();
   return list.find(row => row.canonical_id === id) || null;
 }
@@ -682,7 +686,10 @@ export async function fetchMedicinesPage(opts: {
   const filters = opts.filters || {};
   const cursorAfter = opts.cursorAfter || null;
   const term = (filters.query || "").trim();
-  if (isLocalCatalogEnabled() && !filters.includeHidden) return staticPage(term, limit, cursorAfter, filters, opts.offset);
+  if (isLocalCatalogEnabled() && !filters.includeHidden) {
+    // Serve from the verified local catalog; if none is available, continue with the cloud path below.
+    if (await getLocalCatalogOrNull()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
+  }
   const db = getDatabases();
   const emptyOk = (): MedicinePageResult => ({
     items: [],

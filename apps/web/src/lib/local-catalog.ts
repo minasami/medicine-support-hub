@@ -12,10 +12,16 @@ export type CatalogSnapshot = {
   medicines: CatalogRow[];
 };
 type Asset = { url: string; sha256: string };
-export type CatalogManifest = Omit<CatalogSnapshot, 'medicines'> & {
-  snapshot: Asset;
+type PartAsset = Asset & { rows?: number; bytes?: number };
+/** Manifest v2: the snapshot is split into ordered pieces, each far below CDN per-file limits. */
+export type CatalogManifest = Omit<CatalogSnapshot, 'medicines' | 'schemaVersion'> & {
+  schemaVersion: 2;
+  rowCount?: number;
+  /** sha256 of the reassembled snapshot JSON; each piece also carries its own checksum. */
+  snapshot: { sha256: string; parts: PartAsset[] };
   delta?: Asset & { fromVersion: string };
 };
+const MAX_PARTS = 64;
 type Stored = { snapshot: CatalogSnapshot; checkedAt: number };
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 const DEFAULT_MANIFEST = '/data/catalog/manifest.json';
@@ -25,6 +31,10 @@ const manifestUrl = configuredManifest || DEFAULT_MANIFEST;
 let active: Stored | null = null;
 let pending: Promise<CatalogSnapshot> | null = null;
 let lastAttempt = 0;
+let lastFailure = 0;
+let lastError: unknown = null;
+/** Without any verified version, wait before re-downloading so a broken piece is not fetched on every search. */
+const RETRY_AFTER_FAILURE = 5 * 60 * 1000;
 let lifecycleStarted = false;
 
 export function validateSnapshot(value: unknown): CatalogSnapshot {
@@ -124,9 +134,36 @@ async function assetText(asset: Asset, base: string): Promise<string> {
   if (actual !== asset.sha256) throw new Error('Catalog checksum mismatch');
   return text;
 }
+/** Fetch every piece, verify each checksum, then verify the reassembled snapshot. Any failure throws. */
+export async function downloadSnapshotParts(manifest: CatalogManifest, base: string): Promise<CatalogSnapshot> {
+  const parts = manifest.snapshot?.parts;
+  if (!Array.isArray(parts) || !parts.length || parts.length > MAX_PARTS ||
+      !/^[a-f0-9]{64}$/.test(String(manifest.snapshot.sha256))) {
+    throw new Error('Invalid catalog manifest parts');
+  }
+  const texts = await Promise.all(parts.map(part => assetText(part, base)));
+  const medicines: CatalogRow[] = [];
+  texts.forEach((text, index) => {
+    const piece = JSON.parse(text);
+    if (piece?.schemaVersion !== 1 || piece.version !== manifest.version || piece.part !== index ||
+        piece.parts !== parts.length || !Array.isArray(piece.medicines)) {
+      throw new Error('Catalog piece does not belong to this version');
+    }
+    for (const row of piece.medicines) medicines.push(row);
+  });
+  const snapshot = validateSnapshot({ schemaVersion: 1, version: manifest.version,
+    publishedAt: manifest.publishedAt, dataAsOf: manifest.dataAsOf, medicines });
+  if (typeof manifest.rowCount === 'number' && manifest.rowCount !== medicines.length) {
+    throw new Error('Catalog row count mismatch');
+  }
+  if (await digest(JSON.stringify(snapshot)) !== manifest.snapshot.sha256) {
+    throw new Error('Reassembled catalog checksum mismatch');
+  }
+  return snapshot;
+}
 async function download(base: string): Promise<CatalogSnapshot> {
   const manifest = JSON.parse(await fetchText(base)) as CatalogManifest;
-  if (manifest.schemaVersion !== 1 || !manifest.version || !Number.isFinite(Date.parse(manifest.publishedAt))) {
+  if (manifest.schemaVersion !== 2 || !manifest.version || !Number.isFinite(Date.parse(manifest.publishedAt))) {
     throw new Error('Invalid catalog manifest');
   }
   if (active?.snapshot.version === manifest.version) return active.snapshot;
@@ -141,11 +178,7 @@ async function download(base: string): Promise<CatalogSnapshot> {
       return snapshot;
     } catch { /* A missing or invalid delta falls back to a verified full snapshot. */ }
   }
-  const snapshot = validateSnapshot(JSON.parse(await assetText(manifest.snapshot, base)));
-  if (snapshot.version !== manifest.version || snapshot.publishedAt !== manifest.publishedAt || snapshot.dataAsOf !== manifest.dataAsOf) {
-    throw new Error('Catalog manifest/snapshot mismatch');
-  }
-  return snapshot;
+  return downloadSnapshotParts(manifest, base);
 }
 function startLifecycle() {
   if (lifecycleStarted || typeof window === 'undefined') return;
@@ -161,6 +194,7 @@ export async function getLocalCatalog(): Promise<CatalogSnapshot> {
   pending = (async () => {
     if (!active) active = await readStored();
     if (active && Date.now() - Math.max(active.checkedAt, lastAttempt) < CHECK_INTERVAL) return active.snapshot;
+    if (!active && lastError && Date.now() - lastFailure < RETRY_AFTER_FAILURE) throw lastError;
     lastAttempt = Date.now();
     try {
       let snapshot: CatalogSnapshot;
@@ -175,11 +209,23 @@ export async function getLocalCatalog(): Promise<CatalogSnapshot> {
       // If persistence is unavailable (private browsing/storage quota), memory still works.
       await writeStored(next).catch(() => {});
       active = next;
+      lastError = null;
       return snapshot;
     } catch (error) {
-      if (active) return active.snapshot;
-      throw error; // Never turn an unavailable catalog into cloud reads or fabricated data.
+      if (active) return active.snapshot; // Keep the last verified version.
+      lastFailure = Date.now();
+      lastError = error;
+      throw error; // Never fabricate data; callers use getLocalCatalogOrNull to fall back to the cloud.
     }
   })();
   try { return await pending; } finally { pending = null; }
+}
+
+/**
+ * Returns the verified local catalog, or null when no complete verified version is available
+ * (for example a missing piece or checksum mismatch on first download). Callers then use their
+ * existing cloud-backed path instead of showing an error or partial data.
+ */
+export async function getLocalCatalogOrNull(): Promise<CatalogSnapshot | null> {
+  try { return await getLocalCatalog(); } catch { return null; }
 }

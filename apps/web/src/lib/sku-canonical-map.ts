@@ -1,4 +1,4 @@
-import { getLocalCatalog, isLocalCatalogEnabled } from "./local-catalog";
+import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
 /**
  * Map manufacturer SKUs (item codes) and trade names to encyclopedia canonical_id.
  * Source: versioned public catalog persisted on the device.
@@ -247,7 +247,8 @@ async function loadLegacyStaticCatalogCandidates(): Promise<
 
 export async function loadStaticCatalogCandidates(): Promise<CatalogMatchCandidate[]> {
   if (!isLocalCatalogEnabled()) return loadLegacyStaticCatalogCandidates();
-  const snapshot = await getLocalCatalog();
+  const snapshot = await getLocalCatalogOrNull();
+  if (!snapshot) return loadLegacyStaticCatalogCandidates();
   return snapshot.medicines.map(row => ({
     canonical_id: row.canonical_id,
     name_en: String(row.name_en || ""), name_ar: String(row.name_ar || ""),
@@ -363,7 +364,8 @@ export async function ensureSkuCatalogIndex(options?: {
   forceReload?: boolean;
 }): Promise<number> {
   if (!isLocalCatalogEnabled()) return ensureLegacySkuCatalogIndex(options);
-  const snapshot = await getLocalCatalog();
+  const snapshot = await getLocalCatalogOrNull();
+  if (!snapshot) return ensureLegacySkuCatalogIndex(options);
   if (catalogCache && codeIndex && nameIndex && catalogVersion === snapshot.version) return catalogCache.length;
   const items = snapshot.medicines.map(row => ({
     canonical_id: row.canonical_id,

@@ -3,7 +3,7 @@
  * Order: local catalog → local name search → Open Product Facts.
  */
 import { Client, Databases, Query } from "appwrite";
-import { getLocalCatalog, isLocalCatalogEnabled } from "./local-catalog";
+import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
 import { lookupOpenProductFacts } from "./open-product-facts";
 import { encyclopediaProductUrl } from "./catalog-links";
 import { parseScanPayload } from "./scan-payload";
@@ -145,7 +145,9 @@ async function lookupLegacyStatic(barcode: string): Promise<BarcodeHit[]> {
 async function lookupStatic(barcode: string): Promise<BarcodeHit[]> {
   if (!isLocalCatalogEnabled()) return lookupLegacyStatic(barcode);
   try {
-    const list = (await getLocalCatalog()).medicines;
+    const snapshot = await getLocalCatalogOrNull();
+    if (!snapshot) return lookupLegacyStatic(barcode);
+    const list = snapshot.medicines;
     const hits: BarcodeHit[] = [];
     for (const m of list) {
       const bc = String(m.barcode || "");
@@ -220,7 +222,9 @@ export async function lookupBarcode(raw: string): Promise<{
   }
 
   const local = await lookupStatic(barcode);
-  const remote = isLocalCatalogEnabled() ? [] : await lookupAppwrite(barcode);
+  // Only skip the cloud when a complete verified local catalog answered the lookup.
+  const localCatalogReady = isLocalCatalogEnabled() && (await getLocalCatalogOrNull()) !== null;
+  const remote = localCatalogReady ? [] : await lookupAppwrite(barcode);
 
   const byKey = new Map<string, BarcodeHit>();
   for (const h of [...remote, ...local]) {
