@@ -70,7 +70,8 @@
     "test:eptts-phase1": "node --experimental-strip-types --test apps/web/src/lib/eptts-phase1.test.ts",
     "catalog:publish": "node scripts/publish-local-catalog.mjs",
     "catalog:publish:dev": "NODE_ENV=development CATALOG_UNSIGNED_DEV=1 node scripts/publish-local-catalog.mjs",
-    "test:local-catalog": "node --experimental-strip-types --test scripts/tests/local-catalog.test.mjs scripts/tests/catalog-search.test.mjs apps/web/src/lib/publication-eligibility.test.ts",
+    "test:local-catalog": "node --experimental-strip-types --test scripts/tests/local-catalog.test.mjs scripts/tests/catalog-search.test.mjs scripts/tests/check-production.test.mjs apps/web/src/lib/publication-eligibility.test.ts",
+    "test:check-production": "node --test scripts/tests/check-production.test.mjs",
     "test:e2e:cloud-visibility": "node scripts/e2e/cloud-fallback-visibility.mjs",
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
     "bench:catalog-search": "node scripts/bench-catalog-search.mjs"
@@ -78,6 +79,7 @@
   "private": true,
   "devDependencies": {
     "@capacitor/cli": "^6.2.0",
+    "fast-xml-parser": "5.11.1",
     "prettier": "^3.8.3",
     "typescript": "~5.9.3"
   },
@@ -98,4 +100,3 @@
   },
   "packageManager": "pnpm@11.20.0"
 }
-
