@@ -444,3 +444,12 @@ test('db guard: catalog collections never reach Appwrite; a 402 read-limit pause
   assert.equal(guard.isCloudDataPaused(Date.now() + 31 * 60 * 1000), false, 'breaker closes after 30 minutes');
   guard.resetCloudPauseForTesting();
 });
+
+test('publisher uses the shared visibility policy module (same function the app uses); contribution-flow record missing lifecycle_status is excluded', async () => {
+  const shared = await import('../../apps/web/src/lib/catalog-visibility-policy.mjs');
+  assert.equal(liveExclusionReason, shared.liveExclusionReason, 'publisher re-exports the shared function, not a copy');
+  // functions/processContribution "slim" fallback: no lifecycle_status / source_kind, created after the attribute existed.
+  const slim = { canonical_id: 800012345, name_en: 'Contributed', name_ar: null, is_hidden: false, lifecycle_status: null,
+    source_kind: null, merged_into_id: null, merged_into_canonical_id: null, $createdAt: '2026-09-20T10:00:00Z' };
+  assert.equal(liveExclusionReason(slim), 'invalid_lifecycle_status');
+});
