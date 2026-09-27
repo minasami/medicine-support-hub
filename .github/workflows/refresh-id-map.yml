@@ -1,5 +1,7 @@
 name: Refresh static-to-live ID map
 
+# Weekly catalog refresh. It never pushes to main: on main (schedule / manual run) it opens a pull request
+# with the signed catalog and a diff report for review; on any other branch it commits to that branch.
 on:
   schedule:
     - cron: "0 3 * * 1"   # Mondays 03:00 UTC
@@ -7,24 +9,36 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-id-map-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   map:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
-      - name: Export live medicines from Appwrite
+      - name: Export live medicines from Appwrite (anonymous public read)
+        # The medicines collection is public (read("any"), no document security), so no API key is used.
+        # The export fails if any record lacks its visibility fields.
         env:
-          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
           APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID || '6a54ac3a00272c02d6e0' }}
           APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1' }}
           APPWRITE_DATABASE_ID: ${{ vars.APPWRITE_DATABASE_ID || 'medicine_support_hub' }}
         run: node scripts/export-appwrite-medicines.mjs
+
+      - name: Diff report against the published snapshot
+        run: |
+          node scripts/catalog-refresh-report.mjs scripts/reports/appwrite-medicines-export.json \
+            apps/web/public/data/catalog docs/catalog/refresh-report.md scripts/reports/catalog-refresh-report.json
 
       - name: Publish signed public local catalog and delta
         # Signing is mandatory here: without the secret the publish step fails and nothing is committed.
@@ -39,12 +53,27 @@ jobs:
       - name: Validate map quality gate
         run: node scripts/check-map-data.mjs --min-static 500
 
-      - name: Commit map if changed
+      - name: Commit to a review branch and open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/web/public/data/static-to-live-id-map.json apps/web/public/data/egyptian-medicines-dataset.json apps/web/public/data/catalog
-          git diff --staged --quiet && echo "No map changes" && exit 0
-          git commit -m "data: refresh static-to-live ID map [skip ci]"
-          git push
-
+          git add -A apps/web/public/data/static-to-live-id-map.json apps/web/public/data/egyptian-medicines-dataset.json \
+            apps/web/public/data/catalog docs/catalog/refresh-report.md
+          if git diff --staged --quiet; then echo "No catalog or map changes"; exit 0; fi
+          version=$(node -p "require('./apps/web/public/data/catalog/manifest.json').version.slice(0, 12)")
+          msg="data: refresh signed catalog ${version} and ID map [skip play]"
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then
+            branch="data/catalog-refresh-$(date -u +%Y%m%d-%H%M)"
+            git switch -c "$branch"
+            git commit -m "$msg"
+            git push origin "$branch"
+            head -c 60000 docs/catalog/refresh-report.md > /tmp/pr-body.md
+            printf '\n\nFull report: docs/catalog/refresh-report.md. PRs opened by GITHUB_TOKEN do not start CI; push a commit or re-run checks before merging.\n' >> /tmp/pr-body.md
+            gh pr create --base main --head "$branch" --title "data: refresh signed catalog ${version} [skip play]" --body-file /tmp/pr-body.md
+          else
+            git commit -m "$msg"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
