@@ -39,6 +39,14 @@ const server = http.createServer((req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://localhost:${server.address().port}`;
 
+// Precondition: the bundled static dataset served to the app really contains 10899, so a silent static fallback
+// would render it. Without this the "no static data" assertions would be meaningless.
+{
+  const r = await fetch(`${base}/data/egyptian-medicines-dataset.json`);
+  const txt = r.ok ? await r.text() : '';
+  if (!/AMIKACIN AMOUN/i.test(txt) || !/"10899"|: *10899\b/.test(txt)) { console.error('precondition failed: static dataset does not contain 10899 AMIKACIN AMOUN'); process.exit(2); }
+}
+
 const LEGACY = '2026-07-23T19:15:52.672+00:00';
 const doc = (id, name, extra = {}) => ({ $id: `med_${id}`, $createdAt: LEGACY, $updatedAt: LEGACY, $permissions: [],
   $collectionId: 'medicines', $databaseId: 'medicine_support_hub', canonical_id: id, name_en: name, name_ar: null,
@@ -75,6 +83,7 @@ async function runCase(name, route, behaviour, check) {
     log.push(id);
     const b = mode[id] ?? 'ok';
     if (b === 'timeout') return; // never answered: the app's own lookup timeout must fire
+    if (b === 'network') return r.abort('failed'); // network error
     if (b === 402) return r.fulfill({ status: 402, headers: cors, body: JSON.stringify({ message: 'Database reads limit for the current billing cycle has been exceeded.', code: 402, type: 'limit_databases_reads_exceeded' }) });
     if (b === 500) return r.fulfill({ status: 500, headers: cors, body: JSON.stringify({ message: 'mock server error', code: 500, type: 'general_unknown' }) });
     const d = DOCS[id];
@@ -84,7 +93,8 @@ async function runCase(name, route, behaviour, check) {
   const state = async (timeout = 30_000) => {
     const h = await page.waitForFunction(() => {
       const le = document.querySelector('[data-testid="medicine-load-error"]');
-      if (le) return { state: 'load-error', path: location.pathname, retry: Boolean(document.querySelector('[data-testid="medicine-retry"]')), text: le.innerText.slice(0, 160) };
+      const staticShown = /AMIKACIN AMOUN/i.test(document.body.innerText || '');
+      if (le) return { staticShown, state: 'load-error', path: location.pathname, retry: Boolean(document.querySelector('[data-testid="medicine-retry"]')), text: le.innerText.slice(0, 160) };
       if (document.querySelector('[data-testid="medicine-unavailable"]')) return { state: 'unavailable', path: location.pathname };
       const title = document.querySelector('h1')?.innerText?.trim();
       if (title) return { state: 'product', path: location.pathname, title };
@@ -115,13 +125,13 @@ const expectLoadError = (s, route) => {
   const p = [];
   if (s.state !== 'load-error') p.push(`expected load-error, got ${JSON.stringify(s)}`);
   if (s.state === 'load-error' && !s.retry) p.push('load-error without a retry button');
-  if (s.title && STATIC_NAME.test(s.title)) p.push('static/hidden product shown');
+  if ((s.title && STATIC_NAME.test(s.title)) || s.staticShown) p.push('static data for 10899 (AMIKACIN AMOUN) rendered');
   if (s.path && s.path !== route) p.push(`URL changed to ${s.path} (redirect)`);
   return p;
 };
 
-for (const status of [402, 500, 'timeout']) {
-  await runCase(`initial lookup ${status} -> load-error`, '/medicines/10899', { 10899: status }, async ({ state, page }) => {
+for (const status of [402, 500, 'timeout', 'network']) {
+  await runCase(`(a) failed initial lookup ${status} -> load-error, static data for 10899 NOT rendered`, '/medicines/10899', { 10899: status }, async ({ state, page }) => {
     const s = await state(status === 'timeout' ? 30_000 : 20_000);
     // Settle: nothing may replace the load-error with a static product afterwards.
     await page.waitForTimeout(1500);
@@ -130,7 +140,7 @@ for (const status of [402, 500, 'timeout']) {
   });
 }
 for (const status of [402, 500]) {
-  await runCase(`initial lookup ${status}, retry succeeds with a fresh request`, '/medicines/1002', { 1002: status }, async ({ state, setMode, retry, log, page }) => {
+  await runCase(`(c) initial lookup ${status}, retry performs a fresh lookup (second network call) and renders the detail`, '/medicines/1002', { 1002: status }, async ({ state, setMode, retry, log, page }) => {
     const s = await state();
     const before = log.length;
     setMode({ 1002: 'ok' });
@@ -138,12 +148,13 @@ for (const status of [402, 500]) {
     await page.waitForFunction(() => /Concor/i.test(document.querySelector('h1')?.innerText || ''), null, { timeout: 20_000 }).catch(() => {});
     const after = await state(5000);
     const p = expectLoadError(s, '/medicines/1002');
+    if (before < 1) p.push('initial lookup never reached the network');
     if (log.length <= before) p.push('retry did not send a new request (cached error reused)');
     if (after.state !== 'product' || !/Concor/i.test(after.title || '')) p.push(`after retry expected Concor, got ${JSON.stringify(after)}`);
     return { first: s, requestsBeforeRetry: before, requestsAfterRetry: log.length, afterRetry: after, problems: p };
   });
 }
-await runCase('merge-target lookup 500 -> load-error (not unavailable, no redirect)', '/medicines/10899', { 10905: 500 }, async ({ state, page, log }) => {
+await runCase('(b) failed merge-target lookup 500 -> load-error, not unavailable, no redirect', '/medicines/10899', { 10905: 500 }, async ({ state, page, log }) => {
   const s = await state();
   await page.waitForTimeout(1500);
   const again = await state(2000);
@@ -152,11 +163,11 @@ await runCase('merge-target lookup 500 -> load-error (not unavailable, no redire
   if (again.state !== 'load-error' || again.path !== '/medicines/10899') p.push(`settled state ${JSON.stringify(again)}`);
   return { first: s, settled: again, problems: p };
 });
-await runCase('merge-target lookup timeout -> load-error', '/medicines/10899', { 10905: 'timeout' }, async ({ state }) => {
+await runCase('(b) failed merge-target lookup timeout -> load-error, not unavailable, no redirect', '/medicines/10899', { 10905: 'timeout' }, async ({ state }) => {
   const s = await state(40_000);
   return { first: s, problems: expectLoadError(s, '/medicines/10899') };
 });
-await runCase('merge-target 500, retry succeeds -> fresh requests, redirect', '/medicines/10899', { 10905: 500 }, async ({ state, setMode, retry, log, page }) => {
+await runCase('(c) merge-target 500, retry performs fresh lookups of 10899 + 10905, then redirects', '/medicines/10899', { 10905: 500 }, async ({ state, setMode, retry, log, page }) => {
   const s = await state();
   const before = log.length;
   setMode({ 10905: 'ok' });
@@ -174,7 +185,7 @@ await runCase('merge target publishable -> redirect', '/medicines/10899', {}, as
   const s = await state();
   return { first: s, problems: s.state === 'product' && s.path === '/medicines/10905' ? [] : [`expected redirect to 10905, got ${JSON.stringify(s)}`] };
 });
-await runCase('contribution slim record created after lifecycle_status existed -> unavailable', '/medicines/800012345', {}, async ({ state }) => {
+await runCase('(d) contribution-flow record missing lifecycle_status (shared null-policy module) -> unavailable', '/medicines/800012345', {}, async ({ state }) => {
   const s = await state();
   return { first: s, problems: s.state === 'unavailable' ? [] : [`expected unavailable, got ${JSON.stringify(s)}`] };
 });

@@ -40,10 +40,11 @@ test("legacy-null rule (PENDING APPROVAL): nulls are public only on records crea
   assert.equal(publicationBlock(rec(1, { is_hidden: null, $createdAt: null })), "invalid_ambiguous_is_hidden");
 });
 
-test("contribution fallback: processContribution 'slim' record (no lifecycle_status/source_kind) created after the field existed -> unavailable", async () => {
+test("(d) newer contribution-flow record missing lifecycle_status is handled by the SAME shared null-policy module as the #253 publisher -> unavailable", async () => {
   // functions/processContribution/src/main.js retries with a slim document lacking lifecycle_status and
   // source_kind; Appwrite stores null for both and the default false for is_hidden.
   const slim = rec(800_012_345, { is_hidden: false, lifecycle_status: null, source_kind: null, $createdAt: "2026-09-20T10:00:00Z" });
+  assert.equal(liveExclusionReason(slim as Record<string, unknown>), "invalid_lifecycle_status", "shared module (catalog-visibility-policy.mjs) decides");
   assert.equal(publicationBlock(slim), "invalid_lifecycle_status");
   assert.deepEqual(await resolvePublicRecord(slim, db().fetch), { kind: "unavailable", reason: "invalid_lifecycle_status" });
   // A proper contribution (pending_review) is also not public until published.
