@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { keyIdFor, signManifest } from '../publish-local-catalog.mjs';
-import { runChecks, fetchWithRetry, retryDelay, parseRetryAfter, parseSitemapXml } from '../check-production.mjs';
+import { runChecks, fetchWithRetry, retryDelay, parseRetryAfter, parseSitemapXml, scanXmlMarkup } from '../check-production.mjs';
 
 // Test-only keys generated per run; the production signing key is never used here.
 function testKey() {
@@ -231,4 +231,71 @@ test('sitemap: namespace, allowed root and canonical-origin checks still apply',
   assert.match((await sitemapFailure(urlset('<url><loc>http://medicinesupport.app/</loc></url>')))[0], /not on https:\/\/medicinesupport\.app/);
   assert.match((await sitemapFailure(urlset('<url><lastmod>2026-09-27</lastmod></url>')))[0], /entry without <loc>/);
   assert.match((await sitemapFailure(urlset('')))[0], /no <loc> entries/);
+});
+
+// ---- Entity allowlist uses own keys only; comments/CDATA are context-aware ----
+const one = loc => urlset(`<url><loc>${loc}</loc></url>`);
+
+test('sitemap: inherited Object properties are not accepted as entities', async () => {
+  for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf', 'isPrototypeOf', 'propertyIsEnumerable']) {
+    const x = parseSitemapXml(one(`https://medicinesupport.app/&${name};`));
+    assert.match(x.error ?? '', new RegExp(`undeclared entity &${name};`), name);
+    assert.match(scanXmlMarkup(`<a>&${name};</a>`) ?? '', /undeclared entity/, name);
+  }
+  assert.match((await sitemapFailure(one('https://medicinesupport.app/&constructor;')))[0], /static\.xml.*undeclared entity &constructor;/);
+  assert.match(parseSitemapXml(`<urlset ${NS} a="&valueOf;"><url><loc>https://medicinesupport.app/</loc></url></urlset>`).error, /undeclared entity &valueOf;/);
+});
+
+test('sitemap: predefined and numeric entities decode; invalid character references are rejected', () => {
+  assert.deepEqual(parseSitemapXml(one('https://medicinesupport.app/a?x=1&amp;y=&#50;&#x33;&lt;')).locs, ['https://medicinesupport.app/a?x=1&y=23<']);
+  assert.match(parseSitemapXml(one('https://medicinesupport.app/&#0;')).error, /invalid character reference/);
+  assert.match(parseSitemapXml(one('https://medicinesupport.app/&#xD800;')).error, /invalid character reference/);
+});
+
+test('sitemap: comment contents are skipped (entity-like text and <!DOCTYPE inside comments are fine)', async () => {
+  const doc = urlset('<!-- &example; &constructor; <!DOCTYPE x [<!ENTITY y "z">]> & < --><url><loc>https://medicinesupport.app/</loc><!-- <loc>https://evil.test/</loc> --></url>');
+  const x = parseSitemapXml(doc);
+  assert.equal(x.error, undefined);
+  assert.deepEqual(x.locs, ['https://medicinesupport.app/']);
+  assert.deepEqual(await sitemapFailure(doc), []);
+  assert.equal(parseSitemapXml(`<!-- before --><urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url></urlset><!-- after -->`).error, undefined);
+});
+
+test("sitemap: '--' inside a comment and unterminated comments are rejected", () => {
+  assert.match(parseSitemapXml(urlset('<!-- a -- b --><url><loc>https://medicinesupport.app/</loc></url>')).error, /'--' is not allowed/);
+  assert.match(parseSitemapXml(urlset('<!-- ends with dash ---><url><loc>https://medicinesupport.app/</loc></url>')).error, /'--' is not allowed/);
+  assert.match(parseSitemapXml(`<urlset ${NS}><!-- never closed <url><loc>https://medicinesupport.app/</loc></url></urlset>`).error, /unterminated comment/);
+});
+
+test('sitemap: CDATA content is preserved literally with no entity decoding', async () => {
+  let x = parseSitemapXml(one('<![CDATA[https://medicinesupport.app/a?x=1&y=2]]>'));
+  assert.equal(x.error, undefined);
+  assert.deepEqual(x.locs, ['https://medicinesupport.app/a?x=1&y=2']);
+  x = parseSitemapXml(one('https://medicinesupport.app/?q=<![CDATA[&amp;]]>'));
+  assert.deepEqual(x.locs, ['https://medicinesupport.app/?q=&amp;']);
+  x = parseSitemapXml(one('https://medicinesupport.app/?a=1&amp;<![CDATA[b=&lt;&constructor;]]>&amp;c'));
+  assert.deepEqual(x.locs, ['https://medicinesupport.app/?a=1&b=&lt;&constructor;&c'], 'text decoded, CDATA literal, order kept');
+  assert.deepEqual(await sitemapFailure(one('<![CDATA[https://medicinesupport.app/a?x=1&y=2]]>')), []);
+  assert.match((await sitemapFailure(one('<![CDATA[https://evil.test/?a&b]]>')))[0], /not on https:\/\/medicinesupport\.app/);
+  assert.match(parseSitemapXml(one('<![CDATA[https://medicinesupport.app/')).error, /unterminated CDATA/);
+});
+
+test('sitemap: <!DOCTYPE text inside CDATA is not a declaration', () => {
+  const x = parseSitemapXml(one('<![CDATA[https://medicinesupport.app/?d=<!DOCTYPE x [<!ENTITY y SYSTEM "file:///etc/passwd">]>]]>'));
+  assert.equal(x.error, undefined);
+  assert.deepEqual(x.locs, ['https://medicinesupport.app/?d=<!DOCTYPE x [<!ENTITY y SYSTEM "file:///etc/passwd">]>']);
+});
+
+test('sitemap: DOCTYPE/ENTITY outside comments and CDATA are still rejected', () => {
+  assert.match(parseSitemapXml(`<!-- ok --><!DOCTYPE urlset><urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url></urlset>`).error, /DOCTYPE\/ENTITY/);
+  assert.match(parseSitemapXml(urlset('<![CDATA[x]]><!ENTITY y "z"><url><loc>https://medicinesupport.app/</loc></url>')).error, /DOCTYPE\/ENTITY/);
+  assert.match(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/</loc></url><!doctype x>')).error, /DOCTYPE\/ENTITY/);
+});
+
+test('sitemap: mixed content in one <loc> decodes text &amp; but keeps adjacent CDATA &amp; literal, in order', async () => {
+  const doc = one('https://medicinesupport.app/a?x=1&amp;y=<![CDATA[&amp;z]]>&amp;w');
+  const x = parseSitemapXml(doc);
+  assert.equal(x.error, undefined);
+  assert.deepEqual(x.locs, ['https://medicinesupport.app/a?x=1&y=&amp;z&w']);
+  assert.deepEqual(await sitemapFailure(doc), []);
 });

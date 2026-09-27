@@ -86,41 +86,117 @@ const nonEmptyString = v => typeof v === 'string' && v.trim().length > 0;
 
 const SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 /**
- * XXE/DTD hardening. fast-xml-parser never fetches external resources, and on top of that:
- * - any DOCTYPE / ENTITY / other markup declaration is rejected before parsing (no DTDs at all);
- * - processEntities/htmlEntities are off, so no entity is ever expanded by the parser;
- * - only the 5 predefined XML entities and numeric character references are accepted and decoded
- *   by us; any other `&name;` (undeclared, since DTDs are rejected) is a well-formedness error.
+ * XXE/DTD hardening. fast-xml-parser never fetches external resources, and on top of that
+ * scanXmlMarkup (a small context-aware tokenizer) runs first:
+ * - any DOCTYPE / ENTITY / other markup declaration outside comments and CDATA is rejected (no DTDs);
+ * - comment contents are skipped (but '--' inside a comment is rejected, per the XML spec);
+ * - CDATA contents are skipped and later kept literally (no entity decoding);
+ * - outside comments/CDATA/PIs every '&' must start a predefined entity (own keys only) or a valid
+ *   numeric character reference; anything else (undeclared entities, bare '&') is an error.
+ * The parser itself runs with processEntities/htmlEntities off, so it never expands anything.
  */
 const SITEMAP_PARSER = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', processEntities: false,
-  htmlEntities: false, parseTagValue: false, parseAttributeValue: false, trimValues: true,
-  isArray: name => name === 'url' || name === 'sitemap' });
-const PREDEFINED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const ENTITY_REF = /&(#x[0-9a-fA-F]+|#[0-9]+|[A-Za-z_][\w.-]*);/g;
+  htmlEntities: false, parseTagValue: false, parseAttributeValue: false, trimValues: false, preserveOrder: true,
+  cdataPropName: '#cdata', commentPropName: false });
+const PREDEFINED = Object.freeze(Object.assign(Object.create(null), { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }));
+const isPredefined = name => Object.hasOwn(PREDEFINED, name);
+const ENTITY_AT = /&(?:#x([0-9a-fA-F]+)|#([0-9]+)|([A-Za-z_:][\w.:-]*));/y;
+const isXmlChar = cp => cp === 0x9 || cp === 0xA || cp === 0xD || (cp >= 0x20 && cp <= 0xD7FF) ||
+  (cp >= 0xE000 && cp <= 0xFFFD) || (cp >= 0x10000 && cp <= 0x10FFFF);
+function entityAt(text, index) {
+  ENTITY_AT.lastIndex = index;
+  const m = ENTITY_AT.exec(text);
+  if (!m) return { error: `unescaped '&' at offset ${index}` };
+  if (m[3] !== undefined) {
+    return isPredefined(m[3]) ? { length: m[0].length, value: PREDEFINED[m[3]] } : { error: `undeclared entity &${m[3]};` };
+  }
+  const cp = m[1] !== undefined ? parseInt(m[1], 16) : Number(m[2]);
+  return isXmlChar(cp) ? { length: m[0].length, value: String.fromCodePoint(cp) } : { error: `invalid character reference ${m[0]}` };
+}
+
+/** Context-aware pre-scan. Returns null when OK or a reason string. */
+export function scanXmlMarkup(src) {
+  let i = 0;
+  while (i < src.length) {
+    const lt = src.indexOf('<', i);
+    const amp = src.indexOf('&', i);
+    if (lt < 0 && amp < 0) break;
+    if (amp >= 0 && (lt < 0 || amp < lt)) {
+      const e = entityAt(src, amp);
+      if (e.error) return e.error;
+      i = amp + e.length;
+      continue;
+    }
+    if (src.startsWith('<!--', lt)) {
+      const endAt = src.indexOf('-->', lt + 4);
+      if (endAt < 0) return 'unterminated comment';
+      const body = src.slice(lt + 4, endAt);
+      if (body.includes('--') || body.endsWith('-')) return "'--' is not allowed inside a comment";
+      i = endAt + 3;
+    } else if (src.startsWith('<![CDATA[', lt)) {
+      const endAt = src.indexOf(']]>', lt + 9);
+      if (endAt < 0) return 'unterminated CDATA section';
+      i = endAt + 3;
+    } else if (src.startsWith('<?', lt)) {
+      const endAt = src.indexOf('?>', lt + 2);
+      if (endAt < 0) return 'unterminated processing instruction';
+      i = endAt + 2;
+    } else if (src.startsWith('<!', lt)) {
+      return 'DOCTYPE/ENTITY declarations are not allowed';
+    } else {
+      i = lt + 1; // element tag: attribute values are scanned for '&' like text
+    }
+  }
+  return null;
+}
+
 function decodeXmlText(text) {
-  return String(text).replace(ENTITY_REF, (_, ref) => ref[0] !== '#' ? PREDEFINED[ref]
-    : String.fromCodePoint(ref[1] === 'x' ? parseInt(ref.slice(2), 16) : Number(ref.slice(1))));
+  let out = '';
+  for (let i = 0; i < text.length;) {
+    const amp = text.indexOf('&', i);
+    if (amp < 0) { out += text.slice(i); break; }
+    out += text.slice(i, amp);
+    const e = entityAt(text, amp);
+    if (e.error) throw new Error(e.error);
+    out += e.value;
+    i = amp + e.length;
+  }
+  return out;
+}
+const nodeName = node => Object.keys(node).find(k => k !== ':@');
+/** Text of a preserveOrder element: text nodes entity-decoded, CDATA kept literally, comments dropped. */
+function elementText(children) {
+  let out = '';
+  for (const child of children || []) {
+    const name = nodeName(child);
+    if (name === '#text') out += decodeXmlText(String(child['#text']));
+    else if (name === '#cdata') out += (child['#cdata'] || []).map(t => String(t['#text'] ?? '')).join('');
+    else return null; // nested element inside <loc>
+  }
+  return out;
 }
 
 /** Strict parse of a sitemap/sitemap index. Returns { root, xmlns, locs } or { error }. */
 export function parseSitemapXml(text) {
   const src = String(text).replace(/^\uFEFF/, '');
-  if (/<!(?!--|\[CDATA\[)/.test(src)) return { error: 'DOCTYPE/ENTITY declarations are not allowed' };
-  for (const [, ref] of src.matchAll(ENTITY_REF)) {
-    if (ref[0] !== '#' && !(ref in PREDEFINED)) return { error: `undeclared entity &${ref};` };
-  }
+  const scanError = scanXmlMarkup(src);
+  if (scanError) return { error: `invalid XML: ${scanError}` };
   const valid = XMLValidator.validate(src, { allowBooleanAttributes: false });
   if (valid !== true) return { error: `invalid XML: ${valid.err.msg} (line ${valid.err.line})` };
   let doc;
   try { doc = SITEMAP_PARSER.parse(src); } catch (error) { return { error: `invalid XML: ${error.message}` }; }
-  const roots = Object.keys(doc).filter(k => !k.startsWith('?') && k !== '#comment');
+  const roots = doc.filter(node => { const n = nodeName(node); return n && !n.startsWith('?') && n !== '#text'; });
   if (roots.length !== 1) return { error: 'invalid XML: expected exactly one root element' };
-  const root = roots[0];
-  const node = doc[root] && typeof doc[root] === 'object' ? doc[root] : {};
-  const entries = node[root === 'urlset' ? 'url' : 'sitemap'] || [];
-  const locs = entries.map(e => (e && typeof e === 'object' ? e.loc : undefined))
-    .map(loc => (typeof loc === 'string' ? decodeXmlText(loc).trim() : null));
-  return { root, xmlns: node['@_xmlns'], locs };
+  const root = nodeName(roots[0]);
+  const entryName = root === 'urlset' ? 'url' : 'sitemap';
+  try {
+    const locs = (roots[0][root] || []).filter(n => nodeName(n) === entryName).map(entry => {
+      const loc = (entry[entryName] || []).find(n => nodeName(n) === 'loc');
+      const value = loc ? elementText(loc.loc) : null;
+      return value == null ? null : value.trim();
+    });
+    return { root, xmlns: roots[0][':@']?.['@_xmlns'], locs };
+  } catch (error) { return { error: `invalid XML: ${error.message}` }; }
 }
 
 function checkSitemap(text, allowedRoots) {
