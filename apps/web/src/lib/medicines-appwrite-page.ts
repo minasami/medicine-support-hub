@@ -8,6 +8,7 @@ import { isLocalCatalogReadyInWorker, localCatalogItem, searchLocalCatalogStrict
  */
 
 import { Client, Databases, Query } from "appwrite";
+import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
 import {
   applyClientFilters as applyEncyclopediaClientFilters,
   FLAG_FILTERS,
@@ -63,6 +64,8 @@ export type MedicineListItem = {
   is_hidden?: boolean | null;
   merged_into_id?: string | null;
   merged_into_canonical_id?: number | null;
+  /** Content lifecycle (published / withdrawn / archived / ...); null on legacy imported rows. */
+  lifecycle_status?: string | null;
 };
 
 export type MedicineSort =
@@ -156,6 +159,8 @@ function mapDoc(doc: Record<string, unknown>): MedicineListItem {
       doc.merged_into_canonical_id != null
         ? Number(doc.merged_into_canonical_id)
         : null,
+    lifecycle_status:
+      typeof doc.lifecycle_status === "string" ? doc.lifecycle_status : null,
   };
 }
 
@@ -429,14 +434,20 @@ async function fetchLiveMedicineByCanonicalId(canonicalId: number): Promise<Medi
   const db = getDatabases();
   if (db) {
     try {
-      const res = await db.listDocuments(DATABASE_ID, COLLECTION_ID, [
-        Query.equal("canonical_id", [id]),
-        Query.limit(1),
-      ]);
+      const queries = [Query.equal("canonical_id", [id]), Query.limit(1)];
+      // With the local catalog enabled the db guard blocks ordinary `medicines` reads, which used to send this
+      // fallback straight to the bundled static dataset: rows there carry no visibility fields, so a hidden or
+      // merged record was shown as a normal product. Read the single live document instead (one narrow,
+      // read-limit-aware request, only when the verified on-device catalog is unavailable) so the detail page
+      // can apply publication eligibility (see publication-eligibility.ts).
+      const res = isLocalCatalogEnabled()
+        ? await listCatalogDocumentsFromCloud(db, DATABASE_ID, COLLECTION_ID, queries)
+        : await db.listDocuments(DATABASE_ID, COLLECTION_ID, queries);
       const docs = res?.documents || [];
       if (docs.length) return mapDoc(docs[0] as Record<string, unknown>);
+      return null; // Authoritative answer: no such live record.
     } catch {
-      /* fall through */
+      /* offline / unavailable: fall through to the bundled static dataset */
     }
   }
   try {

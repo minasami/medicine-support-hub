@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { Link, useRoute } from "wouter";
+import { Link, useLocation, useRoute } from "wouter";
 import { AlertCircle, ArrowLeft, Share2, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,14 @@ import {
 } from "@/lib/medicines-appwrite-page";
 import { mergeProductWithSession } from "@/lib/session-medicine-enrichment";
 import { PlatformAdminProductMenu } from "@/components/platform-admin-product-menu";
+import { usePatientAuth } from "@/lib/patient-auth";
+import { useRole } from "@/lib/role";
+import { isPlatformAdminUser } from "@/lib/platform-admin";
+import {
+  publicationBlock,
+  resolvePublicRecord,
+  type PublicResolution,
+} from "@/lib/publication-eligibility";
 
 type Product = {
   id: string;
@@ -68,6 +76,7 @@ function fromAppwriteItem(item: MedicineListItem): Product {
     is_hidden: item.is_hidden,
     merged_into_id: item.merged_into_id,
     merged_into_canonical_id: item.merged_into_canonical_id,
+    lifecycle_status: item.lifecycle_status ?? null,
   };
 }
 
@@ -235,7 +244,37 @@ export default function MedicineDetailPage() {
   const { language } = useLanguage();
   const ar = language === "ar";
   const t = (en: string, arText: string) => (ar ? arText : en);
-  const { product, loading, error, setProduct } = useCatalogProduct(id);
+  const { product: loadedProduct, loading, error, setProduct } = useCatalogProduct(id);
+  const [, navigate] = useLocation();
+  const { session, profile, loading: authLoading } = usePatientAuth();
+  const { user } = useRole();
+  const isAdmin = isPlatformAdminUser({
+    email: session?.user?.email || (user as { username?: string } | null)?.username || null,
+    profileRole: profile?.role || (user as { role?: string } | null)?.role || null,
+  });
+  // Public visitors never see a hidden / merged / withdrawn / archived record as a normal product, even when it
+  // comes from the cloud fallback. Admins keep the full record with its status notices.
+  const blocked = loadedProduct ? publicationBlock(loadedProduct) : null;
+  const [resolution, setResolution] = useState<PublicResolution<Product> | null>(null);
+  useEffect(() => {
+    setResolution(null);
+    if (!loadedProduct || !blocked || isAdmin || authLoading) return;
+    let cancelled = false;
+    void resolvePublicRecord<Product>(loadedProduct, async (cid) => {
+      const item = await fetchMedicineByCanonicalId(cid);
+      return item ? fromAppwriteItem(item) : null;
+    }).then((r) => {
+      if (cancelled) return;
+      setResolution(r);
+      if (r.kind === "redirect") navigate(`/medicines/${r.canonicalId}`, { replace: true });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadedProduct, blocked, isAdmin, authLoading, navigate]);
+  const publicBlocked = Boolean(loadedProduct && blocked && !isAdmin);
+  // A blocked record is never rendered for public visitors: it falls through to the unavailable state below.
+  const product = publicBlocked ? null : loadedProduct;
 
   const whoEssential = useMemo(() => {
     if (!product) return false;
@@ -258,7 +297,7 @@ export default function MedicineDetailPage() {
     return searchWhoEmlLocal(q, 3, 70);
   }, [product]);
 
-  if (loading) {
+  if (loading || (publicBlocked && (authLoading || !resolution || resolution.kind === "redirect"))) {
     return (
       <main className="mx-auto max-w-3xl p-6" dir={ar ? "rtl" : "ltr"}>
         <p className="text-sm text-muted-foreground">
@@ -269,12 +308,24 @@ export default function MedicineDetailPage() {
   }
 
   if (error || !product) {
+    // A product that is not in the public catalog (removed, hidden, merged, withdrawn or never existed) gets an
+    // explicit "unavailable" state; other failures (e.g. network) keep the error text.
+    const unavailable = !product && (!error || error === "Product not found");
     return (
-      <main className="mx-auto max-w-3xl space-y-4 p-6" dir={ar ? "rtl" : "ltr"}>
+      <main
+        className="mx-auto max-w-3xl space-y-4 p-6"
+        dir={ar ? "rtl" : "ltr"}
+        data-testid={unavailable ? "medicine-unavailable" : "medicine-load-error"}
+      >
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            {error || t("Product not found", "المنتج غير موجود")}
+            {unavailable
+              ? t(
+                  "This product is not available in the public catalog.",
+                  "هذا المنتج غير متاح في الكتالوج العام.",
+                )
+              : error}
           </AlertDescription>
         </Alert>
         <Button variant="outline" asChild>
