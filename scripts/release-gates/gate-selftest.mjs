@@ -21,7 +21,7 @@ const cases = [
 ];
 let bad = 0;
 for (const c of cases) {
-  const r = spawnSync(process.execPath, [gate, '--dist', dist, ...c.args], { env: { ...process.env, ...c.env }, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [gate, '--dist', dist, ...c.args], { env: { GATE_SEARCH_REPEATS: '1', ...process.env, ...c.env }, encoding: 'utf8' });
   const out = `${r.stdout}\n${r.stderr}`;
   const blocked = r.status !== 0 && c.expect.test(out);
   console.log(`${blocked ? 'ok  ' : 'FAIL'} gate blocks on ${c.name} (exit ${r.status})`);

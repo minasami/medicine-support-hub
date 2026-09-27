@@ -37,7 +37,11 @@ const knownGaps = JSON.parse(fs.readFileSync(path.resolve(arg('known-gaps', 'scr
 const chrome = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const heapMb = Number(arg('heap-mb', 256));
 export const T = {
-  cpuRate: num('GATE_CPU_RATE', 4),
+  // CPU throttle: 4x on the reference machine. Hosted CI runners differ 2-3x in speed (and drift during a run), so by
+  // default each scenario first benchmarks the host unthrottled and scales the rate to emulate the same device:
+  // rate = 4 x GATE_REF_BENCH_MS / host benchmark, clamped to [1.5, 8]. GATE_CPU_RATE forces a fixed rate instead.
+  cpuRate: num('GATE_CPU_RATE', 0), refBenchMs: num('GATE_REF_BENCH_MS', 48), refRate: 4,
+  searchRepeats: num('GATE_SEARCH_REPEATS', 3),
   searchMs: num('GATE_SEARCH_MS', 1500), longTaskMs: num('GATE_LONG_TASK_MS', 1000),
   coldInitMs: num('GATE_COLD_INIT_MS', 20000), coldLongTaskMs: num('GATE_COLD_LONG_TASK_MS', 1000),
   // Worker-unavailable fallback: searches keep the normal 1 s long-task limit, but the in-process cold init parses
@@ -104,6 +108,15 @@ async function newContext(profile, { heapLimit, noWorker, noCatalog, datasetPatc
 }
 const maxLongTaskSince = (page, t) => page.evaluate(t => Math.round(Math.max(0, ...window.__lt.filter(e => e.s + e.d >= t).map(e => e.d))), t);
 const heapUsedMb = page => page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
+/** Deterministic CPU benchmark (median of 5 runs, ms), evaluated unthrottled in the page. */
+const BENCH = () => { const run = () => { const t = performance.now(); const a = []; for (let i = 0; i < 200000; i++) a.push(((i * 2654435761) >>> 0) % 100003); a.sort((x, y) => x - y); let s = ''; for (let i = 0; i < 60000; i++) s += String.fromCharCode(97 + (i % 26)); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; const m = new Map(); for (let i = 0; i < 100000; i++) m.set('k' + (i % 5000), i); return performance.now() - t + (h & 0) + (m.size & 0); }; run(); const r = [run(), run(), run(), run(), run()].sort((x, y) => x - y); return r[2]; };
+async function cpuRateFor(page) {
+  if (T.cpuRate > 0) return { rate: T.cpuRate, hostBenchMs: null, calibrated: false };
+  const hostBenchMs = Math.round(await page.evaluate(BENCH) * 10) / 10;
+  const rate = Math.round(Math.min(8, Math.max(1.5, T.refRate * T.refBenchMs / hostBenchMs)) * 100) / 100;
+  return { rate, hostBenchMs, calibrated: true };
+}
+const median = xs => { const v = [...xs].sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
 const topResults = page => page.evaluate(sel => { const texts = (() => { const by = new Map(); for (const a of document.querySelectorAll(sel)) { const h = a.getAttribute('href'); const t = (a.innerText || '').replace(/NO PACKSHOT YET|\d+ variants?|[\u{1F300}-\u{1FAFF}]/gu, ' ').replace(/\s+/g, ' ').trim(); by.set(h, ((by.get(h) || '') + ' ' + t).trim()); } return [...by.values()].filter(Boolean).slice(0, 5); })(); return texts; }, RESULT_LINKS);
 
 /** Wait until results exist, the spinner is gone, the results satisfy the query's identity check, and they have been stable for 300 ms. */
@@ -128,13 +141,14 @@ async function runScenario(name) {
   const searchLimit = fallback ? T.fallbackSearchMs : T.searchMs;
   const longLimit = fallback ? T.fallbackLongTaskMs : T.longTaskMs;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), `msh-gate-${name}-`));
-  const out = { cold: null, searches: [], workerAvailable: null };
+  const out = { cpu: null, cold: null, searches: [], workerAvailable: null };
   report.scenarios[name] = out;
   const ctx = await newContext(profile, cfg);
   try {
     const page = await ctx.newPage();
     const cdp = await ctx.newCDPSession(page);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: T.cpuRate });
+    out.cpu = await cpuRateFor(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: out.cpu.rate });
     const pressure = async () => { if (cfg.pressure) await cdp.send('Memory.simulatePressureNotification', { level: 'critical' }).catch(() => {}); };
     const crashed = [];
     page.on('crash', () => crashed.push('renderer crashed'));
@@ -167,22 +181,35 @@ async function runScenario(name) {
     const input = page.locator('input[autocomplete="off"]').first();
     for (const qd of QUERIES) {
       const { q } = qd;
-      await input.fill('');
-      await page.waitForTimeout(600);
-      await pressure();
-      const t0 = await page.evaluate(() => performance.now());
-      for (const ch of q) { await page.keyboard.type(ch); await page.waitForTimeout(120); }
-      const lastKey = await page.evaluate(() => performance.now());
-      let doneAt = null;
-      try { doneAt = await settled(page, qd, lastKey, 30000); } catch { /* timeout */ }
-      const resultsMs = doneAt == null ? null : Math.max(0, Math.round(doneAt - lastKey));
-      const results = await topResults(page);
-      const s = { q, resultsAfterLastKeyMs: resultsMs, maxLongTaskMs: await maxLongTaskSince(page, t0), heapMb: await heapUsedMb(page), top: results.slice(0, 3) };
+      // Each query is typed GATE_SEARCH_REPEATS times; the gate uses the median time and median longest task, and
+      // every repetition must return correct results.
+      const reps = [];
+      for (let rep = 0; rep < T.searchRepeats; rep++) {
+        await input.fill('');
+        await page.waitForTimeout(600);
+        await pressure();
+        const t0 = await page.evaluate(() => performance.now());
+        for (const ch of q) { await page.keyboard.type(ch); await page.waitForTimeout(120); }
+        const lastKey = await page.evaluate(() => performance.now());
+        let doneAt = null;
+        try { doneAt = await settled(page, qd, lastKey, 30000); } catch { /* timeout */ }
+        const results = await topResults(page);
+        reps.push({ ms: doneAt == null ? null : Math.max(0, Math.round(doneAt - lastKey)), longTask: await maxLongTaskSince(page, t0), results });
+      }
+      const timed = reps.map(r => r.ms ?? Infinity);
+      const med = median(timed);
+      const results = reps[reps.length - 1].results;
+      const s = { q, resultsAfterLastKeyMs: Number.isFinite(med) ? med : null, maxLongTaskMs: median(reps.map(r => r.longTask)),
+        runs: reps.map(r => ({ ms: r.ms, longTask: r.longTask })), heapMb: await heapUsedMb(page), top: results.slice(0, 3) };
       out.searches.push(s);
-      check(resultsMs != null && resultsMs <= searchLimit, `[${name}] "${q}": results after last key ${resultsMs ?? 'timeout'} ms > ${searchLimit} ms`);
-      check(s.maxLongTaskMs <= longLimit, `[${name}] "${q}": long task ${s.maxLongTaskMs} ms > ${longLimit} ms`);
-      check(results.length > 0 && qd.first.test(results[0]) && results.filter(t => qd.top.test(t)).length >= Math.min(qd.min, 5),
-        `[${name}] "${q}": results do not match the query (first must match ${qd.first}, ${qd.min}/5 must match ${qd.top}): ${JSON.stringify(results)}`);
+      check(s.resultsAfterLastKeyMs != null && s.resultsAfterLastKeyMs <= searchLimit, `[${name}] "${q}": results after last key ${s.resultsAfterLastKeyMs ?? 'timeout'} ms (median of ${reps.length}) > ${searchLimit} ms`);
+      check(s.maxLongTaskMs <= longLimit, `[${name}] "${q}": long task ${s.maxLongTaskMs} ms (median of ${reps.length}) > ${longLimit} ms`);
+      for (const r of reps) {
+        if (!(r.results.length > 0 && qd.first.test(r.results[0]) && r.results.filter(t => qd.top.test(t)).length >= Math.min(qd.min, 5))) {
+          check(false, `[${name}] "${q}": results do not match the query (first must match ${qd.first}, ${qd.min}/5 must match ${qd.top}): ${JSON.stringify(r.results)}`);
+          break;
+        }
+      }
     }
     check(!crashed.length, `[${name}] ${crashed.join('; ')}`);
     if (name === 'cpu4x') {
@@ -273,7 +300,20 @@ async function probeKnownGaps() {
   }
 }
 
+/**
+ * Warm-up (not measured): a fresh CI runner's first Chrome process pays one-off costs (binary and V8 start-up from a
+ * cold disk cache) that showed up as a 1.7 s task in whichever scenario ran first. Load the app once in a throwaway
+ * profile with the catalog blocked, so every measured scenario still starts from an empty profile and a cold catalog.
+ */
+async function warmUp() {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'msh-warm-'));
+  const ctx = await newContext(profile, { noCatalog: true });
+  try { const page = await ctx.newPage(); await page.goto(`${base}/medicines/`, { waitUntil: 'load', timeout: 60000 }); await page.waitForTimeout(1500); }
+  catch { /* warm-up only */ } finally { await ctx.close().catch(() => {}); fs.rmSync(profile, { recursive: true, force: true }); }
+}
+
 try {
+  await warmUp();
   for (const name of scenarios) await runScenario(name);
   if (!process.argv.includes('--no-known-gaps')) await probeKnownGaps();
 } catch (error) {
@@ -286,7 +326,7 @@ report.ok = failures.length === 0;
 if (reportPath) fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
 const line = s => `${s.q.padEnd(8)} ${String(s.resultsAfterLastKeyMs ?? 'timeout').padStart(6)} ms  longest task ${String(s.maxLongTaskMs).padStart(5)} ms  heap ${s.heapMb ?? '?'} MB  top: ${s.top[0] || ''}`;
 for (const [name, r] of Object.entries(report.scenarios)) {
-  console.log(`\n== ${name} (CPU ${T.cpuRate}x${name === 'memory' ? `, heap cap ${heapMb} MB, critical pressure` : ''}${name === 'no-worker' ? ', Worker removed' : ''})`);
+  console.log(`\n== ${name} (CPU ${r.cpu?.rate}x${r.cpu?.calibrated ? ` calibrated: host bench ${r.cpu.hostBenchMs} ms vs ref ${T.refBenchMs} ms at ${T.refRate}x` : ''}${name === 'memory' ? `, heap cap ${heapMb} MB, critical pressure` : ''}${name === 'no-worker' ? ', Worker removed' : ''})`);
   if (r.cold) console.log(`cold init ${r.cold.initMs ?? 'timeout'} ms  longest task ${r.cold.maxLongTaskMs} ms  heap ${r.cold.heapMb ?? '?'} MB  rows ${r.cold.catalogRows}`);
   for (const s of r.searches) console.log(line(s));
 }
@@ -304,10 +344,10 @@ if (report.knownGaps.length) {
 if (process.env.GITHUB_STEP_SUMMARY) {
   const remaining = report.knownGaps.filter(g => g.status !== 'APPEARS FIXED').length;
   const md = ['### Release gates', '', `**Gates: ${failures.length ? `FAILED (${failures.length})` : 'PASSED'}**`, '',
-    `**Known gaps: ${remaining} remaining** (non-blocking; listed below)`, '', `CPU ${T.cpuRate}x; limits: results after last key ≤ ${T.searchMs} ms, longest task ≤ ${T.longTaskMs} ms, cold init ≤ ${T.coldInitMs} ms (longest task ≤ ${T.coldLongTaskMs} ms; no-Worker ≤ ${T.fallbackColdLongTaskMs} ms).`, '',
-    '| scenario | cold init | cold longest task | ' + QUERIES.map(q => q.q).join(' | ') + ' | longest task in searches |', '|' + '---|'.repeat(QUERIES.length + 4)];
+    `**Known gaps: ${remaining} remaining** (non-blocking; listed below)`, '', `CPU: ${T.cpuRate > 0 ? `fixed ${T.cpuRate}x` : `calibrated per scenario to the reference device (${T.refRate}x on a ${T.refBenchMs} ms benchmark host)`}; searches are the median of ${T.searchRepeats} runs. Limits: results after last key ≤ ${T.searchMs} ms, longest task ≤ ${T.longTaskMs} ms, cold init ≤ ${T.coldInitMs} ms (longest task ≤ ${T.coldLongTaskMs} ms; no-Worker ≤ ${T.fallbackColdLongTaskMs} ms).`, '',
+    '| scenario | CPU rate (host bench) | cold init | cold longest task | ' + QUERIES.map(q => q.q).join(' | ') + ' | longest task in searches |', '|' + '---|'.repeat(QUERIES.length + 5)];
   for (const [name, r] of Object.entries(report.scenarios)) {
-    md.push(`| ${name} | ${r.cold?.initMs ?? 'timeout'} ms | ${r.cold?.maxLongTaskMs ?? '?'} ms | ` + r.searches.map(x => `${x.resultsAfterLastKeyMs ?? 'timeout'} ms`).join(' | ') + ` | ${Math.max(0, ...r.searches.map(x => x.maxLongTaskMs))} ms |`);
+    md.push(`| ${name} | ${r.cpu?.rate}x (${r.cpu?.hostBenchMs ?? 'fixed'} ms) | ${r.cold?.initMs ?? 'timeout'} ms | ${r.cold?.maxLongTaskMs ?? '?'} ms | ` + r.searches.map(x => `${x.resultsAfterLastKeyMs ?? 'timeout'} ms`).join(' | ') + ` | ${Math.max(0, ...r.searches.map(x => x.maxLongTaskMs))} ms |`);
   }
   if (report.identity.length) md.push('', `Medicine-ID fixture: ${report.identity.filter(i => i.ok).length}/${report.identity.length} links open the expected product.`);
   if (report.knownGaps.length) {
