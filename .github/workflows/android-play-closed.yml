@@ -180,6 +180,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Free runner disk space for the emulator
+        # The API 35 emulator needs ~7.4 GB for its userdata partition; hosted runners can have less free space
+        # after the AAB build ("Not enough space to create userdata partition"). Remove unused preinstalled SDKs.
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules/@angular || true
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
+
       - name: Verify release app starts in Android WebView
         uses: reactivecircus/android-emulator-runner@v2
         with:
