@@ -1,7 +1,7 @@
 /** Build public catalog distribution files from an already acquired catalog. No cloud calls. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, sign as edSign, verify as edVerify } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fields = ['canonical_id', 'name_en', 'name_ar', 'scientific_name', 'manufacturer', 'company_slug',
@@ -13,6 +13,89 @@ export const MAX_PART_BYTES = 8_000_000;
 export const TARGET_PART_BYTES = 7_000_000;
 export const MAX_PARTS = 64;
 const hash = text => createHash('sha256').update(text).digest('hex');
+const TRUSTED_KEYS_PATH = path.join(root, 'apps/web/src/lib/catalog-trusted-keys.json');
+/** Domain-separation prefix: a catalog signature can never be replayed as some other signed message. */
+export const SIGNATURE_CONTEXT = 'msh-catalog-manifest-v1\n';
+
+/**
+ * Canonical manifest serialization (must match local-catalog.ts): the manifest without its
+ * `signature` member, objects with keys sorted by UTF-16 code units, no whitespace, arrays in
+ * order, JSON.stringify for strings/numbers/booleans/null. This is RFC 8785 (JCS) for the
+ * value types a manifest contains. Signed bytes = UTF-8(SIGNATURE_CONTEXT + canonical JSON).
+ */
+export function canonicalJson(value) {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('Non-finite number in manifest');
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (typeof value === 'object') {
+    return `{${Object.keys(value).filter(k => value[k] !== undefined).sort()
+      .map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  }
+  throw new Error(`Unsupported manifest value: ${typeof value}`);
+}
+export function manifestSigningBytes(manifest) {
+  const { signature: _ignored, ...unsigned } = manifest;
+  return Buffer.from(SIGNATURE_CONTEXT + canonicalJson(unsigned), 'utf8');
+}
+/** Key id = "msh-cat-ed25519-" + first 16 hex chars of SHA-256(raw 32-byte public key). */
+export function keyIdFor(publicKeyObject) {
+  const raw = Buffer.from(publicKeyObject.export({ format: 'jwk' }).x, 'base64url');
+  return `msh-cat-ed25519-${createHash('sha256').update(raw).digest('hex').slice(0, 16)}`;
+}
+export function loadTrustedKeys(file = TRUSTED_KEYS_PATH) {
+  const { keys } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return new Map(keys.filter(k => k.alg === 'Ed25519').map(k => [k.kid, k.publicKey]));
+}
+function publicKeyFromRaw(rawB64url) {
+  return createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: rawB64url }, format: 'jwk' });
+}
+/** Sign the manifest in place. Throws on any problem; a failed signing must fail the publish. */
+export function signManifest(manifest, privateKeyPem, trustedKeys = loadTrustedKeys()) {
+  const privateKey = createPrivateKey(privateKeyPem);
+  if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('Catalog signing key must be Ed25519');
+  const publicKey = createPublicKey(privateKey);
+  const kid = keyIdFor(publicKey);
+  const trusted = trustedKeys.get(kid);
+  if (!trusted || trusted !== publicKey.export({ format: 'jwk' }).x) {
+    throw new Error(`Signing key ${kid} is not in apps/web/src/lib/catalog-trusted-keys.json; devices would reject it`);
+  }
+  delete manifest.signature;
+  const sig = edSign(null, manifestSigningBytes(manifest), privateKey);
+  manifest.signature = { alg: 'Ed25519', kid, sig: sig.toString('base64url') };
+  if (!verifyManifestSignature(manifest, trustedKeys)) throw new Error('Catalog signature self-check failed');
+  return manifest;
+}
+export function verifyManifestSignature(manifest, trustedKeys = loadTrustedKeys()) {
+  const s = manifest?.signature;
+  if (!s || s.alg !== 'Ed25519' || typeof s.sig !== 'string' || !trustedKeys.has(s.kid)) return false;
+  try {
+    return edVerify(null, manifestSigningBytes(manifest), publicKeyFromRaw(trustedKeys.get(s.kid)), Buffer.from(s.sig, 'base64url'));
+  } catch { return false; }
+}
+function signingMode(options) {
+  const key = options.signingKey ?? process.env.CATALOG_SIGNING_PRIVATE_KEY;
+  if (key && key.trim()) return { key };
+  if (options.unsignedDev ?? process.env.CATALOG_UNSIGNED_DEV === '1') {
+    if (process.env.VITE_LOCAL_CATALOG_ENABLED === 'true' && process.env.NODE_ENV !== 'development') {
+      throw new Error('Unsigned dev catalogs cannot be published for a build with VITE_LOCAL_CATALOG_ENABLED=true');
+    }
+    return { unsignedDev: true };
+  }
+  throw new Error('CATALOG_SIGNING_PRIVATE_KEY is required to publish the catalog (use CATALOG_UNSIGNED_DEV=1 for local development only)');
+}
+function writeManifest(manifestPath, manifest) {
+  fs.writeFileSync(`${manifestPath}.tmp`, JSON.stringify(manifest, null, 2) + '\n');
+  fs.renameSync(`${manifestPath}.tmp`, manifestPath);
+}
+function applySignature(manifest, mode, trustedKeys) {
+  if (mode.key) return signManifest(manifest, mode.key, trustedKeys);
+  delete manifest.signature;
+  manifest.signature = { alg: 'none', mode: 'unsigned-dev' }; // Rejected by production app builds.
+  return manifest;
+}
 const isEmpty = value => value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
 
 export function publicRows(input, sourceKind = 'static_dataset') {
@@ -85,6 +168,8 @@ export function readPublishedSnapshot(outputDir, manifest) {
 
 export function publishCatalog(inputPath, outputDir, sourceKind = 'static_dataset', options = {}) {
   if (!['static_dataset', 'live_db'].includes(sourceKind)) throw new Error('Invalid source kind');
+  const mode = signingMode(options); // Fails before writing anything when no signing mode is available.
+  const trustedKeys = options.trustedKeys || (mode.key ? loadTrustedKeys() : new Map());
   const maxPartBytes = options.maxPartBytes || MAX_PART_BYTES;
   const input = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
   const medicines = publicRows(input, sourceKind);
@@ -97,7 +182,11 @@ export function publishCatalog(inputPath, outputDir, sourceKind = 'static_datase
   try {
     const old = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     previous = readPublishedSnapshot(outputDir, old);
-    if (previous.version === version) return old;
+    if (previous.version === version) {
+      // Same data: keep it, but (re)sign when a key is present and the manifest is not validly signed.
+      if (mode.key && !verifyManifestSignature(old, trustedKeys)) writeManifest(manifestPath, applySignature(old, mode, trustedKeys));
+      return old;
+    }
   } catch { /* First publication, or an unusable previous publication (no delta then). */ }
   const snapshot = { schemaVersion: 1, version, publishedAt: new Date().toISOString(), dataAsOf, medicines };
   const pieces = splitRows(medicines, { maxPartBytes, targetPartBytes: options.targetPartBytes });
@@ -125,21 +214,35 @@ export function publishCatalog(inputPath, outputDir, sourceKind = 'static_datase
       manifest.delta = { fromVersion: previous.version, url: name, sha256: hash(delta) };
     }
   }
+  // Sign before anything becomes visible; a signing failure throws and the old manifest stays.
+  applySignature(manifest, mode, trustedKeys);
   // Publish assets first, manifest last. CDN deployments must preserve this ordering.
-  fs.writeFileSync(`${manifestPath}.tmp`, JSON.stringify(manifest, null, 2) + '\n');
-  fs.renameSync(`${manifestPath}.tmp`, manifestPath);
+  writeManifest(manifestPath, manifest);
   return manifest;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const input = process.argv[2] || path.join(root, 'apps/web/public/data/egyptian-medicines-dataset.json');
   const output = process.argv[3] || path.join(root, 'apps/web/public/data/catalog');
+  const hasKey = Boolean(process.env.CATALOG_SIGNING_PRIVATE_KEY?.trim());
+  const devMode = process.env.CATALOG_UNSIGNED_DEV === '1';
   if (!process.argv[2] && fs.existsSync(path.join(output, 'manifest.json'))) {
     const existing = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
     readPublishedSnapshot(output, existing); // Throws on any checksum mismatch or missing piece.
-    console.log(`Keeping published catalog ${existing.version}`);
+    if (existing.signature?.alg === 'Ed25519') {
+      if (!verifyManifestSignature(existing)) throw new Error('Existing catalog manifest signature is invalid or from an untrusted key');
+    } else if (process.env.VITE_LOCAL_CATALOG_ENABLED === 'true' && process.env.NODE_ENV !== 'development') {
+      throw new Error('Existing catalog manifest is unsigned; production builds with the local catalog enabled require a signed manifest');
+    }
+    console.log(`Keeping published catalog ${existing.version} (${existing.signature?.alg === 'Ed25519' ? `signed by ${existing.signature.kid}` : 'unsigned dev'})`);
+    process.exit(0);
+  }
+  if (!process.argv[2] && !hasKey && !devMode) {
+    // Default build step: never ship an unsigned bootstrap. Without files the app uses its cloud path.
+    console.log('No signed catalog published (no CATALOG_SIGNING_PRIVATE_KEY; set CATALOG_UNSIGNED_DEV=1 for a local dev bootstrap)');
     process.exit(0);
   }
   const manifest = publishCatalog(input, output, process.argv[4] || 'static_dataset');
   const parts = manifest.snapshot.parts.map(p => `${p.url} (${p.rows} rows, ${p.bytes} bytes)`).join(', ');
-  console.log(`Published local catalog ${manifest.version}: ${manifest.rowCount} rows in ${manifest.snapshot.parts.length} part(s): ${parts}`);
+  const signed = manifest.signature.alg === 'Ed25519' ? `signed by ${manifest.signature.kid}` : 'UNSIGNED dev mode';
+  console.log(`Published local catalog ${manifest.version} (${signed}): ${manifest.rowCount} rows in ${manifest.snapshot.parts.length} part(s): ${parts}`);
 }

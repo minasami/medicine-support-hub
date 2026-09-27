@@ -25,6 +25,33 @@ If a piece is missing, corrupt or out of order, the device keeps its last verifi
 5. Check encyclopedia search, filters, pagination, SKU matching, and barcode lookup. On these catalog paths, verify zero Appwrite medicine reads even for empty searches. Reload with the network unavailable after the first download; then publish a test update with a withdrawal and verify removal. Confirm that sign-in and private workflows still use cloud permissions.
 6. Enable and deploy production after those checks. Compare database reads per active user before/after, download bandwidth, export costs, search failures, and catalog age. Roll back by rebuilding with the flag false; this restores the existing cloud-backed paths.
 
+## Signed manifest
+
+Every published manifest carries an Ed25519 signature in its `signature` member: `{ "alg": "Ed25519", "kid": "<key id>", "sig": "<base64url>" }`. The signature is stored inside `manifest.json` rather than in a separate `.sig` file, so the manifest and its signature always change together on the CDN.
+
+**Signed bytes.** The signed bytes are `UTF-8("msh-catalog-manifest-v1\n" + canonicalJSON(manifest without "signature"))`. canonicalJSON is RFC 8785 (JCS) for the value types a manifest contains: object keys sorted by UTF-16 code units, no whitespace, arrays in order, `JSON.stringify` for strings, numbers, booleans and null, members that are `undefined` omitted, and non-finite numbers rejected. `scripts/publish-local-catalog.mjs` and `apps/web/src/lib/local-catalog.ts` each implement this canonical form, and the tests check that they agree. The prefix separates catalog signatures from any other message signed with the same key.
+
+**Device verification.** The device verifies the signature before it uses anything in the manifest (versions, checksums, piece URLs, delta). The key id must appear in `apps/web/src/lib/catalog-trusted-keys.json`, which holds public keys only. The device uses WebCrypto Ed25519 when available. Older Android WebViews lack WebCrypto Ed25519 (it arrived in Chrome 137), so there the audited `@noble/ed25519` (v2, strict RFC 8032 mode) loads on demand. Verification is never skipped. A missing or invalid signature, the wrong key, or an unknown key id is handled exactly like a corrupt piece: the device keeps the last verified catalog, or falls back to the cloud path, with the 5-minute retry backoff.
+
+**Publishing modes.**
+- When `CATALOG_SIGNING_PRIVATE_KEY` is set, signing is required. Publishing fails, and leaves the previous manifest in place, if the key is invalid, is not Ed25519, or is not in the trusted list.
+- An explicit publish (with an input path) fails when no key is set.
+- The default build step (`pnpm run catalog:publish`, run by `pnpm run build`) publishes nothing unsigned. An existing committed manifest is checked against its checksums and signature.
+- Local development can use `pnpm run catalog:publish:dev` (`CATALOG_UNSIGNED_DEV=1`), which writes `signature: { alg: "none", mode: "unsigned-dev" }`. Only the Vite dev server with `VITE_CATALOG_ALLOW_UNSIGNED=true` accepts that. Production app builds always reject it. The publisher also refuses unsigned dev mode when `VITE_LOCAL_CATALOG_ENABLED=true` and `NODE_ENV` is not `development`.
+
+**Key storage.**
+- The private key (PKCS#8 PEM) is kept only in two places: the GitHub Actions secret `CATALOG_SIGNING_PRIVATE_KEY` on `minasami/medicine-support-hub`, and an offline copy on the operator box at `/workspace/catalog-signing/` (directory mode 700, file mode 600). It is never committed and never printed.
+- Only the **Refresh static-to-live ID map** workflow step "Publish signed public local catalog and delta" receives the secret.
+- The key id is `msh-cat-ed25519-` followed by the first 16 hex characters of SHA-256 of the raw 32-byte public key. The current key id is `msh-cat-ed25519-56500e1f7dd138d0`.
+
+**Key rotation.**
+1. Generate a new Ed25519 key offline and compute its key id the same way (`keyIdFor` in the publish script).
+2. Add its public key to `catalog-trusted-keys.json` next to the current key, then build and release the web and native apps. Wait until most active devices (including native app versions in the stores) have the new trust list.
+3. Replace the `CATALOG_SIGNING_PRIVATE_KEY` secret with the new private key (`gh secret set CATALOG_SIGNING_PRIVATE_KEY < new.pem`) and publish. New manifests are then signed with the new key id.
+4. After the overlap period, remove the old public key in a later release and destroy the old private key. For a compromised key, do steps 1 to 3 immediately, then remove the old key in an urgent release. Until they update, devices keep their last verified catalog.
+
+**Planned step 2 (after 11 Oct 2026, not built):** anchor each manifest's hash on a public chain or transparency log. That would make any key misuse visible in public records, beyond what the signature alone shows.
+
 ## Update behavior and scope
 
 The client shares concurrent loads and persists a complete version in IndexedDB. It checks for updates at most every six hours while in use, also on foreground/online events. SHA-256 verification and a single storage transaction prevent partial replacement. A delta applies only to its exact base version; otherwise the client downloads a full snapshot. Withdrawals use deleted-ID tombstones. Failed updates retain the last usable version. Devices without persistent storage work in memory and may download again on a later visit.
@@ -33,7 +60,7 @@ The existing workflow publishes weekly and can be run manually. Therefore the si
 
 The implementation covers encyclopedia pages, public canonical-ID lookup, the shared public search RPC adapter, SKU catalog indexing, taxonomy medicine enrichment, and the fast medicine helpers. Barcode medicine matching is local; its existing external product fallback remains. Company searches, other RPCs, taxonomy option lists, prescription companion aggregates, administration, and private/transactional data can still use cloud reads. This is not a full offline application shell: first installation and loading the web application itself still depend on existing hosting/offline-shell behavior.
 
-`pnpm run catalog:publish` creates a bootstrap only when no manifest exists and preserves an existing publication after checksum validation. Explicit publication uses:
+`pnpm run catalog:publish` preserves an existing publication after checksum and signature validation, and never creates an unsigned bootstrap. Use `pnpm run catalog:publish:dev` for a local unsigned bootstrap. Explicit publication requires `CATALOG_SIGNING_PRIVATE_KEY` and uses:
 
 ```sh
 node scripts/publish-local-catalog.mjs scripts/reports/appwrite-medicines-export.json apps/web/public/data/catalog live_db
@@ -43,4 +70,4 @@ Keep the current snapshot pieces and delta available; retain previous immutable 
 
 ## Verification
 
-`pnpm run test:local-catalog` checks public-field filtering, duplicate IDs, delta withdrawals, checksum construction, invalid rows, snapshot splitting and reassembly, piece checksum mismatches, missing or reordered pieces, and shared/offline memory loads. Run the repository Quality workflow for the full typecheck and production build. Browser/device smoke tests from step 5 remain a deployment gate.
+`pnpm run test:local-catalog` checks public-field filtering, duplicate IDs, delta withdrawals, checksum construction, invalid rows, snapshot splitting and reassembly, piece checksum mismatches, missing or reordered pieces, shared/offline memory loads, and manifest signatures: valid, tampered manifest, tampered piece, wrong key, unknown key id, missing signature in production, unsigned dev mode, and the `@noble/ed25519` fallback. Run the repository Quality workflow for the full typecheck and production build. Browser/device smoke tests from step 5 remain a deployment gate.

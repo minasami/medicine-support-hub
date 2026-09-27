@@ -69,6 +69,7 @@
     "photos:enrich:pass7:all": "node scripts/enrich-product-photos-pass7-crawl4ai.mjs --scrape --write",
     "test:eptts-phase1": "node --experimental-strip-types --test apps/web/src/lib/eptts-phase1.test.ts",
     "catalog:publish": "node scripts/publish-local-catalog.mjs",
+    "catalog:publish:dev": "CATALOG_UNSIGNED_DEV=1 node scripts/publish-local-catalog.mjs",
     "test:local-catalog": "node --experimental-strip-types --test scripts/tests/local-catalog.test.mjs"
   },
   "private": true,

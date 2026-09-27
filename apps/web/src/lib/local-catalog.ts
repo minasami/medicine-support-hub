@@ -1,4 +1,5 @@
 /** Public, versioned catalog only. Never store account or prescription data here. */
+import trustedKeyFile from './catalog-trusted-keys.json' with { type: 'json' };
 export type CatalogRow = {
   canonical_id: number;
   id_source: 'live_db' | 'static_dataset';
@@ -20,8 +21,83 @@ export type CatalogManifest = Omit<CatalogSnapshot, 'medicines' | 'schemaVersion
   /** sha256 of the reassembled snapshot JSON; each piece also carries its own checksum. */
   snapshot: { sha256: string; parts: PartAsset[] };
   delta?: Asset & { fromVersion: string };
+  /** Ed25519 signature over the canonical manifest bytes; see manifestSigningBytes. */
+  signature?: { alg: 'Ed25519'; kid: string; sig: string } | { alg: 'none'; mode: 'unsigned-dev' };
 };
 const MAX_PARTS = 64;
+
+// ---- Manifest signature verification (runs before any checksum or piece is trusted) ----
+const SIGNATURE_CONTEXT = 'msh-catalog-manifest-v1\n';
+type TrustedKey = { kid: string; alg: string; publicKey: string };
+let trustedKeys = new Map<string, string>(
+  (trustedKeyFile as { keys: TrustedKey[] }).keys.filter(k => k.alg === 'Ed25519').map(k => [k.kid, k.publicKey]));
+/** Unsigned manifests are accepted only by the Vite dev server with an explicit opt-in; production builds reject them. */
+let allowUnsignedDev = (import.meta as any).env?.DEV === true &&
+  (import.meta as any).env?.VITE_CATALOG_ALLOW_UNSIGNED === 'true';
+/** Test hook only: replaces the trusted key list and dev-mode switch. */
+export function setCatalogTrustForTesting(options: { keys?: Record<string, string>; allowUnsignedDev?: boolean }) {
+  if (options.keys) trustedKeys = new Map(Object.entries(options.keys));
+  if (options.allowUnsignedDev !== undefined) allowUnsignedDev = options.allowUnsignedDev;
+}
+/** Same canonical form as scripts/publish-local-catalog.mjs (RFC 8785/JCS for manifest value types). */
+export function canonicalJson(value: unknown): string {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('Non-finite number in manifest');
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj).filter(k => obj[k] !== undefined).sort()
+      .map(k => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(',')}}`;
+  }
+  throw new Error('Unsupported manifest value');
+}
+function manifestSigningBytes(manifest: Record<string, unknown>): Uint8Array {
+  const { signature: _ignored, ...unsigned } = manifest;
+  return new TextEncoder().encode(SIGNATURE_CONTEXT + canonicalJson(unsigned));
+}
+function fromBase64Url(text: string): Uint8Array {
+  if (!/^[A-Za-z0-9_-]*$/.test(text)) throw new Error('Invalid base64url');
+  const b64 = text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (text.length % 4)) % 4);
+  return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+}
+/**
+ * Ed25519 verification. Uses WebCrypto when the runtime supports Ed25519; otherwise (older Android
+ * WebViews throw NotSupportedError on import/verify) the audited @noble/ed25519 is loaded on demand.
+ * A `false` result from WebCrypto is final; the fallback only replaces a missing implementation.
+ */
+export async function verifyEd25519(publicKey: Uint8Array, signature: Uint8Array, message: Uint8Array,
+  subtle: SubtleCrypto | undefined = globalThis.crypto?.subtle): Promise<{ valid: boolean; via: 'webcrypto' | 'noble' }> {
+  if (publicKey.length !== 32 || signature.length !== 64) return { valid: false, via: 'webcrypto' };
+  let supported = false;
+  let valid = false;
+  try {
+    if (!subtle) throw new Error('No WebCrypto');
+    const key = await subtle.importKey('raw', publicKey as BufferSource, { name: 'Ed25519' }, false, ['verify']);
+    valid = await subtle.verify({ name: 'Ed25519' }, key, signature as BufferSource, message as BufferSource);
+    supported = true;
+  } catch { supported = false; }
+  if (supported) return { valid, via: 'webcrypto' };
+  const noble = await import('@noble/ed25519');
+  try {
+    return { valid: await noble.verifyAsync(signature, message, publicKey, { zip215: false }), via: 'noble' };
+  } catch { return { valid: false, via: 'noble' }; }
+}
+/** Throws unless the manifest carries a valid signature from a trusted key id (or allowed dev mode). */
+export async function verifyManifestSignature(manifest: CatalogManifest): Promise<void> {
+  const signature = manifest?.signature;
+  if (!signature || signature.alg !== 'Ed25519') {
+    if (allowUnsignedDev && signature?.alg === 'none') return;
+    throw new Error('Catalog manifest signature missing');
+  }
+  const publicKey = trustedKeys.get(signature.kid);
+  if (!publicKey) throw new Error(`Catalog manifest signed by unknown key id`);
+  const result = await verifyEd25519(fromBase64Url(publicKey), fromBase64Url(signature.sig),
+    manifestSigningBytes(manifest as unknown as Record<string, unknown>));
+  if (!result.valid) throw new Error('Catalog manifest signature invalid');
+}
 type Stored = { snapshot: CatalogSnapshot; checkedAt: number };
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 const DEFAULT_MANIFEST = '/data/catalog/manifest.json';
@@ -163,6 +239,8 @@ export async function downloadSnapshotParts(manifest: CatalogManifest, base: str
 }
 async function download(base: string): Promise<CatalogSnapshot> {
   const manifest = JSON.parse(await fetchText(base)) as CatalogManifest;
+  // Authenticity first: nothing in the manifest (versions, checksums, piece URLs) is used before this.
+  await verifyManifestSignature(manifest);
   if (manifest.schemaVersion !== 2 || !manifest.version || !Number.isFinite(Date.parse(manifest.publishedAt))) {
     throw new Error('Invalid catalog manifest');
   }
