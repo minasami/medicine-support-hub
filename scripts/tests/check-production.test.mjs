@@ -1,0 +1,178 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import { keyIdFor, signManifest } from '../publish-local-catalog.mjs';
+import { runChecks, fetchWithRetry, retryDelay, parseRetryAfter, parseSitemapXml } from '../check-production.mjs';
+
+// Test-only keys generated per run; the production signing key is never used here.
+function testKey() {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  return { kid: keyIdFor(publicKey), pub: publicKey.export({ format: 'jwk' }).x,
+    pem: privateKey.export({ format: 'pem', type: 'pkcs8' }) };
+}
+const KEY = testKey();
+const OTHER = testKey();
+const TRUSTED = new Map([[KEY.kid, KEY.pub]]);
+const BASE = 'https://fixture.test';
+const sha = t => createHash('sha256').update(t).digest('hex');
+const VERSION = 'a'.repeat(64);
+
+function catalogFixture({ signWith = KEY, trusted = TRUSTED, pieceText, tamper } = {}) {
+  const rows = Array.from({ length: 1500 }, (_, i) => ({ canonical_id: i + 1, id_source: 'static_dataset', name_en: `Medicine ${i + 1}` }));
+  const piece = pieceText ?? JSON.stringify({ schemaVersion: 1, version: VERSION, part: 0, parts: 1, medicines: rows });
+  const manifest = { schemaVersion: 2, version: VERSION, publishedAt: '2026-09-27T00:00:00.000Z', dataAsOf: null, rowCount: 1500,
+    snapshot: { sha256: 'b'.repeat(64), parts: [{ url: `snapshot-${VERSION}-01-of-01.json`, sha256: sha(piece), rows: 1500 }] } };
+  const signerTrust = new Map(trusted); signerTrust.set(signWith.kid, signWith.pub);
+  signManifest(manifest, signWith.pem, signerTrust);
+  tamper?.(manifest);
+  return { manifest: JSON.stringify(manifest), piece };
+}
+
+function site(overrides = {}, catalog = catalogFixture()) {
+  const html = { status: 200, type: 'text/html; charset=utf-8', body: '<!doctype html><html><div id="root"></div></html>' };
+  const files = {
+    '/llms.txt': { type: 'text/plain; charset=utf-8', body: '# Medicine Support Hub\n\nCanonical website: https://medicinesupport.app/\n' },
+    '/llms-full.txt': { type: 'text/plain; charset=utf-8', body: '# Medicine Support Hub — Extended AI Context\n\nLots of useful text here.\n' },
+    '/robots.txt': { type: 'text/plain', body: 'User-agent: *\nAllow: /\n\nSitemap: https://medicinesupport.app/sitemap.xml\n' },
+    '/sitemap.xml': { type: 'text/xml', body: '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://medicinesupport.app/sitemaps/static.xml</loc></sitemap></sitemapindex>' },
+    '/sitemaps/static.xml': { type: 'text/xml', body: '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://medicinesupport.app/</loc></url></urlset>' },
+    '/manifest.webmanifest': { type: 'application/manifest+json', body: JSON.stringify({ name: 'Medicine Support Hub', start_url: '/medicines', icons: [{ src: './a.png', sizes: '512x512' }] }) },
+    '/.well-known/assetlinks.json': { type: 'application/json', body: JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'],
+      target: { namespace: 'android_app', package_name: 'com.medicinesupporthub.app', sha256_cert_fingerprints: [Array(32).fill('5E').join(':')] } }]) },
+    '/entity-directory.json': { type: 'application/json', body: JSON.stringify({ generatedAt: '2026-09-27T00:00:00Z', entities: [], sellers: [] }) },
+    '/data/catalog/manifest.json': { type: 'application/json', body: catalog.manifest },
+    [`/data/catalog/snapshot-${VERSION}-01-of-01.json`]: { type: 'application/json', body: catalog.piece },
+  };
+  const calls = new Map();
+  const fetchImpl = async url => {
+    const path = new URL(url).pathname;
+    const n = (calls.get(path) || 0) + 1; calls.set(path, n);
+    let r = overrides[path];
+    if (typeof r === 'function') r = r(n);
+    if (r instanceof Error) throw r;
+    r ??= files[path] ? { status: 200, ...files[path] } : html;
+    return new Response(r.body ?? '', { status: r.status ?? 200, headers: { 'content-type': r.type ?? 'text/plain', ...(r.headers || {}) } });
+  };
+  return { fetchImpl, calls };
+}
+
+async function run(overrides, catalog) {
+  const s = site(overrides, catalog);
+  const sleeps = [];
+  const lines = [];
+  const failures = await runChecks(BASE, { fetchImpl: s.fetchImpl, sleep: async ms => { sleeps.push(ms); },
+    trustedKeys: TRUSTED, log: l => lines.push(l) });
+  return { failures, sleeps, calls: s.calls, lines };
+}
+const unavailable = { status: 503, type: 'text/plain', body: 'Service Unavailable' };
+
+test('valid site passes every check', async () => {
+  const { failures, lines } = await run();
+  assert.deepEqual(failures, []);
+  assert.ok(lines.some(l => /signature OK/.test(l)) && lines.some(l => /sha256 OK, structure OK/.test(l)));
+});
+
+test('retry recovery: transient 503 then 200 passes', async () => {
+  const { failures, calls, sleeps } = await run({ '/llms.txt': n => (n === 1 ? unavailable : undefined),
+    '/medicines': n => (n <= 2 ? unavailable : undefined) });
+  assert.deepEqual(failures, []);
+  assert.equal(calls.get('/llms.txt'), 2);
+  assert.equal(calls.get('/medicines'), 3);
+  assert.ok(sleeps.length >= 3);
+});
+
+test('retry exhaustion: persistent 503 fails after bounded retries', async () => {
+  const { failures, calls } = await run({ '/medicines': unavailable });
+  assert.equal(calls.get('/medicines'), 4, '1 attempt + 3 retries, then stop');
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /^\/medicines -> 503 after 4 attempts/);
+});
+
+test('network errors are retried; persistent network failure fails', async () => {
+  let r = await run({ '/robots.txt': n => (n < 3 ? new TypeError('fetch failed') : undefined) });
+  assert.deepEqual(r.failures, []);
+  r = await run({ '/robots.txt': new TypeError('fetch failed') });
+  assert.equal(r.calls.get('/robots.txt'), 4);
+  assert.match(r.failures[0], /robots\.txt -> 0 .*fetch failed/);
+});
+
+test('non-retryable 404 is not retried', async () => {
+  const { failures, calls } = await run({ '/entity-directory.json': { status: 404, body: 'nope' } });
+  assert.equal(calls.get('/entity-directory.json'), 1);
+  assert.equal(failures.length, 1);
+});
+
+test('backoff is exponential and capped; Retry-After honored but capped', async () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => retryDelay(i, null)), [1000, 2000, 4000, 8000, 8000]);
+  assert.equal(retryDelay(0, '5'), 5000);
+  assert.equal(retryDelay(0, '3600'), 30_000);
+  assert.equal(retryDelay(1, 'garbage'), 2000);
+  assert.equal(parseRetryAfter(new Date(Date.now() + 10_000).toUTCString()) > 8000, true);
+  const sleeps = [];
+  const res = await fetchWithRetry('https://x.test/', { sleep: async ms => { sleeps.push(ms); },
+    fetchImpl: async () => new Response('busy', { status: 429, headers: { 'retry-after': '2' } }) });
+  assert.equal(res.status, 429);
+  assert.equal(res.attempts, 4);
+  assert.deepEqual(sleeps, [2000, 2000, 2000]);
+});
+
+test('forged signature fails (manifest altered after signing)', async () => {
+  const { failures } = await run({}, catalogFixture({ tamper: m => { m.rowCount = 1500; m.publishedAt = '2026-09-28T00:00:00.000Z'; } }));
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /manifest\.json -> 200 \(signature INVALID/);
+});
+
+test('signature from an untrusted key id fails', async () => {
+  const { failures } = await run({}, catalogFixture({ signWith: OTHER }));
+  assert.match(failures[0], /unknown key id/);
+});
+
+test('signature by trusted kid but wrong key fails', async () => {
+  const { failures } = await run({}, catalogFixture({ signWith: OTHER, tamper: m => { m.signature.kid = KEY.kid; } }));
+  assert.match(failures[0], /signature INVALID/);
+});
+
+test('first piece checksum mismatch fails', async () => {
+  const catalog = catalogFixture();
+  const piece = catalog.piece.replace('Medicine 1"', 'Medicine X"');
+  const { failures } = await run({ [`/data/catalog/snapshot-${VERSION}-01-of-01.json`]: { status: 200, type: 'application/json', body: piece } }, catalog);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /checksum mismatch/);
+});
+
+test('malformed JSON fails (manifest, piece, machine-readable file)', async () => {
+  let r = await run({ '/data/catalog/manifest.json': { status: 200, type: 'application/json', body: '{"schemaVersion":2,' } });
+  assert.match(r.failures[0], /manifest\.json.*malformed JSON/);
+  r = await run({}, catalogFixture({ pieceText: '{"schemaVersion":1,"medicines":[' }));
+  assert.match(r.failures[0], /snapshot-.*malformed JSON/);
+  r = await run({ '/.well-known/assetlinks.json': { status: 200, type: 'application/json', body: '[{' } });
+  assert.match(r.failures[0], /assetlinks\.json.*malformed JSON/);
+});
+
+test('piece with bad row structure fails', async () => {
+  const bad = JSON.stringify({ schemaVersion: 1, version: VERSION, part: 0, parts: 1,
+    medicines: Array.from({ length: 1500 }, (_, i) => ({ canonical_id: i + 1, id_source: 'static_dataset', ...(i === 7 ? {} : { name_en: 'x' }) })) });
+  const { failures } = await run({}, catalogFixture({ pieceText: bad }));
+  assert.match(failures[0], /row 8 has no name/);
+});
+
+test('machine-readable essentials are enforced', async () => {
+  const j = (path, body) => ({ [path]: { status: 200, type: 'application/json', body: JSON.stringify(body) } });
+  let r = await run(j('/.well-known/assetlinks.json', [{ target: { namespace: 'android_app', package_name: 'com.other.app', sha256_cert_fingerprints: [] } }]));
+  assert.match(r.failures[0], /assetlinks.*no android_app statement/);
+  r = await run({ '/manifest.webmanifest': { status: 200, type: 'application/manifest+json', body: JSON.stringify({ name: 'x', start_url: '/' }) } });
+  assert.match(r.failures[0], /missing icons/);
+  r = await run(j('/entity-directory.json', { generatedAt: 'x', entities: [] }));
+  assert.match(r.failures[0], /generatedAt/);
+  r = await run({ '/sitemaps/static.xml': { status: 200, type: 'text/xml', body: '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://evil.test/</loc></url></urlset>' } });
+  assert.match(r.failures[0], /not on https:\/\/medicinesupport\.app/);
+  r = await run({ '/sitemap.xml': { status: 200, type: 'text/xml', body: '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://medicinesupport.app/a</loc></sitemapindex>' } });
+  assert.match(r.failures[0], /sitemap\.xml.*mismatched/);
+  r = await run({ '/robots.txt': { status: 200, type: 'text/plain', body: 'User-agent: *\n' } });
+  assert.match(r.failures[0], /robots.*Sitemap/);
+  r = await run({ '/llms-full.txt': { status: 200, type: 'text/plain', body: '' } });
+  assert.match(r.failures[0], /llms-full.*too short/);
+  r = await run({ '/entity-directory.json': { status: 200, type: 'text/html', body: '<!doctype html><html></html>' } });
+  assert.match(r.failures[0], /SPA fallback/);
+  assert.equal(parseSitemapXml('<urlset><loc>a</loc></urlset>').root, 'urlset');
+});

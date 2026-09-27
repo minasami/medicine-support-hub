@@ -1,66 +1,254 @@
 #!/usr/bin/env node
 /**
  * Production smoke test for the live site (Appwrite Sites: https://medicinesupport.app).
- * - SPA routes must answer 2xx/3xx.
- * - Machine-readable resources must be the real files (not the SPA index.html fallback).
- * - The signed catalog manifest must be valid and its first piece reachable.
+ *
+ * What this proves (endpoint availability + resource integrity), nothing more:
+ * - SPA routes answer 2xx/3xx with the app shell.
+ * - Machine-readable files are the real files (not the SPA index.html fallback), parse, and carry
+ *   their essential fields (web manifest, assetlinks, entity directory, sitemaps, robots, llms files).
+ * - The catalog manifest's Ed25519 signature verifies against apps/web/src/lib/catalog-trusted-keys.json
+ *   (same canonicalization/verification as scripts/publish-local-catalog.mjs and the app), and the
+ *   FIRST snapshot piece matches its signed SHA-256 and has the expected structure. Verifying every
+ *   piece and the reassembled snapshot stays a separate publication gate (publish-local-catalog tests).
+ * It does NOT prove search behavior or medicine-link correctness (browser/Android release gates).
+ *
+ * Transient failures (HTTP 429/500/502/503/504, network errors, timeouts) are retried up to 3 times
+ * with capped exponential backoff, honoring a sane Retry-After (capped).
+ *
  * Usage: node scripts/check-production.mjs [baseUrl]
  */
-const base = (process.argv[2] || process.env.PRODUCTION_URL || 'https://medicinesupport.app').replace(/\/$/, '');
-const ROUTES = ['/', '/medicines', '/medicines/1002', '/medicine/med_1002', '/verified-products', '/companies',
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { loadTrustedKeys, manifestSigningBytes, verifyManifestSignature } from './publish-local-catalog.mjs';
+
+export const CANONICAL_ORIGIN = 'https://medicinesupport.app';
+export const ANDROID_PACKAGE = 'com.medicinesupporthub.app';
+export const ROUTES = ['/', '/medicines', '/medicines/1002', '/medicine/med_1002', '/verified-products', '/companies',
   '/industry', '/generics', '/diseases', '/network', '/integrations', '/marketplace', '/physician',
   '/admin/marketplace', '/search'];
-const RESOURCES = [
-  { path: '/llms.txt', type: /text\/plain/, body: /Medicine Support Hub/i },
-  { path: '/llms-full.txt', type: /text\/plain/ },
-  { path: '/robots.txt', type: /text\/plain/, body: /Sitemap:\s*https:\/\/medicinesupport\.app\/sitemap\.xml/ },
-  { path: '/sitemap.xml', type: /xml/, body: /<sitemapindex|<urlset/ },
-  { path: '/sitemaps/static.xml', type: /xml/, body: /<urlset/ },
-  { path: '/manifest.webmanifest', type: /json|manifest/ },
-  { path: '/.well-known/assetlinks.json', type: /json/, body: /com\.medicinesupporthub\.app/ },
-  { path: '/entity-directory.json', type: /json/ },
+export const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+export const RETRY_DEFAULTS = { retries: 3, baseDelayMs: 1000, maxDelayMs: 8000, maxRetryAfterMs: 30_000, timeoutMs: 20_000 };
+
+const sleepReal = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Retry-After in ms (delta-seconds or HTTP-date), or null when absent/unparseable/negative. */
+export function parseRetryAfter(value, now = Date.now()) {
+  if (value == null || value === '') return null;
+  const text = String(value).trim();
+  if (/^\d+(\.\d+)?$/.test(text)) return Math.round(Number(text) * 1000);
+  const at = Date.parse(text);
+  if (!Number.isFinite(at)) return null;
+  return Math.max(0, at - now);
+}
+
+/** Delay before retry number `attempt` (0-based): Retry-After when sane (capped), else capped exponential backoff. */
+export function retryDelay(attempt, retryAfterHeader, options = {}) {
+  const { baseDelayMs, maxDelayMs, maxRetryAfterMs } = { ...RETRY_DEFAULTS, ...options };
+  const backoff = Math.min(maxDelayMs, baseDelayMs * 2 ** attempt);
+  const retryAfter = parseRetryAfter(retryAfterHeader);
+  return retryAfter == null ? backoff : Math.min(retryAfter, maxRetryAfterMs);
+}
+
+/**
+ * GET with bounded retries. Returns { status, type, body, attempts, error? }.
+ * status 0 means every attempt hit a network error / timeout.
+ */
+export async function fetchWithRetry(url, options = {}) {
+  const { fetchImpl = globalThis.fetch, sleep = sleepReal, ...rest } = options;
+  const opts = { ...RETRY_DEFAULTS, ...rest };
+  let last = { status: 0, type: '', body: '', error: 'not attempted' };
+  for (let attempt = 0; attempt <= opts.retries; attempt++) {
+    let retryAfter = null;
+    try {
+      const res = await fetchImpl(url, { redirect: 'follow', signal: AbortSignal.timeout(opts.timeoutMs),
+        headers: { 'user-agent': 'msh-production-smoke/2.0' } });
+      const body = await res.text();
+      last = { status: res.status, type: res.headers.get('content-type') || '', body, attempts: attempt + 1 };
+      if (!RETRYABLE_STATUS.has(res.status)) return last;
+      retryAfter = res.headers.get('retry-after');
+    } catch (error) {
+      last = { status: 0, type: '', body: '', attempts: attempt + 1, error: String(error?.message || error) };
+    }
+    if (attempt < opts.retries) await sleep(retryDelay(attempt, retryAfter, opts));
+  }
+  return last;
+}
+
+const sha256 = text => createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
+const isHtml = r => /text\/html/i.test(r.type) || /^\s*(<!doctype html|<html)/i.test(r.body);
+function parseJson(text) {
+  try { return { value: JSON.parse(text) }; } catch (error) { return { error: `malformed JSON: ${error.message}` }; }
+}
+const nonEmptyString = v => typeof v === 'string' && v.trim().length > 0;
+
+/** Minimal well-formedness check (balanced, properly nested elements) plus <loc> extraction. No deps. */
+export function parseSitemapXml(text) {
+  const src = String(text).replace(/^\uFEFF/, '').replace(/<!--[\s\S]*?-->/g, '');
+  const body = src.replace(/^\s*<\?xml[^>]*\?>/, '');
+  const stack = [];
+  let root = null;
+  const tagRe = /<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=>\/]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|<\?|<!/g;
+  let m;
+  while ((m = tagRe.exec(body))) {
+    if (m[0] === '<?' || m[0] === '<!') {
+      if (body.startsWith('<![CDATA[', m.index)) { const end = body.indexOf(']]>', m.index); if (end < 0) return { error: 'unterminated CDATA' }; tagRe.lastIndex = end + 3; continue; }
+      return { error: 'unexpected markup declaration' };
+    }
+    const [, close, name, , selfClose] = m;
+    if (!root && stack.length === 0 && !close) root = name;
+    else if (!close && stack.length === 0) return { error: 'multiple root elements' };
+    if (close) { if (stack.pop() !== name) return { error: `mismatched </${name}>` }; }
+    else if (!selfClose) stack.push(name);
+  }
+  if (!root) return { error: 'no root element' };
+  if (stack.length) return { error: `unclosed <${stack.at(-1)}>` };
+  if (/<[^>]*$/.test(body.replace(/<[^>]*>/g, ''))) return { error: 'stray "<"' };
+  const locs = [...body.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(x => x[1]);
+  return { root, locs, xmlns: (body.match(/<(?:urlset|sitemapindex)\b[^>]*\sxmlns="([^"]*)"/) || [])[1] };
+}
+
+function checkSitemap(text, allowedRoots) {
+  const x = parseSitemapXml(text);
+  if (x.error) return x.error;
+  if (!allowedRoots.includes(x.root)) return `root <${x.root}> not ${allowedRoots.join('/')}`;
+  if (x.xmlns !== 'http://www.sitemaps.org/schemas/sitemap/0.9') return 'missing sitemaps.org namespace';
+  if (!x.locs.length) return 'no <loc> entries';
+  const bad = x.locs.find(loc => { try { return new URL(loc).origin !== CANONICAL_ORIGIN; } catch { return true; } });
+  if (bad) return `<loc> not on ${CANONICAL_ORIGIN}: ${bad}`;
+  return null;
+}
+
+/** Each validator returns null when OK or a short reason string. */
+export const RESOURCES = [
+  { path: '/llms.txt', type: /text\/plain/, validate: t => t.trim().length < 50 ? 'too short'
+      : !/Medicine Support Hub/i.test(t) ? 'missing site name' : null },
+  { path: '/llms-full.txt', type: /text\/plain/, validate: t => t.trim().length < 50 ? 'too short' : null },
+  { path: '/robots.txt', type: /text\/plain/, validate: t =>
+      /^\s*Sitemap:\s*https:\/\/medicinesupport\.app\/sitemap\.xml\s*$/mi.test(t) ? null : 'no Sitemap: line for sitemap.xml' },
+  { path: '/sitemap.xml', type: /xml/, validate: t => checkSitemap(t, ['sitemapindex', 'urlset']) },
+  { path: '/sitemaps/static.xml', type: /xml/, validate: t => checkSitemap(t, ['urlset']) },
+  { path: '/manifest.webmanifest', type: /json|manifest/, validate: t => {
+      const { value: m, error } = parseJson(t); if (error) return error;
+      if (!m || typeof m !== 'object' || Array.isArray(m)) return 'not an object';
+      if (!nonEmptyString(m.name)) return 'missing name';
+      if (!nonEmptyString(m.start_url)) return 'missing start_url';
+      if (!Array.isArray(m.icons) || !m.icons.length) return 'missing icons';
+      if (m.icons.some(i => !nonEmptyString(i?.src) || !nonEmptyString(i?.sizes))) return 'icon without src/sizes';
+      return null;
+    } },
+  { path: '/.well-known/assetlinks.json', type: /json/, validate: t => {
+      const { value: a, error } = parseJson(t); if (error) return error;
+      if (!Array.isArray(a)) return 'not an array';
+      const ok = a.some(s => s?.target?.namespace === 'android_app' && s.target.package_name === ANDROID_PACKAGE &&
+        Array.isArray(s.target.sha256_cert_fingerprints) && s.target.sha256_cert_fingerprints.length > 0 &&
+        s.target.sha256_cert_fingerprints.every(f => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/i.test(f)) &&
+        Array.isArray(s.relation) && s.relation.includes('delegate_permission/common.handle_all_urls'));
+      return ok ? null : `no android_app statement for ${ANDROID_PACKAGE} with sha256_cert_fingerprints`;
+    } },
+  { path: '/entity-directory.json', type: /json/, validate: t => {
+      const { value: d, error } = parseJson(t); if (error) return error;
+      if (!d || typeof d !== 'object' || Array.isArray(d)) return 'not an object';
+      if (!Number.isFinite(Date.parse(d.generatedAt))) return 'invalid generatedAt';
+      if (!Array.isArray(d.entities)) return 'entities is not an array';
+      if (!Array.isArray(d.sellers)) return 'sellers is not an array';
+      return null;
+    } },
 ];
 
-async function get(path, attempts = 3) {
-  let last;
-  for (let i = 0; i < attempts; i++) {
-    try {
-      const res = await fetch(base + path, { redirect: 'follow', signal: AbortSignal.timeout(20_000),
-        headers: { 'user-agent': 'msh-production-smoke/1.0' } });
-      const body = await res.text();
-      return { status: res.status, type: res.headers.get('content-type') || '', body };
-    } catch (error) { last = error; await new Promise(r => setTimeout(r, 2000 * (i + 1))); }
+/** Verify manifest shape + signature. Returns { manifest } or { error }. */
+export function checkManifest(text, trustedKeys) {
+  const { value: m, error } = parseJson(text);
+  if (error) return { error };
+  if (m?.schemaVersion !== 2) return { error: `unexpected schemaVersion ${m?.schemaVersion}` };
+  const s = m.signature;
+  if (!s || s.alg !== 'Ed25519' || typeof s.sig !== 'string') return { error: 'signature missing or not Ed25519' };
+  if (!trustedKeys.has(s.kid)) return { error: `signed by unknown key id ${s.kid}` };
+  try { manifestSigningBytes(m); } catch (e) { return { error: `cannot canonicalize: ${e.message}` }; }
+  if (!verifyManifestSignature(m, trustedKeys)) return { error: `signature INVALID for key ${s.kid}` };
+  // Signed fields are now trusted; still sanity-check what the smoke test relies on.
+  const parts = m.snapshot?.parts;
+  if (!/^[a-f0-9]{64}$/.test(String(m.version))) return { error: 'invalid version' };
+  if (!(Number(m.rowCount) > 1000)) return { error: `rowCount ${m.rowCount} <= 1000` };
+  if (!Array.isArray(parts) || !parts.length || parts.length > 64) return { error: 'invalid snapshot.parts' };
+  if (parts.some(p => !nonEmptyString(p?.url) || !/^[a-f0-9]{64}$/.test(String(p?.sha256)))) return { error: 'part without url/sha256' };
+  if (parts.every(p => Number.isInteger(p.rows)) && parts.reduce((n, p) => n + p.rows, 0) !== m.rowCount) {
+    return { error: 'sum of part rows != rowCount' };
   }
-  return { status: 0, type: '', body: '', error: String(last?.message || last) };
+  return { manifest: m };
 }
 
-const failures = [];
-const check = (ok, line) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${line}`); if (!ok) failures.push(line); };
+/** Verify a snapshot piece's checksum and structure. Returns null when OK or a reason. */
+export function checkPiece(text, manifest, index) {
+  const part = manifest.snapshot.parts[index];
+  const actual = sha256(text);
+  if (actual !== part.sha256) return `checksum mismatch (expected ${part.sha256.slice(0, 12)}..., got ${actual.slice(0, 12)}...)`;
+  const { value: p, error } = parseJson(text);
+  if (error) return error;
+  if (p?.schemaVersion !== 1 || p.version !== manifest.version || p.part !== index || p.parts !== manifest.snapshot.parts.length) {
+    return 'piece header does not belong to this manifest version';
+  }
+  if (!Array.isArray(p.medicines) || !p.medicines.length) return 'no medicines rows';
+  if (Number.isInteger(part.rows) && p.medicines.length !== part.rows) return `row count ${p.medicines.length} != ${part.rows}`;
+  const ids = new Set();
+  for (const [i, row] of p.medicines.entries()) {
+    if (!row || typeof row !== 'object') return `row ${i} is not an object`;
+    if (!Number.isSafeInteger(row.canonical_id) || row.canonical_id <= 0) return `row ${i} has invalid canonical_id`;
+    if (ids.has(row.canonical_id)) return `duplicate canonical_id ${row.canonical_id}`;
+    ids.add(row.canonical_id);
+    if (!['live_db', 'static_dataset'].includes(row.id_source)) return `row ${row.canonical_id} has invalid id_source`;
+    if (!nonEmptyString(row.name_en) && !nonEmptyString(row.name_ar)) return `row ${row.canonical_id} has no name`;
+  }
+  return null;
+}
 
-for (const route of ROUTES) {
-  const r = await get(route);
-  check(r.status >= 200 && r.status < 400 && /<div id="root"|<html/i.test(r.body), `${route} -> ${r.status}${r.error ? ` (${r.error})` : ''}`);
+/** Run every check against `base`. Returns the list of failure lines (empty = pass). */
+export async function runChecks(base, options = {}) {
+  const { log = console.log, trustedKeys = loadTrustedKeys(), ...fetchOptions } = options;
+  base = String(base).replace(/\/$/, '');
+  const failures = [];
+  const check = (ok, line) => { log(`${ok ? 'ok  ' : 'FAIL'} ${line}`); if (!ok) failures.push(line); };
+  const get = path => fetchWithRetry(new URL(path, base + '/').href, fetchOptions);
+  const note = r => `${r.attempts > 1 ? ` after ${r.attempts} attempts` : ''}${r.error ? ` (${r.error})` : ''}`;
+
+  const routeResults = await Promise.all(ROUTES.map(get));
+  ROUTES.forEach((route, i) => {
+    const r = routeResults[i];
+    check(r.status >= 200 && r.status < 400 && /<div id="root"|<html/i.test(r.body), `${route} -> ${r.status}${note(r)}`);
+  });
+
+  const resourceResults = await Promise.all(RESOURCES.map(res => get(res.path)));
+  RESOURCES.forEach((res, i) => {
+    const r = resourceResults[i];
+    const html = r.status === 200 && isHtml(r);
+    const reason = r.status !== 200 ? null : html ? 'SPA fallback, file missing'
+      : !res.type.test(r.type) ? `unexpected content-type` : res.validate(r.body);
+    check(r.status === 200 && !reason, `${res.path} -> ${r.status} ${r.type}${reason ? ` (${reason})` : ''}${note(r)}`);
+  });
+
+  const manifestUrl = new URL('/data/catalog/manifest.json', base + '/');
+  const mr = await get(manifestUrl.href);
+  const mc = mr.status === 200 ? checkManifest(mr.body, trustedKeys) : { error: 'not served' };
+  check(!mc.error, `/data/catalog/manifest.json -> ${mr.status}${mc.manifest
+    ? ` signature OK (${mc.manifest.signature.kid}) version=${mc.manifest.version.slice(0, 12)} rows=${mc.manifest.rowCount} parts=${mc.manifest.snapshot.parts.length}`
+    : ` (${mc.error})`}${note(mr)}`);
+  if (mc.manifest) {
+    const url = new URL(mc.manifest.snapshot.parts[0].url, manifestUrl);
+    if (url.origin !== manifestUrl.origin) check(false, `${url.href} (cross-origin catalog piece rejected)`);
+    else {
+      const pr = await get(url.href);
+      const reason = pr.status !== 200 ? null : checkPiece(pr.body, mc.manifest, 0);
+      check(pr.status === 200 && !reason, `${url.pathname} -> ${pr.status}${reason ? ` (${reason})` : ' sha256 OK, structure OK'}${note(pr)}`);
+    }
+  }
+  return failures;
 }
-for (const res of RESOURCES) {
-  const r = await get(res.path);
-  const isHtml = /text\/html/.test(r.type) || /^\s*<!doctype html/i.test(r.body);
-  check(r.status === 200 && !isHtml && res.type.test(r.type) && (!res.body || res.body.test(r.body)),
-    `${res.path} -> ${r.status} ${r.type}${isHtml ? ' (SPA fallback, file missing)' : ''}`);
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const base = (process.argv[2] || process.env.PRODUCTION_URL || CANONICAL_ORIGIN).replace(/\/$/, '');
+  const failures = await runChecks(base);
+  if (failures.length) {
+    console.error(`\n${failures.length} production check(s) failed on ${base}`);
+    process.exit(1);
+  }
+  console.log(`\nAll production checks passed on ${base} (availability + resource integrity; not search/medicine-link behavior)`);
 }
-const m = await get('/data/catalog/manifest.json');
-let manifest = null;
-try { manifest = JSON.parse(m.body); } catch { /* reported below */ }
-const parts = manifest?.snapshot?.parts;
-check(m.status === 200 && manifest?.schemaVersion === 2 && manifest?.signature?.alg === 'Ed25519' &&
-  Array.isArray(parts) && parts.length > 0 && Number(manifest.rowCount) > 1000,
-  `/data/catalog/manifest.json -> ${m.status} version=${manifest?.version || '?'} rows=${manifest?.rowCount ?? '?'} parts=${parts?.length ?? '?'}`);
-if (Array.isArray(parts) && parts.length) {
-  const url = new URL(parts[0].url, `${base}/data/catalog/manifest.json`);
-  const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(20_000) }).catch(e => ({ status: 0, headers: new Headers(), e }));
-  check(res.status === 200 && /json/.test(res.headers.get('content-type') || ''), `${url.pathname} -> ${res.status}`);
-}
-if (failures.length) {
-  console.error(`\n${failures.length} production check(s) failed on ${base}`);
-  process.exit(1);
-}
-console.log(`\nAll production checks passed on ${base}`);
