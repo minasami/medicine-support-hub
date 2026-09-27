@@ -1,6 +1,7 @@
+import { getLocalCatalog, isLocalCatalogEnabled } from "./local-catalog";
 /**
  * Map manufacturer SKUs (item codes) and trade names to encyclopedia canonical_id.
- * Sources: in-memory cache, Appwrite medicines (paginated), static Egyptian dataset.
+ * Source: versioned public catalog persisted on the device.
  * Matching: exact → normalized → brand-token → prefix → fuzzy (Levenshtein + token Jaccard).
  */
 
@@ -37,6 +38,7 @@ const FUZZY_NAME_THRESHOLD = 0.76;
 const FUZZY_CODE_THRESHOLD = 0.88;
 const FUZZY_TOKEN_THRESHOLD = 0.65;
 const FUZZY_SCAN_CAP = 5000;
+let catalogVersion = "";
 const APPWRITE_PAGE_SIZE = 100;
 const APPWRITE_MAX_PAGES = 40;
 
@@ -217,7 +219,7 @@ function buildIndexes(items: CatalogMatchCandidate[]) {
   }
 }
 
-export async function loadStaticCatalogCandidates(): Promise<
+async function loadLegacyStaticCatalogCandidates(): Promise<
   CatalogMatchCandidate[]
 > {
   try {
@@ -241,6 +243,17 @@ export async function loadStaticCatalogCandidates(): Promise<
   } catch {
     return [];
   }
+}
+
+export async function loadStaticCatalogCandidates(): Promise<CatalogMatchCandidate[]> {
+  if (!isLocalCatalogEnabled()) return loadLegacyStaticCatalogCandidates();
+  const snapshot = await getLocalCatalog();
+  return snapshot.medicines.map(row => ({
+    canonical_id: row.canonical_id,
+    name_en: String(row.name_en || ""), name_ar: String(row.name_ar || ""),
+    code: String(row.code || ""), barcode: String(row.barcode || ""),
+    manufacturer: String(row.manufacturer || ""),
+  }));
 }
 
 export async function loadAppwriteCatalogCandidates(
@@ -303,7 +316,7 @@ export async function loadAppwriteCatalogCandidates(
   }
 }
 
-export async function ensureSkuCatalogIndex(options?: {
+async function ensureLegacySkuCatalogIndex(options?: {
   databases?: any;
   databaseId?: string;
   medicinesCollectionId?: string;
@@ -340,6 +353,27 @@ export async function ensureSkuCatalogIndex(options?: {
   }
   buildIndexes([...byKey.values()]);
   return catalogCache?.length || 0;
+}
+
+export async function ensureSkuCatalogIndex(options?: {
+  databases?: any;
+  databaseId?: string;
+  medicinesCollectionId?: string;
+  manufacturerHint?: string;
+  forceReload?: boolean;
+}): Promise<number> {
+  if (!isLocalCatalogEnabled()) return ensureLegacySkuCatalogIndex(options);
+  const snapshot = await getLocalCatalog();
+  if (catalogCache && codeIndex && nameIndex && catalogVersion === snapshot.version) return catalogCache.length;
+  const items = snapshot.medicines.map(row => ({
+    canonical_id: row.canonical_id,
+    name_en: String(row.name_en || ""), name_ar: String(row.name_ar || ""),
+    code: String(row.code || ""), barcode: String(row.barcode || ""),
+    manufacturer: String(row.manufacturer || ""),
+  }));
+  buildIndexes(items);
+  catalogVersion = snapshot.version;
+  return items.length;
 }
 
 function matchByBrandToken(itemDesc: string): SkuMatchResult | null {
@@ -538,3 +572,4 @@ export function summarizeMatches(matches: Iterable<SkuMatchResult>): {
   }
   return { matched, unmatched, byMethod };
 }
+

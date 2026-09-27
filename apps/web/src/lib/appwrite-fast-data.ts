@@ -1,3 +1,5 @@
+import { isLocalCatalogEnabled } from "./local-catalog";
+import { fetchMedicinesPage } from "./medicines-appwrite-page";
 // apps/web/src/lib/appwrite-fast-data.ts
 import { Client, Databases, Query } from "appwrite";
 import { hasArabicScript } from "@/lib/arabic-transliterate";
@@ -63,6 +65,18 @@ export async function getFastMedicines(
   limit = 50,
   fallbackSupabase: () => Promise<FastMedicine[]>
 ): Promise<FastMedicine[]> {
+  if (isLocalCatalogEnabled()) {
+    const page = await fetchMedicinesPage({ limit: limit, filters: { query: searchQuery } });
+    if (page.connectionError) throw new Error(page.errorMessage || "Local catalog unavailable");
+    return page.items.map(doc => ({
+      canonical_id: doc.canonical_id, name_en: doc.name_en || "", name_ar: doc.name_ar || "",
+      scientific_name: doc.scientific_name || "", manufacturer: doc.manufacturer || "",
+      drug_class: doc.drug_class || "", route: doc.route || "", category: doc.category || "",
+      dosage_form: doc.dosage_form || "", strength: doc.strength || "",
+      current_price_egp: doc.current_price_egp || 0, image_url: doc.image_url || "",
+    }));
+  }
+
   if (databases && APPWRITE_PROJECT_ID) {
     try {
       const term = searchQuery.trim();
@@ -170,3 +184,4 @@ export function subscribeToFastRealtimeUpdates(
     return () => {};
   }
 }
+

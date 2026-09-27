@@ -37,6 +37,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test local catalog publication and updates
+        run: pnpm run test:local-catalog
+
       - name: Capture TypeScript diagnostics
         id: typecheck
         shell: bash
@@ -63,3 +66,4 @@ jobs:
       - name: Enforce TypeScript validation
         if: steps.typecheck.outputs.status != '0'
         run: exit 1
+

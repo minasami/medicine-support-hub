@@ -164,7 +164,7 @@ export function GlobalMedicineSearch({
       })
         .then(async (page) => {
           if (currentRequest !== requestId.current) return;
-          if (page.items.length > 0 && page.source === "appwrite") {
+          if (page.source === "local_catalog" || (page.items.length > 0 && page.source === "appwrite")) {
             setSuggestions(
               page.items.map((m) => ({
                 canonical_id: m.canonical_id,
@@ -173,7 +173,7 @@ export function GlobalMedicineSearch({
                 scientific_name: m.scientific_name,
                 manufacturer: m.manufacturer,
                 image_url: m.image_url || null,
-                id_source: "live_db" as const,
+                id_source: m.id_source || "unknown",
                 $id: m.$id,
               })),
             );
@@ -501,3 +501,4 @@ export function GlobalMedicineSearch({
     </div>
   );
 }
+

@@ -26,6 +26,9 @@ jobs:
           APPWRITE_DATABASE_ID: ${{ vars.APPWRITE_DATABASE_ID || 'medicine_support_hub' }}
         run: node scripts/export-appwrite-medicines.mjs
 
+      - name: Publish public local catalog and delta
+        run: node scripts/publish-local-catalog.mjs scripts/reports/appwrite-medicines-export.json apps/web/public/data/catalog live_db
+
       - name: Build ID map
         run: node scripts/map-static-to-live-ids.mjs --write
 
@@ -36,7 +39,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/web/public/data/static-to-live-id-map.json apps/web/public/data/egyptian-medicines-dataset.json
+          git add apps/web/public/data/static-to-live-id-map.json apps/web/public/data/egyptian-medicines-dataset.json apps/web/public/data/catalog
           git diff --staged --quiet && echo "No map changes" && exit 0
           git commit -m "data: refresh static-to-live ID map [skip ci]"
           git push
+
