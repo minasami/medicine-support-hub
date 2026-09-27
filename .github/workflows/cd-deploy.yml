@@ -48,6 +48,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run build
+      - name: Release gates (search perf, memory, worker fallback, medicine IDs; blocks deploy)
+        run: node scripts/release-gates/web-release-gates.mjs --dist apps/web/dist/public
 
   deploy-site:
     name: Redeploy Appwrite Site (VCS)

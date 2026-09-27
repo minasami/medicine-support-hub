@@ -140,6 +140,37 @@ jobs:
             node --check "$f"
           done
 
+  release-gates:
+    name: Release gates (search perf, memory, worker fallback, medicine IDs)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Download the web build from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+      - name: Release gates (blocking)
+        run: node scripts/release-gates/web-release-gates.mjs --dist apps/web/dist/public --report release-gates-report.json
+      - name: Gate self-test (a broken identity and a broken threshold must both block)
+        run: node scripts/release-gates/gate-selftest.mjs --dist apps/web/dist/public
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-gates-report
+          path: release-gates-report.json
+          if-no-files-found: ignore
+
   android-startup:
     name: Android WebView startup
     if: github.event_name == 'pull_request'
