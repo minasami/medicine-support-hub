@@ -3,7 +3,9 @@
  * Installed-device check: a signed catalog update removes excluded medicines from an existing install.
  *  1. Serve the built web app with the OLD signed catalog; a fresh browser profile installs it into IndexedDB.
  *  2. Confirm each removed ID is present before the update (IndexedDB, search results, detail page).
- *  3. Switch the server to the NEW signed catalog, advance the clock past the 6 h update check, reload.
+ *  3. Switch the server to the NEW signed catalog, age the install past the 6 h update check (IndexedDB
+ *     check timestamps moved back 7 h, as on a device 7 h after install; the catalog runs in a worker, so
+ *     page clock overrides do not apply), then reload.
  *  4. Confirm IndexedDB now holds the new version and each removed ID is gone from search and detail,
  *     while a control medicine (1002 Concor) still resolves.
  * Appwrite is blocked in the browser so results come only from the on-device catalog.
@@ -64,12 +66,18 @@ const results = { oldVersion: oldManifest.version, newVersion: newManifest.versi
 let context;
 const fail = msg => { throw new Error(msg); };
 try {
-  const launch = async (clockOffsetMs = 0) => {
+  const launch = async () => {
     const ctx = await chromium.launchPersistentContext(profile, { executablePath: chrome, headless: true, viewport: { width: 412, height: 860 } });
     await ctx.route(/appwrite\.io|supabase\.co/, route => route.abort());
-    if (clockOffsetMs) await ctx.addInitScript(offset => { const real = Date.now; Date.now = () => real() + offset; }, clockOffsetMs);
     return ctx;
   };
+  const ageInstall = (page, ms) => page.evaluate(ms => new Promise((resolve, reject) => {
+    const req = indexedDB.open('msh-public-catalog-v1', 1);
+    req.onsuccess = () => { const tx = req.result.transaction('catalog', 'readwrite'); const store = tx.objectStore('catalog');
+      const g = store.get('active');
+      g.onsuccess = () => { const v = g.result; v.checkedAt = Date.now() - ms; store.put(v, 'active'); store.put(Date.now() - ms, 'checked'); };
+      tx.oncomplete = () => { req.result.close(); resolve(); }; tx.onerror = () => reject(tx.error); };
+  }), ms);
   const idbVersion = page => page.evaluate(() => new Promise(resolve => {
     const req = indexedDB.open('msh-public-catalog-v1', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('catalog');
@@ -112,12 +120,13 @@ try {
   for (const id of removeIds) {
     results.before[id] = { name: oldNames.get(id), search: await searchLinks(page, oldNames.get(id), id), detail: await detailShows(page, id, esc(oldNames.get(id))) };
   }
+  await ageInstall(page, 7 * 60 * 60 * 1000);
   await context.close();
 
   // 3: publish the new catalog and come back after the 6 h update interval.
   catalogDir = newDir;
   requests.length = 0;
-  context = await launch(7 * 60 * 60 * 1000);
+  context = await launch();
   page = await context.newPage();
   await page.goto(`${base}/medicines/`, { waitUntil: 'domcontentloaded' });
   results.updated = await waitVersion(page, newManifest.version);

@@ -67,12 +67,18 @@ export function buildReport(input, previous) {
   };
 }
 
-export function renderMarkdown(r, { exportedAt } = {}) {
+export function renderMarkdown(r, { exportedAt, authenticatedTotal = process.env.CATALOG_AUTHENTICATED_TOTAL,
+  authenticatedSource = process.env.CATALOG_AUTHENTICATED_TOTAL_SOURCE } = {}) {
   const c = r.counts, d = r.diff;
+  const authTotal = authenticatedTotal == null || authenticatedTotal === '' ? null : Number(authenticatedTotal);
+  const notVisible = authTotal == null
+    ? '**UNKNOWN** (not measured by this job). The export reads anonymously, so it cannot see or count records whose permissions hide them from anonymous users. The collection is configured `read("any")` with document security off, so none are expected, but this job does not verify that.'
+    : `**${authTotal - c.exported}** (authenticated total ${authTotal} vs ${c.exported} exported anonymously${authenticatedSource ? `; ${authenticatedSource}` : ''}).`;
   const lines = [
     '# Catalog refresh report', '',
     `Export: ${exportedAt || 'unknown'} (Appwrite \`medicines\`, anonymous public read). Previous snapshot: \`${d.previousVersion || 'none'}\` (${d.previousRows} rows).`, '',
-    '## Counts', '', '| | rows |', '|---|---:|',
+    '## Records not visible to this export', '', notVisible, '',
+    '## Counts (records exported, then excluded after inspecting visibility fields)', '', '| | rows |', '|---|---:|',
     `| exported | ${c.exported} |`, `| **published** | **${c.published}** |`, `| excluded (total records) | ${c.excluded} |`,
     '| _flags on excluded records (one record can carry several):_ | |',
     `| hidden (is_hidden = true) | ${c.hidden} |`, `| merged (merged_into_id / merged_into_canonical_id set) | ${c.merged} |`,

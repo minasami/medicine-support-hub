@@ -2,7 +2,11 @@
 
 Export: 2026-09-27T17:43:34.513Z (Appwrite `medicines`, anonymous public read). Previous snapshot: `5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378` (85896 rows).
 
-## Counts
+## Records not visible to this export
+
+**0, measured.** Source: authenticated, read-only document counts from Appwrite (console session through the Appwrite MCP, no key or permission changes), measured 2026-09-27 ~17:45 UTC over 18 contiguous `canonical_id` ranges, each under Appwrite's 5,000 count cap: 17 x 4,800 + 4,296 = **85,896**, plus 0 documents with a null `canonical_id`. That matches the 85,896 documents exported anonymously. Future scheduled runs do not repeat this measurement and report the figure as **UNKNOWN**.
+
+## Counts (records exported, then excluded after inspecting visibility fields)
 
 | | rows |
 |---|---:|
