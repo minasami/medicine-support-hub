@@ -63,11 +63,72 @@ test('same-name records are kept as separate products (never auto-merged)', () =
   const rows = publicRows({ medicines: [row(1, { name_en: 'Panadol 500mg' }), row(2, { name_en: 'Panadol 500mg' })] }, 'live_db');
   assert.deepEqual(rows.map(r => r.canonical_id), [1, 2]);
 });
-test('publishing prunes snapshot and delta files the new manifest no longer references', () => {
+test('pruneStaleAssets keeps every file a retained publication references and removes the rest', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-prune-'));
-  for (const f of ['snapshot-old-01-of-01.json', 'delta-a-b.json', 'snapshot-new-01-of-01.json', 'manifest.json', 'other.json']) fs.writeFileSync(path.join(dir, f), '{}');
-  pruneStaleAssets(dir, { snapshot: { parts: [{ url: 'snapshot-new-01-of-01.json' }] } });
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['manifest.json', 'other.json', 'snapshot-new-01-of-01.json']);
+  try {
+    for (const f of ['snapshot-old-01-of-01.json', 'delta-a-b.json', 'snapshot-prev-01-of-01.json', 'snapshot-new-01-of-01.json', 'manifest.json', 'other.json']) fs.writeFileSync(path.join(dir, f), '{}');
+    pruneStaleAssets(dir, { manifests: [{ assets: ['snapshot-new-01-of-01.json'] }, { assets: ['snapshot-prev-01-of-01.json'] }] });
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['manifest.json', 'other.json', 'snapshot-new-01-of-01.json', 'snapshot-prev-01-of-01.json']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test('retention: an older manifest keeps working after a new publication; pieces outside the window are pruned', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-retention-'));
+  const DAY = 24 * 60 * 60 * 1000;
+  const t0 = Date.parse('2026-08-01T00:00:00Z');
+  try {
+    const input = path.join(dir, 'input.json');
+    const output = path.join(dir, 'public');
+    const source = Array.from({ length: 300 }, (_, i) => row(i + 1));
+    const publishAt = (day, rename) => {
+      if (rename) source[rename.index].name_en = rename.name;
+      fs.writeFileSync(input, JSON.stringify({ medicines: source, exported_at: new Date(t0 + day * DAY).toISOString() }));
+      return publishCatalog(input, output, 'live_db', { maxPartBytes: 6000, now: t0 + day * DAY });
+    };
+    const assetsOf = m => [...m.snapshot.parts.map(p => p.url), m.delta?.url].filter(Boolean);
+    const v1 = publishAt(0);
+    const v2 = publishAt(1, { index: 0, name: 'Renamed once' });
+    // Right after v2: a device still holding the signed v1 manifest downloads and verifies all of v1's pieces.
+    for (const url of assetsOf(v1)) assert.ok(fs.existsSync(path.join(output, url)), `${url} kept after the next publication`);
+    const client = await freshClient();
+    await withFetch(serve(output, []), async () => {
+      const old = await client.downloadSnapshotParts(v1, MANIFEST_URL);
+      assert.equal(old.version, v1.version);
+      assert.equal(sha(JSON.stringify(old)), v1.snapshot.sha256);
+      assert.equal(old.medicines[0].name_en, 'Medicine 1');
+    });
+    assert.deepEqual(readPublishedSnapshot(output, v1).version, v1.version);
+    // v3 published 40 days after v1: v1 is neither among the 2 newest nor within 30 days -> pruned.
+    // v2 (the previous manifest) is kept even though it is also older than 30 days.
+    const v3 = publishAt(40, { index: 1, name: 'Renamed twice' });
+    for (const url of v1.snapshot.parts.map(p => p.url)) assert.equal(fs.existsSync(path.join(output, url)), false, `${url} pruned`);
+    for (const url of [...assetsOf(v2), ...assetsOf(v3)]) assert.ok(fs.existsSync(path.join(output, url)), `${url} retained`);
+    await withFetch(serve(output, []), async () => {
+      assert.equal((await client.downloadSnapshotParts(v2, MANIFEST_URL)).version, v2.version);
+      await assert.rejects(client.downloadSnapshotParts(v1, MANIFEST_URL), /404/);
+    });
+    const history = JSON.parse(fs.readFileSync(path.join(output, 'catalog-history.json'), 'utf8'));
+    assert.deepEqual(history.manifests.map(e => e.version), [v3.version, v2.version]);
+    assert.deepEqual(history.retention, { manifests: 2, days: 30 });
+    // Several publications inside the 30-day window are all retained (not just the newest two).
+    const v4 = publishAt(41, { index: 2, name: 'Renamed 4' });
+    const v5 = publishAt(42, { index: 3, name: 'Renamed 5' });
+    for (const m of [v3, v4, v5]) for (const url of m.snapshot.parts.map(p => p.url)) assert.ok(fs.existsSync(path.join(output, url)));
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(output, 'catalog-history.json'), 'utf8')).manifests.map(e => e.version),
+      [v5.version, v4.version, v3.version]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test('retention bootstraps from the manifest being replaced when no history file exists yet', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-bootstrap-'));
+  try {
+    const input = path.join(dir, 'input.json');
+    const output = path.join(dir, 'public');
+    fs.writeFileSync(input, JSON.stringify({ medicines: [row(1), row(2)], exported_at: '2026-09-01T00:00:00Z' }));
+    const v1 = publishCatalog(input, output, 'live_db', { now: '2026-09-01T00:00:00Z' });
+    fs.rmSync(path.join(output, 'catalog-history.json')); // as in a directory published by an older publisher
+    fs.writeFileSync(input, JSON.stringify({ medicines: [row(1)], exported_at: '2026-09-02T00:00:00Z' }));
+    const v2 = publishCatalog(input, output, 'live_db', { now: '2026-09-02T00:00:00Z' });
+    for (const url of [...v1.snapshot.parts, ...v2.snapshot.parts].map(p => p.url)) assert.ok(fs.existsSync(path.join(output, url)), url);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 test('duplicate canonical IDs fail publication rather than silently remap products', () => {
   assert.throws(() => publicRows([row(1), row(1)]), /Duplicate/);

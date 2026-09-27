@@ -239,9 +239,10 @@ export function publishCatalog(inputPath, outputDir, sourceKind = 'static_datase
   const version = hash(JSON.stringify({ medicines, dataAsOf }));
   fs.mkdirSync(outputDir, { recursive: true });
   const manifestPath = path.join(outputDir, 'manifest.json');
-  let previous;
+  let previous, previousManifest = null;
   try {
     const old = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    previousManifest = old;
     previous = readPublishedSnapshot(outputDir, old);
     if (previous.version === version) {
       // Same data: keep it, but (re)sign when a key is present and the manifest is not validly signed.
@@ -249,7 +250,8 @@ export function publishCatalog(inputPath, outputDir, sourceKind = 'static_datase
       return old;
     }
   } catch { /* First publication, or an unusable previous publication (no delta then). */ }
-  const snapshot = { schemaVersion: 1, version, publishedAt: new Date().toISOString(), dataAsOf, medicines };
+  const now = options.now ? new Date(options.now) : new Date();
+  const snapshot = { schemaVersion: 1, version, publishedAt: now.toISOString(), dataAsOf, medicines };
   const pieces = splitRows(medicines, { maxPartBytes, targetPartBytes: options.targetPartBytes });
   const parts = pieces.map((rows, index) => {
     const text = JSON.stringify({ schemaVersion: 1, version, part: index, parts: pieces.length, medicines: rows });
@@ -279,12 +281,56 @@ export function publishCatalog(inputPath, outputDir, sourceKind = 'static_datase
   applySignature(manifest, mode, trustedKeys);
   // Publish assets first, manifest last. CDN deployments must preserve this ordering.
   writeManifest(manifestPath, manifest);
-  pruneStaleAssets(outputDir, manifest);
+  const history = recordPublication(outputDir, manifest, previousManifest, { now, ...options.retention });
+  pruneStaleAssets(outputDir, history);
   return manifest;
 }
-/** Remove snapshot/delta files the current manifest no longer references (after the manifest is written). */
-export function pruneStaleAssets(outputDir, manifest) {
-  const keep = new Set([...(manifest.snapshot?.parts || []).map(p => p.url), manifest.snapshot?.url, manifest.delta?.url].filter(Boolean));
+
+/**
+ * Asset retention. A device (or a CDN / service-worker cache) can hold an older signed manifest for a while
+ * after a new one is published and then fetch that manifest's pieces. Deleting them the moment a new
+ * manifest is written would make those downloads 404 and the device would drop to the cloud path.
+ * So a published manifest's pieces (and its delta) stay available while EITHER holds:
+ *   - it is one of the RETAIN_MANIFESTS most recent publications (current + previous), or
+ *   - it was published within RETAIN_DAYS days.
+ * Anything else is pruned. The retained publications are listed in `catalog-history.json` next to the
+ * manifest (newest first); it is the only input to pruning, so a file is never removed while a retained
+ * manifest still references it.
+ */
+export const RETAIN_MANIFESTS = 2;
+export const RETAIN_DAYS = 30;
+export const HISTORY_FILE = 'catalog-history.json';
+export function manifestAssets(manifest) {
+  return [...(manifest?.snapshot?.parts || []).map(p => p.url), manifest?.snapshot?.url, manifest?.delta?.url].filter(Boolean);
+}
+export function readHistory(outputDir) {
+  try {
+    const h = JSON.parse(fs.readFileSync(path.join(outputDir, HISTORY_FILE), 'utf8'));
+    return Array.isArray(h?.manifests) ? h.manifests : [];
+  } catch { return []; }
+}
+/** Add `manifest` to the publication history, apply the retention rule and write the history file. */
+export function recordPublication(outputDir, manifest, previousManifest = null,
+  { now = new Date(), keepManifests = RETAIN_MANIFESTS, keepDays = RETAIN_DAYS } = {}) {
+  const entry = m => ({ version: m.version, publishedAt: m.publishedAt, assets: manifestAssets(m) });
+  const list = readHistory(outputDir);
+  // Bootstrap: a directory published before the history file existed still keeps its previous manifest.
+  if (previousManifest?.version && !list.some(e => e.version === previousManifest.version)) list.push(entry(previousManifest));
+  const all = [entry(manifest), ...list.filter(e => e.version !== manifest.version)]
+    .sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0));
+  const cutoff = new Date(now).getTime() - keepDays * 24 * 60 * 60 * 1000;
+  const manifests = all.filter((e, i) => e.version === manifest.version || i < keepManifests || Date.parse(e.publishedAt) >= cutoff);
+  const history = { schemaVersion: 1, retention: { manifests: keepManifests, days: keepDays }, manifests };
+  fs.writeFileSync(path.join(outputDir, HISTORY_FILE), JSON.stringify(history, null, 2) + '\n');
+  return history;
+}
+/**
+ * Remove snapshot/delta files that no retained publication references (after the manifest is written).
+ * Accepts a history object ({ manifests: [{ assets }] }) or, for a one-off cleanup, a single manifest.
+ */
+export function pruneStaleAssets(outputDir, historyOrManifest) {
+  const retained = Array.isArray(historyOrManifest?.manifests) ? historyOrManifest.manifests : [{ assets: manifestAssets(historyOrManifest) }];
+  const keep = new Set(retained.flatMap(e => e.assets || []));
   for (const name of fs.readdirSync(outputDir)) {
     if (/^(snapshot|delta)-.*\.json$/.test(name) && !keep.has(name)) fs.rmSync(path.join(outputDir, name));
   }
