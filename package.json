@@ -70,7 +70,8 @@
     "test:eptts-phase1": "node --experimental-strip-types --test apps/web/src/lib/eptts-phase1.test.ts",
     "catalog:publish": "node scripts/publish-local-catalog.mjs",
     "catalog:publish:dev": "NODE_ENV=development CATALOG_UNSIGNED_DEV=1 node scripts/publish-local-catalog.mjs",
-    "test:local-catalog": "node --experimental-strip-types --test scripts/tests/local-catalog.test.mjs"
+    "test:local-catalog": "node --experimental-strip-types --test scripts/tests/local-catalog.test.mjs scripts/tests/catalog-search.test.mjs",
+    "bench:catalog-search": "node scripts/bench-catalog-search.mjs"
   },
   "private": true,
   "devDependencies": {

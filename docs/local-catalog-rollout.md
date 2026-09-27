@@ -82,3 +82,14 @@ Keep the current snapshot pieces and delta available; retain previous immutable 
 ## Verification
 
 `pnpm run test:local-catalog` checks public-field filtering, duplicate IDs, delta withdrawals, checksum construction, invalid rows, snapshot splitting and reassembly, piece checksum mismatches, missing or reordered pieces, shared/offline memory loads, and manifest signatures: valid, tampered manifest, tampered piece, wrong key, unknown key id, missing signature in production, unsigned dev mode, and the `@noble/ed25519` fallback. Run the repository Quality workflow for the full typecheck and production build. Browser/device smoke tests from step 5 remain a deployment gate.
+
+## Search performance (worker + index)
+
+Local-catalog queries run in a dedicated Web Worker (`apps/web/src/lib/catalog-worker.ts`) that
+loads and verifies the signed catalog once per version and answers search, id, barcode and company
+lookups from `CatalogSearchIndex` (`catalog-search-core.ts`): normalized search keys are computed
+once per version and cached in IndexedDB (`search-keys`), 1-2 letter queries use a sorted token
+index, typo tolerance runs against the token vocabulary (not every row), and only the top 60 hits
+are re-ranked. A same-version re-check writes only a small `checked` timestamp instead of the full
+snapshot. If a WebView cannot start a module worker, `catalog-client.ts` runs the same engine
+in-process. Benchmark: `pnpm bench:catalog-search -- --legacy`; tests: `pnpm test:local-catalog`.

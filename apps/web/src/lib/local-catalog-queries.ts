@@ -1,5 +1,6 @@
 /** Public catalog queries answered from the signed on-device catalog (no Appwrite database reads). */
-import { getLocalCatalogOrNull, type CatalogRow } from "./local-catalog";
+import type { CatalogRow } from "./local-catalog";
+import { localCatalogCompany } from "./catalog-client";
 import { normalizeCompanyName } from "./search-engine";
 import { encyclopediaProductUrl } from "./catalog-links";
 
@@ -20,16 +21,14 @@ export function rowMatchesCompany(row: CatalogRow, companySlug: string): boolean
   return false;
 }
 
-/** Same shape the company page expects from `company_medicine_portfolio_page`, or null if no catalog. */
+/**
+ * Same shape the company page expects from `company_medicine_portfolio_page`, or null if no catalog.
+ * Matching runs in the catalog worker with precomputed company keys.
+ */
 export async function companyPortfolioFromLocalCatalog(companySlug: string, query: string, limit: number, offset: number) {
-  const snapshot = await getLocalCatalogOrNull();
-  if (!snapshot) return null;
-  const q = query.trim().toLowerCase();
-  const matches = snapshot.medicines.filter(row => rowMatchesCompany(row, companySlug) && (!q ||
-    String(row.name_en || "").toLowerCase().includes(q) || String(row.name_ar || "").includes(query.trim()) ||
-    String(row.scientific_name || "").toLowerCase().includes(q)));
-  matches.sort((a, b) => String(a.name_en || "").localeCompare(String(b.name_en || "")) || a.canonical_id - b.canonical_id);
-  return matches.slice(offset, offset + limit).map(row => ({
+  const page = await localCatalogCompany(companySlug, query, limit, offset);
+  if (!page) return null;
+  return page.items.map(row => ({
     id: String(row.canonical_id),
     canonical_id: row.canonical_id,
     product_name: String(row.name_en || row.name_ar || ""),
@@ -49,6 +48,6 @@ export async function companyPortfolioFromLocalCatalog(companySlug: string, quer
     generic_name: String(row.scientific_name || ""),
     scientific_name: String(row.scientific_name || ""),
     image_url: String(row.image_url || ""),
-    total_count: matches.length,
+    total_count: page.total,
   }));
 }

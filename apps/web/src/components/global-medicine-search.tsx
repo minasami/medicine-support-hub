@@ -10,6 +10,11 @@ import { BABY_FORMULAS_DATA } from "@/data/baby-formulas-data";
 import { encyclopediaProductUrl } from "@/lib/catalog-links";
 import { localeMedicineNames } from "@/lib/medicine-display";
 import { fetchMedicinesPage } from "@/lib/medicines-appwrite-page";
+import { warmLocalCatalog } from "@/lib/catalog-client";
+import { isLocalCatalogEnabled } from "@/lib/local-catalog";
+
+/** Search runs in the catalog worker, so a short debounce keeps typing responsive. */
+const SEARCH_DEBOUNCE_MS = 150;
 import {
   clearRecentSearches,
   readRecentSearches,
@@ -148,6 +153,8 @@ export function GlobalMedicineSearch({
   useEffect(() => {
     const normalized = query.trim();
     setActiveIndex(-1);
+    // First keystroke: start loading/verifying the catalog in the worker (never on page load).
+    if (normalized.length === 1 && isLocalCatalogEnabled()) warmLocalCatalog();
     if (normalized.length < 2) {
       requestId.current += 1;
       setSuggestions([]);
@@ -273,7 +280,7 @@ export function GlobalMedicineSearch({
         .finally(() => {
           if (currentRequest === requestId.current) setLoading(false);
         });
-    }, 220);
+    }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [query, supabaseFetch]);
 
@@ -324,6 +331,7 @@ export function GlobalMedicineSearch({
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground sm:start-4 sm:h-5 sm:w-5" />
             <Input
               ref={inputRef}
+              onPointerDown={() => { if (isLocalCatalogEnabled()) warmLocalCatalog(); }}
               role="combobox"
               aria-expanded={showDropdown}
               aria-controls="global-medicine-search-results"

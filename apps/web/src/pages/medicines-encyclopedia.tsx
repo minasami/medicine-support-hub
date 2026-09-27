@@ -153,12 +153,14 @@ export default function MedicinesEncyclopediaPage() {
           },
         });
 
-        const companyPromise =
-          mode === "replace"
-            ? fetchCompanyHits(term, term ? 8 : 0)
-            : Promise.resolve(null);
+        // Company chips come from the network; never hold back the (local) medicine results for them.
+        if (mode === "replace") {
+          void fetchCompanyHits(term, term ? 8 : 0)
+            .then((hits) => { if (id === requestId.current) setCompanies(hits); })
+            .catch(() => {});
+        }
 
-        const [page, companyHits] = await Promise.all([pagePromise, companyPromise]);
+        const page = await pagePromise;
 
         if (mode === "replace" && id !== requestId.current) return;
 
@@ -173,7 +175,6 @@ export default function MedicinesEncyclopediaPage() {
         nextCursorRef.current = page.nextCursor;
         if (mode === "replace") {
           setItems(ranked);
-          if (companyHits) setCompanies(companyHits);
           const q = nextQuery.trim();
           setDidYouMean(q ? suggestDidYouMean(q, ranked) : null);
           if (q) {
@@ -235,7 +236,7 @@ export default function MedicinesEncyclopediaPage() {
     searchAttrRef.current = null;
     const immediate = skipDebounceOnce.current;
     skipDebounceOnce.current = false;
-    const delay = immediate || !query.trim() ? 0 : 280;
+    const delay = immediate || !query.trim() ? 0 : 150; // search runs in the catalog worker
     const handle = window.setTimeout(() => {
       syncMedicinesQueryUrl(query, filters);
       void load(query, filters, "replace");
