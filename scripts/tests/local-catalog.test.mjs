@@ -23,7 +23,8 @@ import { applyCatalogDelta, validateSnapshot } from '../../apps/web/src/lib/loca
 // Unsigned dev publishing is only allowed in development; tests that need production set it explicitly.
 process.env.NODE_ENV = 'development';
 // Live exports always carry explicit visibility fields (the exporter fails otherwise).
-const VISIBLE = { is_hidden: false, merged_into_id: null, merged_into_canonical_id: null, lifecycle_status: null, source_kind: null };
+const VISIBLE = { is_hidden: false, merged_into_id: null, merged_into_canonical_id: null, lifecycle_status: null, source_kind: null,
+  $createdAt: '2026-07-22T18:59:30.547+00:00' };
 const row = (id, extra = {}) => ({ canonical_id: id, name_en: `Medicine ${id}`, ...VISIBLE, ...extra });
 test('public export excludes private fields and unpublished, hidden, merged and withdrawn rows', () => {
   const result = publicRows({ medicines: [row(1, { patient_email: 'private', notes: 'private', $permissions: ['private'] }),
@@ -41,14 +42,19 @@ test('live visibility policy: explicit public only; missing or ambiguous values 
     row(1), row(2, { lifecycle_status: 'published', source_kind: 'user_contribution' }),
     row(3, { is_hidden: true }), row(4, { merged_into_id: 'med_1' }), row(5, { merged_into_canonical_id: 1 }),
     row(6, { lifecycle_status: 'withdrawn' }), row(7, { lifecycle_status: 'archived' }),
-    row(8, { is_hidden: null }), row(9, { lifecycle_status: null, source_kind: 'user_contribution' }),
+    row(8, { is_hidden: null, $createdAt: '2026-09-16T00:00:00Z' }), row(9, { lifecycle_status: null, source_kind: 'user_contribution' }),
     row(10, { lifecycle_status: 'pending_review' }), row(11, { name_en: '', name_ar: null }),
     row(12, { is_hidden: 'false' }),
+    row(13, { is_hidden: null }), // legacy: created before the attribute existed
+    row(14, { is_hidden: null, $createdAt: '2026-09-20T00:00:00Z' }), // null on a newer record is ambiguous
+    row(15, { lifecycle_status: null, $createdAt: '2026-09-14T00:00:00Z' }), // null lifecycle after the field existed
+    row(16, { is_hidden: null, $createdAt: null }),
   ] }, 'live_db');
-  assert.deepEqual(rows.map(r => r.canonical_id), [1, 2]);
+  assert.deepEqual(rows.map(r => r.canonical_id), [1, 2, 13]);
   assert.deepEqual(Object.fromEntries(excluded.map(e => [e.canonical_id, e.reason])), {
     3: 'hidden', 4: 'merged', 5: 'merged', 6: 'withdrawn', 7: 'archived', 8: 'invalid_ambiguous_is_hidden',
-    9: 'invalid_lifecycle_status', 10: 'invalid_lifecycle_status', 11: 'invalid_missing_name', 12: 'invalid_ambiguous_is_hidden' });
+    9: 'invalid_lifecycle_status', 10: 'invalid_lifecycle_status', 11: 'invalid_missing_name', 12: 'invalid_ambiguous_is_hidden',
+    14: 'invalid_ambiguous_is_hidden', 15: 'invalid_lifecycle_status', 16: 'invalid_ambiguous_is_hidden' });
   const { is_hidden: _drop, ...noHidden } = row(13);
   assert.throws(() => classifyCatalog({ medicines: [row(1), noHidden] }, 'live_db'), /visibility must be explicit/);
   assert.throws(() => liveExclusionReason({ canonical_id: 1, name_en: 'x' }), /is_hidden/);

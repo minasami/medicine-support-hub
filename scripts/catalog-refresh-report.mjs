@@ -24,7 +24,7 @@ export function buildReport(input, previous) {
   const added = rows.filter(r => !before.has(r.canonical_id)).map(r => r.canonical_id);
   const removed = [...before.keys()].filter(id => !after.has(id)).map(id => ({
     canonical_id: id, name_en: before.get(id).name_en ?? null,
-    reason: excludedByCanonical.get(id)?.reason || 'not_in_export' }));
+    reason: excludedByCanonical.has(id) ? [excludedByCanonical.get(id).reason, ...excludedByCanonical.get(id).flags].filter((v, i, a) => a.indexOf(v) === i).join(' + ') : 'not_in_export' }));
   const fieldChanges = {};
   let changed = 0;
   for (const [id, row] of after) {
@@ -49,15 +49,21 @@ export function buildReport(input, previous) {
     const key = String(row.name_en || '').trim().toLowerCase();
     if (key) names.set(key, (names.get(key) || 0) + 1);
   }
+  const published = new Set(rows.map(r => r.canonical_id));
+  const liveRows = (Array.isArray(input) ? input : input.medicines).filter(x => published.has(Number(x.canonical_id)));
+  const legacyNulls = { is_hidden: liveRows.filter(x => x.is_hidden === null).length,
+    lifecycle_status: liveRows.filter(x => x.lifecycle_status === null).length };
   const sameNamePairs = [...names.values()].reduce((a, n) => a + (n * (n - 1)) / 2, 0);
   return {
     counts: { exported: total, published: rows.length, excluded: excluded.length,
-      hidden: byReason.hidden, merged: byReason.merged, withdrawn: byReason.withdrawn, archived: byReason.archived,
+      // Flag counts: a record can carry several flags (e.g. hidden AND merged); each is counted.
+      hidden: excluded.filter(e => e.flags.includes('hidden')).length, merged: excluded.filter(e => e.flags.includes('merged')).length,
+      withdrawn: excluded.filter(e => e.flags.includes('withdrawn')).length, archived: excluded.filter(e => e.flags.includes('archived')).length,
       invalid: excluded.filter(e => e.reason.startsWith('invalid_')).length, byReason },
     diff: { previousVersion: previous?.version ?? null, previousRows: before.size,
       added: added.length, removed: removed.length, changed, fieldChanges },
     placeholders: { rowsWithPlaceholder, byField: placeholders },
-    sameNamePairs, addedIds: added, removed, excluded,
+    sameNamePairs, legacyNulls, addedIds: added, removed, excluded,
   };
 }
 
@@ -67,7 +73,8 @@ export function renderMarkdown(r, { exportedAt } = {}) {
     '# Catalog refresh report', '',
     `Export: ${exportedAt || 'unknown'} (Appwrite \`medicines\`, anonymous public read). Previous snapshot: \`${d.previousVersion || 'none'}\` (${d.previousRows} rows).`, '',
     '## Counts', '', '| | rows |', '|---|---:|',
-    `| exported | ${c.exported} |`, `| **published** | **${c.published}** |`, `| excluded (total) | ${c.excluded} |`,
+    `| exported | ${c.exported} |`, `| **published** | **${c.published}** |`, `| excluded (total records) | ${c.excluded} |`,
+    '| _flags on excluded records (one record can carry several):_ | |',
     `| hidden (is_hidden = true) | ${c.hidden} |`, `| merged (merged_into_id / merged_into_canonical_id set) | ${c.merged} |`,
     `| withdrawn (lifecycle_status) | ${c.withdrawn} |`, `| archived (lifecycle_status) | ${c.archived} |`, `| invalid (all invalid_* below) | ${c.invalid} |`,
     ...Object.entries(c.byReason).filter(([k]) => k.startsWith('invalid_')).map(([k, v]) => `| &nbsp;&nbsp;${k} | ${v} |`), '',
@@ -75,11 +82,12 @@ export function renderMarkdown(r, { exportedAt } = {}) {
     `| added | ${d.added} |`, `| removed | ${d.removed} |`, `| changed | ${d.changed} |`, '',
     Object.keys(d.fieldChanges).length ? `Changed fields: ${Object.entries(d.fieldChanges).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}` : 'No field changes.', '',
     '## Visibility policy', '',
-    'A record is published only if every visibility signal is explicit and public. Missing or ambiguous values are **excluded, never included by default**; a record without the visibility keys fails the export and the publish.',
-    '- `is_hidden` must be exactly `false` (`true` means hidden; `null` or anything else is excluded as `invalid_ambiguous_is_hidden`).',
+    'A record is published only if every visibility signal says public. Missing or ambiguous values are **excluded, never included by default**; a record without the visibility keys fails the export and the publish.',
+    '- `is_hidden`: `false` is public and `true` means hidden. `null` is public **only** for records created before the attribute was added (2026-09-15 07:47 UTC). Appwrite does not backfill defaults, so `null` there means the flag was never set, and hiding always writes `true`. `null` on any later record, or any other value, is excluded as `invalid_ambiguous_is_hidden`.',
     '- A value in `merged_into_id` or `merged_into_canonical_id` means merged, so excluded.',
-    '- `lifecycle_status = published` is public. `withdrawn` and `archived` are excluded. `null` is public only for imported legacy records (`source_kind` null; the bulk import predates the lifecycle field). `null` on a contributed record, or any other value, is excluded as `invalid_lifecycle_status`.',
+    '- `lifecycle_status = published` is public. `withdrawn` and `archived` are excluded. `null` is public only for imported records (`source_kind` null) created before the attribute was added (2026-09-13 11:00 UTC). `null` on a contributed record, or any other value, is excluded as `invalid_lifecycle_status`.',
     '- Records with an invalid `canonical_id` or no name are excluded.',
+    `- Legacy nulls relied on in this export: is_hidden null ${r.legacyNulls.is_hidden}, lifecycle_status null ${r.legacyNulls.lifecycle_status} (all created before the attributes existed).`,
     `- Same-name records are **not** merged or dropped (same name is not the same product): ${r.sameNamePairs} same-name pairs remain among published rows.`, '',
     '## Placeholder text in published rows (counted, not changed)', '',
     `${r.placeholders.rowsWithPlaceholder} published rows contain at least one generic placeholder value.`, '', '| field = value | rows |', '|---|---:|',
@@ -88,7 +96,7 @@ export function renderMarkdown(r, { exportedAt } = {}) {
     ...r.removed.map(x => `| ${x.canonical_id} | ${String(x.name_en ?? '').replace(/\|/g, '/')} | ${x.reason} |`), '',
     `## Added (${r.addedIds.length})`, '', r.addedIds.length ? r.addedIds.join(', ') : 'none', '',
     `## All excluded records (${r.excluded.length})`, '', '| document | canonical_id | name | reason |', '|---|---:|---|---|',
-    ...r.excluded.map(x => `| ${x.id} | ${x.canonical_id ?? ''} | ${String(x.name_en ?? '').replace(/\|/g, '/')} | ${x.reason}${x.reason === 'invalid_lifecycle_status' ? ` (${x.lifecycle_status})` : ''} |`), '',
+    ...r.excluded.map(x => `| ${x.id} | ${x.canonical_id ?? ''} | ${String(x.name_en ?? '').replace(/\|/g, '/')} | ${[x.reason, ...x.flags].filter((v, i, a) => a.indexOf(v) === i).join(' + ')}${x.lifecycle_status ? ` (lifecycle ${x.lifecycle_status})` : ''}${x.merged_into_canonical_id != null ? ` (merged into ${x.merged_into_canonical_id})` : ''} |`), '',
   ];
   return lines.join('\n');
 }

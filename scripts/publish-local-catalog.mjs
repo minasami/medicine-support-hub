@@ -102,17 +102,23 @@ const isEmpty = value => value === null || value === undefined || (typeof value 
 
 /**
  * Visibility policy for live database exports (source kind "live_db"). A record is published only when
- * every visibility signal is explicit and says "public"; anything missing or ambiguous is EXCLUDED
- * (never included by default), and a record without the visibility keys at all fails the publish.
- *   - is_hidden must be exactly false            (true -> hidden; null/other -> invalid_ambiguous_is_hidden)
- *   - merged_into_id / merged_into_canonical_id  (any value -> merged)
- *   - lifecycle_status: "published" -> public; null -> public only for imported legacy records
- *     (source_kind null: the bulk import predates the lifecycle field); "withdrawn"/"archived" -> excluded;
- *     null on a contributed record (source_kind set) or any other value -> invalid_lifecycle_status
- *   - canonical_id must be a positive safe integer; a name (name_en or name_ar) is required
+ * every visibility signal says "public"; anything missing or ambiguous is EXCLUDED (never included by
+ * default), and a record without the visibility keys at all fails the publish.
+ *   - is_hidden: false -> public; true -> hidden. null -> public ONLY for records created before the
+ *     is_hidden attribute existed (Appwrite does not backfill defaults, so null there means "never set";
+ *     hiding always writes true). null on a record created later, or any other value, is
+ *     invalid_ambiguous_is_hidden (excluded).
+ *   - merged_into_id / merged_into_canonical_id: any value -> merged (excluded)
+ *   - lifecycle_status: "published" -> public; "withdrawn"/"archived" -> excluded. null -> public ONLY for
+ *     imported records (source_kind null) created before the lifecycle attribute existed; otherwise
+ *     invalid_lifecycle_status (excluded), as is any other value.
+ *   - canonical_id must be a positive safe integer; a name (name_en or name_ar) is required.
  * Same-name records are NOT merged or dropped here: same name is not the same product.
  */
-export const LIVE_VISIBILITY_KEYS = ['is_hidden', 'merged_into_id', 'merged_into_canonical_id', 'lifecycle_status', 'source_kind'];
+export const LIVE_VISIBILITY_KEYS = ['is_hidden', 'merged_into_id', 'merged_into_canonical_id', 'lifecycle_status', 'source_kind', '$createdAt'];
+/** When the attributes were added to the Appwrite medicines collection ($createdAt of each attribute). */
+export const IS_HIDDEN_ADDED_AT = Date.parse('2026-09-15T07:47:02.448Z');
+export const LIFECYCLE_ADDED_AT = Date.parse('2026-09-13T11:00:44.790Z');
 export const EXCLUSION_REASONS = ['hidden', 'merged', 'withdrawn', 'archived', 'invalid_ambiguous_is_hidden',
   'invalid_lifecycle_status', 'invalid_canonical_id', 'invalid_missing_name'];
 export function liveExclusionReason(raw) {
@@ -125,8 +131,10 @@ export function liveExclusionReason(raw) {
   const status = raw.lifecycle_status;
   if (status === 'withdrawn') return 'withdrawn';
   if (status === 'archived') return 'archived';
-  if (raw.is_hidden !== false) return 'invalid_ambiguous_is_hidden';
-  if (!(status === 'published' || (status === null && isEmpty(raw.source_kind)))) return 'invalid_lifecycle_status';
+  const created = Date.parse(raw.$createdAt);
+  const legacy = addedAt => Number.isFinite(created) && created < addedAt;
+  if (!(raw.is_hidden === false || (raw.is_hidden === null && legacy(IS_HIDDEN_ADDED_AT)))) return 'invalid_ambiguous_is_hidden';
+  if (!(status === 'published' || (status === null && isEmpty(raw.source_kind) && legacy(LIFECYCLE_ADDED_AT)))) return 'invalid_lifecycle_status';
   const id = Number(raw.canonical_id);
   if (!Number.isSafeInteger(id) || id <= 0) return 'invalid_canonical_id';
   if (isEmpty(raw.name_en) && isEmpty(raw.name_ar)) return 'invalid_missing_name';
@@ -143,8 +151,11 @@ export function classifyCatalog(input, sourceKind = 'static_dataset') {
     if (sourceKind === 'live_db') {
       const reason = liveExclusionReason(raw);
       if (reason) {
+        const flags = [raw.is_hidden === true && 'hidden', (!isEmpty(raw.merged_into_id) || raw.merged_into_canonical_id != null) && 'merged',
+          raw.lifecycle_status === 'withdrawn' && 'withdrawn', raw.lifecycle_status === 'archived' && 'archived'].filter(Boolean);
         excluded.push({ id: raw.$id ?? null, canonical_id: Number.isSafeInteger(Number(raw.canonical_id)) ? Number(raw.canonical_id) : null,
-          name_en: raw.name_en ?? null, reason, lifecycle_status: raw.lifecycle_status ?? null });
+          name_en: raw.name_en ?? null, reason, flags, lifecycle_status: raw.lifecycle_status ?? null,
+          merged_into_canonical_id: raw.merged_into_canonical_id ?? null });
         continue;
       }
     } else if (raw.is_hidden || raw.merged_into_id || raw.merged_into_canonical_id ||
