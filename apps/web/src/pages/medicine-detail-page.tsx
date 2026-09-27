@@ -269,12 +269,24 @@ export default function MedicineDetailPage() {
   }
 
   if (error || !product) {
+    // A product that is not in the public catalog (removed, hidden, merged, withdrawn or never existed) gets an
+    // explicit "unavailable" state; other failures (e.g. network) keep the error text.
+    const unavailable = !product && (!error || error === "Product not found");
     return (
-      <main className="mx-auto max-w-3xl space-y-4 p-6" dir={ar ? "rtl" : "ltr"}>
+      <main
+        className="mx-auto max-w-3xl space-y-4 p-6"
+        dir={ar ? "rtl" : "ltr"}
+        data-testid={unavailable ? "medicine-unavailable" : "medicine-load-error"}
+      >
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            {error || t("Product not found", "المنتج غير موجود")}
+            {unavailable
+              ? t(
+                  "This product is not available in the public catalog.",
+                  "هذا المنتج غير متاح في الكتالوج العام.",
+                )
+              : error}
           </AlertDescription>
         </Alert>
         <Button variant="outline" asChild>

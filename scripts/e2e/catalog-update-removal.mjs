@@ -8,6 +8,12 @@
  *     page clock overrides do not apply), then reload.
  *  4. Confirm IndexedDB now holds the new version and each removed ID is gone from search and detail,
  *     while a control medicine (1002 Concor) still resolves.
+ * Assertions (all required; any timeout fails the run):
+ *   BEFORE: each removed ID is in IndexedDB, appears in completed search results for its name, and its detail
+ *           page shows the product; the control appears in search and its detail page shows Concor.
+ *   AFTER:  each removed ID is gone from IndexedDB and from completed search results, and its detail page
+ *           shows the explicit unavailable state ([data-testid="medicine-unavailable"]); the control still
+ *           appears in search and its detail page still shows Concor.
  * Appwrite is blocked in the browser so results come only from the on-device catalog.
  *
  * Usage: node scripts/e2e/catalog-update-removal.mjs --dist apps/web/dist/public --old <catalogDir> --new <catalogDir>
@@ -25,7 +31,7 @@ const dist = path.resolve(arg('dist', 'apps/web/dist/public'));
 const oldDir = path.resolve(arg('old'));
 const newDir = path.resolve(arg('new'));
 const removeIds = String(arg('remove', '')).split(',').map(Number).filter(Boolean);
-const control = { id: 1002, name: /Concor/i };
+const control = { id: 1002, name: /Concor/i, query: 'Concor 5mg' };
 const chrome = arg('chrome', process.env.CHROME_PATH || undefined);
 if (!removeIds.length) throw new Error('--remove needs at least one canonical ID');
 
@@ -62,7 +68,7 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'msh-catalog-profile-'));
-const results = { oldVersion: oldManifest.version, newVersion: newManifest.version, removeIds, before: {}, after: {}, control: {} };
+const results = { oldVersion: oldManifest.version, newVersion: newManifest.version, removeIds, before: {}, after: {} };
 let context;
 const fail = msg => { throw new Error(msg); };
 try {
@@ -96,18 +102,52 @@ try {
     while (Date.now() - t0 < 120_000) { const v = await idbVersion(page); if (v?.version === version) return v; await page.waitForTimeout(500); }
     fail(`IndexedDB never reached catalog ${version}`);
   };
+  /**
+   * Search and wait for a COMPLETED result list: the result counter must report "N / M matches" (or the
+   * Arabic equivalent) with loading finished, unchanged across two reads. Returns whether a link to `id`
+   * is among the results. A search that never completes throws (a timeout is a failure, never "absent").
+   */
   const searchLinks = async (page, name, id) => {
     await page.goto(`${base}/medicines/`, { waitUntil: 'domcontentloaded' });
     const input = page.locator('input[autocomplete="off"]').first();
     await input.waitFor({ timeout: 60_000 });
     await input.fill(name);
-    await page.waitForTimeout(2500);
-    return page.evaluate(id => [...document.querySelectorAll('a[href]')].some(a => new RegExp(`/(catalog|medicines?|drug)/(med_)?${id}(\\b|[/?#])`).test(a.getAttribute('href'))), id);
+    const snapshot = () => page.evaluate(id => {
+      const counter = document.querySelector('[data-testid="medicines-result-count"]');
+      const text = counter?.textContent || '';
+      const done = counter?.getAttribute('data-loading') === 'false' && /(matches|مطابقة)/.test(text);
+      const hrefs = [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href'));
+      const hit = hrefs.some(h => new RegExp(`/(catalog|medicines?|drug)/(med_)?${id}(\\b|[/?#])`).test(h));
+      return { done, text, hit };
+    }, id);
+    const t0 = Date.now();
+    let last = null;
+    while (Date.now() - t0 < 60_000) {
+      await page.waitForTimeout(750);
+      const now = await snapshot();
+      if (now.done && last?.done && now.text === last.text && now.hit === last.hit) return { found: now.hit, counter: now.text };
+      last = now;
+    }
+    fail(`search for "${name}" did not complete within 60 s (last counter: ${JSON.stringify(last?.text)})`);
   };
-  const detailShows = async (page, id, nameRe) => {
+  /**
+   * Open the detail page and wait for an explicit outcome: "product" (h1 shows the expected name), "unavailable"
+   * ([data-testid="medicine-unavailable"]), "redirect" (URL changed to another /medicines/<id>) or "error"
+   * ([data-testid="medicine-load-error"]). No outcome within 30 s throws: a timeout is never a pass.
+   */
+  const detailState = async (page, id, nameRe) => {
     await page.goto(`${base}/medicines/${id}`, { waitUntil: 'domcontentloaded' });
-    try { await page.waitForFunction(re => new RegExp(re, 'i').test(document.querySelector('h1')?.innerText || ''), nameRe.source, { timeout: 20_000 }); return true; }
-    catch { return false; }
+    try {
+      const handle = await page.waitForFunction(({ re, id }) => {
+        if (document.querySelector('[data-testid="medicine-unavailable"]')) return 'unavailable';
+        if (document.querySelector('[data-testid="medicine-load-error"]')) return 'error';
+        const m = /\/(medicines?|catalog|drug)\/(\d+)/.exec(location.pathname);
+        if (m && m[2] !== String(id)) return `redirect:${m[2]}`;
+        if (new RegExp(re, 'i').test(document.querySelector('h1')?.innerText || '')) return 'product';
+        return null;
+      }, { re: nameRe.source, id }, { timeout: 30_000 });
+      return await handle.jsonValue();
+    } catch { fail(`detail page for ${id} reached no explicit state within 30 s`); }
   };
   const esc = s => new RegExp(String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 60), 'i');
 
@@ -118,8 +158,9 @@ try {
   results.installed = await waitVersion(page, oldManifest.version);
   results.before.indexedDb = await idbHas(page, removeIds);
   for (const id of removeIds) {
-    results.before[id] = { name: oldNames.get(id), search: await searchLinks(page, oldNames.get(id), id), detail: await detailShows(page, id, esc(oldNames.get(id))) };
+    results.before[id] = { name: oldNames.get(id), search: await searchLinks(page, oldNames.get(id), id), detail: await detailState(page, id, esc(oldNames.get(id))) };
   }
+  results.before.control = { search: await searchLinks(page, control.query, control.id), detail: await detailState(page, control.id, control.name) };
   await ageInstall(page, 7 * 60 * 60 * 1000);
   await context.close();
 
@@ -133,19 +174,25 @@ try {
   results.updatePath = requests.some(u => u.includes('/delta-')) ? 'delta' : 'full snapshot';
   results.after.indexedDb = await idbHas(page, removeIds);
   for (const id of removeIds) {
-    results.after[id] = { search: await searchLinks(page, oldNames.get(id), id), detail: await detailShows(page, id, esc(oldNames.get(id))) };
+    results.after[id] = { search: await searchLinks(page, oldNames.get(id), id), detail: await detailState(page, id, esc(oldNames.get(id))) };
   }
-  results.control = { detail: await detailShows(page, control.id, control.name), search: await searchLinks(page, 'Concor 5mg', control.id) };
+  results.after.control = { search: await searchLinks(page, control.query, control.id), detail: await detailState(page, control.id, control.name) };
   await context.close(); context = null;
 
   const problems = [];
   for (const id of removeIds) {
-    if (!results.before.indexedDb[id]) problems.push(`${id} missing from the installed old catalog`);
-    if (results.after.indexedDb[id]) problems.push(`${id} still in IndexedDB after the update`);
-    if (results.after[id].search) problems.push(`${id} still in search results after the update`);
-    if (results.after[id].detail) problems.push(`${id} detail page still shows it after the update`);
+    if (!results.before.indexedDb[id]) problems.push(`BEFORE: ${id} missing from the installed old catalog`);
+    if (!results.before[id].search.found) problems.push(`BEFORE: ${id} not in search results for its own name`);
+    if (results.before[id].detail !== 'product') problems.push(`BEFORE: ${id} detail state is ${results.before[id].detail}, expected product`);
+    if (results.after.indexedDb[id]) problems.push(`AFTER: ${id} still in IndexedDB`);
+    if (results.after[id].search.found) problems.push(`AFTER: ${id} still in search results`);
+    if (results.after[id].detail !== 'unavailable') problems.push(`AFTER: ${id} detail state is ${results.after[id].detail}, expected unavailable`);
   }
-  if (!results.control.detail) problems.push('control 1002 no longer resolves to Concor');
+  for (const phase of ['before', 'after']) {
+    const c = results[phase].control;
+    if (!c.search.found) problems.push(`${phase.toUpperCase()}: control ${control.id} not in search results`);
+    if (c.detail !== 'product') problems.push(`${phase.toUpperCase()}: control ${control.id} detail state is ${c.detail}, expected product (Concor)`);
+  }
   results.ok = problems.length === 0;
   results.problems = problems;
   console.log(JSON.stringify(results, null, 2));
