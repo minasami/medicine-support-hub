@@ -167,7 +167,7 @@ test('machine-readable essentials are enforced', async () => {
   r = await run({ '/sitemaps/static.xml': { status: 200, type: 'text/xml', body: '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://evil.test/</loc></url></urlset>' } });
   assert.match(r.failures[0], /not on https:\/\/medicinesupport\.app/);
   r = await run({ '/sitemap.xml': { status: 200, type: 'text/xml', body: '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://medicinesupport.app/a</loc></sitemapindex>' } });
-  assert.match(r.failures[0], /sitemap\.xml.*mismatched/);
+  assert.match(r.failures[0], /sitemap\.xml.*invalid XML: Expected closing tag/);
   r = await run({ '/robots.txt': { status: 200, type: 'text/plain', body: 'User-agent: *\n' } });
   assert.match(r.failures[0], /robots.*Sitemap/);
   r = await run({ '/llms-full.txt': { status: 200, type: 'text/plain', body: '' } });
@@ -175,4 +175,60 @@ test('machine-readable essentials are enforced', async () => {
   r = await run({ '/entity-directory.json': { status: 200, type: 'text/html', body: '<!doctype html><html></html>' } });
   assert.match(r.failures[0], /SPA fallback/);
   assert.equal(parseSitemapXml('<urlset><loc>a</loc></urlset>').root, 'urlset');
+});
+
+// ---- Strict sitemap XML parsing (fast-xml-parser; DTDs and entity expansion disabled) ----
+const NS = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+const urlset = inner => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset ${NS}>${inner}</urlset>\n`;
+async function sitemapFailure(body, path = '/sitemaps/static.xml') {
+  const { failures } = await run({ [path]: { status: 200, type: 'text/xml', body } });
+  return failures;
+}
+
+test('sitemap: valid urlset and sitemapindex pass (escaped &amp; decoded)', async () => {
+  const x = parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/search?q=a&amp;lang=ar</loc></url><!-- note -->'));
+  assert.equal(x.error, undefined);
+  assert.deepEqual(x.locs, ['https://medicinesupport.app/search?q=a&lang=ar']);
+  const idx = parseSitemapXml(`<sitemapindex ${NS}><sitemap><loc>https://medicinesupport.app/sitemaps/static.xml</loc></sitemap></sitemapindex>`);
+  assert.equal(idx.root, 'sitemapindex');
+  assert.deepEqual(await sitemapFailure(urlset('<url><loc>https://medicinesupport.app/a?x=1&amp;y=2</loc></url>')), []);
+});
+
+test('sitemap: unescaped & is rejected', async () => {
+  assert.match(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/?a=1&b=2</loc></url>')).error, /invalid XML/);
+  const f = await sitemapFailure(urlset('<url><loc>https://medicinesupport.app/?a=1&b=2</loc></url>'));
+  assert.match(f[0], /static\.xml.*invalid XML/);
+});
+
+test('sitemap: text before the root element is rejected', async () => {
+  assert.ok(parseSitemapXml(`junk<urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url></urlset>`).error);
+  assert.match((await sitemapFailure(`hello <urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url></urlset>`))[0], /invalid XML/);
+});
+
+test('sitemap: text after the root element is rejected', async () => {
+  assert.ok(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/</loc></url>') + 'trailing').error);
+  assert.match((await sitemapFailure(urlset('<url><loc>https://medicinesupport.app/</loc></url>') + '<extra/>', '/sitemap.xml'))[0], /sitemap\.xml.*invalid XML/);
+});
+
+test('sitemap: DOCTYPE, external entities and undeclared entities are rejected', async () => {
+  const xxe = `<?xml version="1.0"?><!DOCTYPE urlset [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><urlset ${NS}><url><loc>https://medicinesupport.app/&xxe;</loc></url></urlset>`;
+  assert.match(parseSitemapXml(xxe).error, /DOCTYPE\/ENTITY/);
+  assert.match((await sitemapFailure(xxe))[0], /DOCTYPE\/ENTITY/);
+  assert.match(parseSitemapXml(`<!DOCTYPE urlset SYSTEM "http://evil.test/x.dtd"><urlset ${NS}/>`).error, /DOCTYPE/);
+  assert.match(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/&xxe;</loc></url>')).error, /undeclared entity/);
+});
+
+test('sitemap: mismatched and unclosed tags are rejected', async () => {
+  assert.match(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/</url></loc>')).error, /invalid XML/);
+  assert.match(parseSitemapXml(`<urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url>`).error, /invalid XML/);
+  assert.match((await sitemapFailure(urlset('<url><loc>https://medicinesupport.app/</loc></uri>')))[0], /invalid XML/);
+});
+
+test('sitemap: namespace, allowed root and canonical-origin checks still apply', async () => {
+  assert.match((await sitemapFailure('<urlset><url><loc>https://medicinesupport.app/</loc></url></urlset>'))[0], /namespace/);
+  assert.match((await sitemapFailure(`<feed ${NS}><url><loc>https://medicinesupport.app/</loc></url></feed>`))[0], /root <feed>/);
+  assert.match((await sitemapFailure(`<sitemapindex ${NS}><sitemap><loc>https://medicinesupport.app/a.xml</loc></sitemap></sitemapindex>`))[0], /root <sitemapindex> not urlset/);
+  assert.match((await sitemapFailure(urlset('<url><loc>http://medicinesupport.app/</loc></url>')))[0], /not on https:\/\/medicinesupport\.app/);
+  assert.match((await sitemapFailure(urlset('<url><lastmod>2026-09-27</lastmod></url>')))[0], /entry without <loc>/);
+  assert.match((await sitemapFailure(urlset('')))[0], /no <loc> entries/);
 });

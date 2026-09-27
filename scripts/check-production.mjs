@@ -6,6 +6,8 @@
  * - SPA routes answer 2xx/3xx with the app shell.
  * - Machine-readable files are the real files (not the SPA index.html fallback), parse, and carry
  *   their essential fields (web manifest, assetlinks, entity directory, sitemaps, robots, llms files).
+ *   Sitemaps use a strict XML parser (fast-xml-parser) with DTDs/entity expansion disabled.
+ *   Requires `pnpm install` (fast-xml-parser devDependency).
  * - The catalog manifest's Ed25519 signature verifies against apps/web/src/lib/catalog-trusted-keys.json
  *   (same canonicalization/verification as scripts/publish-local-catalog.mjs and the app), and the
  *   FIRST snapshot piece matches its signed SHA-256 and has the expected structure. Verifying every
@@ -19,6 +21,7 @@
  */
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { loadTrustedKeys, manifestSigningBytes, verifyManifestSignature } from './publish-local-catalog.mjs';
 
 export const CANONICAL_ORIGIN = 'https://medicinesupport.app';
@@ -81,38 +84,52 @@ function parseJson(text) {
 }
 const nonEmptyString = v => typeof v === 'string' && v.trim().length > 0;
 
-/** Minimal well-formedness check (balanced, properly nested elements) plus <loc> extraction. No deps. */
+const SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+/**
+ * XXE/DTD hardening. fast-xml-parser never fetches external resources, and on top of that:
+ * - any DOCTYPE / ENTITY / other markup declaration is rejected before parsing (no DTDs at all);
+ * - processEntities/htmlEntities are off, so no entity is ever expanded by the parser;
+ * - only the 5 predefined XML entities and numeric character references are accepted and decoded
+ *   by us; any other `&name;` (undeclared, since DTDs are rejected) is a well-formedness error.
+ */
+const SITEMAP_PARSER = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', processEntities: false,
+  htmlEntities: false, parseTagValue: false, parseAttributeValue: false, trimValues: true,
+  isArray: name => name === 'url' || name === 'sitemap' });
+const PREDEFINED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const ENTITY_REF = /&(#x[0-9a-fA-F]+|#[0-9]+|[A-Za-z_][\w.-]*);/g;
+function decodeXmlText(text) {
+  return String(text).replace(ENTITY_REF, (_, ref) => ref[0] !== '#' ? PREDEFINED[ref]
+    : String.fromCodePoint(ref[1] === 'x' ? parseInt(ref.slice(2), 16) : Number(ref.slice(1))));
+}
+
+/** Strict parse of a sitemap/sitemap index. Returns { root, xmlns, locs } or { error }. */
 export function parseSitemapXml(text) {
-  const src = String(text).replace(/^\uFEFF/, '').replace(/<!--[\s\S]*?-->/g, '');
-  const body = src.replace(/^\s*<\?xml[^>]*\?>/, '');
-  const stack = [];
-  let root = null;
-  const tagRe = /<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=>\/]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|<\?|<!/g;
-  let m;
-  while ((m = tagRe.exec(body))) {
-    if (m[0] === '<?' || m[0] === '<!') {
-      if (body.startsWith('<![CDATA[', m.index)) { const end = body.indexOf(']]>', m.index); if (end < 0) return { error: 'unterminated CDATA' }; tagRe.lastIndex = end + 3; continue; }
-      return { error: 'unexpected markup declaration' };
-    }
-    const [, close, name, , selfClose] = m;
-    if (!root && stack.length === 0 && !close) root = name;
-    else if (!close && stack.length === 0) return { error: 'multiple root elements' };
-    if (close) { if (stack.pop() !== name) return { error: `mismatched </${name}>` }; }
-    else if (!selfClose) stack.push(name);
+  const src = String(text).replace(/^\uFEFF/, '');
+  if (/<!(?!--|\[CDATA\[)/.test(src)) return { error: 'DOCTYPE/ENTITY declarations are not allowed' };
+  for (const [, ref] of src.matchAll(ENTITY_REF)) {
+    if (ref[0] !== '#' && !(ref in PREDEFINED)) return { error: `undeclared entity &${ref};` };
   }
-  if (!root) return { error: 'no root element' };
-  if (stack.length) return { error: `unclosed <${stack.at(-1)}>` };
-  if (/<[^>]*$/.test(body.replace(/<[^>]*>/g, ''))) return { error: 'stray "<"' };
-  const locs = [...body.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(x => x[1]);
-  return { root, locs, xmlns: (body.match(/<(?:urlset|sitemapindex)\b[^>]*\sxmlns="([^"]*)"/) || [])[1] };
+  const valid = XMLValidator.validate(src, { allowBooleanAttributes: false });
+  if (valid !== true) return { error: `invalid XML: ${valid.err.msg} (line ${valid.err.line})` };
+  let doc;
+  try { doc = SITEMAP_PARSER.parse(src); } catch (error) { return { error: `invalid XML: ${error.message}` }; }
+  const roots = Object.keys(doc).filter(k => !k.startsWith('?') && k !== '#comment');
+  if (roots.length !== 1) return { error: 'invalid XML: expected exactly one root element' };
+  const root = roots[0];
+  const node = doc[root] && typeof doc[root] === 'object' ? doc[root] : {};
+  const entries = node[root === 'urlset' ? 'url' : 'sitemap'] || [];
+  const locs = entries.map(e => (e && typeof e === 'object' ? e.loc : undefined))
+    .map(loc => (typeof loc === 'string' ? decodeXmlText(loc).trim() : null));
+  return { root, xmlns: node['@_xmlns'], locs };
 }
 
 function checkSitemap(text, allowedRoots) {
   const x = parseSitemapXml(text);
   if (x.error) return x.error;
   if (!allowedRoots.includes(x.root)) return `root <${x.root}> not ${allowedRoots.join('/')}`;
-  if (x.xmlns !== 'http://www.sitemaps.org/schemas/sitemap/0.9') return 'missing sitemaps.org namespace';
+  if (x.xmlns !== SITEMAP_NS) return 'missing sitemaps.org namespace';
   if (!x.locs.length) return 'no <loc> entries';
+  if (x.locs.some(loc => !loc)) return 'entry without <loc>';
   const bad = x.locs.find(loc => { try { return new URL(loc).origin !== CANONICAL_ORIGIN; } catch { return true; } });
   if (bad) return `<loc> not on ${CANONICAL_ORIGIN}: ${bad}`;
   return null;
