@@ -38,34 +38,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
+      # Production is Appwrite Sites at https://medicinesupport.app (the Vercel project is not the
+      # production deployment and has been failing to build). Also verifies that machine-readable
+      # files are real files, not the SPA index.html fallback, and that the signed catalog is served.
       - name: Check production routes and machine-readable resources
-        shell: bash
-        run: |
-          set -euo pipefail
-          base="https://medicine-support-hub.vercel.app"
-          routes=(
-            "/"
-            "/medicines"
-            "/verified-products"
-            "/companies"
-            "/industry"
-            "/generics"
-            "/diseases"
-            "/network"
-            "/integrations"
-            "/marketplace"
-            "/physician"
-            "/admin/marketplace"
-            "/search"
-            "/llms.txt"
-            "/sitemap.xml"
-            "/robots.txt"
-          )
-          for route in "${routes[@]}"; do
-            code=$(curl --silent --show-error --location --retry 3 --retry-delay 2 --output /dev/null --write-out "%{http_code}" "$base$route")
-            echo "$route -> $code"
-            test "$code" -ge 200 -a "$code" -lt 400
-          done
+        run: node scripts/check-production.mjs https://medicinesupport.app
 
   safe-database-maintenance:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
