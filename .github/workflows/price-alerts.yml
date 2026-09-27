@@ -31,14 +31,15 @@ jobs:
         working-directory: apps/mcp-server
         run: node src/price-alerts.mjs --write > /tmp/price-alerts.json
       - name: Show summary
-        run: python3 - <<'PY'
-import json
-from pathlib import Path
-data = json.loads(Path("/tmp/price-alerts.json").read_text())
-print(f"alerts={data.get('alert_count')} first={data.get('first_snapshot')} watched={data.get('watch_count')}")
-for row in data.get("alerts") or []:
-    print(f"{row.get('query')} {row.get('from_egp')} -> {row.get('to_egp')} ({row.get('change_pct')}%)")
-PY
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/price-alerts.json").read_text())
+          print(f"alerts={data.get('alert_count')} first={data.get('first_snapshot')} watched={data.get('watch_count')}")
+          for row in data.get("alerts") or []:
+              print(f"{row.get('query')} {row.get('from_egp')} -> {row.get('to_egp')} ({row.get('change_pct')}%)")
+          PY
       - name: Open or update GitHub issue
         uses: actions/github-script@v7
         with:
