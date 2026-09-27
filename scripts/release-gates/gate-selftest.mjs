@@ -14,10 +14,10 @@ const i = process.argv.indexOf('--dist');
 const dist = i > 0 ? process.argv[i + 1] : 'apps/web/dist/public';
 const cases = [
   { name: 'broken identity (legacy link med_1002 expected to be Panadol)',
-    args: ['--scenarios', 'cpu4x', '--fixture', path.join(here, 'broken-fixture.selftest.json')], env: {},
+    args: ['--scenarios', 'cpu4x', '--no-known-gaps', '--fixture', path.join(here, 'broken-fixture.selftest.json')], env: {},
     expect: /\[identity\] \/medicine\/med_1002: expected "Panadol Extra 500mg\/65mg Tablets", got "Concor 5mg Film-Coated Tablets"/ },
   { name: 'impossible search threshold (GATE_SEARCH_MS=1)',
-    args: ['--scenarios', 'cpu4x'], env: { GATE_SEARCH_MS: '1' }, expect: /results after last key \d+ ms > 1 ms/ },
+    args: ['--scenarios', 'cpu4x', '--no-known-gaps'], env: { GATE_SEARCH_MS: '1' }, expect: /results after last key \d+ ms > 1 ms/ },
 ];
 let bad = 0;
 for (const c of cases) {

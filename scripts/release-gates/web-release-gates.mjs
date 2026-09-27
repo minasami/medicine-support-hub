@@ -11,6 +11,8 @@
  * searches panadol, بنادول, p, pa, ب (typed one key at a time), asserting results after the last key and the
  * longest main-thread task, plus result correctness. A medicine-ID fixture asserts that canonical and legacy
  * links open the expected product. Any failure exits 1.
+ * Known gaps (known-gaps.json) are probed on every run and reported as KNOWN GAP (expected-fail, non-blocking)
+ * in the console and the GitHub job summary until they are fixed.
  *
  * Usage: node scripts/release-gates/web-release-gates.mjs [--dist apps/web/dist/public] [--scenarios cpu4x,memory,no-worker]
  *   [--fixture scripts/release-gates/medicine-id-fixture.json] [--report out.json]
@@ -31,6 +33,7 @@ const dist = path.resolve(arg('dist', 'apps/web/dist/public'));
 const scenarios = String(arg('scenarios', 'cpu4x,memory,no-worker')).split(',').filter(Boolean);
 const fixture = JSON.parse(fs.readFileSync(path.resolve(arg('fixture', 'scripts/release-gates/medicine-id-fixture.json')), 'utf8'));
 const reportPath = arg('report');
+const knownGaps = JSON.parse(fs.readFileSync(path.resolve(arg('known-gaps', 'scripts/release-gates/known-gaps.json')), 'utf8')).gaps;
 const chrome = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const heapMb = Number(arg('heap-mb', 256));
 export const T = {
@@ -75,16 +78,22 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 const RESULT_LINKS = 'a[href^="/catalog/"],a[href^="/drug/"],a[href^="/medicine/"],a[href*="/medicines/"]:not([href$="/medicines/"])';
 const failures = [];
-const report = { thresholds: T, heapMb, scenarios: {}, identity: [] };
+const report = { thresholds: T, heapMb, scenarios: {}, identity: [], knownGaps: [] };
 const check = (ok, msg) => { if (!ok) failures.push(msg); return ok; };
 
-async function newContext(profile, { heapLimit, noWorker }) {
+async function newContext(profile, { heapLimit, noWorker, noCatalog, datasetPatch }) {
   const args = ['--enable-precise-memory-info'];
   if (heapLimit) args.push(`--js-flags=--max-old-space-size=${heapLimit}`);
   const ctx = await chromium.launchPersistentContext(profile, { executablePath: chrome, headless: true, args,
     viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
     userAgent: 'Mozilla/5.0 (Linux; Android 11; Pixel 4a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36' });
-  await ctx.route(/appwrite\.io|supabase\.co|restcountries/, route => route.abort());
+  await ctx.route(/appwrite\.io|supabase\.co|restcountries|appwrite\.medicinesupport\.app/, route => route.abort());
+  if (noCatalog) await ctx.route(/\/data\/catalog\//, route => route.abort());
+  if (datasetPatch) await ctx.route(/\/data\/egyptian-medicines-dataset\.json/, route => {
+    const data = JSON.parse(fs.readFileSync(path.join(dist, 'data/egyptian-medicines-dataset.json'), 'utf8'));
+    datasetPatch(data);
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
+  });
   await ctx.addInitScript(({ noWorker }) => {
     if (noWorker) { try { delete window.Worker; } catch {} window.Worker = undefined; }
     window.__lt = [];
@@ -197,8 +206,76 @@ async function runScenario(name) {
   }
 }
 
+/** Open `urlPath` in a fresh profile that is offline (Appwrite blocked) and has no local catalog (catalog files blocked). */
+async function offlinePage(urlPath, datasetPatch, fn) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'msh-gap-'));
+  const ctx = await newContext(profile, { noCatalog: true, datasetPatch });
+  try {
+    const page = await ctx.newPage();
+    await page.goto(base + urlPath, { waitUntil: 'domcontentloaded' });
+    return await fn(page);
+  } finally {
+    await ctx.close().catch(() => {});
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+}
+const norm = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** Wait for search results to render, then report whether `name` is among them (all rendered result links). */
+async function listsName(page, name) {
+  await page.waitForFunction(sel => !document.querySelector('form .animate-spin') && document.querySelectorAll(sel).length > 0,
+    RESULT_LINKS, { timeout: 30000, polling: 100 });
+  await page.waitForTimeout(1500);
+  const texts = await page.evaluate(sel => [...document.querySelectorAll(sel)].map(a => a.innerText), RESULT_LINKS);
+  return texts.some(t => norm(t).includes(norm(name)));
+}
+
+async function probeKnownGaps() {
+  for (const g of knownGaps) {
+    let status = 'PROBE ERROR', evidence = '';
+    try {
+      if (g.probe === 'offline-static-contains-hidden') {
+        const h1 = await offlinePage(g.path, null, async page => {
+          await page.waitForFunction(() => { const t = document.querySelector('h1')?.innerText || ''; return t && !/Loading|جاري/.test(t); }, null, { timeout: 30000 });
+          return norm(await page.evaluate(() => document.querySelector('h1').innerText));
+        });
+        if (h1 === norm(g.hiddenName)) { status = 'KNOWN GAP'; evidence = `offline + no catalog: ${g.path} renders "${g.hiddenName}" from the bundled static dataset`; }
+        else { status = 'APPEARS FIXED'; evidence = `offline + no catalog: ${g.path} shows "${h1}" instead of the hidden product`; }
+      } else if (g.probe === 'fallback-ignores-visibility') {
+        // Search ranking in this fallback is too loose to target one product by query, so use the unfiltered
+        // list: pick a static-dataset row that is listed (control), then flag exactly that row and reload.
+        const statics = JSON.parse(fs.readFileSync(path.join(dist, 'data/egyptian-medicines-dataset.json'), 'utf8')).medicines || [];
+        const url = g.path || '/medicines';
+        const listed = await offlinePage(url, null, async page => {
+          await listsName(page, '\u0000');
+          return page.evaluate(sel => [...document.querySelectorAll(sel)].map(a => a.innerText), RESULT_LINKS);
+        });
+        // Candidates: listed static rows; the removal control proves the listing really comes from the static dataset
+        // (removing the row makes it disappear), so "still listed when flagged" cannot come from another source.
+        let target = null;
+        for (const m of statics.filter(m => m.name_en && listed.some(t => norm(t).includes(norm(m.name_en)))).slice(0, 3)) {
+          const stillListed = await offlinePage(url, data => { data.medicines = (data.medicines || []).filter(x => Number(x.canonical_id) !== Number(m.canonical_id)); },
+            page => listsName(page, m.name_en));
+          if (!stillListed) { target = m; break; }
+        }
+        if (!target) { evidence = `control failed: no listed row at ${url} disappears when removed from the static dataset; probe invalid`; }
+        else {
+          const flagged = await offlinePage(url, data => {
+            for (const m of data.medicines || []) if (Number(m.canonical_id) === Number(target.canonical_id)) {
+              Object.assign(m, { is_hidden: true, merged_into_canonical_id: 1, merged_into_id: 'x', lifecycle_status: 'withdrawn' });
+            }
+          }, page => listsName(page, target.name_en));
+          if (flagged) { status = 'KNOWN GAP'; evidence = `offline + no catalog: static row ${target.canonical_id} "${target.name_en}" flagged is_hidden + merged + withdrawn is still listed at ${url} (removal control: the row disappears when deleted from the dataset)`; }
+          else { status = 'APPEARS FIXED'; evidence = `static row ${target.canonical_id} is listed unflagged but not once flagged hidden`; }
+        }
+      } else throw new Error(`unknown probe ${g.probe}`);
+    } catch (error) { evidence = `probe error: ${String(error?.message || error).slice(0, 200)}`; }
+    report.knownGaps.push({ id: g.id, title: g.title, tracking: g.tracking, status, evidence });
+  }
+}
+
 try {
   for (const name of scenarios) await runScenario(name);
+  if (!process.argv.includes('--no-known-gaps')) await probeKnownGaps();
 } catch (error) {
   failures.push(`gate crashed: ${error?.stack || error}`);
 } finally {
@@ -217,6 +294,32 @@ if (report.identity.length) {
   console.log('\n== medicine-ID fixture');
   for (const i of report.identity) console.log(`${i.ok ? 'ok  ' : 'FAIL'} ${i.path} -> ${i.got || '(nothing)'}`);
 }
+if (report.knownGaps.length) {
+  console.log('\n== known gaps (non-blocking, expected-fail until fixed)');
+  for (const g of report.knownGaps) {
+    console.log(`${g.status.padEnd(13)} ${g.id}: ${g.title}\n              ${g.evidence}\n              tracking: ${g.tracking}`);
+    if (process.env.GITHUB_ACTIONS) console.log(g.status === 'KNOWN GAP' ? `::warning title=${g.id} KNOWN GAP::${g.title}` : `::notice title=${g.id} ${g.status}::${g.evidence}. If fixed, remove it from known-gaps.json or make it blocking.`);
+  }
+}
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const remaining = report.knownGaps.filter(g => g.status !== 'APPEARS FIXED').length;
+  const md = ['### Release gates', '', `**Gates: ${failures.length ? `FAILED (${failures.length})` : 'PASSED'}**`, '',
+    `**Known gaps: ${remaining} remaining** (non-blocking; listed below)`, '', `CPU ${T.cpuRate}x; limits: results after last key ≤ ${T.searchMs} ms, longest task ≤ ${T.longTaskMs} ms, cold init ≤ ${T.coldInitMs} ms (longest task ≤ ${T.coldLongTaskMs} ms; no-Worker ≤ ${T.fallbackColdLongTaskMs} ms).`, '',
+    '| scenario | cold init | cold longest task | ' + QUERIES.map(q => q.q).join(' | ') + ' | longest task in searches |', '|' + '---|'.repeat(QUERIES.length + 4)];
+  for (const [name, r] of Object.entries(report.scenarios)) {
+    md.push(`| ${name} | ${r.cold?.initMs ?? 'timeout'} ms | ${r.cold?.maxLongTaskMs ?? '?'} ms | ` + r.searches.map(x => `${x.resultsAfterLastKeyMs ?? 'timeout'} ms`).join(' | ') + ` | ${Math.max(0, ...r.searches.map(x => x.maxLongTaskMs))} ms |`);
+  }
+  if (report.identity.length) md.push('', `Medicine-ID fixture: ${report.identity.filter(i => i.ok).length}/${report.identity.length} links open the expected product.`);
+  if (report.knownGaps.length) {
+    md.push('', `#### Known gaps: ${remaining} remaining (non-blocking, expected-fail until fixed)`, '', '| gap | status | evidence | tracking |', '|---|---|---|---|');
+    for (const g of report.knownGaps) md.push(`| **${g.id}** ${g.title} | ${g.status} | ${g.evidence} | ${g.tracking} |`);
+  }
+  if (failures.length) md.push('', '#### Failures', '', ...failures.map(f => `- ${f}`));
+  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.join('\n') + '\n');
+}
+const gapsRemaining = report.knownGaps.filter(g => g.status !== 'APPEARS FIXED').length;
+console.log(`\nGates: ${failures.length ? `FAILED (${failures.length})` : 'PASSED'}`);
+console.log(`Known gaps: ${gapsRemaining} remaining${gapsRemaining ? ` (${report.knownGaps.filter(g => g.status !== 'APPEARS FIXED').map(g => `${g.id}, tracking: ${g.tracking}`).join('; ')})` : ''}`);
 if (failures.length) {
   console.error(`\nRELEASE GATE FAILED (${failures.length}):\n- ${failures.join('\n- ')}`);
   process.exitCode = 1;
