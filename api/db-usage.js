@@ -35,6 +35,7 @@ function cleanEvent(raw) {
     database_id: cleanText(raw?.database_id, 96) || "unknown",
     collection_id: cleanText(raw?.collection_id, 128) || "unknown",
     operation: cleanText(raw?.operation, 64) || "unknown",
+    trust_level: "client",
     actor_key: "",
     request_count: Math.max(0, Math.min(100000, Math.floor(Number(raw?.request_count) || 0))),
     read_units: Math.max(0, Math.min(1000000, Math.floor(Number(raw?.read_units) || 0))),
