@@ -1,0 +1,203 @@
+-- Platform-wide Appwrite database-read attribution lives in Supabase so metering itself
+-- does not consume the Appwrite database-read allowance.
+
+create table if not exists public.database_read_usage_hourly (
+  bucket_start timestamptz not null,
+  surface text not null,
+  feature text not null default 'unknown',
+  database_id text not null default 'unknown',
+  collection_id text not null default 'unknown',
+  operation text not null,
+  actor_key text not null default '',
+  request_count bigint not null default 0 check (request_count >= 0),
+  read_units bigint not null default 0 check (read_units >= 0),
+  error_count bigint not null default 0 check (error_count >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (bucket_start, surface, feature, database_id, collection_id, operation, actor_key)
+);
+
+create index if not exists database_read_usage_hourly_bucket_idx
+  on public.database_read_usage_hourly(bucket_start desc);
+create index if not exists database_read_usage_hourly_surface_idx
+  on public.database_read_usage_hourly(surface, bucket_start desc);
+create index if not exists database_read_usage_hourly_collection_idx
+  on public.database_read_usage_hourly(collection_id, bucket_start desc);
+
+alter table public.database_read_usage_hourly enable row level security;
+revoke all on public.database_read_usage_hourly from public, anon, authenticated;
+grant all on public.database_read_usage_hourly to service_role;
+
+create table if not exists public.mcp_request_usage_monthly (
+  subject_key text not null,
+  period_start date not null,
+  plan_code text not null default 'free',
+  request_count bigint not null default 0 check (request_count >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (subject_key, period_start)
+);
+
+alter table public.mcp_request_usage_monthly enable row level security;
+revoke all on public.mcp_request_usage_monthly from public, anon, authenticated;
+grant all on public.mcp_request_usage_monthly to service_role;
+
+create table if not exists public.mcp_entitlements (
+  subject_key text primary key,
+  plan_code text not null default 'free' check (plan_code in ('free','pro','internal')),
+  status text not null default 'active' check (status in ('active','inactive')),
+  monthly_request_limit bigint check (monthly_request_limit is null or monthly_request_limit >= 0),
+  expires_at timestamptz,
+  notes text,
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+alter table public.mcp_entitlements enable row level security;
+revoke all on public.mcp_entitlements from public, anon, authenticated;
+grant all on public.mcp_entitlements to service_role;
+
+create or replace function public.ingest_database_read_usage(p_events jsonb)
+returns bigint
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  e jsonb;
+  n bigint := 0;
+  v_bucket timestamptz;
+  v_surface text;
+  v_feature text;
+  v_database text;
+  v_collection text;
+  v_operation text;
+  v_actor text;
+  v_requests bigint;
+  v_reads bigint;
+  v_errors bigint;
+begin
+  if p_events is null or jsonb_typeof(p_events) <> 'array' then
+    raise exception 'p_events must be a JSON array';
+  end if;
+  if jsonb_array_length(p_events) > 100 then
+    raise exception 'at most 100 usage events are accepted per call';
+  end if;
+
+  for e in select value from jsonb_array_elements(p_events)
+  loop
+    v_bucket := date_trunc(
+      'hour',
+      coalesce(nullif(e->>'timestamp','')::timestamptz, now())
+    );
+    v_surface := left(coalesce(nullif(e->>'surface',''), 'unknown'), 48);
+    v_feature := left(coalesce(nullif(e->>'feature',''), 'unknown'), 96);
+    v_database := left(coalesce(nullif(e->>'database_id',''), 'unknown'), 96);
+    v_collection := left(coalesce(nullif(e->>'collection_id',''), 'unknown'), 128);
+    v_operation := left(coalesce(nullif(e->>'operation',''), 'unknown'), 64);
+    v_actor := left(coalesce(e->>'actor_key',''), 128);
+    v_requests := greatest(0, least(coalesce((e->>'request_count')::bigint, 1), 100000));
+    v_reads := greatest(0, least(coalesce((e->>'read_units')::bigint, 0), 1000000));
+    v_errors := greatest(0, least(coalesce((e->>'error_count')::bigint, 0), 100000));
+
+    insert into public.database_read_usage_hourly(
+      bucket_start, surface, feature, database_id, collection_id, operation, actor_key,
+      request_count, read_units, error_count, updated_at
+    ) values (
+      v_bucket, v_surface, v_feature, v_database, v_collection, v_operation, v_actor,
+      v_requests, v_reads, v_errors, now()
+    )
+    on conflict (bucket_start, surface, feature, database_id, collection_id, operation, actor_key)
+    do update set
+      request_count = public.database_read_usage_hourly.request_count + excluded.request_count,
+      read_units = public.database_read_usage_hourly.read_units + excluded.read_units,
+      error_count = public.database_read_usage_hourly.error_count + excluded.error_count,
+      updated_at = now();
+
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$$;
+
+revoke all on function public.ingest_database_read_usage(jsonb) from public, anon, authenticated;
+grant execute on function public.ingest_database_read_usage(jsonb) to service_role;
+
+create or replace function public.consume_mcp_request_quota(
+  p_subject_key text,
+  p_default_plan text default 'free',
+  p_free_limit bigint default 250,
+  p_pro_limit bigint default 5000,
+  p_internal_limit bigint default 1000000
+)
+returns table(
+  allowed boolean,
+  plan_code text,
+  request_count bigint,
+  request_limit bigint,
+  reset_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_period date := date_trunc('month', now())::date;
+  v_plan text := case when p_default_plan in ('free','pro','internal') then p_default_plan else 'free' end;
+  v_limit bigint;
+  v_count bigint;
+  v_override bigint;
+begin
+  if p_subject_key is null or length(trim(p_subject_key)) < 8 then
+    raise exception 'invalid subject key';
+  end if;
+
+  select e.plan_code, e.monthly_request_limit
+    into v_plan, v_override
+    from public.mcp_entitlements e
+   where e.subject_key = p_subject_key
+     and e.status = 'active'
+     and (e.expires_at is null or e.expires_at > now())
+   limit 1;
+
+  if v_plan is null then
+    v_plan := case when p_default_plan in ('free','pro','internal') then p_default_plan else 'free' end;
+  end if;
+
+  v_limit := coalesce(
+    v_override,
+    case v_plan
+      when 'internal' then greatest(0, p_internal_limit)
+      when 'pro' then greatest(0, p_pro_limit)
+      else greatest(0, p_free_limit)
+    end
+  );
+
+  insert into public.mcp_request_usage_monthly(subject_key, period_start, plan_code, request_count)
+  values (p_subject_key, v_period, v_plan, 0)
+  on conflict (subject_key, period_start) do nothing;
+
+  select u.request_count
+    into v_count
+    from public.mcp_request_usage_monthly u
+   where u.subject_key = p_subject_key and u.period_start = v_period
+   for update;
+
+  if v_count >= v_limit then
+    return query select false, v_plan, v_count, v_limit, (v_period + interval '1 month')::timestamptz;
+    return;
+  end if;
+
+  update public.mcp_request_usage_monthly
+     set request_count = request_count + 1,
+         plan_code = v_plan,
+         updated_at = now()
+   where subject_key = p_subject_key and period_start = v_period
+   returning public.mcp_request_usage_monthly.request_count into v_count;
+
+  return query select true, v_plan, v_count, v_limit, (v_period + interval '1 month')::timestamptz;
+end;
+$$;
+
+revoke all on function public.consume_mcp_request_quota(text,text,bigint,bigint,bigint)
+  from public, anon, authenticated;
+grant execute on function public.consume_mcp_request_quota(text,text,bigint,bigint,bigint)
+  to service_role;
