@@ -1,6 +1,7 @@
 /**
  * Appwrite REST helpers for MCP user-scoped writes (API key).
  */
+import { recordMcpDbRead } from "./usage.mjs";
 const ENDPOINT = () => process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const PROJECT = () => process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
 const DATABASE = () => process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
@@ -73,7 +74,7 @@ async function createDocument(collectionId, data, documentId = uniqueId(), owner
   return json;
 }
 
-async function listDocuments(collectionId, queries) {
+async function listDocuments(collectionId, queries, feature = "account_tools") {
   const qs = encodeQueries(queries);
   const url = `${ENDPOINT()}/databases/${DATABASE()}/collections/${collectionId}/documents?${qs}`;
   const res = await fetch(url, { headers: headers() });
@@ -85,11 +86,25 @@ async function listDocuments(collectionId, queries) {
     json = { message: text };
   }
   if (!res.ok) {
+    await recordMcpDbRead({
+      feature,
+      databaseId: DATABASE(),
+      collectionId,
+      operation: "listDocuments",
+      error: new Error(`HTTP ${res.status}`),
+    });
     throw Object.assign(
       new Error(`Appwrite list ${collectionId}: ${res.status} ${json.message || text.slice(0, 200)}`),
       { code: -32000, status: res.status, body: json },
     );
   }
+  await recordMcpDbRead({
+    feature,
+    databaseId: DATABASE(),
+    collectionId,
+    operation: "listDocuments",
+    payload: json,
+  });
   return json.documents || [];
 }
 
@@ -362,7 +377,24 @@ export async function checkMyPriceAlerts(user) {
       if (item.medicine_id) {
         const url = `${ENDPOINT()}/databases/${DATABASE()}/collections/${COL.medicines}/documents/${encodeURIComponent(item.medicine_id)}`;
         const res = await fetch(url, { headers: headers() });
-        if (res.ok) match = await res.json();
+        if (res.ok) {
+          match = await res.json();
+          await recordMcpDbRead({
+            feature: "price_alerts",
+            databaseId: DATABASE(),
+            collectionId: COL.medicines,
+            operation: "getDocument",
+            payload: match,
+          });
+        } else {
+          await recordMcpDbRead({
+            feature: "price_alerts",
+            databaseId: DATABASE(),
+            collectionId: COL.medicines,
+            operation: "getDocument",
+            error: new Error(`HTTP ${res.status}`),
+          });
+        }
       } else if (item.canonical_id != null) {
         const docs = await listDocuments(COL.medicines, [
           { method: "equal", attribute: "canonical_id", values: [item.canonical_id] },
