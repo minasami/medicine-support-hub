@@ -1,38 +1,10 @@
 # Catalog refresh report
 
-Export: 2026-09-27T17:43:34.513Z (Appwrite `medicines`, anonymous public read). Previous snapshot: `5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378` (85896 rows).
+Export: 2026-09-28T09:32:20.256Z (Appwrite `medicines`, anonymous public read). Previous snapshot: `37581d620aa96e60ce23ee03959f70516159658010bf2cd73f954822fc63797f` (85895 rows).
 
 ## Records not visible to this export
 
-**Matching totals; difference 0 at measurement time** (authenticated total 85896 vs 85896 exported anonymously; sum of the 18 authenticated range counts below). Equal counts do **not** prove the two sets contain the same records (a record missing from one side and a different extra record on the other would still give equal totals); only an ID-by-ID comparison would show that.
-
-Point-in-time comparison, measured 2026-09-27 18:14:31 UTC to 2026-09-27 18:15:18 UTC (authenticated read-only Appwrite console session via the Appwrite MCP; one listDocuments per range with between(canonical_id, from, to), limit 1, reading `total`; each range is below Appwrite's 5,000 count cap; no key or permission created or changed). The 18 range counts were read one after another, not in one transaction, and some time after the anonymous export. They show matching totals (difference 0 when the totals match) at the time of measurement; they are **not** a transactional completeness guarantee (a document created, deleted or re-numbered between reads could be missed or double-counted), and equal per-range counts do not prove identical record sets.
-
-| # | canonical_id from | canonical_id to | documents |
-|---:|---:|---:|---:|
-| 1 | 1 | 6295 | 4800 |
-| 2 | 6296 | 11192 | 4800 |
-| 3 | 11193 | 15995 | 4800 |
-| 4 | 15996 | 20800 | 4800 |
-| 5 | 20801 | 25602 | 4800 |
-| 6 | 25603 | 30405 | 4800 |
-| 7 | 30406 | 35208 | 4800 |
-| 8 | 35209 | 40008 | 4800 |
-| 9 | 40009 | 44808 | 4800 |
-| 10 | 44809 | 49608 | 4800 |
-| 11 | 49609 | 54408 | 4800 |
-| 12 | 54409 | 59208 | 4800 |
-| 13 | 59209 | 64010 | 4800 |
-| 14 | 64011 | 68810 | 4800 |
-| 15 | 68811 | 73610 | 4800 |
-| 16 | 73611 | 78410 | 4800 |
-| 17 | 78411 | 83210 | 4800 |
-| 18 | 83211 | 4125048216007969 | 4296 |
-| | | **total** | **85896** |
-
-Documents with a null `canonical_id`: 0; with `canonical_id` < 1: 0.
-
-The first measurement (about 17:45 UTC) gave the same totals (17 x 4,800 + 4,296 = 85,896, 0 null) but did not record its range boundaries, so the table above is a re-measurement with the boundaries, per-range counts and timestamps recorded (raw data: docs/catalog/authenticated-count-2026-09-27.json). Scheduled runs do not repeat this measurement and report the figure as **UNKNOWN**.
+**UNKNOWN** (not measured by this job). The export reads anonymously, so it cannot see or count records whose permissions hide them from anonymous users. The collection is configured `read("any")` with document security off, so none are expected, but this job does not verify that.
 
 ## Counts (records exported, then excluded after inspecting visibility fields)
 
@@ -57,10 +29,10 @@ The first measurement (about 17:45 UTC) gave the same totals (17 x 4,800 + 4,296
 | | rows |
 |---|---:|
 | added | 0 |
-| removed | 1 |
-| changed | 23780 |
+| removed | 0 |
+| changed | 4188 |
 
-Changed fields: search_score 15866, search_count_30d 15866, completeness_score 15866, is_medcare_toll 8730, image_url 640, strength 182, scientific_name 20, manufacturer 20, drug_class 20, company_slug 10, toll_manufacturer 1
+Changed fields: search_score 4188
 
 ## Visibility policy
 
@@ -88,11 +60,10 @@ A record is published only if every visibility signal says public. Missing or am
 | manufacturer = "Pharmaceutical Industry" | 169 |
 | route = "Oral / Topical" | 169 |
 
-## Removed from the catalog (1)
+## Removed from the catalog (0)
 
 | canonical_id | name | reason |
 |---:|---|---|
-| 10899 | AMIKACIN AMOUN 250MG/2ML VIAL | hidden + merged + archived |
 
 ## Added (0)
 
