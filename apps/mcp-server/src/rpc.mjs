@@ -12,6 +12,7 @@ import {
   getPublicBase,
 } from "./oauth.mjs";
 import { authContextFromRequest } from "./auth-context.mjs";
+import { consumeMcpQuota, quotaExceededError, quotaSubject } from "./usage.mjs";
 
 const CORS = process.env.CORS_ORIGIN || "*";
 const MCP_PATH = process.env.MCP_PATH || "/mcp";
@@ -47,13 +48,15 @@ export async function handleRpc(body, auth = null) {
     if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
     if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
     if (method === "tools/call") {
+      const quota = await consumeMcpQuota(auth?.usageSubject || null);
+      if (!quota.allowed) throw quotaExceededError(quota);
       return { jsonrpc: "2.0", id, result: await callTool(params?.name, params?.arguments || {}, auth) };
     }
     if (isNote) return null;
     return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } };
   } catch (err) {
     if (isNote) return null;
-    return { jsonrpc: "2.0", id, error: { code: err.code || -32000, message: err.message || "Tool failed" } };
+    return { jsonrpc: "2.0", id, error: { code: err.code || -32000, message: err.message || "Tool failed", ...(err.data ? { data: err.data } : {}) } };
   }
 }
 
@@ -496,6 +499,11 @@ export async function handleHttp(req, res) {
   }
 
   const auth = authContextFromRequest(req);
+  auth.usageSubject = quotaSubject({
+    userId: auth.user?.userId || null,
+    clientId: auth.user?.clientId || null,
+    ip,
+  });
   // Invalid bearer on MCP calls: challenge (mixed-auth — public tools still work if no header)
   if (auth.oauthReady && bearerPresent(req) && !auth.user) {
     res.writeHead(401, corsHeaders({
