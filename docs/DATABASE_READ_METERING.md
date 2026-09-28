@@ -1,0 +1,117 @@
+# Platform-wide Appwrite database-read metering
+
+## Purpose
+
+Appwrite remains the billing source of truth. This instrumentation explains **which Medicine Support Hub surface and feature caused the reads** so the Appwrite total can be reconciled instead of treating MCP, web, mobile, jobs and admin traffic as one number.
+
+Telemetry is stored in Supabase, not Appwrite. Measuring Appwrite reads therefore does not consume more Appwrite database reads.
+
+## What is recorded
+
+Only low-cardinality operational metadata is recorded:
+
+- hour
+- surface: `web`, `mobile`, `mcp`, later `function`, `job`, `admin`
+- feature
+- Appwrite database and collection
+- operation (`listDocuments` / `getDocument`)
+- request count
+- estimated read units (rows returned; an empty list is conservatively counted as one)
+- error count
+- optional one-way hashed actor key on server-side MCP traffic
+
+Search text, medicine queries, email addresses, patient information, prescription contents and raw IP addresses are not stored.
+
+## Current interception points
+
+### Web and Capacitor
+
+`apps/web/src/lib/appwrite-db-guard.ts` already installs before Appwrite database clients in `main.tsx`. The guard now records successful and failed `listDocuments` / `getDocument` calls and batches them through `apps/web/src/lib/db-read-usage.ts` to `/api/db-usage`.
+
+The existing local-catalog guard continues to block ordinary `medicines` and `facets` cloud reads when the signed local catalog is enabled. Blocked local-only calls are not reported as Appwrite reads because no Appwrite request was made.
+
+### MCP
+
+`apps/mcp-server/src/catalog.mjs` attributes medicine reads to catalog search/detail features. `appwrite-user.mjs` attributes account-tool and price-alert reads. MCP database usage is posted directly to the same Supabase aggregation RPC.
+
+MCP request quota is checked before `tools/call`. Short-term IP rate limiting remains separate.
+
+## MCP monthly quota
+
+Defaults (environment-overridable):
+
+- free: 250 tool calls/month
+- pro: 5,000 tool calls/month
+- internal: 1,000,000 tool calls/month
+
+The request allowance is intentionally separate from database read units: a tool call can perform zero, one or many Appwrite reads.
+
+The quota store uses SHA-256 subject keys. For signed-in MCP users the subject is based on Appwrite user ID; anonymous remote callers fall back to a hash of their IP. Raw identifiers are not persisted in the quota tables.
+
+When the monthly allowance is exhausted, the tool call is rejected before tool execution with JSON-RPC error code `-32029`, structured `usage_limit_reached` data, reset time and `MCP_UPGRADE_URL`.
+
+If the external metering store is unavailable, quota checks fail open so telemetry cannot become a platform outage.
+
+## Storage
+
+Migration:
+
+`supabase/migrations/20260928120000_database_read_usage_metering.sql`
+
+Tables:
+
+- `database_read_usage_hourly`
+- `mcp_request_usage_monthly`
+- `mcp_entitlements`
+
+RPCs:
+
+- `ingest_database_read_usage(jsonb)`
+- `consume_mcp_request_quota(...)`
+- `database_read_usage_summary(timestamptz)`
+
+The hourly table is aggregated rather than one row per Appwrite request.
+
+## Reporting
+
+Platform admins can call:
+
+`GET /api/admin-db-usage?days=30`
+
+The response includes total requests/read units/errors plus breakdowns by surface, feature and collection. Compare its estimated read-unit total to the Appwrite Console for the same interval.
+
+A non-trivial gap should be classified as **unmetered/unknown**, not assigned to a known surface. The main remaining sources to instrument are standalone Appwrite Functions, maintenance/import scripts and any server module that creates its own `Databases` client rather than using a shared interception point.
+
+## Deployment configuration
+
+Web/API host:
+
+- `VITE_DB_USAGE_INGEST_URL` (optional; defaults to `/api/db-usage`)
+- `VITE_DB_USAGE_SURFACE` (optional override)
+- `VITE_SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `DB_USAGE_ALLOWED_ORIGINS` (optional comma-separated additional origins)
+
+MCP host:
+
+- `VITE_SUPABASE_URL` or `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `MCP_FREE_MONTHLY_REQUEST_LIMIT`
+- `MCP_PRO_MONTHLY_REQUEST_LIMIT`
+- `MCP_INTERNAL_MONTHLY_REQUEST_LIMIT`
+- `MCP_UPGRADE_URL`
+
+## Verification
+
+Run:
+
+`pnpm test:db-usage`
+
+Then, after deploying the migration and services:
+
+1. perform one known web/Appwrite non-catalog read;
+2. call one MCP catalog tool;
+3. query `/api/admin-db-usage?days=1`;
+4. verify both surfaces are present;
+5. compare the daily telemetry total with the Appwrite Console;
+6. investigate any unexplained difference before using the data for billing or quota tuning.
