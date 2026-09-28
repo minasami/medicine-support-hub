@@ -498,6 +498,7 @@ export default function MedicinesEncyclopediaPage() {
         <p
           className="text-xs text-muted-foreground flex-1 tabular-nums"
           data-testid="medicines-result-count"
+          data-error={Boolean(error)}
           data-loading={loading ? "true" : "false"}
         >
           {loading && items.length === 0

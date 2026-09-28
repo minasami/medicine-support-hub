@@ -1,0 +1,45 @@
+name: Catalog browser review
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'scripts/e2e/**'
+      - '.github/workflows/catalog-browser-review.yml'
+permissions:
+  contents: read
+concurrency:
+  group: catalog-browser-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build local web fixture
+        env:
+          VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+          VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+          VITE_APPWRITE_DATABASE_ID: medicine_support_hub
+        run: pnpm --filter @workspace/web build
+      - name: Install isolated browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/catalog-browser" playwright@1.51.1
+          "$RUNNER_TEMP/catalog-browser/node_modules/.bin/playwright" install --with-deps chromium
+          ln -s "$RUNNER_TEMP/catalog-browser/node_modules/playwright" node_modules/playwright
+      - name: Hermetic detail and fallback-search regressions
+        run: node scripts/e2e/detail-cloud-failures.mjs > catalog-browser-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalog-browser-results
+          path: catalog-browser-results.json
+          if-no-files-found: warn
