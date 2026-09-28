@@ -30,12 +30,17 @@ import { chromium } from 'playwright-core';
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const num = (name, fallback) => (process.env[name] != null && process.env[name] !== '' ? Number(process.env[name]) : fallback);
 const dist = path.resolve(arg('dist', 'apps/web/dist/public'));
-const scenarios = String(arg('scenarios', 'cpu4x,memory,no-worker')).split(',').filter(Boolean);
+const scenarios = String(arg('scenarios', 'cpu4x,memory,no-worker')).split(',').filter(x => x && x !== 'none');
 const fixture = JSON.parse(fs.readFileSync(path.resolve(arg('fixture', 'scripts/release-gates/medicine-id-fixture.json')), 'utf8'));
 const reportPath = arg('report');
 const knownGaps = JSON.parse(fs.readFileSync(path.resolve(arg('known-gaps', 'scripts/release-gates/known-gaps.json')), 'utf8')).gaps;
 const chrome = process.env.CHROME_PATH || '/usr/bin/google-chrome';
-const heapMb = Number(arg('heap-mb', 256));
+// Self-test switches (never set in normal runs): force one over-limit long task in a single search repetition, or
+// force a real out-of-memory in the memory scenario by capping the JS heap far below what the catalog needs.
+const SELFTEST_LONGTASK = process.env.GATE_SELFTEST_LONGTASK === '1';
+const SELFTEST_MEMORY = process.env.GATE_SELFTEST_MEMORY === '1';
+const gapSelftest = arg('gap-selftest', '');
+const heapMb = SELFTEST_MEMORY ? 48 : Number(arg('heap-mb', 256));
 export const T = {
   // CPU throttle: 4x on the reference machine. Hosted CI runners differ 2-3x in speed (and drift during a run), so by
   // default each scenario first benchmarks the host unthrottled and scales the rate to emulate the same device:
@@ -48,6 +53,10 @@ export const T = {
   // and indexes ~86k rows on the main thread (measured ~1.9-2.0 s at 4x), so that single step gets 3 s.
   fallbackSearchMs: num('GATE_FALLBACK_SEARCH_MS', 1500), fallbackLongTaskMs: num('GATE_FALLBACK_LONG_TASK_MS', 1000),
   fallbackColdLongTaskMs: num('GATE_FALLBACK_COLD_LONG_TASK_MS', 3000),
+  // Memory (sampled after cold init and after every search): peak JS heap of the page and of the catalog worker
+  // (via CDP Runtime.getHeapUsage). No-worker keeps the catalog in the page, so its page limit is higher.
+  maxPageHeapMb: num('GATE_MAX_PAGE_HEAP_MB', 128), maxWorkerHeapMb: num('GATE_MAX_WORKER_HEAP_MB', 192),
+  fallbackMaxPageHeapMb: num('GATE_FALLBACK_MAX_PAGE_HEAP_MB', 400),
 };
 /**
  * Result identity per query: the first result must match `first`, and at least `min` of the top 5 must
@@ -85,14 +94,15 @@ const failures = [];
 const report = { thresholds: T, heapMb, scenarios: {}, identity: [], knownGaps: [] };
 const check = (ok, msg) => { if (!ok) failures.push(msg); return ok; };
 
-async function newContext(profile, { heapLimit, noWorker, noCatalog, datasetPatch }) {
+async function newContext(profile, { heapLimit, noWorker, noCatalog, datasetPatch, counters, extraRoutes }) {
   const args = ['--enable-precise-memory-info'];
   if (heapLimit) args.push(`--js-flags=--max-old-space-size=${heapLimit}`);
   const ctx = await chromium.launchPersistentContext(profile, { executablePath: chrome, headless: true, args,
     viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
     userAgent: 'Mozilla/5.0 (Linux; Android 11; Pixel 4a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36' });
-  await ctx.route(/appwrite\.io|supabase\.co|restcountries|appwrite\.medicinesupport\.app/, route => route.abort());
-  if (noCatalog) await ctx.route(/\/data\/catalog\//, route => route.abort());
+  await ctx.route(/appwrite\.io|supabase\.co|restcountries|appwrite\.medicinesupport\.app/, route => { if (counters) counters.cloudBlocked++; route.abort(); });
+  if (noCatalog) await ctx.route(/\/data\/catalog\//, route => { if (counters) counters.catalogBlocked++; route.abort(); });
+  for (const [re, handler] of extraRoutes || []) await ctx.route(re, handler);
   if (datasetPatch) await ctx.route(/\/data\/egyptian-medicines-dataset\.json/, route => {
     const data = JSON.parse(fs.readFileSync(path.join(dist, 'data/egyptian-medicines-dataset.json'), 'utf8'));
     datasetPatch(data);
@@ -107,7 +117,21 @@ async function newContext(profile, { heapLimit, noWorker, noCatalog, datasetPatc
   return ctx;
 }
 const maxLongTaskSince = (page, t) => page.evaluate(t => Math.round(Math.max(0, ...window.__lt.filter(e => e.s + e.d >= t).map(e => e.d))), t);
-const heapUsedMb = page => page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
+const heapUsedMb = page => page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null).catch(() => null);
+/** Attach to the page's dedicated workers over CDP so their JS heap can be read (performance.memory is page-only). */
+async function workerHeapProbe(cdp) {
+  const sessions = new Set(); const pending = new Map(); let id = 0;
+  cdp.on('Target.attachedToTarget', e => { if (e.targetInfo.type === 'worker') sessions.add(e.sessionId); });
+  cdp.on('Target.detachedFromTarget', e => sessions.delete(e.sessionId));
+  cdp.on('Target.receivedMessageFromTarget', e => { try { const m = JSON.parse(e.message); pending.get(m.id)?.(m); pending.delete(m.id); } catch {} });
+  await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: false });
+  const ask = sid => new Promise(resolve => {
+    const mid = ++id; pending.set(mid, resolve); setTimeout(() => { pending.delete(mid); resolve(null); }, 3000);
+    cdp.send('Target.sendMessageToTarget', { sessionId: sid, message: JSON.stringify({ id: mid, method: 'Runtime.getHeapUsage' }) }).catch(() => resolve(null));
+  });
+  /** Largest used heap (MB) among live workers, or null when there is none. */
+  return async () => { let max = null; for (const sid of sessions) { const m = await ask(sid); const u = m?.result?.usedSize; if (u != null) max = Math.max(max ?? 0, Math.round(u / 1048576)); } return max; };
+}
 /** Deterministic CPU benchmark (median of 5 runs, ms), evaluated unthrottled in the page. */
 const BENCH = () => { const run = () => { const t = performance.now(); const a = []; for (let i = 0; i < 200000; i++) a.push(((i * 2654435761) >>> 0) % 100003); a.sort((x, y) => x - y); let s = ''; for (let i = 0; i < 60000; i++) s += String.fromCharCode(97 + (i % 26)); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; const m = new Map(); for (let i = 0; i < 100000; i++) m.set('k' + (i % 5000), i); return performance.now() - t + (h & 0) + (m.size & 0); }; run(); const r = [run(), run(), run(), run(), run()].sort((x, y) => x - y); return r[2]; };
 async function cpuRateFor(page) {
@@ -147,12 +171,24 @@ async function runScenario(name) {
   try {
     const page = await ctx.newPage();
     const cdp = await ctx.newCDPSession(page);
+    const workerHeap = await workerHeapProbe(cdp);
+    const mem = { pagePeakMb: 0, workerPeakMb: null, samples: 0 };
+    out.memory = mem;
+    const sampleMemory = async () => {
+      const p = await heapUsedMb(page); const w = await workerHeap();
+      if (p != null) mem.pagePeakMb = Math.max(mem.pagePeakMb, p);
+      if (w != null) mem.workerPeakMb = Math.max(mem.workerPeakMb ?? 0, w);
+      mem.samples++;
+    };
     out.cpu = await cpuRateFor(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: out.cpu.rate });
     const pressure = async () => { if (cfg.pressure) await cdp.send('Memory.simulatePressureNotification', { level: 'critical' }).catch(() => {}); };
     const crashed = [];
-    page.on('crash', () => crashed.push('renderer crashed'));
-    page.on('pageerror', e => { if (/out of memory|allocation failed/i.test(String(e))) crashed.push(String(e).slice(0, 160)); });
+    let scenarioDone = false;
+    page.on('crash', () => crashed.push(`renderer crashed (page "crash" event; JS heap cap ${cfg.heapLimit ? `${cfg.heapLimit} MB` : 'none'}), likely out of memory`));
+    page.on('pageerror', e => { if (/out of memory|allocation failed/i.test(String(e))) crashed.push(`out-of-memory error: ${String(e).slice(0, 160)}`); });
+    page.on('worker', w => w.on('close', () => { if (!scenarioDone) crashed.push(`catalog worker terminated unexpectedly (${w.url().split('/').pop()})`); }));
+    try {
 
     // Cold catalog initialisation: fresh profile, nothing cached.
     await page.goto(`${base}/medicines/`, { waitUntil: 'commit' });
@@ -171,6 +207,9 @@ async function runScenario(name) {
         g.onsuccess = () => { resolve(g.result?.snapshot?.medicines?.length ?? null); req.result.close(); }; g.onerror = () => resolve(null); } catch { resolve(null); } };
     }));
     out.workerAvailable = await page.evaluate(() => typeof Worker !== 'undefined');
+    const screen = await page.evaluate(() => ({ text: (document.body?.innerText || '').trim().length, error: /Something went wrong|حدث خطأ/.test(document.body?.innerText || '') }));
+    check(!screen.error && screen.text > 200, `[${name}] blank or error screen after cold init (text ${screen.text} chars${screen.error ? ', error boundary shown' : ''})`);
+    await sampleMemory();
     out.cold = { initMs: coldMs, maxLongTaskMs: await maxLongTaskSince(page, 0), heapMb: await heapUsedMb(page), catalogRows };
     check(coldMs != null && coldMs <= T.coldInitMs, `[${name}] cold catalog init ${coldMs ?? 'timeout'} ms > ${T.coldInitMs} ms`);
     const coldLongLimit = fallback ? T.fallbackColdLongTaskMs : T.coldLongTaskMs;
@@ -189,12 +228,17 @@ async function runScenario(name) {
         await page.waitForTimeout(600);
         await pressure();
         const t0 = await page.evaluate(() => performance.now());
+        if (SELFTEST_LONGTASK && name === 'cpu4x' && qd === QUERIES[0] && rep === 1) {
+          // Self-test: one real 1.3 s main-thread task in a single repetition (the other repetitions stay normal).
+          await page.evaluate(() => setTimeout(() => { const end = performance.now() + 1300; while (performance.now() < end); }, 0));
+        }
         for (const ch of q) { await page.keyboard.type(ch); await page.waitForTimeout(120); }
         const lastKey = await page.evaluate(() => performance.now());
         let doneAt = null;
         try { doneAt = await settled(page, qd, lastKey, 30000); } catch { /* timeout */ }
         const results = await topResults(page);
         reps.push({ ms: doneAt == null ? null : Math.max(0, Math.round(doneAt - lastKey)), longTask: await maxLongTaskSince(page, t0), results });
+        await sampleMemory();
       }
       const timed = reps.map(r => r.ms ?? Infinity);
       const med = median(timed);
@@ -204,6 +248,8 @@ async function runScenario(name) {
       out.searches.push(s);
       check(s.resultsAfterLastKeyMs != null && s.resultsAfterLastKeyMs <= searchLimit, `[${name}] "${q}": results after last key ${s.resultsAfterLastKeyMs ?? 'timeout'} ms (median of ${reps.length}) > ${searchLimit} ms`);
       check(s.maxLongTaskMs <= longLimit, `[${name}] "${q}": long task ${s.maxLongTaskMs} ms (median of ${reps.length}) > ${longLimit} ms`);
+      // The longest-task limit also applies to every single repetition, not only the median.
+      reps.forEach((r, i) => check(r.longTask <= longLimit, `[${name}] "${q}": run ${i + 1}/${reps.length} long task ${r.longTask} ms > ${longLimit} ms`));
       for (const r of reps) {
         if (!(r.results.length > 0 && qd.first.test(r.results[0]) && r.results.filter(t => qd.top.test(t)).length >= Math.min(qd.min, 5))) {
           check(false, `[${name}] "${q}": results do not match the query (first must match ${qd.first}, ${qd.min}/5 must match ${qd.top}): ${JSON.stringify(r.results)}`);
@@ -211,6 +257,11 @@ async function runScenario(name) {
         }
       }
     }
+    const pageHeapLimit = fallback ? T.fallbackMaxPageHeapMb : T.maxPageHeapMb;
+    check(mem.pagePeakMb <= pageHeapLimit, `[${name}] page JS heap peak ${mem.pagePeakMb} MB > ${pageHeapLimit} MB`);
+    if (!fallback) check(mem.workerPeakMb != null, `[${name}] catalog worker heap could not be measured (no live worker)`);
+    if (mem.workerPeakMb != null) check(mem.workerPeakMb <= T.maxWorkerHeapMb, `[${name}] catalog worker JS heap peak ${mem.workerPeakMb} MB > ${T.maxWorkerHeapMb} MB`);
+    scenarioDone = true;
     check(!crashed.length, `[${name}] ${crashed.join('; ')}`);
     if (name === 'cpu4x') {
       // Medicine-ID fixture on the warm install: canonical, encyclopedia and legacy links.
@@ -227,76 +278,133 @@ async function runScenario(name) {
         check(ok, `[identity] ${c.path}: expected "${want}", got "${h1 || '(nothing)'}"`);
       }
     }
+    } catch (error) {
+      // A crashed renderer makes every later call throw "Target crashed": report the crash itself, clearly.
+      if (!crashed.length && !/Target crashed|Target page, context or browser has been closed/i.test(String(error))) throw error;
+      if (!crashed.length) crashed.push(`renderer crashed (${String(error?.message || error).split('\n')[0]})`);
+      check(false, `[${name}] ${crashed.join('; ')}`);
+    }
   } finally {
     await ctx.close().catch(() => {});
     fs.rmSync(profile, { recursive: true, force: true });
   }
 }
 
-/** Open `urlPath` in a fresh profile that is offline (Appwrite blocked) and has no local catalog (catalog files blocked). */
+/**
+ * Known-gap probes. A gap is reported:
+ *   KNOWN GAP      the wrong behaviour is positively observed under the intended fallback conditions;
+ *   APPEARS FIXED  the correct behaviour is positively observed: the excluded row is absent AND a control row is
+ *                  present, in page loads that verifiably ran offline with no local catalog and rendered normally;
+ *   PROBE ERROR    anything else (conditions not met, blank or error screen, missing control, probe failure).
+ * --gap-selftest <mode> distorts the probe environment to prove ambiguity never reads as fixed (see gate-selftest.mjs).
+ */
+const GAP_SELFTEST_ROUTES = {
+  'dataset-404': [[/\/data\/egyptian-medicines-dataset\.json/, route => route.fulfill({ status: 404, body: 'not found' })]],
+  'blank-page': [[/\/assets\/.*\.js$/, route => route.fulfill({ status: 404, body: '' })]],
+};
+/** Open `urlPath` in a fresh profile, offline (cloud blocked) with no local catalog (catalog files blocked). */
 async function offlinePage(urlPath, datasetPatch, fn) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'msh-gap-'));
-  const ctx = await newContext(profile, { noCatalog: true, datasetPatch });
+  const counters = { cloudBlocked: 0, catalogBlocked: 0 };
+  const catalogAvailable = gapSelftest === 'catalog-available';
+  const ctx = await newContext(profile, { noCatalog: !catalogAvailable, datasetPatch, counters, extraRoutes: GAP_SELFTEST_ROUTES[gapSelftest] });
   try {
     const page = await ctx.newPage();
     await page.goto(base + urlPath, { waitUntil: 'domcontentloaded' });
-    return await fn(page);
+    const value = await fn(page);
+    await page.waitForTimeout(500);
+    const state = await page.evaluate(() => new Promise(resolve => {
+      const text = document.body?.innerText || '';
+      const done = activeCatalog => resolve({ textLen: text.trim().length, errorScreen: /Something went wrong|حدث خطأ/.test(text), text, activeCatalog });
+      const req = indexedDB.open('msh-public-catalog-v1', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('catalog');
+      req.onerror = () => done(null);
+      req.onsuccess = () => { try { const g = req.result.transaction('catalog').objectStore('catalog').get('active');
+        g.onsuccess = () => { done(Boolean(g.result)); req.result.close(); }; g.onerror = () => done(null); } catch { done(null); } };
+    })).catch(() => ({ textLen: 0, errorScreen: false, text: '', activeCatalog: null }));
+    // Intended fallback conditions: the app tried and failed to fetch the catalog, holds no active catalog, and rendered.
+    const problems = [];
+    if (counters.catalogBlocked === 0) problems.push('no catalog request was blocked (catalog path not exercised)');
+    if (state.activeCatalog !== false) problems.push(`local catalog state is ${state.activeCatalog === true ? 'ACTIVE' : 'unknown'}`);
+    if (state.errorScreen) problems.push('error screen shown');
+    if (state.textLen < 200) problems.push(`blank render (${state.textLen} chars)`);
+    return { value, text: state.text, conditionsOk: problems.length === 0, problems };
   } finally {
     await ctx.close().catch(() => {});
     fs.rmSync(profile, { recursive: true, force: true });
   }
 }
 const norm = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
-/** Wait for search results to render, then report whether `name` is among them (all rendered result links). */
-async function listsName(page, name) {
-  await page.waitForFunction(sel => !document.querySelector('form .animate-spin') && document.querySelectorAll(sel).length > 0,
-    RESULT_LINKS, { timeout: 30000, polling: 100 });
+/** Rendered result-link texts once the list has settled (empty list when nothing renders in time). */
+async function listedTexts(page) {
+  try {
+    await page.waitForFunction(sel => !document.querySelector('form .animate-spin') && document.querySelectorAll(sel).length > 0,
+      RESULT_LINKS, { timeout: 30000, polling: 100 });
+  } catch { return []; }
   await page.waitForTimeout(1500);
-  const texts = await page.evaluate(sel => [...document.querySelectorAll(sel)].map(a => a.innerText), RESULT_LINKS);
-  return texts.some(t => norm(t).includes(norm(name)));
+  return page.evaluate(sel => [...document.querySelectorAll(sel)].map(a => a.innerText), RESULT_LINKS);
+}
+const hasName = (texts, name) => texts.some(t => norm(t).includes(norm(name)));
+async function detailH1(page) {
+  try { await page.waitForFunction(() => { const t = document.querySelector('h1')?.innerText || ''; return t && !/Loading|جاري/.test(t); }, null, { timeout: 30000 }); } catch { /* not-found pages may lack an h1 */ }
+  return norm(await page.evaluate(() => document.querySelector('h1')?.innerText || '').catch(() => ''));
+}
+const conditionsNote = r => (r.conditionsOk ? '' : ` [fallback conditions not met: ${r.problems.join('; ')}]`);
+
+async function probeGap1(g) {
+  // Selftest 'simulate-fixed': drop the hidden row from the static dataset, i.e. what a correct fix would serve.
+  const patch = gapSelftest === 'simulate-fixed' ? data => { data.medicines = (data.medicines || []).filter(m => Number(m.canonical_id) !== g.hiddenId); } : null;
+  const hidden = await offlinePage(g.path, patch, detailH1);
+  const control = await offlinePage(g.controlPath, patch, detailH1);
+  const both = hidden.conditionsOk && control.conditionsOk;
+  if (!both) return { status: 'PROBE ERROR', evidence: `inconclusive${conditionsNote(hidden)}${conditionsNote(control)}` };
+  if (hidden.value === norm(g.hiddenName)) return { status: 'KNOWN GAP', evidence: `offline + no catalog: ${g.path} renders "${g.hiddenName}" from the bundled static dataset (control ${g.controlPath} renders "${control.value}")` };
+  const hiddenAbsent = !norm(hidden.text).includes(norm(g.hiddenName));
+  const controlPresent = control.value === norm(g.controlName);
+  if (hiddenAbsent && controlPresent) return { status: 'APPEARS FIXED', evidence: `offline + no catalog: "${g.hiddenName}" is absent from ${g.path} while control ${g.controlPath} renders "${g.controlName}"` };
+  return { status: 'PROBE ERROR', evidence: `inconclusive: hidden page h1 "${hidden.value}", hidden name ${hiddenAbsent ? 'absent' : 'present in page text'}, control h1 "${control.value}" (expected "${norm(g.controlName)}")` };
+}
+
+async function probeGap2(g) {
+  // The fallback's search ranking is too loose to target one product by query, so use the unfiltered list:
+  // choose a listed static row whose removal makes it disappear (proves the list comes from the static dataset),
+  // then flag exactly that row hidden + merged + withdrawn and check it again, next to an unflagged control row.
+  const statics = JSON.parse(fs.readFileSync(path.join(dist, 'data/egyptian-medicines-dataset.json'), 'utf8')).medicines || [];
+  const url = g.path || '/medicines';
+  const base0 = await offlinePage(url, null, listedTexts);
+  if (!base0.conditionsOk) return { status: 'PROBE ERROR', evidence: `inconclusive${conditionsNote(base0)}` };
+  const listedRows = statics.filter(m => m.name_en && hasName(base0.value, m.name_en));
+  if (listedRows.length < 2) return { status: 'PROBE ERROR', evidence: `inconclusive: ${listedRows.length} static row(s) listed at ${url}; need a target and a control` };
+  let target = null;
+  for (const m of listedRows.slice(0, 3)) {
+    const removed = await offlinePage(url, data => { data.medicines = (data.medicines || []).filter(x => Number(x.canonical_id) !== Number(m.canonical_id)); }, listedTexts);
+    if (removed.conditionsOk && removed.value.length > 0 && !hasName(removed.value, m.name_en)) { target = m; break; }
+  }
+  if (!target) return { status: 'PROBE ERROR', evidence: `inconclusive: no listed row at ${url} disappears when removed from the static dataset` };
+  const control = listedRows.find(m => Number(m.canonical_id) !== Number(target.canonical_id) && norm(m.name_en) !== norm(target.name_en));
+  const flagged = await offlinePage(url, data => {
+    if (gapSelftest === 'simulate-fixed') { data.medicines = (data.medicines || []).filter(x => Number(x.canonical_id) !== Number(target.canonical_id)); return; }
+    for (const m of data.medicines || []) if (Number(m.canonical_id) === Number(target.canonical_id)) {
+      Object.assign(m, { is_hidden: true, merged_into_canonical_id: 1, merged_into_id: 'x', lifecycle_status: 'withdrawn' });
+    }
+  }, listedTexts);
+  if (!flagged.conditionsOk) return { status: 'PROBE ERROR', evidence: `inconclusive${conditionsNote(flagged)}` };
+  const targetListed = hasName(flagged.value, target.name_en);
+  const controlListed = control ? hasName(flagged.value, control.name_en) : false;
+  if (targetListed) return { status: 'KNOWN GAP', evidence: `offline + no catalog: static row ${target.canonical_id} "${target.name_en}" flagged is_hidden + merged + withdrawn is still listed at ${url} (removal control: the row disappears when deleted from the dataset)` };
+  if (controlListed) return { status: 'APPEARS FIXED', evidence: `flagged row ${target.canonical_id} is absent while unflagged control ${control.canonical_id} "${control.name_en}" is listed, offline with no catalog` };
+  return { status: 'PROBE ERROR', evidence: `inconclusive: flagged row absent but control ${control ? `"${control.name_en}"` : '(none)'} is not listed either` };
 }
 
 async function probeKnownGaps() {
   for (const g of knownGaps) {
-    let status = 'PROBE ERROR', evidence = '';
+    let r;
     try {
-      if (g.probe === 'offline-static-contains-hidden') {
-        const h1 = await offlinePage(g.path, null, async page => {
-          await page.waitForFunction(() => { const t = document.querySelector('h1')?.innerText || ''; return t && !/Loading|جاري/.test(t); }, null, { timeout: 30000 });
-          return norm(await page.evaluate(() => document.querySelector('h1').innerText));
-        });
-        if (h1 === norm(g.hiddenName)) { status = 'KNOWN GAP'; evidence = `offline + no catalog: ${g.path} renders "${g.hiddenName}" from the bundled static dataset`; }
-        else { status = 'APPEARS FIXED'; evidence = `offline + no catalog: ${g.path} shows "${h1}" instead of the hidden product`; }
-      } else if (g.probe === 'fallback-ignores-visibility') {
-        // Search ranking in this fallback is too loose to target one product by query, so use the unfiltered
-        // list: pick a static-dataset row that is listed (control), then flag exactly that row and reload.
-        const statics = JSON.parse(fs.readFileSync(path.join(dist, 'data/egyptian-medicines-dataset.json'), 'utf8')).medicines || [];
-        const url = g.path || '/medicines';
-        const listed = await offlinePage(url, null, async page => {
-          await listsName(page, '\u0000');
-          return page.evaluate(sel => [...document.querySelectorAll(sel)].map(a => a.innerText), RESULT_LINKS);
-        });
-        // Candidates: listed static rows; the removal control proves the listing really comes from the static dataset
-        // (removing the row makes it disappear), so "still listed when flagged" cannot come from another source.
-        let target = null;
-        for (const m of statics.filter(m => m.name_en && listed.some(t => norm(t).includes(norm(m.name_en)))).slice(0, 3)) {
-          const stillListed = await offlinePage(url, data => { data.medicines = (data.medicines || []).filter(x => Number(x.canonical_id) !== Number(m.canonical_id)); },
-            page => listsName(page, m.name_en));
-          if (!stillListed) { target = m; break; }
-        }
-        if (!target) { evidence = `control failed: no listed row at ${url} disappears when removed from the static dataset; probe invalid`; }
-        else {
-          const flagged = await offlinePage(url, data => {
-            for (const m of data.medicines || []) if (Number(m.canonical_id) === Number(target.canonical_id)) {
-              Object.assign(m, { is_hidden: true, merged_into_canonical_id: 1, merged_into_id: 'x', lifecycle_status: 'withdrawn' });
-            }
-          }, page => listsName(page, target.name_en));
-          if (flagged) { status = 'KNOWN GAP'; evidence = `offline + no catalog: static row ${target.canonical_id} "${target.name_en}" flagged is_hidden + merged + withdrawn is still listed at ${url} (removal control: the row disappears when deleted from the dataset)`; }
-          else { status = 'APPEARS FIXED'; evidence = `static row ${target.canonical_id} is listed unflagged but not once flagged hidden`; }
-        }
-      } else throw new Error(`unknown probe ${g.probe}`);
-    } catch (error) { evidence = `probe error: ${String(error?.message || error).slice(0, 200)}`; }
-    report.knownGaps.push({ id: g.id, title: g.title, tracking: g.tracking, status, evidence });
+      if (g.probe === 'offline-static-contains-hidden') r = await probeGap1(g);
+      else if (g.probe === 'fallback-ignores-visibility') r = await probeGap2(g);
+      else throw new Error(`unknown probe ${g.probe}`);
+    } catch (error) { r = { status: 'PROBE ERROR', evidence: `probe error: ${String(error?.message || error).slice(0, 200)}` }; }
+    report.knownGaps.push({ id: g.id, title: g.title, tracking: g.tracking, ...r });
   }
 }
 
@@ -328,6 +436,8 @@ const line = s => `${s.q.padEnd(8)} ${String(s.resultsAfterLastKeyMs ?? 'timeout
 for (const [name, r] of Object.entries(report.scenarios)) {
   console.log(`\n== ${name} (CPU ${r.cpu?.rate}x${r.cpu?.calibrated ? ` calibrated: host bench ${r.cpu.hostBenchMs} ms vs ref ${T.refBenchMs} ms at ${T.refRate}x` : ''}${name === 'memory' ? `, heap cap ${heapMb} MB, critical pressure` : ''}${name === 'no-worker' ? ', Worker removed' : ''})`);
   if (r.cold) console.log(`cold init ${r.cold.initMs ?? 'timeout'} ms  longest task ${r.cold.maxLongTaskMs} ms  heap ${r.cold.heapMb ?? '?'} MB  rows ${r.cold.catalogRows}`);
+  if (r.memory) console.log(`memory peaks: page ${r.memory.pagePeakMb} MB, catalog worker ${r.memory.workerPeakMb ?? 'n/a'} MB (${r.memory.samples} samples)`);
+  for (const s of r.searches) if (s.runs) console.log(`${s.q.padEnd(8)} runs: ${s.runs.map(x => `${x.ms ?? 'timeout'} ms/${x.longTask} ms`).join(', ')}`);
   for (const s of r.searches) console.log(line(s));
 }
 if (report.identity.length) {
@@ -343,11 +453,12 @@ if (report.knownGaps.length) {
 }
 if (process.env.GITHUB_STEP_SUMMARY) {
   const remaining = report.knownGaps.filter(g => g.status !== 'APPEARS FIXED').length;
+  const inconclusive = report.knownGaps.filter(g => g.status === 'PROBE ERROR').length;
   const md = ['### Release gates', '', `**Gates: ${failures.length ? `FAILED (${failures.length})` : 'PASSED'}**`, '',
-    `**Known gaps: ${remaining} remaining** (non-blocking; listed below)`, '', `CPU: ${T.cpuRate > 0 ? `fixed ${T.cpuRate}x` : `calibrated per scenario to the reference device (${T.refRate}x on a ${T.refBenchMs} ms benchmark host)`}; searches are the median of ${T.searchRepeats} runs. Limits: results after last key ≤ ${T.searchMs} ms, longest task ≤ ${T.longTaskMs} ms, cold init ≤ ${T.coldInitMs} ms (longest task ≤ ${T.coldLongTaskMs} ms; no-Worker ≤ ${T.fallbackColdLongTaskMs} ms).`, '',
-    '| scenario | CPU rate (host bench) | cold init | cold longest task | ' + QUERIES.map(q => q.q).join(' | ') + ' | longest task in searches |', '|' + '---|'.repeat(QUERIES.length + 5)];
+    `**Known gaps: ${remaining} remaining**${inconclusive ? ` (${inconclusive} inconclusive)` : ''} (non-blocking; listed below)`, '', `CPU: ${T.cpuRate > 0 ? `fixed ${T.cpuRate}x` : `calibrated per scenario to the reference device (${T.refRate}x on a ${T.refBenchMs} ms benchmark host)`}; searches are the median of ${T.searchRepeats} runs. Limits: results after last key ≤ ${T.searchMs} ms, longest task ≤ ${T.longTaskMs} ms, cold init ≤ ${T.coldInitMs} ms (longest task ≤ ${T.coldLongTaskMs} ms; no-Worker ≤ ${T.fallbackColdLongTaskMs} ms); the longest-task limit applies to every single run; heap peaks: page ≤ ${T.maxPageHeapMb} MB (no-Worker ≤ ${T.fallbackMaxPageHeapMb} MB), catalog worker ≤ ${T.maxWorkerHeapMb} MB; renderer crash, worker termination or a blank screen fails the gate.`, '',
+    '| scenario | CPU rate (host bench) | page / worker heap peak | cold init | cold longest task | ' + QUERIES.map(q => q.q).join(' | ') + ' | longest task in searches |', '|' + '---|'.repeat(QUERIES.length + 6)];
   for (const [name, r] of Object.entries(report.scenarios)) {
-    md.push(`| ${name} | ${r.cpu?.rate}x (${r.cpu?.hostBenchMs ?? 'fixed'} ms) | ${r.cold?.initMs ?? 'timeout'} ms | ${r.cold?.maxLongTaskMs ?? '?'} ms | ` + r.searches.map(x => `${x.resultsAfterLastKeyMs ?? 'timeout'} ms`).join(' | ') + ` | ${Math.max(0, ...r.searches.map(x => x.maxLongTaskMs))} ms |`);
+    md.push(`| ${name} | ${r.cpu?.rate}x (${r.cpu?.hostBenchMs ?? 'fixed'} ms) | ${r.memory?.pagePeakMb ?? '?'} / ${r.memory?.workerPeakMb ?? 'n/a'} MB | ${r.cold?.initMs ?? 'timeout'} ms | ${r.cold?.maxLongTaskMs ?? '?'} ms | ` + r.searches.map(x => `${x.resultsAfterLastKeyMs ?? 'timeout'} ms`).join(' | ') + ` | ${Math.max(0, ...r.searches.flatMap(x => (x.runs || []).map(y => y.longTask)))} ms |`);
   }
   if (report.identity.length) md.push('', `Medicine-ID fixture: ${report.identity.filter(i => i.ok).length}/${report.identity.length} links open the expected product.`);
   if (report.knownGaps.length) {

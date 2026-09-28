@@ -1,5 +1,5 @@
 {
-  "description": "Known gaps probed on every gate run and reported as KNOWN GAP (expected-fail, non-blocking) until fixed. When a probe shows a gap is fixed the run prints a notice; then delete the entry (or make it a blocking check). Set 'tracking' to the issue URL once one is filed.",
+  "description": "Known gaps probed on every gate run and reported as KNOWN GAP (expected-fail, non-blocking) until fixed. APPEARS FIXED is reported only when the correct behaviour is positively observed (excluded row absent AND control row present, offline with no local catalog, normal render); anything ambiguous is PROBE ERROR. When a gap appears fixed, delete its entry or turn it into a blocking check. Set 'tracking' to the issue URL once one is filed.",
   "gaps": [
     {
       "id": "GAP-1",
@@ -8,7 +8,9 @@
       "probe": "offline-static-contains-hidden",
       "hiddenId": 10899,
       "hiddenName": "AMIKACIN AMOUN 250MG/2ML VIAL",
-      "path": "/medicines/10899"
+      "path": "/medicines/10899",
+      "controlPath": "/medicines/10898",
+      "controlName": "AMIKACIN AMOUN 100MG/2ML VIAL"
     },
     {
       "id": "GAP-2",
