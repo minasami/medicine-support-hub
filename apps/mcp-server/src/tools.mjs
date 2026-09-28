@@ -1,3 +1,5 @@
+import { runMeteredTool, usageEnabled, usageStatus } from "./mcp-governance.mjs";
+import { createCheckout } from "./mcp-billing.mjs";
 import { estimateCost, getMedicine, searchMedicines, listPopular, DISCLAIMER_AR, DISCLAIMER_EN } from "./catalog.mjs";
 import {
   listPayers,
@@ -75,6 +77,7 @@ const PUBLIC_TOOLS = [
       properties: {
         lines: {
           type: "array",
+          maxItems: 20,
           items: {
             type: "object",
             properties: {
@@ -223,13 +226,33 @@ const PUBLIC_TOOLS = [
   },
 ];
 
-export const TOOLS = [...PUBLIC_TOOLS, ...USER_TOOLS];
+const BILLING_TOOLS = [
+  { name: "get_mcp_usage", description: "Check your free MCP allowance and paid request credits.", securitySchemes: [{type:"oauth2",scopes:["msh:user"]}], annotations: toolAnnotations({title:"MCP usage",openWorldHint:false}), inputSchema:{type:"object",properties:{}} },
+  { name: "create_mcp_checkout", description: "Only when the user asks to buy more MCP requests: create a Stripe checkout link. No charge occurs until the user pays at checkout. Reuse purchase_id when retrying the same purchase.", securitySchemes:[{type:"oauth2",scopes:["msh:user"]}], annotations:toolAnnotations({title:"Buy MCP request credits",readOnlyHint:false}), inputSchema:{type:"object",properties:{purchase_id:{type:"string",minLength:16,maxLength:80}},required:["purchase_id"]} },
+];
+export const TOOLS = [...PUBLIC_TOOLS, ...USER_TOOLS, ...BILLING_TOOLS];
+export function advertisedTools() {
+  return usageEnabled() ? TOOLS.map(t => ({...t,securitySchemes:[{type:"oauth2",scopes:["msh:user"]}]})) : TOOLS;
+}
 
 function textResult(obj) {
   return { content: [{ type: "text", text: JSON.stringify(obj, null, 2) }], structuredContent: obj };
 }
 
 export async function callTool(name, args = {}, auth = null) {
+  if (!TOOLS.some(t => t.name === name)) throw Object.assign(new Error("Unknown tool"),{code:-32601});
+  if (!args || typeof args !== "object" || Array.isArray(args)) throw Object.assign(new Error("arguments must be an object"),{code:-32602});
+  if (name === "estimate_cost" && (!Array.isArray(args.lines) || args.lines.length > 20)) throw Object.assign(new Error("Provide at most 20 estimate lines"),{code:-32602});
+  if (JSON.stringify(args).length > 32768) throw Object.assign(new Error("Tool arguments too large"),{code:-32602});
+  if (name === "get_mcp_usage" || name === "create_mcp_checkout") {
+    if (!auth?.user?.userId) return authRequiredResult();
+    if (!usageEnabled()) return textResult({error:"usage_not_enabled"});
+  }
+  return runMeteredTool(name,args,auth,() => callToolImpl(name,args,auth));
+}
+async function callToolImpl(name, args, auth) {
+  if (name === "get_mcp_usage") return textResult(await usageStatus(auth));
+  if (name === "create_mcp_checkout") return textResult(await createCheckout(auth,args));
   if (USER_TOOL_NAMES.has(name)) {
     return callUserTool(name, args, auth?.user || null);
   }
@@ -289,3 +312,4 @@ export async function callTool(name, args = {}, auth = null) {
       throw Object.assign(new Error(`Unknown tool: ${name}`), { code: -32601 });
   }
 }
+

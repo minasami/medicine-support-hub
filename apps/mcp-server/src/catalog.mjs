@@ -1,3 +1,4 @@
+import { meteredAppwriteFetch, UsageError } from "./mcp-governance.mjs";
 import { recordMcpDbRead } from "./usage.mjs";
 const ENDPOINT = process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const PROJECT = process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
@@ -58,7 +59,7 @@ function mapDoc(doc) {
 async function listDocuments(queries, feature = "catalog") {
   const qs = encodeQueries(queries);
   const url = `${ENDPOINT}/databases/${DATABASE}/collections/${COLLECTION}/documents?${qs}`;
-  const res = await fetch(url, { headers: headers() });
+  const res = await meteredAppwriteFetch(url, { headers: headers() });
   if (!res.ok) {
     const text = await res.text();
     await recordMcpDbRead({
@@ -104,7 +105,8 @@ export async function searchMedicines(query, limit = 8) {
         out.push(row);
         if (out.length >= cap) return out;
       }
-    } catch {
+    } catch (error) {
+    if (error instanceof UsageError) throw error;
       // try next attribute
     }
   }
@@ -121,7 +123,8 @@ export async function searchMedicines(query, limit = 8) {
             .includes(nq),
         )
         .slice(0, cap);
-    } catch {
+    } catch (error) {
+    if (error instanceof UsageError) throw error;
       return [];
     }
   }
@@ -137,12 +140,13 @@ export async function getMedicine(id) {
       { method: "limit", values: [1] },
     ], "catalog_detail");
     if (byCanonical[0]) return byCanonical[0];
-  } catch {
+  } catch (error) {
+    if (error instanceof UsageError) throw error;
     /* fall through */
   }
   try {
     const url = `${ENDPOINT}/databases/${DATABASE}/collections/${COLLECTION}/documents/${encodeURIComponent(key)}`;
-    const res = await fetch(url, { headers: headers() });
+    const res = await meteredAppwriteFetch(url, { headers: headers() });
     if (res.ok) {
       const data = await res.json();
       await recordMcpDbRead({
@@ -161,7 +165,8 @@ export async function getMedicine(id) {
       operation: "getDocument",
       error: new Error(`HTTP ${res.status}`),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof UsageError) throw error;
     /* ignore */
   }
   const hits = await searchMedicines(key, 1);
@@ -231,3 +236,4 @@ export async function listPopular() {
   }
   return items;
 }
+

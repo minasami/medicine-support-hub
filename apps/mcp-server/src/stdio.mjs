@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** Local MCP transport: LSP-style Content-Length framing on stdin/stdout. */
+import { verifyAccessToken } from "./oauth.mjs";
 import { handleRpc } from "./rpc.mjs";
 
 let buf = Buffer.alloc(0);
@@ -32,7 +33,7 @@ async function consume() {
       writeMessage({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
       continue;
     }
-    const out = await handleRpc(msg);
+    const out = await handleRpc(msg, {user:verifyAccessToken(process.env.MCP_ACCESS_TOKEN)});
     if (out != null) writeMessage(out);
   }
 }
@@ -45,3 +46,4 @@ process.stdin.on("data", (chunk) => {
 });
 
 process.stdin.on("end", () => process.exit(0));
+

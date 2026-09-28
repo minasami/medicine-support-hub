@@ -1,0 +1,20 @@
+name: MCP governance and backup tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test apps/mcp-server/tests/governance.test.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: scripts/appwrite-backup
+      - run: node --test backup.test.mjs ledger.test.mjs
+        working-directory: scripts/appwrite-backup

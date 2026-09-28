@@ -1,5 +1,8 @@
+import { consumeMcpQuota, quotaExceededError, quotaSubject } from "./usage.mjs";
+import { handleBillingWebhook } from "./mcp-billing.mjs";
+import { usageEnabled } from "./mcp-governance.mjs";
 import { randomUUID } from "node:crypto";
-import { SERVER_INFO, INSTRUCTIONS, TOOLS, callTool } from "./tools.mjs";
+import { SERVER_INFO, INSTRUCTIONS, TOOLS, callTool, advertisedTools } from "./tools.mjs";
 import {
   protectedResourceMetadata,
   authorizationServerMetadata,
@@ -12,7 +15,6 @@ import {
   getPublicBase,
 } from "./oauth.mjs";
 import { authContextFromRequest } from "./auth-context.mjs";
-import { consumeMcpQuota, quotaExceededError, quotaSubject } from "./usage.mjs";
 
 const CORS = process.env.CORS_ORIGIN || "*";
 const MCP_PATH = process.env.MCP_PATH || "/mcp";
@@ -24,7 +26,12 @@ export const PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
 export { SERVER_INFO, INSTRUCTIONS, TOOLS };
 
 export async function handleRpc(body, auth = null) {
-  if (Array.isArray(body)) return Promise.all(body.map((m) => handleRpc(m, auth)));
+  if (Array.isArray(body)) {
+    if (!body.length || body.length > 10 || body.some(Array.isArray)) return {jsonrpc:"2.0",id:null,error:{code:-32600,message:"Batch must contain 1–10 non-batch requests"}};
+    const results=[];
+    for (const message of body) { const result=await handleRpc(message,auth); if(result!==null) results.push(result); }
+    return results.length ? results : null;
+  }
   const { id, method, params } = body || {};
   const isNote = id === undefined || id === null;
   try {
@@ -38,7 +45,7 @@ export async function handleRpc(body, auth = null) {
           protocolVersion,
           capabilities: { tools: { listChanged: false }, logging: {} },
           serverInfo: SERVER_INFO,
-          instructions: INSTRUCTIONS,
+          instructions: usageEnabled() ? INSTRUCTIONS.replace("Public catalog tools work without login.", "Catalog tools require sign-in when usage enforcement is enabled.") + " Sign-in is required for usage allowances. Additional requests require paid credits after the free allowance." : INSTRUCTIONS,
         },
       };
     }
@@ -46,26 +53,30 @@ export async function handleRpc(body, auth = null) {
       return isNote ? null : { jsonrpc: "2.0", id, result: {} };
     }
     if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
-    if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+    if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: advertisedTools() } };
     if (method === "tools/call") {
-      const quota = await consumeMcpQuota(auth?.usageSubject || null);
-      if (!quota.allowed) throw quotaExceededError(quota);
+      if(isNote) return null; // Notifications must not execute billable tools.
+      if (!usageEnabled()) {
+        const quota = await consumeMcpQuota(auth?.usageSubject || null);
+        if (!quota.allowed) throw quotaExceededError(quota);
+      }
       return { jsonrpc: "2.0", id, result: await callTool(params?.name, params?.arguments || {}, auth) };
     }
     if (isNote) return null;
     return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } };
   } catch (err) {
     if (isNote) return null;
-    return { jsonrpc: "2.0", id, error: { code: err.code || -32000, message: err.message || "Tool failed", ...(err.data ? { data: err.data } : {}) } };
+    return { jsonrpc: "2.0", id, error: { code: err.code || -32000, message: err.message || "Tool failed", ...(err.data ? {data:err.data} : {}) } };
   }
 }
 
 function rateOk(ip) {
   const slot = Math.floor(Date.now() / 60000);
   const key = `${ip}:${slot}`;
+  for(const old of buckets.keys()) if(!old.endsWith(`:${slot}`)) buckets.delete(old);
+  if(!buckets.has(key) && buckets.size>=5000) return false;
   const n = (buckets.get(key) || 0) + 1;
   buckets.set(key, n);
-  if (buckets.size > 5000) buckets.clear();
   return n <= RATE;
 }
 
@@ -110,13 +121,15 @@ function writeSse(res, data, event = "message") {
 }
 
 function readBody(req) {
-  if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return Promise.resolve(req.body);
+  if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return JSON.stringify(req.body).length > 65536 ? Promise.reject(new Error("body too large")) : Promise.resolve(req.body);
   if (typeof req.body === "string" && req.body) {
+    if(Buffer.byteLength(req.body)>65536) return Promise.reject(new Error("body too large"));
     try { return Promise.resolve(JSON.parse(req.body)); } catch { return Promise.reject(new Error("parse")); }
   }
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (c) => chunks.push(c));
+    let size=0;
+    req.on("data", (c) => { size+=c.length; if(size>65536) { reject(new Error("body too large")); return; } chunks.push(c); });
     req.on("end", () => {
       const raw = Buffer.concat(chunks).toString("utf8") || "{}";
       try { resolve(JSON.parse(raw)); } catch { reject(new Error("parse")); }
@@ -214,6 +227,7 @@ export async function handleHttp(req, res) {
   const url = new URL(req.url || "/", "http://localhost");
   const method = req.method || "GET";
   const path = requestPath(req);
+  if (path === "/billing/webhook" || path === "/api/mcp-billing-webhook") return handleBillingWebhook(req,res);
 
   if (method === "OPTIONS") {
     res.writeHead(204, corsHeaders());
@@ -421,9 +435,9 @@ export async function handleHttp(req, res) {
     return;
   }
 
-  const ip = (req.headers["x-forwarded-for"] || "").toString().split(",")[0].trim() || req.socket?.remoteAddress || "unknown";
+  const ip = (process.env.MCP_TRUST_PROXY === "true" ? String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() : "") || req.socket?.remoteAddress || "unknown";
   if (!rateOk(ip)) {
-    res.writeHead(429, corsHeaders());
+    res.writeHead(429, corsHeaders({"Retry-After":"60"}));
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Rate limit exceeded" }, id: null }));
     return;
   }
@@ -477,7 +491,7 @@ export async function handleHttp(req, res) {
       transports: ["streamable-http", "sse", "stdio"],
       endpoints: { mcp: MCP_PATH, sse: "/sse", messages: "/messages" },
       protocolVersions: PROTOCOL_VERSIONS,
-      instructions: INSTRUCTIONS,
+      instructions: usageEnabled() ? INSTRUCTIONS.replace("Public catalog tools work without login.", "Catalog tools require sign-in when usage enforcement is enabled.") + " Sign-in is required for usage allowances. Additional requests require paid credits after the free allowance." : INSTRUCTIONS,
       tools: TOOLS.map((t) => t.name),
     }));
     return;
@@ -499,11 +513,7 @@ export async function handleHttp(req, res) {
   }
 
   const auth = authContextFromRequest(req);
-  auth.usageSubject = quotaSubject({
-    userId: auth.user?.userId || null,
-    clientId: auth.user?.clientId || null,
-    ip,
-  });
+  auth.usageSubject = quotaSubject({userId:auth.user?.userId,clientId:auth.user?.clientId,ip});
   // Invalid bearer on MCP calls: challenge (mixed-auth — public tools still work if no header)
   if (auth.oauthReady && bearerPresent(req) && !auth.user) {
     res.writeHead(401, corsHeaders({
@@ -539,3 +549,4 @@ export async function handleHttp(req, res) {
   res.writeHead(200, corsHeaders({ "Mcp-Session-Id": sid }));
   res.end(JSON.stringify(out));
 }
+

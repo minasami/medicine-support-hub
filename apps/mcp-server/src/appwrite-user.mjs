@@ -1,3 +1,4 @@
+import { meteredAppwriteFetch, UsageError } from "./mcp-governance.mjs";
 /**
  * Appwrite REST helpers for MCP user-scoped writes (API key).
  */
@@ -49,7 +50,7 @@ async function createDocument(collectionId, data, documentId = uniqueId(), owner
         `delete("user:${owner}")`,
       ]
     : undefined;
-  const res = await fetch(url, {
+  const res = await meteredAppwriteFetch(url, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({
@@ -62,7 +63,8 @@ async function createDocument(collectionId, data, documentId = uniqueId(), owner
   let json;
   try {
     json = JSON.parse(text);
-  } catch {
+  } catch (error) {
+    if (error instanceof UsageError) throw error;
     json = { message: text };
   }
   if (!res.ok) {
@@ -77,12 +79,13 @@ async function createDocument(collectionId, data, documentId = uniqueId(), owner
 async function listDocuments(collectionId, queries, feature = "account_tools") {
   const qs = encodeQueries(queries);
   const url = `${ENDPOINT()}/databases/${DATABASE()}/collections/${collectionId}/documents?${qs}`;
-  const res = await fetch(url, { headers: headers() });
+  const res = await meteredAppwriteFetch(url, { headers: headers() });
   const text = await res.text();
   let json;
   try {
     json = JSON.parse(text);
-  } catch {
+  } catch (error) {
+    if (error instanceof UsageError) throw error;
     json = { message: text };
   }
   if (!res.ok) {
@@ -156,6 +159,7 @@ export async function listMyOpenRequests(user, { limit = 20 } = {}) {
       created_at: d.created_at || d.$createdAt,
     }));
   } catch (e) {
+    if (e instanceof UsageError) throw e;
     out.support_error = e.message;
   }
 
@@ -177,6 +181,7 @@ export async function listMyOpenRequests(user, { limit = 20 } = {}) {
         review_url: `${process.env.PUBLIC_SITE_URL || "https://medicinesupport.app"}/prescription/review/${d.$id}`,
       }));
   } catch (e) {
+    if (e instanceof UsageError) throw e;
     out.prescriptions_error = e.message;
   }
 
@@ -196,6 +201,7 @@ export async function listMyOpenRequests(user, { limit = 20 } = {}) {
       created_at: d.created_at || d.$createdAt,
     }));
   } catch (e) {
+    if (e instanceof UsageError) throw e;
     out.contributions_error = e.message;
   }
 
@@ -254,7 +260,8 @@ export async function submitPrescriptionRequest(user, args) {
         user.userId,
       );
       createdItems.push({ id: row.$id, drug_name });
-    } catch {
+    } catch (error) {
+    if (error instanceof UsageError) throw error;
       /* items collection may lag — prescription header is enough */
     }
   }
@@ -376,7 +383,7 @@ export async function checkMyPriceAlerts(user) {
     try {
       if (item.medicine_id) {
         const url = `${ENDPOINT()}/databases/${DATABASE()}/collections/${COL.medicines}/documents/${encodeURIComponent(item.medicine_id)}`;
-        const res = await fetch(url, { headers: headers() });
+        const res = await meteredAppwriteFetch(url, { headers: headers() });
         if (res.ok) {
           match = await res.json();
           await recordMcpDbRead({
@@ -408,7 +415,8 @@ export async function checkMyPriceAlerts(user) {
         ]);
         match = docs[0] || null;
       }
-    } catch {
+    } catch (error) {
+    if (error instanceof UsageError) throw error;
       /* skip */
     }
     if (match) {
@@ -436,3 +444,4 @@ export async function checkMyPriceAlerts(user) {
 }
 
 export { COL };
+

@@ -1,0 +1,1 @@
+{"name":"msh-appwrite-backup","private":true,"type":"module","scripts":{"test":"node --test backup.test.mjs"},"dependencies":{"pg":"8.16.3"},"devDependencies":{"@electric-sql/pglite":"0.3.14"}}
