@@ -44,7 +44,7 @@ on:
       gate_selftest:
         description: "Self-test only: deliberately break a release gate to prove it blocks the upload"
         type: choice
-        options: [none, break-identity, break-threshold]
+        options: [none, break-identity, break-threshold, break-longtask, break-memory]
         default: none
   push:
     branches: [main]
@@ -105,6 +105,8 @@ jobs:
           case "$GATE_SELFTEST" in
             break-identity) echo "::warning::Self-test: broken medicine-ID expectation; this run must fail."; ARGS+=(--fixture scripts/release-gates/broken-fixture.selftest.json) ;;
             break-threshold) echo "::warning::Self-test: impossible search threshold; this run must fail."; export GATE_SEARCH_MS=1 ;;
+            break-longtask) echo "::warning::Self-test: one 1.3 s long task injected into a single search repetition; this run must fail."; export GATE_SELFTEST_LONGTASK=1 ;;
+            break-memory) echo "::warning::Self-test: JS heap capped at 48 MB in the memory scenario; this run must fail."; export GATE_SELFTEST_MEMORY=1 ;;
           esac
           node scripts/release-gates/web-release-gates.mjs "${ARGS[@]}"
       - uses: actions/upload-artifact@v4
