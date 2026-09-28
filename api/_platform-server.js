@@ -267,6 +267,7 @@ async function recordServerAppwriteRead({ collectionId, operation, payload = nul
         database_id: appwriteConfig().database,
         collection_id: String(collectionId || "unknown").slice(0, 128),
         operation,
+        trust_level: "server",
         actor_key: "",
         request_count: 1,
         read_units: reads,
