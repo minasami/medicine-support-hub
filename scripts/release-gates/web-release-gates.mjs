@@ -21,6 +21,7 @@
  *   GATE_FALLBACK_COLD_LONG_TASK_MS=3000 GATE_CPU_RATE=4
  * Browser: CHROME_PATH, else /usr/bin/google-chrome.
  */
+import { repetitionFailures, applyMemoryPressure, detailGapVerdict } from './gate-verdicts.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -182,7 +183,7 @@ async function runScenario(name) {
     };
     out.cpu = await cpuRateFor(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: out.cpu.rate });
-    const pressure = async () => { if (cfg.pressure) await cdp.send('Memory.simulatePressureNotification', { level: 'critical' }).catch(() => {}); };
+    const pressure = async () => { if (cfg.pressure) await applyMemoryPressure(cdp); };
     const crashed = [];
     let scenarioDone = false;
     page.on('crash', () => crashed.push(`renderer crashed (page "crash" event; JS heap cap ${cfg.heapLimit ? `${cfg.heapLimit} MB` : 'none'}), likely out of memory`));
@@ -243,13 +244,12 @@ async function runScenario(name) {
       const timed = reps.map(r => r.ms ?? Infinity);
       const med = median(timed);
       const results = reps[reps.length - 1].results;
-      const s = { q, resultsAfterLastKeyMs: Number.isFinite(med) ? med : null, maxLongTaskMs: median(reps.map(r => r.longTask)),
+      const s = { q, resultsAfterLastKeyMs: Number.isFinite(med) ? med : null, maxLongTaskMs: Math.max(...reps.map(r => r.longTask)),
         runs: reps.map(r => ({ ms: r.ms, longTask: r.longTask })), heapMb: await heapUsedMb(page), top: results.slice(0, 3) };
       out.searches.push(s);
       check(s.resultsAfterLastKeyMs != null && s.resultsAfterLastKeyMs <= searchLimit, `[${name}] "${q}": results after last key ${s.resultsAfterLastKeyMs ?? 'timeout'} ms (median of ${reps.length}) > ${searchLimit} ms`);
-      check(s.maxLongTaskMs <= longLimit, `[${name}] "${q}": long task ${s.maxLongTaskMs} ms (median of ${reps.length}) > ${longLimit} ms`);
       // The longest-task limit also applies to every single repetition, not only the median.
-      reps.forEach((r, i) => check(r.longTask <= longLimit, `[${name}] "${q}": run ${i + 1}/${reps.length} long task ${r.longTask} ms > ${longLimit} ms`));
+      for (const failure of repetitionFailures(reps, longLimit)) check(false, `[${name}] "${q}": ${failure}`);
       for (const r of reps) {
         if (!(r.results.length > 0 && qd.first.test(r.results[0]) && r.results.filter(t => qd.top.test(t)).length >= Math.min(qd.min, 5))) {
           check(false, `[${name}] "${q}": results do not match the query (first must match ${qd.first}, ${qd.min}/5 must match ${qd.top}): ${JSON.stringify(r.results)}`);
@@ -328,7 +328,8 @@ async function offlinePage(urlPath, datasetPatch, fn) {
     if (state.activeCatalog !== false) problems.push(`local catalog state is ${state.activeCatalog === true ? 'ACTIVE' : 'unknown'}`);
     if (state.errorScreen) problems.push('error screen shown');
     if (state.textLen < 200) problems.push(`blank render (${state.textLen} chars)`);
-    return { value, text: state.text, conditionsOk: problems.length === 0, problems };
+    const recognizedState = await page.locator('[data-testid="medicine-unavailable"], [data-testid="medicine-load-error"]').isVisible().catch(() => false);
+    return { value, text: state.text, recognizedState, conditionsOk: problems.length === 0, problems };
   } finally {
     await ctx.close().catch(() => {});
     fs.rmSync(profile, { recursive: true, force: true });
@@ -352,7 +353,7 @@ async function detailH1(page) {
 const conditionsNote = r => (r.conditionsOk ? '' : ` [fallback conditions not met: ${r.problems.join('; ')}]`);
 
 async function probeGap1(g) {
-  // Selftest 'simulate-fixed': drop the hidden row from the static dataset, i.e. what a correct fix would serve.
+  // Removing the hidden fixture alone is not proof that the detail page rendered a correct unavailable state.
   const patch = gapSelftest === 'simulate-fixed' ? data => { data.medicines = (data.medicines || []).filter(m => Number(m.canonical_id) !== g.hiddenId); } : null;
   const hidden = await offlinePage(g.path, patch, detailH1);
   const control = await offlinePage(g.controlPath, patch, detailH1);
@@ -361,7 +362,7 @@ async function probeGap1(g) {
   if (hidden.value === norm(g.hiddenName)) return { status: 'KNOWN GAP', evidence: `offline + no catalog: ${g.path} renders "${g.hiddenName}" from the bundled static dataset (control ${g.controlPath} renders "${control.value}")` };
   const hiddenAbsent = !norm(hidden.text).includes(norm(g.hiddenName));
   const controlPresent = control.value === norm(g.controlName);
-  if (hiddenAbsent && controlPresent) return { status: 'APPEARS FIXED', evidence: `offline + no catalog: "${g.hiddenName}" is absent from ${g.path} while control ${g.controlPath} renders "${g.controlName}"` };
+  if (detailGapVerdict({ conditionsOk: both, hiddenPresent: !hiddenAbsent, recognizedState: hidden.recognizedState, controlPresent }) === 'APPEARS FIXED') return { status: 'APPEARS FIXED', evidence: `offline + no catalog: "${g.hiddenName}" is absent from ${g.path} while control ${g.controlPath} renders "${g.controlName}"` };
   return { status: 'PROBE ERROR', evidence: `inconclusive: hidden page h1 "${hidden.value}", hidden name ${hiddenAbsent ? 'absent' : 'present in page text'}, control h1 "${control.value}" (expected "${norm(g.controlName)}")` };
 }
 

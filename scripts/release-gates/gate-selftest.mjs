@@ -5,8 +5,8 @@
  *   broken identity, impossible search threshold, ONE over-limit long task in a single repetition (the median stays
  *   under the limit), and a forced out-of-memory in the memory scenario.
  * Known-gap cases (non-blocking, the gate must exit 0): under a missing static dataset, a blank page, or an available
- * local catalog, both gaps must read PROBE ERROR, never APPEARS FIXED; with a simulated correct fix both must read
- * APPEARS FIXED.
+ * local catalog, both gaps must read PROBE ERROR, never APPEARS FIXED. Removing a fixture row alone
+ * is also inconclusive without a recognized unavailable state.
  * Usage: node scripts/release-gates/gate-selftest.mjs [--dist apps/web/dist/public] [--only name,name]
  */
 import { spawnSync } from 'node:child_process';
@@ -14,6 +14,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const verdicts = spawnSync(process.execPath, ['--test', path.join(here, 'gate-verdicts.test.mjs')], { stdio: 'inherit' });
+if (verdicts.status !== 0) process.exit(1);
 const gate = path.join(here, 'web-release-gates.mjs');
 const argv = process.argv;
 const at = name => { const i = argv.indexOf(`--${name}`); return i > 0 ? argv[i + 1] : null; };
@@ -41,7 +43,10 @@ const cases = [
   { name: 'gap-dataset-404', ...gapCase('dataset-404', 'PROBE ERROR') },
   { name: 'gap-blank-page', ...gapCase('blank-page', 'PROBE ERROR') },
   { name: 'gap-catalog-available', ...gapCase('catalog-available', 'PROBE ERROR') },
-  { name: 'gap-simulate-fixed', ...gapCase('simulate-fixed', 'APPEARS FIXED') },
+  // Removing a fixture row alone is not proof of a recognized unavailable state.
+  { name: 'gap-simulate-fixed', args: ['--scenarios', 'none', '--gap-selftest', 'simulate-fixed'], env: {}, exit: 'zero',
+    expect: [/^PROBE ERROR\s+GAP-1/m, /^APPEARS FIXED\s+GAP-2/m],
+    notExpect: [/^APPEARS FIXED\s+GAP-1/m] },
 ];
 let bad = 0;
 for (const c of cases.filter(c => !only || only.includes(c.name))) {
