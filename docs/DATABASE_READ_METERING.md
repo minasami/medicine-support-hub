@@ -15,6 +15,7 @@ Only low-cardinality operational metadata is recorded:
 - feature
 - Appwrite database and collection
 - operation (`listDocuments` / `getDocument`)
+- trust level: `server` for MCP/admin observations, `client` for browser/Capacitor telemetry
 - request count
 - estimated read units (rows returned; an empty list is conservatively counted as one)
 - error count
@@ -78,7 +79,7 @@ Platform admins can call:
 
 `GET /api/admin-db-usage?days=30`
 
-The response includes total requests/read units/errors plus breakdowns by surface, feature and collection. Compare its estimated read-unit total to the Appwrite Console for the same interval.
+The response includes total requests/read units/errors plus breakdowns by trust level, surface, feature and collection. Treat `server` telemetry as stronger evidence; browser/Capacitor `client` telemetry is useful for attribution but is not trusted for billing decisions. Compare its estimated read-unit total to the Appwrite Console for the same interval.
 
 A non-trivial gap should be classified as **unmetered/unknown**, not assigned to a known surface. The main remaining sources to instrument are standalone Appwrite Functions, maintenance/import scripts and any server module that creates its own `Databases` client rather than using a shared interception point.
 
