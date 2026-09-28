@@ -121,6 +121,7 @@ export async function recordMcpDbRead({
     database_id: String(databaseId || "unknown").slice(0, 96),
     collection_id: String(collectionId || "unknown").slice(0, 128),
     operation: String(operation).slice(0, 64),
+    trust_level: "server",
     actor_key: actorKey || "",
     request_count: 1,
     read_units: error ? 0 : appwriteReadUnits(operation, payload),
