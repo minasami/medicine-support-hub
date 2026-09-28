@@ -1,0 +1,134 @@
+import { createHash } from "node:crypto";
+
+const SUPABASE_URL = () => String(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "").replace(/\/$/, "");
+const SERVICE_KEY = () => String(process.env.SUPABASE_SERVICE_ROLE_KEY || "");
+const FREE_LIMIT = () => Math.max(0, Number(process.env.MCP_FREE_MONTHLY_REQUEST_LIMIT || 250));
+const PRO_LIMIT = () => Math.max(0, Number(process.env.MCP_PRO_MONTHLY_REQUEST_LIMIT || 5000));
+const INTERNAL_LIMIT = () => Math.max(0, Number(process.env.MCP_INTERNAL_MONTHLY_REQUEST_LIMIT || 1000000));
+const PAYWALL_URL = () => process.env.MCP_UPGRADE_URL || "https://medicinesupport.app/account";
+
+function serviceReady() {
+  return Boolean(SUPABASE_URL() && SERVICE_KEY());
+}
+
+function hash(value) {
+  return createHash("sha256").update(String(value || "")).digest("hex");
+}
+
+export function quotaSubject({ userId = null, ip = null, clientId = null } = {}) {
+  if (userId) return `user:${hash(userId)}`;
+  if (clientId) return `client:${hash(clientId)}`;
+  if (ip) return `anon:${hash(ip)}`;
+  return null;
+}
+
+async function rpc(name, body) {
+  if (!serviceReady()) return null;
+  const res = await fetch(`${SUPABASE_URL()}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      apikey: SERVICE_KEY(),
+      Authorization: `Bearer ${SERVICE_KEY()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(5000),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`usage rpc ${name} HTTP ${res.status}: ${text.slice(0, 240)}`);
+  return text ? JSON.parse(text) : null;
+}
+
+export async function consumeMcpQuota(subjectKey) {
+  if (!subjectKey || !serviceReady()) {
+    return {
+      allowed: true,
+      meteringConfigured: false,
+      plan_code: "unmetered",
+      request_count: 0,
+      request_limit: null,
+      reset_at: null,
+    };
+  }
+
+  try {
+    const data = await rpc("consume_mcp_request_quota", {
+      p_subject_key: subjectKey,
+      p_default_plan: "free",
+      p_free_limit: FREE_LIMIT(),
+      p_pro_limit: PRO_LIMIT(),
+      p_internal_limit: INTERNAL_LIMIT(),
+    });
+    const row = Array.isArray(data) ? data[0] : data;
+    return {
+      allowed: row?.allowed !== false,
+      meteringConfigured: true,
+      plan_code: row?.plan_code || "free",
+      request_count: Number(row?.request_count || 0),
+      request_limit: row?.request_limit == null ? null : Number(row.request_limit),
+      reset_at: row?.reset_at || null,
+    };
+  } catch (error) {
+    console.warn("[usage] quota check failed; fail-open", error?.message || error);
+    return {
+      allowed: true,
+      meteringConfigured: false,
+      plan_code: "unknown",
+      request_count: 0,
+      request_limit: null,
+      reset_at: null,
+    };
+  }
+}
+
+export function quotaExceededError(quota) {
+  const err = new Error("Medicine Support Hub MCP monthly request allowance reached.");
+  err.code = -32029;
+  err.data = {
+    error: "usage_limit_reached",
+    plan: quota.plan_code,
+    requests_used: quota.request_count,
+    requests_limit: quota.request_limit,
+    reset_at: quota.reset_at,
+    upgrade_url: PAYWALL_URL(),
+  };
+  return err;
+}
+
+export function appwriteReadUnits(operation, payload) {
+  if (operation === "getDocument") return payload ? 1 : 0;
+  if (operation === "listDocuments") {
+    const docs = payload?.documents;
+    return Math.max(1, Array.isArray(docs) ? docs.length : 0);
+  }
+  return 0;
+}
+
+export async function recordMcpDbRead({
+  feature = "unknown",
+  databaseId = "unknown",
+  collectionId = "unknown",
+  operation,
+  payload = null,
+  error = null,
+  actorKey = "",
+}) {
+  if (!operation || !serviceReady()) return;
+  const event = {
+    timestamp: new Date().toISOString(),
+    surface: "mcp",
+    feature: String(feature || "unknown").slice(0, 96),
+    database_id: String(databaseId || "unknown").slice(0, 96),
+    collection_id: String(collectionId || "unknown").slice(0, 128),
+    operation: String(operation).slice(0, 64),
+    actor_key: actorKey || "",
+    request_count: 1,
+    read_units: error ? 0 : appwriteReadUnits(operation, payload),
+    error_count: error ? 1 : 0,
+  };
+  try {
+    await rpc("ingest_database_read_usage", { p_events: [event] });
+  } catch (e) {
+    console.warn("[usage] read telemetry failed", e?.message || e);
+  }
+}
