@@ -159,6 +159,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Release verdict unit regressions
+        run: node --test scripts/release-gates/gate-verdicts.test.mjs
       - name: Build the web bundle (production public config)
         run: pnpm run build
       - name: Release gates (blocking)
