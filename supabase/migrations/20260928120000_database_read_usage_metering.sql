@@ -8,12 +8,13 @@ create table if not exists public.database_read_usage_hourly (
   database_id text not null default 'unknown',
   collection_id text not null default 'unknown',
   operation text not null,
+  trust_level text not null default 'server' check (trust_level in ('server','client')),
   actor_key text not null default '',
   request_count bigint not null default 0 check (request_count >= 0),
   read_units bigint not null default 0 check (read_units >= 0),
   error_count bigint not null default 0 check (error_count >= 0),
   updated_at timestamptz not null default now(),
-  primary key (bucket_start, surface, feature, database_id, collection_id, operation, actor_key)
+  primary key (bucket_start, surface, feature, database_id, collection_id, operation, trust_level, actor_key)
 );
 
 create index if not exists database_read_usage_hourly_bucket_idx
@@ -70,6 +71,7 @@ declare
   v_database text;
   v_collection text;
   v_operation text;
+  v_trust text;
   v_actor text;
   v_requests bigint;
   v_reads bigint;
@@ -93,19 +95,20 @@ begin
     v_database := left(coalesce(nullif(e->>'database_id',''), 'unknown'), 96);
     v_collection := left(coalesce(nullif(e->>'collection_id',''), 'unknown'), 128);
     v_operation := left(coalesce(nullif(e->>'operation',''), 'unknown'), 64);
+    v_trust := case when e->>'trust_level' = 'client' then 'client' else 'server' end;
     v_actor := left(coalesce(e->>'actor_key',''), 128);
     v_requests := greatest(0, least(coalesce((e->>'request_count')::bigint, 1), 100000));
     v_reads := greatest(0, least(coalesce((e->>'read_units')::bigint, 0), 1000000));
     v_errors := greatest(0, least(coalesce((e->>'error_count')::bigint, 0), 100000));
 
     insert into public.database_read_usage_hourly(
-      bucket_start, surface, feature, database_id, collection_id, operation, actor_key,
+      bucket_start, surface, feature, database_id, collection_id, operation, trust_level, actor_key,
       request_count, read_units, error_count, updated_at
     ) values (
-      v_bucket, v_surface, v_feature, v_database, v_collection, v_operation, v_actor,
+      v_bucket, v_surface, v_feature, v_database, v_collection, v_operation, v_trust, v_actor,
       v_requests, v_reads, v_errors, now()
     )
-    on conflict (bucket_start, surface, feature, database_id, collection_id, operation, actor_key)
+    on conflict (bucket_start, surface, feature, database_id, collection_id, operation, trust_level, actor_key)
     do update set
       request_count = public.database_read_usage_hourly.request_count + excluded.request_count,
       read_units = public.database_read_usage_hourly.read_units + excluded.read_units,
@@ -221,6 +224,19 @@ as $$
            coalesce(sum(error_count),0)::bigint errors
       from base
   ),
+  trust_levels as (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'trust_level', trust_level,
+      'requests', requests,
+      'reads', reads,
+      'errors', errors
+    ) order by reads desc), '[]'::jsonb) value
+    from (
+      select trust_level, sum(request_count)::bigint requests,
+             sum(read_units)::bigint reads, sum(error_count)::bigint errors
+        from base group by trust_level
+    ) t
+  ),
   surfaces as (
     select coalesce(jsonb_agg(jsonb_build_object(
       'surface', surface,
@@ -270,6 +286,7 @@ as $$
     'since', p_since,
     'generated_at', now(),
     'totals', (select to_jsonb(totals) from totals),
+    'by_trust_level', (select value from trust_levels),
     'by_surface', (select value from surfaces),
     'by_feature', (select value from features),
     'by_collection', (select value from collections)
