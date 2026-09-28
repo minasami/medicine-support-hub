@@ -246,6 +246,39 @@ export function errorStatus(error, fallback = 500) {
   return Number.isInteger(error?.statusCode) ? error.statusCode : fallback;
 }
 
+async function recordServerAppwriteRead({ collectionId, operation, payload = null, error = null, feature = "admin_api" }) {
+  const sb = supabaseConfig();
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!sb?.url || !key) return;
+  const docs = payload?.documents;
+  const reads = error
+    ? 0
+    : operation === "getDocument"
+      ? (payload ? 1 : 0)
+      : Math.max(1, Array.isArray(docs) ? docs.length : 0);
+  try {
+    await fetch(`${sb.url}/rest/v1/rpc/ingest_database_read_usage`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_events: [{
+        timestamp: new Date().toISOString(),
+        surface: "admin",
+        feature,
+        database_id: appwriteConfig().database,
+        collection_id: String(collectionId || "unknown").slice(0, 128),
+        operation,
+        actor_key: "",
+        request_count: 1,
+        read_units: reads,
+        error_count: error ? 1 : 0,
+      }] }),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    // Telemetry must never make admin/database operations fail.
+  }
+}
+
 /** Shared Appwrite REST helpers for admin API routes. */
 export function appwriteConfig() {
   const endpoint = (
@@ -280,8 +313,13 @@ export async function appwriteGetDocument(collectionId, documentId) {
     },
     signal: AbortSignal.timeout(15000),
   });
-  if (!res.ok) return null;
-  return res.json();
+  if (!res.ok) {
+    await recordServerAppwriteRead({ collectionId, operation: "getDocument", error: new Error(`HTTP ${res.status}`) });
+    return null;
+  }
+  const data = await res.json();
+  await recordServerAppwriteRead({ collectionId, operation: "getDocument", payload: data });
+  return data;
 }
 
 export async function appwriteListDocuments(collectionId, queries = []) {
@@ -298,8 +336,13 @@ export async function appwriteListDocuments(collectionId, queries = []) {
     signal: AbortSignal.timeout(30000),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`Appwrite list ${res.status}: ${text.slice(0, 200)}`);
-  return JSON.parse(text);
+  if (!res.ok) {
+    await recordServerAppwriteRead({ collectionId, operation: "listDocuments", error: new Error(`HTTP ${res.status}`) });
+    throw new Error(`Appwrite list ${res.status}: ${text.slice(0, 200)}`);
+  }
+  const data = JSON.parse(text);
+  await recordServerAppwriteRead({ collectionId, operation: "listDocuments", payload: data });
+  return data;
 }
 
 export async function appwritePatchDocument(collectionId, documentId, data) {
