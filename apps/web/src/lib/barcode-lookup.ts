@@ -1,3 +1,4 @@
+import { publicationBlock } from "./publication-eligibility";
 /**
  * Resolve a scanned product barcode or QR payload to encyclopedia candidates.
  * Order: local catalog → local name search → Open Product Facts.
@@ -100,47 +101,16 @@ async function lookupAppwrite(barcode: string): Promise<BarcodeHit[]> {
       docs = res.documents || [];
     }
 
-    return docs.map(mapAppwriteDoc).filter((h) => h.canonical_id > 0 || h.name_en);
+    return docs.filter(d => publicationBlock(d as any) === null).map(mapAppwriteDoc).filter((h) => h.canonical_id > 0 || h.name_en);
   } catch (err) {
     console.warn("[barcode-lookup] Appwrite", err);
     return [];
   }
 }
 
-async function lookupLegacyStatic(barcode: string): Promise<BarcodeHit[]> {
-  try {
-    const res = await fetch("/data/egyptian-medicines-dataset.json");
-    const data = await res.json();
-    const list = Array.isArray(data?.medicines)
-      ? data.medicines
-      : Array.isArray(data)
-        ? data
-        : [];
-    const hits: BarcodeHit[] = [];
-    for (const m of list) {
-      const bc = String(m.barcode || "");
-      if (!bc || !barcodesMatch(bc, barcode)) continue;
-      hits.push({
-        canonical_id: Number(m.canonical_id || m.id || 0),
-        name_en: String(m.name_en || m.name || ""),
-        name_ar: m.name_ar ? String(m.name_ar) : undefined,
-        manufacturer: m.manufacturer ? String(m.manufacturer) : undefined,
-        scientific_name: m.scientific_name ? String(m.scientific_name) : undefined,
-        drug_class: m.drug_class ? String(m.drug_class) : undefined,
-        barcode: bc,
-        code: m.code ? String(m.code) : undefined,
-        current_price_egp:
-          m.current_price_egp == null ? null : Number(m.current_price_egp),
-        product_type: m.product_type ? String(m.product_type) : undefined,
-        image_url: m.image_url ? String(m.image_url) : undefined,
-        source: "static",
-      });
-      if (hits.length >= 10) break;
-    }
-    return hits.filter((h) => h.name_en);
-  } catch {
-    return [];
-  }
+async function lookupLegacyStatic(_barcode: string): Promise<BarcodeHit[]> {
+  // Unverified static IDs must not be interpreted as live medicine IDs.
+  return [];
 }
 
 async function lookupStatic(barcode: string): Promise<BarcodeHit[]> {
@@ -245,7 +215,7 @@ export async function lookupBarcode(raw: string): Promise<{
   return { barcode: dig, hits: [...byKey.values()] };
 }
 
-export function medicineUrlForHit(hit: BarcodeHit): string {
+export function medicineUrlForHit(hit: BarcodeHit): string | null {
   return encyclopediaProductUrl({
     nameEn: hit.name_en,
     nameAr: hit.name_ar,

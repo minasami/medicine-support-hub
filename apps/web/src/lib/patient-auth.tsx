@@ -1,3 +1,4 @@
+import { publicationBlock } from "./publication-eligibility";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
@@ -1148,8 +1149,7 @@ export function PatientAuthProvider({
           if (query) queries.push(AppwriteQuery.search("name_en", query));
           const res = await listCatalogDocumentsFromCloud(appwriteDatabases, APPWRITE_DATABASE_ID, "medicines", queries);
           const docs = (res.documents || []) as any[];
-          const visible = docs.filter(doc => !doc.is_hidden && !doc.merged_into_canonical_id &&
-            (!doc.lifecycle_status || doc.lifecycle_status === "published"));
+          const visible = docs.filter(doc => publicationBlock(doc) === null);
           return visible.map(doc => ({
             id: String(doc.canonical_id || doc.$id),
             canonical_id: doc.canonical_id,

@@ -1,3 +1,4 @@
+import { publicationBlock } from "./publication-eligibility";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { isLocalCatalogReadyInWorker, localCatalogItem, searchLocalCatalogStrict } from "./catalog-client";
 /**
@@ -284,10 +285,7 @@ function toResult(
       const row = d as Record<string, unknown>;
       const status = typeof row.lifecycle_status === "string" ? row.lifecycle_status : null;
       const hidden = row.is_hidden === true;
-      if (!includeHidden) {
-        if (hidden) return false;
-        return isPubliclyVisible(status);
-      }
+      if (!includeHidden) return publicationBlock(row) === null;
       if (hidden || status === "archived") return true;
       return isPubliclyVisible(status);
     })
@@ -374,54 +372,18 @@ function matchesTerm(m: MedicineListItem, term: string): boolean {
   return false;
 }
 
-let staticCache: MedicineListItem[] | null = null;
-
-async function loadLegacyStaticDataset(): Promise<MedicineListItem[]> {
-  if (staticCache) return staticCache;
-  try {
-    const res = await fetch("/data/egyptian-medicines-dataset.json");
-    if (!res.ok) return [];
-    const data = await res.json();
-    const list = Array.isArray(data?.medicines) ? data.medicines : [];
-    const mapped: MedicineListItem[] = list.map((d: Record<string, unknown>) => ({
-      ...mapDoc(d),
-      id_source: "static_dataset" as const,
-      visibility_source: "static_unverified" as const,
-    }));
-    staticCache = mapped;
-    return mapped;
-  } catch {
-    return [];
-  }
-}
-
 async function legacyStaticPage(
   term: string,
   limit: number,
   cursorAfter: string | null,
   filters: MedicinePageFilters = {},
 ): Promise<MedicinePageResult> {
-  const list = await loadLegacyStaticDataset();
-  let filtered = term ? list.filter((m) => matchesTerm(m, term)) : list;
-  filtered = applyClientFilters(filtered, filters);
-  let start = 0;
-  if (cursorAfter) {
-    const idx = filtered.findIndex((m) => m.$id === cursorAfter || String(m.canonical_id) === cursorAfter);
-    start = idx >= 0 ? idx + 1 : 0;
-  }
-  const slice = filtered.slice(start, start + limit);
-  const last = slice[slice.length - 1];
-  return {
-    items: slice,
-    total: filtered.length,
-    limit,
-    source: "static_fallback",
-    searchAttr: null,
-    nextCursor: slice.length >= limit && last ? last.$id || String(last.canonical_id) : null,
-    hasMore: start + slice.length < filtered.length,
-    connectionError: false,
-    errorMessage: null,
-  };
+  // Static rows have no authoritative visibility or live-ID identity. Do not display them as medicines.
+  // A signed local snapshot remains available offline; without it report a verification failure.
+  return { items: [], total: 0, limit, source: "static_fallback", searchAttr: null,
+    nextCursor: null, hasMore: false, connectionError: true,
+    errorMessage: "Could not verify the medicine catalog. Please reconnect and retry." };
+
 }
 
 
@@ -440,7 +402,7 @@ async function staticPage(
   try {
     const page = await searchLocalCatalogStrict({ term, limit, cursorAfter, offset,
       filters: { ...filters, query: undefined, searchAttr: undefined, includeHidden: undefined } });
-    // No complete verified catalog (e.g. a missing or corrupt piece): keep the pre-catalog behaviour.
+    // No complete verified catalog (e.g. a missing or corrupt piece): fail closed rather than display unverified static rows.
     if (!page) return legacyStaticPage(term, limit, cursorAfter && cursorAfter.includes(":") ? null : cursorAfter, filters);
     return { items: page.items.map((item) => ({ ...item, visibility_source: "signed_catalog" as const })), total: page.total, limit, source: "local_catalog", searchAttr: null,
       catalogVersion: page.version, catalogDataAsOf: page.dataAsOf,

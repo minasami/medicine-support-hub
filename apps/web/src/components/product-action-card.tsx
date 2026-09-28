@@ -115,7 +115,7 @@ export function ProductActionCard({
           </Button>
         </div>
 
-        {showMonograph ? (
+        {showMonograph && monograph ? (
           <Button asChild className="w-full rounded-xl bg-teal-700 hover:bg-teal-800">
             <Link href={monograph}>
               {t("Open product", "فتح المنتج")}

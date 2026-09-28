@@ -909,7 +909,7 @@ export default function EntityDetail() {
                     </div>
                     <div className="pt-4 border-t mt-4 flex items-center justify-between">
                       <a
-                        href={p.product_url || `/medicines?q=${encodeURIComponent(p.product_name)}`}
+                        href={p.product_url || undefined}
                         className="text-xs font-bold text-emerald-600 hover:underline flex items-center gap-1"
                       >
                         {t("Open medicine page", "صفحة الدواء")}
