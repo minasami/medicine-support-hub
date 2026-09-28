@@ -201,3 +201,80 @@ revoke all on function public.consume_mcp_request_quota(text,text,bigint,bigint,
   from public, anon, authenticated;
 grant execute on function public.consume_mcp_request_quota(text,text,bigint,bigint,bigint)
   to service_role;
+
+
+create or replace function public.database_read_usage_summary(p_since timestamptz default (now() - interval '30 days'))
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+  with base as (
+    select *
+      from public.database_read_usage_hourly
+     where bucket_start >= p_since
+  ),
+  totals as (
+    select coalesce(sum(request_count),0)::bigint requests,
+           coalesce(sum(read_units),0)::bigint reads,
+           coalesce(sum(error_count),0)::bigint errors
+      from base
+  ),
+  surfaces as (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'surface', surface,
+      'requests', requests,
+      'reads', reads,
+      'errors', errors
+    ) order by reads desc), '[]'::jsonb) value
+    from (
+      select surface, sum(request_count)::bigint requests,
+             sum(read_units)::bigint reads, sum(error_count)::bigint errors
+        from base group by surface
+    ) s
+  ),
+  features as (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'surface', surface,
+      'feature', feature,
+      'requests', requests,
+      'reads', reads,
+      'errors', errors
+    ) order by reads desc), '[]'::jsonb) value
+    from (
+      select surface, feature, sum(request_count)::bigint requests,
+             sum(read_units)::bigint reads, sum(error_count)::bigint errors
+        from base group by surface, feature
+        order by sum(read_units) desc
+        limit 100
+    ) f
+  ),
+  collections as (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'database_id', database_id,
+      'collection_id', collection_id,
+      'requests', requests,
+      'reads', reads,
+      'errors', errors
+    ) order by reads desc), '[]'::jsonb) value
+    from (
+      select database_id, collection_id, sum(request_count)::bigint requests,
+             sum(read_units)::bigint reads, sum(error_count)::bigint errors
+        from base group by database_id, collection_id
+        order by sum(read_units) desc
+        limit 100
+    ) c
+  )
+  select jsonb_build_object(
+    'since', p_since,
+    'generated_at', now(),
+    'totals', (select to_jsonb(totals) from totals),
+    'by_surface', (select value from surfaces),
+    'by_feature', (select value from features),
+    'by_collection', (select value from collections)
+  );
+$$;
+
+revoke all on function public.database_read_usage_summary(timestamptz) from public, anon, authenticated;
+grant execute on function public.database_read_usage_summary(timestamptz) to service_role;
