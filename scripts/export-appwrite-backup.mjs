@@ -247,6 +247,9 @@ create index if not exists backup_documents_lookup_idx
 create index if not exists backup_documents_updated_idx
   on msh_appwrite_backup.backup_documents(collection_id, updated_at desc);
 
+revoke all on schema msh_appwrite_backup from public;
+revoke all on all tables in schema msh_appwrite_backup from public;
+
 do $block$
 begin
   if exists(select 1 from pg_roles where rolname='anon') then
