@@ -1,70 +1,71 @@
 import {
-  createHash,
   createHmac,
   randomUUID,
   timingSafeEqual,
 } from "node:crypto";
 import {
+  getMcpBillingPurchase,
   grantMcpPaidCreditPack,
   quotaSubject,
+  registerMcpBillingPurchase,
   revokeMcpPaidCreditPack,
+  updateMcpBillingPurchase,
 } from "./usage.mjs";
 
-const DEFAULT_PAYMOB_BASE = "https://accept.paymob.com";
+const PROVIDER = "geidea";
+const DEFAULT_API_BASE = "https://api.merchant.geidea.net";
+const DEFAULT_HPP_BASE = "https://www.merchant.geidea.net";
 
 function billingError(message) {
   return Object.assign(new Error(message), { code: -32030 });
 }
 
-function paymobBase() {
-  const raw = String(
-    process.env.PAYMOB_BASE_URL || DEFAULT_PAYMOB_BASE,
-  ).replace(/\/$/, "");
+function httpsOrigin(name, fallback) {
+  const raw = String(process.env[name] || fallback).replace(/\/$/, "");
   const url = new URL(raw);
   if (url.protocol !== "https:") {
-    throw billingError("Paymob base URL must use HTTPS.");
+    throw billingError(`${name} must use HTTPS.`);
   }
   return url.origin;
 }
 
-function paymobSecretKey() {
-  const key = String(process.env.PAYMOB_SECRET_KEY || "").trim();
-  if (!key) throw billingError("Paymob billing is not configured.");
-  return key;
+function geideaApiBase() {
+  return httpsOrigin("GEIDEA_API_BASE_URL", DEFAULT_API_BASE);
 }
 
-function paymobPublicKey() {
-  const key = String(process.env.PAYMOB_PUBLIC_KEY || "").trim();
-  if (!key) throw billingError("PAYMOB_PUBLIC_KEY is not configured.");
-  return key;
+function geideaHppBase() {
+  return httpsOrigin("GEIDEA_HPP_BASE_URL", DEFAULT_HPP_BASE);
 }
 
-function paymobHmacSecret() {
-  const secret = String(process.env.PAYMOB_HMAC_SECRET || "").trim();
-  if (!secret) throw billingError("PAYMOB_HMAC_SECRET is not configured.");
-  return secret;
+function merchantPublicKey() {
+  const value = String(process.env.GEIDEA_MERCHANT_PUBLIC_KEY || "").trim();
+  if (!value) throw billingError("GEIDEA_MERCHANT_PUBLIC_KEY is not configured.");
+  return value;
+}
+
+function apiPassword() {
+  const value = String(process.env.GEIDEA_API_PASSWORD || "").trim();
+  if (!value) throw billingError("GEIDEA_API_PASSWORD is not configured.");
+  return value;
+}
+
+function callbackSecret() {
+  const value = String(process.env.GEIDEA_CALLBACK_SECRET || "").trim();
+  if (value.length < 24) {
+    throw billingError("GEIDEA_CALLBACK_SECRET must be at least 24 characters.");
+  }
+  return value;
 }
 
 function packConfig() {
   const credits = Number(process.env.MCP_REQUEST_PACK_CREDITS || 0);
-  const amountMinor = Number(
-    process.env.MCP_REQUEST_PACK_AMOUNT_MINOR || 0,
-  );
-  const currency = String(
-    process.env.MCP_REQUEST_PACK_CURRENCY || "EGP",
-  ).toUpperCase();
-  if (
-    !Number.isSafeInteger(credits) ||
-    credits < 1 ||
-    credits > 1_000_000
-  ) {
+  const amountMinor = Number(process.env.MCP_REQUEST_PACK_AMOUNT_MINOR || 0);
+  const currency = String(process.env.MCP_REQUEST_PACK_CURRENCY || "EGP").toUpperCase();
+
+  if (!Number.isSafeInteger(credits) || credits < 1 || credits > 1_000_000) {
     throw billingError("MCP_REQUEST_PACK_CREDITS is not configured.");
   }
-  if (
-    !Number.isSafeInteger(amountMinor) ||
-    amountMinor < 1 ||
-    amountMinor > 1_000_000_000
-  ) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 1 || amountMinor > 1_000_000_000) {
     throw billingError("MCP_REQUEST_PACK_AMOUNT_MINOR is not configured.");
   }
   if (!/^[A-Z]{3}$/.test(currency)) {
@@ -73,329 +74,243 @@ function packConfig() {
   return { credits, amountMinor, currency };
 }
 
-export function paymobPaymentMethodIds() {
-  const values = String(
-    process.env.PAYMOB_PAYMENT_METHOD_IDS || "",
-  )
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const ids = values.map((value) => Number(value));
-  if (
-    !ids.length ||
-    ids.some(
-      (value) => !Number.isSafeInteger(value) || value < 1,
-    )
-  ) {
-    throw billingError(
-      "PAYMOB_PAYMENT_METHOD_IDS must contain numeric Paymob integration IDs.",
-    );
-  }
-  return ids;
-}
-
 function publicSite() {
-  const raw = String(
-    process.env.PUBLIC_SITE_URL || "https://medicinesupport.app",
-  ).replace(/\/$/, "");
-  const url = new URL(raw);
-  if (url.protocol !== "https:") {
-    throw billingError("PUBLIC_SITE_URL must use HTTPS for billing.");
-  }
-  return url.origin;
+  return httpsOrigin("PUBLIC_SITE_URL", "https://medicinesupport.app");
 }
 
 function mcpPublicUrl() {
-  const raw = String(
-    process.env.MCP_PUBLIC_URL || "https://mcp.medicinesupport.app",
-  ).replace(/\/$/, "");
-  const url = new URL(raw);
-  if (url.protocol !== "https:") {
-    throw billingError("MCP_PUBLIC_URL must use HTTPS for billing.");
-  }
-  return url.origin;
+  return httpsOrigin("MCP_PUBLIC_URL", "https://mcp.medicinesupport.app");
 }
 
 function subjectForUser(user) {
   if (!user?.userId) {
-    throw Object.assign(
-      new Error("Authentication required for MCP billing."),
-      { code: -32001 },
-    );
+    throw Object.assign(new Error("Authentication required for MCP billing."), {
+      code: -32001,
+    });
   }
   return quotaSubject({ userId: user.userId });
 }
 
-function splitName(name) {
-  const parts = String(name || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  return {
-    firstName: parts[0] || "MSH",
-    lastName: parts.slice(1).join(" ") || "User",
-  };
+function basicAuth() {
+  return `Basic ${Buffer.from(`${merchantPublicKey()}:${apiPassword()}`).toString("base64")}`;
 }
 
-function normalizedPhone(value) {
-  const phone = String(value || "").trim().replace(/[\s()-]/g, "");
-  if (!/^\+?[0-9]{8,16}$/.test(phone)) {
-    throw Object.assign(
-      new Error(
-        "A valid phone_number is required by the payment processor.",
-      ),
-      { code: -32602 },
-    );
-  }
-  return phone.startsWith("+") ? phone : `+${phone}`;
+function geideaTimestamp(date = new Date()) {
+  const iso = date.toISOString();
+  return `${iso.slice(0, 10).replaceAll("-", "/")} ${iso.slice(11, 19)}`;
+}
+
+export function signGeideaSession({
+  amount,
+  currency,
+  merchantReferenceId,
+  timestamp,
+  publicKey = merchantPublicKey(),
+  password = apiPassword(),
+}) {
+  const amountText = Number(amount).toFixed(2);
+  return createHmac("sha256", password)
+    .update(`${publicKey}${amountText}${currency}${merchantReferenceId}${timestamp}`)
+    .digest("base64");
 }
 
 function urlFromEnv(name, fallback) {
-  const raw = String(process.env[name] || fallback);
-  const url = new URL(raw);
+  const url = new URL(String(process.env[name] || fallback));
   if (url.protocol !== "https:") {
     throw billingError(`${name} must use HTTPS.`);
   }
   return url.toString();
 }
 
-export function buildPaymobIntentionBody(
+export function buildGeideaSessionBody(
   user,
-  { phone_number } = {},
+  { language = "en" } = {},
+  purchaseId = randomUUID(),
 ) {
   const subjectKey = subjectForUser(user);
-  const phone = normalizedPhone(phone_number);
-  const purchase = randomUUID();
-  const { credits, amountMinor, currency } = packConfig();
-  const { firstName, lastName } = splitName(user.name);
-  const reference = `mcp_${createHash("sha256")
-    .update(`${subjectKey}:${purchase}`)
-    .digest("hex")
-    .slice(0, 40)}`;
+  const config = packConfig();
+  const amount = Number((config.amountMinor / 100).toFixed(2));
+  const timestamp = geideaTimestamp();
+  const callbackUrl = urlFromEnv(
+    "MCP_GEIDEA_CALLBACK_URL",
+    `${mcpPublicUrl()}/billing/geidea-webhook`,
+  );
+  const returnUrl = urlFromEnv(
+    "MCP_GEIDEA_RETURN_URL",
+    `${publicSite()}/account?mcp=payment-returned`,
+  );
+  const lang = String(language || "en").toLowerCase() === "ar" ? "ar" : "en";
 
-  return {
-    subjectKey,
-    purchaseId: purchase,
-    config: { credits, amountMinor, currency },
-    request: {
-      amount: amountMinor,
-      currency,
-      payment_methods: paymobPaymentMethodIds(),
-      items: [
-        {
-          name: "Medicine Support Hub MCP request pack",
-          amount: amountMinor,
-          description: `${credits} MCP requests`,
-          quantity: 1,
-        },
-      ],
-      billing_data: {
-        apartment: "NA",
-        first_name: firstName.slice(0, 64),
-        last_name: lastName.slice(0, 64),
-        street: "NA",
-        building: "NA",
-        phone_number: phone,
-        city: "NA",
-        country: "EG",
-        email: String(user.email || "billing@medicinesupport.app").slice(
-          0,
-          254,
-        ),
-        floor: "NA",
-        state: "NA",
-        postal_code: "NA",
-      },
-      extras: {
-        purpose: "mcp_request_pack",
-        mcp_subject_key: subjectKey,
-        mcp_credits: String(credits),
-        mcp_amount_minor: String(amountMinor),
-        mcp_currency: currency,
-        purchase_id: purchase,
-      },
-      special_reference: reference,
-      expiration: 3600,
-      notification_url: urlFromEnv(
-        "MCP_PAYMOB_NOTIFICATION_URL",
-        `${mcpPublicUrl()}/billing/paymob-webhook`,
-      ),
-      redirection_url: urlFromEnv(
-        "MCP_PAYMOB_RETURN_URL",
-        `${publicSite()}/account?mcp=payment-returned`,
-      ),
+  const request = {
+    amount,
+    currency: config.currency,
+    timestamp,
+    merchantReferenceId: purchaseId,
+    signature: signGeideaSession({
+      amount,
+      currency: config.currency,
+      merchantReferenceId: purchaseId,
+      timestamp,
+    }),
+    paymentOperation: "Pay",
+    language: lang,
+    callbackUrl,
+    returnUrl,
+    initiatedBy: "Internet",
+    metadata: {
+      purpose: "mcp_request_pack",
+    },
+    callbackHeaders: {
+      "X-MSH-Callback-Secret": callbackSecret(),
+    },
+    customer: {
+      email: String(user.email || "").slice(0, 254) || undefined,
     },
   };
+
+  return { request, config, purchaseId, subjectKey };
 }
 
-async function createPaymobIntention(body) {
-  const response = await fetch(`${paymobBase()}/v1/intention/`, {
-    method: "POST",
-    headers: {
-      Authorization: `Token ${paymobSecretKey()}`,
-      "Content-Type": "application/json",
+async function createGeideaSession(body) {
+  const response = await fetch(
+    `${geideaApiBase()}/payment-intent/api/v2/direct/session`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: basicAuth(),
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10000),
     },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10000),
-  });
+  );
   const text = await response.text();
   let data = {};
   try {
     data = text ? JSON.parse(text) : {};
   } catch {
-    data = { detail: text };
+    data = { message: text };
   }
-  if (!response.ok) {
+  if (!response.ok || !data?.session?.id) {
     throw billingError(
-      String(data?.detail || data?.message || text || "Paymob checkout failed")
-        .slice(0, 300),
+      String(
+        data?.detailedResponseMessage ||
+          data?.responseMessage ||
+          data?.message ||
+          text ||
+          "Geidea checkout session failed",
+      ).slice(0, 300),
     );
-  }
-  if (!data?.client_secret || !data?.id) {
-    throw billingError("Paymob intention response is incomplete.");
   }
   return data;
 }
 
-export function paymobCheckoutUrl(clientSecret) {
-  const url = new URL("/unifiedcheckout/", `${paymobBase()}/`);
-  url.searchParams.set("publicKey", paymobPublicKey());
-  url.searchParams.set("clientSecret", String(clientSecret));
-  return url.toString();
+export function geideaCheckoutUrl(sessionId) {
+  return `${geideaHppBase()}/hpp/checkout/?${encodeURIComponent(String(sessionId))}`;
 }
 
 export async function createMcpRequestPackCheckout(user, args = {}) {
-  const { request, config, purchaseId: id } =
-    buildPaymobIntentionBody(user, args);
-  const intention = await createPaymobIntention(request);
+  const built = buildGeideaSessionBody(user, args);
+  await registerMcpBillingPurchase({
+    purchaseId: built.purchaseId,
+    provider: PROVIDER,
+    subjectKey: built.subjectKey,
+    credits: built.config.credits,
+    amountMinor: built.config.amountMinor,
+    currency: built.config.currency,
+  });
+
+  let session;
+  try {
+    session = await createGeideaSession(built.request);
+  } catch (error) {
+    await updateMcpBillingPurchase({
+      provider: PROVIDER,
+      purchaseId: built.purchaseId,
+      status: "failed",
+    }).catch(() => {});
+    throw error;
+  }
+
   return {
-    provider: "paymob",
+    provider: PROVIDER,
     purpose: "mcp_request_pack",
-    purchase_reference: id,
-    intention_id: intention.id,
-    order_id: intention.intention_order_id || null,
-    checkout_url: paymobCheckoutUrl(intention.client_secret),
-    credits: config.credits,
-    amount_minor: config.amountMinor,
-    currency: config.currency,
-    payment_methods:
-      "Paymob Unified Checkout; enabled methods may include Google Pay, cards and mobile wallets according to merchant configuration.",
+    purchase_reference: built.purchaseId,
+    session_id: session.session.id,
+    checkout_url: geideaCheckoutUrl(session.session.id),
+    credits: built.config.credits,
+    amount_minor: built.config.amountMinor,
+    currency: built.config.currency,
+    google_pay:
+      "Available when Google Pay is enabled for the Geidea merchant account/Checkout.",
     note:
-      "No credits are granted from this redirect. Credits are granted only after an HMAC-verified successful Paymob transaction callback.",
+      "No credits are granted by redirect or client UI. Fulfillment happens only after the server verifies the Geidea order.",
   };
 }
 
-function hmacValue(value) {
-  if (value === true) return "true";
-  if (value === false) return "false";
-  if (value == null) return "";
-  return String(value);
+async function fetchGeideaOrder(orderId) {
+  const response = await fetch(
+    `${geideaApiBase()}/pgw/api/v1/direct/order/${encodeURIComponent(orderId)}`,
+    {
+      headers: {
+        Authorization: basicAuth(),
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  const text = await response.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { message: text };
+  }
+  if (!response.ok || !data?.order) {
+    throw billingError(
+      String(
+        data?.detailedResponseMessage ||
+          data?.responseMessage ||
+          data?.message ||
+          text ||
+          "Could not verify Geidea order",
+      ).slice(0, 300),
+    );
+  }
+  return data.order;
 }
 
-export function verifyPaymobTransactionHmac(
-  obj,
-  receivedHmac,
-  secret = paymobHmacSecret(),
-) {
-  const source = obj?.source_data || {};
-  const orderId =
-    typeof obj?.order === "object" && obj.order
-      ? obj.order.id
-      : obj?.order;
-  const fields = [
-    obj?.amount_cents,
-    obj?.created_at,
-    obj?.currency,
-    obj?.error_occured,
-    obj?.has_parent_transaction,
-    obj?.id,
-    obj?.integration_id,
-    obj?.is_3d_secure,
-    obj?.is_auth,
-    obj?.is_capture,
-    obj?.is_refunded,
-    obj?.is_standalone_payment,
-    obj?.is_voided,
-    orderId,
-    obj?.owner,
-    obj?.pending,
-    source.pan,
-    source.sub_type,
-    source.type,
-    obj?.success,
-  ];
-  if (fields.some((value) => value == null)) return false;
-
-  const expected = createHmac("sha512", secret)
-    .update(fields.map(hmacValue).join(""))
-    .digest("hex");
-  const received = String(receivedHmac || "").toLowerCase();
-  if (!/^[a-f0-9]{128}$/.test(received)) return false;
-  return timingSafeEqual(
-    Buffer.from(expected, "hex"),
-    Buffer.from(received, "hex"),
-  );
+function safeSecretEqual(received, expected) {
+  const a = Buffer.from(String(received || ""));
+  const b = Buffer.from(String(expected || ""));
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function callbackExtras(obj) {
-  const raw =
-    obj?.data?.payment_key_claims?.extra ||
-    obj?.data?.payment_key_claims?.extras ||
-    obj?.payment_key_claims?.extra ||
-    {};
-  // Intention responses expose merchant extras as creation_extras while
-  // transaction callbacks document them under payment-key claims. Accept both
-  // representations so the entitlement path is stable across Paymob flows.
-  return raw?.creation_extras || raw;
+function paymentTransaction(order) {
+  const rows = Array.isArray(order?.transactions) ? order.transactions : [];
+  return [...rows]
+    .reverse()
+    .find(
+      (row) =>
+        String(row?.type || "").toLowerCase() === "pay" &&
+        String(row?.status || "").toLowerCase() === "success" &&
+        row?.transactionId,
+    );
 }
 
-function validatePackCallback(obj) {
-  const extras = callbackExtras(obj);
-  if (extras?.purpose !== "mcp_request_pack") return null;
+function amountMinorFromOrder(order) {
+  const amount = Number(order?.amount);
+  if (!Number.isFinite(amount)) return null;
+  return Math.round(amount * 100);
+}
 
-  const { credits, amountMinor, currency } = packConfig();
-  const subjectKey = String(extras.mcp_subject_key || "");
-  if (!/^user:[0-9a-f]{64}$/.test(subjectKey)) {
-    throw billingError("Paymob callback subject is invalid.");
-  }
-  if (
-    Number(extras.mcp_credits) !== credits ||
-    Number(extras.mcp_amount_minor) !== amountMinor ||
-    String(extras.mcp_currency || "").toUpperCase() !== currency
-  ) {
-    throw billingError("Paymob callback pack metadata does not match server policy.");
-  }
-  if (
-    Number(obj.amount_cents) !== amountMinor ||
-    String(obj.currency || "").toUpperCase() !== currency
-  ) {
-    throw billingError("Paymob callback amount or currency mismatch.");
-  }
-
-  const allowedIds = new Set(
-    paymobPaymentMethodIds().map((value) => String(value)),
+function isRefundedOrVoided(order) {
+  return (
+    Number(order?.totalRefundedAmount || 0) > 0 ||
+    /refund|void/i.test(String(order?.refundStatus || "")) ||
+    /refund|void/i.test(String(order?.detailedStatus || ""))
   );
-  if (!allowedIds.has(String(obj.integration_id))) {
-    throw billingError("Paymob callback integration is not allowed.");
-  }
-
-  const transactionId = String(obj.id || "");
-  const orderId = String(
-    typeof obj.order === "object" && obj.order
-      ? obj.order.id || ""
-      : obj.order || "",
-  );
-  if (!transactionId || !orderId) {
-    throw billingError("Paymob callback transaction/order ID is missing.");
-  }
-  return {
-    subjectKey,
-    credits,
-    amountMinor,
-    currency,
-    transactionId,
-    orderId,
-  };
 }
 
 async function readJsonBody(request) {
@@ -411,7 +326,7 @@ async function readJsonBody(request) {
   for await (const chunk of request) {
     size += chunk.length;
     if (size > 262144) {
-      throw billingError("Paymob callback body is too large.");
+      throw billingError("Geidea callback body is too large.");
     }
     chunks.push(Buffer.from(chunk));
   }
@@ -426,50 +341,63 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-export async function handlePaymobWebhook(request, response) {
+export async function handleGeideaWebhook(request, response) {
   if (request.method !== "POST") {
     return sendJson(response, 405, { error: "method_not_allowed" });
   }
 
   try {
-    const url = new URL(request.url || "/", "https://mcp.invalid");
-    const body = await readJsonBody(request);
-    if (body?.type !== "TRANSACTION" || !body?.obj) {
-      return sendJson(response, 200, {
-        received: true,
-        ignored: true,
-      });
-    }
-
-    const hmac = url.searchParams.get("hmac");
     if (
-      !verifyPaymobTransactionHmac(
-        body.obj,
-        hmac,
-        paymobHmacSecret(),
+      !safeSecretEqual(
+        request.headers?.["x-msh-callback-secret"],
+        callbackSecret(),
       )
     ) {
-      return sendJson(response, 400, { error: "invalid_hmac" });
+      return sendJson(response, 401, { error: "invalid_callback_secret" });
     }
 
-    const pack = validatePackCallback(body.obj);
-    if (!pack) {
-      return sendJson(response, 200, {
-        received: true,
-        ignored: true,
-      });
+    const callback = await readJsonBody(request);
+    const callbackOrder = callback?.order || callback;
+    const orderId = String(callbackOrder?.orderId || "");
+    if (!orderId) {
+      return sendJson(response, 400, { error: "missing_order_id" });
     }
 
-    const refunded =
-      body.obj.is_refunded === true ||
-      body.obj.is_voided === true ||
-      body.obj.is_refund === true ||
-      Number(body.obj.refunded_amount_cents || 0) > 0;
+    // Never fulfill from callback fields alone. Fetch the authoritative order
+    // directly from Geidea with merchant credentials.
+    const order = await fetchGeideaOrder(orderId);
+    const purchaseId = String(order?.merchantReferenceId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(purchaseId)) {
+      return sendJson(response, 200, { received: true, ignored: true });
+    }
 
-    if (refunded) {
+    const purchase = await getMcpBillingPurchase({
+      provider: PROVIDER,
+      purchaseId,
+    });
+    if (!purchase?.purchase_id) {
+      return sendJson(response, 404, { error: "purchase_not_found" });
+    }
+
+    const amountMinor = amountMinorFromOrder(order);
+    if (
+      amountMinor !== Number(purchase.amount_minor) ||
+      String(order?.currency || "").toUpperCase() !==
+        String(purchase.currency || "").toUpperCase()
+    ) {
+      throw billingError("Geidea order amount/currency does not match purchase policy.");
+    }
+
+    if (isRefundedOrVoided(order)) {
       await revokeMcpPaidCreditPack({
-        provider: "paymob",
-        orderId: pack.orderId,
+        provider: PROVIDER,
+        orderId,
+      });
+      await updateMcpBillingPurchase({
+        provider: PROVIDER,
+        purchaseId,
+        status: "refunded",
+        orderId,
       });
       return sendJson(response, 200, {
         received: true,
@@ -478,35 +406,53 @@ export async function handlePaymobWebhook(request, response) {
     }
 
     const successful =
-      body.obj.success === true &&
-      body.obj.pending === false &&
-      body.obj.error_occured === false &&
-      body.obj.is_voided !== true &&
-      body.obj.is_refunded !== true;
+      String(order?.status || "").toLowerCase() === "success" &&
+      String(order?.detailedStatus || "").toLowerCase() === "paid" &&
+      String(callback?.responseCode || "000") === "000" &&
+      String(callback?.detailedResponseCode || "000") === "000";
 
     if (!successful) {
+      await updateMcpBillingPurchase({
+        provider: PROVIDER,
+        purchaseId,
+        status: "failed",
+        orderId,
+      });
       return sendJson(response, 200, {
         received: true,
         paid: false,
       });
     }
 
+    const transaction = paymentTransaction(order);
+    if (!transaction?.transactionId) {
+      throw billingError("Geidea paid order has no successful Pay transaction.");
+    }
+
     const grant = await grantMcpPaidCreditPack({
-      provider: "paymob",
-      transactionId: pack.transactionId,
-      orderId: pack.orderId,
-      subjectKey: pack.subjectKey,
-      credits: pack.credits,
-      amountMinor: pack.amountMinor,
-      currency: pack.currency,
+      provider: PROVIDER,
+      transactionId: String(transaction.transactionId),
+      orderId,
+      subjectKey: String(purchase.subject_key),
+      credits: Number(purchase.credits),
+      amountMinor: Number(purchase.amount_minor),
+      currency: String(purchase.currency),
     });
+    await updateMcpBillingPurchase({
+      provider: PROVIDER,
+      purchaseId,
+      status: "paid",
+      orderId,
+      transactionId: String(transaction.transactionId),
+    });
+
     return sendJson(response, 200, {
       received: true,
       granted: true,
       revoked: Boolean(grant?.revoked),
     });
   } catch (error) {
-    console.error("[billing] Paymob webhook failed", error?.message || error);
+    console.error("[billing] Geidea webhook failed", error?.message || error);
     return sendJson(response, 503, {
       error: "fulfillment_unavailable",
     });
