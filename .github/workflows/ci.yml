@@ -116,11 +116,15 @@ jobs:
       - name: Recent search history regressions
         run: pnpm run test:recent-searches
 
+      - name: Appwrite backup regressions
+        run: pnpm run test:appwrite-backup
+
       - name: Wire scripts are executable node modules
         run: |
           node --check scripts/promote-approved-aliases.mjs
           node --check scripts/wire-adaptive-encyclopedia.mjs
           node --check functions/adaptive-signal-aggregator/src/main.js
+          node --check scripts/export-appwrite-backup.mjs
           node --check scripts/i18n-audit.mjs
 
   functions:
