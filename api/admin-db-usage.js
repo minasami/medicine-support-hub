@@ -123,10 +123,17 @@ export default async function handler(request, response) {
     }
 
     const attributedReads = Number(attribution?.totals?.reads || 0);
+    const trustRows = Array.isArray(attribution?.by_trust_level) ? attribution.by_trust_level : [];
+    const readsForTrust = (level) =>
+      Number(trustRows.find((row) => row?.trust_level === level)?.reads || 0);
+    const serverObservedReads = readsForTrust("server");
+    const clientReportedReads = readsForTrust("client");
     const authoritativeReads =
       appwrite?.configured && appwrite?.error == null ? Number(appwrite.total_reads || 0) : null;
-    const unattributedReads =
-      authoritativeReads == null ? null : Math.max(0, authoritativeReads - attributedReads);
+    const rawGap =
+      authoritativeReads == null ? null : authoritativeReads - attributedReads;
+    const unattributedReads = rawGap == null ? null : Math.max(0, rawGap);
+    const overAttributedReads = rawGap == null ? null : Math.max(0, -rawGap);
 
     return sendJson(response, 200, {
       since,
@@ -136,7 +143,10 @@ export default async function handler(request, response) {
       reconciliation: {
         authoritative_reads: authoritativeReads,
         attributed_reads: attributedReads,
+        server_observed_reads: serverObservedReads,
+        client_reported_reads: clientReportedReads,
         unattributed_reads: unattributedReads,
+        over_attributed_reads: overAttributedReads,
         attribution_ratio:
           authoritativeReads && authoritativeReads > 0
             ? Number((attributedReads / authoritativeReads).toFixed(4))
