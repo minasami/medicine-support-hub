@@ -16,6 +16,8 @@ The backup deliberately treats Appwrite database reads as a scarce production re
 
 The default read ceiling is 20,000, intentionally below the known ~86k medicine catalog size. A first full backup therefore requires a deliberate larger ceiling.
 
+Use a **dedicated read-only Appwrite API key** for backups. It needs only the scopes required to enumerate/read database metadata and documents (database/collection/attribute/index/document read scopes). Do not reuse an admin or write-capable application key. Rotate/revoke the backup key independently if the backup runner is retired.
+
 ## Snapshot semantics
 
 **Full snapshots are the default.** They contain every document returned by every selected collection, plus collection metadata, attributes, indexes, permissions, timestamps, and the raw document JSON.
