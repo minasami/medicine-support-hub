@@ -116,3 +116,29 @@ Then, after deploying the migration and services:
 4. verify both surfaces are present;
 5. compare the daily telemetry total with the Appwrite Console;
 6. investigate any unexplained difference before using the data for billing or quota tuning.
+
+
+## Appwrite-native reconciliation
+
+Appwrite's own project usage stream is the authoritative cross-platform counter. The billing metric used for legacy/compatible Databases and TablesDB reads is:
+
+`databases.operations.reads`
+
+Useful dimensions include `path`, `service`, `resourceId`, `sdk`, and `clientType`.
+
+Raw REST callers in this repository now identify themselves with `x-sdk-name`:
+- `msh-mcp` — Medicine Support Hub MCP Appwrite reads
+- `msh-catalog-export` — full public catalog export
+
+This lets the Appwrite usage stream distinguish those sources without relying on browser telemetry.
+
+### Read-budget findings that motivated the first optimization
+
+The production usage stream showed that the formerly dominant web-SDK medicine reads dropped from hundreds of thousands per day to double digits after the signed local-first catalog rollout. The remaining recurring Node medicine scan was explained by two scheduled jobs:
+
+- `rankDrugs`: up to 5,000 medicine rows per run
+- `detectCatalogQuality`: up to 2,000 medicine rows per run
+
+Those schedules are now weekly (Sunday 02:00 and 03:30 UTC) rather than daily, before the Monday signed-catalog refresh. This lowers the predictable medicine scan budget from roughly 49,000 rows/week to roughly 7,000 rows/week, before their smaller supporting reads.
+
+Full catalog export is still expensive by design: one complete ~86k-row export costs roughly one catalog-sized block of database reads. It is therefore tagged separately and should be run only for deliberate catalog publication/audit work.
