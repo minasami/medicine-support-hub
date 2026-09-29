@@ -359,7 +359,7 @@ begin
 
   if v_count < v_limit then
     update public.mcp_request_usage_monthly
-       set request_count = request_count + 1,
+       set request_count = public.mcp_request_usage_monthly.request_count + 1,
            plan_code = v_plan,
            updated_at = now()
      where subject_key = p_subject_key and period_start = v_period
@@ -374,7 +374,7 @@ begin
   -- Shadow mode observes the overage but never spends paid credits.
   if not p_enforce then
     update public.mcp_request_usage_monthly
-       set request_count = request_count + 1,
+       set request_count = public.mcp_request_usage_monthly.request_count + 1,
            plan_code = v_plan,
            updated_at = now()
      where subject_key = p_subject_key and period_start = v_period
