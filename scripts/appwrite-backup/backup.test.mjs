@@ -75,3 +75,40 @@ test('excluded databases are not persisted in an encrypted run',async()=>{
   assert.deepEqual(payload.rows.map(r=>r.$id),['prod']);
  }finally{await fs.rm(parent,{recursive:true});}
 });
+
+
+test('mixed legacy and TablesDB export reuses medicine archive and traverses table rows', async () => {
+ const parent=await fs.mkdtemp(path.join(os.tmpdir(),'backup-mixed-')),dir=path.join(parent,'run');
+ const raw=path.join(parent,'med.ndjson.gz'),manifestPath=path.join(parent,'med.manifest.json');
+ const medicineRows=[{$id:'med_1',$permissions:['read("any")'],name_en:'One'},{$id:'med_2',$permissions:['read("any")'],name_en:'Two'}];
+ const lines=medicineRows.map(r=>JSON.stringify(r)+'\n').join('');
+ await fs.writeFile(raw,gzipSync(Buffer.from(lines)));
+ await fs.writeFile(manifestPath,JSON.stringify({
+  format:1,database_id:'medicine_support_hub',collection_id:'medicines',
+  document_count:medicineRows.length,ndjson_sha256:createHash('sha256').update(lines).digest('hex')
+ }));
+ const calls=[];
+ const get=async(endpoint)=>{
+  calls.push(endpoint);
+  if(endpoint==='/databases') return {total:2,databases:[
+   {$id:'medicine_support_hub',type:'legacy',name:'main'},
+   {$id:'table_db',type:'tablesdb',name:'tables'}
+  ]};
+  if(endpoint==='/databases/medicine_support_hub/collections') return {total:1,collections:[{$id:'medicines'}]};
+  if(endpoint==='/databases/medicine_support_hub/collections/medicines/attributes') return {total:1,attributes:[{key:'name_en'}]};
+  if(endpoint==='/databases/medicine_support_hub/collections/medicines/indexes') return {total:0,indexes:[]};
+  if(endpoint==='/tablesdb/table_db/tables') return {total:1,tables:[{$id:'events'}]};
+  if(endpoint==='/tablesdb/table_db/tables/events/columns') return {total:1,columns:[{key:'event_type'}]};
+  if(endpoint==='/tablesdb/table_db/tables/events/indexes') return {total:0,indexes:[]};
+  if(endpoint==='/tablesdb/table_db/tables/events/rows') return {total:1,rows:[{$id:'row_1',event_type:'created'}]};
+  if(endpoint.endsWith('/medicines/documents')) throw new Error('medicine collection was reread');
+  throw new Error('unexpected endpoint '+endpoint);
+ };
+ try{
+  const m=await exportBackup(dir,{get,key,project:'test',medicineArchive:{archivePath:raw,manifestPath}});
+  assert.ok(m.reusedSources.some(s=>s.database==='medicine_support_hub'&&s.collection==='medicines'&&s.count===2));
+  assert.equal(calls.some(x=>x.endsWith('/medicines/documents')),false);
+  assert.equal(calls.includes('/tablesdb/table_db/tables/events/rows'),true);
+  assert.equal((await verifyBackup(dir,key)).id,m.id);
+ }finally{await fs.rm(parent,{recursive:true});}
+});
