@@ -6,14 +6,15 @@ The backup is private, encrypted before storage, and independently byte-verified
 
 ## Scope
 
-The Appwrite project currently has five databases. The scheduled DR backup includes every non-test database:
+The Appwrite project currently has five databases. The scheduled DR backup includes all five by default:
 
 - `medicine_support_hub` — legacy database, including the ~86k medicine catalog and private application collections.
 - `public` — legacy database with canonical/mapping/enrichment collections.
 - `6a6109ba0000a7ddc1d2` — TablesDB, “Supabase Migration”, currently empty.
+- `6a6b3a780027d54e9b36` — TablesDB, “Test”, currently contains test records.
 - `6a6b3d9e003c8cdb54c1` — TablesDB, “donation_listings”, currently empty.
 
-The explicit Test database `6a6b3a780027d54e9b36` is excluded by the scheduled workflow.
+`APPWRITE_BACKUP_EXCLUDE_DATABASES` is available only for an intentional operator override; the scheduled workflow leaves it empty.
 
 The exporter understands both Appwrite legacy Databases and TablesDB. It preserves the full JSON returned by Appwrite for databases, collections/tables, attributes/columns, indexes, and documents/rows, including IDs, permissions and hidden/withdrawn records.
 
@@ -28,7 +29,7 @@ The weekly catalog-refresh workflow already performs the expensive complete scan
 
 During the export, the reported Appwrite total must remain stable and the final row count must match it. The follow-on backup job re-hashes and recounts the downloaded raw stream before using it.
 
-Therefore the scheduled DR run **reuses the weekly medicine scan** instead of spending another ~86k Appwrite reads. Other non-test collections are read once during the backup.
+Therefore the scheduled DR run **reuses the weekly medicine scan** instead of spending another ~86k Appwrite reads. All other collections/tables are read once during the backup.
 
 ## Archive format and encryption
 
