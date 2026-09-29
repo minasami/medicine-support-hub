@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SERVER_INFO, INSTRUCTIONS, TOOLS, callTool } from "./tools.mjs";
+import { handlePaymobWebhook } from "./billing.mjs";
 import {
   protectedResourceMetadata,
   authorizationServerMetadata,
@@ -29,8 +30,7 @@ const buckets = new Map();
 const sseSessions = new Map();
 const QUOTA_EXEMPT_TOOLS = new Set([
   "get_mcp_usage",
-  "upgrade_mcp_plan",
-  "manage_mcp_subscription",
+  "buy_mcp_requests",
 ]);
 
 export const PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
@@ -296,6 +296,9 @@ export async function handleHttp(req, res) {
     return;
   }
 
+  if (path === "/billing/paymob-webhook") {
+    return handlePaymobWebhook(req, res);
+  }
 
   // —— OAuth 2.1 AS + Protected Resource Metadata ——
   if (
