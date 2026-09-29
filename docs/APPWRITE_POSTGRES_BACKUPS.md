@@ -57,7 +57,7 @@ BACKUP_TARGET_LABEL=supabase \
 pnpm run backup:appwrite -- --allow-capped-totals --max-reads 120000
 ```
 
-Create the same snapshot in Neon by changing only the target connection string/label:
+Create a Neon-only snapshot by changing only the target connection string/label:
 
 ```bash
 APPWRITE_API_KEY=... \
@@ -90,4 +90,13 @@ pnpm run backup:appwrite -- \
 
 Do not schedule the first full backup until the target connection has been tested and the Appwrite read budget for that billing cycle is confirmed. After the first successful full snapshot, use incrementals only as supplemental recovery points and periodically create another full anchor.
 
-For two independent destinations, run the same source backup twice—once with the Supabase target URL and once with the Neon target URL. Each destination keeps its own snapshot history and can be verified independently.
+For two independent destinations, prefer setting both `SUPABASE_BACKUP_DATABASE_URL` and `NEON_BACKUP_DATABASE_URL` in the **same run**. Appwrite is scanned once and each page is streamed to both targets, so maintaining two copies does not double the source read cost. Each destination still keeps and verifies its own snapshot history.
+
+```bash
+APPWRITE_API_KEY=... \
+SUPABASE_BACKUP_DATABASE_URL='postgresql://...' \
+NEON_BACKUP_DATABASE_URL='postgresql://...' \
+pnpm run backup:appwrite -- --allow-capped-totals --max-reads 120000
+```
+
+The legacy single-target `BACKUP_DATABASE_URL` + `BACKUP_TARGET_LABEL` form remains supported.
