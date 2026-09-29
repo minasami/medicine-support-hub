@@ -108,12 +108,10 @@ jobs:
           docker run --rm postgres:17-alpine             psql "${NEON_BACKUP_DATABASE_URL}" -v ON_ERROR_STOP=1 -Atc             "select status||':'||collection_count||':'||document_count from msh_appwrite_backup.backup_runs where run_id='${run_id}'::uuid;" |
             grep '^complete:'
 
-      - name: Retain encrypted-at-rest GitHub artifact
+      - name: Retain backup manifest only
         uses: actions/upload-artifact@v4
         with:
-          name: appwrite-postgres-backup-${{ github.run_id }}
-          path: |
-            artifacts/appwrite-backup.sql.gz
-            artifacts/appwrite-backup.sql.gz.manifest.json
+          name: appwrite-postgres-backup-manifest-${{ github.run_id }}
+          path: artifacts/appwrite-backup.sql.gz.manifest.json
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
