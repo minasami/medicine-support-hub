@@ -1,29 +1,24 @@
 #!/usr/bin/env node
 /**
- * Export the Appwrite database into a portable PostgreSQL archive.
+ * Export all non-test Appwrite databases into a portable PostgreSQL archive.
  *
  * The output is a gzip-compressed SQL stream that can be applied unchanged to
  * Supabase Postgres and Neon Postgres. It stores immutable backup runs in the
  * private `msh_appwrite_backup` schema.
  *
- * Medicines are sourced from the raw archive emitted by
- * export-appwrite-medicines.mjs, so a weekly backup can reuse the catalog scan
+ * The primary medicine collection is sourced from the raw archive emitted by
+ * export-appwrite-medicines.mjs, so the weekly backup reuses the catalog scan
  * instead of rereading ~86k medicine documents.
  *
  * Required env:
- *   APPWRITE_API_KEY                 read-only project key
+ *   APPWRITE_API_KEY
  *
  * Optional env:
- *   APPWRITE_ENDPOINT                default https://fra.cloud.appwrite.io/v1
- *   APPWRITE_PROJECT_ID              default 6a54ac3a00272c02d6e0
- *   APPWRITE_DATABASE_ID             default medicine_support_hub
- *   APPWRITE_BACKUP_MAX_DOCS         default 500000
- *   APPWRITE_BACKUP_EXCLUDE          comma-separated collection IDs
- *
- * Usage:
- *   node scripts/export-appwrite-backup.mjs \
- *     --medicine-raw scripts/reports/appwrite-medicines-raw.ndjson.gz \
- *     --output artifacts/appwrite-backup.sql.gz
+ *   APPWRITE_ENDPOINT
+ *   APPWRITE_PROJECT_ID
+ *   APPWRITE_BACKUP_MAX_DOCS              max docs per collection, default 500000
+ *   APPWRITE_BACKUP_EXCLUDE_DATABASES     comma-separated DB IDs; defaults to Test DB
+ *   APPWRITE_BACKUP_EXCLUDE_COLLECTIONS   comma-separated collection IDs
  */
 
 import fs from "node:fs";
@@ -42,21 +37,39 @@ function argValue(flag, fallback = "") {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 }
 
-const ENDPOINT = String(process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1").replace(/\/$/, "");
+const ENDPOINT = String(
+  process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1",
+).replace(/\/$/, "");
 const PROJECT = process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
-const DATABASE = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const API_KEY = String(process.env.APPWRITE_API_KEY || "").trim();
-const MAX_DOCS = Math.max(1, Number(process.env.APPWRITE_BACKUP_MAX_DOCS || "500000"));
-const EXCLUDE = new Set(
-  String(process.env.APPWRITE_BACKUP_EXCLUDE || "")
+const MAX_DOCS = Math.max(
+  1,
+  Number(process.env.APPWRITE_BACKUP_MAX_DOCS || "500000"),
+);
+const EXCLUDE_DATABASES = new Set(
+  String(
+    process.env.APPWRITE_BACKUP_EXCLUDE_DATABASES ||
+      "6a6b3a780027d54e9b36",
+  )
     .split(",")
-    .map((v) => v.trim())
+    .map((value) => value.trim())
+    .filter(Boolean),
+);
+const EXCLUDE_COLLECTIONS = new Set(
+  String(process.env.APPWRITE_BACKUP_EXCLUDE_COLLECTIONS || "")
+    .split(",")
+    .map((value) => value.trim())
     .filter(Boolean),
 );
 
+const MEDICINE_DB = "medicine_support_hub";
+const MEDICINE_COLLECTION = "medicines";
 const MEDICINE_RAW = path.resolve(
   root,
-  argValue("--medicine-raw", "scripts/reports/appwrite-medicines-raw.ndjson.gz"),
+  argValue(
+    "--medicine-raw",
+    "scripts/reports/appwrite-medicines-raw.ndjson.gz",
+  ),
 );
 const OUTPUT = path.resolve(
   root,
@@ -82,11 +95,16 @@ function appwriteHeaders() {
 }
 
 async function appwriteGet(resource, queries = []) {
-  const qs = queries.map((q) => `queries[]=${encodeURIComponent(q)}`).join("&");
-  const response = await fetch(`${ENDPOINT}${resource}${qs ? `?${qs}` : ""}`, {
-    headers: appwriteHeaders(),
-    signal: AbortSignal.timeout(30000),
-  });
+  const qs = queries
+    .map((value) => `queries[]=${encodeURIComponent(value)}`)
+    .join("&");
+  const response = await fetch(
+    `${ENDPOINT}${resource}${qs ? `?${qs}` : ""}`,
+    {
+      headers: appwriteHeaders(),
+      signal: AbortSignal.timeout(30000),
+    },
+  );
   const text = await response.text();
   let data = {};
   try {
@@ -95,20 +113,24 @@ async function appwriteGet(resource, queries = []) {
     data = { message: text };
   }
   if (!response.ok) {
-    throw new Error(`Appwrite ${response.status} ${resource}: ${String(data?.message || text).slice(0, 300)}`);
+    throw new Error(
+      `Appwrite ${response.status} ${resource}: ${String(
+        data?.message || text,
+      ).slice(0, 300)}`,
+    );
   }
   return data;
 }
 
-async function listCollections() {
+async function listPaged(resource, property) {
   const rows = [];
   let offset = 0;
   for (;;) {
-    const page = await appwriteGet(
-      `/databases/${encodeURIComponent(DATABASE)}/collections`,
-      [query("limit", null, [100]), query("offset", null, [offset])],
-    );
-    const chunk = page.collections || [];
+    const page = await appwriteGet(resource, [
+      query("limit", null, [100]),
+      query("offset", null, [offset]),
+    ]);
+    const chunk = page[property] || [];
     rows.push(...chunk);
     if (chunk.length < 100) break;
     offset += chunk.length;
@@ -116,11 +138,24 @@ async function listCollections() {
   return rows;
 }
 
-async function collectionMetadata(collection) {
-  const base = `/databases/${encodeURIComponent(DATABASE)}/collections/${encodeURIComponent(collection.$id)}`;
+async function listDatabases() {
+  return listPaged("/databases", "databases");
+}
+
+async function listCollections(databaseId) {
+  return listPaged(
+    `/databases/${encodeURIComponent(databaseId)}/collections`,
+    "collections",
+  );
+}
+
+async function collectionMetadata(databaseId, collection) {
+  const base = `/databases/${encodeURIComponent(
+    databaseId,
+  )}/collections/${encodeURIComponent(collection.$id)}`;
   const [attributes, indexes] = await Promise.all([
-    appwriteGet(`${base}/attributes`, [query("limit", null, [100])]),
-    appwriteGet(`${base}/indexes`, [query("limit", null, [100])]),
+    listPaged(`${base}/attributes`, "attributes"),
+    listPaged(`${base}/indexes`, "indexes"),
   ]);
   return {
     collection: {
@@ -130,12 +165,12 @@ async function collectionMetadata(collection) {
       documentSecurity: Boolean(collection.documentSecurity),
       enabled: collection.enabled !== false,
     },
-    attributes: attributes.attributes || [],
-    indexes: indexes.indexes || [],
+    attributes,
+    indexes,
   };
 }
 
-async function* listDocuments(collectionId) {
+async function* listDocuments(databaseId, collectionId) {
   let cursor = null;
   let seen = 0;
   for (;;) {
@@ -145,20 +180,28 @@ async function* listDocuments(collectionId) {
       ...(cursor ? [query("cursorAfter", null, [cursor])] : []),
     ];
     const page = await appwriteGet(
-      `/databases/${encodeURIComponent(DATABASE)}/collections/${encodeURIComponent(collectionId)}/documents`,
+      `/databases/${encodeURIComponent(
+        databaseId,
+      )}/collections/${encodeURIComponent(collectionId)}/documents`,
       queries,
     );
     const docs = page.documents || [];
     for (const doc of docs) {
       seen += 1;
       if (seen > MAX_DOCS) {
-        throw new Error(`Collection ${collectionId} exceeded APPWRITE_BACKUP_MAX_DOCS=${MAX_DOCS}`);
+        throw new Error(
+          `Collection ${databaseId}/${collectionId} exceeded APPWRITE_BACKUP_MAX_DOCS=${MAX_DOCS}`,
+        );
       }
       yield doc;
     }
     if (docs.length < 100) break;
     const next = docs.at(-1)?.$id;
-    if (!next || next === cursor) throw new Error(`Cursor did not advance for ${collectionId}`);
+    if (!next || next === cursor) {
+      throw new Error(
+        `Cursor did not advance for ${databaseId}/${collectionId}`,
+      );
+    }
     cursor = next;
   }
 }
@@ -170,13 +213,15 @@ async function* medicineDocuments() {
     );
   }
   const input = fs.createReadStream(MEDICINE_RAW).pipe(createGunzip());
-  const rl = readline.createInterface({ input, crlfDelay: Infinity });
+  const lines = readline.createInterface({ input, crlfDelay: Infinity });
   let seen = 0;
-  for await (const line of rl) {
+  for await (const line of lines) {
     if (!line.trim()) continue;
     seen += 1;
     if (seen > MAX_DOCS) {
-      throw new Error(`Medicines archive exceeded APPWRITE_BACKUP_MAX_DOCS=${MAX_DOCS}`);
+      throw new Error(
+        `Medicines archive exceeded APPWRITE_BACKUP_MAX_DOCS=${MAX_DOCS}`,
+      );
     }
     yield JSON.parse(line);
   }
@@ -184,7 +229,9 @@ async function* medicineDocuments() {
 
 export function sqlString(value) {
   if (value == null) return "NULL";
-  return `'${String(value).replaceAll("\u0000", "").replaceAll("'", "''")}'`;
+  return `'${String(value)
+    .replaceAll("\u0000", "")
+    .replaceAll("'", "''")}'`;
 }
 
 export function jsonSql(value) {
@@ -193,12 +240,18 @@ export function jsonSql(value) {
 
 export function normalizeTimestamp(value) {
   if (!value) return null;
-  const n = Date.parse(value);
-  return Number.isFinite(n) ? new Date(n).toISOString() : null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
 }
 
-export function documentValue(runId, collectionId, doc) {
-  return `(${sqlString(runId)}::uuid,${sqlString(collectionId)},${sqlString(doc.$id)},${sqlString(normalizeTimestamp(doc.$createdAt))}::timestamptz,${sqlString(normalizeTimestamp(doc.$updatedAt))}::timestamptz,${jsonSql(doc.$permissions || [])},${jsonSql(doc)})`;
+export function documentValue(runId, databaseId, collectionId, doc) {
+  return `(${sqlString(runId)}::uuid,${sqlString(
+    databaseId,
+  )},${sqlString(collectionId)},${sqlString(doc.$id)},${sqlString(
+    normalizeTimestamp(doc.$createdAt),
+  )}::timestamptz,${sqlString(
+    normalizeTimestamp(doc.$updatedAt),
+  )}::timestamptz,${jsonSql(doc.$permissions || [])},${jsonSql(doc)})`;
 }
 
 export const SCHEMA_SQL = `
@@ -207,41 +260,64 @@ create schema if not exists msh_appwrite_backup;
 create table if not exists msh_appwrite_backup.backup_runs(
   run_id uuid primary key,
   source_project_id text not null,
-  source_database_id text not null,
   started_at timestamptz not null,
   completed_at timestamptz,
   status text not null check(status in ('running','complete','failed')),
+  database_count integer not null default 0,
   collection_count integer not null default 0,
   document_count bigint not null default 0,
   notes text
 );
 
-create table if not exists msh_appwrite_backup.backup_collections(
+create table if not exists msh_appwrite_backup.backup_databases(
   run_id uuid not null references msh_appwrite_backup.backup_runs(run_id) on delete cascade,
+  database_id text not null,
+  database_name text not null,
+  enabled boolean not null,
+  collection_count integer not null default 0,
+  document_count bigint not null default 0,
+  metadata jsonb not null,
+  primary key(run_id, database_id)
+);
+
+create table if not exists msh_appwrite_backup.backup_collections(
+  run_id uuid not null,
+  database_id text not null,
   collection_id text not null,
   collection_name text not null,
   source_mode text not null,
-  document_count bigint not null,
-  content_sha256 text not null,
+  document_count bigint not null default 0,
+  content_sha256 text not null default '',
   metadata jsonb not null,
-  primary key(run_id, collection_id)
+  primary key(run_id, database_id, collection_id),
+  foreign key(run_id, database_id)
+    references msh_appwrite_backup.backup_databases(run_id, database_id)
+    on delete cascade
 );
 
 create table if not exists msh_appwrite_backup.backup_documents(
-  run_id uuid not null references msh_appwrite_backup.backup_runs(run_id) on delete cascade,
+  run_id uuid not null,
+  database_id text not null,
   collection_id text not null,
   document_id text not null,
   created_at timestamptz,
   updated_at timestamptz,
   permissions jsonb not null default '[]'::jsonb,
   document jsonb not null,
-  primary key(run_id, collection_id, document_id)
+  primary key(run_id, database_id, collection_id, document_id),
+  foreign key(run_id, database_id, collection_id)
+    references msh_appwrite_backup.backup_collections(run_id, database_id, collection_id)
+    on delete cascade
 );
 
 create index if not exists backup_documents_lookup_idx
-  on msh_appwrite_backup.backup_documents(collection_id, document_id, run_id);
+  on msh_appwrite_backup.backup_documents(
+    database_id, collection_id, document_id, run_id
+  );
 create index if not exists backup_documents_updated_idx
-  on msh_appwrite_backup.backup_documents(collection_id, updated_at desc);
+  on msh_appwrite_backup.backup_documents(
+    database_id, collection_id, updated_at desc
+  );
 
 revoke all on schema msh_appwrite_backup from public;
 revoke all on all tables in schema msh_appwrite_backup from public;
@@ -262,7 +338,9 @@ $block$;
 
 async function main() {
   if (!API_KEY) {
-    throw new Error("APPWRITE_API_KEY is required; use a dedicated read-only backup key.");
+    throw new Error(
+      "APPWRITE_API_KEY is required; use a dedicated read-only backup key.",
+    );
   }
 
   const runId = randomUUID();
@@ -274,7 +352,9 @@ async function main() {
   gzip.pipe(file);
 
   const write = async (text) => {
-    if (!gzip.write(text)) await new Promise((resolve) => gzip.once("drain", resolve));
+    if (!gzip.write(text)) {
+      await new Promise((resolve) => gzip.once("drain", resolve));
+    }
   };
 
   await write("-- Medicine Support Hub Appwrite disaster-recovery archive\n");
@@ -282,79 +362,168 @@ async function main() {
   await write("begin;\n");
   await write(SCHEMA_SQL);
   await write(
-    `insert into msh_appwrite_backup.backup_runs(run_id,source_project_id,source_database_id,started_at,status,notes) values (${sqlString(runId)}::uuid,${sqlString(PROJECT)},${sqlString(DATABASE)},${sqlString(startedAt)}::timestamptz,'running','generated by msh-backup');\n`,
+    `insert into msh_appwrite_backup.backup_runs(run_id,source_project_id,started_at,status,notes) values (${sqlString(
+      runId,
+    )}::uuid,${sqlString(PROJECT)},${sqlString(
+      startedAt,
+    )}::timestamptz,'running','generated by msh-backup');\n`,
   );
 
-  const collections = (await listCollections()).filter((c) => !EXCLUDE.has(c.$id));
-  let totalDocs = 0;
-  let collectionCount = 0;
+  const databases = (await listDatabases()).filter(
+    (database) => !EXCLUDE_DATABASES.has(database.$id),
+  );
 
-  for (const collection of collections) {
-    const metadata = await collectionMetadata(collection);
-    const sourceMode = collection.$id === "medicines" ? "weekly_catalog_raw_archive" : "appwrite_live";
-    const hash = createHash("sha256");
-    let count = 0;
-    let batch = [];
+  let totalCollections = 0;
+  let totalDocuments = 0;
+  const manifestDatabases = [];
 
-    const source =
-      collection.$id === "medicines" ? medicineDocuments() : listDocuments(collection.$id);
+  for (const database of databases) {
+    const databaseId = database.$id;
+    const collections = (await listCollections(databaseId)).filter(
+      (collection) => !EXCLUDE_COLLECTIONS.has(collection.$id),
+    );
 
-    for await (const doc of source) {
-      const canonical = JSON.stringify(doc);
-      hash.update(canonical);
-      hash.update("\n");
-      count += 1;
-      totalDocs += 1;
-      batch.push(documentValue(runId, collection.$id, doc));
+    await write(
+      `insert into msh_appwrite_backup.backup_databases(run_id,database_id,database_name,enabled,metadata) values (${sqlString(
+        runId,
+      )}::uuid,${sqlString(databaseId)},${sqlString(
+        database.name || databaseId,
+      )},${database.enabled === false ? "false" : "true"},${jsonSql(
+        database,
+      )});\n`,
+    );
 
-      if (batch.length >= 250) {
-        await write(
-          `insert into msh_appwrite_backup.backup_documents(run_id,collection_id,document_id,created_at,updated_at,permissions,document) values\n${batch.join(",\n")}\n;\n`,
-        );
-        batch = [];
-      }
-    }
+    let databaseDocuments = 0;
+    let databaseCollections = 0;
 
-    if (batch.length) {
+    for (const collection of collections) {
+      const metadata = await collectionMetadata(databaseId, collection);
+      const useWeeklyMedicineArchive =
+        databaseId === MEDICINE_DB &&
+        collection.$id === MEDICINE_COLLECTION;
+      const sourceMode = useWeeklyMedicineArchive
+        ? "weekly_catalog_raw_archive"
+        : "appwrite_live";
+      const hash = createHash("sha256");
+      let count = 0;
+      let batch = [];
+
       await write(
-        `insert into msh_appwrite_backup.backup_documents(run_id,collection_id,document_id,created_at,updated_at,permissions,document) values\n${batch.join(",\n")}\n;\n`,
+        `insert into msh_appwrite_backup.backup_collections(run_id,database_id,collection_id,collection_name,source_mode,metadata) values (${sqlString(
+          runId,
+        )}::uuid,${sqlString(databaseId)},${sqlString(
+          collection.$id,
+        )},${sqlString(
+          collection.name || collection.$id,
+        )},${sqlString(sourceMode)},${jsonSql(metadata)});\n`,
+      );
+
+      const source = useWeeklyMedicineArchive
+        ? medicineDocuments()
+        : listDocuments(databaseId, collection.$id);
+
+      for await (const doc of source) {
+        const canonical = JSON.stringify(doc);
+        hash.update(canonical);
+        hash.update("\n");
+        count += 1;
+        databaseDocuments += 1;
+        totalDocuments += 1;
+        batch.push(
+          documentValue(runId, databaseId, collection.$id, doc),
+        );
+
+        if (batch.length >= 250) {
+          await write(
+            `insert into msh_appwrite_backup.backup_documents(run_id,database_id,collection_id,document_id,created_at,updated_at,permissions,document) values\n${batch.join(
+              ",\n",
+            )}\n;\n`,
+          );
+          batch = [];
+        }
+      }
+
+      if (batch.length) {
+        await write(
+          `insert into msh_appwrite_backup.backup_documents(run_id,database_id,collection_id,document_id,created_at,updated_at,permissions,document) values\n${batch.join(
+            ",\n",
+          )}\n;\n`,
+        );
+      }
+
+      await write(
+        `update msh_appwrite_backup.backup_collections set document_count=${count},content_sha256=${sqlString(
+          hash.digest("hex"),
+        )} where run_id=${sqlString(
+          runId,
+        )}::uuid and database_id=${sqlString(
+          databaseId,
+        )} and collection_id=${sqlString(collection.$id)};\n`,
+      );
+
+      databaseCollections += 1;
+      totalCollections += 1;
+      console.log(
+        `[backup] ${databaseId}/${collection.$id}: ${count} documents (${sourceMode})`,
       );
     }
 
     await write(
-      `insert into msh_appwrite_backup.backup_collections(run_id,collection_id,collection_name,source_mode,document_count,content_sha256,metadata) values (${sqlString(runId)}::uuid,${sqlString(collection.$id)},${sqlString(collection.name || collection.$id)},${sqlString(sourceMode)},${count},${sqlString(hash.digest("hex"))},${jsonSql(metadata)});\n`,
+      `update msh_appwrite_backup.backup_databases set collection_count=${databaseCollections},document_count=${databaseDocuments} where run_id=${sqlString(
+        runId,
+      )}::uuid and database_id=${sqlString(databaseId)};\n`,
     );
-    collectionCount += 1;
-    console.log(`[backup] ${collection.$id}: ${count} documents (${sourceMode})`);
+
+    manifestDatabases.push({
+      database_id: databaseId,
+      database_name: database.name || databaseId,
+      collection_count: databaseCollections,
+      document_count: databaseDocuments,
+    });
   }
 
   await write(
-    `update msh_appwrite_backup.backup_runs set completed_at=now(),status='complete',collection_count=${collectionCount},document_count=${totalDocs} where run_id=${sqlString(runId)}::uuid;\n`,
+    `update msh_appwrite_backup.backup_runs set completed_at=now(),status='complete',database_count=${databases.length},collection_count=${totalCollections},document_count=${totalDocuments} where run_id=${sqlString(
+      runId,
+    )}::uuid;\n`,
   );
   await write("commit;\n");
   await write(
-    `select run_id,status,collection_count,document_count from msh_appwrite_backup.backup_runs where run_id=${sqlString(runId)}::uuid;\n`,
+    `select run_id,status,database_count,collection_count,document_count from msh_appwrite_backup.backup_runs where run_id=${sqlString(
+      runId,
+    )}::uuid;\n`,
   );
 
   gzip.end();
   await finished(file);
 
-  const fileHash = createHash("sha256").update(fs.readFileSync(OUTPUT)).digest("hex");
+  const archiveSha256 = createHash("sha256")
+    .update(fs.readFileSync(OUTPUT))
+    .digest("hex");
   const manifest = {
     run_id: runId,
     source_project_id: PROJECT,
-    source_database_id: DATABASE,
     started_at: startedAt,
     completed_at: new Date().toISOString(),
-    collection_count: collectionCount,
-    document_count: totalDocs,
+    database_count: databases.length,
+    collection_count: totalCollections,
+    document_count: totalDocuments,
+    databases: manifestDatabases,
+    excluded_databases: [...EXCLUDE_DATABASES],
     archive: path.relative(root, OUTPUT).replaceAll("\\", "/"),
-    archive_sha256: fileHash,
-    medicine_source: path.relative(root, MEDICINE_RAW).replaceAll("\\", "/"),
+    archive_sha256: archiveSha256,
+    medicine_source: path
+      .relative(root, MEDICINE_RAW)
+      .replaceAll("\\", "/"),
   };
-  fs.writeFileSync(`${OUTPUT}.manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
-  console.log(`[backup] wrote ${manifest.archive} (${totalDocs} documents)`);
-  console.log(`[backup] sha256=${fileHash}`);
+  fs.writeFileSync(
+    `${OUTPUT}.manifest.json`,
+    JSON.stringify(manifest, null, 2) + "\n",
+  );
+  console.log(
+    `[backup] wrote ${manifest.archive} (${databases.length} databases, ${totalCollections} collections, ${totalDocuments} documents)`,
+  );
+  console.log(`[backup] sha256=${archiveSha256}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
