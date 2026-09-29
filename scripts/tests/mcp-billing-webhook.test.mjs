@@ -1,19 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createHmac } from "node:crypto";
 import {
-  buildPaymobIntentionBody,
+  buildGeideaSessionBody,
   createMcpRequestPackCheckout,
-  handlePaymobWebhook,
-  verifyPaymobTransactionHmac,
+  handleGeideaWebhook,
+  signGeideaSession,
 } from "../../apps/mcp-server/src/billing.mjs";
 
 const ENV_KEYS = [
-  "PAYMOB_BASE_URL",
-  "PAYMOB_SECRET_KEY",
-  "PAYMOB_PUBLIC_KEY",
-  "PAYMOB_HMAC_SECRET",
-  "PAYMOB_PAYMENT_METHOD_IDS",
+  "GEIDEA_API_BASE_URL",
+  "GEIDEA_HPP_BASE_URL",
+  "GEIDEA_MERCHANT_PUBLIC_KEY",
+  "GEIDEA_API_PASSWORD",
+  "GEIDEA_CALLBACK_SECRET",
   "MCP_REQUEST_PACK_CREDITS",
   "MCP_REQUEST_PACK_AMOUNT_MINOR",
   "MCP_REQUEST_PACK_CURRENCY",
@@ -24,12 +23,17 @@ const ENV_KEYS = [
   "SUPABASE_SERVICE_ROLE_KEY",
 ];
 
+const purchaseId = "11111111-1111-4111-8111-111111111111";
+const orderId = "22222222-2222-4222-8222-222222222222";
+const transactionId = "33333333-3333-4333-8333-333333333333";
+const subjectKey = "user:" + "a".repeat(64);
+
 function configure() {
-  process.env.PAYMOB_BASE_URL = "https://accept.paymob.test";
-  process.env.PAYMOB_SECRET_KEY = "sk_test_secret";
-  process.env.PAYMOB_PUBLIC_KEY = "pk_test_public";
-  process.env.PAYMOB_HMAC_SECRET = "hmac-test-secret";
-  process.env.PAYMOB_PAYMENT_METHOD_IDS = "101,202";
+  process.env.GEIDEA_API_BASE_URL = "https://api.geidea.test";
+  process.env.GEIDEA_HPP_BASE_URL = "https://hpp.geidea.test";
+  process.env.GEIDEA_MERCHANT_PUBLIC_KEY = "merchant-public-key";
+  process.env.GEIDEA_API_PASSWORD = "merchant-api-password";
+  process.env.GEIDEA_CALLBACK_SECRET = "callback-secret-long-enough-123";
   process.env.MCP_REQUEST_PACK_CREDITS = "500";
   process.env.MCP_REQUEST_PACK_AMOUNT_MINOR = "9900";
   process.env.MCP_REQUEST_PACK_CURRENCY = "EGP";
@@ -51,75 +55,6 @@ function restoreEnv(previous) {
   }
 }
 
-function transaction(overrides = {}) {
-  return {
-    amount_cents: 9900,
-    created_at: "2026-09-29T06:00:00.000000",
-    currency: "EGP",
-    error_occured: false,
-    has_parent_transaction: false,
-    id: 123456789,
-    integration_id: 101,
-    is_3d_secure: true,
-    is_auth: false,
-    is_capture: false,
-    is_refunded: false,
-    is_standalone_payment: true,
-    is_voided: false,
-    order: { id: 777 },
-    owner: 321,
-    pending: false,
-    source_data: {
-      pan: "2346",
-      sub_type: "MasterCard",
-      type: "card",
-    },
-    success: true,
-    refunded_amount_cents: 0,
-    data: {
-      payment_key_claims: {
-        extra: {
-          purpose: "mcp_request_pack",
-          mcp_subject_key: "user:" + "a".repeat(64),
-          mcp_credits: "500",
-          mcp_amount_minor: "9900",
-          mcp_currency: "EGP",
-          },
-      },
-    },
-    ...overrides,
-  };
-}
-
-function sign(obj, secret = process.env.PAYMOB_HMAC_SECRET) {
-  const source = obj.source_data;
-  const values = [
-    obj.amount_cents,
-    obj.created_at,
-    obj.currency,
-    obj.error_occured,
-    obj.has_parent_transaction,
-    obj.id,
-    obj.integration_id,
-    obj.is_3d_secure,
-    obj.is_auth,
-    obj.is_capture,
-    obj.is_refunded,
-    obj.is_standalone_payment,
-    obj.is_voided,
-    obj.order.id,
-    obj.owner,
-    obj.pending,
-    source.pan,
-    source.sub_type,
-    source.type,
-    obj.success,
-  ];
-  return createHmac("sha512", secret)
-    .update(values.map(String).join(""))
-    .digest("hex");
-}
-
 function responseCapture() {
   return {
     status: null,
@@ -135,66 +70,124 @@ function responseCapture() {
   };
 }
 
-test("Paymob request pack is server-priced and carries only hashed MCP subject metadata", () => {
+function paidOrder(overrides = {}) {
+  return {
+    orderId,
+    amount: 99,
+    currency: "EGP",
+    status: "Success",
+    detailedStatus: "Paid",
+    merchantReferenceId: purchaseId,
+    totalRefundedAmount: 0,
+    refundStatus: null,
+    transactions: [
+      {
+        transactionId,
+        type: "Pay",
+        status: "Success",
+        amount: 99,
+        currency: "EGP",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function purchase(overrides = {}) {
+  return {
+    purchase_id: purchaseId,
+    provider: "geidea",
+    subject_key: subjectKey,
+    credits: 500,
+    amount_minor: 9900,
+    currency: "EGP",
+    status: "pending",
+    ...overrides,
+  };
+}
+
+test("Geidea request pack is server-priced and provider reference is an opaque UUID", () => {
   const previous = preserveEnv();
   configure();
   try {
-    const { request, config, subjectKey } = buildPaymobIntentionBody(
-      {
-        userId: "appwrite-user-123",
-        email: "buyer@example.test",
-        name: "Mina Sami",
-      },
-      {
-        phone_number: "+201001234567",
-      },
-    );
+    const { request, config, subjectKey: hashed } =
+      buildGeideaSessionBody(
+        {
+          userId: "appwrite-user-123",
+          email: "buyer@example.test",
+          name: "Mina Sami",
+        },
+        { language: "ar" },
+        purchaseId,
+      );
 
     assert.equal(config.credits, 500);
     assert.equal(config.amountMinor, 9900);
     assert.equal(config.currency, "EGP");
-    assert.deepEqual(request.payment_methods, [101, 202]);
-    assert.equal(request.extras.mcp_subject_key, subjectKey);
-    assert.match(subjectKey, /^user:[0-9a-f]{64}$/);
-    assert.equal(request.extras.mcp_credits, "500");
-    assert.match(
-      request.extras.purchase_id,
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-    );
-    assert.equal(request.amount, 9900);
+    assert.equal(request.amount, 99);
     assert.equal(request.currency, "EGP");
+    assert.equal(request.merchantReferenceId, purchaseId);
+    assert.equal(request.language, "ar");
+    assert.equal(request.metadata.purpose, "mcp_request_pack");
     assert.equal(
-      request.notification_url,
-      "https://mcp.example.test/billing/paymob-webhook",
+      request.callbackUrl,
+      "https://mcp.example.test/billing/geidea-webhook",
     );
-    assert.ok(!JSON.stringify(request.extras).includes("appwrite-user-123"));
+    assert.match(hashed, /^user:[0-9a-f]{64}$/);
+    assert.ok(!request.merchantReferenceId.includes("appwrite-user-123"));
+    assert.ok(!JSON.stringify(request.metadata).includes("appwrite-user-123"));
+    assert.equal(
+      request.signature,
+      signGeideaSession({
+        amount: request.amount,
+        currency: request.currency,
+        merchantReferenceId: request.merchantReferenceId,
+        timestamp: request.timestamp,
+      }),
+    );
   } finally {
     restoreEnv(previous);
   }
 });
 
-test("Paymob checkout uses Unified Checkout and never grants from the redirect response", async () => {
+test("Geidea checkout registers purchase before provider session creation", async () => {
   const previous = preserveEnv();
   const originalFetch = globalThis.fetch;
   configure();
-  let requested = null;
-  globalThis.fetch = async (url, init) => {
-    requested = {
-      url: String(url),
-      headers: init.headers,
-      body: JSON.parse(init.body),
-    };
-    return new Response(
-      JSON.stringify({
-        id: "pi_test_123",
-        intention_order_id: 777,
-        client_secret: "egy_csk_test_abc",
-      }),
-      {
-        status: 201,
+  const calls = [];
+
+  globalThis.fetch = async (url, init = {}) => {
+    const href = String(url);
+    calls.push({
+      url: href,
+      method: init.method || "GET",
+      body: init.body ? JSON.parse(init.body) : null,
+      headers: init.headers || {},
+    });
+
+    if (href.endsWith("/rest/v1/rpc/register_mcp_billing_purchase")) {
+      return new Response(JSON.stringify({ registered: true }), {
+        status: 200,
         headers: { "Content-Type": "application/json" },
-      },
-    );
+      });
+    }
+    if (href === "https://api.geidea.test/payment-intent/api/v2/direct/session") {
+      return new Response(
+        JSON.stringify({
+          session: {
+            id: "session-geidea-123",
+            status: "Initiated",
+          },
+          responseCode: "000",
+          detailedResponseCode: "000",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }
+    throw new Error("unexpected fetch " + href);
   };
 
   try {
@@ -204,93 +197,126 @@ test("Paymob checkout uses Unified Checkout and never grants from the redirect r
         email: "buyer@example.test",
         name: "Mina Sami",
       },
-      {
-        phone_number: "+201001234567",
-      },
+      { language: "en" },
     );
-    assert.equal(
-      requested.url,
-      "https://accept.paymob.test/v1/intention/",
-    );
-    assert.equal(
-      requested.headers.Authorization,
-      "Token sk_test_secret",
-    );
+
+    assert.equal(calls[0].url.endsWith("/register_mcp_billing_purchase"), true);
+    assert.equal(calls[0].body.p_provider, "geidea");
     assert.match(
-      result.checkout_url,
-      /^https:\/\/accept\.paymob\.test\/unifiedcheckout\//,
+      calls[0].body.p_subject_key,
+      /^user:[0-9a-f]{64}$/,
     );
+    assert.equal(calls[0].body.p_credits, 500);
+    assert.equal(calls[0].body.p_amount_minor, 9900);
+    assert.equal(calls[1].url, "https://api.geidea.test/payment-intent/api/v2/direct/session");
+    assert.match(calls[1].headers.Authorization, /^Basic /);
+    assert.equal(result.provider, "geidea");
     assert.equal(result.credits, 500);
-    assert.match(result.note, /HMAC-verified successful Paymob/);
+    assert.equal(result.amount_minor, 9900);
+    assert.equal(
+      result.checkout_url,
+      "https://hpp.geidea.test/hpp/checkout/?session-geidea-123",
+    );
+    assert.match(result.google_pay, /enabled/i);
   } finally {
     globalThis.fetch = originalFetch;
     restoreEnv(previous);
   }
 });
 
-test("Paymob transaction HMAC rejects tampering", () => {
+test("Geidea webhook rejects the wrong callback secret before provider or ledger access", async () => {
   const previous = preserveEnv();
+  const originalFetch = globalThis.fetch;
   configure();
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    throw new Error("unexpected fetch");
+  };
+
   try {
-    const obj = transaction();
-    const hmac = sign(obj);
-    assert.equal(
-      verifyPaymobTransactionHmac(
-        obj,
-        hmac,
-        process.env.PAYMOB_HMAC_SECRET,
-      ),
-      true,
-    );
-    assert.equal(
-      verifyPaymobTransactionHmac(
-        { ...obj, amount_cents: 9901 },
-        hmac,
-        process.env.PAYMOB_HMAC_SECRET,
-      ),
-      false,
-    );
+    const req = {
+      method: "POST",
+      url: "/billing/geidea-webhook",
+      headers: { "x-msh-callback-secret": "wrong-secret" },
+      body: { order: { orderId } },
+    };
+    const res = responseCapture();
+    await handleGeideaWebhook(req, res);
+    assert.equal(res.status, 401);
+    assert.equal(res.body.error, "invalid_callback_secret");
+    assert.equal(calls, 0);
   } finally {
+    globalThis.fetch = originalFetch;
     restoreEnv(previous);
   }
 });
 
-test("successful Paymob callback grants exactly one provider transaction pack", async () => {
+test("successful Geidea callback re-fetches authoritative order before granting credits", async () => {
   const previous = preserveEnv();
   const originalFetch = globalThis.fetch;
   configure();
   const calls = [];
-  globalThis.fetch = async (url, init) => {
-    calls.push({
-      url: String(url),
-      body: JSON.parse(init.body),
-    });
-    return new Response(JSON.stringify({ received: true, revoked: false }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+
+  globalThis.fetch = async (url, init = {}) => {
+    const href = String(url);
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ url: href, body, method: init.method || "GET" });
+
+    if (href === `https://api.geidea.test/pgw/api/v1/direct/order/${orderId}`) {
+      return new Response(JSON.stringify({ order: paidOrder() }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (href.endsWith("/rest/v1/rpc/get_mcp_billing_purchase")) {
+      return new Response(JSON.stringify(purchase()), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (href.endsWith("/rest/v1/rpc/grant_mcp_paid_credit_pack")) {
+      return new Response(JSON.stringify({ received: true, revoked: false }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (href.endsWith("/rest/v1/rpc/update_mcp_billing_purchase")) {
+      return new Response(JSON.stringify({ purchase_id: purchaseId, status: "paid" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    throw new Error("unexpected fetch " + href);
   };
 
   try {
-    const obj = transaction();
-    const hmac = sign(obj);
     const req = {
       method: "POST",
-      url: `/billing/paymob-webhook?hmac=${hmac}`,
-      body: { type: "TRANSACTION", obj },
+      url: "/billing/geidea-webhook",
+      headers: {
+        "x-msh-callback-secret": process.env.GEIDEA_CALLBACK_SECRET,
+      },
+      body: {
+        order: { orderId },
+        responseCode: "000",
+        detailedResponseCode: "000",
+      },
     };
     const res = responseCapture();
-    await handlePaymobWebhook(req, res);
+    await handleGeideaWebhook(req, res);
 
     assert.equal(res.status, 200);
     assert.equal(res.body.granted, true);
-    assert.equal(calls.length, 1);
-    assert.match(calls[0].url, /grant_mcp_paid_credit_pack$/);
-    assert.deepEqual(calls[0].body, {
-      p_provider: "paymob",
-      p_transaction_id: "123456789",
-      p_order_id: "777",
-      p_subject_key: "user:" + "a".repeat(64),
+    assert.equal(calls[0].url.includes("/pgw/api/v1/direct/order/"), true);
+    const grantCall = calls.find((call) =>
+      call.url.endsWith("/grant_mcp_paid_credit_pack"),
+    );
+    assert.deepEqual(grantCall.body, {
+      p_provider: "geidea",
+      p_transaction_id: transactionId,
+      p_order_id: orderId,
+      p_subject_key: subjectKey,
       p_credits: 500,
       p_amount_minor: 9900,
       p_currency: "EGP",
@@ -301,88 +327,126 @@ test("successful Paymob callback grants exactly one provider transaction pack", 
   }
 });
 
-test("refund callback revokes the pack instead of granting credits", async () => {
+test("Geidea amount mismatch cannot grant credits", async () => {
   const previous = preserveEnv();
   const originalFetch = globalThis.fetch;
   configure();
   const calls = [];
-  globalThis.fetch = async (url, init) => {
-    calls.push({
-      url: String(url),
-      body: JSON.parse(init.body),
-    });
-    return new Response(JSON.stringify({ received: true }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+
+  globalThis.fetch = async (url, init = {}) => {
+    const href = String(url);
+    calls.push(href);
+    if (href === `https://api.geidea.test/pgw/api/v1/direct/order/${orderId}`) {
+      return new Response(
+        JSON.stringify({ order: paidOrder({ amount: 100 }) }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (href.endsWith("/rest/v1/rpc/get_mcp_billing_purchase")) {
+      return new Response(JSON.stringify(purchase()), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    throw new Error("unexpected fetch " + href);
   };
 
   try {
-    const obj = transaction({
-      is_refunded: true,
-      refunded_amount_cents: 9900,
-    });
-    const hmac = sign(obj);
-    const req = {
-      method: "POST",
-      url: `/billing/paymob-webhook?hmac=${hmac}`,
-      body: { type: "TRANSACTION", obj },
-    };
     const res = responseCapture();
-    await handlePaymobWebhook(req, res);
-
-    assert.equal(res.status, 200);
-    assert.equal(res.body.revoked, true);
-    assert.equal(calls.length, 1);
-    assert.match(calls[0].url, /revoke_mcp_paid_credit_pack$/);
-    assert.deepEqual(calls[0].body, {
-      p_provider: "paymob",
-      p_order_id: "777",
-    });
+    await handleGeideaWebhook(
+      {
+        method: "POST",
+        url: "/billing/geidea-webhook",
+        headers: {
+          "x-msh-callback-secret": process.env.GEIDEA_CALLBACK_SECRET,
+        },
+        body: {
+          order: { orderId },
+          responseCode: "000",
+          detailedResponseCode: "000",
+        },
+      },
+      res,
+    );
+    assert.equal(res.status, 503);
+    assert.equal(
+      calls.some((url) => url.endsWith("/grant_mcp_paid_credit_pack")),
+      false,
+    );
   } finally {
     globalThis.fetch = originalFetch;
     restoreEnv(previous);
   }
 });
 
-
-test("refund of a child transaction revokes the signed Paymob order, not the child transaction id", async () => {
+test("refunded Geidea order revokes remaining pack credits", async () => {
   const previous = preserveEnv();
   const originalFetch = globalThis.fetch;
   configure();
   const calls = [];
-  globalThis.fetch = async (url, init) => {
-    calls.push({ url: String(url), body: JSON.parse(init.body) });
-    return new Response(JSON.stringify({ received: true }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+
+  globalThis.fetch = async (url, init = {}) => {
+    const href = String(url);
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ url: href, body });
+    if (href === `https://api.geidea.test/pgw/api/v1/direct/order/${orderId}`) {
+      return new Response(
+        JSON.stringify({
+          order: paidOrder({
+            totalRefundedAmount: 99,
+            refundStatus: "Refunded",
+          }),
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (href.endsWith("/rest/v1/rpc/get_mcp_billing_purchase")) {
+      return new Response(JSON.stringify(purchase({ status: "paid" })), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (href.endsWith("/rest/v1/rpc/revoke_mcp_paid_credit_pack")) {
+      return new Response(JSON.stringify({ received: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (href.endsWith("/rest/v1/rpc/update_mcp_billing_purchase")) {
+      return new Response(JSON.stringify({ purchase_id: purchaseId, status: "refunded" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    throw new Error("unexpected fetch " + href);
   };
 
   try {
-    const obj = transaction({
-      id: 987654321,
-      has_parent_transaction: true,
-      parent_transaction: 123456789,
-      is_refunded: true,
-      refunded_amount_cents: 9900,
-    });
-    const hmac = sign(obj);
     const res = responseCapture();
-    await handlePaymobWebhook(
+    await handleGeideaWebhook(
       {
         method: "POST",
-        url: `/billing/paymob-webhook?hmac=${hmac}`,
-        body: { type: "TRANSACTION", obj },
+        url: "/billing/geidea-webhook",
+        headers: {
+          "x-msh-callback-secret": process.env.GEIDEA_CALLBACK_SECRET,
+        },
+        body: {
+          order: { orderId },
+          responseCode: "000",
+          detailedResponseCode: "000",
+        },
       },
       res,
     );
 
     assert.equal(res.status, 200);
     assert.equal(res.body.revoked, true);
-    assert.deepEqual(calls[0].body, {
-      p_provider: "paymob",
-      p_order_id: "777",
+    const revokeCall = calls.find((call) =>
+      call.url.endsWith("/revoke_mcp_paid_credit_pack"),
+    );
+    assert.deepEqual(revokeCall.body, {
+      p_provider: "geidea",
+      p_order_id: orderId,
     });
   } finally {
     globalThis.fetch = originalFetch;
