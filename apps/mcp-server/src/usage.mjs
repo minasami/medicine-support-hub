@@ -1,4 +1,15 @@
 import { createHash } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const usageContext = new AsyncLocalStorage();
+
+export function withMcpUsageContext(subjectKey, fn) {
+  return usageContext.run({ subjectKey: subjectKey || "" }, fn);
+}
+
+export function currentMcpUsageSubject() {
+  return usageContext.getStore()?.subjectKey || "";
+}
 
 const SUPABASE_URL = () => String(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const SERVICE_KEY = () => String(process.env.SUPABASE_SERVICE_ROLE_KEY || "");
@@ -124,7 +135,7 @@ export async function recordMcpDbRead({
     collection_id: String(collectionId || "unknown").slice(0, 128),
     operation: String(operation).slice(0, 64),
     trust_level: "server",
-    actor_key: actorKey || "",
+    actor_key: actorKey || currentMcpUsageSubject(),
     request_count: 1,
     read_units: error ? 0 : appwriteReadUnits(operation, payload),
     error_count: error ? 1 : 0,
