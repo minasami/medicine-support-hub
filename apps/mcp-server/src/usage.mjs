@@ -558,6 +558,54 @@ export async function revokeMcpPaidCreditPack({
   return Array.isArray(data) ? data[0] : data;
 }
 
+
+export async function registerMcpBillingPurchase({
+  purchaseId,
+  provider,
+  subjectKey,
+  credits,
+  amountMinor,
+  currency,
+}) {
+  const data = await rpc("register_mcp_billing_purchase", {
+    p_purchase_id: purchaseId,
+    p_provider: provider,
+    p_subject_key: subjectKey,
+    p_credits: credits,
+    p_amount_minor: amountMinor,
+    p_currency: currency,
+  });
+  return Array.isArray(data) ? data[0] : data;
+}
+
+export async function getMcpBillingPurchase({
+  provider,
+  purchaseId,
+}) {
+  const data = await rpc("get_mcp_billing_purchase", {
+    p_provider: provider,
+    p_purchase_id: purchaseId,
+  });
+  return Array.isArray(data) ? data[0] : data;
+}
+
+export async function updateMcpBillingPurchase({
+  provider,
+  purchaseId,
+  status,
+  orderId = null,
+  transactionId = null,
+}) {
+  const data = await rpc("update_mcp_billing_purchase", {
+    p_provider: provider,
+    p_purchase_id: purchaseId,
+    p_status: status,
+    p_provider_order_id: orderId,
+    p_provider_transaction_id: transactionId,
+  });
+  return Array.isArray(data) ? data[0] : data;
+}
+
 export function appwriteReadUnits(operation, payload) {
   if (operation === "getDocument") return payload ? 1 : 0;
   if (operation === "listDocuments") {
