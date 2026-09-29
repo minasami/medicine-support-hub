@@ -63,6 +63,19 @@ function subjectForUser(user) {
 
 export async function createMcpUpgradeCheckout(user) {
   const subjectKey = subjectForUser(user);
+  const existing = await loadEntitlement(subjectKey);
+  const stillActive =
+    existing?.plan_code === "pro" &&
+    existing?.status === "active" &&
+    (!existing.expires_at || Date.parse(existing.expires_at) > Date.now());
+  if (stillActive) {
+    return {
+      plan: "pro",
+      already_active: true,
+      message: "MCP Pro is already active. Use manage_mcp_subscription to manage billing.",
+      expires_at: existing.expires_at || null,
+    };
+  }
   const session = await stripePost("/checkout/sessions", buildMcpCheckoutForm(subjectKey));
   if (!session?.url) throw Object.assign(new Error("Stripe checkout URL was not returned."), { code: -32030 });
   return {
