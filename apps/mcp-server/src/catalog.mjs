@@ -27,6 +27,10 @@ function headers() {
   const h = {
     "X-Appwrite-Project": PROJECT,
     "Content-Type": "application/json",
+    "X-SDK-Name": "msh-mcp",
+    "X-SDK-Version": "1",
+    "X-SDK-Platform": "server",
+    "X-SDK-Language": "javascript",
   };
   if (API_KEY) h["X-Appwrite-Key"] = API_KEY;
   return h;
