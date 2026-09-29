@@ -177,7 +177,7 @@ function subscriptionRow(subscription) {
   };
 }
 
-function mcpSubscriptionRow(subscription) {
+export function mcpSubscriptionRow(subscription) {
   const subjectKey = String(subscription.metadata?.mcp_subject_key || "").trim();
   if (!subjectKey) return null;
   const subscriptionCode = String(subscription.metadata?.subscription_code || "");
