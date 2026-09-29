@@ -54,7 +54,7 @@ Create a full snapshot in Supabase:
 APPWRITE_API_KEY=... \
 BACKUP_DATABASE_URL='postgresql://...' \
 BACKUP_TARGET_LABEL=supabase \
-pnpm run backup:appwrite -- --allow-capped-totals --max-reads 120000
+pnpm run backup:appwrite -- --allow-capped-totals --max-reads 150000
 ```
 
 Create a Neon-only snapshot by changing only the target connection string/label:
@@ -63,7 +63,7 @@ Create a Neon-only snapshot by changing only the target connection string/label:
 APPWRITE_API_KEY=... \
 BACKUP_DATABASE_URL='postgresql://...' \
 BACKUP_TARGET_LABEL=neon \
-pnpm run backup:appwrite -- --allow-capped-totals --max-reads 120000
+pnpm run backup:appwrite -- --allow-capped-totals --max-reads 150000
 ```
 
 Optional changes-only run:
@@ -96,7 +96,7 @@ For two independent destinations, prefer setting both `SUPABASE_BACKUP_DATABASE_
 APPWRITE_API_KEY=... \
 SUPABASE_BACKUP_DATABASE_URL='postgresql://...' \
 NEON_BACKUP_DATABASE_URL='postgresql://...' \
-pnpm run backup:appwrite -- --allow-capped-totals --max-reads 120000
+pnpm run backup:appwrite -- --allow-capped-totals --max-reads 150000
 ```
 
 The legacy single-target `BACKUP_DATABASE_URL` + `BACKUP_TARGET_LABEL` form remains supported.
@@ -118,4 +118,4 @@ The workflow accepts:
 - `max_reads` hard source-read ceiling
 - `allow_capped_totals` explicit acknowledgement for capped/unknown Appwrite totals
 
-Start with `mode=plan`. A full run containing `medicines` should only be dispatched after reviewing the lower-bound output and intentionally selecting a ceiling large enough for the known ~86k catalog plus the other selected collections.
+Start with `mode=plan`. The 2026-09-29 live inventory reported a raw lower bound of 17,449 documents. Replacing Appwrite's capped `medicines=5000` value with the known ~85,895 catalog gives a practical floor of about 98,344 documents; `platform_taxonomy` is the only other collection still capped/unknown above 5,000. A **150,000-read ceiling** is therefore the initial full-backup example, not an estimate of expected consumption. The runtime guard will stop before crossing it.
