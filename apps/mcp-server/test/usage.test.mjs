@@ -8,7 +8,7 @@ import {
   quotaSubject,
   withMcpUsageContext,
 } from "../src/usage.mjs";
-import { buildPaymobIntentionBody } from "../src/billing.mjs";
+import { buildGeideaSessionBody, signGeideaSession } from "../src/billing.mjs";
 
 test("quota subjects are stable, scoped, and do not expose raw identifiers", () => {
   const a = quotaSubject({ userId: "user-123" });
@@ -25,21 +25,27 @@ test("Appwrite read units follow rows returned", () => {
   assert.equal(appwriteReadUnits("listDocuments", { documents: [] }), 1);
 });
 
-test("MCP Paymob checkout metadata contains only the hashed subject key", () => {
-  const previous = {
-    base: process.env.PAYMOB_BASE_URL,
-    publicKey: process.env.PAYMOB_PUBLIC_KEY,
-    methods: process.env.PAYMOB_PAYMENT_METHOD_IDS,
-    credits: process.env.MCP_REQUEST_PACK_CREDITS,
-    amount: process.env.MCP_REQUEST_PACK_AMOUNT_MINOR,
-    currency: process.env.MCP_REQUEST_PACK_CURRENCY,
-    mcpUrl: process.env.MCP_PUBLIC_URL,
-    site: process.env.PUBLIC_SITE_URL,
-  };
+test("MCP Geidea session keeps user identity out of the provider reference", () => {
+  const previous = Object.fromEntries(
+    [
+      "GEIDEA_API_BASE_URL",
+      "GEIDEA_HPP_BASE_URL",
+      "GEIDEA_MERCHANT_PUBLIC_KEY",
+      "GEIDEA_API_PASSWORD",
+      "GEIDEA_CALLBACK_SECRET",
+      "MCP_REQUEST_PACK_CREDITS",
+      "MCP_REQUEST_PACK_AMOUNT_MINOR",
+      "MCP_REQUEST_PACK_CURRENCY",
+      "MCP_PUBLIC_URL",
+      "PUBLIC_SITE_URL",
+    ].map((key) => [key, process.env[key]]),
+  );
   Object.assign(process.env, {
-    PAYMOB_BASE_URL: "https://accept.paymob.test",
-    PAYMOB_PUBLIC_KEY: "pk_test",
-    PAYMOB_PAYMENT_METHOD_IDS: "101,202",
+    GEIDEA_API_BASE_URL: "https://api.geidea.test",
+    GEIDEA_HPP_BASE_URL: "https://hpp.geidea.test",
+    GEIDEA_MERCHANT_PUBLIC_KEY: "merchant-public-key",
+    GEIDEA_API_PASSWORD: "merchant-api-password",
+    GEIDEA_CALLBACK_SECRET: "callback-secret-long-enough-123",
     MCP_REQUEST_PACK_CREDITS: "500",
     MCP_REQUEST_PACK_AMOUNT_MINOR: "9900",
     MCP_REQUEST_PACK_CURRENCY: "EGP",
@@ -47,32 +53,36 @@ test("MCP Paymob checkout metadata contains only the hashed subject key", () => 
     PUBLIC_SITE_URL: "https://app.example.test",
   });
   try {
-    const { request, subjectKey } = buildPaymobIntentionBody(
+    const purchaseId = "11111111-1111-4111-8111-111111111111";
+    const { request, subjectKey, config } = buildGeideaSessionBody(
       {
         userId: "appwrite-user-123",
         email: "buyer@example.test",
         name: "Mina Sami",
       },
-      {
-        phone_number: "+201001234567",
-      },
+      { language: "ar" },
+      purchaseId,
     );
-    assert.equal(request.extras.mcp_subject_key, subjectKey);
+
+    assert.equal(request.merchantReferenceId, purchaseId);
+    assert.equal(request.amount, 99);
+    assert.equal(request.currency, "EGP");
+    assert.equal(request.language, "ar");
+    assert.equal(config.credits, 500);
     assert.match(subjectKey, /^user:[0-9a-f]{64}$/);
-    assert.deepEqual(request.payment_methods, [101, 202]);
-    assert.equal(request.extras.mcp_credits, "500");
-    assert.ok(!JSON.stringify(request.extras).includes("appwrite-user-123"));
+    assert.ok(!request.merchantReferenceId.includes("appwrite-user-123"));
+    assert.ok(!JSON.stringify(request.metadata).includes("appwrite-user-123"));
+    assert.equal(
+      request.signature,
+      signGeideaSession({
+        amount: request.amount,
+        currency: request.currency,
+        merchantReferenceId: request.merchantReferenceId,
+        timestamp: request.timestamp,
+      }),
+    );
   } finally {
-    for (const [key, value] of Object.entries({
-      PAYMOB_BASE_URL: previous.base,
-      PAYMOB_PUBLIC_KEY: previous.publicKey,
-      PAYMOB_PAYMENT_METHOD_IDS: previous.methods,
-      MCP_REQUEST_PACK_CREDITS: previous.credits,
-      MCP_REQUEST_PACK_AMOUNT_MINOR: previous.amount,
-      MCP_REQUEST_PACK_CURRENCY: previous.currency,
-      MCP_PUBLIC_URL: previous.mcpUrl,
-      PUBLIC_SITE_URL: previous.site,
-    })) {
+    for (const [key, value] of Object.entries(previous)) {
       if (value == null) delete process.env[key];
       else process.env[key] = value;
     }
