@@ -1,0 +1,87 @@
+# Appwrite database backups to PostgreSQL
+
+Medicine Support Hub can back up Appwrite Databases into either Supabase, Neon, or another PostgreSQL 15+ database using the same portable schema.
+
+The backup command lives at `lib/db/scripts/backup-appwrite-to-postgres.mjs`.
+
+## Safety model
+
+The backup deliberately treats Appwrite database reads as a scarce production resource.
+
+- `--plan` performs metadata discovery plus a one-document probe per non-empty collection.
+- In this Appwrite project, list responses for large collections report `total=5000` even when the collection is much larger. Any reported total of 5,000 or more is therefore treated as a **capped lower bound**, not an exact count.
+- A backup containing a capped collection will not start unless `--allow-capped-totals` is supplied.
+- `--max-reads N` / `APPWRITE_BACKUP_MAX_READS` is a hard runtime document-read ceiling. The backup stops and marks its target snapshot failed before crossing it.
+- Appwrite requests are tagged `x-sdk-name=msh-backup` so authoritative Appwrite usage can identify backup traffic.
+
+The default read ceiling is 20,000, intentionally below the known ~86k medicine catalog size. A first full backup therefore requires a deliberate larger ceiling.
+
+## Snapshot semantics
+
+**Full snapshots are the default.** They contain every document returned by every selected collection, plus collection metadata, attributes, indexes, permissions, timestamps, and the raw document JSON.
+
+Incremental mode is opt-in with `--incremental`. It filters by `$updatedAt` using the previous successful snapshot's **start time**, which provides a safe overlap for writes that occur while the previous scan is running.
+
+Incremental snapshots are **deletion-blind** because Appwrite does not expose deleted documents as `$updatedAt` tombstones. They are changes-only backups and must be replayed on top of a prior full snapshot. Use periodic full snapshots as restore anchors.
+
+## PostgreSQL schema
+
+The target database receives an isolated `msh_backup` schema:
+
+- `msh_backup.snapshots` — run status, source project, mode, watermarks and read-budget metadata.
+- `msh_backup.collections` — raw collection metadata, attributes, indexes, and per-collection counts.
+- `msh_backup.documents` — raw JSONB documents with Appwrite IDs, timestamps and permissions.
+
+Nothing in the target application's existing public schema is modified.
+
+## Commands
+
+Plan the current source without writing a backup:
+
+```bash
+APPWRITE_API_KEY=... pnpm run backup:appwrite:plan
+```
+
+Create a full snapshot in Supabase:
+
+```bash
+APPWRITE_API_KEY=... \
+BACKUP_DATABASE_URL='postgresql://...' \
+BACKUP_TARGET_LABEL=supabase \
+pnpm run backup:appwrite -- --allow-capped-totals --max-reads 120000
+```
+
+Create the same snapshot in Neon by changing only the target connection string/label:
+
+```bash
+APPWRITE_API_KEY=... \
+BACKUP_DATABASE_URL='postgresql://...' \
+BACKUP_TARGET_LABEL=neon \
+pnpm run backup:appwrite -- --allow-capped-totals --max-reads 120000
+```
+
+Optional changes-only run:
+
+```bash
+APPWRITE_API_KEY=... \
+BACKUP_DATABASE_URL='postgresql://...' \
+BACKUP_TARGET_LABEL=supabase \
+pnpm run backup:appwrite -- --incremental --allow-capped-totals --max-reads 20000
+```
+
+Filters are repeatable:
+
+```bash
+pnpm run backup:appwrite -- \
+  --database medicine_support_hub \
+  --collection medicine_support_hub:prescriptions \
+  --collection medicine_support_hub:orders \
+  --allow-capped-totals \
+  --max-reads 5000
+```
+
+## Production rollout
+
+Do not schedule the first full backup until the target connection has been tested and the Appwrite read budget for that billing cycle is confirmed. After the first successful full snapshot, use incrementals only as supplemental recovery points and periodically create another full anchor.
+
+For two independent destinations, run the same source backup twice—once with the Supabase target URL and once with the Neon target URL. Each destination keeps its own snapshot history and can be verified independently.
