@@ -12,6 +12,7 @@ import {
   checkMyPriceAlerts,
 } from "./appwrite-user.mjs";
 import { createMcpUpgradeCheckout, createMcpBillingPortal } from "./billing.mjs";
+import { getMcpQuotaStatus, quotaSubject } from "./usage.mjs";
 
 function toolAnnotations({
   title,
@@ -167,6 +168,19 @@ export const USER_TOOLS = [
     },
   },
   {
+    name: "get_mcp_usage",
+    annotations: toolAnnotations({
+      title: "MCP usage",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+      idempotentHint: true,
+    }),
+    securitySchemes: OAUTH2,
+    description: "Show the signed-in user's MCP plan, monthly request usage, remaining allowance, reset date, and enforcement status without consuming quota.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
     name: "upgrade_mcp_plan",
     annotations: toolAnnotations({
       title: "Upgrade MCP plan",
@@ -232,6 +246,8 @@ export async function callUserTool(name, args = {}, user) {
       return textResult(await addWatchlistItem(user, args));
     case "check_my_price_alerts":
       return textResult(await checkMyPriceAlerts(user));
+    case "get_mcp_usage":
+      return textResult(await getMcpQuotaStatus(quotaSubject({ userId: user.userId })));
     case "upgrade_mcp_plan":
       return textResult(await createMcpUpgradeCheckout(user));
     case "manage_mcp_subscription":
