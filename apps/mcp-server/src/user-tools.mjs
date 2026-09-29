@@ -11,6 +11,7 @@ import {
   addWatchlistItem,
   checkMyPriceAlerts,
 } from "./appwrite-user.mjs";
+import { createMcpUpgradeCheckout, createMcpBillingPortal } from "./billing.mjs";
 
 function toolAnnotations({
   title,
@@ -166,6 +167,32 @@ export const USER_TOOLS = [
     },
   },
   {
+    name: "upgrade_mcp_plan",
+    annotations: toolAnnotations({
+      title: "Upgrade MCP plan",
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: true,
+      idempotentHint: false,
+    }),
+    securitySchemes: OAUTH2,
+    description: "Create a Stripe Checkout session for the signed-in user's Medicine Support Hub MCP Pro allowance.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "manage_mcp_subscription",
+    annotations: toolAnnotations({
+      title: "Manage MCP subscription",
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: true,
+      idempotentHint: false,
+    }),
+    securitySchemes: OAUTH2,
+    description: "Create a Stripe customer-portal session for an existing Medicine Support Hub MCP subscription.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
     name: "check_my_price_alerts",
     annotations: toolAnnotations({ title: "Check my price alerts", readOnlyHint: true, openWorldHint: true }),
     securitySchemes: OAUTH2,
@@ -205,6 +232,10 @@ export async function callUserTool(name, args = {}, user) {
       return textResult(await addWatchlistItem(user, args));
     case "check_my_price_alerts":
       return textResult(await checkMyPriceAlerts(user));
+    case "upgrade_mcp_plan":
+      return textResult(await createMcpUpgradeCheckout(user));
+    case "manage_mcp_subscription":
+      return textResult(await createMcpBillingPortal(user));
     default:
       return null;
   }
