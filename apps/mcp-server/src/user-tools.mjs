@@ -191,16 +191,17 @@ export const USER_TOOLS = [
     }),
     securitySchemes: OAUTH2,
     description:
-      "Create a Paymob Unified Checkout link for a prepaid MCP request pack. Enabled checkout methods can include Google Pay, cards and Egyptian mobile wallets. No credits are granted until the signed Paymob callback confirms payment.",
+      "Create a Geidea Checkout link for a prepaid MCP request pack. Google Pay, cards and other enabled methods are shown according to the Geidea merchant configuration. Credits are granted only after server-side order verification.",
     inputSchema: {
       type: "object",
       properties: {
-        phone_number: {
+        language: {
           type: "string",
-          description: "Billing phone required by Paymob, preferably in international format such as +20…",
+          enum: ["en", "ar"],
+          default: "en",
+          description: "Checkout language.",
         },
       },
-      required: ["phone_number"],
     },
   },
   {
