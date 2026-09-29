@@ -308,7 +308,7 @@ async function main() {
 
       if (batch.length >= 250) {
         await write(
-          `insert into msh_appwrite_backup.backup_documents(run_id,collection_id,document_id,created_at,updated_at,permissions,document) values\n${batch.join(",\n")}\non conflict do nothing;\n`,
+          `insert into msh_appwrite_backup.backup_documents(run_id,collection_id,document_id,created_at,updated_at,permissions,document) values\n${batch.join(",\n")}\n;\n`,
         );
         batch = [];
       }
@@ -316,12 +316,12 @@ async function main() {
 
     if (batch.length) {
       await write(
-        `insert into msh_appwrite_backup.backup_documents(run_id,collection_id,document_id,created_at,updated_at,permissions,document) values\n${batch.join(",\n")}\non conflict do nothing;\n`,
+        `insert into msh_appwrite_backup.backup_documents(run_id,collection_id,document_id,created_at,updated_at,permissions,document) values\n${batch.join(",\n")}\n;\n`,
       );
     }
 
     await write(
-      `insert into msh_appwrite_backup.backup_collections(run_id,collection_id,collection_name,source_mode,document_count,content_sha256,metadata) values (${sqlString(runId)}::uuid,${sqlString(collection.$id)},${sqlString(collection.name || collection.$id)},${sqlString(sourceMode)},${count},${sqlString(hash.digest("hex"))},${jsonSql(metadata)}) on conflict do nothing;\n`,
+      `insert into msh_appwrite_backup.backup_collections(run_id,collection_id,collection_name,source_mode,document_count,content_sha256,metadata) values (${sqlString(runId)}::uuid,${sqlString(collection.$id)},${sqlString(collection.name || collection.$id)},${sqlString(sourceMode)},${count},${sqlString(hash.digest("hex"))},${jsonSql(metadata)});\n`,
     );
     collectionCount += 1;
     console.log(`[backup] ${collection.$id}: ${count} documents (${sourceMode})`);
