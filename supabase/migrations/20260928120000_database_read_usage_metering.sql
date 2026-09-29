@@ -782,7 +782,7 @@ begin
 
   if v_count < v_limit then
     update public.mcp_request_usage_monthly
-       set request_count = request_count + 1,
+       set request_count = public.mcp_request_usage_monthly.request_count + 1,
            plan_code = v_plan,
            updated_at = now()
      where subject_key = p_subject_key
@@ -798,7 +798,7 @@ begin
   -- Shadow mode records would-block usage but never spends paid credits.
   if not p_enforce then
     update public.mcp_request_usage_monthly
-       set request_count = request_count + 1,
+       set request_count = public.mcp_request_usage_monthly.request_count + 1,
            plan_code = v_plan,
            updated_at = now()
      where subject_key = p_subject_key
@@ -1041,10 +1041,10 @@ begin
   values (v_cycle, 0)
   on conflict (cycle_start) do nothing;
 
-  select reserved_read_units
+  select c.reserved_read_units
     into v_existing
-    from public.mcp_platform_read_cycles
-   where cycle_start = v_cycle
+    from public.mcp_platform_read_cycles c
+   where c.cycle_start = v_cycle
    for update;
 
   v_next := v_existing + p_units;
@@ -1061,12 +1061,12 @@ begin
   update public.mcp_platform_read_cycles
      set reserved_read_units = v_next,
          updated_at = now()
-   where cycle_start = v_cycle;
+   where public.mcp_platform_read_cycles.cycle_start = v_cycle;
 
   update public.mcp_request_guard
-     set read_attempts = read_attempts + 1,
-         reserved_read_units = reserved_read_units + p_units
-   where request_id = p_request_id;
+     set read_attempts = public.mcp_request_guard.read_attempts + 1,
+         reserved_read_units = public.mcp_request_guard.reserved_read_units + p_units
+   where public.mcp_request_guard.request_id = p_request_id;
 
   return query
     select
