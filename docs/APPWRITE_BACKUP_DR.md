@@ -1,168 +1,189 @@
 # Appwrite disaster-recovery backups
 
-Medicine Support Hub keeps Appwrite as its operational database service, but disaster-recovery snapshots are copied into PostgreSQL so Appwrite read exhaustion or an Appwrite outage does not remove the only recoverable copy.
+Medicine Support Hub uses Appwrite operationally. Disaster-recovery snapshots are copied into both Supabase Postgres and Neon Postgres so Appwrite quota exhaustion or an Appwrite outage does not leave the platform with one recoverable copy.
 
-The same immutable snapshot is written to:
-- Supabase Postgres
-- Neon Postgres
+The backup payload is encrypted **before** it leaves the GitHub runner. Supabase and Neon store the same AES-256-GCM ciphertext, not plaintext medicine/patient/account rows.
 
-Both targets use the private `msh_appwrite_backup` schema.
+## Scope
 
-The Appwrite project currently contains five databases. The backup includes every non-test database by default:
-- `medicine_support_hub`
-- `public`
-- `6a6109ba0000a7ddc1d2` (`Supabase Migration`, currently empty)
-- `6a6b3d9e003c8cdb54c1` (`donation_listings`, currently empty)
+The current Appwrite project contains five databases and the exporter backs up all five by default:
 
-The explicit `Test` database (`6a6b3a780027d54e9b36`) is excluded by default. Override `APPWRITE_BACKUP_EXCLUDE_DATABASES` only when a test snapshot is intentionally required.
+| Database | API model | Notes |
+| --- | --- | --- |
+| `medicine_support_hub` | legacy Databases | Main application DB; currently 32 collections |
+| `public` | legacy Databases | Catalog mapping/enrichment collections |
+| `6a6109ba0000a7ddc1d2` — Supabase Migration | TablesDB | Currently empty |
+| `6a6b3a780027d54e9b36` — Test | TablesDB | Contains test data |
+| `6a6b3d9e003c8cdb54c1` — donation_listings | TablesDB | Currently empty |
 
-## Why medicines reuse the weekly catalog export
+Set `APPWRITE_BACKUP_EXCLUDE_DATABASES` only when a database is deliberately excluded from a particular backup.
 
-The medicines collection is roughly 86k rows. A separate full backup scan would consume another catalog-sized Appwrite read block.
+The archive preserves full JSON returned by Appwrite for:
+- database metadata
+- collections / tables
+- attributes / columns
+- indexes
+- documents / rows, including IDs, timestamps and permissions
 
-The weekly `Refresh static-to-live ID map` workflow already performs the expensive full medicine scan. `scripts/export-appwrite-medicines.mjs` now emits:
+This database backup does **not** include Appwrite Auth password hashes/sessions, Storage file bytes, deployed Function/Site source packages, organization settings, API keys, OAuth secrets or other project secrets. Those need separate recovery procedures.
 
-- `scripts/reports/appwrite-medicines-export.json` — publication-oriented subset
-- `scripts/reports/appwrite-medicines-raw.ndjson.gz` — complete raw Appwrite documents for backup
+## Avoiding a second ~86k medicine scan
 
-The backup workflow consumes the raw artifact and reads the remaining collections once.
+The main `medicine_support_hub/medicines` collection is roughly 86k rows. The weekly catalog-refresh workflow already scans it completely.
 
-## Backup format
+`scripts/export-appwrite-medicines.mjs` therefore emits two short-lived backup handoff files while performing that existing scan:
 
-`scripts/export-appwrite-backup.mjs` creates a gzip-compressed portable PostgreSQL SQL stream.
+- `appwrite-medicines-raw.ndjson.gz` — every Appwrite field returned for every medicine
+- `appwrite-medicines-raw.manifest.json` — database/collection identity, row count and SHA-256 of the uncompressed NDJSON stream
 
-Tables:
+The exporter fails if:
+- the Appwrite-reported total changes during pagination
+- the final row count differs from the reported total
+- duplicate document IDs occur
 
-- `msh_appwrite_backup.backup_runs`
-- `msh_appwrite_backup.backup_databases`
-- `msh_appwrite_backup.backup_collections`
-- `msh_appwrite_backup.backup_documents`
+The backup workflow downloads this handoff and verifies its count and SHA-256 before encrypting it into the DR archive. It does **not** make another medicine-document request.
 
-Each document row preserves:
+Other collections/tables are read once during the backup export.
 
-- source database ID
-- source collection ID
-- Appwrite document ID
-- Appwrite created/updated timestamps
-- Appwrite document permissions
-- complete raw document JSON
+## Encrypted archive
 
-Each database row preserves database metadata and aggregate counts. Each collection row preserves Appwrite collection metadata, attributes and indexes plus a SHA-256 digest over the exported document stream.
+Implementation: `scripts/appwrite-backup/backup.mjs`.
 
-Snapshots are append-only. A backup run never overwrites an older run.
+Each backup has a random run UUID and:
+- AES-256-GCM encrypted data chunks
+- a separately AES-256-GCM encrypted manifest
+- a unique 96-bit IV per encrypted object
+- authenticated additional data binding each chunk to its run ID and filename
+- SHA-256 of every encrypted chunk
+- source database/collection/type metadata
+- row counts and source mode
+- explicit record of the reused weekly medicine snapshot
 
-## Required GitHub secrets
+A 32-byte `APPWRITE_BACKUP_KEY_BASE64` is required. Keep this key outside Appwrite, Supabase and Neon and retain it in a durable secret manager. Losing it makes both backup copies unrecoverable.
 
-### Source
+The runner directory is private, the encrypted archive is never uploaded as a GitHub artifact, and the runner copy is deleted in an `always()` cleanup step.
 
-`APPWRITE_BACKUP_API_KEY`
+## PostgreSQL storage
 
-Create a dedicated Appwrite server key with only the scopes needed for backup:
+Both destinations use the private `msh_appwrite_backup` schema:
 
+- `runs` — encrypted manifest and verification status
+- `chunks` — encrypted payload bytes and expected SHA-256
+
+RLS is enabled. Schema/table access is revoked from PostgreSQL `PUBLIC`, and from Supabase `anon` and `authenticated` roles when they exist.
+
+The import is transactional per provider. A run is marked `verified_at` only after the importer reads the ciphertext and encrypted manifest back from PostgreSQL and verifies the exact stored bytes against the local archive.
+
+Importing the same run again is idempotent and re-verifies the stored copy.
+
+## Required secrets
+
+### Appwrite source
+
+`APPWRITE_BACKUP_API_KEY` must be a dedicated read-only server key. Because this project contains both legacy Databases and TablesDB resources, grant only the read scopes the exporter needs:
+
+Legacy:
 - `databases.read`
 - `collections.read`
 - `attributes.read`
 - `indexes.read`
 - `documents.read`
 
-Do not reuse a write-capable application key.
+TablesDB:
+- `tables.read`
+- `columns.read`
+- `indexes.read`
+- `rows.read`
 
-### Targets
+Do not reuse a write-capable application or Function key.
 
-Configure at least one; configure both for dual-copy DR:
+### Encryption
+
+- `APPWRITE_BACKUP_KEY_BASE64` — exactly 32 random bytes encoded as base64
+
+This must be retained independently of both database providers.
+
+### Destinations
+
+Both are required for the scheduled dual-copy workflow:
 
 - `SUPABASE_BACKUP_DATABASE_URL`
 - `NEON_BACKUP_DATABASE_URL`
 
-Use PostgreSQL connection URLs for server-side backup jobs only. Never expose them to web/mobile bundles.
+Both URLs must use verified TLS via `sslmode=verify-full`.
 
-## Scheduling
+Never expose these values through `VITE_` variables or client bundles.
 
-`.github/workflows/appwrite-postgres-backup.yml` starts automatically only after a successful scheduled `Refresh static-to-live ID map` run on `main`.
+## Workflow
 
-A manual backup requires a successful catalog-refresh workflow run ID so the backup can reuse its raw medicine artifact. This deliberately prevents a manual backup from silently triggering another 86k-row medicine scan.
+`.github/workflows/appwrite-postgres-backup.yml` runs after a successful `Refresh static-to-live ID map` workflow on `main`.
 
-## Security
+The sequence is:
 
-The backup schema is not part of the application API surface.
+1. Download the short-lived verified medicine handoff from the refresh run.
+2. Install the isolated backup package dependencies.
+3. Validate all source/encryption/destination secrets.
+4. Export Appwrite metadata and all remaining rows once.
+5. Reuse and verify the weekly medicine handoff.
+6. Encrypt every chunk and the manifest locally.
+7. Verify the complete encrypted archive locally.
+8. Import the exact same encrypted archive into Supabase.
+9. Import the exact same encrypted archive into Neon.
+10. Read stored bytes back and verify them inside each provider transaction.
+11. Delete the runner copy even if a later step fails.
 
-The archive SQL:
-- creates a dedicated schema
-- revokes access from `PUBLIC`
-- also revokes `anon` and `authenticated` when those Supabase roles exist
-- contains patient/account/private collection data, so the generated SQL archive is not uploaded as a retained GitHub artifact
-- uploads only the non-sensitive manifest after both target loads
+No backup payload or encryption key is retained as a GitHub artifact.
 
-GitHub secrets are passed only to server-side workflow steps.
+Manual workflow runs require the workflow-run ID of a successful catalog refresh so they can reuse its medicine handoff rather than silently spend another full-catalog read block.
 
-## Verification
+## Consistency model
 
-Each target load must end with a `complete` row in `backup_runs`. The workflow verifies:
+Appwrite's HTTP pagination APIs are not a transactional point-in-time snapshot.
 
-```sql
-select status, collection_count, document_count
-from msh_appwrite_backup.backup_runs
-where run_id = '<manifest run id>';
+For live API pagination the exporter:
+- holds the initial total constant
+- rejects changing totals
+- rejects duplicate/missing IDs
+- rejects stalled/incomplete pagination
+- enforces row ceilings
+
+This detects many concurrent-write problems, but same-count inserts/deletes/updates can still occur between pages. For a strict disaster-recovery snapshot, run the backup during a write-quiescent window.
+
+The medicine rows come from the immediately preceding weekly catalog scan, while other collections are read by the follow-on backup workflow. The encrypted manifest records this mixed-time consistency limitation. Do not describe it as a transactional point-in-time backup.
+
+## Recovery drill
+
+Recovery is intentionally read-only with respect to Appwrite.
+
+To recover a verified encrypted run from either Supabase or Neon:
+
+1. Set `BACKUP_RECOVERY_DATABASE_URL` to that provider with `sslmode=verify-full`.
+2. Set `BACKUP_RUN_ID`.
+3. Use the same retained `APPWRITE_BACKUP_KEY_BASE64`.
+4. Run:
+
+```sh
+cd scripts/appwrite-backup
+node backup.mjs recover /secure/recovered-run
+node backup.mjs verify /secure/recovered-run
 ```
 
-Expected status: `complete`.
+The recovery command only reconstructs and cryptographically verifies the encrypted archive.
 
-For stronger periodic verification:
+A production Appwrite restore is deliberately **not** automated. Restore into an isolated/staging Appwrite project first, rebuild schema/relationships/indexes, restore IDs and permissions, compare counts and application smoke tests, and only then make a separate production recovery decision.
 
-```sql
-select
-  r.run_id,
-  r.completed_at,
-  r.database_count,
-  r.collection_count,
-  r.document_count,
-  count(distinct d.database_id) as stored_databases,
-  count(distinct (d.database_id, d.collection_id)) as stored_collections,
-  count(*) as stored_documents
-from msh_appwrite_backup.backup_runs r
-join msh_appwrite_backup.backup_documents d using (run_id)
-where r.status = 'complete'
-group by r.run_id, r.completed_at, r.collection_count, r.document_count
-order by r.completed_at desc
-limit 10;
-```
+## Destination outage behavior
 
-`stored_databases`, `stored_collections` and `stored_documents` should match the run metadata for non-empty databases/collections; empty database metadata is verified in `backup_databases`.
+Supabase and Neon are independent copies of the same archive.
 
-## Restore procedure
+If either configured destination fails, the backup job is red. The source export should not be repeated just to retry one provider: retry import using the same encrypted archive while the ephemeral runner still exists, or rerun the workflow with the same catalog-refresh handoff if necessary.
 
-Restoration is intentionally manual and two-stage.
+Older verified backup runs are never automatically overwritten or pruned by this implementation.
 
-1. Pick a completed backup run in Supabase or Neon.
-2. Export its collection metadata and documents to an isolated restore workspace.
-3. Restore into a new/staging Appwrite database first.
-4. Validate counts, sampled hashes, permissions and application smoke tests.
-5. Only after validation, promote/copy into the production database.
+## Current rollout blockers
 
-Do **not** restore directly over the live Appwrite database.
+The connected Supabase project is identified as `edgbirxeafstvqdpxgxv`, but Supabase SQL/control-plane database calls recently returned `ECONNREFUSED` even while the project status reported healthy. No live backup schema/import has therefore been applied or claimed.
 
-Example extraction query:
+The Neon integration requires the actual Neon project/database connection details. No Neon project ID has been invented and no live Neon mutation has been performed.
 
-```sql
-select
-  database_id,
-  collection_id,
-  document_id,
-  created_at,
-  updated_at,
-  permissions,
-  document
-from msh_appwrite_backup.backup_documents
-where run_id = '<run id>'
-order by collection_id, document_id;
-```
-
-The raw document JSON includes Appwrite system fields. A restore tool must strip immutable system fields before `createDocument` while explicitly restoring the original `document_id` and permissions.
-
-## Failure behavior
-
-A failed target load does not mark or delete older backups.
-
-If Supabase is unavailable but Neon is configured, the workflow currently fails the Supabase step and stops. Re-run after recovery. This is deliberate: a scheduled DR job should be visibly red if either configured redundancy target is stale.
-
-The weekly medicine raw artifact is retained only long enough for the backup job to consume it.
+Until both destination connections and the encryption key are configured and a recovery drill succeeds, this backup system remains staged rather than production-qualified.
