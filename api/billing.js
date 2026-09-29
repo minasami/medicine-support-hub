@@ -177,6 +177,43 @@ function subscriptionRow(subscription) {
   };
 }
 
+function mcpSubscriptionRow(subscription) {
+  const subjectKey = String(subscription.metadata?.mcp_subject_key || "").trim();
+  if (!subjectKey) return null;
+  const subscriptionCode = String(subscription.metadata?.subscription_code || "");
+  if (subscriptionCode !== "mcp_pro") return null;
+
+  const actualPrice = subscription.items?.data?.[0]?.price?.id || null;
+  const expectedPrice = String(process.env.MCP_PRO_STRIPE_PRICE_ID || "").trim();
+  const priceOk = !expectedPrice || actualPrice === expectedPrice;
+  const active = priceOk && ["active", "trialing"].includes(subscription.status);
+
+  return {
+    subject_key: subjectKey,
+    plan_code: priceOk ? "pro" : "free",
+    status: active ? "active" : "inactive",
+    stripe_customer_id: typeof subscription.customer === "string" ? subscription.customer : null,
+    stripe_subscription_id: subscription.id,
+    cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
+    expires_at: subscription.current_period_end
+      ? new Date(subscription.current_period_end * 1000).toISOString()
+      : null,
+    notes: priceOk ? "stripe:mcp_pro" : "stripe:price_mismatch",
+    updated_at: new Date().toISOString(),
+  };
+}
+
+async function upsertMcpEntitlement(subscription) {
+  const row = mcpSubscriptionRow(subscription);
+  if (!row) return false;
+  await serviceRest("/rest/v1/mcp_entitlements?on_conflict=subject_key", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(row),
+  });
+  return true;
+}
+
 async function updatePaymentRequest(id, body) {
   if (!id) return;
   await serviceRest(`/rest/v1/platform_payment_requests?id=eq.${id}`, {
@@ -248,7 +285,8 @@ async function webhook(request, response) {
         "customer.subscription.deleted",
       ].includes(event.type)
     ) {
-      const row = subscriptionRow(event.data.object);
+      const subscription = event.data.object;
+      const row = subscriptionRow(subscription);
       if (row) {
         await serviceRest("/rest/v1/user_billing_accounts?on_conflict=user_id", {
           method: "POST",
@@ -256,6 +294,7 @@ async function webhook(request, response) {
           body: JSON.stringify(row),
         });
       }
+      await upsertMcpEntitlement(subscription);
     }
 
     await serviceRest(`/rest/v1/stripe_webhook_events?stripe_event_id=eq.${event.id}`, {
