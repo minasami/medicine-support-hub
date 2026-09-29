@@ -39,7 +39,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: appwrite-medicines-raw
-          path: scripts/reports/appwrite-medicines-raw.ndjson.gz
+          path: |
+            scripts/reports/appwrite-medicines-raw.ndjson.gz
+            scripts/reports/appwrite-medicines-raw.manifest.json
           if-no-files-found: error
           retention-days: 2
 
