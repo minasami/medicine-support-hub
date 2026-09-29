@@ -1,5 +1,5 @@
 /**
- * detectCatalogQuality — daily / on-demand catalog quality scanner.
+ * detectCatalogQuality — weekly / on-demand catalog quality scanner.
  *
  * Detects:
  *  - near_duplicate: similar name + manufacturer + strength (fuzzy);
@@ -12,7 +12,7 @@
  *
  * Writes open flags to `catalog_quality_flags` (deduped by fingerprint).
  *
- * Schedule: cron `30 4 * * *` (after rankDrugs) or HTTP POST { limit?, dry? }.
+ * Schedule: Sunday 03:30 UTC (after rankDrugs) or HTTP POST { limit?, dry? }. The 2,000-row default scan is intentionally weekly to protect the Appwrite read budget.
  *
  * Env: APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, APPWRITE_API_KEY,
  *      APPWRITE_DATABASE_ID, MEDICINES_COLLECTION_ID, FLAGS_COLLECTION_ID
