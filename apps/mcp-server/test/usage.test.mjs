@@ -55,7 +55,6 @@ test("MCP Paymob checkout metadata contains only the hashed subject key", () => 
       },
       {
         phone_number: "+201001234567",
-        purchase_id: "purchase_reference_1234",
       },
     );
     assert.equal(request.extras.mcp_subject_key, subjectKey);
