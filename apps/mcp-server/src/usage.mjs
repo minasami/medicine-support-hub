@@ -99,6 +99,76 @@ export async function consumeMcpQuota(subjectKey) {
   }
 }
 
+export async function getMcpQuotaStatus(subjectKey) {
+  if (!subjectKey || !serviceReady()) {
+    return {
+      configured: false,
+      enforcement_enabled: quotaEnforcementEnabled(),
+      plan: "unmetered",
+      requests_used: 0,
+      requests_limit: null,
+      requests_remaining: null,
+      reset_at: null,
+    };
+  }
+
+  const now = new Date();
+  const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const resetAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  const base = SUPABASE_URL();
+  const key = SERVICE_KEY();
+  const headers = { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/json" };
+
+  try {
+    const [usageRes, entitlementRes] = await Promise.all([
+      fetch(
+        `${base}/rest/v1/mcp_request_usage_monthly?select=request_count,plan_code&period_start=eq.${periodStart.toISOString().slice(0, 10)}&subject_key=eq.${encodeURIComponent(subjectKey)}&limit=1`,
+        { headers, signal: AbortSignal.timeout(5000) },
+      ),
+      fetch(
+        `${base}/rest/v1/mcp_entitlements?select=plan_code,status,monthly_request_limit,expires_at,cancel_at_period_end&subject_key=eq.${encodeURIComponent(subjectKey)}&limit=1`,
+        { headers, signal: AbortSignal.timeout(5000) },
+      ),
+    ]);
+    if (!usageRes.ok || !entitlementRes.ok) throw new Error("quota status query failed");
+    const usageRows = await usageRes.json();
+    const entitlementRows = await entitlementRes.json();
+    const usage = Array.isArray(usageRows) ? usageRows[0] || null : null;
+    const entitlement = Array.isArray(entitlementRows) ? entitlementRows[0] || null : null;
+    const entitlementActive =
+      entitlement?.status === "active" &&
+      (!entitlement.expires_at || Date.parse(entitlement.expires_at) > Date.now());
+    const plan = entitlementActive ? entitlement.plan_code || "free" : "free";
+    const configuredLimit = entitlementActive && entitlement?.monthly_request_limit != null
+      ? Number(entitlement.monthly_request_limit)
+      : plan === "internal"
+        ? INTERNAL_LIMIT()
+        : plan === "pro"
+          ? PRO_LIMIT()
+          : FREE_LIMIT();
+    const used = Number(usage?.request_count || 0);
+    return {
+      configured: true,
+      enforcement_enabled: quotaEnforcementEnabled(),
+      plan,
+      requests_used: used,
+      requests_limit: configuredLimit,
+      requests_remaining: Math.max(0, configuredLimit - used),
+      would_block: used >= configuredLimit,
+      reset_at: resetAt.toISOString(),
+      cancel_at_period_end: Boolean(entitlementActive && entitlement?.cancel_at_period_end),
+      entitlement_expires_at: entitlementActive ? entitlement?.expires_at || null : null,
+    };
+  } catch (error) {
+    return {
+      configured: false,
+      enforcement_enabled: quotaEnforcementEnabled(),
+      plan: "unknown",
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 export function quotaExceededError(quota) {
   const err = new Error("Medicine Support Hub MCP monthly request allowance reached.");
   err.code = -32029;
