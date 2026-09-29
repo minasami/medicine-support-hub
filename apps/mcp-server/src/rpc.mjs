@@ -12,7 +12,15 @@ import {
   getPublicBase,
 } from "./oauth.mjs";
 import { authContextFromRequest } from "./auth-context.mjs";
-import { consumeMcpQuota, quotaExceededError, quotaSubject, withMcpUsageContext } from "./usage.mjs";
+import {
+  admitMcpRequestGuard,
+  consumeMcpQuota,
+  McpUsageGuardError,
+  newMcpRequestId,
+  quotaExceededError,
+  quotaSubject,
+  withMcpUsageContext,
+} from "./usage.mjs";
 
 const CORS = process.env.CORS_ORIGIN || "*";
 const MCP_PATH = process.env.MCP_PATH || "/mcp";
@@ -29,7 +37,21 @@ export const PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
 export { SERVER_INFO, INSTRUCTIONS, TOOLS };
 
 export async function handleRpc(body, auth = null) {
-  if (Array.isArray(body)) return Promise.all(body.map((m) => handleRpc(m, auth)));
+  if (Array.isArray(body)) {
+    if (!body.length || body.length > 10 || body.some(Array.isArray)) {
+      return {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: "Batch must contain 1–10 non-batch requests" },
+      };
+    }
+    const results = [];
+    for (const message of body) {
+      const result = await handleRpc(message, auth);
+      if (result !== null) results.push(result);
+    }
+    return results.length ? results : null;
+  }
   const { id, method, params } = body || {};
   const isNote = id === undefined || id === null;
   try {
@@ -53,13 +75,36 @@ export async function handleRpc(body, auth = null) {
     if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
     if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
     if (method === "tools/call") {
-      if (!QUOTA_EXEMPT_TOOLS.has(params?.name)) {
+      if (isNote) return null;
+      const tool = String(params?.name || "");
+      const requestId = newMcpRequestId();
+
+      if (!QUOTA_EXEMPT_TOOLS.has(tool)) {
+        const guard = await admitMcpRequestGuard({
+          subjectKey: auth?.usageSubject || null,
+          requestId,
+          tool,
+        });
+        if (!guard.allowed) {
+          throw new McpUsageGuardError(
+            guard.reason || "platform_request_budget_exceeded",
+            {
+              reset_at: guard.reset_at || null,
+              burst_count: guard.burst_count || null,
+              global_count: guard.global_count || null,
+            },
+          );
+        }
+
         const quota = await consumeMcpQuota(auth?.usageSubject || null);
         if (!quota.allowed) throw quotaExceededError(quota);
       }
+
       const result = await withMcpUsageContext(
         auth?.usageSubject || null,
-        () => callTool(params?.name, params?.arguments || {}, auth),
+        requestId,
+        tool,
+        () => callTool(tool, params?.arguments || {}, auth),
       );
       return { jsonrpc: "2.0", id, result };
     }
@@ -73,10 +118,14 @@ export async function handleRpc(body, auth = null) {
 
 function rateOk(ip) {
   const slot = Math.floor(Date.now() / 60000);
+  const suffix = `:${slot}`;
+  for (const old of buckets.keys()) {
+    if (!old.endsWith(suffix)) buckets.delete(old);
+  }
   const key = `${ip}:${slot}`;
+  if (!buckets.has(key) && buckets.size >= 5000) return false;
   const n = (buckets.get(key) || 0) + 1;
   buckets.set(key, n);
-  if (buckets.size > 5000) buckets.clear();
   return n <= RATE;
 }
 
@@ -121,13 +170,28 @@ function writeSse(res, data, event = "message") {
 }
 
 function readBody(req) {
-  if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) return Promise.resolve(req.body);
+  if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) {
+    return JSON.stringify(req.body).length > 65536
+      ? Promise.reject(new Error("body too large"))
+      : Promise.resolve(req.body);
+  }
   if (typeof req.body === "string" && req.body) {
+    if (Buffer.byteLength(req.body) > 65536) {
+      return Promise.reject(new Error("body too large"));
+    }
     try { return Promise.resolve(JSON.parse(req.body)); } catch { return Promise.reject(new Error("parse")); }
   }
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (c) => chunks.push(c));
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > 65536) {
+        reject(new Error("body too large"));
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on("end", () => {
       const raw = Buffer.concat(chunks).toString("utf8") || "{}";
       try { resolve(JSON.parse(raw)); } catch { reject(new Error("parse")); }
@@ -432,9 +496,14 @@ export async function handleHttp(req, res) {
     return;
   }
 
-  const ip = (req.headers["x-forwarded-for"] || "").toString().split(",")[0].trim() || req.socket?.remoteAddress || "unknown";
+  const ip =
+    (process.env.MCP_TRUST_PROXY === "true"
+      ? String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()
+      : "") ||
+    req.socket?.remoteAddress ||
+    "unknown";
   if (!rateOk(ip)) {
-    res.writeHead(429, corsHeaders());
+    res.writeHead(429, corsHeaders({ "Retry-After": "60" }));
     res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Rate limit exceeded" }, id: null }));
     return;
   }
