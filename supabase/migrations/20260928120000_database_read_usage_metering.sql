@@ -787,7 +787,7 @@ begin
            updated_at = now()
      where subject_key = p_subject_key
        and period_start = v_period
-     returning request_count into v_count;
+     returning public.mcp_request_usage_monthly.request_count into v_count;
 
     return query
       select true, v_plan, v_count, v_limit,
@@ -803,7 +803,7 @@ begin
            updated_at = now()
      where subject_key = p_subject_key
        and period_start = v_period
-     returning request_count into v_count;
+     returning public.mcp_request_usage_monthly.request_count into v_count;
 
     return query
       select false, v_plan, v_count, v_limit,
