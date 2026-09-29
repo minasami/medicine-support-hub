@@ -279,7 +279,7 @@ export async function getMcpQuotaStatus(subjectKey) {
   };
 
   try {
-    const [usageRes, entitlementRes] = await Promise.all([
+    const [usageRes, entitlementRes, creditRes] = await Promise.all([
       fetch(
         `${base}/rest/v1/mcp_request_usage_monthly?select=request_count,plan_code&period_start=eq.${periodStart
           .toISOString()
@@ -292,13 +292,20 @@ export async function getMcpQuotaStatus(subjectKey) {
         )}&limit=1`,
         { headers, signal: AbortSignal.timeout(5000) },
       ),
+      fetch(
+        `${base}/rest/v1/mcp_paid_credit_packs?select=credits,consumed&subject_key=eq.${encodeURIComponent(
+          subjectKey,
+        )}&revoked=eq.false`,
+        { headers, signal: AbortSignal.timeout(5000) },
+      ),
     ]);
-    if (!usageRes.ok || !entitlementRes.ok) {
+    if (!usageRes.ok || !entitlementRes.ok || !creditRes.ok) {
       throw new Error("quota status query failed");
     }
 
     const usageRows = await usageRes.json();
     const entitlementRows = await entitlementRes.json();
+    const creditRows = await creditRes.json();
     const usage = Array.isArray(usageRows) ? usageRows[0] || null : null;
     const entitlement = Array.isArray(entitlementRows)
       ? entitlementRows[0] || null
@@ -319,6 +326,15 @@ export async function getMcpQuotaStatus(subjectKey) {
             ? PRO_LIMIT()
             : FREE_LIMIT();
     const used = Number(usage?.request_count || 0);
+    const paidCredits = (Array.isArray(creditRows) ? creditRows : []).reduce(
+      (sum, row) =>
+        sum +
+        Math.max(
+          0,
+          Number(row?.credits || 0) - Number(row?.consumed || 0),
+        ),
+      0,
+    );
 
     return {
       configured: true,
@@ -327,7 +343,8 @@ export async function getMcpQuotaStatus(subjectKey) {
       requests_used: used,
       requests_limit: configuredLimit,
       requests_remaining: Math.max(0, configuredLimit - used),
-      would_block: used >= configuredLimit,
+      paid_credits: paidCredits,
+      would_block: used >= configuredLimit && paidCredits <= 0,
       reset_at: resetAt.toISOString(),
       cancel_at_period_end: Boolean(
         entitlementActive && entitlement?.cancel_at_period_end,
@@ -365,8 +382,7 @@ export function quotaExceededError(quota) {
     requests_limit: quota.request_limit,
     reset_at: quota.reset_at,
     upgrade_url: PAYWALL_URL(),
-    upgrade_tool: "upgrade_mcp_plan",
-    manage_subscription_tool: "manage_mcp_subscription",
+    upgrade_tool: "buy_mcp_requests",
   };
   return err;
 }
@@ -497,6 +513,36 @@ export async function meteredMcpAppwriteFetch(url, init = {}) {
     ...init,
     signal: init.signal || AbortSignal.timeout(15000),
   });
+}
+
+export async function grantMcpPaidCreditPack({
+  provider,
+  transactionId,
+  subjectKey,
+  credits,
+  amountMinor,
+  currency,
+}) {
+  const data = await rpc("grant_mcp_paid_credit_pack", {
+    p_provider: provider,
+    p_transaction_id: transactionId,
+    p_subject_key: subjectKey,
+    p_credits: credits,
+    p_amount_minor: amountMinor,
+    p_currency: currency,
+  });
+  return Array.isArray(data) ? data[0] : data;
+}
+
+export async function revokeMcpPaidCreditPack({
+  provider,
+  transactionId,
+}) {
+  const data = await rpc("revoke_mcp_paid_credit_pack", {
+    p_provider: provider,
+    p_transaction_id: transactionId,
+  });
+  return Array.isArray(data) ? data[0] : data;
 }
 
 export function appwriteReadUnits(operation, payload) {
