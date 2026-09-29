@@ -17,6 +17,8 @@ const FREE_LIMIT = () => Math.max(0, Number(process.env.MCP_FREE_MONTHLY_REQUEST
 const PRO_LIMIT = () => Math.max(0, Number(process.env.MCP_PRO_MONTHLY_REQUEST_LIMIT || 5000));
 const INTERNAL_LIMIT = () => Math.max(0, Number(process.env.MCP_INTERNAL_MONTHLY_REQUEST_LIMIT || 1000000));
 const PAYWALL_URL = () => process.env.MCP_UPGRADE_URL || "https://medicinesupport.app/account";
+const quotaEnforcementEnabled = () =>
+  String(process.env.MCP_QUOTA_ENFORCEMENT_ENABLED || "false").toLowerCase() === "true";
 
 function serviceReady() {
   return Boolean(SUPABASE_URL() && SERVICE_KEY());
@@ -71,8 +73,12 @@ export async function consumeMcpQuota(subjectKey) {
       p_internal_limit: INTERNAL_LIMIT(),
     });
     const row = Array.isArray(data) ? data[0] : data;
+    const withinQuota = row?.allowed !== false;
+    const enforcementEnabled = quotaEnforcementEnabled();
     return {
-      allowed: row?.allowed !== false,
+      allowed: enforcementEnabled ? withinQuota : true,
+      would_block: !withinQuota,
+      enforcement_enabled: enforcementEnabled,
       meteringConfigured: true,
       plan_code: row?.plan_code || "free",
       request_count: Number(row?.request_count || 0),
