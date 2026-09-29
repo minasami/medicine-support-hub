@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appwriteReadUnits, quotaSubject } from "../src/usage.mjs";
+import {
+  appwriteReadUnits,
+  currentMcpUsageSubject,
+  quotaSubject,
+  withMcpUsageContext,
+} from "../src/usage.mjs";
 import { buildMcpCheckoutForm } from "../src/billing.mjs";
 
 test("quota subjects are stable, scoped, and do not expose raw identifiers", () => {
@@ -35,4 +40,15 @@ test("MCP Stripe checkout metadata contains only the hashed subject key", () => 
     if (previous == null) delete process.env.MCP_PRO_STRIPE_PRICE_ID;
     else process.env.MCP_PRO_STRIPE_PRICE_ID = previous;
   }
+});
+
+test("request-local MCP usage context carries only the hashed quota subject", async () => {
+  const subject = quotaSubject({ userId: "context-user-456" });
+  assert.equal(currentMcpUsageSubject(), "");
+  await withMcpUsageContext(subject, async () => {
+    await Promise.resolve();
+    assert.equal(currentMcpUsageSubject(), subject);
+    assert.ok(!currentMcpUsageSubject().includes("context-user-456"));
+  });
+  assert.equal(currentMcpUsageSubject(), "");
 });
