@@ -35,6 +35,14 @@ jobs:
           APPWRITE_DATABASE_ID: ${{ vars.APPWRITE_DATABASE_ID || 'medicine_support_hub' }}
         run: node scripts/export-appwrite-medicines.mjs
 
+      - name: Upload complete medicine backup source
+        uses: actions/upload-artifact@v4
+        with:
+          name: appwrite-medicines-raw
+          path: scripts/reports/appwrite-medicines-raw.ndjson.gz
+          if-no-files-found: error
+          retention-days: 2
+
       - name: Diff report against the published snapshot
         run: |
           node scripts/catalog-refresh-report.mjs scripts/reports/appwrite-medicines-export.json \
