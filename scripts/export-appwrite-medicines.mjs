@@ -75,6 +75,10 @@ async function listPage(cursor) {
           "X-Appwrite-Project": PROJECT,
           ...(API_KEY ? { "X-Appwrite-Key": API_KEY } : {}),
           "Content-Type": "application/json",
+          "X-SDK-Name": "msh-catalog-export",
+          "X-SDK-Version": "2",
+          "X-SDK-Platform": "server",
+          "X-SDK-Language": "javascript",
         },
       });
 
