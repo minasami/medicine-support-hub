@@ -63,10 +63,6 @@ const OUTPUT = path.resolve(
   argValue("--output", "artifacts/appwrite-backup.sql.gz"),
 );
 
-if (!API_KEY) {
-  throw new Error("APPWRITE_API_KEY is required; use a dedicated read-only backup key.");
-}
-
 function query(method, attribute, values) {
   return JSON.stringify(
     attribute == null ? { method, values } : { method, attribute, values },
@@ -265,6 +261,10 @@ $block$;
 `;
 
 async function main() {
+  if (!API_KEY) {
+    throw new Error("APPWRITE_API_KEY is required; use a dedicated read-only backup key.");
+  }
+
   const runId = randomUUID();
   const startedAt = new Date().toISOString();
   fs.mkdirSync(path.dirname(OUTPUT), { recursive: true });
