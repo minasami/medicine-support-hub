@@ -8,7 +8,7 @@ import {
   quotaSubject,
   withMcpUsageContext,
 } from "../src/usage.mjs";
-import { buildMcpCheckoutForm } from "../src/billing.mjs";
+import { buildPaymobIntentionBody } from "../src/billing.mjs";
 
 test("quota subjects are stable, scoped, and do not expose raw identifiers", () => {
   const a = quotaSubject({ userId: "user-123" });
@@ -25,22 +25,58 @@ test("Appwrite read units follow rows returned", () => {
   assert.equal(appwriteReadUnits("listDocuments", { documents: [] }), 1);
 });
 
-test("MCP Stripe checkout metadata contains only the hashed subject key", () => {
-  const previous = process.env.MCP_PRO_STRIPE_PRICE_ID;
-  process.env.MCP_PRO_STRIPE_PRICE_ID = "price_test_mcp_pro";
+test("MCP Paymob checkout metadata contains only the hashed subject key", () => {
+  const previous = {
+    base: process.env.PAYMOB_BASE_URL,
+    publicKey: process.env.PAYMOB_PUBLIC_KEY,
+    methods: process.env.PAYMOB_PAYMENT_METHOD_IDS,
+    credits: process.env.MCP_REQUEST_PACK_CREDITS,
+    amount: process.env.MCP_REQUEST_PACK_AMOUNT_MINOR,
+    currency: process.env.MCP_REQUEST_PACK_CURRENCY,
+    mcpUrl: process.env.MCP_PUBLIC_URL,
+    site: process.env.PUBLIC_SITE_URL,
+  };
+  Object.assign(process.env, {
+    PAYMOB_BASE_URL: "https://accept.paymob.test",
+    PAYMOB_PUBLIC_KEY: "pk_test",
+    PAYMOB_PAYMENT_METHOD_IDS: "101,202",
+    MCP_REQUEST_PACK_CREDITS: "500",
+    MCP_REQUEST_PACK_AMOUNT_MINOR: "9900",
+    MCP_REQUEST_PACK_CURRENCY: "EGP",
+    MCP_PUBLIC_URL: "https://mcp.example.test",
+    PUBLIC_SITE_URL: "https://app.example.test",
+  });
   try {
-    const subject = quotaSubject({ userId: "appwrite-user-123" });
-    const form = buildMcpCheckoutForm(subject);
-    assert.equal(form.get("mode"), "subscription");
-    assert.equal(form.get("line_items[0][price]"), "price_test_mcp_pro");
-    assert.equal(form.get("metadata[mcp_subject_key]"), subject);
-    assert.equal(form.get("subscription_data[metadata][mcp_subject_key]"), subject);
-    assert.equal(form.get("metadata[subscription_code]"), "mcp_pro");
-    const serialized = form.toString();
-    assert.ok(!serialized.includes("appwrite-user-123"));
+    const { request, subjectKey } = buildPaymobIntentionBody(
+      {
+        userId: "appwrite-user-123",
+        email: "buyer@example.test",
+        name: "Mina Sami",
+      },
+      {
+        phone_number: "+201001234567",
+        purchase_id: "purchase_reference_1234",
+      },
+    );
+    assert.equal(request.extras.mcp_subject_key, subjectKey);
+    assert.match(subjectKey, /^user:[0-9a-f]{64}$/);
+    assert.deepEqual(request.payment_methods, [101, 202]);
+    assert.equal(request.extras.mcp_credits, "500");
+    assert.ok(!JSON.stringify(request.extras).includes("appwrite-user-123"));
   } finally {
-    if (previous == null) delete process.env.MCP_PRO_STRIPE_PRICE_ID;
-    else process.env.MCP_PRO_STRIPE_PRICE_ID = previous;
+    for (const [key, value] of Object.entries({
+      PAYMOB_BASE_URL: previous.base,
+      PAYMOB_PUBLIC_KEY: previous.publicKey,
+      PAYMOB_PAYMENT_METHOD_IDS: previous.methods,
+      MCP_REQUEST_PACK_CREDITS: previous.credits,
+      MCP_REQUEST_PACK_AMOUNT_MINOR: previous.amount,
+      MCP_REQUEST_PACK_CURRENCY: previous.currency,
+      MCP_PUBLIC_URL: previous.mcpUrl,
+      PUBLIC_SITE_URL: previous.site,
+    })) {
+      if (value == null) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 });
 
