@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "retention": {
+    "manifests": 2,
+    "days": 30
+  },
+  "manifests": [
+    {
+      "version": "37581d620aa96e60ce23ee03959f70516159658010bf2cd73f954822fc63797f",
+      "publishedAt": "2026-09-27T17:43:38.797Z",
+      "assets": [
+        "snapshot-37581d620aa96e60ce23ee03959f70516159658010bf2cd73f954822fc63797f-01-of-05.json",
+        "snapshot-37581d620aa96e60ce23ee03959f70516159658010bf2cd73f954822fc63797f-02-of-05.json",
+        "snapshot-37581d620aa96e60ce23ee03959f70516159658010bf2cd73f954822fc63797f-03-of-05.json",
+        "snapshot-37581d620aa96e60ce23ee03959f70516159658010bf2cd73f954822fc63797f-04-of-05.json",
+        "snapshot-37581d620aa96e60ce23ee03959f70516159658010bf2cd73f954822fc63797f-05-of-05.json"
+      ]
+    },
+    {
+      "version": "5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378",
+      "publishedAt": "2026-09-27T10:38:42.111Z",
+      "assets": [
+        "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-01-of-05.json",
+        "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-02-of-05.json",
+        "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-03-of-05.json",
+        "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-04-of-05.json",
+        "snapshot-5b5b5fe495c181dadc232a0e771cee12c018ad87ceeac98758ea727fd33e4378-05-of-05.json"
+      ]
+    }
+  ]
+}

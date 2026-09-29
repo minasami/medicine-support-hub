@@ -1,5 +1,106 @@
 {
-  "observed_at": null,
+  "observed_at": "2026-09-28T12:38:55.414Z",
   "threshold_pct": 5,
-  "items": {}
+  "items": {
+    "Zurcal": {
+      "query": "Zurcal",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    },
+    "Controloc": {
+      "query": "Controloc",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    },
+    "Augmentin": {
+      "query": "Augmentin",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    },
+    "Brufen": {
+      "query": "Brufen",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    },
+    "Cataflam": {
+      "query": "Cataflam",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    },
+    "Panadol": {
+      "query": "Panadol",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    },
+    "GABIMASH": {
+      "query": "GABIMASH",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    },
+    "Plavix": {
+      "query": "Plavix",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    },
+    "Concor": {
+      "query": "Concor",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    },
+    "Glucophage": {
+      "query": "Glucophage",
+      "canonical_id": null,
+      "name_en": null,
+      "name_ar": null,
+      "manufacturer": null,
+      "price_egp": null,
+      "url": null,
+      "observed_at": "2026-09-28T12:38:55.414Z"
+    }
+  }
 }
