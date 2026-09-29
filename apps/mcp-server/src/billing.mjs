@@ -114,6 +114,73 @@ export function signGeideaSession({
     .digest("base64");
 }
 
+
+export function signGeideaCallback({
+  amount,
+  currency,
+  orderId,
+  status,
+  merchantReferenceId,
+  timestamp,
+  publicKey = merchantPublicKey(),
+  password = apiPassword(),
+}) {
+  const amountText = Number(amount).toFixed(2);
+  if (
+    !Number.isFinite(Number(amount)) ||
+    !currency ||
+    !orderId ||
+    !status ||
+    !merchantReferenceId ||
+    !timestamp
+  ) {
+    throw billingError("Geidea callback is missing signed fields.");
+  }
+  return createHmac("sha256", password)
+    .update(
+      `${publicKey}${amountText}${currency}${orderId}${status}${merchantReferenceId}${timestamp}`,
+    )
+    .digest("base64");
+}
+
+export function verifyGeideaCallbackSignature(
+  callback,
+  {
+    publicKey = merchantPublicKey(),
+    password = apiPassword(),
+  } = {},
+) {
+  const order = callback?.order || callback || {};
+  const received = String(
+    callback?.signature ||
+      order?.signature ||
+      callback?.callbackSignature ||
+      order?.callbackSignature ||
+      "",
+  );
+  if (!received) return false;
+
+  const expected = signGeideaCallback({
+    amount: order?.amount ?? callback?.amount,
+    currency: String(order?.currency ?? callback?.currency ?? "").toUpperCase(),
+    orderId: String(order?.orderId ?? callback?.orderId ?? ""),
+    status: String(order?.status ?? callback?.status ?? ""),
+    merchantReferenceId: String(
+      order?.merchantReferenceId ?? callback?.merchantReferenceId ?? "",
+    ),
+    timestamp: String(
+      order?.timeStamp ??
+        order?.timestamp ??
+        callback?.timeStamp ??
+        callback?.timestamp ??
+        "",
+    ),
+    publicKey,
+    password,
+  });
+  return safeSecretEqual(received, expected);
+}
+
 function urlFromEnv(name, fallback) {
   const url = new URL(String(process.env[name] || fallback));
   if (url.protocol !== "https:") {
@@ -357,6 +424,9 @@ export async function handleGeideaWebhook(request, response) {
     }
 
     const callback = await readJsonBody(request);
+    if (!verifyGeideaCallbackSignature(callback)) {
+      return sendJson(response, 401, { error: "invalid_callback_signature" });
+    }
     const callbackOrder = callback?.order || callback;
     const orderId = String(callbackOrder?.orderId || "");
     if (!orderId) {
