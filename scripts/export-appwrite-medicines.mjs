@@ -29,6 +29,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import { createGzip } from "node:zlib";
 import { finished } from "node:stream/promises";
 
@@ -144,6 +145,7 @@ async function main() {
   const rawPath = path.join(reportDir, "appwrite-medicines-raw.ndjson.gz");
   const rawFile = fs.createWriteStream(rawPath);
   const rawGzip = createGzip({ level: 9 });
+  const rawHash = createHash("sha256");
   rawGzip.pipe(rawFile);
 
   const all = [];
@@ -153,10 +155,16 @@ async function main() {
   for (;;) {
     const page = await listPage(cursor);
     const docs = page.documents || [];
-    if (total == null) total = page.total ?? docs.length;
+    const pageTotal = Number(page.total ?? docs.length);
+    if (total == null) total = pageTotal;
+    else if (pageTotal !== total) {
+      throw new Error(`Appwrite medicine total changed during export (${total} -> ${pageTotal}); retry in a write-quiescent window`);
+    }
     for (const d of docs) {
       all.push(pick(d));
-      if (!rawGzip.write(JSON.stringify(d) + "\n")) {
+      const rawLine = JSON.stringify(d) + "\n";
+      rawHash.update(rawLine);
+      if (!rawGzip.write(rawLine)) {
         await new Promise((resolve) => rawGzip.once("drain", resolve));
       }
     }
@@ -170,9 +178,28 @@ async function main() {
 
   const ids = new Set(all.map((d) => d.$id));
   if (ids.size !== all.length) throw new Error("Export returned duplicate document IDs");
+  if (total !== all.length) throw new Error(`Export count mismatch: expected ${total}, got ${all.length}`);
   if (all.length < 1000) throw new Error(`Export returned only ${all.length} rows; refusing a partial snapshot`);
   rawGzip.end();
   await finished(rawFile);
+
+  const rawManifestPath = path.join(reportDir, "appwrite-medicines-raw.manifest.json");
+  fs.writeFileSync(
+    rawManifestPath,
+    JSON.stringify(
+      {
+        format: 1,
+        generated_at: new Date().toISOString(),
+        project_id: PROJECT,
+        database_id: DATABASE_ID,
+        collection_id: COLLECTION_ID,
+        document_count: all.length,
+        ndjson_sha256: rawHash.digest("hex"),
+      },
+      null,
+      2,
+    ) + "\n",
+  );
 
   const outPath = path.join(reportDir, "appwrite-medicines-export.json");
   const payload = {
@@ -187,6 +214,7 @@ async function main() {
   fs.writeFileSync(outPath, JSON.stringify(payload, null, 2));
   console.log(`\nWrote ${all.length} rows → ${outPath}`);
   console.log(`Wrote complete raw stream → ${rawPath}`);
+  console.log(`Wrote raw backup manifest → ${rawManifestPath}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
