@@ -183,6 +183,10 @@ test("Geidea callback signature follows the documented signed field order", () =
   configure();
   try {
     const body = signedCallback();
+    assert.equal(
+      body.signature,
+      "TVfQ286vXxUdn95FEScxzw8SLhII9yfr6mNOd13SrOA=",
+    );
     assert.equal(verifyGeideaCallbackSignature(body), true);
     assert.equal(
       verifyGeideaCallbackSignature({ ...body, amount: 100 }),
