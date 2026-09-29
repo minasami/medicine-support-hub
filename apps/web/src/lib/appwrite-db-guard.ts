@@ -8,7 +8,7 @@
  *    breaker so clients do not repeatedly spend requests against an exhausted allowance.
  */
 import { Databases } from "appwrite";
-import { estimateReadUnits, recordClientDbRead } from "./db-read-usage";
+import { estimateReadUnits, recordClientDbRead } from "./db-read-usage.ts";
 
 const isLocalCatalogEnabled = () => (import.meta as any).env?.VITE_LOCAL_CATALOG_ENABLED !== "false";
 
