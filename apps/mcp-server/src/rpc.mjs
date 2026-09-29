@@ -19,7 +19,11 @@ const MCP_PATH = process.env.MCP_PATH || "/mcp";
 const RATE = Number(process.env.RATE_LIMIT_PER_MIN || 60);
 const buckets = new Map();
 const sseSessions = new Map();
-const QUOTA_EXEMPT_TOOLS = new Set(["upgrade_mcp_plan", "manage_mcp_subscription"]);
+const QUOTA_EXEMPT_TOOLS = new Set([
+  "get_mcp_usage",
+  "upgrade_mcp_plan",
+  "manage_mcp_subscription",
+]);
 
 export const PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
 export { SERVER_INFO, INSTRUCTIONS, TOOLS };
