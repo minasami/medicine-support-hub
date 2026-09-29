@@ -97,8 +97,8 @@
       "destination": "/api"
     },
     {
-      "source": "/billing/paymob-webhook",
-      "destination": "/api?__path=/billing/paymob-webhook"
+      "source": "/billing/geidea-webhook",
+      "destination": "/api?__path=/billing/geidea-webhook"
     },
     {
       "source": "/",
