@@ -79,7 +79,14 @@ Platform admins can call:
 
 `GET /api/admin-db-usage?days=30`
 
-The response includes total requests/read units/errors plus breakdowns by trust level, surface, feature and collection. Treat `server` telemetry as stronger evidence; browser/Capacitor `client` telemetry is useful for attribution but is not trusted for billing decisions. Compare its estimated read-unit total to the Appwrite Console for the same interval.
+With `APPWRITE_USAGE_API_KEY` configured using only the `usage.read` scope, the response contains both:
+- `appwrite`: the authoritative `databases.operations.reads` total plus top path/SDK/client-type sources directly from Appwrite.
+- `attribution`: Medicine Support Hub's Supabase-backed feature/surface/hashed-subject ledger.
+- `reconciliation`: authoritative reads, attributed reads, the remaining unattributed gap, and attribution ratio.
+
+Without that usage key, the endpoint still returns custom attribution and explicitly marks authoritative reconciliation as unconfigured.
+
+Treat `server` custom telemetry as stronger evidence; browser/Capacitor `client` telemetry is useful for attribution but is not trusted for billing decisions. Compare its estimated read-unit total to the Appwrite Console for the same interval.
 
 A non-trivial gap should be classified as **unmetered/unknown**, not assigned to a known surface. The main remaining sources to instrument are standalone Appwrite Functions, maintenance/import scripts and any server module that creates its own `Databases` client rather than using a shared interception point.
 
@@ -87,6 +94,7 @@ A non-trivial gap should be classified as **unmetered/unknown**, not assigned to
 
 Web/API host:
 
+- `APPWRITE_USAGE_API_KEY` — server-only Appwrite key with only `usage.read`, for authoritative reconciliation.
 - `VITE_DB_USAGE_INGEST_URL` (optional; defaults to `/api/db-usage`)
 - `VITE_DB_USAGE_SURFACE` (optional override)
 - `VITE_SUPABASE_URL`
