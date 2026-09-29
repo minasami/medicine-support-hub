@@ -1,6 +1,7 @@
 import {
   createHash,
   createHmac,
+  randomUUID,
   timingSafeEqual,
 } from "node:crypto";
 import {
@@ -149,19 +150,6 @@ function normalizedPhone(value) {
   return phone.startsWith("+") ? phone : `+${phone}`;
 }
 
-function purchaseId(value) {
-  const id = String(value || "").trim();
-  if (!/^[a-zA-Z0-9_-]{16,80}$/.test(id)) {
-    throw Object.assign(
-      new Error(
-        "purchase_id must be 16–80 letters, numbers, underscores or hyphens.",
-      ),
-      { code: -32602 },
-    );
-  }
-  return id;
-}
-
 function urlFromEnv(name, fallback) {
   const raw = String(process.env[name] || fallback);
   const url = new URL(raw);
@@ -173,11 +161,11 @@ function urlFromEnv(name, fallback) {
 
 export function buildPaymobIntentionBody(
   user,
-  { phone_number, purchase_id } = {},
+  { phone_number } = {},
 ) {
   const subjectKey = subjectForUser(user);
   const phone = normalizedPhone(phone_number);
-  const purchase = purchaseId(purchase_id);
+  const purchase = randomUUID();
   const { credits, amountMinor, currency } = packConfig();
   const { firstName, lastName } = splitName(user.name);
   const reference = `mcp_${createHash("sha256")
@@ -283,7 +271,7 @@ export async function createMcpRequestPackCheckout(user, args = {}) {
   return {
     provider: "paymob",
     purpose: "mcp_request_pack",
-    purchase_id: id,
+    purchase_reference: id,
     intention_id: intention.id,
     order_id: intention.intention_order_id || null,
     checkout_url: paymobCheckoutUrl(intention.client_secret),
