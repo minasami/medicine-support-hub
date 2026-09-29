@@ -13,7 +13,7 @@
     "alerts": "node src/price-alerts.mjs --write",
     "smoke:oauth": "node scripts/test-oauth-compact-ticket.mjs && node scripts/smoke-oauth-wellknown.mjs && node scripts/smoke-oauth-authorize-bridge.mjs",
     "test:oauth-ticket": "node scripts/test-oauth-compact-ticket.mjs",
-    "test:usage": "node --test test/usage.test.mjs"
+    "test:usage": "node --test test/*.test.mjs"
   },
   "engines": {
     "node": ">=18"
