@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SERVER_INFO, INSTRUCTIONS, TOOLS, callTool } from "./tools.mjs";
-import { handlePaymobWebhook } from "./billing.mjs";
+import { handleGeideaWebhook } from "./billing.mjs";
 import {
   protectedResourceMetadata,
   authorizationServerMetadata,
@@ -296,8 +296,8 @@ export async function handleHttp(req, res) {
     return;
   }
 
-  if (path === "/billing/paymob-webhook") {
-    return handlePaymobWebhook(req, res);
+  if (path === "/billing/geidea-webhook") {
+    return handleGeideaWebhook(req, res);
   }
 
   // —— OAuth 2.1 AS + Protected Resource Metadata ——
