@@ -24,6 +24,8 @@ Incremental mode is opt-in with `--incremental`. It filters by `$updatedAt` usin
 
 Incremental snapshots are **deletion-blind** because Appwrite does not expose deleted documents as `$updatedAt` tombstones. They are changes-only backups and must be replayed on top of a prior full snapshot. Use periodic full snapshots as restore anchors.
 
+A full scan is also not an Appwrite-wide transactional snapshot: collections are read sequentially, so documents can change while a long backup is running. The backup preserves each document's Appwrite `$updatedAt` timestamp and the snapshot start/completion times so restore/audit tooling can identify this window. For strict point-in-time guarantees, use Appwrite's native backup/restore capability in addition to these independent PostgreSQL copies.
+
 ## PostgreSQL schema
 
 The target database receives an isolated `msh_backup` schema:
@@ -32,7 +34,9 @@ The target database receives an isolated `msh_backup` schema:
 - `msh_backup.collections` — raw collection metadata, attributes, indexes, and per-collection counts.
 - `msh_backup.documents` — raw JSONB documents with Appwrite IDs, timestamps and permissions.
 
-Nothing in the target application's existing public schema is modified.
+Nothing in the target application's existing public schema is modified. The script explicitly revokes `PUBLIC` access to the `msh_backup` schema and its tables. Do not add `msh_backup` to Supabase's exposed Data API schemas.
+
+Before a run is marked `complete`, the script recounts the stored documents for that snapshot and requires the target count to match the number written.
 
 ## Commands
 
