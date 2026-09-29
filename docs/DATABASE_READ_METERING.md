@@ -41,6 +41,9 @@ MCP request quota is checked before `tools/call`. Short-term IP rate limiting re
 
 Defaults (environment-overridable):
 
+Quota metering starts in **shadow mode**. `MCP_QUOTA_ENFORCEMENT_ENABLED=false` counts usage and records when a caller would have been blocked, but does not deny tool calls. Set it to `true` only after the Stripe price, webhook fulfillment, and real usage distribution have been verified.
+
+Provisional request limits:
 - free: 250 tool calls/month
 - pro: 5,000 tool calls/month
 - internal: 1,000,000 tool calls/month
@@ -49,7 +52,7 @@ The request allowance is intentionally separate from database read units: a tool
 
 The quota store uses SHA-256 subject keys. For signed-in MCP users the subject is based on Appwrite user ID; anonymous remote callers fall back to a hash of their IP. Raw identifiers are not persisted in the quota tables.
 
-When the monthly allowance is exhausted, the tool call is rejected before tool execution with JSON-RPC error code `-32029`, structured `usage_limit_reached` data, reset time and `MCP_UPGRADE_URL`.
+When enforcement is enabled and the monthly allowance is exhausted, the tool call is rejected before tool execution with JSON-RPC error code `-32029`, structured `usage_limit_reached` data, reset time and `MCP_UPGRADE_URL`.
 
 If the external metering store is unavailable, quota checks fail open so telemetry cannot become a platform outage.
 
