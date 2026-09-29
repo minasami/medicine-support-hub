@@ -28,18 +28,22 @@ function cleanText(value, max) {
 }
 
 function cleanEvent(raw) {
+  const requestedSurface = cleanText(raw?.surface, 48).toLowerCase();
+  const surface = requestedSurface === "mobile" ? "mobile" : "web";
   return {
-    timestamp: raw?.timestamp || new Date().toISOString(),
-    surface: cleanText(raw?.surface, 48) || "unknown",
+    // Browser telemetry is untrusted. Bucket it by server receipt time so a client
+    // cannot backfill/overwrite arbitrary historical periods.
+    timestamp: new Date().toISOString(),
+    surface,
     feature: cleanText(raw?.feature, 96) || "unknown",
     database_id: cleanText(raw?.database_id, 96) || "unknown",
     collection_id: cleanText(raw?.collection_id, 128) || "unknown",
     operation: cleanText(raw?.operation, 64) || "unknown",
     trust_level: "client",
     actor_key: "",
-    request_count: Math.max(0, Math.min(100000, Math.floor(Number(raw?.request_count) || 0))),
-    read_units: Math.max(0, Math.min(1000000, Math.floor(Number(raw?.read_units) || 0))),
-    error_count: Math.max(0, Math.min(100000, Math.floor(Number(raw?.error_count) || 0))),
+    request_count: Math.max(0, Math.min(500, Math.floor(Number(raw?.request_count) || 0))),
+    read_units: Math.max(0, Math.min(50000, Math.floor(Number(raw?.read_units) || 0))),
+    error_count: Math.max(0, Math.min(500, Math.floor(Number(raw?.error_count) || 0))),
   };
 }
 
