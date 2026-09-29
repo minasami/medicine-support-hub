@@ -75,6 +75,7 @@ const PUBLIC_TOOLS = [
       properties: {
         lines: {
           type: "array",
+          maxItems: 20,
           items: {
             type: "object",
             properties: {
@@ -230,6 +231,19 @@ function textResult(obj) {
 }
 
 export async function callTool(name, args = {}, auth = null) {
+  if (!TOOLS.some((tool) => tool.name === name)) {
+    throw Object.assign(new Error(`Unknown tool: ${name}`), { code: -32601 });
+  }
+  if (!args || typeof args !== "object" || Array.isArray(args)) {
+    throw Object.assign(new Error("arguments must be an object"), { code: -32602 });
+  }
+  if (JSON.stringify(args).length > 32768) {
+    throw Object.assign(new Error("Tool arguments too large"), { code: -32602 });
+  }
+  if (name === "estimate_cost" && (!Array.isArray(args.lines) || args.lines.length > 20)) {
+    throw Object.assign(new Error("Provide at most 20 estimate lines"), { code: -32602 });
+  }
+
   if (USER_TOOL_NAMES.has(name)) {
     return callUserTool(name, args, auth?.user || null);
   }
