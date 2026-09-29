@@ -5,7 +5,13 @@ name: Refresh static-to-live ID map
 on:
   schedule:
     - cron: "0 3 * * 1"   # Mondays 03:00 UTC
-  workflow_dispatch:       # manual "Run workflow"
+  workflow_dispatch:
+    inputs:
+      confirm_full_export:
+        description: "Run a full Appwrite catalog export (~86k database reads)"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -17,6 +23,9 @@ concurrency:
 
 jobs:
   map:
+    # Scheduled publication is automatic. Manual runs must explicitly acknowledge
+    # the full-catalog Appwrite read cost.
+    if: github.event_name == 'schedule' || inputs.confirm_full_export == true
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
