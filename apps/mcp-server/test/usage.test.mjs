@@ -220,3 +220,67 @@ test("per-tool read ceiling blocks before Appwrite even in shadow mode", async (
     else process.env.MCP_MAX_RESERVED_READ_UNITS_PER_TOOL = previous.max;
   }
 });
+
+
+test("Appwrite 429 stops a metered tool before fallback reads", async () => {
+  const previous = {
+    enforce: process.env.MCP_QUOTA_ENFORCEMENT_ENABLED,
+    url: process.env.SUPABASE_URL,
+    viteUrl: process.env.VITE_SUPABASE_URL,
+    key: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  };
+  const originalFetch = globalThis.fetch;
+  process.env.MCP_QUOTA_ENFORCEMENT_ENABLED = "false";
+  process.env.SUPABASE_URL = "https://ledger.test";
+  delete process.env.VITE_SUPABASE_URL;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
+
+  let appwriteCalls = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const text = String(url);
+    if (text.includes("/rest/v1/rpc/reserve_mcp_appwrite_read")) {
+      return new Response(
+        JSON.stringify([{ within_budget: true, reserved_read_units: 1, read_limit: 100000 }]),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    appwriteCalls += 1;
+    return new Response(JSON.stringify({ message: "rate limited" }), {
+      status: 429,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  try {
+    await assert.rejects(
+      withMcpUsageContext(
+        quotaSubject({ userId: "rate-limited-user" }),
+        "33333333-3333-4333-8333-333333333333",
+        "search_medicines",
+        async () => {
+          const q = encodeURIComponent(
+            JSON.stringify({ method: "limit", values: [1] }),
+          );
+          await meteredMcpAppwriteFetch(
+            `https://appwrite.test/v1/databases/db/collections/medicines/documents?queries[]=${q}`,
+          );
+        },
+      ),
+      (error) =>
+        error?.data?.error === "upstream_unavailable" &&
+        error?.data?.upstream_status === 429,
+    );
+    assert.equal(appwriteCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [name, value] of Object.entries({
+      MCP_QUOTA_ENFORCEMENT_ENABLED: previous.enforce,
+      SUPABASE_URL: previous.url,
+      VITE_SUPABASE_URL: previous.viteUrl,
+      SUPABASE_SERVICE_ROLE_KEY: previous.key,
+    })) {
+      if (value == null) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
