@@ -288,6 +288,7 @@ test("successful Paymob callback grants exactly one provider transaction pack", 
     assert.deepEqual(calls[0].body, {
       p_provider: "paymob",
       p_transaction_id: "123456789",
+      p_order_id: "777",
       p_subject_key: "user:" + "a".repeat(64),
       p_credits: 500,
       p_amount_minor: 9900,
@@ -333,6 +334,55 @@ test("refund callback revokes the pack instead of granting credits", async () =>
     assert.equal(res.body.revoked, true);
     assert.equal(calls.length, 1);
     assert.match(calls[0].url, /revoke_mcp_paid_credit_pack$/);
+    assert.deepEqual(calls[0].body, {
+      p_provider: "paymob",
+      p_order_id: "777",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv(previous);
+  }
+});
+
+
+test("refund of a child transaction revokes the signed Paymob order, not the child transaction id", async () => {
+  const previous = preserveEnv();
+  const originalFetch = globalThis.fetch;
+  configure();
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ received: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  try {
+    const obj = transaction({
+      id: 987654321,
+      has_parent_transaction: true,
+      parent_transaction: 123456789,
+      is_refunded: true,
+      refunded_amount_cents: 9900,
+    });
+    const hmac = sign(obj);
+    const res = responseCapture();
+    await handlePaymobWebhook(
+      {
+        method: "POST",
+        url: `/billing/paymob-webhook?hmac=${hmac}`,
+        body: { type: "TRANSACTION", obj },
+      },
+      res,
+    );
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.revoked, true);
+    assert.deepEqual(calls[0].body, {
+      p_provider: "paymob",
+      p_order_id: "777",
+    });
   } finally {
     globalThis.fetch = originalFetch;
     restoreEnv(previous);
