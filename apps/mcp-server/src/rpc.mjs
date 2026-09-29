@@ -12,7 +12,7 @@ import {
   getPublicBase,
 } from "./oauth.mjs";
 import { authContextFromRequest } from "./auth-context.mjs";
-import { consumeMcpQuota, quotaExceededError, quotaSubject } from "./usage.mjs";
+import { consumeMcpQuota, quotaExceededError, quotaSubject, withMcpUsageContext } from "./usage.mjs";
 
 const CORS = process.env.CORS_ORIGIN || "*";
 const MCP_PATH = process.env.MCP_PATH || "/mcp";
@@ -53,7 +53,11 @@ export async function handleRpc(body, auth = null) {
         const quota = await consumeMcpQuota(auth?.usageSubject || null);
         if (!quota.allowed) throw quotaExceededError(quota);
       }
-      return { jsonrpc: "2.0", id, result: await callTool(params?.name, params?.arguments || {}, auth) };
+      const result = await withMcpUsageContext(
+        auth?.usageSubject || null,
+        () => callTool(params?.name, params?.arguments || {}, auth),
+      );
+      return { jsonrpc: "2.0", id, result };
     }
     if (isNote) return null;
     return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } };
