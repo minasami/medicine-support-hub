@@ -765,3 +765,245 @@ revoke all on function public.reserve_mcp_appwrite_read(text,uuid,text,integer,i
   from public, anon, authenticated;
 grant execute on function public.reserve_mcp_appwrite_read(text,uuid,text,integer,integer,bigint,integer,bigint,boolean)
   to service_role;
+
+
+create table if not exists public.mcp_request_guard_accounts (
+  subject_key text primary key,
+  minute_start timestamptz not null,
+  burst_count bigint not null default 0 check (burst_count >= 0),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.mcp_request_guard_daily (
+  day_start date primary key,
+  request_count bigint not null default 0 check (request_count >= 0),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.mcp_admitted_requests (
+  request_id uuid primary key,
+  subject_key text not null,
+  tool text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists mcp_admitted_requests_subject_idx
+  on public.mcp_admitted_requests(subject_key, created_at desc);
+
+create table if not exists public.mcp_read_budget_periods (
+  period_start date primary key,
+  reserved_units bigint not null default 0 check (reserved_units >= 0),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.mcp_request_guard_accounts enable row level security;
+alter table public.mcp_request_guard_daily enable row level security;
+alter table public.mcp_admitted_requests enable row level security;
+alter table public.mcp_read_budget_periods enable row level security;
+
+revoke all on public.mcp_request_guard_accounts,
+  public.mcp_request_guard_daily,
+  public.mcp_admitted_requests,
+  public.mcp_read_budget_periods
+from public, anon, authenticated;
+
+grant all on public.mcp_request_guard_accounts,
+  public.mcp_request_guard_daily,
+  public.mcp_admitted_requests,
+  public.mcp_read_budget_periods
+to service_role;
+
+create or replace function public.admit_mcp_request_guard(
+  p_subject_key text,
+  p_request_id uuid,
+  p_tool text,
+  p_per_minute_limit bigint default 30,
+  p_global_daily_limit bigint default 5000,
+  p_enforce boolean default false
+)
+returns table(
+  within_limits boolean,
+  reason text,
+  burst_count bigint,
+  global_count bigint,
+  reset_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_minute timestamptz := date_trunc('minute', now());
+  v_day date := date_trunc('day', now() at time zone 'UTC')::date;
+  v_burst bigint;
+  v_global bigint;
+  v_within_burst boolean;
+  v_within_global boolean;
+begin
+  if p_subject_key is null or length(trim(p_subject_key)) < 8 then
+    raise exception 'invalid subject key';
+  end if;
+  if p_request_id is null then raise exception 'request id required'; end if;
+  if p_tool is null or length(p_tool) < 1 or length(p_tool) > 80 then
+    raise exception 'invalid tool';
+  end if;
+
+  insert into public.mcp_request_guard_accounts(subject_key, minute_start, burst_count)
+  values (p_subject_key, v_minute, 0)
+  on conflict (subject_key) do nothing;
+
+  select burst_count,
+         minute_start = v_minute
+    into v_burst, v_within_burst
+    from public.mcp_request_guard_accounts
+   where subject_key = p_subject_key
+   for update;
+
+  if not v_within_burst then
+    v_burst := 0;
+    update public.mcp_request_guard_accounts
+       set minute_start = v_minute, burst_count = 0, updated_at = now()
+     where subject_key = p_subject_key;
+  end if;
+
+  v_within_burst := v_burst < greatest(1, p_per_minute_limit);
+  update public.mcp_request_guard_accounts
+     set burst_count = burst_count + 1, updated_at = now()
+   where subject_key = p_subject_key
+   returning burst_count into v_burst;
+
+  insert into public.mcp_request_guard_daily(day_start, request_count)
+  values (v_day, 0)
+  on conflict (day_start) do nothing;
+
+  select request_count
+    into v_global
+    from public.mcp_request_guard_daily
+   where day_start = v_day
+   for update;
+
+  v_within_global := v_global < greatest(1, p_global_daily_limit);
+
+  if not p_enforce or (v_within_burst and v_within_global) then
+    update public.mcp_request_guard_daily
+       set request_count = request_count + 1, updated_at = now()
+     where day_start = v_day
+     returning request_count into v_global;
+
+    insert into public.mcp_admitted_requests(request_id, subject_key, tool)
+    values (p_request_id, p_subject_key, p_tool)
+    on conflict (request_id) do nothing;
+  end if;
+
+  if not v_within_burst then
+    return query select false, 'rate_limited'::text, v_burst, v_global,
+      (v_minute + interval '1 minute');
+    return;
+  end if;
+  if not v_within_global then
+    return query select false, 'platform_request_budget_exceeded'::text, v_burst, v_global,
+      (v_day + 1)::timestamptz;
+    return;
+  end if;
+
+  return query select true, null::text, v_burst, v_global, null::timestamptz;
+end;
+$$;
+
+revoke all on function public.admit_mcp_request_guard(text,uuid,text,bigint,bigint,boolean)
+from public, anon, authenticated;
+grant execute on function public.admit_mcp_request_guard(text,uuid,text,bigint,bigint,boolean)
+to service_role;
+
+create or replace function public.reserve_mcp_appwrite_read(
+  p_subject_key text,
+  p_request_id uuid,
+  p_tool text,
+  p_units bigint,
+  p_cycle_day integer default 28,
+  p_global_read_limit bigint default 100000,
+  p_enforce boolean default false
+)
+returns table(
+  within_budget boolean,
+  reason text,
+  reserved_read_units bigint,
+  read_limit bigint,
+  reset_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_start date;
+  v_reserved bigint;
+  v_limit bigint := greatest(1, p_global_read_limit);
+  v_admitted boolean;
+begin
+  if p_units is null or p_units < 1 or p_units > 100 then
+    raise exception 'invalid read units';
+  end if;
+  if p_cycle_day < 1 or p_cycle_day > 28 then
+    raise exception 'invalid cycle day';
+  end if;
+
+  select exists(
+    select 1
+      from public.mcp_admitted_requests r
+     where r.request_id = p_request_id
+       and r.subject_key = p_subject_key
+       and r.tool = p_tool
+       and r.created_at > now() - interval '30 minutes'
+  ) into v_admitted;
+
+  if not v_admitted then
+    return query select false, 'request_not_admitted'::text, 0::bigint, v_limit, null::timestamptz;
+    return;
+  end if;
+
+  v_start := make_date(
+    extract(year from now() at time zone 'UTC')::int,
+    extract(month from now() at time zone 'UTC')::int,
+    p_cycle_day
+  );
+  if v_start > (now() at time zone 'UTC')::date then
+    v_start := (v_start - interval '1 month')::date;
+  end if;
+
+  insert into public.mcp_read_budget_periods(period_start, reserved_units)
+  values (v_start, 0)
+  on conflict (period_start) do nothing;
+
+  select reserved_units
+    into v_reserved
+    from public.mcp_read_budget_periods
+   where period_start = v_start
+   for update;
+
+  if v_reserved + p_units > v_limit then
+    if not p_enforce then
+      update public.mcp_read_budget_periods
+         set reserved_units = reserved_units + p_units, updated_at = now()
+       where period_start = v_start
+       returning reserved_units into v_reserved;
+    end if;
+    return query select false, 'platform_read_budget_exceeded'::text, v_reserved, v_limit,
+      (v_start + interval '1 month')::timestamptz;
+    return;
+  end if;
+
+  update public.mcp_read_budget_periods
+     set reserved_units = reserved_units + p_units, updated_at = now()
+   where period_start = v_start
+   returning reserved_units into v_reserved;
+
+  return query select true, null::text, v_reserved, v_limit,
+    (v_start + interval '1 month')::timestamptz;
+end;
+$$;
+
+revoke all on function public.reserve_mcp_appwrite_read(text,uuid,text,bigint,integer,bigint,boolean)
+from public, anon, authenticated;
+grant execute on function public.reserve_mcp_appwrite_read(text,uuid,text,bigint,integer,bigint,boolean)
+to service_role;
