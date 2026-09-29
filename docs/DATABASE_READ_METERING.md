@@ -23,6 +23,8 @@ Only low-cardinality operational metadata is recorded:
 
 Search text, medicine queries, email addresses, patient information, prescription contents and raw IP addresses are not stored.
 
+Browser/mobile telemetry is explicitly untrusted: the ingest endpoint replaces the client timestamp with server receipt time, accepts only `web`/`mobile` surfaces, clears actor identifiers, and caps per-batch counters. The admin report separates `server_observed_reads` from `client_reported_reads` and reports over-attribution as well as an unattributed gap.
+
 ## Current interception points
 
 ### Web and Capacitor
@@ -51,6 +53,8 @@ Provisional request limits:
 The request allowance is intentionally separate from database read units: a tool call can perform zero, one or many Appwrite reads.
 
 The quota store uses SHA-256 subject keys. For signed-in MCP users the subject is based on Appwrite user ID; anonymous remote callers fall back to a hash of their IP. Raw identifiers are not persisted in the quota tables.
+
+`get_mcp_usage` is OAuth-protected and quota-exempt so a signed-in user can always inspect plan, usage, remaining allowance, reset date, and whether enforcement is active.
 
 When enforcement is enabled and the monthly allowance is exhausted, the tool call is rejected before tool execution with JSON-RPC error code `-32029`, structured `usage_limit_reached` data, reset time and `MCP_UPGRADE_URL`.
 
