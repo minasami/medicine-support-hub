@@ -98,7 +98,7 @@
     },
     {
       "source": "/billing/paymob-webhook",
-      "destination": "/api"
+      "destination": "/api?__path=/billing/paymob-webhook"
     },
     {
       "source": "/",
