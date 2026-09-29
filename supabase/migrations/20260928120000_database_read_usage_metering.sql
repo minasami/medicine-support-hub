@@ -70,9 +70,12 @@ grant all on public.mcp_entitlements to service_role;
 
 -- Provider-neutral prepaid credits. Current checkout provider is Paymob, with
 -- Google Pay/cards/mobile wallets selected by server-configured Paymob methods.
+-- Paymob order IDs are used as the revocation key because order.id is covered
+-- by Paymob's transaction-callback HMAC and remains stable across payment actions.
 create table if not exists public.mcp_paid_credit_packs (
   provider text not null,
   provider_transaction_id text not null,
+  provider_order_id text not null,
   subject_key text not null,
   credits bigint not null check (credits > 0),
   consumed bigint not null default 0 check (consumed >= 0 and consumed <= credits),
@@ -81,29 +84,31 @@ create table if not exists public.mcp_paid_credit_packs (
   revoked boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  primary key(provider, provider_transaction_id)
+  primary key(provider, provider_transaction_id),
+  unique(provider, provider_order_id)
 );
 
 create index if not exists mcp_paid_credit_packs_subject_idx
   on public.mcp_paid_credit_packs(subject_key, created_at);
 
-create table if not exists public.mcp_revoked_payments (
+create table if not exists public.mcp_revoked_payment_orders (
   provider text not null,
-  provider_transaction_id text not null,
+  provider_order_id text not null,
   created_at timestamptz not null default now(),
-  primary key(provider, provider_transaction_id)
+  primary key(provider, provider_order_id)
 );
 
 alter table public.mcp_paid_credit_packs enable row level security;
-alter table public.mcp_revoked_payments enable row level security;
-revoke all on public.mcp_paid_credit_packs, public.mcp_revoked_payments
+alter table public.mcp_revoked_payment_orders enable row level security;
+revoke all on public.mcp_paid_credit_packs, public.mcp_revoked_payment_orders
   from public, anon, authenticated;
-grant all on public.mcp_paid_credit_packs, public.mcp_revoked_payments
+grant all on public.mcp_paid_credit_packs, public.mcp_revoked_payment_orders
   to service_role;
 
 create or replace function public.grant_mcp_paid_credit_pack(
   p_provider text,
   p_transaction_id text,
+  p_order_id text,
   p_subject_key text,
   p_credits bigint,
   p_amount_minor bigint,
@@ -113,12 +118,14 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = public, pg_catalog
-as $
+as $$
 declare
   v_revoked boolean;
+  v_existing public.mcp_paid_credit_packs%rowtype;
 begin
   if coalesce(length(trim(p_provider)),0) < 1
      or coalesce(length(trim(p_transaction_id)),0) < 1
+     or coalesce(length(trim(p_order_id)),0) < 1
      or coalesce(length(trim(p_subject_key)),0) < 8
      or p_credits < 1 or p_credits > 1000000
      or p_amount_minor < 1
@@ -126,67 +133,94 @@ begin
     raise exception 'invalid paid credit grant';
   end if;
 
-  perform pg_advisory_xact_lock(hashtext(p_provider || ':' || p_transaction_id));
+  perform pg_advisory_xact_lock(hashtext(p_provider || ':order:' || p_order_id));
   v_revoked := exists(
-    select 1 from public.mcp_revoked_payments r
+    select 1 from public.mcp_revoked_payment_orders r
      where r.provider = p_provider
-       and r.provider_transaction_id = p_transaction_id
+       and r.provider_order_id = p_order_id
   );
 
+  select *
+    into v_existing
+    from public.mcp_paid_credit_packs p
+   where p.provider = p_provider
+     and p.provider_order_id = p_order_id
+   for update;
+
+  if v_existing.provider_order_id is not null then
+    if v_existing.subject_key <> p_subject_key
+       or v_existing.credits <> p_credits
+       or v_existing.amount_minor <> p_amount_minor
+       or upper(v_existing.currency) <> upper(p_currency) then
+      raise exception 'paid credit order metadata mismatch';
+    end if;
+
+    if v_revoked and not v_existing.revoked then
+      update public.mcp_paid_credit_packs
+         set revoked = true, updated_at = now()
+       where provider = p_provider
+         and provider_order_id = p_order_id;
+    end if;
+
+    return jsonb_build_object(
+      'received', true,
+      'duplicate', true,
+      'revoked', v_revoked or v_existing.revoked
+    );
+  end if;
+
   insert into public.mcp_paid_credit_packs(
-    provider, provider_transaction_id, subject_key, credits,
-    amount_minor, currency, revoked
+    provider, provider_transaction_id, provider_order_id, subject_key,
+    credits, amount_minor, currency, revoked
   ) values (
-    left(p_provider,32), left(p_transaction_id,128), left(p_subject_key,128),
-    p_credits, p_amount_minor, upper(p_currency), v_revoked
-  )
-  on conflict(provider, provider_transaction_id) do nothing;
+    left(p_provider,32), left(p_transaction_id,128), left(p_order_id,128),
+    left(p_subject_key,128), p_credits, p_amount_minor, upper(p_currency),
+    v_revoked
+  );
 
   return jsonb_build_object(
     'received', true,
-    'revoked', coalesce((
-      select p.revoked from public.mcp_paid_credit_packs p
-       where p.provider = p_provider
-         and p.provider_transaction_id = p_transaction_id
-    ), v_revoked)
+    'duplicate', false,
+    'revoked', v_revoked
   );
 end;
-$;
+$$;
 
 create or replace function public.revoke_mcp_paid_credit_pack(
   p_provider text,
-  p_transaction_id text
+  p_order_id text
 )
 returns jsonb
 language plpgsql
 security definer
 set search_path = public, pg_catalog
-as $
+as $$
 begin
   if coalesce(length(trim(p_provider)),0) < 1
-     or coalesce(length(trim(p_transaction_id)),0) < 1 then
+     or coalesce(length(trim(p_order_id)),0) < 1 then
     raise exception 'invalid paid credit revocation';
   end if;
 
-  perform pg_advisory_xact_lock(hashtext(p_provider || ':' || p_transaction_id));
-  insert into public.mcp_revoked_payments(provider, provider_transaction_id)
-  values(left(p_provider,32), left(p_transaction_id,128))
+  perform pg_advisory_xact_lock(hashtext(p_provider || ':order:' || p_order_id));
+
+  insert into public.mcp_revoked_payment_orders(provider, provider_order_id)
+  values(left(p_provider,32), left(p_order_id,128))
   on conflict do nothing;
 
   update public.mcp_paid_credit_packs
      set revoked = true, updated_at = now()
    where provider = p_provider
-     and provider_transaction_id = p_transaction_id;
+     and provider_order_id = p_order_id;
 
   return jsonb_build_object('received', true);
 end;
-$;
+$$;
 
-revoke all on function public.grant_mcp_paid_credit_pack(text,text,text,bigint,bigint,text)
+revoke all on function public.grant_mcp_paid_credit_pack(text,text,text,text,bigint,bigint,text)
   from public, anon, authenticated;
 revoke all on function public.revoke_mcp_paid_credit_pack(text,text)
   from public, anon, authenticated;
-grant execute on function public.grant_mcp_paid_credit_pack(text,text,text,bigint,bigint,text)
+grant execute on function public.grant_mcp_paid_credit_pack(text,text,text,text,bigint,bigint,text)
   to service_role;
 grant execute on function public.revoke_mcp_paid_credit_pack(text,text)
   to service_role;
@@ -359,7 +393,7 @@ begin
      and not p.revoked
      and p.consumed < p.credits
    order by p.created_at, p.provider, p.provider_transaction_id
-   for update skip locked
+   for update
    limit 1;
 
   if v_pack_transaction is not null then
