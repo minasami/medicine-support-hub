@@ -389,10 +389,22 @@ function validatePackCallback(obj) {
   }
 
   const transactionId = String(obj.id || "");
-  if (!transactionId) {
-    throw billingError("Paymob callback transaction ID is missing.");
+  const orderId = String(
+    typeof obj.order === "object" && obj.order
+      ? obj.order.id || ""
+      : obj.order || "",
+  );
+  if (!transactionId || !orderId) {
+    throw billingError("Paymob callback transaction/order ID is missing.");
   }
-  return { subjectKey, credits, amountMinor, currency, transactionId };
+  return {
+    subjectKey,
+    credits,
+    amountMinor,
+    currency,
+    transactionId,
+    orderId,
+  };
 }
 
 async function readJsonBody(request) {
@@ -466,7 +478,7 @@ export async function handlePaymobWebhook(request, response) {
     if (refunded) {
       await revokeMcpPaidCreditPack({
         provider: "paymob",
-        transactionId: pack.transactionId,
+        orderId: pack.orderId,
       });
       return sendJson(response, 200, {
         received: true,
@@ -491,6 +503,7 @@ export async function handlePaymobWebhook(request, response) {
     const grant = await grantMcpPaidCreditPack({
       provider: "paymob",
       transactionId: pack.transactionId,
+      orderId: pack.orderId,
       subjectKey: pack.subjectKey,
       credits: pack.credits,
       amountMinor: pack.amountMinor,
