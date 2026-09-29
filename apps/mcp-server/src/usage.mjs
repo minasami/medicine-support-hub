@@ -509,10 +509,21 @@ export async function meteredMcpAppwriteFetch(url, init = {}) {
   if (method === "GET") {
     await reserveMcpAppwriteRead(url);
   }
-  return fetch(url, {
+
+  const response = await fetch(url, {
     ...init,
     signal: init.signal || AbortSignal.timeout(15000),
   });
+
+  if (
+    method === "GET" &&
+    ([401, 403, 429].includes(response.status) || response.status >= 500)
+  ) {
+    throw new McpUsageGuardError("upstream_unavailable", {
+      upstream_status: response.status,
+    });
+  }
+  return response;
 }
 
 export async function grantMcpPaidCreditPack({
