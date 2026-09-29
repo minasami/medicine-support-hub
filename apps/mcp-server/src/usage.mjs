@@ -71,6 +71,7 @@ export async function consumeMcpQuota(subjectKey) {
       p_free_limit: FREE_LIMIT(),
       p_pro_limit: PRO_LIMIT(),
       p_internal_limit: INTERNAL_LIMIT(),
+      p_enforce: quotaEnforcementEnabled(),
     });
     const row = Array.isArray(data) ? data[0] : data;
     const withinQuota = row?.allowed !== false;
