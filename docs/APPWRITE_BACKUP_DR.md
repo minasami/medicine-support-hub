@@ -1,12 +1,20 @@
 # Appwrite disaster-recovery backups
 
-Medicine Support Hub keeps Appwrite as an operational database, but disaster-recovery snapshots are copied into PostgreSQL so Appwrite read exhaustion or an Appwrite outage does not remove the only recoverable copy.
+Medicine Support Hub keeps Appwrite as its operational database service, but disaster-recovery snapshots are copied into PostgreSQL so Appwrite read exhaustion or an Appwrite outage does not remove the only recoverable copy.
 
 The same immutable snapshot is written to:
 - Supabase Postgres
 - Neon Postgres
 
 Both targets use the private `msh_appwrite_backup` schema.
+
+The Appwrite project currently contains five databases. The backup includes every non-test database by default:
+- `medicine_support_hub`
+- `public`
+- `6a6109ba0000a7ddc1d2` (`Supabase Migration`, currently empty)
+- `6a6b3d9e003c8cdb54c1` (`donation_listings`, currently empty)
+
+The explicit `Test` database (`6a6b3a780027d54e9b36`) is excluded by default. Override `APPWRITE_BACKUP_EXCLUDE_DATABASES` only when a test snapshot is intentionally required.
 
 ## Why medicines reuse the weekly catalog export
 
@@ -26,18 +34,20 @@ The backup workflow consumes the raw artifact and reads the remaining collection
 Tables:
 
 - `msh_appwrite_backup.backup_runs`
+- `msh_appwrite_backup.backup_databases`
 - `msh_appwrite_backup.backup_collections`
 - `msh_appwrite_backup.backup_documents`
 
 Each document row preserves:
 
+- source database ID
 - source collection ID
 - Appwrite document ID
 - Appwrite created/updated timestamps
 - Appwrite document permissions
 - complete raw document JSON
 
-Each collection row preserves Appwrite collection metadata, attributes and indexes plus a SHA-256 digest over the exported document stream.
+Each database row preserves database metadata and aggregate counts. Each collection row preserves Appwrite collection metadata, attributes and indexes plus a SHA-256 digest over the exported document stream.
 
 Snapshots are append-only. A backup run never overwrites an older run.
 
@@ -103,9 +113,11 @@ For stronger periodic verification:
 select
   r.run_id,
   r.completed_at,
+  r.database_count,
   r.collection_count,
   r.document_count,
-  count(distinct d.collection_id) as stored_collections,
+  count(distinct d.database_id) as stored_databases,
+  count(distinct (d.database_id, d.collection_id)) as stored_collections,
   count(*) as stored_documents
 from msh_appwrite_backup.backup_runs r
 join msh_appwrite_backup.backup_documents d using (run_id)
@@ -115,7 +127,7 @@ order by r.completed_at desc
 limit 10;
 ```
 
-`stored_collections` and `stored_documents` should match the run metadata.
+`stored_databases`, `stored_collections` and `stored_documents` should match the run metadata for non-empty databases/collections; empty database metadata is verified in `backup_databases`.
 
 ## Restore procedure
 
@@ -133,6 +145,7 @@ Example extraction query:
 
 ```sql
 select
+  database_id,
   collection_id,
   document_id,
   created_at,
