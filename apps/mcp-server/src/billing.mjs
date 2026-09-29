@@ -338,12 +338,15 @@ export function verifyPaymobTransactionHmac(
 }
 
 function callbackExtras(obj) {
-  return (
+  const raw =
     obj?.data?.payment_key_claims?.extra ||
     obj?.data?.payment_key_claims?.extras ||
     obj?.payment_key_claims?.extra ||
-    {}
-  );
+    {};
+  // Intention responses expose merchant extras as creation_extras while
+  // transaction callbacks document them under payment-key claims. Accept both
+  // representations so the entitlement path is stable across Paymob flows.
+  return raw?.creation_extras || raw;
 }
 
 function validatePackCallback(obj) {
