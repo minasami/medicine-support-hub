@@ -186,26 +186,26 @@ async function* medicineDocuments() {
   }
 }
 
-function sqlString(value) {
+export function sqlString(value) {
   if (value == null) return "NULL";
   return `'${String(value).replaceAll("\u0000", "").replaceAll("'", "''")}'`;
 }
 
-function jsonSql(value) {
+export function jsonSql(value) {
   return `${sqlString(JSON.stringify(value ?? null))}::jsonb`;
 }
 
-function normalizeTimestamp(value) {
+export function normalizeTimestamp(value) {
   if (!value) return null;
   const n = Date.parse(value);
   return Number.isFinite(n) ? new Date(n).toISOString() : null;
 }
 
-function documentValue(runId, collectionId, doc) {
+export function documentValue(runId, collectionId, doc) {
   return `(${sqlString(runId)}::uuid,${sqlString(collectionId)},${sqlString(doc.$id)},${sqlString(normalizeTimestamp(doc.$createdAt))}::timestamptz,${sqlString(normalizeTimestamp(doc.$updatedAt))}::timestamptz,${jsonSql(doc.$permissions || [])},${jsonSql(doc)})`;
 }
 
-const SCHEMA_SQL = `
+export const SCHEMA_SQL = `
 create schema if not exists msh_appwrite_backup;
 
 create table if not exists msh_appwrite_backup.backup_runs(
@@ -355,7 +355,9 @@ async function main() {
   console.log(`[backup] sha256=${fileHash}`);
 }
 
-main().catch((error) => {
-  console.error("[backup] failed:", error?.message || error);
-  process.exit(1);
-});
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error("[backup] failed:", error?.message || error);
+    process.exit(1);
+  });
+}
