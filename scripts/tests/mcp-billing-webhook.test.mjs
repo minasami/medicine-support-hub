@@ -4,7 +4,9 @@ import {
   buildGeideaSessionBody,
   createMcpRequestPackCheckout,
   handleGeideaWebhook,
+  signGeideaCallback,
   signGeideaSession,
+  verifyGeideaCallbackSignature,
 } from "../../apps/mcp-server/src/billing.mjs";
 
 const ENV_KEYS = [
@@ -93,6 +95,32 @@ function paidOrder(overrides = {}) {
   };
 }
 
+
+function signedCallback(overrides = {}) {
+  const body = {
+    amount: 99,
+    currency: "EGP",
+    orderId,
+    status: "Success",
+    merchantReferenceId: purchaseId,
+    timeStamp: "2026/09/29 14:30:00",
+    responseCode: "000",
+    responseMessage: "Success",
+    detailedResponseCode: "000",
+    detailedResponseMessage: "The operation was successful",
+    ...overrides,
+  };
+  body.signature = signGeideaCallback({
+    amount: body.amount,
+    currency: body.currency,
+    orderId: body.orderId,
+    status: body.status,
+    merchantReferenceId: body.merchantReferenceId,
+    timestamp: body.timeStamp,
+  });
+  return body;
+}
+
 function purchase(overrides = {}) {
   return {
     purchase_id: purchaseId,
@@ -144,6 +172,21 @@ test("Geidea request pack is server-priced and provider reference is an opaque U
         merchantReferenceId: request.merchantReferenceId,
         timestamp: request.timestamp,
       }),
+    );
+  } finally {
+    restoreEnv(previous);
+  }
+});
+
+test("Geidea callback signature follows the documented signed field order", () => {
+  const previous = preserveEnv();
+  configure();
+  try {
+    const body = signedCallback();
+    assert.equal(verifyGeideaCallbackSignature(body), true);
+    assert.equal(
+      verifyGeideaCallbackSignature({ ...body, amount: 100 }),
+      false,
     );
   } finally {
     restoreEnv(previous);
@@ -252,6 +295,40 @@ test("Geidea webhook rejects the wrong callback secret before provider or ledger
   }
 });
 
+test("Geidea webhook rejects an invalid callback signature before provider or ledger access", async () => {
+  const previous = preserveEnv();
+  const originalFetch = globalThis.fetch;
+  configure();
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    throw new Error("unexpected fetch");
+  };
+
+  try {
+    const body = signedCallback();
+    body.signature = "invalid-signature";
+    const res = responseCapture();
+    await handleGeideaWebhook(
+      {
+        method: "POST",
+        url: "/billing/geidea-webhook",
+        headers: {
+          "x-msh-callback-secret": process.env.GEIDEA_CALLBACK_SECRET,
+        },
+        body,
+      },
+      res,
+    );
+    assert.equal(res.status, 401);
+    assert.equal(res.body.error, "invalid_callback_signature");
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv(previous);
+  }
+});
+
 test("successful Geidea callback re-fetches authoritative order before granting credits", async () => {
   const previous = preserveEnv();
   const originalFetch = globalThis.fetch;
@@ -297,11 +374,7 @@ test("successful Geidea callback re-fetches authoritative order before granting 
       headers: {
         "x-msh-callback-secret": process.env.GEIDEA_CALLBACK_SECRET,
       },
-      body: {
-        order: { orderId },
-        responseCode: "000",
-        detailedResponseCode: "000",
-      },
+      body: signedCallback(),
     };
     const res = responseCapture();
     await handleGeideaWebhook(req, res);
@@ -360,11 +433,7 @@ test("Geidea amount mismatch cannot grant credits", async () => {
         headers: {
           "x-msh-callback-secret": process.env.GEIDEA_CALLBACK_SECRET,
         },
-        body: {
-          order: { orderId },
-          responseCode: "000",
-          detailedResponseCode: "000",
-        },
+        body: signedCallback(),
       },
       res,
     );
@@ -430,11 +499,7 @@ test("refunded Geidea order revokes remaining pack credits", async () => {
         headers: {
           "x-msh-callback-secret": process.env.GEIDEA_CALLBACK_SECRET,
         },
-        body: {
-          order: { orderId },
-          responseCode: "000",
-          detailedResponseCode: "000",
-        },
+        body: signedCallback(),
       },
       res,
     );
