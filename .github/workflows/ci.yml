@@ -124,6 +124,9 @@ jobs:
           node --check scripts/promote-approved-aliases.mjs
           node --check scripts/wire-adaptive-encyclopedia.mjs
           node --check functions/adaptive-signal-aggregator/src/main.js
+          node --check api/admin-db-usage.js
+          node --check api/billing.js
+          node --check apps/mcp-server/src/billing.mjs
           node --check scripts/i18n-audit.mjs
 
   functions:
