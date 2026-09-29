@@ -1,7 +1,7 @@
 /**
- * rankDrugs — daily collaborative ranking for medicines encyclopedia.
+ * rankDrugs — weekly collaborative ranking for medicines encyclopedia.
  *
- * Schedule (document in appwrite.json): cron `0 3 * * *` (03:00 UTC daily).
+ * Schedule (appwrite.json): Sunday 02:00 UTC. The 5,000-row default scan is intentionally weekly to protect the Appwrite read budget.
  *
  * search_score formula (weights sum to 1.0):
  *   40% popularity  = log1p(search_count_30d + order_count_30d) / log1p(maxPop)
