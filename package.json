@@ -74,7 +74,9 @@
     "test:check-production": "node --test scripts/tests/check-production.test.mjs",
     "test:e2e:cloud-visibility": "node scripts/e2e/cloud-fallback-visibility.mjs",
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
-    "bench:catalog-search": "node scripts/bench-catalog-search.mjs"
+    "bench:catalog-search": "node scripts/bench-catalog-search.mjs",
+    "test:appwrite-backup": "node --test scripts/tests/appwrite-backup.test.mjs",
+    "backup:appwrite:postgres": "node scripts/export-appwrite-backup.mjs"
   },
   "private": true,
   "devDependencies": {
