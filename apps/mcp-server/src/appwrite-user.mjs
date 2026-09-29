@@ -3,6 +3,7 @@
  */
 import {
   isMcpUsageGuardError,
+  McpUsageGuardError,
   meteredMcpAppwriteFetch,
   recordMcpDbRead,
 } from "./usage.mjs";
@@ -101,6 +102,11 @@ async function listDocuments(collectionId, queries, feature = "account_tools") {
       operation: "listDocuments",
       error: new Error(`HTTP ${res.status}`),
     });
+    if ([401, 403, 429].includes(res.status) || res.status >= 500) {
+      throw new McpUsageGuardError("upstream_unavailable", {
+        upstream_status: res.status,
+      });
+    }
     throw Object.assign(
       new Error(`Appwrite list ${collectionId}: ${res.status} ${json.message || text.slice(0, 200)}`),
       { code: -32000, status: res.status, body: json },
@@ -405,6 +411,11 @@ export async function checkMyPriceAlerts(user) {
             operation: "getDocument",
             error: new Error(`HTTP ${res.status}`),
           });
+          if ([401, 403, 429].includes(res.status) || res.status >= 500) {
+            throw new McpUsageGuardError("upstream_unavailable", {
+              upstream_status: res.status,
+            });
+          }
         }
       } else if (item.canonical_id != null) {
         const docs = await listDocuments(COL.medicines, [
