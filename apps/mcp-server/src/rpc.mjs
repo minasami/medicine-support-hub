@@ -19,6 +19,7 @@ const MCP_PATH = process.env.MCP_PATH || "/mcp";
 const RATE = Number(process.env.RATE_LIMIT_PER_MIN || 60);
 const buckets = new Map();
 const sseSessions = new Map();
+const QUOTA_EXEMPT_TOOLS = new Set(["upgrade_mcp_plan", "manage_mcp_subscription"]);
 
 export const PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
 export { SERVER_INFO, INSTRUCTIONS, TOOLS };
@@ -48,8 +49,10 @@ export async function handleRpc(body, auth = null) {
     if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
     if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
     if (method === "tools/call") {
-      const quota = await consumeMcpQuota(auth?.usageSubject || null);
-      if (!quota.allowed) throw quotaExceededError(quota);
+      if (!QUOTA_EXEMPT_TOOLS.has(params?.name)) {
+        const quota = await consumeMcpQuota(auth?.usageSubject || null);
+        if (!quota.allowed) throw quotaExceededError(quota);
+      }
       return { jsonrpc: "2.0", id, result: await callTool(params?.name, params?.arguments || {}, auth) };
     }
     if (isNote) return null;
