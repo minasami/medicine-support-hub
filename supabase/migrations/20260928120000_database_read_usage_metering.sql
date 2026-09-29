@@ -46,11 +46,19 @@ create table if not exists public.mcp_entitlements (
   plan_code text not null default 'free' check (plan_code in ('free','pro','internal')),
   status text not null default 'active' check (status in ('active','inactive')),
   monthly_request_limit bigint check (monthly_request_limit is null or monthly_request_limit >= 0),
+  stripe_customer_id text,
+  stripe_subscription_id text,
+  cancel_at_period_end boolean not null default false,
   expires_at timestamptz,
   notes text,
   updated_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+
+create unique index if not exists mcp_entitlements_stripe_customer_idx
+  on public.mcp_entitlements(stripe_customer_id) where stripe_customer_id is not null;
+create unique index if not exists mcp_entitlements_stripe_subscription_idx
+  on public.mcp_entitlements(stripe_subscription_id) where stripe_subscription_id is not null;
 
 alter table public.mcp_entitlements enable row level security;
 revoke all on public.mcp_entitlements from public, anon, authenticated;
