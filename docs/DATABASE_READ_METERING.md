@@ -43,7 +43,7 @@ MCP request quota is checked before `tools/call`. Short-term IP rate limiting re
 
 Defaults (environment-overridable):
 
-Quota metering starts in **shadow mode**. `MCP_QUOTA_ENFORCEMENT_ENABLED=false` counts monthly usage, durable burst/global counters, and conservative reserved Appwrite read units without denying normal calls for quota exhaustion. Set it to `true` only after the Supabase ledger, observed usage distribution, Paymob test-mode checkout, callback verification, and pack economics have been validated.
+Quota metering starts in **shadow mode**. `MCP_QUOTA_ENFORCEMENT_ENABLED=false` counts monthly usage, durable burst/global counters, and conservative reserved Appwrite read units without denying normal calls for quota exhaustion. Set it to `true` only after the Supabase ledger, observed usage distribution, Geidea sandbox checkout, callback/order verification, and pack economics have been validated.
 
 Provisional request limits:
 - free: 250 tool calls/month
@@ -73,6 +73,7 @@ Tables:
 - `mcp_entitlements`
 - `mcp_paid_credit_packs`
 - `mcp_revoked_payment_orders`
+- `mcp_billing_purchases`
 - `mcp_request_guard`
 - `mcp_rate_usage_minute`
 - `mcp_platform_usage_daily`
@@ -86,6 +87,9 @@ RPCs:
 - `reserve_mcp_appwrite_read(...)`
 - `grant_mcp_paid_credit_pack(...)`
 - `revoke_mcp_paid_credit_pack(...)`
+- `register_mcp_billing_purchase(...)`
+- `get_mcp_billing_purchase(...)`
+- `update_mcp_billing_purchase(...)`
 - `database_read_usage_summary(timestamptz)`
 
 The hourly table is aggregated rather than one row per Appwrite request.
@@ -169,39 +173,44 @@ Those schedules are now weekly (Sunday 02:00 and 03:30 UTC) rather than daily, b
 Full catalog export is still expensive by design: one complete ~86k-row export costs roughly one catalog-sized block of database reads. It is therefore tagged separately and should be run only for deliberate catalog publication/audit work.
 
 
-## MCP paid overage: Paymob + Google Pay
+## MCP paid overage: Geidea + Google Pay
 
-Google Pay is treated as a **wallet/payment method**, not as the processor. The MCP checkout backend uses Paymob's Intention API and Unified Checkout. The server chooses the Paymob integration IDs; the merchant can include its Google Pay integration ID together with card/mobile-wallet integrations.
+Google Pay is a **wallet/payment method**, not the quota or billing ledger. The first MSH billing adapter uses Geidea Checkout in Egypt while the entitlement/credit ledger remains provider-neutral.
 
-The paid model is prepaid request packs rather than a recurring MCP Stripe subscription:
+The first rollout uses prepaid MCP request packs rather than recurring subscriptions:
 
 - `buy_mcp_requests` is OAuth-protected and quota-exempt.
-- Pack credits, amount, currency, and allowed Paymob integration IDs are server-controlled environment configuration.
-- The checkout request contains only a SHA-256 MCP subject key; raw Appwrite user IDs are not put in Paymob extras.
-- Each checkout gets a server-generated merchant reference.
-- The customer redirect never grants credits.
-- Only a Paymob `TRANSACTION` callback with a valid SHA-512 HMAC can grant or revoke credits.
-- Callback amount, currency, integration ID, pack metadata, and hashed subject must match server policy.
-- Paid packs are idempotent per Paymob order and successful transaction.
-- Refund/void callbacks revoke by Paymob `order.id`, which is included in Paymob's signed HMAC field set; a revocation tombstone prevents a later/replayed success callback from restoring credits.
+- Pack credits, amount, and currency are server-controlled.
+- The MCP creates a random purchase UUID and stores the hashed MCP subject + pack policy in Supabase before opening the provider session.
+- The Geidea `merchantReferenceId` contains only that opaque purchase UUID; raw Appwrite user IDs are not placed in the provider reference.
+- The checkout redirect never grants credits.
+- The callback must carry the configured server callback secret, and MSH then re-fetches the order directly from Geidea using merchant credentials before fulfillment.
+- The authoritative Geidea order must match the stored purchase amount/currency and have successful/paid status plus a successful Pay transaction.
+- Paid packs are idempotent per provider order/transaction in the durable credit ledger.
+- A refunded/voided order revokes the remaining request pack and creates a durable revocation tombstone so replay cannot restore it.
 - The ledger never spends paid credits in shadow mode.
-- Once the monthly allowance is exhausted under enforcement, one unused paid credit is consumed per admitted normal tool call. Durable platform burst/read circuit breakers still apply to paid callers.
+- Once the monthly allowance is exhausted under enforcement, one unused paid credit is consumed per admitted normal tool call. Durable request/read circuit breakers still apply to paid callers.
+
+Google Pay is surfaced by Geidea Checkout when it is enabled on the Geidea merchant account. MSH does not hard-code a wallet-specific purchase path, so cards and other enabled Geidea methods can coexist with Google Pay.
 
 Required MCP server configuration:
 
-- `PAYMOB_SECRET_KEY`
-- `PAYMOB_PUBLIC_KEY`
-- `PAYMOB_HMAC_SECRET`
-- `PAYMOB_PAYMENT_METHOD_IDS`
+- `GEIDEA_API_BASE_URL=https://api.merchant.geidea.net`
+- `GEIDEA_HPP_BASE_URL=https://www.merchant.geidea.net`
+- `GEIDEA_MERCHANT_PUBLIC_KEY`
+- `GEIDEA_API_PASSWORD`
+- `GEIDEA_CALLBACK_SECRET`
 - `MCP_REQUEST_PACK_CREDITS`
 - `MCP_REQUEST_PACK_AMOUNT_MINOR`
-- `MCP_REQUEST_PACK_CURRENCY` (default `EGP`)
-- `MCP_PAYMOB_NOTIFICATION_URL`
-- `MCP_PAYMOB_RETURN_URL`
+- `MCP_REQUEST_PACK_CURRENCY=EGP`
+- `MCP_GEIDEA_CALLBACK_URL`
+- `MCP_GEIDEA_RETURN_URL`
 
-Configure the same transaction-processed callback URL in the Paymob dashboard for **every enabled integration ID**, including Google Pay. Paymob documents the per-intention `notification_url` override as card-only, so the integration-level callback configuration is the cross-method requirement.
+The current callback implementation deliberately does not trust callback payment fields as the source of truth. It authenticates the callback using the configured callback header secret and then retrieves the order from Geidea server-to-server before granting credits. Once Geidea sandbox payloads are available, add Geidea's documented callback-signature validation as an additional control rather than weakening this order re-verification.
 
-The existing root Stripe platform billing remains separate for unrelated platform payment flows. Stripe subscription events no longer activate MCP quota entitlements.
+Geidea also supports subscription/recurring-payment flows, so a future recurring MCP Pro plan can use a second adapter path without changing the quota/read-budget ledger. The initial prepaid-pack rollout is intentionally simpler to reconcile and reverse.
+
+The existing root Stripe platform billing remains separate for unrelated platform payment flows. Stripe subscription events do not activate MCP request credits.
 
 ## Durable MCP safety budgets
 
