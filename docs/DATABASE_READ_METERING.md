@@ -177,3 +177,38 @@ Required server configuration:
 - The Supabase migration must be applied before webhook fulfillment.
 
 No raw Appwrite user ID or email is written to the MCP entitlement or Stripe metadata by this flow.
+
+
+## Durable MCP safety budgets
+
+The MCP now has two layers of request protection plus a pre-read database guard:
+
+1. The existing process-local/IP burst limiter remains as a cheap first line of defense.
+2. `admit_mcp_request_guard` records per-subject minute usage and platform-wide daily request usage in Supabase so limits survive horizontal scaling/restarts.
+3. Before every MCP Appwrite GET, `reserve_mcp_appwrite_read` conservatively reserves the query's maximum possible row count against a platform MCP read pool for the Appwrite billing cycle.
+
+Default environment policy:
+- `MCP_ACCOUNT_REQUESTS_PER_MINUTE=30`
+- `MCP_GLOBAL_DAILY_REQUEST_LIMIT=5000`
+- `MCP_GLOBAL_APPWRITE_READ_LIMIT=100000`
+- `MCP_APPWRITE_CYCLE_DAY=28`
+- `MCP_MAX_DB_READ_CALLS_PER_TOOL=64`
+- `MCP_MAX_RESERVED_READ_UNITS_PER_TOOL=1000`
+
+The last two are hard per-tool safety ceilings and apply even while quota enforcement is in shadow mode. They prevent a single admitted tool invocation from unexpectedly fanning out into an unbounded number of Appwrite reads.
+
+The durable platform/request/read budgets follow `MCP_QUOTA_ENFORCEMENT_ENABLED`:
+- `false`: record counters and `would_block` behavior while allowing normal calls.
+- `true`: deny before tool execution/read when a durable limit is exceeded.
+- when enforcement is `true`, loss of the Supabase quota ledger fails **closed** rather than silently allowing unmetered Appwrite access.
+
+Read reservation is intentionally conservative: a list query reserves its requested `limit` (or Appwrite's default bound), while actual returned rows continue to be recorded in the attribution ledger. Reserved units are not released when fewer rows are returned; the global MCP read pool therefore acts as a safety budget, not an exact billing counter. Appwrite's `databases.operations.reads` remains the exact authoritative source.
+
+Fallback safety:
+- MCP usage-control errors are never swallowed by medicine-search/detail/watchlist fallback paths.
+- Appwrite 401/403/429 and 5xx responses stop fallback chains instead of generating more database attempts.
+- JSON-RPC tool notifications do not execute billable tools.
+- batches are limited to 10 non-nested requests.
+- HTTP request bodies are capped at 64 KiB.
+- tool arguments are capped at 32 KiB and `estimate_cost` accepts at most 20 lines.
+- `X-Forwarded-For` is trusted only when `MCP_TRUST_PROXY=true`; otherwise the server socket address is used.
