@@ -27,7 +27,7 @@ function cleanText(value, max) {
   return String(value || "").trim().slice(0, max);
 }
 
-function cleanEvent(raw) {
+export function cleanEvent(raw) {
   const requestedSurface = cleanText(raw?.surface, 48).toLowerCase();
   const surface = requestedSurface === "mobile" ? "mobile" : "web";
   return {
