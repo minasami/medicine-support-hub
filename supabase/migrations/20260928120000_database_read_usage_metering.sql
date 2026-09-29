@@ -46,8 +46,9 @@ create table if not exists public.mcp_entitlements (
   plan_code text not null default 'free' check (plan_code in ('free','pro','internal')),
   status text not null default 'active' check (status in ('active','inactive')),
   monthly_request_limit bigint check (monthly_request_limit is null or monthly_request_limit >= 0),
-  stripe_customer_id text,
-  stripe_subscription_id text,
+  provider text,
+  provider_customer_id text,
+  provider_subscription_id text,
   cancel_at_period_end boolean not null default false,
   expires_at timestamptz,
   notes text,
@@ -55,14 +56,140 @@ create table if not exists public.mcp_entitlements (
   created_at timestamptz not null default now()
 );
 
-create unique index if not exists mcp_entitlements_stripe_customer_idx
-  on public.mcp_entitlements(stripe_customer_id) where stripe_customer_id is not null;
-create unique index if not exists mcp_entitlements_stripe_subscription_idx
-  on public.mcp_entitlements(stripe_subscription_id) where stripe_subscription_id is not null;
+create unique index if not exists mcp_entitlements_provider_customer_idx
+  on public.mcp_entitlements(provider, provider_customer_id)
+  where provider is not null and provider_customer_id is not null;
+create unique index if not exists mcp_entitlements_provider_subscription_idx
+  on public.mcp_entitlements(provider, provider_subscription_id)
+  where provider is not null and provider_subscription_id is not null;
 
 alter table public.mcp_entitlements enable row level security;
 revoke all on public.mcp_entitlements from public, anon, authenticated;
 grant all on public.mcp_entitlements to service_role;
+
+
+-- Provider-neutral prepaid credits. Current checkout provider is Paymob, with
+-- Google Pay/cards/mobile wallets selected by server-configured Paymob methods.
+create table if not exists public.mcp_paid_credit_packs (
+  provider text not null,
+  provider_transaction_id text not null,
+  subject_key text not null,
+  credits bigint not null check (credits > 0),
+  consumed bigint not null default 0 check (consumed >= 0 and consumed <= credits),
+  amount_minor bigint not null check (amount_minor > 0),
+  currency text not null check (length(currency) = 3),
+  revoked boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key(provider, provider_transaction_id)
+);
+
+create index if not exists mcp_paid_credit_packs_subject_idx
+  on public.mcp_paid_credit_packs(subject_key, created_at);
+
+create table if not exists public.mcp_revoked_payments (
+  provider text not null,
+  provider_transaction_id text not null,
+  created_at timestamptz not null default now(),
+  primary key(provider, provider_transaction_id)
+);
+
+alter table public.mcp_paid_credit_packs enable row level security;
+alter table public.mcp_revoked_payments enable row level security;
+revoke all on public.mcp_paid_credit_packs, public.mcp_revoked_payments
+  from public, anon, authenticated;
+grant all on public.mcp_paid_credit_packs, public.mcp_revoked_payments
+  to service_role;
+
+create or replace function public.grant_mcp_paid_credit_pack(
+  p_provider text,
+  p_transaction_id text,
+  p_subject_key text,
+  p_credits bigint,
+  p_amount_minor bigint,
+  p_currency text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $
+declare
+  v_revoked boolean;
+begin
+  if coalesce(length(trim(p_provider)),0) < 1
+     or coalesce(length(trim(p_transaction_id)),0) < 1
+     or coalesce(length(trim(p_subject_key)),0) < 8
+     or p_credits < 1 or p_credits > 1000000
+     or p_amount_minor < 1
+     or coalesce(length(trim(p_currency)),0) <> 3 then
+    raise exception 'invalid paid credit grant';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext(p_provider || ':' || p_transaction_id));
+  v_revoked := exists(
+    select 1 from public.mcp_revoked_payments r
+     where r.provider = p_provider
+       and r.provider_transaction_id = p_transaction_id
+  );
+
+  insert into public.mcp_paid_credit_packs(
+    provider, provider_transaction_id, subject_key, credits,
+    amount_minor, currency, revoked
+  ) values (
+    left(p_provider,32), left(p_transaction_id,128), left(p_subject_key,128),
+    p_credits, p_amount_minor, upper(p_currency), v_revoked
+  )
+  on conflict(provider, provider_transaction_id) do nothing;
+
+  return jsonb_build_object(
+    'received', true,
+    'revoked', coalesce((
+      select p.revoked from public.mcp_paid_credit_packs p
+       where p.provider = p_provider
+         and p.provider_transaction_id = p_transaction_id
+    ), v_revoked)
+  );
+end;
+$;
+
+create or replace function public.revoke_mcp_paid_credit_pack(
+  p_provider text,
+  p_transaction_id text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $
+begin
+  if coalesce(length(trim(p_provider)),0) < 1
+     or coalesce(length(trim(p_transaction_id)),0) < 1 then
+    raise exception 'invalid paid credit revocation';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext(p_provider || ':' || p_transaction_id));
+  insert into public.mcp_revoked_payments(provider, provider_transaction_id)
+  values(left(p_provider,32), left(p_transaction_id,128))
+  on conflict do nothing;
+
+  update public.mcp_paid_credit_packs
+     set revoked = true, updated_at = now()
+   where provider = p_provider
+     and provider_transaction_id = p_transaction_id;
+
+  return jsonb_build_object('received', true);
+end;
+$;
+
+revoke all on function public.grant_mcp_paid_credit_pack(text,text,text,bigint,bigint,text)
+  from public, anon, authenticated;
+revoke all on function public.revoke_mcp_paid_credit_pack(text,text)
+  from public, anon, authenticated;
+grant execute on function public.grant_mcp_paid_credit_pack(text,text,text,bigint,bigint,text)
+  to service_role;
+grant execute on function public.revoke_mcp_paid_credit_pack(text,text)
+  to service_role;
 
 create or replace function public.ingest_database_read_usage(p_events jsonb)
 returns bigint
@@ -157,7 +284,8 @@ declare
   v_limit bigint;
   v_count bigint;
   v_override bigint;
-  v_would_allow boolean;
+  v_pack_provider text;
+  v_pack_transaction text;
 begin
   if p_subject_key is null or length(trim(p_subject_key)) < 8 then
     raise exception 'invalid subject key';
@@ -191,23 +319,65 @@ begin
   select u.request_count
     into v_count
     from public.mcp_request_usage_monthly u
-   where u.subject_key = p_subject_key and u.period_start = v_period
+   where u.subject_key = p_subject_key
+     and u.period_start = v_period
    for update;
 
-  v_would_allow := v_count < v_limit;
-  if not v_would_allow and p_enforce then
-    return query select false, v_plan, v_count, v_limit, (v_period + interval '1 month')::timestamptz;
+  if v_count < v_limit then
+    update public.mcp_request_usage_monthly
+       set request_count = request_count + 1,
+           plan_code = v_plan,
+           updated_at = now()
+     where subject_key = p_subject_key and period_start = v_period
+     returning public.mcp_request_usage_monthly.request_count into v_count;
+
+    return query
+    select true, v_plan, v_count, v_limit,
+           (v_period + interval '1 month')::timestamptz;
     return;
   end if;
 
-  update public.mcp_request_usage_monthly
-     set request_count = request_count + 1,
-         plan_code = v_plan,
-         updated_at = now()
-   where subject_key = p_subject_key and period_start = v_period
-   returning public.mcp_request_usage_monthly.request_count into v_count;
+  -- Shadow mode observes the overage but never spends paid credits.
+  if not p_enforce then
+    update public.mcp_request_usage_monthly
+       set request_count = request_count + 1,
+           plan_code = v_plan,
+           updated_at = now()
+     where subject_key = p_subject_key and period_start = v_period
+     returning public.mcp_request_usage_monthly.request_count into v_count;
 
-  return query select v_would_allow, v_plan, v_count, v_limit, (v_period + interval '1 month')::timestamptz;
+    return query
+    select false, v_plan, v_count, v_limit,
+           (v_period + interval '1 month')::timestamptz;
+    return;
+  end if;
+
+  select p.provider, p.provider_transaction_id
+    into v_pack_provider, v_pack_transaction
+    from public.mcp_paid_credit_packs p
+   where p.subject_key = p_subject_key
+     and not p.revoked
+     and p.consumed < p.credits
+   order by p.created_at, p.provider, p.provider_transaction_id
+   for update skip locked
+   limit 1;
+
+  if v_pack_transaction is not null then
+    update public.mcp_paid_credit_packs
+       set consumed = consumed + 1,
+           updated_at = now()
+     where provider = v_pack_provider
+       and provider_transaction_id = v_pack_transaction;
+
+    return query
+    select true, 'paid_pack'::text, v_count, v_limit,
+           (v_period + interval '1 month')::timestamptz;
+    return;
+  end if;
+
+  return query
+  select false, v_plan, v_count, v_limit,
+         (v_period + interval '1 month')::timestamptz;
 end;
 $$;
 
