@@ -746,8 +746,8 @@ begin
    where cycle_start = v_cycle;
 
   update public.mcp_request_guard
-     set read_attempts = read_attempts + 1,
-         reserved_read_units = reserved_read_units + p_units
+     set read_attempts = public.mcp_request_guard.read_attempts + 1,
+         reserved_read_units = public.mcp_request_guard.reserved_read_units + p_units
    where request_id = p_request_id;
 
   return query
