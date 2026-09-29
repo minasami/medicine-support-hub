@@ -23,8 +23,9 @@ test("backup document SQL preserves Appwrite identity, timestamps, permissions a
     patient_note: "don't lose this",
     nested: { dose: "5 mg" },
   };
-  const sql = documentValue(runId, "prescriptions", doc);
+  const sql = documentValue(runId, "medicine_support_hub", "prescriptions", doc);
   assert.match(sql, /11111111-1111-4111-8111-111111111111/);
+  assert.match(sql, /medicine_support_hub/);
   assert.match(sql, /prescriptions/);
   assert.match(sql, /rx_''_1/);
   assert.match(sql, /read\(\"user:abc\"\)/);
@@ -50,6 +51,13 @@ test("backup schema is private by default", () => {
 });
 
 test("backup tables are append-only by run id", () => {
-  assert.match(SCHEMA_SQL, /primary key\(run_id, collection_id, document_id\)/);
-  assert.match(SCHEMA_SQL, /primary key\(run_id, collection_id\)/);
+  assert.match(
+    SCHEMA_SQL,
+    /primary key\(run_id, database_id, collection_id, document_id\)/,
+  );
+  assert.match(
+    SCHEMA_SQL,
+    /primary key\(run_id, database_id, collection_id\)/,
+  );
+  assert.match(SCHEMA_SQL, /primary key\(run_id, database_id\)/);
 });
