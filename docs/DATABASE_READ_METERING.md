@@ -142,3 +142,23 @@ The production usage stream showed that the formerly dominant web-SDK medicine r
 Those schedules are now weekly (Sunday 02:00 and 03:30 UTC) rather than daily, before the Monday signed-catalog refresh. This lowers the predictable medicine scan budget from roughly 49,000 rows/week to roughly 7,000 rows/week, before their smaller supporting reads.
 
 Full catalog export is still expensive by design: one complete ~86k-row export costs roughly one catalog-sized block of database reads. It is therefore tagged separately and should be run only for deliberate catalog publication/audit work.
+
+
+## MCP Pro Stripe paywall
+
+Quota enforcement is connected to Stripe without linking Appwrite and Supabase users by email.
+
+- `upgrade_mcp_plan` is OAuth-protected and quota-exempt. It creates a Stripe subscription Checkout session.
+- Checkout/subscription metadata contains only the SHA-256 MCP subject key plus `subscription_code=mcp_pro`.
+- The signed Stripe webhook in `api/billing.js` projects subscription lifecycle events into `mcp_entitlements`.
+- Active/trialing subscriptions on the configured `MCP_PRO_STRIPE_PRICE_ID` activate the Pro MCP limit.
+- Canceled/inactive subscriptions remove active Pro entitlement. A wrong Stripe price cannot retain Pro.
+- `manage_mcp_subscription` is also quota-exempt and creates a Stripe Billing Portal session for an existing MCP customer.
+- Already-active Pro users are not offered a duplicate Checkout session.
+
+Required server configuration:
+- MCP host: `STRIPE_SECRET_KEY`, `MCP_PRO_STRIPE_PRICE_ID`, and optional success/cancel/portal URLs.
+- Billing webhook host: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `MCP_PRO_STRIPE_PRICE_ID`, Supabase service-role configuration.
+- The Supabase migration must be applied before webhook fulfillment.
+
+No raw Appwrite user ID or email is written to the MCP entitlement or Stripe metadata by this flow.
