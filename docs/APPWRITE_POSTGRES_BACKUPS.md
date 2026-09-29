@@ -100,3 +100,22 @@ pnpm run backup:appwrite -- --allow-capped-totals --max-reads 120000
 ```
 
 The legacy single-target `BACKUP_DATABASE_URL` + `BACKUP_TARGET_LABEL` form remains supported.
+
+
+## Manual GitHub Actions runner
+
+The draft includes `.github/workflows/appwrite-postgres-backup.yml`. It is **workflow-dispatch only**; there is no recurring schedule until both destinations and the read budget have been verified.
+
+Repository secrets expected:
+
+- `APPWRITE_BACKUP_API_KEY` — dedicated read-only Appwrite key.
+- `SUPABASE_BACKUP_DATABASE_URL` — privileged PostgreSQL connection used only by the backup runner.
+- `NEON_BACKUP_DATABASE_URL` — privileged PostgreSQL connection used only by the backup runner.
+- `APPWRITE_PROJECT_ID` is optional; the Medicine Support Hub project ID is the workflow fallback.
+
+The workflow accepts:
+- `mode=plan|full|incremental`
+- `max_reads` hard source-read ceiling
+- `allow_capped_totals` explicit acknowledgement for capped/unknown Appwrite totals
+
+Start with `mode=plan`. A full run containing `medicines` should only be dispatched after reviewing the lower-bound output and intentionally selecting a ceiling large enough for the known ~86k catalog plus the other selected collections.
