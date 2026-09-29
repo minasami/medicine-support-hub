@@ -1,5 +1,6 @@
 import {
   isMcpUsageGuardError,
+  McpUsageGuardError,
   meteredMcpAppwriteFetch,
   recordMcpDbRead,
 } from "./usage.mjs";
@@ -77,7 +78,7 @@ async function listDocuments(queries, feature = "catalog") {
       error: new Error(`HTTP ${res.status}`),
     });
     if ([401, 403, 429].includes(res.status) || res.status >= 500) {
-      throw new (await import("./usage.mjs")).McpUsageGuardError(
+      throw new McpUsageGuardError(
         "upstream_unavailable",
         { upstream_status: res.status },
       );
@@ -179,7 +180,7 @@ export async function getMedicine(id) {
       error: new Error(`HTTP ${res.status}`),
     });
     if ([401, 403, 429].includes(res.status) || res.status >= 500) {
-      throw new (await import("./usage.mjs")).McpUsageGuardError(
+      throw new McpUsageGuardError(
         "upstream_unavailable",
         { upstream_status: res.status },
       );
