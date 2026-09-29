@@ -448,6 +448,8 @@ export async function reserveMcpAppwriteRead(url) {
       p_units: bound,
       p_cycle_day: APPWRITE_CYCLE_DAY(),
       p_global_read_limit: GLOBAL_READ_LIMIT(),
+      p_max_calls: MAX_DB_CALLS_PER_TOOL(),
+      p_max_tool_units: MAX_RESERVED_READS_PER_TOOL(),
       p_enforce: enforcementEnabled,
     });
     const row = Array.isArray(data) ? data[0] : data;
