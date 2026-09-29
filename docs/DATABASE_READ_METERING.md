@@ -43,7 +43,7 @@ MCP request quota is checked before `tools/call`. Short-term IP rate limiting re
 
 Defaults (environment-overridable):
 
-Quota metering starts in **shadow mode**. `MCP_QUOTA_ENFORCEMENT_ENABLED=false` counts usage and records when a caller would have been blocked, but does not deny tool calls. Set it to `true` only after the Stripe price, webhook fulfillment, and real usage distribution have been verified.
+Quota metering starts in **shadow mode**. `MCP_QUOTA_ENFORCEMENT_ENABLED=false` counts monthly usage, durable burst/global counters, and conservative reserved Appwrite read units without denying normal calls for quota exhaustion. Set it to `true` only after the Supabase ledger, observed usage distribution, Paymob test-mode checkout, callback verification, and pack economics have been validated.
 
 Provisional request limits:
 - free: 250 tool calls/month
@@ -56,9 +56,9 @@ The quota store uses SHA-256 subject keys. For signed-in MCP users the subject i
 
 `get_mcp_usage` is OAuth-protected and quota-exempt so a signed-in user can always inspect plan, usage, remaining allowance, reset date, and whether enforcement is active.
 
-When enforcement is enabled and the monthly allowance is exhausted, the tool call is rejected before tool execution with JSON-RPC error code `-32029`, structured `usage_limit_reached` data, reset time and `MCP_UPGRADE_URL`.
+When enforcement is enabled and the monthly allowance is exhausted, an unused prepaid request credit is consumed if one exists. Otherwise the tool call is rejected before tool execution with JSON-RPC error code `-32029`, structured `usage_limit_reached` data, reset time, `MCP_UPGRADE_URL`, and the `buy_mcp_requests` tool hint.
 
-If the external metering store is unavailable, quota checks fail open so telemetry cannot become a platform outage.
+Shadow mode never consumes paid credits. When enforcement is enabled, loss of the durable Supabase quota ledger fails **closed** before further Appwrite access.
 
 ## Storage
 
@@ -71,11 +71,21 @@ Tables:
 - `database_read_usage_hourly`
 - `mcp_request_usage_monthly`
 - `mcp_entitlements`
+- `mcp_paid_credit_packs`
+- `mcp_revoked_payment_orders`
+- `mcp_request_guard`
+- `mcp_rate_usage_minute`
+- `mcp_platform_usage_daily`
+- `mcp_platform_read_cycles`
 
 RPCs:
 
 - `ingest_database_read_usage(jsonb)`
 - `consume_mcp_request_quota(...)`
+- `admit_mcp_request_guard(...)`
+- `reserve_mcp_appwrite_read(...)`
+- `grant_mcp_paid_credit_pack(...)`
+- `revoke_mcp_paid_credit_pack(...)`
 - `database_read_usage_summary(timestamptz)`
 
 The hourly table is aggregated rather than one row per Appwrite request.
@@ -159,25 +169,39 @@ Those schedules are now weekly (Sunday 02:00 and 03:30 UTC) rather than daily, b
 Full catalog export is still expensive by design: one complete ~86k-row export costs roughly one catalog-sized block of database reads. It is therefore tagged separately and should be run only for deliberate catalog publication/audit work.
 
 
-## MCP Pro Stripe paywall
+## MCP paid overage: Paymob + Google Pay
 
-Quota enforcement is connected to Stripe without linking Appwrite and Supabase users by email.
+Google Pay is treated as a **wallet/payment method**, not as the processor. The MCP checkout backend uses Paymob's Intention API and Unified Checkout. The server chooses the Paymob integration IDs; the merchant can include its Google Pay integration ID together with card/mobile-wallet integrations.
 
-- `upgrade_mcp_plan` is OAuth-protected and quota-exempt. It creates a Stripe subscription Checkout session.
-- Checkout/subscription metadata contains only the SHA-256 MCP subject key plus `subscription_code=mcp_pro`.
-- The signed Stripe webhook in `api/billing.js` projects subscription lifecycle events into `mcp_entitlements`.
-- Active/trialing subscriptions on the configured `MCP_PRO_STRIPE_PRICE_ID` activate the Pro MCP limit.
-- Canceled/inactive subscriptions remove active Pro entitlement. A wrong Stripe price cannot retain Pro.
-- `manage_mcp_subscription` is also quota-exempt and creates a Stripe Billing Portal session for an existing MCP customer.
-- Already-active Pro users are not offered a duplicate Checkout session.
+The paid model is prepaid request packs rather than a recurring MCP Stripe subscription:
 
-Required server configuration:
-- MCP host: `STRIPE_SECRET_KEY`, `MCP_PRO_STRIPE_PRICE_ID`, and optional success/cancel/portal URLs.
-- Billing webhook host: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `MCP_PRO_STRIPE_PRICE_ID`, Supabase service-role configuration.
-- The Supabase migration must be applied before webhook fulfillment.
+- `buy_mcp_requests` is OAuth-protected and quota-exempt.
+- Pack credits, amount, currency, and allowed Paymob integration IDs are server-controlled environment configuration.
+- The checkout request contains only a SHA-256 MCP subject key; raw Appwrite user IDs are not put in Paymob extras.
+- Each checkout gets a server-generated merchant reference.
+- The customer redirect never grants credits.
+- Only a Paymob `TRANSACTION` callback with a valid SHA-512 HMAC can grant or revoke credits.
+- Callback amount, currency, integration ID, pack metadata, and hashed subject must match server policy.
+- Paid packs are idempotent per Paymob order and successful transaction.
+- Refund/void callbacks revoke by Paymob `order.id`, which is included in Paymob's signed HMAC field set; a revocation tombstone prevents a later/replayed success callback from restoring credits.
+- The ledger never spends paid credits in shadow mode.
+- Once the monthly allowance is exhausted under enforcement, one unused paid credit is consumed per admitted normal tool call. Durable platform burst/read circuit breakers still apply to paid callers.
 
-No raw Appwrite user ID or email is written to the MCP entitlement or Stripe metadata by this flow.
+Required MCP server configuration:
 
+- `PAYMOB_SECRET_KEY`
+- `PAYMOB_PUBLIC_KEY`
+- `PAYMOB_HMAC_SECRET`
+- `PAYMOB_PAYMENT_METHOD_IDS`
+- `MCP_REQUEST_PACK_CREDITS`
+- `MCP_REQUEST_PACK_AMOUNT_MINOR`
+- `MCP_REQUEST_PACK_CURRENCY` (default `EGP`)
+- `MCP_PAYMOB_NOTIFICATION_URL`
+- `MCP_PAYMOB_RETURN_URL`
+
+Configure the same transaction-processed callback URL in the Paymob dashboard for **every enabled integration ID**, including Google Pay. Paymob documents the per-intention `notification_url` override as card-only, so the integration-level callback configuration is the cross-method requirement.
+
+The existing root Stripe platform billing remains separate for unrelated platform payment flows. Stripe subscription events no longer activate MCP quota entitlements.
 
 ## Durable MCP safety budgets
 
