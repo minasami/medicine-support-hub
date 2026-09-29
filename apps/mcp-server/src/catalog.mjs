@@ -76,6 +76,12 @@ async function listDocuments(queries, feature = "catalog") {
       operation: "listDocuments",
       error: new Error(`HTTP ${res.status}`),
     });
+    if ([401, 403, 429].includes(res.status) || res.status >= 500) {
+      throw new (await import("./usage.mjs")).McpUsageGuardError(
+        "upstream_unavailable",
+        { upstream_status: res.status },
+      );
+    }
     throw new Error(`Appwrite ${res.status}: ${text.slice(0, 300)}`);
   }
   const data = await res.json();
@@ -172,6 +178,12 @@ export async function getMedicine(id) {
       operation: "getDocument",
       error: new Error(`HTTP ${res.status}`),
     });
+    if ([401, 403, 429].includes(res.status) || res.status >= 500) {
+      throw new (await import("./usage.mjs")).McpUsageGuardError(
+        "upstream_unavailable",
+        { upstream_status: res.status },
+      );
+    }
   } catch (error) {
     if (isMcpUsageGuardError(error)) throw error;
     /* ignore */
