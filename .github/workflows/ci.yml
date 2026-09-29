@@ -116,6 +116,9 @@ jobs:
       - name: Recent search history regressions
         run: pnpm run test:recent-searches
 
+      - name: Database usage metering regressions
+        run: pnpm run test:db-usage
+
       - name: Wire scripts are executable node modules
         run: |
           node --check scripts/promote-approved-aliases.mjs
