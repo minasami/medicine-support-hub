@@ -84,8 +84,7 @@ function transaction(overrides = {}) {
           mcp_credits: "500",
           mcp_amount_minor: "9900",
           mcp_currency: "EGP",
-          purchase_id: "purchase_reference_1234",
-        },
+          },
       },
     },
     ...overrides,
@@ -148,7 +147,6 @@ test("Paymob request pack is server-priced and carries only hashed MCP subject m
       },
       {
         phone_number: "+201001234567",
-        purchase_id: "purchase_reference_1234",
       },
     );
 
@@ -159,6 +157,10 @@ test("Paymob request pack is server-priced and carries only hashed MCP subject m
     assert.equal(request.extras.mcp_subject_key, subjectKey);
     assert.match(subjectKey, /^user:[0-9a-f]{64}$/);
     assert.equal(request.extras.mcp_credits, "500");
+    assert.match(
+      request.extras.purchase_id,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
     assert.equal(request.amount, 9900);
     assert.equal(request.currency, "EGP");
     assert.equal(
@@ -204,7 +206,6 @@ test("Paymob checkout uses Unified Checkout and never grants from the redirect r
       },
       {
         phone_number: "+201001234567",
-        purchase_id: "purchase_reference_1234",
       },
     );
     assert.equal(
