@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {PGlite} from '@electric-sql/pglite';
-import {encrypt,decrypt,pages,exportBackup,verifyBackup,importBackup} from './backup.mjs';
+import {encrypt,decrypt,pages,medicineArchivePages,exportBackup,verifyBackup,importBackup} from './backup.mjs';
 const key=randomBytes(32);
 const records=[{$id:'a',$permissions:['read("user:u")'],name:'دواء',is_hidden:true},{$id:'b',nested:{x:[1,2]}}];
 function fakeSource(endpoint){
@@ -41,4 +42,36 @@ test('Postgres import verifies actual stored bytes, is repeatable, and keeps bac
   await db.query("update msh_appwrite_backup.chunks set payload=$1 where name=$2",[Buffer.from('corrupt'),m.chunks[0].name]);
   await assert.rejects(importBackup(dir,key,client),/checksum/);
  }finally{await db.close();await fs.rm(parent,{recursive:true});}
+});
+
+test('weekly medicine archive is checksum-verified and can replace a live collection scan',async()=>{
+ const parent=await fs.mkdtemp(path.join(os.tmpdir(),'backup-med-')),raw=path.join(parent,'med.ndjson.gz'),manifest=path.join(parent,'med.manifest.json');
+ const lines=records.map(r=>JSON.stringify(r)+'\n').join('');
+ await fs.writeFile(raw,gzipSync(Buffer.from(lines)));
+ await fs.writeFile(manifest,JSON.stringify({
+  format:1,database_id:'medicine_support_hub',collection_id:'medicines',
+  document_count:records.length,ndjson_sha256:createHash('sha256').update(lines).digest('hex')
+ }));
+ try{
+  const pagesOut=[];for await(const p of medicineArchivePages(raw,manifest,1))pagesOut.push(...p);
+  assert.deepEqual(pagesOut,records);
+  const bad=JSON.parse(await fs.readFile(manifest,'utf8'));bad.ndjson_sha256='0'.repeat(64);
+  await fs.writeFile(manifest,JSON.stringify(bad));
+  await assert.rejects(async()=>{for await(const p of medicineArchivePages(raw,manifest,1)){}},/checksum/);
+ }finally{await fs.rm(parent,{recursive:true});}
+});
+test('excluded databases are not persisted in an encrypted run',async()=>{
+ const parent=await fs.mkdtemp(path.join(os.tmpdir(),'backup-exclude-')),dir=path.join(parent,'run');
+ const get=(endpoint)=>{
+  if(endpoint==='/databases')return {total:2,databases:[{$id:'prod',type:'legacy'},{$id:'test',type:'legacy'}]};
+  if(endpoint.includes('/prod/collections'))return {total:0,collections:[]};
+  throw new Error('excluded database should never be traversed');
+ };
+ try{
+  const m=await exportBackup(dir,{get,key,project:'test',excludeDatabases:['test']});
+  assert.deepEqual(m.excludedDatabases,['test']);
+  const dbChunk=m.chunks.find(c=>c.kind==='databases');
+  const payload=JSON.parse(decrypt(await fs.readFile(path.join(dir,dbChunk.name)),key,`${m.id}:${dbChunk.name}`));
+  assert.deepEqual(payload.rows.map(r=>r.$id),['prod']);
+ }finally{await fs.rm(parent,{recursive:true});}
 });
