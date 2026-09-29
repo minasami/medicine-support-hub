@@ -1,7 +1,11 @@
 /**
  * Appwrite REST helpers for MCP user-scoped writes (API key).
  */
-import { recordMcpDbRead } from "./usage.mjs";
+import {
+  isMcpUsageGuardError,
+  meteredMcpAppwriteFetch,
+  recordMcpDbRead,
+} from "./usage.mjs";
 const ENDPOINT = () => process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const PROJECT = () => process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
 const DATABASE = () => process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
@@ -81,7 +85,7 @@ async function createDocument(collectionId, data, documentId = uniqueId(), owner
 async function listDocuments(collectionId, queries, feature = "account_tools") {
   const qs = encodeQueries(queries);
   const url = `${ENDPOINT()}/databases/${DATABASE()}/collections/${collectionId}/documents?${qs}`;
-  const res = await fetch(url, { headers: headers() });
+  const res = await meteredMcpAppwriteFetch(url, { headers: headers() });
   const text = await res.text();
   let json;
   try {
@@ -160,6 +164,7 @@ export async function listMyOpenRequests(user, { limit = 20 } = {}) {
       created_at: d.created_at || d.$createdAt,
     }));
   } catch (e) {
+    if (isMcpUsageGuardError(e)) throw e;
     out.support_error = e.message;
   }
 
@@ -181,6 +186,7 @@ export async function listMyOpenRequests(user, { limit = 20 } = {}) {
         review_url: `${process.env.PUBLIC_SITE_URL || "https://medicinesupport.app"}/prescription/review/${d.$id}`,
       }));
   } catch (e) {
+    if (isMcpUsageGuardError(e)) throw e;
     out.prescriptions_error = e.message;
   }
 
@@ -200,6 +206,7 @@ export async function listMyOpenRequests(user, { limit = 20 } = {}) {
       created_at: d.created_at || d.$createdAt,
     }));
   } catch (e) {
+    if (isMcpUsageGuardError(e)) throw e;
     out.contributions_error = e.message;
   }
 
@@ -380,7 +387,7 @@ export async function checkMyPriceAlerts(user) {
     try {
       if (item.medicine_id) {
         const url = `${ENDPOINT()}/databases/${DATABASE()}/collections/${COL.medicines}/documents/${encodeURIComponent(item.medicine_id)}`;
-        const res = await fetch(url, { headers: headers() });
+        const res = await meteredMcpAppwriteFetch(url, { headers: headers() });
         if (res.ok) {
           match = await res.json();
           await recordMcpDbRead({
@@ -412,7 +419,8 @@ export async function checkMyPriceAlerts(user) {
         ]);
         match = docs[0] || null;
       }
-    } catch {
+    } catch (error) {
+      if (isMcpUsageGuardError(error)) throw error;
       /* skip */
     }
     if (match) {
