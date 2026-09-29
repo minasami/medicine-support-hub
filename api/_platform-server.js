@@ -311,6 +311,10 @@ export async function appwriteGetDocument(collectionId, documentId) {
     headers: {
       "X-Appwrite-Project": project,
       "X-Appwrite-Key": key,
+      "X-SDK-Name": "msh-admin-api",
+      "X-SDK-Version": "1",
+      "X-SDK-Platform": "server",
+      "X-SDK-Language": "javascript",
     },
     signal: AbortSignal.timeout(15000),
   });
@@ -333,6 +337,10 @@ export async function appwriteListDocuments(collectionId, queries = []) {
     headers: {
       "X-Appwrite-Project": project,
       "X-Appwrite-Key": key,
+      "X-SDK-Name": "msh-admin-api",
+      "X-SDK-Version": "1",
+      "X-SDK-Platform": "server",
+      "X-SDK-Language": "javascript",
     },
     signal: AbortSignal.timeout(30000),
   });
