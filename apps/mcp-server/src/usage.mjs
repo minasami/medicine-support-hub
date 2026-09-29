@@ -91,6 +91,8 @@ export function quotaExceededError(quota) {
     requests_limit: quota.request_limit,
     reset_at: quota.reset_at,
     upgrade_url: PAYWALL_URL(),
+    upgrade_tool: "upgrade_mcp_plan",
+    manage_subscription_tool: "manage_mcp_subscription",
   };
   return err;
 }
