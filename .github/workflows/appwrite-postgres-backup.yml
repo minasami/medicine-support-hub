@@ -1,0 +1,112 @@
+name: Appwrite PostgreSQL Backup
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Backup mode"
+        required: true
+        type: choice
+        default: plan
+        options:
+          - plan
+          - full
+          - incremental
+      max_reads:
+        description: "Hard Appwrite document-read ceiling"
+        required: true
+        default: "20000"
+        type: string
+      allow_capped_totals:
+        description: "Acknowledge Appwrite totals >=5000 are capped/unknown"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appwrite-postgres-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1' }}
+      APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID || '6a54ac3a00272c02d6e0' }}
+      APPWRITE_API_KEY: ${{ secrets.APPWRITE_BACKUP_API_KEY }}
+      SUPABASE_BACKUP_DATABASE_URL: ${{ secrets.SUPABASE_BACKUP_DATABASE_URL }}
+      NEON_BACKUP_DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate backup configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$APPWRITE_API_KEY" || {
+            echo "::error::APPWRITE_BACKUP_API_KEY is not configured"
+            exit 1
+          }
+
+          mode='${{ inputs.mode }}'
+          if [ "$mode" != "plan" ]; then
+            if [ -z "$SUPABASE_BACKUP_DATABASE_URL" ] && [ -z "$NEON_BACKUP_DATABASE_URL" ]; then
+              echo "::error::Configure SUPABASE_BACKUP_DATABASE_URL and/or NEON_BACKUP_DATABASE_URL"
+              exit 1
+            fi
+          fi
+
+          max_reads='${{ inputs.max_reads }}'
+          case "$max_reads" in
+            ''|*[!0-9]*)
+              echo "::error::max_reads must be a positive integer"
+              exit 1
+              ;;
+          esac
+          if [ "$max_reads" -lt 1 ]; then
+            echo "::error::max_reads must be at least 1"
+            exit 1
+          fi
+
+      - name: Run source-only plan
+        if: inputs.mode == 'plan'
+        run: pnpm run backup:appwrite -- --plan --max-reads "${{ inputs.max_reads }}"
+
+      - name: Run full backup
+        if: inputs.mode == 'full'
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--max-reads "${{ inputs.max_reads }}")
+          if [ '${{ inputs.allow_capped_totals }}' = 'true' ]; then
+            args+=(--allow-capped-totals)
+          fi
+          pnpm run backup:appwrite -- "${args[@]}"
+
+      - name: Run incremental backup
+        if: inputs.mode == 'incremental'
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--incremental --max-reads "${{ inputs.max_reads }}")
+          if [ '${{ inputs.allow_capped_totals }}' = 'true' ]; then
+            args+=(--allow-capped-totals)
+          fi
+          pnpm run backup:appwrite -- "${args[@]}"
