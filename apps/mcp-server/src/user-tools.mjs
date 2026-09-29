@@ -11,7 +11,7 @@ import {
   addWatchlistItem,
   checkMyPriceAlerts,
 } from "./appwrite-user.mjs";
-import { createMcpUpgradeCheckout, createMcpBillingPortal } from "./billing.mjs";
+import { createMcpRequestPackCheckout } from "./billing.mjs";
 import { getMcpQuotaStatus, quotaSubject } from "./usage.mjs";
 
 function toolAnnotations({
@@ -181,30 +181,33 @@ export const USER_TOOLS = [
     inputSchema: { type: "object", properties: {} },
   },
   {
-    name: "upgrade_mcp_plan",
+    name: "buy_mcp_requests",
     annotations: toolAnnotations({
-      title: "Upgrade MCP plan",
+      title: "Buy MCP requests",
       readOnlyHint: false,
       destructiveHint: false,
       openWorldHint: true,
       idempotentHint: false,
     }),
     securitySchemes: OAUTH2,
-    description: "Create a Stripe Checkout session for the signed-in user's Medicine Support Hub MCP Pro allowance.",
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
-    name: "manage_mcp_subscription",
-    annotations: toolAnnotations({
-      title: "Manage MCP subscription",
-      readOnlyHint: false,
-      destructiveHint: false,
-      openWorldHint: true,
-      idempotentHint: false,
-    }),
-    securitySchemes: OAUTH2,
-    description: "Create a Stripe customer-portal session for an existing Medicine Support Hub MCP subscription.",
-    inputSchema: { type: "object", properties: {} },
+    description:
+      "Create a Paymob Unified Checkout link for a prepaid MCP request pack. Enabled checkout methods can include Google Pay, cards and Egyptian mobile wallets. No credits are granted until the signed Paymob callback confirms payment.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        phone_number: {
+          type: "string",
+          description: "Billing phone required by Paymob, preferably in international format such as +20…",
+        },
+        purchase_id: {
+          type: "string",
+          minLength: 16,
+          maxLength: 80,
+          description: "Client-generated idempotency reference. Reuse it when retrying the same intended purchase.",
+        },
+      },
+      required: ["phone_number", "purchase_id"],
+    },
   },
   {
     name: "check_my_price_alerts",
@@ -248,10 +251,8 @@ export async function callUserTool(name, args = {}, user) {
       return textResult(await checkMyPriceAlerts(user));
     case "get_mcp_usage":
       return textResult(await getMcpQuotaStatus(quotaSubject({ userId: user.userId })));
-    case "upgrade_mcp_plan":
-      return textResult(await createMcpUpgradeCheckout(user));
-    case "manage_mcp_subscription":
-      return textResult(await createMcpBillingPortal(user));
+    case "buy_mcp_requests":
+      return textResult(await createMcpRequestPackCheckout(user, args));
     default:
       return null;
   }
