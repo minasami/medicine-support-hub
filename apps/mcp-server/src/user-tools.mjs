@@ -199,14 +199,8 @@ export const USER_TOOLS = [
           type: "string",
           description: "Billing phone required by Paymob, preferably in international format such as +20…",
         },
-        purchase_id: {
-          type: "string",
-          minLength: 16,
-          maxLength: 80,
-          description: "Client-generated idempotency reference. Reuse it when retrying the same intended purchase.",
-        },
       },
-      required: ["phone_number", "purchase_id"],
+      required: ["phone_number"],
     },
   },
   {
