@@ -518,6 +518,7 @@ export async function meteredMcpAppwriteFetch(url, init = {}) {
 export async function grantMcpPaidCreditPack({
   provider,
   transactionId,
+  orderId,
   subjectKey,
   credits,
   amountMinor,
@@ -526,6 +527,7 @@ export async function grantMcpPaidCreditPack({
   const data = await rpc("grant_mcp_paid_credit_pack", {
     p_provider: provider,
     p_transaction_id: transactionId,
+    p_order_id: orderId,
     p_subject_key: subjectKey,
     p_credits: credits,
     p_amount_minor: amountMinor,
@@ -536,11 +538,11 @@ export async function grantMcpPaidCreditPack({
 
 export async function revokeMcpPaidCreditPack({
   provider,
-  transactionId,
+  orderId,
 }) {
   const data = await rpc("revoke_mcp_paid_credit_pack", {
     p_provider: provider,
-    p_transaction_id: transactionId,
+    p_order_id: orderId,
   });
   return Array.isArray(data) ? data[0] : data;
 }
