@@ -137,7 +137,8 @@ create or replace function public.consume_mcp_request_quota(
   p_default_plan text default 'free',
   p_free_limit bigint default 250,
   p_pro_limit bigint default 5000,
-  p_internal_limit bigint default 1000000
+  p_internal_limit bigint default 1000000,
+  p_enforce boolean default true
 )
 returns table(
   allowed boolean,
@@ -156,6 +157,7 @@ declare
   v_limit bigint;
   v_count bigint;
   v_override bigint;
+  v_would_allow boolean;
 begin
   if p_subject_key is null or length(trim(p_subject_key)) < 8 then
     raise exception 'invalid subject key';
@@ -192,7 +194,8 @@ begin
    where u.subject_key = p_subject_key and u.period_start = v_period
    for update;
 
-  if v_count >= v_limit then
+  v_would_allow := v_count < v_limit;
+  if not v_would_allow and p_enforce then
     return query select false, v_plan, v_count, v_limit, (v_period + interval '1 month')::timestamptz;
     return;
   end if;
@@ -204,13 +207,13 @@ begin
    where subject_key = p_subject_key and period_start = v_period
    returning public.mcp_request_usage_monthly.request_count into v_count;
 
-  return query select true, v_plan, v_count, v_limit, (v_period + interval '1 month')::timestamptz;
+  return query select v_would_allow, v_plan, v_count, v_limit, (v_period + interval '1 month')::timestamptz;
 end;
 $$;
 
-revoke all on function public.consume_mcp_request_quota(text,text,bigint,bigint,bigint)
+revoke all on function public.consume_mcp_request_quota(text,text,bigint,bigint,bigint,boolean)
   from public, anon, authenticated;
-grant execute on function public.consume_mcp_request_quota(text,text,bigint,bigint,bigint)
+grant execute on function public.consume_mcp_request_quota(text,text,bigint,bigint,bigint,boolean)
   to service_role;
 
 
