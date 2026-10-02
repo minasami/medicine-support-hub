@@ -200,13 +200,17 @@ async function webhook(request, response) {
     );
 
     const seen = await serviceRest(
-      `/rest/v1/stripe_webhook_events?select=stripe_event_id&stripe_event_id=eq.${event.id}&limit=1`,
+      `/rest/v1/stripe_webhook_events?select=stripe_event_id,processing_status&stripe_event_id=eq.${event.id}&limit=1`,
     );
-    if (seen?.length) return json(request, response, 200, { received: true, duplicate: true });
+    // A received/failed row is not fulfillment: Stripe must be able to retry it.
+    if (seen?.[0]?.processing_status === "processed") {
+      return json(request, response, 200, { received: true, duplicate: true });
+    }
 
-    await serviceRest("/rest/v1/stripe_webhook_events", {
+    await serviceRest("/rest/v1/stripe_webhook_events?on_conflict=stripe_event_id", {
       method: "POST",
-      headers: { Prefer: "return=minimal" },
+      // Preserve the existing receipt on retries or simultaneous deliveries.
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
       body: JSON.stringify({
         stripe_event_id: event.id,
         event_type: event.type,
@@ -217,25 +221,29 @@ async function webhook(request, response) {
 
     if (["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) {
       const session = event.data.object;
-      await serviceRest(
-        `/rest/v1/platform_payment_transactions?stripe_checkout_session_id=eq.${session.id}`,
-        {
-          method: "PATCH",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({
-            stripe_payment_intent_id:
-              typeof session.payment_intent === "string" ? session.payment_intent : null,
-            stripe_subscription_id:
-              typeof session.subscription === "string" ? session.subscription : null,
-            amount_minor: session.amount_total,
-            currency: session.currency,
-            payment_status: "paid",
-            paid_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          }),
-        },
-      );
-      await updatePaymentRequest(session.metadata?.payment_request_id, { status: "paid" });
+      // Completion can precede payment for delayed payment methods. A free
+      // checkout also must not be recorded as money received in this ledger.
+      if (session.payment_status === "paid") {
+        await serviceRest(
+          `/rest/v1/platform_payment_transactions?stripe_checkout_session_id=eq.${session.id}`,
+          {
+            method: "PATCH",
+            headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({
+              stripe_payment_intent_id:
+                typeof session.payment_intent === "string" ? session.payment_intent : null,
+              stripe_subscription_id:
+                typeof session.subscription === "string" ? session.subscription : null,
+              amount_minor: session.amount_total,
+              currency: session.currency,
+              payment_status: "paid",
+              paid_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            }),
+          },
+        );
+        await updatePaymentRequest(session.metadata?.payment_request_id, { status: "paid" });
+      }
     } else if (["checkout.session.expired", "checkout.session.async_payment_failed"].includes(event.type)) {
       const session = event.data.object;
       await updatePaymentRequest(session.metadata?.payment_request_id, {
@@ -263,13 +271,14 @@ async function webhook(request, response) {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         processing_status: "processed",
+        error_message: null,
         processed_at: new Date().toISOString(),
       }),
     });
     return json(request, response, 200, { received: true });
   } catch (error) {
     if (event?.id) {
-      await serviceRest(`/rest/v1/stripe_webhook_events?stripe_event_id=eq.${event.id}`, {
+      await serviceRest(`/rest/v1/stripe_webhook_events?stripe_event_id=eq.${event.id}&processing_status=neq.processed`, {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
@@ -278,7 +287,9 @@ async function webhook(request, response) {
         }),
       }).catch(() => undefined);
     }
-    return json(request, response, 400, { message: "Invalid webhook." });
+    return json(request, response, event ? 500 : 400, {
+      message: event ? "Webhook processing failed; retry delivery." : "Invalid webhook.",
+    });
   }
 }
 
@@ -295,3 +306,4 @@ export default async function handler(request, response) {
   if (action === "webhook") return webhook(request, response);
   return json(request, response, 404, { message: "Unknown billing action." });
 }
+
