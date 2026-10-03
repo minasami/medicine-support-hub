@@ -183,6 +183,33 @@ jobs:
           test -f "$AAB_PATH"
           ls -lh "$AAB_PATH"
 
+      - name: Check signed bundle native libraries for 16 KB pages
+        run: |
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import subprocess
+          import tempfile
+          import zipfile
+
+          checked = 0
+          with zipfile.ZipFile(os.environ["AAB_PATH"]) as bundle, tempfile.TemporaryDirectory() as folder:
+              for entry in bundle.infolist():
+                  parts = pathlib.PurePosixPath(entry.filename).parts
+                  if len(parts) < 4 or parts[-3] != "lib" or parts[-2] not in ("arm64-v8a", "x86_64") or not parts[-1].endswith(".so"):
+                      continue
+                  library = pathlib.Path(folder) / str(checked)
+                  library.write_bytes(bundle.read(entry))
+                  output = subprocess.check_output(["readelf", "-lW", str(library)], text=True)
+                  alignments = [int(line.split()[-1], 16) for line in output.splitlines() if line.strip().startswith("LOAD ")]
+                  if not alignments or min(alignments) < 16384:
+                      raise SystemExit(f"16 KB alignment failure: {entry.filename}")
+                  checked += 1
+          if not checked:
+              raise SystemExit("No 64-bit native libraries found in signed bundle")
+          print(f"Checked {checked} signed-bundle native libraries for 16 KB page alignment")
+          PY
+
       - name: Enable KVM for emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
