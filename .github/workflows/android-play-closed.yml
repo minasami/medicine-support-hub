@@ -41,6 +41,11 @@ on:
         description: Optional override for versionName (else bump patch)
         required: false
         default: ""
+      gate_selftest:
+        description: "Self-test only: deliberately break a release gate to prove it blocks the upload"
+        type: choice
+        options: [none, break-identity, break-threshold, break-longtask, break-memory]
+        default: none
   push:
     branches: [main]
     paths:
@@ -67,8 +72,55 @@ env:
   VITE_APPWRITE_DATABASE_ID: medicine_support_hub
 
 jobs:
+  release-gates:
+    name: Release gates (search perf, memory, worker fallback, medicine IDs)
+    # Same trigger rules as the upload job, which cannot start unless these gates pass.
+    if: |
+      github.event_name == 'workflow_dispatch'
+      || (
+        github.event_name == 'push'
+        && !contains(github.event.head_commit.message, '[skip ci]')
+        && !contains(github.event.head_commit.message, '[skip play]')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the web bundle shipped in the app
+        run: pnpm run build
+      - name: Release gates (blocking)
+        env:
+          GATE_SELFTEST: ${{ github.event.inputs.gate_selftest || 'none' }}
+        run: |
+          set -euo pipefail
+          ARGS=(--dist apps/web/dist/public --report release-gates-report.json)
+          case "$GATE_SELFTEST" in
+            break-identity) echo "::warning::Self-test: broken medicine-ID expectation; this run must fail."; ARGS+=(--fixture scripts/release-gates/broken-fixture.selftest.json) ;;
+            break-threshold) echo "::warning::Self-test: impossible search threshold; this run must fail."; export GATE_SEARCH_MS=1 ;;
+            break-longtask) echo "::warning::Self-test: one 1.3 s long task injected into a single search repetition; this run must fail."; export GATE_SELFTEST_LONGTASK=1 ;;
+            break-memory) echo "::warning::Self-test: JS heap capped at 48 MB in the memory scenario; this run must fail."; export GATE_SELFTEST_MEMORY=1 ;;
+          esac
+          node scripts/release-gates/web-release-gates.mjs "${ARGS[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-gates-report
+          path: release-gates-report.json
+          if-no-files-found: ignore
+
   build-and-publish:
     name: Build AAB · Dual-publish Play
+    # Blocked unless the release gates pass. The cold-start check (release APK launched in an emulator)
+    # runs in this job before any upload step.
+    needs: release-gates
     # Avoid loop when the version-bump commit lands on main.
     # Also skip auto-publish if the commit says [skip play] or [skip ci].
     if: |

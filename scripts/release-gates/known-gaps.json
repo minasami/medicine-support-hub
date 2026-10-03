@@ -1,0 +1,23 @@
+{
+  "description": "Known gaps probed on every gate run and reported as KNOWN GAP (expected-fail, non-blocking) until fixed. APPEARS FIXED is reported only when the correct behaviour is positively observed (excluded row absent AND control row present, offline with no local catalog, normal render); anything ambiguous is PROBE ERROR. When a gap appears fixed, delete its entry or turn it into a blocking check. Set 'tracking' to the issue URL once one is filed.",
+  "gaps": [
+    {
+      "id": "GAP-1",
+      "title": "Offline device with no local catalog shows the bundled static dataset, which still contains hidden medicine 10899 (/medicines/10899 renders it)",
+      "tracking": "no issue filed yet (opening one needs owner approval)",
+      "probe": "offline-static-contains-hidden",
+      "hiddenId": 10899,
+      "hiddenName": "AMIKACIN AMOUN 250MG/2ML VIAL",
+      "path": "/medicines/10899",
+      "controlPath": "/medicines/10898",
+      "controlName": "AMIKACIN AMOUN 100MG/2ML VIAL"
+    },
+    {
+      "id": "GAP-2",
+      "title": "Fallback search list (legacyStaticPage in medicines-appwrite-page.ts) is not filtered for visibility: a static row flagged is_hidden + merged + withdrawn is still listed",
+      "tracking": "no issue filed yet (opening one needs owner approval)",
+      "probe": "fallback-ignores-visibility",
+      "path": "/medicines"
+    }
+  ]
+}

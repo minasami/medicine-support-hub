@@ -1,0 +1,12 @@
+{
+  "description": "Known medicine links that must open the expected product (canonical /medicines/{id}, encyclopedia /catalog/{id}, and legacy /medicine/med_{id}). Names are compared after collapsing whitespace.",
+  "cases": [
+    { "path": "/medicines/1002", "name": "Concor 5mg Film-Coated Tablets" },
+    { "path": "/medicine/med_1002", "name": "Concor 5mg Film-Coated Tablets" },
+    { "path": "/catalog/1002", "name": "Concor 5mg Film-Coated Tablets" },
+    { "path": "/medicines/1010", "name": "PANADOL ACTIFAST 20 TAB $" },
+    { "path": "/medicine/med_1201", "name": "PANADOL EXTRA 24 F.C. TAB #" },
+    { "path": "/medicines/4125048216007969", "name": "Panadol Extra 500mg/65mg Tablets" },
+    { "path": "/medicine/med_20848", "name": "IMUNSCOP TABLET" }
+  ]
+}

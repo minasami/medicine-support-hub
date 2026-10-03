@@ -140,6 +140,40 @@ jobs:
             node --check "$f"
           done
 
+  release-gates:
+    name: Release gates (search perf, memory, worker fallback, medicine IDs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Built here with the public production config: the plain CI build has no VITE_APPWRITE_* and fails at boot.
+    env:
+      VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+      VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+      VITE_APPWRITE_DATABASE_ID: medicine_support_hub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Release verdict unit regressions
+        run: node --test scripts/release-gates/gate-verdicts.test.mjs
+      - name: Build the web bundle (production public config)
+        run: pnpm run build
+      - name: Release gates (blocking)
+        run: node scripts/release-gates/web-release-gates.mjs --dist apps/web/dist/public --report release-gates-report.json
+      - name: Gate self-test (broken identity, threshold, single-run long task and forced OOM must block; gap probes never false-fixed)
+        run: node scripts/release-gates/gate-selftest.mjs --dist apps/web/dist/public
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-gates-report
+          path: release-gates-report.json
+          if-no-files-found: ignore
+
   android-startup:
     name: Android WebView startup
     if: github.event_name == 'pull_request'

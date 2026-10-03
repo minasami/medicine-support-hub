@@ -74,11 +74,14 @@
     "test:check-production": "node --test scripts/tests/check-production.test.mjs",
     "test:e2e:cloud-visibility": "node scripts/e2e/cloud-fallback-visibility.mjs",
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
-    "bench:catalog-search": "node scripts/bench-catalog-search.mjs"
+    "bench:catalog-search": "node scripts/bench-catalog-search.mjs",
+    "gate:web": "node scripts/release-gates/web-release-gates.mjs",
+    "gate:selftest": "node scripts/release-gates/gate-selftest.mjs"
   },
   "private": true,
   "devDependencies": {
     "@capacitor/cli": "^6.2.0",
+    "playwright-core": "1.59.0",
     "fast-xml-parser": "5.11.1",
     "prettier": "^3.8.3",
     "typescript": "~5.9.3"
