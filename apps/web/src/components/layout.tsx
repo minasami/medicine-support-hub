@@ -1,3 +1,4 @@
+import { AndroidAds } from "@/components/android-ads";
 import { Link, useLocation } from "wouter";
 import { useEffect } from "react";
 import { useLanguage } from "@/lib/i18n";
@@ -291,6 +292,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </p>
         </div>
       </footer>
+      <AndroidAds publicPage={isPublicPage} />
       <PwaExperience />
       <PlatformFieldStandardizer />
       <MobilePlatformNav isStaffPage={isStaffPage} roleHome={roleHome} />
@@ -299,3 +301,4 @@ export function Layout({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+

@@ -39,6 +39,9 @@ jobs:
       - name: Analytics and collection regressions
         run: node --experimental-strip-types --test apps/web/src/lib/collection-results.test.ts functions/record-pair-interest/src/counter.test.js
 
+      - name: Ad placement regressions
+        run: node --experimental-strip-types --test apps/web/src/lib/ad-placement.test.ts
+
       - name: Typecheck
         run: pnpm run typecheck
 
@@ -181,7 +184,7 @@ jobs:
           target: google_apis
           arch: x86_64
           working-directory: android
-          script: ./gradlew connectedDebugAndroidTest
+          script: ./gradlew connectedDebugAndroidTest -PmshAdsMode=test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -190,3 +193,39 @@ jobs:
             android/app/build/reports/androidTests
             android/app/build/outputs/androidTest-results
           if-no-files-found: ignore
+
+      - name: Check 16 KB native library compatibility
+        run: |
+          python3 - <<'PY'
+          import glob, os, pathlib, re, subprocess, tempfile, zipfile
+          apk = "android/app/build/outputs/apk/debug/app-debug.apk"
+          sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ["ANDROID_HOME"]
+          candidates = glob.glob(sdk + "/build-tools/*/zipalign")
+          if not candidates:
+              raise SystemExit("Android zipalign not found")
+          zipalign = max(candidates, key=lambda p: tuple(map(int, re.findall(r"\d+", pathlib.Path(p).parent.name))))
+          subprocess.run([zipalign, "-c", "-P", "16", "-v", "4", apk], check=True)
+          failures = []
+          checked = 0
+          with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory() as tmp:
+              for name in archive.namelist():
+                  if not re.fullmatch(r"lib/(arm64-v8a|x86_64)/[^/]+\.so", name):
+                      continue
+                  checked += 1
+                  target = pathlib.Path(tmp) / str(checked)
+                  target.write_bytes(archive.read(name))
+                  headers = subprocess.check_output(["readelf", "-lW", str(target)], text=True)
+                  loads = [line.split() for line in headers.splitlines() if line.strip().startswith("LOAD ")]
+                  if not loads or any(int(fields[-1], 16) < 16384 for fields in loads):
+                      failures.append(name)
+          print(f"Checked {checked} 64-bit native libraries")
+          if failures:
+              raise SystemExit("ELF alignment below 16 KB: " + ", ".join(failures))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-test-ads-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
