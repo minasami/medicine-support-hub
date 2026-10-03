@@ -85,19 +85,23 @@ Sources:
 ## RevenueCat Ads (not subscriptions)
 RevenueCat SDK and AdMob adapter 10.19.0 track banner events with
 loadAndTrackAd, preserving existing lifecycle listeners. The fixed placement is
-public_info_banner. Configure -PmshRevenueCatAndroidKey=goog_... using the
-project's PUBLIC Google Play SDK key, never a secret, Web Billing or Test Store key.
-Live builds fail without this key. Tests without a key exercise AdMob only.
-Use a separate RevenueCat test project when validating telemetry.
+public_info_banner. The public Android SDK key for app0ef76f4ba8 is configured
+in build.gradle, so test builds exercise the adapter. It is a public client
+identifier, not a secret. Override with -PmshRevenueCatAndroidKey=goog_... when
+using a separate RevenueCat test project. Never use a secret, Web Billing or
+Test Store key. An explicitly empty key exercises AdMob only in test mode;
+live builds fail without a key. Test telemetry in the production project must
+be identified as test activity and must not be interpreted as earned revenue.
 
 RevenueCat initializes after the UMP consent gate with anonymous SDK identity,
 automatic device identifier collection disabled and automatic purchase messages
 disabled. No subscriptions, paywall, emails, patient attributes or searches are
 added. Review this additional telemetry in privacy and Play Data safety disclosures.
 
-Dashboard prerequisites still pending: RevenueCat Google Play app/public key,
-Ad Monetization beta access and Charts v3, AdMob impression-level ad revenue
-enabled, and a verified test impression/paid event in RevenueCat. Linking AdMob
+Dashboard verified October 3, 2026: Google Play app app0ef76f4ba8 created for
+com.medicinesupporthub.app, public SDK key connected, Ads beta dashboard available,
+and Charts v3 enabled. Still pending: AdMob impression-level ad revenue enabled
+and a verified test impression/paid event in RevenueCat. Linking AdMob
 to RevenueCat for readable unit names is optional and requires OAuth authorization.
 Do not claim end-to-end integration is validated before observing these events.
 
