@@ -39,6 +39,9 @@ jobs:
       - name: Analytics and collection regressions
         run: node --experimental-strip-types --test apps/web/src/lib/collection-results.test.ts functions/record-pair-interest/src/counter.test.js
 
+      - name: Ad placement regressions
+        run: node --experimental-strip-types --test apps/web/src/lib/ad-placement.test.ts
+
       - name: Typecheck
         run: pnpm run typecheck
 
@@ -181,7 +184,7 @@ jobs:
           target: google_apis
           arch: x86_64
           working-directory: android
-          script: ./gradlew connectedDebugAndroidTest
+          script: ./gradlew connectedDebugAndroidTest -PmshAdsMode=test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -190,3 +193,11 @@ jobs:
             android/app/build/reports/androidTests
             android/app/build/outputs/androidTest-results
           if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-test-ads-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
