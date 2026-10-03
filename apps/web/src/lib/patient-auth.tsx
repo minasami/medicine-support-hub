@@ -20,6 +20,8 @@ import {
   rememberOAuthNext,
   stripOAuthParamsFromUrl,
 } from "@/lib/native-oauth";
+import { careerFetch } from "@/lib/pharmalink-api";
+import { isProfessionalOperation } from "@/lib/pharmalink";
 import egyptianDataset from "@/data/egyptian-medicines-dataset.json";
 
 let EGYPTIAN_MEDICINES = (egyptianDataset as any)?.medicines || [];
@@ -891,6 +893,7 @@ export type PatientAuthContextValue = {
     currentPassword: string,
     newPassword: string,
   ) => Promise<void>;
+  careerFetch: <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
   supabaseFetch: <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
 };
 
@@ -1179,6 +1182,11 @@ export function PatientAuthProvider({
       if (rows) return rows as T; // Verified catalog, and no cloud data either: an empty portfolio.
     }
 
+
+    if (APPWRITE_PROJECT_ID && isProfessionalOperation(path)) {
+      if (!appwriteClient) throw new Error("Careers service is unavailable");
+      return careerFetch<T>(appwriteClient, Boolean(session?.user?.id), path, init);
+    }
 
     if (APPWRITE_PROJECT_ID) {
       try {
@@ -1636,6 +1644,10 @@ export function PatientAuthProvider({
       updateProfile,
       updateEmail,
       updatePassword,
+      careerFetch: <T,>(path: string, init?: RequestInit) => {
+        if (!appwriteClient) throw new Error("Careers service is unavailable");
+        return careerFetch<T>(appwriteClient, Boolean(session?.user?.id), path, init);
+      },
       supabaseFetch,
     }),
     [session, profile, loading],

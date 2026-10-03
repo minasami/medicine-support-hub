@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BadgeCheck,
   BriefcaseBusiness,
@@ -23,6 +23,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+
+import {
+  CareerSummary,
+  SharedSkills,
+} from "@/components/pharmalink/career-summary";
 
 type Profile = {
   id: string;
@@ -85,6 +90,7 @@ type Application = {
   applicant_id: string;
   status: string;
   created_at: string;
+  cover_note?: string | null;
   professional_job_posts: {
     title: string;
     company_name: string;
@@ -154,7 +160,7 @@ export default function ProfessionalJobs() {
     session,
     profile: accountProfile,
     isAuthenticated,
-    supabaseFetch,
+    careerFetch: supabaseFetch,
   } = usePatientAuth();
   usePageSeo({
     title:
@@ -219,7 +225,17 @@ export default function ProfessionalJobs() {
     closesAt: "",
   });
 
+  const loadSequence = useRef(0);
   async function load() {
+    const sequence = ++loadSequence.current;
+    setMemberships([]);
+    setProfile(null);
+    setEmployment([]);
+    setApplications([]);
+    setCompanyApplications([]);
+    setVerifications([]);
+    setJobs([]);
+    setCompanies([]);
     setLoading(true);
     setError(null);
     try {
@@ -231,6 +247,7 @@ export default function ProfessionalJobs() {
           "/rest/v1/industry_company_profiles?select=id,organization_id,company_slug,display_name,verification_status,is_public&verification_status=eq.verified&is_public=eq.true&order=display_name.asc&limit=200",
         ),
       ]);
+      if (sequence !== loadSequence.current) return;
       setJobs(publicJobs);
       setCompanies(publicCompanies);
       if (!isAuthenticated || !session?.user?.id) {
@@ -258,6 +275,7 @@ export default function ProfessionalJobs() {
             "/rest/v1/employment_verification_requests?select=id,organization_id,status,requester_note,professional_employment_records(professional_name,title,company_name,start_date,end_date,is_current)&order=created_at.desc&limit=100",
           ),
         ]);
+      if (sequence !== loadSequence.current) return;
       setMemberships(memberRows);
       setApplications(
         applicationRows.filter((item) => item.applicant_id === userId),
@@ -290,11 +308,11 @@ export default function ProfessionalJobs() {
           openToWork: nextProfile.open_to_work,
           visibility: nextProfile.visibility,
         });
-        setEmployment(
-          await supabaseFetch<Employment[]>(
-            `/rest/v1/professional_employment_records?select=*&profile_id=eq.${nextProfile.id}&order=is_current.desc,start_date.desc&limit=100`,
-          ),
+        const records = await supabaseFetch<Employment[]>(
+          `/rest/v1/professional_employment_records?select=*&profile_id=eq.${nextProfile.id}&order=is_current.desc,start_date.desc&limit=100`,
         );
+        if (sequence !== loadSequence.current) return;
+        setEmployment(records);
       } else {
         setEmployment([]);
         setProfileDraft((current) => ({
@@ -304,17 +322,21 @@ export default function ProfessionalJobs() {
         }));
       }
     } catch (cause) {
+      if (sequence !== loadSequence.current) return;
       setError(
         cause instanceof Error
           ? cause.message
           : t("Could not load the jobs network.", "تعذر تحميل شبكة الوظائف."),
       );
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }
   useEffect(() => {
     void load();
+    return () => {
+      loadSequence.current++;
+    };
   }, [isAuthenticated, session?.user?.id, session?.access_token]);
 
   const memberOrgIds = useMemo(
@@ -399,7 +421,7 @@ export default function ProfessionalJobs() {
       (item) => item.organization_id === employmentDraft.organizationId,
     );
     try {
-      const rows = await supabaseFetch<Employment[]>(
+      await supabaseFetch<Employment[]>(
         "/rest/v1/professional_employment_records?select=id",
         {
           method: "POST",
@@ -418,20 +440,11 @@ export default function ProfessionalJobs() {
             is_current: employmentDraft.isCurrent,
             description: employmentDraft.description.trim() || null,
             is_public: true,
+            request_verification: Boolean(company),
+            requester_note: employmentDraft.requesterNote.trim() || null,
           }),
         },
       );
-      if (company && rows[0])
-        await supabaseFetch("/rest/v1/employment_verification_requests", {
-          method: "POST",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({
-            employment_record_id: rows[0].id,
-            organization_id: company.organization_id,
-            requested_by: session.user.id,
-            requester_note: employmentDraft.requesterNote.trim() || null,
-          }),
-        });
       setEmploymentDraft({
         organizationId: "",
         companyName: "",
@@ -638,7 +651,10 @@ export default function ProfessionalJobs() {
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-primary">
               <Sparkles className="h-4 w-4" />
-              {t("Pharma professional network", "الشبكة المهنية لقطاع الدواء")}
+              {t(
+                "PharmaLink · Pharma professional network",
+                "PharmaLink · الشبكة المهنية لقطاع الدواء",
+              )}
             </p>
             <h1 className="mt-4 text-4xl font-bold tracking-tight md:text-5xl">
               {t(
@@ -735,6 +751,14 @@ export default function ProfessionalJobs() {
         </p>
       )}
 
+      {isAuthenticated && !loading && !error && (
+        <CareerSummary
+          profile={profile}
+          employment={employment}
+          applications={applications}
+        />
+      )}
+
       <section id="open-jobs" className="mt-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -806,6 +830,12 @@ export default function ProfessionalJobs() {
                     </Badge>
                   ))}
                 </div>
+                {profile && !loading && !error && (
+                  <SharedSkills
+                    profileSkills={profile.skills}
+                    jobSkills={job.skills}
+                  />
+                )}
                 <Button
                   className="w-full"
                   onClick={() => setSelectedJob(job)}
@@ -819,7 +849,7 @@ export default function ProfessionalJobs() {
             </Card>
           ))}
         </div>
-        {!loading && filteredJobs.length === 0 && (
+        {!loading && !error && filteredJobs.length === 0 && (
           <Card className="mt-6 border-dashed">
             <CardContent className="p-8 text-center">
               <BriefcaseBusiness className="mx-auto h-10 w-10 text-primary" />
@@ -881,6 +911,12 @@ export default function ProfessionalJobs() {
                       {selectedJob.requirements}
                     </p>
                   )}
+                  <p className="mt-4 text-sm text-muted-foreground">
+                    {t(
+                      "Submitting shares your name, headline, professional type and cover note with this employer, including when your profile is private.",
+                      "إرسال الطلب يشارك اسمك وعنوانك المهني ونوع مهنتك ورسالة التقديم مع هذه الشركة، حتى إذا كان ملفك خاصًا.",
+                    )}
+                  </p>
                   <Label className="mt-5 block">
                     {t("Cover note", "رسالة تقديم")}
                   </Label>
@@ -1247,6 +1283,11 @@ export default function ProfessionalJobs() {
               <CardContent className="space-y-4">
                 {companyApplications.map((application) => (
                   <div key={application.id} className="rounded-xl border p-4">
+                    {application.cover_note && (
+                      <p className="mb-3 whitespace-pre-line text-sm">
+                        {application.cover_note}
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <h3 className="font-semibold">
@@ -1537,7 +1578,7 @@ export default function ProfessionalJobs() {
       )}
 
       {isAuthenticated && applications.length > 0 && (
-        <section className="mt-12">
+        <section id="my-applications" className="mt-12">
           <h2 className="text-3xl font-bold">
             {t("Your applications", "طلبات التقديم")}
           </h2>

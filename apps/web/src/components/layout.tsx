@@ -1,3 +1,4 @@
+import { PlatformGuideBar } from "@/components/platform-guide";
 import { Link, useLocation } from "wouter";
 import { useEffect } from "react";
 import { useLanguage } from "@/lib/i18n";
@@ -32,6 +33,7 @@ import {
   ShieldCheck,
   CircleUserRound,
   Scan,
+  Menu,
 } from "lucide-react";
 
 const ROLE_ICONS: Record<string, React.ElementType> = {
@@ -68,6 +70,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const roleHome = role ? ROLE_HOME[role] : undefined;
   // Horizontal strip: consumer-critical only (full set remains in sidebar drawer).
   const publicNav = [
+    { href: "/start", labelEn: "Start here", labelAr: "ابدأ هنا" },
     { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية" },
     { href: "/scan", labelEn: "Scan", labelAr: "مسح" },
     { href: "/rx/upload", labelEn: "Prescription", labelAr: "روشتة" },
@@ -124,6 +127,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     </span>
                   ) : null}
                 </div>
+                <Menu
+                  aria-hidden="true"
+                  className={`h-5 w-5 ${isStaffPage ? "text-white" : "text-foreground"}`}
+                />
                 <span
                   className={`hidden max-w-[11rem] truncate text-sm font-semibold tracking-tight sm:block sm:max-w-none sm:text-base ${isStaffPage ? "text-white" : "text-foreground"}`}
                 >
@@ -193,10 +200,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <Link
                   href="/account"
                   className="inline-flex h-11 min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-input bg-background px-2.5 text-xs font-semibold text-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground sm:h-8 sm:min-h-8 sm:min-w-8 sm:rounded-md sm:px-3"
-                  aria-label={t("Account and profile settings", "إعدادات الحساب والملف")}
+                  aria-label={t(
+                    "Account and profile settings",
+                    "إعدادات الحساب والملف",
+                  )}
                 >
                   <CircleUserRound className="h-5 w-5 sm:h-4 sm:w-4" />
-                  <span className="hidden sm:inline">{t("Account", "الحساب")}</span>
+                  <span className="hidden sm:inline">
+                    {t("Account", "الحساب")}
+                  </span>
                 </Link>
               </div>
             )}
@@ -216,6 +228,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 return (
                   <Link
                     key={link.href}
+                    aria-current={isActive ? "page" : undefined}
                     href={link.href}
                     className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-full px-3 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
                       isActive
@@ -232,10 +245,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-w-0 flex-1 focus:outline-none"
+      >
         <div className="container mx-auto max-w-7xl px-3 pt-3 sm:px-4">
           <CanonicalMapStatusBanner />
         </div>
+        <PlatformGuideBar />
         {children}
       </main>
 
@@ -244,35 +262,59 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <footer className="border-t border-slate-200/50 bg-slate-50/50 dark:border-slate-800/50 dark:bg-slate-900/50 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground md:py-8 md:pb-8 lg:pb-8">
         <div className="container mx-auto max-w-7xl px-4 space-y-3 md:space-y-4">
           <div className="hidden flex-wrap items-center justify-center gap-4 text-xs font-medium text-muted-foreground sm:flex">
-            <Link href="/medicines" className="hover:text-foreground transition-colors">
+            <Link
+              href="/medicines"
+              className="hover:text-foreground transition-colors"
+            >
               {t("Medicines Encyclopedia", "موسوعة الأدوية")}
             </Link>
             <span className="text-muted-foreground/40">•</span>
-            <Link href="/scan" className="hover:text-foreground transition-colors">
+            <Link
+              href="/scan"
+              className="hover:text-foreground transition-colors"
+            >
               {t("Barcode Scanner", "ماسح الباركود")}
             </Link>
             <span className="text-muted-foreground/40">•</span>
-            <Link href="/world-search" className="hover:text-foreground transition-colors">
+            <Link
+              href="/world-search"
+              className="hover:text-foreground transition-colors"
+            >
               {t("World Search", "بحث عالمي")}
             </Link>
             <span className="text-muted-foreground/40">•</span>
-            <Link href="/ngos" className="hover:text-foreground transition-colors">
+            <Link
+              href="/ngos"
+              className="hover:text-foreground transition-colors"
+            >
               {t("NGO Network", "شبكة الجمعيات الأهلية")}
             </Link>
             <span className="text-muted-foreground/40">•</span>
-            <Link href="/companies" className="hover:text-foreground transition-colors">
+            <Link
+              href="/companies"
+              className="hover:text-foreground transition-colors"
+            >
               {t("Pharma Companies", "شركات الأدوية")}
             </Link>
             <span className="text-muted-foreground/40">•</span>
-            <Link href="/request" className="hover:text-foreground transition-colors">
+            <Link
+              href="/request"
+              className="hover:text-foreground transition-colors"
+            >
               {t("Request Support", "طلب الدعم الدوائي")}
             </Link>
             <span className="text-muted-foreground/40">•</span>
-            <Link href="/privacy" className="hover:text-foreground transition-colors">
+            <Link
+              href="/privacy"
+              className="hover:text-foreground transition-colors"
+            >
               {t("Privacy Policy", "سياسة الخصوصية")}
             </Link>
             <span className="text-muted-foreground/40">•</span>
-            <Link href="/terms" className="hover:text-foreground transition-colors">
+            <Link
+              href="/terms"
+              className="hover:text-foreground transition-colors"
+            >
               {t("Terms of Service", "شروط الاستخدام")}
             </Link>
           </div>

@@ -10,6 +10,7 @@ const entityDirectoryPath = path.resolve(
 const requestPageSize = 1000;
 const sitemapPageSize = 45000;
 const staticRoutes = [
+  "/start",
   "/",
   "/search",
   "/notifications",

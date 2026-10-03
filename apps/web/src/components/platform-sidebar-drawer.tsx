@@ -37,7 +37,7 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
   const { language, setLanguage, t } = useLanguage();
   const { session, profile, signOut } = usePatientAuth();
   const { role } = useRole();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
   const isAr = language === "ar";
 
@@ -48,6 +48,7 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
   const navItem = (href: string, icon: React.ReactNode, titleEn: string, titleAr: string, badge?: string) => (
     <Link
       href={href}
+      aria-current={location === href ? "page" : undefined}
       onClick={() => setOpen(false)}
       className="flex min-h-12 items-center justify-between rounded-xl p-3 hover:bg-blue-50 dark:hover:bg-slate-900 transition-colors group text-xs font-semibold text-slate-700 dark:text-slate-200"
     >
@@ -142,6 +143,10 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
 
           {/* Navigation Links Group */}
           <div className="p-3 space-y-4 max-h-[calc(100vh-220px)] overflow-y-auto">
+            <div className="space-y-1">
+              {navItem("/", <Menu className="h-4 w-4" />, "Home", "الرئيسية")}
+              {navItem("/start", <HelpCircle className="h-4 w-4" />, "Start here · Step-by-step help", "ابدأ هنا · دليل خطوة بخطوة")}
+            </div>
             {/* Account & Settings */}
             <div className="space-y-1">
               <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -177,6 +182,8 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
                 {t("Pharmaceutical Industry", "قطاع شركات الدواء")}
               </div>
               {navItem("/industry", <Building2 className="h-4 w-4" />, "Industry Contribution Network", "شبكة مساهمات الشركات")}
+              {navItem("/industry/eptts", <FileText className="h-4 w-4" />, "EPTTS CSV workshop", "ورشة ملفات EPTTS")}
+              {navItem("/jobs", <Briefcase className="h-4 w-4" />, "PharmaLink careers · In preparation", "وظائف PharmaLink · قيد التجهيز")}
               {navItem("/manifesto", <FileText className="h-4 w-4" />, "Platform Manifesto & Security", "بيان وسلامة المنصة")}
             </div>
           </div>
