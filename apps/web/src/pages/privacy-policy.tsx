@@ -17,8 +17,8 @@ export default function PrivacyPolicyPage() {
         </h1>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Effective Date: August 2026 • Medicine Support Hub Platform",
-            "تاريخ النفاذ: أغسطس ٢٠٢٦ • منصة دليل الخدمات والأدوية الطبية",
+            "Effective Date: October 2026 • Medicine Support Hub Platform",
+            "تاريخ النفاذ: أكتوبر ٢٠٢٦ • منصة دليل الخدمات والأدوية الطبية",
           )}
         </p>
       </div>
@@ -67,8 +67,8 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p>
             {t(
-              "Collected data is strictly used to display verified medicine information, calculate price accuracy metrics, facilitate manufacturer product updates, and ensure compliance with regulatory standards.",
-              "تستخدم البيانات المجمعة حصرياً لعرض معلومات الأدوية الموثقة، حساب مؤشرات دقة الأسعار، تمكين الشركات من تحديث بيانات مستحضراتها، وضمان الامتثال للمعايير التنظيمية.",
+              "Catalog and account data is used to display verified medicine information, calculate price accuracy metrics, facilitate manufacturer product updates, and ensure compliance with regulatory standards.",
+              "تستخدم بيانات الدليل والحسابات لعرض معلومات الأدوية الموثقة، حساب مؤشرات دقة الأسعار، تمكين الشركات من تحديث بيانات مستحضراتها، وضمان الامتثال للمعايير التنظيمية.",
             )}
           </p>
         </section>
@@ -97,6 +97,39 @@ export default function PrivacyPolicyPage() {
               )}
             </CardContent>
           </Card>
+        </section>
+
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-foreground">
+            {t("Android Advertising & Your Choices", "إعلانات أندرويد وخياراتك")}
+          </h2>
+          <p>
+            {t(
+              "When advertising is enabled in our Android app, Google AdMob provides non-personalized banners on the About and Manifesto pages. Google may process IP addresses (including approximate location), device and advertising identifiers, ad interactions, and diagnostic data to deliver and measure ads and prevent fraud. Non-personalized ads can still use identifiers and require consent.",
+              "عند تفعيل الإعلانات في تطبيق أندرويد، تعرض Google AdMob إعلانات بانر غير مخصصة على صفحتي نبذة عنا والبيان. قد تعالج Google عناوين IP (بما يشمل الموقع التقريبي) ومعرّفات الجهاز والإعلانات والتفاعل مع الإعلانات وبيانات التشخيص لعرض الإعلانات وقياسها ومنع الاحتيال. قد تستخدم الإعلانات غير المخصصة معرّفات وتحتاج إلى موافقة.",
+            )}
+          </p>
+          <p>
+            {t(
+              "RevenueCat measures ad impressions, clicks, and revenue using an anonymous SDK user identifier and a fixed public-page placement label. Automatic device-identifier collection in RevenueCat is disabled. Our advertising bridge does not send medicine searches, barcode values, patient information, email addresses, or account identifiers as ad targeting data.",
+              "تقيس RevenueCat مرات ظهور الإعلانات والنقرات والإيرادات باستخدام معرّف مستخدم مجهول في حزمة البرمجيات وتسمية ثابتة لموضع الإعلان على الصفحات العامة. جمع معرّفات الجهاز تلقائياً في RevenueCat معطل. لا يرسل جسر الإعلانات كلمات البحث عن الأدوية أو قيم الباركود أو معلومات المرضى أو البريد الإلكتروني أو معرّفات الحسابات كبيانات لاستهداف الإعلانات.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Where required, Google's consent form lets you accept, decline, or manage your choices before ads load. You can reopen the advertising privacy options from the app footer when available. You can also manage your advertising identifier in Android settings.",
+              "حيثما يلزم، يتيح نموذج موافقة Google قبول اختياراتك أو رفضها أو إدارتها قبل تحميل الإعلانات. يمكنك إعادة فتح خيارات خصوصية الإعلانات من تذييل التطبيق عندما تكون متاحة، كما يمكنك إدارة معرّف الإعلانات في إعدادات أندرويد.",
+            )}
+          </p>
+          <p>
+            <a className="underline" href="https://policies.google.com/privacy">
+              {t("Google Privacy Policy", "سياسة خصوصية Google")}
+            </a>{" · "}
+            <a className="underline" href="https://www.revenuecat.com/privacy/">
+              {t("RevenueCat Privacy Policy", "سياسة خصوصية RevenueCat")}
+            </a>
+          </p>
         </section>
 
         <section className="space-y-3 border-t pt-4">
