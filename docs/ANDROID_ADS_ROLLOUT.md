@@ -81,3 +81,28 @@ Sources:
 - https://developers.google.com/admob/android/privacy
 - https://developers.google.com/admob/android/rel-notes
 - https://capacitorjs.com/docs/v6/plugins/android
+
+## RevenueCat Ads (not subscriptions)
+RevenueCat SDK and AdMob adapter 10.19.0 track banner events with
+loadAndTrackAd, preserving existing lifecycle listeners. The fixed placement is
+public_info_banner. Configure -PmshRevenueCatAndroidKey=goog_... using the
+project's PUBLIC Google Play SDK key, never a secret, Web Billing or Test Store key.
+Live builds fail without this key. Tests without a key exercise AdMob only.
+Use a separate RevenueCat test project when validating telemetry.
+
+RevenueCat initializes after the UMP consent gate with anonymous SDK identity,
+automatic device identifier collection disabled and automatic purchase messages
+disabled. No subscriptions, paywall, emails, patient attributes or searches are
+added. Review this additional telemetry in privacy and Play Data safety disclosures.
+
+Dashboard prerequisites still pending: RevenueCat Google Play app/public key,
+Ad Monetization beta access and Charts v3, AdMob impression-level ad revenue
+enabled, and a verified test impression/paid event in RevenueCat. Linking AdMob
+to RevenueCat for readable unit names is optional and requires OAuth authorization.
+Do not claim end-to-end integration is validated before observing these events.
+
+Android CI exposed Kotlin 2.1 metadata with a 1.9 compiler. The build now uses
+Kotlin 2.1.20, AGP 8.9.1 and Gradle 8.11.1; native compilation must be rerun.
+Sources:
+https://github.com/RevenueCat/purchases-android/blob/10.19.0/feature/admob/src/main/kotlin/com/revenuecat/purchases/admob/AdViewExtensions.kt
+https://www.revenuecat.com/docs/ad-monetization/admob
