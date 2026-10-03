@@ -252,6 +252,55 @@
       "entrypoint": "src/main.js",
       "commands": "npm install",
       "path": "functions/record-pair-interest"
+    },
+    {
+      "$id": "prescription-service",
+      "name": "Prescription Management Service (Gateway & Ingestion)",
+      "runtime": "node-22.0",
+      "execute": [
+        "users"
+      ],
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "files.read",
+        "teams.read",
+        "users.read"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 60,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/prescription-service",
+      "vars": [
+        {
+          "key": "DATABASE_ID",
+          "value": ""
+        },
+        {
+          "key": "MANAGEMENT_TEAM_ID",
+          "value": ""
+        },
+        {
+          "key": "PRESCRIPTIONS_COLLECTION_ID",
+          "value": "prescriptions"
+        },
+        {
+          "key": "ITEMS_COLLECTION_ID",
+          "value": "prescription_items"
+        },
+        {
+          "key": "PHARMACIES_COLLECTION_ID",
+          "value": "pharmacies"
+        },
+        {
+          "key": "STORAGE_BUCKET_ID",
+          "value": "prescription-images"
+        }
+      ]
     }
   ]
 }
