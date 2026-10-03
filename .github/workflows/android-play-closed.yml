@@ -50,7 +50,7 @@ on:
         required: false
         default: ""
   push:
-    branches: [main, feat/android-admob-consent]
+    branches: [main]
     paths:
       - "android/**"
       - "capacitor.config.*"
@@ -66,7 +66,7 @@ permissions:
   contents: write
 
 env:
-  ORG_GRADLE_PROJECT_mshAdsMode: ${{ github.ref == 'refs/heads/feat/android-admob-consent' && github.event_name == 'push' && 'test' || github.event.inputs.ads_mode || 'off' }}
+  ORG_GRADLE_PROJECT_mshAdsMode: ${{ github.event.inputs.ads_mode || 'off' }}
   PACKAGE_NAME: com.medicinesupporthub.app
   AAB_PATH: android/app/build/outputs/bundle/release/app-release.aab
   CLOSED_TRACK: ${{ github.event.inputs.closed_track || 'alpha' }}
@@ -131,9 +131,6 @@ jobs:
         run: |
           set -euo pipefail
           ARGS=()
-          if [ "$GITHUB_REF_NAME" = "feat/android-admob-consent" ] && [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            ARGS+=(--version-code 45 --version-name 1.0.44)
-          fi
           if [ -n "${{ github.event.inputs.version_code }}" ]; then
             ARGS+=(--version-code "${{ github.event.inputs.version_code }}")
           fi
@@ -245,7 +242,7 @@ jobs:
         id: upload_gate
         env:
           PLAY_SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          SKIP_UPLOAD: ${{ github.ref == 'refs/heads/feat/android-admob-consent' || github.event.inputs.skip_upload }}
+          SKIP_UPLOAD: ${{ github.event.inputs.skip_upload }}
         run: |
           set -euo pipefail
           UPLOADED=false
@@ -264,7 +261,7 @@ jobs:
 
       - name: Upload to Play (Internal + Closed)
         id: play_upload
-        if: steps.upload_gate.outputs.uploaded == 'pending' && github.ref != 'refs/heads/feat/android-admob-consent'
+        if: steps.upload_gate.outputs.uploaded == 'pending'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
