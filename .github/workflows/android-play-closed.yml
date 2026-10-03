@@ -21,6 +21,14 @@ on:
         description: Play Console release notes (en-US)
         required: false
         default: Bug fixes and improvements
+      ads_mode:
+        description: Android advertising mode (off, test, or live)
+        type: choice
+        options:
+          - off
+          - test
+          - live
+        default: off
       skip_upload:
         description: Build AAB only; skip Play upload
         type: boolean
@@ -58,6 +66,7 @@ permissions:
   contents: write
 
 env:
+  ORG_GRADLE_PROJECT_mshAdsMode: ${{ github.event.inputs.ads_mode || 'off' }}
   PACKAGE_NAME: com.medicinesupporthub.app
   AAB_PATH: android/app/build/outputs/bundle/release/app-release.aab
   CLOSED_TRACK: ${{ github.event.inputs.closed_track || 'alpha' }}
