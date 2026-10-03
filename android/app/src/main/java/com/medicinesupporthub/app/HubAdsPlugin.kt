@@ -13,6 +13,9 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.google.ads.mediation.admob.AdMobAdapter
 import com.google.android.gms.ads.*
 import com.google.android.ump.*
+import com.revenuecat.purchases.Purchases
+import com.revenuecat.purchases.PurchasesConfiguration
+import com.revenuecat.purchases.admob.loadAndTrackAd
 
 /** Native banners only: no URLs, keywords, patient data or user IDs cross this API. */
 @CapacitorPlugin(name = "HubAds")
@@ -103,6 +106,13 @@ class HubAdsPlugin : Plugin() {
             }
             return
         }
+        if (BuildConfig.MSH_RC_ANDROID_KEY.isNotBlank() && !Purchases.isConfigured) {
+            // After consent; anonymous SDK identity, no patient attributes.
+            Purchases.configure(PurchasesConfiguration.Builder(context, BuildConfig.MSH_RC_ANDROID_KEY)
+                .automaticDeviceIdentifierCollectionEnabled(false)
+                .showInAppMessagesAutomatically(false)
+                .build())
+        }
         if (banner != null) return
         val web = bridge.webView
         // Reserve real native layout space; never cover the WebView's navigation.
@@ -135,7 +145,14 @@ class HubAdsPlugin : Plugin() {
         }
         // Non-personalized requests; no medical context or app account identifiers.
         val extras = Bundle().apply { putString("npa", "1") }
-        view.loadAd(AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter::class.java, extras).build())
+        val request = AdRequest.Builder().addNetworkExtrasBundle(AdMobAdapter::class.java, extras).build()
+        if (BuildConfig.MSH_RC_ANDROID_KEY.isNotBlank()) {
+            // Preserves our listeners; do not reassign them after this call.
+            view.loadAndTrackAd(adRequest = request, placement = "public_info_banner")
+        } else {
+            // AdMob-only test builds; live mode cannot build without the key.
+            view.loadAd(request)
+        }
     }
 
     private fun removeBanner() {
