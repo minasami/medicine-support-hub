@@ -23,6 +23,11 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${mshAdMobAppId}" />
+        <meta-data android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
+            android:value="true" />
+
         <!-- Pre-download ML Kit barcode UI model via Google Play Services -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
@@ -73,3 +78,4 @@
         </provider>
     </application>
 </manifest>
+
