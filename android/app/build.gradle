@@ -14,6 +14,15 @@ if (!(mshAdsMode in ["off", "test", "live"])) throw new GradleException("Invalid
 def mshAdAppId = mshAdsMode == "live" ? "ca-app-pub-1322819973511136~2685304780" : "ca-app-pub-3940256099942544~3347511713"
 def mshAdUnitId = mshAdsMode == "live" ? "ca-app-pub-1322819973511136/5143947165" : "ca-app-pub-3940256099942544/6300978111"
 
+// Only a public Google Play SDK key is valid here.
+def rcAdsKey = (project.findProperty("mshRevenueCatAndroidKey") ?: "").toString()
+if (rcAdsKey && !(rcAdsKey ==~ /goog_[A-Za-z0-9]+/)) {
+    throw new GradleException("Expected RevenueCat public Google Play SDK key")
+}
+if (mshAdsMode == "live" && !rcAdsKey) {
+    throw new GradleException("Live ads require mshRevenueCatAndroidKey")
+}
+
 android {
     buildFeatures { buildConfig true }
     namespace "com.medicinesupporthub.app"
@@ -21,6 +30,7 @@ android {
     testBuildType project.findProperty("mshTestBuildType") ?: "debug"
     defaultConfig {
         applicationId "com.medicinesupporthub.app"
+        buildConfigField "String", "MSH_RC_ANDROID_KEY", '"' + rcAdsKey + '"'
         manifestPlaceholders.mshAdMobAppId = mshAdAppId
         buildConfigField "boolean", "MSH_ADS_ENABLED", (mshAdsMode != "off").toString()
         buildConfigField "String", "MSH_AD_UNIT_ID", '\"' + mshAdUnitId + '\"' 
@@ -82,6 +92,8 @@ dependencies {
     // 24.x retains API 23 support; 25.x requires API 24.
     implementation 'com.google.android.gms:play-services-ads:24.9.0'
     implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    implementation 'com.revenuecat.purchases:purchases:10.19.0'
+    implementation 'com.revenuecat.purchases:purchases-admob:10.19.0'
 
     // Appwrite Android SDK
     implementation 'io.appwrite:sdk-for-android:14.1.0'
