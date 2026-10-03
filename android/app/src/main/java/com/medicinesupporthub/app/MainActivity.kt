@@ -35,6 +35,7 @@ class MainActivity : BridgeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         maybeClearWebCachesOnUpgrade()
+        registerPlugin(HubAdsPlugin::class.java)
         super.onCreate(savedInstanceState)
 
         // Keep Android SDK endpoint aligned with the JS client (custom domain).
@@ -103,3 +104,4 @@ class MainActivity : BridgeActivity() {
         }
     }
 }
+
