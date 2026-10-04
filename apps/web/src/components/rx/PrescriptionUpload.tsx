@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Camera, Loader2, Upload } from "lucide-react";
-import { ExecutionMethod, ID } from "appwrite";
-import { account, functions, storage } from "@/lib/appwrite";
+import { ID } from "appwrite";
+import { account, storage } from "@/lib/appwrite";
+import { execRx } from "@/lib/rx-exec";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/lib/i18n";
@@ -20,28 +21,20 @@ export default function PrescriptionUpload() {
     setBusy(true);
     setError(null);
     try {
-      let user;
       try {
-        user = await account.get();
+        await account.get();
       } catch {
         nav(`/patient-auth?next=${encodeURIComponent("/rx/upload")}`);
         return;
       }
       const ocr = await recognizeDocumentText(file);
       const uploaded = await storage.createFile(BUCKET, ID.unique(), file);
-      const exec = await functions.createExecution(
-        "ocr-prescription-parser",
-        JSON.stringify({
-          imageId: uploaded.$id,
-          user_id: user.$id,
-          text: ocr.text || undefined,
-          ocr_source: ocr.source,
-        }),
-        false,
-        "/",
-        ExecutionMethod.POST,
-      );
-      const data = JSON.parse(exec.responseBody || "{}");
+      // Owner is derived server-side from the session JWT; no user id is sent.
+      const data = await execRx<{ prescription_id?: string }>("ocr-prescription-parser", {
+        imageId: uploaded.$id,
+        text: ocr.text || undefined,
+        ocr_source: ocr.source,
+      });
       if (!data.success || !data.prescription_id) {
         throw new Error(data.error || t("Parse failed", "فشل التحليل"));
       }

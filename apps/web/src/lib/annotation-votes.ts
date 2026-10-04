@@ -2,8 +2,9 @@
  * Basic RLAIF voting on `annotations` (3 high-trust users).
  * Vertex MedGemma fine-tune stays deferred in retrainModel.
  */
-import { Query, ExecutionMethod } from "appwrite";
-import { account, databases, functions } from "@/lib/appwrite";
+import { Query } from "appwrite";
+import { databases } from "@/lib/appwrite";
+import { execRx } from "@/lib/rx-exec";
 
 const DATABASE_ID =
   (typeof import.meta !== "undefined" &&
@@ -36,28 +37,17 @@ export async function voteOnAnnotation(
   annotationId: string,
   ballot: "up" | "down",
 ): Promise<{ votes: string[]; status?: string }> {
-  const user = await account.get();
-  const userId = user.$id;
+  // Annotations are no longer client-writable: votes go through submit-annotation,
+  // which verifies the session and reviewer-team membership.
   const doc = await databases.getDocument(DATABASE_ID, COL_ANN, annotationId);
-  const existing = Array.isArray(doc.votes) ? doc.votes.map(String) : [];
-  const filtered = existing.filter((v) => !String(v).startsWith(`${userId}:`));
-  const next = [...filtered, `${userId}:${ballot}`];
-  await databases.updateDocument(DATABASE_ID, COL_ANN, annotationId, { votes: next });
-
-  let status = String(doc.status || "pending");
-  try {
-    const execution = await functions.createExecution(
-      "processContribution",
-      JSON.stringify({ annotation_id: annotationId, vote: ballot }),
-      false,
-      "/",
-      ExecutionMethod.POST,
-    );
-    const raw = execution.responseBody || "{}";
-    const data = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (data?.tally?.status) status = String(data.tally.status);
-  } catch {
-    /* leave pending; function/event will tally later */
-  }
-  return { votes: next, status };
+  const data = (await execRx("submit-annotation", {
+    annotation_id: annotationId,
+    ballot: ballot === "up" ? "approve" : "reject",
+    // An approval endorses the AI label as-is; a rejection carries no correction.
+    corrected_json: ballot === "up" ? String(doc.label_json || "") : "",
+  })) as { success?: boolean; error?: string; status?: string };
+  if (!data.success) throw new Error(data.error || "Vote failed");
+  const fresh = await databases.getDocument(DATABASE_ID, COL_ANN, annotationId);
+  const votes = Array.isArray(fresh.votes) ? fresh.votes.map(String) : [];
+  return { votes, status: String(data.status || fresh.status || "pending") };
 }

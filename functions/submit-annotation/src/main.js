@@ -1,9 +1,14 @@
 /**
  * submit-annotation — RLAIF correction vote.
  * 3-vote majority → approved; trust_score +5 (majority agree) / -2 (disagree with majority when settled).
+ *
+ * Access: the voter is the caller verified from the session JWT and must be a
+ * confirmed member of the reviewer team (RX_REVIEWER_TEAM_ID, default
+ * `verified_pharmacists`). pharmacist_id in the body is ignored, so one user
+ * cannot vote (or earn trust) as another.
  */
-import { Client, Databases, ID, Query } from "node-appwrite";
 import { z } from "zod";
+import { HttpError, REVIEWER_TEAM_ID, q, requireCaller, restDeps } from "./rx-access.js";
 
 const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const COL_ANN = process.env.ANNOTATIONS_COLLECTION_ID || "annotations";
@@ -15,7 +20,9 @@ const PENALTY = Number(process.env.RLAIF_TRUST_PENALTY || 2);
 
 const InputSchema = z.object({
   annotation_id: z.string().min(1),
-  pharmacist_id: z.string().min(1),
+  // Accepted for old app builds, never used: the voter comes from the JWT.
+  pharmacist_id: z.string().optional(),
+  jwt: z.string().optional(),
   corrected_json: z.union([z.array(z.any()), z.record(z.any()), z.string()]),
   ballot: z.enum(["approve", "reject", "correct"]).optional().default("correct"),
 });
@@ -25,7 +32,7 @@ function json(res, status, body) {
     "content-type": "application/json",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type,x-appwrite-project,x-appwrite-key",
+    "access-control-allow-headers": "content-type,x-appwrite-project,x-appwrite-jwt",
   });
 }
 
@@ -39,15 +46,6 @@ function parseBody(req) {
   }
 }
 
-function getClient() {
-  const endpoint =
-    process.env.APPWRITE_FUNCTION_API_ENDPOINT || process.env.APPWRITE_ENDPOINT;
-  const project =
-    process.env.APPWRITE_FUNCTION_PROJECT_ID || process.env.APPWRITE_PROJECT_ID;
-  const key = process.env.APPWRITE_API_KEY || process.env.APPWRITE_FUNCTION_API_KEY;
-  if (!endpoint || !project || !key) return null;
-  return new Client().setEndpoint(endpoint).setProject(project).setKey(key);
-}
 
 function normalizeVotes(raw) {
   if (!raw) return [];
@@ -77,8 +75,8 @@ async function bumpTrust(db, userId, delta, log) {
   } catch {
     try {
       const list = await db.listDocuments(DB, COL_TRUST, [
-        Query.equal("user_id", userId),
-        Query.limit(1),
+        q.equal("user_id", userId),
+        q.limit(1),
       ]);
       doc = list.documents[0] || null;
     } catch (e) {
@@ -113,8 +111,8 @@ async function bumpTrust(db, userId, delta, log) {
   // best-effort mirror on user_profiles
   try {
     const profiles = await db.listDocuments(DB, COL_PROFILES, [
-      Query.equal("user_id", userId),
-      Query.limit(1),
+      q.equal("user_id", userId),
+      q.limit(1),
     ]);
     if (profiles.documents[0]) {
       await db.updateDocument(DB, COL_PROFILES, profiles.documents[0].$id, {
@@ -127,9 +125,12 @@ async function bumpTrust(db, userId, delta, log) {
   return next;
 }
 
-export default async ({ req, res, log, error }) => {
+/** depsFactory(req) -> { db, teams, fetchAccount } */
+export function createHandler(depsFactory) {
+  return async ({ req, res, log, error }) => {
   if (req.method === "OPTIONS") return json(res, 204, {});
-  const parsed = InputSchema.safeParse(parseBody(req));
+  const body = parseBody(req);
+  const parsed = InputSchema.safeParse(body);
   if (!parsed.success) {
     return json(res, 400, {
       success: false,
@@ -137,14 +138,19 @@ export default async ({ req, res, log, error }) => {
       issues: parsed.error.issues,
     });
   }
-  const input = parsed.data;
-  const client = getClient();
-  if (!client) {
+  const deps = (typeof depsFactory === "function" ? depsFactory(req) : depsFactory) || null;
+  if (!deps || !deps.db || !deps.teams || !deps.fetchAccount) {
     return json(res, 500, { success: false, error: "Missing Appwrite credentials" });
   }
-  const db = new Databases(client);
+  const db = deps.db;
 
   try {
+    const callerId = await requireCaller(deps.fetchAccount, req.headers, body);
+    if (!(await deps.teams.isMember(REVIEWER_TEAM_ID, callerId))) {
+      throw new HttpError(403, "Only verified pharmacist reviewers can vote");
+    }
+    // The verified caller replaces any body-supplied pharmacist_id.
+    const input = { ...parsed.data, pharmacist_id: callerId };
     const ann = await db.getDocument(DB, COL_ANN, input.annotation_id);
     if (["approved", "used_for_training"].includes(String(ann.status))) {
       return json(res, 409, { success: false, error: "Annotation already settled" });
@@ -219,7 +225,11 @@ export default async ({ req, res, log, error }) => {
       rewards,
     });
   } catch (err) {
+    if (err instanceof HttpError) return json(res, err.status, { success: false, error: err.message });
     error(String(err.message || err));
-    return json(res, 500, { success: false, error: String(err.message || err) });
+    return json(res, 500, { success: false, error: "Vote failed" });
   }
-};
+  };
+}
+
+export default createHandler((req) => restDeps(process.env, req.headers || {}));
