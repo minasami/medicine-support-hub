@@ -1,0 +1,658 @@
+{
+  "scanned": 187,
+  "localized": 147,
+  "gaps": 40,
+  "criticalListed": 63,
+  "criticalFailures": 0,
+  "criticalFailureItems": [],
+  "items": [
+    {
+      "file": "apps/web/src/components/admin-care-network-enrollments.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 37,
+          "sample": "Promise"
+        },
+        {
+          "line": 218,
+          "sample": "Filter by applicant, facility name, email, or city..."
+        },
+        {
+          "line": 257,
+          "sample": "Reviewer notes or verification comments..."
+        }
+      ],
+      "hardUiCount": 3,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-company-directory-governance.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 435,
+          "sample": "Compare"
+        },
+        {
+          "line": 454,
+          "sample": "Clear selection"
+        },
+        {
+          "line": 460,
+          "sample": "Suggested duplicate reviews"
+        },
+        {
+          "line": 481,
+          "sample": "Related but separate"
+        },
+        {
+          "line": 504,
+          "sample": "Compare, merge, or edit selected companies"
+        },
+        {
+          "line": 508,
+          "sample": "Canonical target"
+        },
+        {
+          "line": 515,
+          "sample": "Clear comparison"
+        },
+        {
+          "line": 533,
+          "sample": "WhatsApp number"
+        }
+      ],
+      "hardUiCount": 8,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-company-merge-requests.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 216,
+          "sample": "Reviewer notes or refusal reason"
+        },
+        {
+          "line": 263,
+          "sample": "User ID"
+        },
+        {
+          "line": 267,
+          "sample": "Confirmed platform user UUID"
+        },
+        {
+          "line": 271,
+          "sample": "Delegation reason"
+        },
+        {
+          "line": 275,
+          "sample": "Role and scope"
+        }
+      ],
+      "hardUiCount": 5,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-duplicate-merger.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 600,
+          "sample": "Search & auto-filter medicines (e.g. Congestal, Cataflam, Tussles)..."
+        },
+        {
+          "line": 774,
+          "sample": "https://..."
+        },
+        {
+          "line": 786,
+          "sample": "e.g. ORGANIX"
+        },
+        {
+          "line": 795,
+          "sample": "e.g. SOUL PHARMA"
+        },
+        {
+          "line": 859,
+          "sample": "Search & filter company profiles (e.g. Soul Pharma, Organix, Eipico)..."
+        },
+        {
+          "line": 962,
+          "sample": "e.g. ORGANIX"
+        },
+        {
+          "line": 975,
+          "sample": "e.g. SOUL PHARMA"
+        }
+      ],
+      "hardUiCount": 7,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-founder-crm.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 138,
+          "sample": "Talk to the Founder requests"
+        },
+        {
+          "line": 150,
+          "sample": "Visible leads"
+        },
+        {
+          "line": 153,
+          "sample": "Follow-up due"
+        }
+      ],
+      "hardUiCount": 3,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-governance-console.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 311,
+          "sample": "Active roles"
+        },
+        {
+          "line": 312,
+          "sample": "Permissions"
+        },
+        {
+          "line": 314,
+          "sample": "Organizations"
+        },
+        {
+          "line": 315,
+          "sample": "Relationships"
+        }
+      ],
+      "hardUiCount": 4,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-medicine-data-intake.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-medicine-images.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 37,
+          "sample": "Authentic product-photo approval"
+        },
+        {
+          "line": 43,
+          "sample": "Search medicine..."
+        }
+      ],
+      "hardUiCount": 2,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-medicine-mapping-review.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 249,
+          "sample": "Search by name, scientific name or manufacturer..."
+        }
+      ],
+      "hardUiCount": 1,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-organization-memberships.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/admin-shell.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/app-error-boundary.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/automation-rule-studio.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/barcode-scanner.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 314,
+          "sample": "Type EAN digits, QR text, or a product name…"
+        }
+      ],
+      "hardUiCount": 1,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/company-distribution-manager.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/company-distribution-network.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/company-merge-request-panel.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 201,
+          "sample": "Your verified company"
+        },
+        {
+          "line": 220,
+          "sample": "Relationship"
+        },
+        {
+          "line": 227,
+          "sample": "Duplicate profile"
+        },
+        {
+          "line": 228,
+          "sample": "Same legal entity"
+        },
+        {
+          "line": 229,
+          "sample": "Legacy or former name"
+        },
+        {
+          "line": 239,
+          "sample": "Company to merge with"
+        },
+        {
+          "line": 260,
+          "sample": "Search by company name, alias, or identifier…"
+        },
+        {
+          "line": 263,
+          "sample": "No matching company found."
+        }
+      ],
+      "hardUiCount": 10,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/floating-founder-contact.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 28,
+          "sample": "Partnership"
+        },
+        {
+          "line": 31,
+          "sample": "Product data"
+        },
+        {
+          "line": 33,
+          "sample": "Marketplace"
+        },
+        {
+          "line": 34,
+          "sample": "Institutional"
+        },
+        {
+          "line": 149,
+          "sample": "Talk to the Founder"
+        },
+        {
+          "line": 166,
+          "sample": "Close contact card"
+        },
+        {
+          "line": 296,
+          "sample": "Message"
+        },
+        {
+          "line": 303,
+          "sample": "What should Mina know? (need, org, product data, pilot…)"
+        }
+      ],
+      "hardUiCount": 13,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/formula-tin-card.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/journey-continuity.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/medicine-observed-companions-panel.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/route-seo.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 22,
+          "sample": "Medicine Support Hub | Connected Healthcare and Medicines Platform"
+        },
+        {
+          "line": 29,
+          "sample": "Medicine Support Hub Manifesto | Connected Healthcare by Design"
+        },
+        {
+          "line": 37,
+          "sample": "Delete Your Account | Medicine Support Hub"
+        },
+        {
+          "line": 42,
+          "sample": "Delete Your Account | Medicine Support Hub"
+        },
+        {
+          "line": 48,
+          "sample": "Privacy Policy | Medicine Support Hub"
+        },
+        {
+          "line": 53,
+          "sample": "Privacy Policy | Medicine Support Hub"
+        },
+        {
+          "line": 59,
+          "sample": "Vision | Medicine Support Hub"
+        },
+        {
+          "line": 64,
+          "sample": "Connected Healthcare Platform | Medicine Support Hub"
+        }
+      ],
+      "hardUiCount": 44,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/rx/AnnotationDashboard.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/rx/OrderChat.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/rx/OrderTracking.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/rx/PharmacyPicker.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 76,
+          "sample": "New prescription request"
+        },
+        {
+          "line": 99,
+          "sample": "Nearest"
+        }
+      ],
+      "hardUiCount": 2,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/rx/PharmacyQuoteEditor.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 136,
+          "sample": "Notes to patient (alternatives, stock delays…)"
+        },
+        {
+          "line": 147,
+          "sample": "No quotes yet"
+        }
+      ],
+      "hardUiCount": 2,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/rx/PrescriptionReview.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/components/rx/rx-types.ts",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/admin-healthcare-network.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 291,
+          "sample": "Pending applications"
+        },
+        {
+          "line": 293,
+          "sample": "Approved profiles"
+        },
+        {
+          "line": 300,
+          "sample": "Public profiles"
+        },
+        {
+          "line": 303,
+          "sample": "Provider contracts"
+        },
+        {
+          "line": 329,
+          "sample": "Work email"
+        },
+        {
+          "line": 332,
+          "sample": "Authority"
+        },
+        {
+          "line": 333,
+          "sample": "License expiry"
+        },
+        {
+          "line": 335,
+          "sample": "Submitted"
+        }
+      ],
+      "hardUiCount": 25,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/admin-industry-contributions.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [
+        {
+          "line": 407,
+          "sample": "Pending claims"
+        },
+        {
+          "line": 409,
+          "sample": "Ready for admin review"
+        },
+        {
+          "line": 418,
+          "sample": "High-risk claims"
+        },
+        {
+          "line": 428,
+          "sample": "Pending company knowledge"
+        },
+        {
+          "line": 432,
+          "sample": "Pending medicine knowledge"
+        },
+        {
+          "line": 435,
+          "sample": "All claims"
+        },
+        {
+          "line": 438,
+          "sample": "Duplicate Merger"
+        },
+        {
+          "line": 441,
+          "sample": "Company Merge Requests"
+        }
+      ],
+      "hardUiCount": 13,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/annotation-dashboard-page.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/medicine-detail-provenance-slot.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/medicine-detail.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/order-chat-page.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/order-tracking-page.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/pharmacy-quote-page.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/portal.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/prescription-review-page.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/prescription-upload-page.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    }
+  ]
+}

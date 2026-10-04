@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Query, ExecutionMethod } from "appwrite";
-import { account, databases, functions } from "@/lib/appwrite";
+import { Query } from "appwrite";
+import { account, databases } from "@/lib/appwrite";
+import { execRx } from "@/lib/rx-exec";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { DB, type AnnotationDoc } from "./rx-types";
@@ -66,19 +67,12 @@ export default function AnnotationDashboard() {
       return;
     }
     setError(null);
-    const exec = await functions.createExecution(
-      "submit-annotation",
-      JSON.stringify({
-        annotation_id: active.$id,
-        pharmacist_id: uid,
-        corrected_json: JSON.parse(draft),
-        ballot: "correct",
-      }),
-      false,
-      "/",
-      ExecutionMethod.POST,
-    );
-    const data = JSON.parse(exec.responseBody || "{}");
+    // The voter is the verified session; reviewer-team membership is checked server-side.
+    const data = (await execRx("submit-annotation", {
+      annotation_id: active.$id,
+      corrected_json: JSON.parse(draft),
+      ballot: "correct",
+    })) as Record<string, any>;
     if (!data.success) {
       setError(data.error || "Submit failed");
       return;
