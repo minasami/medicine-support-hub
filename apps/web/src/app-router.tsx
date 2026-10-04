@@ -18,6 +18,7 @@ const MedicineWorldSearch = lazy(
   () => import("@/pages/medicine-world-search"),
 );
 const PrivacyPolicy = lazy(() => import("@/pages/privacy-policy"));
+const AccountDeletionPage = lazy(() => import("@/pages/account-deletion"));
 const ManufacturerTerms = lazy(() => import("@/pages/manufacturer-terms"));
 const MedicineMarketplace = lazy(() => import("@/pages/medicine-marketplace"));
 const EntityDetail = lazy(() => import("@/pages/entity-detail"));
@@ -226,6 +227,8 @@ export function AppRouter() {
         <Route path="/medicine/:id" component={MedicineDetail} />
         <Route path="/privacy" component={PrivacyPolicy} />
         <Route path="/privacy-policy" component={PrivacyPolicy} />
+        <Route path="/account-deletion" component={AccountDeletionPage} />
+        <Route path="/delete-account" component={AccountDeletionPage} />
         <Route path="/terms" component={ManufacturerTerms} />
         <Route path="/manufacturer-terms" component={ManufacturerTerms} />
         <Route path="/marketplace" component={MedicineMarketplace} />

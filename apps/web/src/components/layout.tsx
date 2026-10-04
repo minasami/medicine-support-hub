@@ -273,6 +273,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
               {t("Privacy Policy", "سياسة الخصوصية")}
             </Link>
             <span className="text-muted-foreground/40">•</span>
+            <Link href="/account-deletion" className="hover:text-foreground transition-colors">
+              {t("Delete account", "حذف الحساب")}
+            </Link>
+            <span className="text-muted-foreground/40">•</span>
             <Link href="/terms" className="hover:text-foreground transition-colors">
               {t("Terms of Service", "شروط الاستخدام")}
             </Link>

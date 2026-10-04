@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { useLanguage } from "@/lib/i18n";
 import { Shield, Lock, FileText, CheckCircle2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -141,6 +142,16 @@ export default function PrivacyPolicyPage() {
               "For questions regarding data privacy or to request account data removal, please contact privacy@medicinesupport.app.",
               "لأي استفسارات تتعلق بخصوصية البيانات أو لطلب حذف بيانات الحساب، يرجى التواصل عبر privacy@medicinesupport.app.",
             )}
+          </p>
+          <p>
+            {t(
+              "To delete your account and data yourself in the app, or to request deletion without signing in, see ",
+              "لحذف حسابك وبياناتك بنفسك من داخل التطبيق، أو لطلب الحذف دون تسجيل الدخول، راجع ",
+            )}
+            <Link href="/account-deletion" className="underline text-emerald-700 dark:text-emerald-400">
+              {t("Account & data deletion", "حذف الحساب والبيانات")}
+            </Link>
+            .
           </p>
         </section>
       </div>
