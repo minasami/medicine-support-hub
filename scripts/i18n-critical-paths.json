@@ -61,6 +61,8 @@
     "apps/web/src/pages/account.tsx",
     "apps/web/src/pages/notification-center.tsx",
     "apps/web/src/pages/impact-reporting.tsx",
-    "apps/web/src/pages/partnership-leads.tsx"
+    "apps/web/src/pages/partnership-leads.tsx",
+    "apps/web/src/pages/account-deletion.tsx",
+    "apps/web/src/components/delete-account-card.tsx"
   ]
 }

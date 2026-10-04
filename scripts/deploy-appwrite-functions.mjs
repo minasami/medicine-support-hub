@@ -74,6 +74,7 @@ function loadManifest() {
       schedule: f.schedule || "",
       events: f.events || [],
       commands: f.commands || "npm install",
+      autoDeploy: f.autoDeploy !== false,
     });
   }
   for (const id of discovered) {
@@ -95,6 +96,9 @@ function loadManifest() {
   }
   let out = [...byId.values()];
   if (only) out = out.filter((f) => f.$id === only);
+  // "autoDeploy": false in appwrite.json keeps a function out of push-to-main and
+  // bulk deploys; it ships only when named explicitly with --only <id>.
+  else out = out.filter((f) => f.autoDeploy !== false);
   return out;
 }
 

@@ -252,6 +252,31 @@
       "entrypoint": "src/main.js",
       "commands": "npm install",
       "path": "functions/record-pair-interest"
+    },
+    {
+      "$id": "delete-account",
+      "name": "delete-account",
+      "runtime": "node-22",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 120,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/delete-account",
+      "scopes": [
+        "users.read",
+        "users.write",
+        "documents.read",
+        "documents.write",
+        "files.read",
+        "files.write"
+      ],
+      "autoDeploy": false
     }
   ]
 }

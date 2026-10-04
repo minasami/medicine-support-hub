@@ -42,6 +42,9 @@ jobs:
       - name: Ad placement regressions
         run: node --experimental-strip-types --test apps/web/src/lib/ad-placement.test.ts
 
+      - name: Account deletion (function, cross-user, Arabic i18n)
+        run: pnpm run test:account-deletion
+
       - name: Typecheck
         run: pnpm run typecheck
 
