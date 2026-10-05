@@ -11,6 +11,8 @@ import {
   addWatchlistItem,
   checkMyPriceAlerts,
 } from "./appwrite-user.mjs";
+import { createMcpRequestPackCheckout } from "./billing.mjs";
+import { getMcpQuotaStatus, quotaSubject } from "./usage.mjs";
 
 function toolAnnotations({
   title,
@@ -166,6 +168,43 @@ export const USER_TOOLS = [
     },
   },
   {
+    name: "get_mcp_usage",
+    annotations: toolAnnotations({
+      title: "MCP usage",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+      idempotentHint: true,
+    }),
+    securitySchemes: OAUTH2,
+    description: "Show the signed-in user's MCP plan, monthly request usage, remaining allowance, reset date, and enforcement status without consuming quota.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "buy_mcp_requests",
+    annotations: toolAnnotations({
+      title: "Buy MCP requests",
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: true,
+      idempotentHint: false,
+    }),
+    securitySchemes: OAUTH2,
+    description:
+      "Create a Geidea Checkout link for a prepaid MCP request pack. Google Pay, cards and other enabled methods are shown according to the Geidea merchant configuration. Credits are granted only after server-side order verification.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        language: {
+          type: "string",
+          enum: ["en", "ar"],
+          default: "en",
+          description: "Checkout language.",
+        },
+      },
+    },
+  },
+  {
     name: "check_my_price_alerts",
     annotations: toolAnnotations({ title: "Check my price alerts", readOnlyHint: true, openWorldHint: true }),
     securitySchemes: OAUTH2,
@@ -205,6 +244,10 @@ export async function callUserTool(name, args = {}, user) {
       return textResult(await addWatchlistItem(user, args));
     case "check_my_price_alerts":
       return textResult(await checkMyPriceAlerts(user));
+    case "get_mcp_usage":
+      return textResult(await getMcpQuotaStatus(quotaSubject({ userId: user.userId })));
+    case "buy_mcp_requests":
+      return textResult(await createMcpRequestPackCheckout(user, args));
     default:
       return null;
   }

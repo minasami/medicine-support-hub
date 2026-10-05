@@ -1,3 +1,9 @@
+import {
+  isMcpUsageGuardError,
+  McpUsageGuardError,
+  meteredMcpAppwriteFetch,
+  recordMcpDbRead,
+} from "./usage.mjs";
 const ENDPOINT = process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const PROJECT = process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
 const DATABASE = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
@@ -26,6 +32,10 @@ function headers() {
   const h = {
     "X-Appwrite-Project": PROJECT,
     "Content-Type": "application/json",
+    "X-SDK-Name": "msh-mcp",
+    "X-SDK-Version": "1",
+    "X-SDK-Platform": "server",
+    "X-SDK-Language": "javascript",
   };
   if (API_KEY) h["X-Appwrite-Key"] = API_KEY;
   return h;
@@ -54,15 +64,35 @@ function mapDoc(doc) {
   };
 }
 
-async function listDocuments(queries) {
+async function listDocuments(queries, feature = "catalog") {
   const qs = encodeQueries(queries);
   const url = `${ENDPOINT}/databases/${DATABASE}/collections/${COLLECTION}/documents?${qs}`;
-  const res = await fetch(url, { headers: headers() });
+  const res = await meteredMcpAppwriteFetch(url, { headers: headers() });
   if (!res.ok) {
     const text = await res.text();
+    await recordMcpDbRead({
+      feature,
+      databaseId: DATABASE,
+      collectionId: COLLECTION,
+      operation: "listDocuments",
+      error: new Error(`HTTP ${res.status}`),
+    });
+    if ([401, 403, 429].includes(res.status) || res.status >= 500) {
+      throw new McpUsageGuardError(
+        "upstream_unavailable",
+        { upstream_status: res.status },
+      );
+    }
     throw new Error(`Appwrite ${res.status}: ${text.slice(0, 300)}`);
   }
   const data = await res.json();
+  await recordMcpDbRead({
+    feature,
+    databaseId: DATABASE,
+    collectionId: COLLECTION,
+    operation: "listDocuments",
+    payload: data,
+  });
   return (data.documents || []).map(mapDoc);
 }
 
@@ -81,7 +111,7 @@ export async function searchMedicines(query, limit = 8) {
   const out = [];
   for (const queries of attempts) {
     try {
-      const rows = await listDocuments(queries);
+      const rows = await listDocuments(queries, "catalog_search");
       for (const row of rows) {
         const key = String(row.canonical_id);
         if (seen.has(key)) continue;
@@ -89,14 +119,15 @@ export async function searchMedicines(query, limit = 8) {
         out.push(row);
         if (out.length >= cap) return out;
       }
-    } catch {
+    } catch (error) {
+      if (isMcpUsageGuardError(error)) throw error;
       // try next attribute
     }
   }
 
   if (out.length === 0) {
     try {
-      const rows = await listDocuments([{ method: "limit", values: [40] }]);
+      const rows = await listDocuments([{ method: "limit", values: [40] }], "catalog_search_fallback");
       const nq = q.toLowerCase();
       return rows
         .filter((r) =>
@@ -106,7 +137,8 @@ export async function searchMedicines(query, limit = 8) {
             .includes(nq),
         )
         .slice(0, cap);
-    } catch {
+    } catch (error) {
+      if (isMcpUsageGuardError(error)) throw error;
       return [];
     }
   }
@@ -120,16 +152,41 @@ export async function getMedicine(id) {
     const byCanonical = await listDocuments([
       { method: "equal", attribute: "canonical_id", values: [Number.isFinite(Number(key)) ? Number(key) : key] },
       { method: "limit", values: [1] },
-    ]);
+    ], "catalog_detail");
     if (byCanonical[0]) return byCanonical[0];
-  } catch {
+  } catch (error) {
+    if (isMcpUsageGuardError(error)) throw error;
     /* fall through */
   }
   try {
     const url = `${ENDPOINT}/databases/${DATABASE}/collections/${COLLECTION}/documents/${encodeURIComponent(key)}`;
-    const res = await fetch(url, { headers: headers() });
-    if (res.ok) return mapDoc(await res.json());
-  } catch {
+    const res = await meteredMcpAppwriteFetch(url, { headers: headers() });
+    if (res.ok) {
+      const data = await res.json();
+      await recordMcpDbRead({
+        feature: "catalog_detail",
+        databaseId: DATABASE,
+        collectionId: COLLECTION,
+        operation: "getDocument",
+        payload: data,
+      });
+      return mapDoc(data);
+    }
+    await recordMcpDbRead({
+      feature: "catalog_detail",
+      databaseId: DATABASE,
+      collectionId: COLLECTION,
+      operation: "getDocument",
+      error: new Error(`HTTP ${res.status}`),
+    });
+    if ([401, 403, 429].includes(res.status) || res.status >= 500) {
+      throw new McpUsageGuardError(
+        "upstream_unavailable",
+        { upstream_status: res.status },
+      );
+    }
+  } catch (error) {
+    if (isMcpUsageGuardError(error)) throw error;
     /* ignore */
   }
   const hits = await searchMedicines(key, 1);

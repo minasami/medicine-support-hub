@@ -17,6 +17,9 @@
  *   APPWRITE_DATABASE_ID (default medicine_support_hub)
  *   APPWRITE_MEDICINES_COLLECTION_ID (default medicines)
  *
+ * Usage is tagged as x-sdk-name=msh-catalog-export so Appwrite's authoritative
+ * databases.operations.reads stream can separate full exports from app/MCP traffic.
+ *
  * Output:
  *   scripts/reports/appwrite-medicines-export.json
  */
@@ -68,6 +71,10 @@ async function listPage(cursor) {
           "X-Appwrite-Project": PROJECT,
           ...(API_KEY ? { "X-Appwrite-Key": API_KEY } : {}),
           "Content-Type": "application/json",
+          "X-SDK-Name": "msh-catalog-export",
+          "X-SDK-Version": "1",
+          "X-SDK-Platform": "server",
+          "X-SDK-Language": "javascript",
         },
       });
 

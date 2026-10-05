@@ -1,19 +1,17 @@
 /**
  * Appwrite database read guard (installed once, before any Databases client is used).
  *
- * 1. With the local catalog enabled, public catalog collections are never read from Appwrite:
- *    search, detail, encyclopedia and company pages use the signed on-device catalog instead.
- * 2. For every other collection (accounts, private records), the first "database reads limit
- *    exceeded" (HTTP 402) response opens a circuit breaker for 30 minutes on this device.
- *    Later reads fail immediately with a clear bilingual error instead of repeated failing
- *    requests, and a small notice explains that account/cloud data is temporarily unavailable.
- * Authentication (Account API) is not a database read and is not affected.
+ * 1. With the local catalog enabled, public catalog collections are never read from Appwrite.
+ * 2. Every permitted list/get read is attributed to a low-cardinality surface/feature/collection
+ *    usage counter and flushed to the platform telemetry endpoint (stored outside Appwrite).
+ * 3. The first "database reads limit exceeded" (HTTP 402) response opens a 30-minute circuit
+ *    breaker so clients do not repeatedly spend requests against an exhausted allowance.
  */
 import { Databases } from "appwrite";
-// Same rule as isLocalCatalogEnabled() in local-catalog.ts (kept dependency-free so the guard loads first).
+import { estimateReadUnits, recordClientDbRead } from "./db-read-usage.ts";
+
 const isLocalCatalogEnabled = () => (import.meta as any).env?.VITE_LOCAL_CATALOG_ENABLED !== "false";
 
-// company_profiles is not part of the on-device catalog, so it is read from Appwrite (reads work again on Pro).
 export const LOCAL_ONLY_COLLECTIONS = new Set(["medicines", "facets"]);
 const PAUSE_KEY = "msh-db-reads-paused-until";
 const PAUSE_MS = 30 * 60 * 1000;
@@ -78,23 +76,36 @@ function showNotice() {
 type ReadFn = (this: Databases, databaseId: string, collectionId: string, ...rest: unknown[]) => Promise<unknown>;
 let installed = false;
 let unguardedList: ReadFn | null = null;
+
+function meter(databaseId: string, collectionId: string, operation: string, payload: unknown, status: "success" | "error") {
+  recordClientDbRead({
+    databaseId,
+    collectionId,
+    operation,
+    readUnits: status === "success" ? estimateReadUnits(operation, payload) : 0,
+    status,
+  });
+}
+
 /**
  * Narrow, explicit cloud read of a public catalog collection for data the on-device catalog does
- * not carry (e.g. company portfolios: most catalog rows have no company link). Still honours the
- * read-limit circuit breaker.
+ * not carry. Still honours the read-limit circuit breaker and is metered like ordinary reads.
  */
 export async function listCatalogDocumentsFromCloud(db: Databases, databaseId: string, collectionId: string,
   queries: string[], options: { fresh?: boolean } = {}): Promise<{ documents: unknown[]; total: number }> {
-  // `fresh`: a user-initiated retry sends one real request even while the read-limit breaker is open.
   if (!options.fresh && isCloudDataPaused()) throw new CloudDataUnavailableError();
   const list = unguardedList || (Databases.prototype as unknown as { listDocuments: ReadFn }).listDocuments;
   try {
-    return await list.call(db, databaseId, collectionId, queries) as { documents: unknown[]; total: number };
+    const result = await list.call(db, databaseId, collectionId, queries) as { documents: unknown[]; total: number };
+    meter(databaseId, collectionId, "listDocuments", result, "success");
+    return result;
   } catch (error) {
+    meter(databaseId, collectionId, "listDocuments", null, "error");
     if (isReadLimitError(error)) { pauseCloudReads(); throw new CloudDataUnavailableError(); }
     throw error;
   }
 }
+
 export function installAppwriteDbGuard(proto: { listDocuments: ReadFn; getDocument: ReadFn } =
   Databases.prototype as unknown as { listDocuments: ReadFn; getDocument: ReadFn }) {
   if (installed && proto === (Databases.prototype as unknown)) return;
@@ -108,8 +119,11 @@ export function installAppwriteDbGuard(proto: { listDocuments: ReadFn; getDocume
       }
       if (isCloudDataPaused()) throw new CloudDataUnavailableError();
       try {
-        return await original.call(this, databaseId, collectionId, ...rest);
+        const result = await original.call(this, databaseId, collectionId, ...rest);
+        meter(databaseId, collectionId, method, result, "success");
+        return result;
       } catch (error) {
+        meter(databaseId, collectionId, method, null, "error");
         if (isReadLimitError(error)) {
           pauseCloudReads();
           throw new CloudDataUnavailableError();
@@ -119,7 +133,7 @@ export function installAppwriteDbGuard(proto: { listDocuments: ReadFn; getDocume
     };
   }
 }
-/** Test helper. */
+
 export function resetCloudPauseForTesting() {
   pausedUntil = 0;
   try { globalThis.localStorage?.removeItem(PAUSE_KEY); } catch { /* ignore */ }

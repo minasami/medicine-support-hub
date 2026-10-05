@@ -248,7 +248,8 @@ async function webhook(request, response) {
         "customer.subscription.deleted",
       ].includes(event.type)
     ) {
-      const row = subscriptionRow(event.data.object);
+      const subscription = event.data.object;
+      const row = subscriptionRow(subscription);
       if (row) {
         await serviceRest("/rest/v1/user_billing_accounts?on_conflict=user_id", {
           method: "POST",

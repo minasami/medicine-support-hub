@@ -1,6 +1,12 @@
 /**
  * Appwrite REST helpers for MCP user-scoped writes (API key).
  */
+import {
+  isMcpUsageGuardError,
+  McpUsageGuardError,
+  meteredMcpAppwriteFetch,
+  recordMcpDbRead,
+} from "./usage.mjs";
 const ENDPOINT = () => process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const PROJECT = () => process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
 const DATABASE = () => process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
@@ -19,6 +25,10 @@ function headers() {
   const h = {
     "X-Appwrite-Project": PROJECT(),
     "Content-Type": "application/json",
+    "X-SDK-Name": "msh-mcp",
+    "X-SDK-Version": "1",
+    "X-SDK-Platform": "server",
+    "X-SDK-Language": "javascript",
   };
   const key = API_KEY();
   if (!key) {
@@ -73,10 +83,10 @@ async function createDocument(collectionId, data, documentId = uniqueId(), owner
   return json;
 }
 
-async function listDocuments(collectionId, queries) {
+async function listDocuments(collectionId, queries, feature = "account_tools") {
   const qs = encodeQueries(queries);
   const url = `${ENDPOINT()}/databases/${DATABASE()}/collections/${collectionId}/documents?${qs}`;
-  const res = await fetch(url, { headers: headers() });
+  const res = await meteredMcpAppwriteFetch(url, { headers: headers() });
   const text = await res.text();
   let json;
   try {
@@ -85,11 +95,30 @@ async function listDocuments(collectionId, queries) {
     json = { message: text };
   }
   if (!res.ok) {
+    await recordMcpDbRead({
+      feature,
+      databaseId: DATABASE(),
+      collectionId,
+      operation: "listDocuments",
+      error: new Error(`HTTP ${res.status}`),
+    });
+    if ([401, 403, 429].includes(res.status) || res.status >= 500) {
+      throw new McpUsageGuardError("upstream_unavailable", {
+        upstream_status: res.status,
+      });
+    }
     throw Object.assign(
       new Error(`Appwrite list ${collectionId}: ${res.status} ${json.message || text.slice(0, 200)}`),
       { code: -32000, status: res.status, body: json },
     );
   }
+  await recordMcpDbRead({
+    feature,
+    databaseId: DATABASE(),
+    collectionId,
+    operation: "listDocuments",
+    payload: json,
+  });
   return json.documents || [];
 }
 
@@ -141,6 +170,7 @@ export async function listMyOpenRequests(user, { limit = 20 } = {}) {
       created_at: d.created_at || d.$createdAt,
     }));
   } catch (e) {
+    if (isMcpUsageGuardError(e)) throw e;
     out.support_error = e.message;
   }
 
@@ -162,6 +192,7 @@ export async function listMyOpenRequests(user, { limit = 20 } = {}) {
         review_url: `${process.env.PUBLIC_SITE_URL || "https://medicinesupport.app"}/prescription/review/${d.$id}`,
       }));
   } catch (e) {
+    if (isMcpUsageGuardError(e)) throw e;
     out.prescriptions_error = e.message;
   }
 
@@ -181,6 +212,7 @@ export async function listMyOpenRequests(user, { limit = 20 } = {}) {
       created_at: d.created_at || d.$createdAt,
     }));
   } catch (e) {
+    if (isMcpUsageGuardError(e)) throw e;
     out.contributions_error = e.message;
   }
 
@@ -361,8 +393,30 @@ export async function checkMyPriceAlerts(user) {
     try {
       if (item.medicine_id) {
         const url = `${ENDPOINT()}/databases/${DATABASE()}/collections/${COL.medicines}/documents/${encodeURIComponent(item.medicine_id)}`;
-        const res = await fetch(url, { headers: headers() });
-        if (res.ok) match = await res.json();
+        const res = await meteredMcpAppwriteFetch(url, { headers: headers() });
+        if (res.ok) {
+          match = await res.json();
+          await recordMcpDbRead({
+            feature: "price_alerts",
+            databaseId: DATABASE(),
+            collectionId: COL.medicines,
+            operation: "getDocument",
+            payload: match,
+          });
+        } else {
+          await recordMcpDbRead({
+            feature: "price_alerts",
+            databaseId: DATABASE(),
+            collectionId: COL.medicines,
+            operation: "getDocument",
+            error: new Error(`HTTP ${res.status}`),
+          });
+          if ([401, 403, 429].includes(res.status) || res.status >= 500) {
+            throw new McpUsageGuardError("upstream_unavailable", {
+              upstream_status: res.status,
+            });
+          }
+        }
       } else if (item.canonical_id != null) {
         const docs = await listDocuments(COL.medicines, [
           { method: "equal", attribute: "canonical_id", values: [item.canonical_id] },
@@ -376,7 +430,8 @@ export async function checkMyPriceAlerts(user) {
         ]);
         match = docs[0] || null;
       }
-    } catch {
+    } catch (error) {
+      if (isMcpUsageGuardError(error)) throw error;
       /* skip */
     }
     if (match) {
