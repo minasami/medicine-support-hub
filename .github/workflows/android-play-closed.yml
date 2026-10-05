@@ -185,7 +185,7 @@ jobs:
           test -f "$AAB_PATH"
           ls -lh "$AAB_PATH"
 
-      - name: Verify R8 ran (mapping.txt present, app classes obfuscated)
+      - name: Verify R8 ran (mapping.txt present, some bundle classes renamed)
         run: |
           set -euo pipefail
           if [ ! -s "$MAPPING_PATH" ]; then
