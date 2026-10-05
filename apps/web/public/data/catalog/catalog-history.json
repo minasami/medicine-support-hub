@@ -6,6 +6,18 @@
   },
   "manifests": [
     {
+      "version": "1120c31d888cf4991559afdc47f1e7fec6fc27a047ad6dd2443f6d668eb02537",
+      "publishedAt": "2026-10-05T10:12:24.197Z",
+      "assets": [
+        "snapshot-1120c31d888cf4991559afdc47f1e7fec6fc27a047ad6dd2443f6d668eb02537-01-of-05.json",
+        "snapshot-1120c31d888cf4991559afdc47f1e7fec6fc27a047ad6dd2443f6d668eb02537-02-of-05.json",
+        "snapshot-1120c31d888cf4991559afdc47f1e7fec6fc27a047ad6dd2443f6d668eb02537-03-of-05.json",
+        "snapshot-1120c31d888cf4991559afdc47f1e7fec6fc27a047ad6dd2443f6d668eb02537-04-of-05.json",
+        "snapshot-1120c31d888cf4991559afdc47f1e7fec6fc27a047ad6dd2443f6d668eb02537-05-of-05.json",
+        "delta-37581d620aa96e60ce23ee03959f70516159658010bf2cd73f954822fc63797f-1120c31d888cf4991559afdc47f1e7fec6fc27a047ad6dd2443f6d668eb02537.json"
+      ]
+    },
+    {
       "version": "37581d620aa96e60ce23ee03959f70516159658010bf2cd73f954822fc63797f",
       "publishedAt": "2026-09-27T17:43:38.797Z",
       "assets": [
