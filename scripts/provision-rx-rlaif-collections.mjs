@@ -52,12 +52,9 @@ const permsUsers = [
   Permission.update(Role.users()),
   Permission.delete(Role.users()),
 ];
-const permsAnyReadUsersWrite = [
-  Permission.read(Role.any()),
-  Permission.create(Role.users()),
-  Permission.update(Role.users()),
-  Permission.delete(Role.users()),
-];
+// Server-managed reference data: clients read, only API-key functions write.
+// (Client write would let users hijack pharmacy owner/notify ids or self-flag is_pharmacist.)
+const permsAnyReadOnly = [Permission.read(Role.any())];
 
 async function ensureCollection(id, name, attrs, indexes = [], permissions = permsUsers) {
   try {
@@ -256,7 +253,7 @@ await ensureCollection(
     { key: "idx_is_active", type: "key", attributes: ["is_active"], orders: ["ASC"] },
     { key: "idx_name", type: "fulltext", attributes: ["name"] },
   ],
-  permsAnyReadUsersWrite,
+  permsAnyReadOnly,
 );
 
 // Extend annotations for RLAIF Rx queue
@@ -320,6 +317,7 @@ await ensureCollection(
     { key: "idx_user_id", type: "key", attributes: ["user_id"], orders: ["ASC"] },
     { key: "idx_trust_score", type: "key", attributes: ["trust_score"], orders: ["DESC"] },
   ],
+  permsAnyReadOnly,
 );
 
 // Bucket for Rx images

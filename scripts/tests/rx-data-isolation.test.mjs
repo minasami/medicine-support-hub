@@ -314,6 +314,13 @@ describe("submit-annotation", () => {
     assert.ok(votes[0].startsWith("R:"), votes[0]);
   });
 
+  test("unknown annotation id returns 404, not 500", async () => {
+    const w = world();
+    await scenario(w);
+    const r = await w.vote("R", { annotation_id: "does_not_exist", pharmacist_id: "R", corrected_json: [] });
+    assert.equal(r.status, 404, JSON.stringify(r.body));
+  });
+
   test("reviewer team reads annotations; other users do not", async () => {
     const w = world();
     const ids = await scenario(w);
