@@ -55,8 +55,13 @@
 
 # ---- Instrumented-test support (CI runs StartupSmokeTest on this build) -----
 # The androidTest APK omits dependencies the app already ships and resolves
-# them from the app at runtime. R8 strips what the app itself doesn't use, so
-# keep the few classes androidx.test needs (AndroidJUnitRunner -> Trace,
-# ActivityScenario -> Lifecycle.State). Both are tiny; obfuscation impact ~nil.
+# them from the app ClassLoader. R8 strips what the app itself doesn't call,
+# so keep the classes AndroidJUnitRunner / ActivityScenario need. Tiny surface.
 -keep class androidx.tracing.** { *; }
 -keep class androidx.lifecycle.Lifecycle$State { *; }
+-keep class kotlin.LazyKt { *; }
+-keep class kotlin.LazyKt__** { *; }
+-keep class kotlin.Result { *; }
+-keep class kotlin.ResultKt { *; }
+-keep class kotlin.coroutines.** { *; }
+-keep class kotlin.jvm.internal.** { *; }
