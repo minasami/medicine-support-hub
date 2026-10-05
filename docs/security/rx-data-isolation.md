@@ -39,3 +39,20 @@ Single policy source: `functions/ocr-prescription-parser/src/rx-access.js`
    permissions first, then collection permissions).
 5. Rollback: restore collection permissions to
    `read/create/update/delete("users")` (document permissions can stay).
+
+## Post-#266 finish (team recovery)
+
+See `docs/security/rx-isolation-finish-plan.md`. Short version:
+
+1. Missing `pharmacy_<pharmacyId>` teams (Maadi, Alexandria) block pharmacy quotes
+   and chat replies even when document permissions are correct.
+2. Legacy teams (`team_org_soulpharma`, `team_Med_Care`) do not match
+   `pharmacy_<id>` — map explicitly with `scripts/rx-team-recovery.mjs --map`.
+3. Live function scopes: `pharmacy-update-quote` and `submit-annotation` currently
+   show empty scopes and rely on `APPWRITE_API_KEY`; that key (or function scopes)
+   must include `teams.read`. `rx-order-service` already has `teams.read`.
+4. Dry-run team recovery:
+   `node scripts/rx-team-recovery.mjs --inventory <inv.json>`
+   or `APPWRITE_API_KEY=... pnpm run rx:teams:dry`
+5. Client: `execRx` maps membership 403s to a clear admin-team hint (1.0.47-safe,
+   no Play rebuild).

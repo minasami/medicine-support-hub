@@ -18,7 +18,7 @@
     "test:donation-csv": "node scripts/test-donation-csv.mjs",
     "test:donation-schema": "node scripts/test-donation-schema.mjs",
     "test:account-deletion": "node --experimental-strip-types --test apps/web/src/lib/account-deletion.test.ts functions/delete-account/src/deletion.test.js && pnpm run test:rx-isolation",
-    "test:rx-isolation": "for f in ocr-prescription-parser pharmacy-update-quote submit-annotation; do npm install --prefix functions/$f --no-package-lock --no-audit --no-fund --omit=dev --silent || exit 1; done && node --test scripts/tests/rx-data-isolation.test.mjs",
+    "test:rx-isolation": "for f in ocr-prescription-parser pharmacy-update-quote submit-annotation; do npm install --prefix functions/$f --no-package-lock --no-audit --no-fund --omit=dev --silent || exit 1; done && node --test scripts/tests/rx-data-isolation.test.mjs scripts/tests/rx-team-recovery.test.mjs",
     "rx:isolation:dry": "node scripts/rx-data-isolation-migration.mjs",
     "test:recent-searches": "node --experimental-strip-types --test apps/web/src/lib/recent-searches.test.ts",
     "test:mapping-accuracy": "node scripts/test-mapping-accuracy.mjs",
@@ -46,7 +46,7 @@
     "mobile:add:android": "cap add android",
     "mobile:add:ios": "cap add ios",
     "mobile:build:android": "node scripts/build-android-bundle.mjs",
-    "mobile:build:ios": "node -e \"console.log('macOS only: App Store / TestFlight builds need Xcode.'); console.log('1) On a Mac: pnpm install && pnpm run build'); console.log('2) npx cap add ios  (once; do not run on Linux)'); console.log('3) Podfile: platform :ios, \\x2715.5\\x27 + Info.plist NSCameraUsageDescription'); console.log('4) pnpm mobile:sync && npx cap open ios → Archive'); console.log('See docs/app-store/IOS_MAC_SETUP.md'); process.exit(0)\"",
+    "mobile:build:ios": "node -e \"console.log('macOS only: App Store / TestFlight builds need Xcode.'); console.log('1) On a Mac: pnpm install && pnpm run build'); console.log('2) npx cap add ios  (once; do not run on Linux)'); console.log('3) Podfile: platform :ios, \\x2715.5\\x27 + Info.plist NSCameraUsageDescription'); console.log('4) pnpm mobile:sync && npx cap open ios \u2192 Archive'); console.log('See docs/app-store/IOS_MAC_SETUP.md'); process.exit(0)\"",
     "seed:platform-taxonomy": "node scripts/seed-platform-taxonomy.mjs",
     "test:platform-taxonomy": "node scripts/test-platform-taxonomy.mjs",
     "photos:enrich:dry": "node scripts/enrich-product-photos-from-csv.mjs --dry-run",
@@ -77,7 +77,8 @@
     "test:check-production": "node --test scripts/tests/check-production.test.mjs",
     "test:e2e:cloud-visibility": "node scripts/e2e/cloud-fallback-visibility.mjs",
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
-    "bench:catalog-search": "node scripts/bench-catalog-search.mjs"
+    "bench:catalog-search": "node scripts/bench-catalog-search.mjs",
+    "rx:teams:dry": "node scripts/rx-team-recovery.mjs"
   },
   "private": true,
   "devDependencies": {

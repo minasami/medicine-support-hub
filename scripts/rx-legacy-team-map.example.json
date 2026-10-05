@@ -1,0 +1,5 @@
+{
+  "_comment": "Map legacy Appwrite team ids to pharmacies.$id. Owner fills this before --apply --map. Empty object = no membership copies.",
+  "team_org_soulpharma": "REPLACE_WITH_PHARMACY_ID",
+  "team_Med_Care": "REPLACE_WITH_PHARMACY_ID"
+}
