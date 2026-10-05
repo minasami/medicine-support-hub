@@ -37,7 +37,7 @@ import {
 type ProductRow = {
   id: string;
   product_name: string;
-  product_url: string;
+  product_url: string | null;
   final_price: number | null;
   generic_name: string;
   disease_name: string;
@@ -253,13 +253,13 @@ export default function EvaPharmaCompanyPage() {
         <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => (
             <Card key={p.id} className="overflow-hidden">
-              <a href={p.product_url} className="block overflow-hidden rounded-t-xl">
+              <a href={p.product_url || undefined} className="block overflow-hidden rounded-t-xl">
                 <PackshotFrame url={p.image_url} variant="portfolio" />
               </a>
               <CardHeader>
                 <CardTitle className="text-lg">
                   <a
-                    href={p.product_url}
+                    href={p.product_url || undefined}
                     className="hover:text-primary hover:underline"
                   >
                     {p.product_name}
@@ -274,7 +274,7 @@ export default function EvaPharmaCompanyPage() {
                   <Badge variant="secondary">{p.final_price} EGP</Badge>
                 )}
                 <a
-                  href={p.product_url}
+                  href={p.product_url || undefined}
                   className="mt-3 inline-flex items-center font-semibold text-primary"
                 >
                   {t("Open medicine page", "فتح صفحة الدواء")}

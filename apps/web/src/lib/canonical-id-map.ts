@@ -29,6 +29,10 @@ export type CanonicalIdMapFile = {
   version: number;
   generated_at?: string | null;
   static_to_live: Record<string, number>;
+  /** Explicit reviewed evidence; legacy numeric/name maps alone never authorize a public link. */
+  verified_static_to_live?: Record<string, { liveId: number; sourceName: string; targetName: string;
+    status: "verified"; reviewed: true; evidence: string }>;
+
   name_to_live: Record<string, number>;
   ambiguous_names?: Record<string, number[]>;
   accuracy_summary?: AccuracySummary;
@@ -134,6 +138,7 @@ export async function loadCanonicalIdMap(): Promise<CanonicalIdMapFile> {
         version: data.version || 1,
         generated_at: data.generated_at,
         static_to_live: data.static_to_live || {},
+        verified_static_to_live: data.verified_static_to_live || {},
         name_to_live: data.name_to_live || {},
         ambiguous_names: data.ambiguous_names || {},
         accuracy_summary: data.accuracy_summary,
@@ -184,35 +189,16 @@ export function resolveLiveCanonicalIdSync(options: {
   nameEn?: string | null;
   nameAr?: string | null;
 }): number | null {
-  if (!cache) return null;
-  const { staticId, nameEn, nameAr } = options;
-
-  try {
-    if (staticId != null && String(staticId).trim() !== "") {
-      const key = String(staticId);
-      const live = cache.static_to_live[key];
-      if (live != null && Number.isFinite(Number(live))) return Number(live);
-    }
-
-    if (isAmbiguousName(nameEn) || isAmbiguousName(nameAr)) {
-      return null;
-    }
-
-    const ne = normalizeTradeName(nameEn || "");
-    if (ne && cache.name_to_live[ne] != null) {
-      const id = Number(cache.name_to_live[ne]);
-      if (Number.isFinite(id)) return id;
-    }
-    const na = normalizeTradeName(nameAr || "");
-    if (na && cache.name_to_live[na] != null) {
-      const id = Number(cache.name_to_live[na]);
-      if (Number.isFinite(id)) return id;
-    }
-  } catch (err) {
-    console.warn("[canonical-id-map] resolve error", err);
-  }
-
-  return null;
+  if (!cache || options.staticId == null || !options.nameEn) return null;
+  const key = String(options.staticId).trim();
+  const entry = cache.verified_static_to_live?.[key];
+  if (!entry || entry.status !== "verified" || entry.reviewed !== true || !entry.evidence?.trim()) return null;
+  const normalized = (value: string) => value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!entry.sourceName || !entry.targetName || normalized(options.nameEn) !== normalized(entry.sourceName) ||
+      normalized(entry.sourceName) !== normalized(entry.targetName)) return null;
+  const id = entry.liveId;
+  if (!Number.isSafeInteger(id) || id <= 0 || Number(cache.static_to_live[key]) !== id) return null;
+  return id;
 }
 
 export async function resolveLiveCanonicalId(options: {

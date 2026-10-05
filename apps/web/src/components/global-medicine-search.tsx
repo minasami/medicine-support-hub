@@ -119,10 +119,10 @@ export function GlobalMedicineSearch({
       nameEn: item.name_en,
       nameAr: item.name_ar,
       canonicalId: item.canonical_id,
-      idSource: item.id_source === "live_db" ? "live_db" : "unknown",
+      idSource: item.id_source || "unknown",
       forceCatalogId: item.id_source === "live_db",
     });
-    window.location.assign(href);
+    if (href) window.location.assign(href);
   }
 
   function searchAll(value = query) {
@@ -169,113 +169,20 @@ export function GlobalMedicineSearch({
         limit: 7,
         filters: { query: normalized },
       })
-        .then(async (page) => {
+        .then((page) => {
           if (currentRequest !== requestId.current) return;
-          if (page.source === "local_catalog" || (page.items.length > 0 && page.source === "appwrite")) {
-            setSuggestions(
-              page.items.map((m) => ({
-                canonical_id: m.canonical_id,
-                name_en: m.name_en,
-                name_ar: m.name_ar,
-                scientific_name: m.scientific_name,
-                manufacturer: m.manufacturer,
-                image_url: m.image_url || null,
-                id_source: m.id_source || "unknown",
-                $id: m.$id,
-              })),
-            );
-            return;
-          }
-
-          try {
-            const rows = await supabaseFetch<MedicineSuggestion[]>(
-              "/rest/v1/rpc/search_medicine_encyclopedia_v4",
-              {
-                method: "POST",
-                body: JSON.stringify({
-                  p_query: normalized,
-                  p_manufacturer: null,
-                  p_drug_class: null,
-                  p_route: null,
-                  p_category: null,
-                  p_scientific_name: null,
-                  p_source_system: null,
-                  p_min_price: null,
-                  p_max_price: null,
-                  p_has_price_history: null,
-                  p_verified_only: null,
-                  p_has_marketplace_offers: null,
-                  p_has_image: null,
-                  p_min_completeness: null,
-                  p_query_mode: "all",
-                  p_sort: "best",
-                  p_limit: 7,
-                  p_offset: 0,
-                }),
-              },
-            );
-            if (currentRequest !== requestId.current) return;
-            const valid = (Array.isArray(rows) ? rows : []).filter(
-              (m) =>
-                m &&
-                m.name_en &&
-                !m.name_en.toLowerCase().includes("mapped legacy"),
-            );
-            if (valid.length > 0) {
-              setSuggestions(
-                valid.map((m) => ({ ...m, id_source: "unknown" as const })),
-              );
-              return;
-            }
-          } catch {
-            /* ignore */
-          }
-
-          if (currentRequest !== requestId.current) return;
-          if (page.items.length > 0) {
-            setSuggestions(
-              page.items.map((m) => ({
-                canonical_id: m.canonical_id,
-                name_en: m.name_en,
-                name_ar: m.name_ar,
-                scientific_name: m.scientific_name,
-                manufacturer: m.manufacturer,
-                image_url: m.image_url || null,
-                id_source:
-                  (m.id_source as MedicineSuggestion["id_source"]) ||
-                  "static_dataset",
-              })),
-            );
-            return;
-          }
-
-          const localMatches = searchCollection(BABY_FORMULAS_DATA, normalized)
-            .slice(0, 7)
-            .map((r) => ({
-              canonical_id: Number(r.item.canonical_id || 90001),
-              name_en: r.item.name_en,
-              name_ar: r.item.name_ar,
-              scientific_name: r.item.key_ingredients,
-              manufacturer: r.item.manufacturer,
-              image_url: r.item.image_url || null,
-              id_source: "static_dataset" as const,
-            }));
-          setSuggestions(localMatches);
+          // Only the verified catalog/cloud search may supply public medicine suggestions.
+          // Do not refill a failed search with static formulas or unverified legacy RPC rows.
+          setSuggestions(page.connectionError ? [] : page.items.filter(m =>
+            encyclopediaProductUrl({ canonicalId: m.canonical_id, nameEn: m.name_en,
+              idSource: m.id_source || "unknown" }) !== null).map(m => ({
+                canonical_id: m.canonical_id, name_en: m.name_en, name_ar: m.name_ar,
+                scientific_name: m.scientific_name, manufacturer: m.manufacturer,
+                image_url: m.image_url || null, id_source: m.id_source || "unknown", $id: m.$id,
+              })));
         })
         .catch(() => {
-          if (currentRequest !== requestId.current) return;
-          const localMatches = searchCollection(BABY_FORMULAS_DATA, normalized)
-            .slice(0, 7)
-            .map((r) => ({
-              canonical_id: Number(r.item.canonical_id || 90001),
-              name_en: r.item.name_en,
-              name_ar: r.item.name_ar,
-              scientific_name: r.item.key_ingredients,
-              manufacturer: r.item.manufacturer,
-              image_url: r.item.image_url || null,
-              id_source: "static_dataset" as const,
-            }));
-          setSuggestions(localMatches);
+          if (currentRequest === requestId.current) setSuggestions([]);
         })
         .finally(() => {
           if (currentRequest === requestId.current) setLoading(false);

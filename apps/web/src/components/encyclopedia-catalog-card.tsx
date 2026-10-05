@@ -26,13 +26,11 @@ import { Badge } from "@/components/ui/badge";
 
 type View = "grid" | "comfortable" | "list";
 
-function monographHref(item: CatalogCardModel): string {
-  const pub = String(item.public_url || "").trim();
-  if (pub.startsWith("/medicines")) return pub;
+function monographHref(item: CatalogCardModel): string | null {
   return encyclopediaProductUrl({
     nameEn: item.name_en || item.name_ar,
     canonicalId: item.canonical_id,
-    idSource: item.id_source === "live_db" ? "live_db" : "unknown",
+    idSource: item.id_source || "unknown",
   });
 }
 
@@ -118,6 +116,7 @@ export function EncyclopediaCatalogCard({
   const showTypeChip =
     classified.product_type !== "medicine" && classified.product_type !== "unknown";
 
+  if (!href) return null;
   return (
     <Card className="group relative overflow-hidden rounded-2xl border-border/70 bg-card shadow-none hover:border-emerald-500/45 hover:shadow-sm transition-all focus-within:ring-2 focus-within:ring-emerald-500/25">
       <div className="absolute top-1.5 end-1.5 z-20 flex items-center gap-1">

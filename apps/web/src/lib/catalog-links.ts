@@ -6,16 +6,8 @@
  *   Synthetic static ranges (90000–99999, baby formulas, etc.) MUST never
  *   use bare /catalog/{id} — those numbers are occupied by unrelated live rows.
  *
- * Resolution order for product URLs:
- * 1. Synthetic static id + name → /catalog/n~{name}
- * 2. forceCatalogId + live_db (non-synthetic) → /catalog/{id}
- * 3. Mapped static → *different* live id → /catalog/{live}
- * 4. Trade name → /catalog/n~{name}
- * 5. Fallback search → /medicines#q=
- *
- * Generate the map:
- *   node scripts.export-appwrite-medicines.mjs
- *   node scripts/map-static-to-live-ids.mjs --write
+ * Public product URLs require an explicit live namespace or reviewed static mapping evidence.
+ * Unknown/unverified identities return null; callers render no product link.
  */
 
 import { resolveLiveCanonicalIdSync } from "./canonical-id-map";
@@ -49,14 +41,6 @@ export function parseNameKeyedCatalogId(id: string): string | null {
 /** Normalize trade names (English + Arabic alef/taa/diacritics). */
 export function normalizeTradeName(name: string): string {
   return normalizeArabicDrugName(name);
-}
-
-function isIdentityMap(
-  staticId: number | string | null | undefined,
-  liveId: number | string | null | undefined,
-): boolean {
-  if (staticId == null || liveId == null) return false;
-  return String(staticId).trim() === String(liveId).trim();
 }
 
 function encodeCollectionValue(value: string): string {
@@ -114,59 +98,15 @@ export function encyclopediaProductUrl(options: {
   canonicalId?: number | string | null;
   idSource?: CatalogLinkSource;
   forceCatalogId?: boolean;
-}): string {
-  const name = String(options.nameEn || options.nameAr || "").trim();
-  const id = options.canonicalId;
-  const source = options.idSource || "unknown";
-
-  if (isSyntheticStaticCatalogId(id)) {
-    if (name) {
-      return `/catalog/${NAME_PREFIX}${encodeURIComponent(name)}`;
-    }
-    return `/medicines#q=${encodeURIComponent(String(id))}`;
-  }
-
-  if (
-    options.forceCatalogId &&
-    source === "live_db" &&
-    id != null &&
-    String(id).trim() !== "" &&
-    !isSyntheticStaticCatalogId(id)
-  ) {
-    return `/catalog/${encodeURIComponent(String(id))}`;
-  }
-
-  if (
-    source === "live_db" &&
-    id != null &&
-    String(id).trim() !== "" &&
-    !isSyntheticStaticCatalogId(id)
-  ) {
-    return `/catalog/${encodeURIComponent(String(id))}`;
-  }
-
-  const mapped = resolveLiveCanonicalIdSync({
-    staticId: id,
-    nameEn: options.nameEn,
-    nameAr: options.nameAr,
-  });
-  if (
-    mapped != null &&
-    !isIdentityMap(id, mapped) &&
-    !isSyntheticStaticCatalogId(mapped)
-  ) {
-    return `/catalog/${encodeURIComponent(String(mapped))}`;
-  }
-
-  if (name) {
-    return `/catalog/${NAME_PREFIX}${encodeURIComponent(name)}`;
-  }
-
-  if (id != null && String(id).trim() !== "") {
-    return `/medicines#q=${encodeURIComponent(String(id))}`;
-  }
-
-  return "/medicines";
+}): string | null {
+  const id = Number(options.canonicalId);
+  // Numeric ranges do not define namespaces. An explicitly live ID is live even in the old static band.
+  if (options.idSource === "live_db" && Number.isSafeInteger(id) && id > 0) return `/catalog/${id}`;
+  if (options.idSource !== "static_dataset") return null;
+  const mapped = resolveLiveCanonicalIdSync({ staticId: options.canonicalId,
+    nameEn: options.nameEn, nameAr: options.nameAr });
+  // No name-keyed fallback: a name can resolve to a different pack/product too.
+  return mapped == null ? null : `/catalog/${mapped}`;
 }
 
 export function encyclopediaSearchUrl(query: string): string {

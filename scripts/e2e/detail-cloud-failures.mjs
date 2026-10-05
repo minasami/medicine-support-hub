@@ -68,6 +68,8 @@ async function runCase(name, route, behaviour, check) {
   const context = await browser.newContext({ viewport: { width: 412, height: 860 } });
   const log = [];
   let mode = { ...behaviour };
+  // No external request can reach production. The Appwrite fixture handler below takes precedence.
+  await context.route('**/*', r => new URL(r.request().url()).origin === base ? r.continue() : r.abort());
   await context.route(/appwrite\.io|appwrite\.medicinesupport\.app/, async r => {
     const req = r.request();
     const origin = req.headers()['origin'] || base;
@@ -189,6 +191,19 @@ await runCase('(d) contribution-flow record missing lifecycle_status (shared nul
   const s = await state();
   return { first: s, problems: s.state === 'unavailable' ? [] : [`expected unavailable, got ${JSON.stringify(s)}`] };
 });
+
+// Search must finish with an explicit error, not silently return static medicines.
+for (const query of ['AMIKACIN AMOUN', 'Concor']) {
+  await runCase(`catalog/cloud unavailable: ${query} produces no unverified search links`,
+    `/medicines?q=${encodeURIComponent(query)}`, {}, async ({ page }) => {
+      await page.waitForFunction(() => {
+        const count = document.querySelector('[data-testid="medicines-result-count"]');
+        return count?.getAttribute('data-loading') === 'false' && count?.getAttribute('data-error') === 'true';
+      }, null, { timeout: 30000 });
+      const links = await page.locator('a[href^="/catalog/"], a[href^="/medicine/"], a[href^="/medicines/"]:not([href="/medicines/"])').evaluateAll(nodes => nodes.map(n => ({ href:n.getAttribute('href'), label:n.textContent })));
+      return { links, problems: links.length ? [`unverified product links: ${JSON.stringify(links)}`] : [] };
+    });
+}
 
 await browser.close();
 server.close();

@@ -1,3 +1,4 @@
+import { publicationBlock } from "./publication-eligibility";
 import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
 /**
  * Map manufacturer SKUs (item codes) and trade names to encyclopedia canonical_id.
@@ -219,36 +220,10 @@ function buildIndexes(items: CatalogMatchCandidate[]) {
   }
 }
 
-async function loadLegacyStaticCatalogCandidates(): Promise<
-  CatalogMatchCandidate[]
-> {
-  try {
-    const res = await fetch("/data/egyptian-medicines-dataset.json");
-    const data = await res.json();
-    const list = Array.isArray(data?.medicines)
-      ? data.medicines
-      : Array.isArray(data)
-        ? data
-        : [];
-    return list
-      .filter((m: any) => m && (m.canonical_id || m.id))
-      .map((m: any) => ({
-        canonical_id: Number(m.canonical_id || m.id),
-        name_en: m.name_en || m.name || null,
-        name_ar: m.name_ar || null,
-        code: m.code || m.item_code || null,
-        barcode: m.barcode || null,
-        manufacturer: m.manufacturer || m.raw_manufacturer || null,
-      }));
-  } catch {
-    return [];
-  }
-}
-
 export async function loadStaticCatalogCandidates(): Promise<CatalogMatchCandidate[]> {
-  if (!isLocalCatalogEnabled()) return loadLegacyStaticCatalogCandidates();
+  if (!isLocalCatalogEnabled()) return [];
   const snapshot = await getLocalCatalogOrNull();
-  if (!snapshot) return loadLegacyStaticCatalogCandidates();
+  if (!snapshot) return [];
   return snapshot.medicines.map(row => ({
     canonical_id: row.canonical_id,
     name_en: String(row.name_en || ""), name_ar: String(row.name_ar || ""),
@@ -282,6 +257,7 @@ export async function loadAppwriteCatalogCandidates(
       if (!docs.length) break;
 
       for (const doc of docs) {
+        if (publicationBlock(doc)) continue;
         const cid = Number(doc.canonical_id || 0);
         if (cid <= 0) continue;
         all.push({

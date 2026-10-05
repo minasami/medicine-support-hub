@@ -226,9 +226,9 @@ export default function AdminCatalogQualityPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-2">
-                  <Button asChild size="sm" variant="outline">
+                  {href ? <Button asChild size="sm" variant="outline">
                     <Link href={href}>{t("Open product", "فتح المنتج")}</Link>
-                  </Button>
+                  </Button> : null}
                   {peerHref ? (
                     <Button asChild size="sm" variant="outline">
                       <Link href={peerHref}>
