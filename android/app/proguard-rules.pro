@@ -52,3 +52,11 @@
 -keep class io.appwrite.models.** { <fields>; <init>(...); }
 -keep enum io.appwrite.enums.** { *; }
 -dontwarn com.google.gson.**
+
+# ---- Instrumented-test support (CI runs StartupSmokeTest on this build) -----
+# The androidTest APK omits dependencies the app already ships and resolves
+# them from the app at runtime. R8 strips what the app itself doesn't use, so
+# keep the few classes androidx.test needs (AndroidJUnitRunner -> Trace,
+# ActivityScenario -> Lifecycle.State). Both are tiny; obfuscation impact ~nil.
+-keep class androidx.tracing.** { *; }
+-keep class androidx.lifecycle.Lifecycle$State { *; }
