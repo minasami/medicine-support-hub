@@ -190,7 +190,7 @@ for (const [kind, map] of Object.entries(buckets)) {
           created_by: "seed",
           usage_count: 1,
         },
-        [Permission.read(Role.any()), Permission.update(Role.any())],
+        [Permission.read(Role.any())],
       );
       written++;
     } catch (e) {

@@ -29,6 +29,11 @@ export async function syncOrganizationMembershipToAppwriteTeam({
 
   const cleanOrgId = (organizationId || "default").replace(/[^a-zA-Z0-9_-]/g, "_");
   const teamId = `team_${cleanOrgId}`.substring(0, 36);
+  // Never mint pharmacy_<id> teams from the browser — those are server-only
+  // (scripts/rx-team-recovery.mjs / pharmacy provision) to block name squatting.
+  if (teamId.startsWith("pharmacy_") || cleanOrgId.startsWith("pharmacy_")) {
+    return { teamId: "", status: "skipped_pharmacy_prefix_reserved" };
+  }
 
   try {
     // 1. Check or create Appwrite Auth Team
