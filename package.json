@@ -77,7 +77,10 @@
     "test:check-production": "node --test scripts/tests/check-production.test.mjs",
     "test:e2e:cloud-visibility": "node scripts/e2e/cloud-fallback-visibility.mjs",
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
-    "bench:catalog-search": "node scripts/bench-catalog-search.mjs"
+    "bench:catalog-search": "node scripts/bench-catalog-search.mjs",
+    "backup:appwrite": "pnpm --filter @workspace/db backup:appwrite",
+    "backup:appwrite:plan": "pnpm --filter @workspace/db backup:appwrite -- --plan",
+    "test:appwrite-backup": "pnpm --filter @workspace/db test:backup-appwrite"
   },
   "private": true,
   "devDependencies": {

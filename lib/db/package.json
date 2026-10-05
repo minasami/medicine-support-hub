@@ -9,7 +9,9 @@
   },
   "scripts": {
     "push": "drizzle-kit push --config ./drizzle.config.ts",
-    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts"
+    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts",
+    "backup:appwrite": "node scripts/backup-appwrite-to-postgres.mjs",
+    "test:backup-appwrite": "node --test scripts/backup-appwrite-to-postgres.test.mjs"
   },
   "dependencies": {
     "drizzle-orm": "catalog:",
