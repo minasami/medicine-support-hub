@@ -151,7 +151,13 @@ export function createHandler(depsFactory) {
     }
     // The verified caller replaces any body-supplied pharmacist_id.
     const input = { ...parsed.data, pharmacist_id: callerId };
-    const ann = await db.getDocument(DB, COL_ANN, input.annotation_id);
+    let ann;
+    try {
+      ann = await db.getDocument(DB, COL_ANN, input.annotation_id);
+    } catch (e) {
+      if (e.status === 404 || e.code === 404) throw new HttpError(404, "Annotation not found");
+      throw e;
+    }
     if (["approved", "used_for_training"].includes(String(ann.status))) {
       return json(res, 409, { success: false, error: "Annotation already settled" });
     }
