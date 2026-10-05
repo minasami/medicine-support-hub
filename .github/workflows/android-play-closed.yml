@@ -24,11 +24,12 @@ on:
       ads_mode:
         description: Android advertising mode (off, test, or live)
         type: choice
+        # Quoted: unquoted `off` is YAML boolean false, which Gradle rejects.
         options:
-          - off
-          - test
-          - live
-        default: off
+          - "off"
+          - "test"
+          - "live"
+        default: "off"
       skip_upload:
         description: Build AAB only; skip Play upload
         type: boolean
