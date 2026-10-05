@@ -69,6 +69,7 @@ env:
   ORG_GRADLE_PROJECT_mshAdsMode: ${{ github.event.inputs.ads_mode || 'off' }}
   PACKAGE_NAME: com.medicinesupporthub.app
   AAB_PATH: android/app/build/outputs/bundle/release/app-release.aab
+  MAPPING_PATH: android/app/build/outputs/mapping/release/mapping.txt
   CLOSED_TRACK: ${{ github.event.inputs.closed_track || 'alpha' }}
   INTERNAL_TRACK: ${{ github.event.inputs.internal_track || 'internal' }}
   VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
@@ -183,6 +184,31 @@ jobs:
           test -f "$AAB_PATH"
           ls -lh "$AAB_PATH"
 
+      - name: Verify R8 ran (mapping.txt present, app classes obfuscated)
+        run: |
+          set -euo pipefail
+          if [ ! -s "$MAPPING_PATH" ]; then
+            echo "::error::R8 mapping file missing or empty at $MAPPING_PATH (is minifyEnabled on for release?)"
+            exit 1
+          fi
+          ls -lh "$MAPPING_PATH"
+          python3 - <<'PY'
+          import os, re
+          total = renamed = 0
+          for line in open(os.environ["MAPPING_PATH"], encoding="utf-8"):
+              m = re.match(r"^(\S+) -> (\S+):$", line.rstrip("\n"))
+              if not m:
+                  continue
+              total += 1
+              renamed += m.group(1) != m.group(2)
+          pct = 100.0 * renamed / total if total else 0.0
+          print(f"R8 mapping: {renamed}/{total} classes renamed ({pct:.1f}%)")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"### R8\n- mapping.txt: {renamed}/{total} classes renamed ({pct:.1f}%)\n")
+          if renamed == 0:
+              raise SystemExit("R8 mapping shows no renamed classes; obfuscation did not run")
+          PY
+
       - name: Check signed bundle native libraries for 16 KB pages
         run: |
           python3 - <<'PY'
@@ -252,6 +278,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Upload R8 mapping artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapping-${{ steps.bump.outputs.version_name }}-${{ steps.bump.outputs.version_code }}
+          path: ${{ env.MAPPING_PATH }}
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Prepare Play release notes
         id: notes
         run: |
@@ -294,6 +328,7 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: ${{ env.PACKAGE_NAME }}
           releaseFiles: ${{ env.AAB_PATH }}
+          mappingFile: ${{ env.MAPPING_PATH }}
           tracks: ${{ env.INTERNAL_TRACK }},${{ env.CLOSED_TRACK }}
           status: completed
           releaseName: ${{ steps.bump.outputs.version_name }} (${{ steps.bump.outputs.version_code }})
