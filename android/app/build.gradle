@@ -58,8 +58,13 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8: shrink, optimize and obfuscate release code (Play flags low obfuscation).
+            // CI uploads build/outputs/mapping/release/mapping.txt to Play for deobfuscation.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Used only for the instrumented test APK (CI runs connectedReleaseAndroidTest).
+            testProguardFiles 'proguard-test-rules.pro'
             if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
             }
