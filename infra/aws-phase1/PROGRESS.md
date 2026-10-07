@@ -6,3 +6,4 @@
 - 16:30: branch aws-phase1 (BETA) created on meds-hub-web; deployed via euc1 temp bucket sourceUrl (box can't PUT to us-east-1 S3; artifacts bucket no longer exists).
 - 16:45: aws-phase1 branch build verified in headless Chrome: EN+AR search served by execute-api (no Appwrite writes; non-GET Appwrite blocked during test). Next: commit + draft PR.
 - 16:35: API: company_profiles.display_name search (AWS-only), MariaDB-like string ordering; parity 47/48 + 1 aws-extension. CORS + medicinesupport.app/www. platform-taxonomy reads -> CATALOG_ENDPOINT.
+- 16:50: CUTOVER-PLAN.md written (not executed).
