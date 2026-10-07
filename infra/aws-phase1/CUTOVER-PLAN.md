@@ -59,3 +59,10 @@ Not switched. It keeps reading Appwrite (or its bundled local catalog) until a r
 3. D-D: GitHub Actions OIDC deploy (recommended) vs Amplify Git-connected CI. Approve creating the IAM OIDC role, then deleting the eu-central-1 temp bucket.
 4. D-E: which DNS host is authoritative (name.com recommended), plus a cut-over date/time window.
 5. Whether to add `api.medicinesupport.app` before cut-over.
+
+## Status update (2026-10-07, ~16:55 Cairo) — the user approved the recommended options
+- D-A done: `meds-hub-catalog-sync` (Lambda outside the VPC, reads Appwrite anonymously with GET only) runs every 15 min (EventBridge rule `meds-hub-catalog-sync-15m`) and hands batches to `meds-hub-catalog-loader`. The loader writes as the IAM-auth role `catalog_sync`, so no secret and no Secrets Manager endpoint are needed. The hard-delete reconcile runs daily after 03:00 UTC.
+- D-B: offline catalog stays ON (the `deploy-amplify.yml` workflow leaves `VITE_LOCAL_CATALOG_ENABLED` unset).
+- D-C/D-D done: `.github/workflows/deploy-amplify.yml` + IAM role `meds-hub-gh-amplify-deploy` (GitHub OIDC). It deploys production settings to `meds-hub-web` `main` (https://main.d3lqo1ub8r4z29.amplifyapp.com). No domain attached. The eu-central-1 temp bucket is deleted.
+- After merge: set the `ExtraRef` parameter of stack `meds-hub-gh-deploy` to `refs/heads/main`, so the aws/phase1 ref can no longer deploy.
+- D-E: NS consolidation instructions are in `DNS-CONSOLIDATION.md`. Not executed.

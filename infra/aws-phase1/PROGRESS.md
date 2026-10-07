@@ -12,3 +12,5 @@
 - 17:00: sync Lambda added; loader->catalog_sync IAM auth. Secrets endpoint TEMPORARILY ENABLED for init_sync — must be disabled after (redeploy EnableSecretsEndpoint=false).
 - 17:10: catalog_sync role created; Secrets endpoint disabled again.
 - 17:20: sync verified (4999 changed-since-10-01 medicines re-pulled, 0 diffs; counts equal all 10 tables; 49-row sample identical); schedule ENABLED rate(15m).
+- 17:50: OIDC deploy verified (run 37631238616, Amplify main job 2); euc1 temp bucket deleted (user-approved).
+- 16:55 (box clock): DNS-CONSOLIDATION.md written (not executed). Note: earlier timestamps in this file after 16:05 were estimates; box clock is authoritative.

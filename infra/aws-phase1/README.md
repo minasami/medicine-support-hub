@@ -18,3 +18,12 @@ VITE_APPWRITE_DATABASE_ID=medicine_support_hub VITE_PUBLIC_SITE_URL=https://aws-
 VITE_CATALOG_API_ENDPOINT=https://t8s0eaytq4.execute-api.us-east-1.amazonaws.com/v1 VITE_LOCAL_CATALOG_ENABLED=false \
 pnpm --filter @workspace/web build
 ```
+
+## Catalog sync (Appwrite → RDS)
+`sync/` = Lambda `meds-hub-catalog-sync` (not in the VPC). It runs every 15 min via EventBridge rule `meds-hub-catalog-sync-15m`.
+It reads Appwrite with anonymous GETs (`$updatedAt >= watermark`) and calls the loader (`op: upsert`, idempotent: a row is only replaced when the doc changed and `$updatedAt` is not older).
+It does a daily id reconcile for hard deletions; the loader refuses to delete if Appwrite returns <90% of the ids. Each run logs one JSON line (`msg: catalog-sync`) with per-table counts.
+Manual run: `aws lambda invoke --function-name meds-hub-catalog-sync --payload '{"since":"2026-10-01T00:00:00Z","reconcile":true}' ...`
+
+## Web deploy
+`.github/workflows/deploy-amplify.yml` uses GitHub OIDC → role `meds-hub-gh-amplify-deploy` (stack `meds-hub-gh-deploy`, `gh-deploy.yaml`). It is limited to Amplify deployment actions on app `d3lqo1ub8r4z29`.
