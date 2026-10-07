@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: meds-hub - GitHub Actions OIDC deploy role for Amplify app meds-hub-web (no stored keys).
+Parameters:
+  AppId: {Type: String, Default: d3lqo1ub8r4z29}
+  Repo: {Type: String, Default: minasami/medicine-support-hub}
+  ExtraRef: {Type: String, Default: 'refs/heads/aws/phase1', Description: 'Temporary second ref allowed to deploy (for verification before merge). Set to refs/heads/main after merge.'}
+Resources:
+  GitHubOidc:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+      ThumbprintList: [6938fd4d98bab03faadb97b34396831e3780aea1, 1c58a3a8518e8759bf075b76b750d4f2df264fcd]
+      Tags: [{Key: project, Value: meds-hub}]
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: meds-hub-gh-amplify-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Federated: !Ref GitHubOidc}
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals: {'token.actions.githubusercontent.com:aud': sts.amazonaws.com}
+              StringLike: {'token.actions.githubusercontent.com:sub': [!Sub 'repo:${Repo}:ref:refs/heads/main', !Sub 'repo:${Repo}:ref:${ExtraRef}']}
+      Policies:
+        - PolicyName: amplify-manual-deploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [amplify:CreateDeployment, amplify:StartDeployment, amplify:GetJob, amplify:ListJobs, amplify:GetBranch]
+                Resource: [!Sub 'arn:aws:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AppId}/branches/*', !Sub 'arn:aws:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AppId}/branches/*/jobs/*']
+      Tags: [{Key: project, Value: meds-hub}]
+Outputs:
+  RoleArn: {Value: !GetAtt DeployRole.Arn}
+  OidcProviderArn: {Value: !Ref GitHubOidc}

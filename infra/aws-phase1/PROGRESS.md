@@ -7,3 +7,8 @@
 - 16:45: aws-phase1 branch build verified in headless Chrome: EN+AR search served by execute-api (no Appwrite writes; non-GET Appwrite blocked during test). Next: commit + draft PR.
 - 16:35: API: company_profiles.display_name search (AWS-only), MariaDB-like string ordering; parity 47/48 + 1 aws-extension. CORS + medicinesupport.app/www. platform-taxonomy reads -> CATALOG_ENDPOINT.
 - 16:50: CUTOVER-PLAN.md written (not executed).
+- 16:55: pushed 8487865, PR #274 body updated.
+- 16:30: round 3 (sync job, OIDC deploy, prod main build, delete euc1 bucket, DNS doc).
+- 17:00: sync Lambda added; loader->catalog_sync IAM auth. Secrets endpoint TEMPORARILY ENABLED for init_sync — must be disabled after (redeploy EnableSecretsEndpoint=false).
+- 17:10: catalog_sync role created; Secrets endpoint disabled again.
+- 17:20: sync verified (4999 changed-since-10-01 medicines re-pulled, 0 diffs; counts equal all 10 tables; 49-row sample identical); schedule ENABLED rate(15m).
