@@ -125,7 +125,10 @@ const CACHE = new Map(), CACHE_MS = 60000, CACHE_MAX = 500;
 const cached = k => { const e = CACHE.get(k); if (e && Date.now() - e.at < CACHE_MS) return e.v; if (e) CACHE.delete(k); };
 const remember = (k, v) => { if (v.statusCode === 200) { if (CACHE.size >= CACHE_MAX) CACHE.delete(CACHE.keys().next().value); CACHE.set(k, { at: Date.now(), v }); } return v; };
 export const handler = async (ev) => {
-  if (ev.warm) { await warm; await Promise.all([pool.query('SELECT 1'), pool.query('SELECT 1')]); return { warm: true }; } // keep-warm ping
+  if (ev.warm) { // keep-warm ping; holdMs keeps this environment busy so parallel pings warm separate environments
+    await warm; await Promise.all([pool.query('SELECT 1'), pool.query('SELECT 1'), new Promise(r => setTimeout(r, Math.min(Number(ev.holdMs) || 0, 1000)))]);
+    return { warm: true };
+  }
   const key = (ev.rawPath || '') + '?' + (ev.rawQueryString || '');
   const hit = cached(key); if (hit) return hit;
   return remember(key, await handle(ev));

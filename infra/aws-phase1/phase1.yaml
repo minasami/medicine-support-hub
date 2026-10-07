@@ -215,10 +215,13 @@ Resources:
     Type: AWS::Events::Rule
     Properties:
       Name: meds-hub-catalog-api-warm
-      Description: Keep one catalog API execution environment warm (DB connections open). ~8.6k invocations/month, inside the free tier.
+      Description: Keep 3 catalog API execution environments warm (DB connections open); the web app runs up to 3 search probes in parallel. ~26k invocations/month x ~0.4 s, inside the free tier.
       ScheduleExpression: rate(5 minutes)
       State: ENABLED
-      Targets: [{Id: warm, Arn: !GetAtt ApiFn.Arn, Input: '{"warm":true}'}]
+      Targets:
+        - {Id: warm1, Arn: !GetAtt ApiFn.Arn, Input: '{"warm":true,"holdMs":400}'}
+        - {Id: warm2, Arn: !GetAtt ApiFn.Arn, Input: '{"warm":true,"holdMs":400}'}
+        - {Id: warm3, Arn: !GetAtt ApiFn.Arn, Input: '{"warm":true,"holdMs":400}'}
   ApiWarmPerm:
     Type: AWS::Lambda::Permission
     Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ApiFn, Principal: events.amazonaws.com, SourceArn: !GetAtt ApiWarmRule.Arn}

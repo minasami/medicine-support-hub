@@ -540,7 +540,7 @@ type Runner = (queries: string[]) => Promise<ListRes>;
  * `maxInFlight` at once); `run` returns the memoized result (or throws its error), so the
  * sequential decision logic below stays exactly the same while requests overlap.
  */
-function makeRunner(db: Databases, filters: MedicinePageFilters, maxInFlight = 4) {
+function makeRunner(db: Databases, filters: MedicinePageFilters, maxInFlight = 3) {
   const memo = new Map<string, Promise<{ ok: true; v: ListRes } | { ok: false; e: unknown }>>();
   const waiting: Array<() => void> = [];
   let active = 0;
@@ -854,7 +854,7 @@ export async function fetchMedicinesPage(opts: {
     let lastError: unknown = null;
     const primaryBatches: Array<{ documents: unknown[]; total: number }> = [];
     let primaryAttr: string | null = null;
-    const runner = makeRunner(db, filters, 5);
+    const runner = makeRunner(db, filters);
     const primaryQuery = (attr: (typeof FULLTEXT_SEARCH_ATTRS)[number], first: boolean) =>
       buildQueries({ limit, cursorAfter: first ? cursorAfter : null, filters, mode: "search", searchAttr: attr, term });
     // Start every primary probe at once; the loop below still consumes them in order.
