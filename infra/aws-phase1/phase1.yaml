@@ -3,6 +3,7 @@ Description: meds-hub phase 1 - private RDS PostgreSQL + public read-only catalo
 Parameters:
   EnableSecretsEndpoint: {Type: String, Default: 'false', AllowedValues: ['true','false'], Description: 'Temporary Secrets Manager VPC endpoint for the loader (~$0.013/h). Turn off after loading.'}
   BackupRetentionDays: {Type: Number, Default: 1, Description: "AWS Free plan caps RDS automated backup retention; 7 days was rejected. Raise after plan upgrade."}
+  SyncScheduleState: {Type: String, Default: 'DISABLED', AllowedValues: ['ENABLED','DISABLED'], Description: 'Enable after the sync code is deployed and verified.'}
 Conditions:
   SecretsEp: !Equals [!Ref EnableSecretsEndpoint, 'true']
 Resources:
@@ -98,6 +99,7 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !GetAtt Db.MasterUserSecret.SecretArn}
+              - {Effect: Allow, Action: rds-db:connect, Resource: !Sub 'arn:aws:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${Db.DbiResourceId}/catalog_sync'}
       Tags: [{Key: project, Value: meds-hub}]
   ApiFn:
     Type: AWS::Lambda::Function
@@ -125,7 +127,7 @@ Resources:
       Role: !GetAtt LoaderRole.Arn
       Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
       VpcConfig: {SubnetIds: [!Ref SubnetA, !Ref SubnetB], SecurityGroupIds: [!Ref LambdaSg]}
-      Environment: {Variables: {DB_HOST: !GetAtt Db.Endpoint.Address, DB_NAME: medshub, SECRET_ARN: !GetAtt Db.MasterUserSecret.SecretArn}}
+      Environment: {Variables: {DB_HOST: !GetAtt Db.Endpoint.Address, DB_NAME: medshub, SECRET_ARN: !GetAtt Db.MasterUserSecret.SecretArn, SYNC_DB_USER: catalog_sync}}
       Tags: [{Key: project, Value: meds-hub}]
   ApiLogs:
     Type: AWS::Logs::LogGroup
@@ -172,6 +174,43 @@ Resources:
   InvokePerm:
     Type: AWS::Lambda::Permission
     Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ApiFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*'}
+  SyncRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]
+      Policies:
+        - PolicyName: invoke-loader
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: lambda:InvokeFunction, Resource: !GetAtt LoaderFn.Arn}]}
+      Tags: [{Key: project, Value: meds-hub}]
+  SyncFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-catalog-sync
+      Description: Appwrite -> RDS one-way catalog sync (reads Appwrite only). Not in the VPC (needs internet).
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler  # real code pushed via update-function-code
+      MemorySize: 512
+      Timeout: 600
+      Role: !GetAtt SyncRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      Environment: {Variables: {LOADER_FN: !Ref LoaderFn, APPWRITE_ENDPOINT: 'https://fra.cloud.appwrite.io/v1', APPWRITE_PROJECT: 6a54ac3a00272c02d6e0}}
+      Tags: [{Key: project, Value: meds-hub}]
+  SyncLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/meds-hub-catalog-sync, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
+  SyncSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: meds-hub-catalog-sync-15m
+      Description: Appwrite -> RDS catalog sync every 15 minutes
+      ScheduleExpression: rate(15 minutes)
+      State: !Ref SyncScheduleState
+      Targets: [{Id: sync, Arn: !GetAtt SyncFn.Arn}]
+  SyncInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref SyncFn, Principal: events.amazonaws.com, SourceArn: !GetAtt SyncSchedule.Arn}
 Outputs:
   ApiUrl: {Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'}
   DbEndpoint: {Value: !GetAtt Db.Endpoint.Address}
@@ -181,3 +220,5 @@ Outputs:
   LoaderFnArn: {Value: !GetAtt LoaderFn.Arn}
   HttpApiId: {Value: !Ref HttpApi}
   VpcId: {Value: !Ref Vpc}
+  SyncFnArn: {Value: !GetAtt SyncFn.Arn}
+  SyncRuleArn: {Value: !GetAtt SyncSchedule.Arn}
