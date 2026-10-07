@@ -140,7 +140,7 @@ Resources:
       ProtocolType: HTTP
       # Appwrite web SDK sends credentials:'include', so '*' origins are rejected by browsers; list origins explicitly.
       CorsConfiguration:
-        AllowOrigins: ['https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com', 'https://main.d3lqo1ub8r4z29.amplifyapp.com', 'http://localhost:5173', 'http://localhost:4173']
+        AllowOrigins: ['https://medicinesupport.app', 'https://www.medicinesupport.app', 'https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com', 'https://main.d3lqo1ub8r4z29.amplifyapp.com', 'http://localhost:5173', 'http://localhost:4173']
         AllowCredentials: true
         AllowMethods: [GET, OPTIONS]
         AllowHeaders: [content-type, x-appwrite-project, x-appwrite-response-format, x-appwrite-locale, x-appwrite-jwt, x-appwrite-session, x-fallback-cookies, x-sdk-name, x-sdk-platform, x-sdk-language, x-sdk-version]
