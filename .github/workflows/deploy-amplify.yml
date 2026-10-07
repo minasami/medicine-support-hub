@@ -60,6 +60,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
+      # Brotli q11 snapshot parts (served with Content-Encoding: br via Amplify customHeaders).
+      - run: node scripts/precompress-catalog.mjs apps/web/dist/public/data/catalog
       - name: Check build output
         run: |
           test -f apps/web/dist/public/index.html
