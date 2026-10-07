@@ -1,6 +1,6 @@
 import { CATALOG_ENDPOINT } from "./catalog-endpoint";
 import { isLocalCatalogEnabled } from "./local-catalog";
-import { isLocalCatalogReadyInWorker, localCatalogItem, searchLocalCatalogStrict } from "./catalog-client";
+import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItem, searchLocalCatalogStrict } from "./catalog-client";
 /**
  * Appwrite-backed medicines catalog page loader.
  * Resilient: retries without order on failure; static JSON fallback;
@@ -489,7 +489,8 @@ export async function fetchMedicineByCanonicalId(canonicalId: number, opts: Look
   if (!isLocalCatalogEnabled()) return fetchLiveMedicineByCanonicalId(canonicalId, opts);
   const id = Number(canonicalId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
-  if (!(await isLocalCatalogReadyInWorker())) return fetchLiveMedicineByCanonicalId(id, opts); // Cloud fallback.
+  // Not loaded yet: answer from the cloud now instead of waiting for the first catalog download.
+  if (!(await isLocalCatalogReadyNow())) return fetchLiveMedicineByCanonicalId(id, opts); // Cloud fallback.
   // O(1) id lookup in the worker (previously: map all ~86k rows, then a linear find).
   const item = await localCatalogItem(id);
   return item ? { ...item, visibility_source: "signed_catalog" } : null;
@@ -769,7 +770,15 @@ export async function fetchMedicinesPage(opts: {
   const term = (filters.query || "").trim();
   if (isLocalCatalogEnabled() && !filters.includeHidden) {
     // Serve from the verified local catalog; if none is available, continue with the cloud path below.
-    if (await isLocalCatalogReadyInWorker()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
+    // Local cursors are "<version>:<id>"; cloud cursors are plain $ids and stay on the cloud path.
+    // A first page does not wait for the first catalog download: the cloud answers now while it loads.
+    const localCursor = Boolean(cursorAfter && cursorAfter.includes(":"));
+    const firstPage = !cursorAfter && !opts.offset;
+    if (localCursor || (!cursorAfter && opts.offset)) {
+      if (await isLocalCatalogReadyInWorker()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
+    } else if (firstPage && await isLocalCatalogReadyNow()) {
+      return staticPage(term, limit, cursorAfter, filters, opts.offset);
+    }
   }
   const db = getDatabases();
   const emptyOk = (): MedicinePageResult => ({

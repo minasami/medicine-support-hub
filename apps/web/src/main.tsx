@@ -5,6 +5,14 @@ import App from "./App";
 import "./index.css";
 import "./mobile-platform.css";
 import { installTolerantUrlInputs } from "./lib/url-inputs";
+import { isLocalCatalogEnabled } from "./lib/local-catalog";
+import { warmLocalCatalog } from "./lib/catalog-client";
+
+// Medicine routes use the offline catalog: start its (worker-side) download/verify before React renders,
+// instead of after the page mounts. Other routes keep loading it on demand.
+if (typeof window !== "undefined" && /^\/(medicines|encyclopedia)(\/|$)/.test(window.location.pathname) && isLocalCatalogEnabled()) {
+  try { warmLocalCatalog(); } catch { /* the page falls back to its normal path */ }
+}
 
 installTolerantUrlInputs();
 
