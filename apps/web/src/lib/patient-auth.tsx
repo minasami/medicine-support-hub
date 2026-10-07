@@ -20,26 +20,39 @@ import {
   rememberOAuthNext,
   stripOAuthParamsFromUrl,
 } from "@/lib/native-oauth";
-// The bundled dataset (~350 KB) is loaded on demand in its own chunk, only by the local-fallback paths
-// below (all inside tryAppwriteFetch), instead of being part of the entry bundle. Same data, same
-// precedence: the fresher /data copy fetched at startup still replaces it when it arrives first or later.
+// Local-fallback dataset, loaded on demand by the fallback paths below (all inside tryAppwriteFetch)
+// instead of at startup: the fresher /data copy first (it used to be fetched at module load and replace
+// the bundled one), the bundled copy (own ~350 KB chunk, no longer in the entry bundle) if that fails.
 let EGYPTIAN_MEDICINES: any[] = [];
 let BUNDLED_MEDICINES: any[] = [];
-let fetchedDatasetApplied = false;
 let bundledDatasetPromise: Promise<void> | null = null;
-function ensureBundledDataset(): Promise<void> {
+let fallbackDatasetPromise: Promise<void> | null = null;
+function loadBundledDataset(): Promise<void> {
   if (!bundledDatasetPromise) {
     bundledDatasetPromise = import("@/data/egyptian-medicines-dataset.json")
-      .then((mod) => {
-        BUNDLED_MEDICINES = ((mod as any).default ?? mod)?.medicines || [];
-        if (!fetchedDatasetApplied) {
-          EGYPTIAN_MEDICINES = BUNDLED_MEDICINES;
-          cachedCompanies = null;
-        }
-      })
+      .then((mod) => { BUNDLED_MEDICINES = ((mod as any).default ?? mod)?.medicines || []; })
       .catch(() => {});
   }
   return bundledDatasetPromise;
+}
+function ensureBundledDataset(): Promise<void> {
+  if (!fallbackDatasetPromise) {
+    fallbackDatasetPromise = (async () => {
+      try {
+        const res = await fetch("/data/egyptian-medicines-dataset.json");
+        const data = await res.json();
+        if (data && Array.isArray(data.medicines) && data.medicines.length > 0) {
+          EGYPTIAN_MEDICINES = data.medicines;
+          cachedCompanies = null;
+          return;
+        }
+      } catch { /* use the bundled copy */ }
+      await loadBundledDataset();
+      EGYPTIAN_MEDICINES = BUNDLED_MEDICINES;
+      cachedCompanies = null;
+    })();
+  }
+  return fallbackDatasetPromise;
 }
 let cachedCompanies: any[] | null = null;
 
@@ -249,18 +262,6 @@ function getEgyptianCompanies() {
   return list;
 }
 
-if (typeof window !== "undefined") {
-  fetch("/data/egyptian-medicines-dataset.json")
-    .then((res) => res.json())
-    .then((data) => {
-      if (data && Array.isArray(data.medicines) && data.medicines.length > 0) {
-        EGYPTIAN_MEDICINES = data.medicines;
-        fetchedDatasetApplied = true;
-        cachedCompanies = null;
-      }
-    })
-    .catch(() => {});
-}
 
 // Facets from the bundled dataset (as before, when they were computed at module load).
 let egyptianFacetsCache: any[] | null = null;
@@ -669,7 +670,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
         }
       } catch {}
     }
-    await ensureBundledDataset();
+    await loadBundledDataset();
     return getEgyptianFacets();
   }
 

@@ -1,6 +1,6 @@
 import { AndroidAds } from "@/components/android-ads";
 import { Link, useLocation } from "wouter";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { useRole, ROLE_LABELS, ROLE_HOME, ROLE_COLOR } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
@@ -35,6 +35,21 @@ import {
 const FloatingFounderContact = lazy(() => import("@/components/floating-founder-contact").then((m) => ({ default: m.FloatingFounderContact })));
 const PwaExperience = lazy(() => import("@/components/pwa-experience").then((m) => ({ default: m.PwaExperience })));
 const PlatformFieldStandardizer = lazy(() => import("@/components/platform-field-standardizer").then((m) => ({ default: m.PlatformFieldStandardizer })));
+/** Mounts children only after the page has loaded and the browser is idle, so these chunks don't compete with first content. */
+function AfterLoad({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const go = () => {
+      const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+      const run = () => { if (!cancelled) setReady(true); };
+      if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 3000 }); else setTimeout(run, 1000);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
+    return () => { cancelled = true; window.removeEventListener("load", go); };
+  }, []);
+  return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
+}
 const NativeFirstRunTip = lazy(() => import("@/components/native-first-run-tip").then((m) => ({ default: m.NativeFirstRunTip })));
 
 const ROLE_ICONS: Record<string, React.ElementType> = {
@@ -299,11 +314,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
       <AndroidAds publicPage={isPublicPage} />
-      <Suspense fallback={null}><PwaExperience /></Suspense>
+      <AfterLoad><PwaExperience /></AfterLoad>
       <Suspense fallback={null}><PlatformFieldStandardizer /></Suspense>
       <MobilePlatformNav isStaffPage={isStaffPage} roleHome={roleHome} />
-      <Suspense fallback={null}><NativeFirstRunTip /></Suspense>
-      <Suspense fallback={null}><FloatingFounderContact /></Suspense>
+      <AfterLoad><NativeFirstRunTip /></AfterLoad>
+      <AfterLoad><FloatingFounderContact /></AfterLoad>
     </div>
   );
 }

@@ -18,7 +18,7 @@ const isReplitDevelopment = !isProduction && process.env.REPL_ID !== undefined;
 /**
  * Route-aware modulepreload: lazy route chunks normally start downloading only after the entry chunk
  * has run and the router has resolved. For the medicines list/detail routes, a tiny inline script in
- * index.html adds <link rel="modulepreload"> for that route's chunk (and its static imports) right
+ * index.html (first element in <head>) adds <link rel="modulepreload"> for that route's chunk (and its static imports) right
  * away, so they download in parallel with the entry chunk. Same chunks, same code; only earlier.
  */
 function routeModulePreload(routes: Array<{ pattern: string; module: string }>): Plugin {
@@ -52,7 +52,8 @@ function routeModulePreload(routes: Array<{ pattern: string; module: string }>):
         if (!table.length) return html;
         const base = (ctx.server ? "/" : basePath).replace(/\/?$/, "/");
         const script = `<script>(function(){try{var t=${JSON.stringify(table)},p=location.pathname;for(var i=0;i<t.length;i++){if(new RegExp(t[i][0]).test(p)){for(var j=0;j<t[i][1].length;j++){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=${JSON.stringify(base)}+t[i][1][j];document.head.appendChild(l);}break;}}}catch(e){}})();</script>`;
-        return html.replace("</head>", script + "\n</head>");
+        // First thing in <head>: an inline script placed after the stylesheet link would wait for the CSS.
+        return html.replace(/<head[^>]*>/i, (m) => m + "\n" + script);
       },
     },
   };
