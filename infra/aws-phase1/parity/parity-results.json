@@ -1,9 +1,10 @@
 {
- "at": "2026-10-07T12:51:04.097Z",
- "pass": 35,
+ "at": "2026-10-07T13:08:24.865Z",
+ "pass": 47,
+ "awsExtensionOk": 1,
  "tieOnly": 0,
- "sameError": 1,
- "of": 36,
+ "sameError": 0,
+ "of": 48,
  "results": [
   {
    "name": "en search name_en \"panadol\"",
@@ -21,6 +22,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -42,6 +44,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -63,6 +66,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -84,6 +88,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -105,6 +110,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -126,6 +132,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -147,6 +154,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -168,6 +176,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -189,6 +198,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -210,6 +220,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -231,6 +242,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -252,6 +264,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -273,6 +286,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -294,6 +308,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -315,6 +330,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -336,6 +352,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -357,6 +374,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -378,6 +396,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -399,6 +418,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -420,6 +440,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -441,6 +462,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -462,6 +484,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -483,6 +506,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -504,6 +528,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -525,6 +550,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -546,6 +572,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -567,6 +594,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -588,6 +616,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -609,6 +638,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -628,8 +658,9 @@
     "n": 44
    },
    "sameSet": true,
-   "sameOrder": false,
+   "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -651,6 +682,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -672,6 +704,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -693,13 +726,278 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
    "onlyAws": []
   },
   {
-   "name": "company search display_name \"pharma\"",
+   "name": "filter contains dosage_form \"tablet\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 0,
+    "n": 0
+   },
+   "aws": {
+    "status": 200,
+    "total": 0,
+    "n": 0
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "filter contains drug_class \"antibiotic\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 1638,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 1638,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "filter search manufacturer \"glaxo\" + search name_en \"panadol\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 17,
+    "n": 17
+   },
+   "aws": {
+    "status": 200,
+    "total": 17,
+    "n": 17
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "filter contains route \"oral\" + contains category \"pain\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 34,
+    "n": 34
+   },
+   "aws": {
+    "status": 200,
+    "total": 34,
+    "n": 34
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy scan isNotNull scientific_name orderAsc $id",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 100
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 100
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy scan page 2 (cursorAfter med_10099)",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 100
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 100
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy equal kind \"dosage_form\" orderAsc value",
+   "table": "platform_taxonomy",
+   "appwrite": {
+    "status": 200,
+    "total": 17,
+    "n": 17
+   },
+   "aws": {
+    "status": 200,
+    "total": 17,
+    "n": 17
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy equal kind \"route\" orderAsc value",
+   "table": "platform_taxonomy",
+   "appwrite": {
+    "status": 200,
+    "total": 24,
+    "n": 24
+   },
+   "aws": {
+    "status": 200,
+    "total": 24,
+    "n": 24
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy equal kind \"drug_class\" orderAsc value",
+   "table": "platform_taxonomy",
+   "appwrite": {
+    "status": 200,
+    "total": 1075,
+    "n": 100
+   },
+   "aws": {
+    "status": 200,
+    "total": 1075,
+    "n": 100
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy equal kind \"category\" orderAsc value",
+   "table": "platform_taxonomy",
+   "appwrite": {
+    "status": 200,
+    "total": 1106,
+    "n": 100
+   },
+   "aws": {
+    "status": 200,
+    "total": 1106,
+    "n": 100
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "detail equal canonical_id 1201",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 1,
+    "n": 1
+   },
+   "aws": {
+    "status": 200,
+    "total": 1,
+    "n": 1
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "companies orderDesc product_count",
+   "table": "company_profiles",
+   "appwrite": {
+    "status": 200,
+    "total": 4971,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 4971,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "company search display_name \"pharma\" [aws-extension]",
    "table": "company_profiles",
    "appwrite": {
     "status": 400,
@@ -707,17 +1005,24 @@
     "err": "Searching by attribute \"display_name\" requires a fulltext index."
    },
    "aws": {
-    "status": 400,
-    "n": 0,
-    "err": "Searching by attribute \"display_name\" requires a fulltext index."
+    "status": 200,
+    "total": 2672,
+    "n": 50
    },
-   "sameSet": true,
-   "sameOrder": true,
+   "sameSet": false,
+   "sameOrder": false,
    "ok": false,
+   "extOk": true,
    "tieOnly": false,
-   "sameError": true,
+   "sameError": false,
    "onlyAppwrite": [],
-   "onlyAws": []
+   "onlyAws": [
+    "copad-drug-pharma-egypt_6",
+    "ebewe-novartis-pharma-sandoz-d_15",
+    "hikma-pharma_197",
+    "copad-egypt-drug-pharma-egypt_3",
+    "prostemics-normandy-pharma_6"
+   ]
   },
   {
    "name": "company startsWith display_name \"Eva\"",
@@ -735,6 +1040,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
@@ -756,6 +1062,7 @@
    "sameSet": true,
    "sameOrder": true,
    "ok": true,
+   "extOk": false,
    "tieOnly": false,
    "sameError": false,
    "onlyAppwrite": [],
