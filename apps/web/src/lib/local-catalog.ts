@@ -224,6 +224,38 @@ async function fetchText(url: string): Promise<string> {
     return await response.text();
   } finally { clearTimeout(timer); }
 }
+/**
+ * AWS Amplify builds ship a brotli (q11) copy of each snapshot part next to it (`<part>.br`, see
+ * scripts/precompress-catalog.mjs). CloudFront's on-the-fly compression of the plain part is ~2x larger,
+ * and Amplify custom headers cannot set Content-Encoding. The copy is decoded here (native
+ * DecompressionStream('brotli') where available, else a small WASM decoder loaded on demand), then
+ * checked against the same signed sha256 as the plain part. Any failure falls back to the plain part.
+ */
+const BROTLI_PARTS = (() => {
+  try { return String((import.meta as any).env?.VITE_CATALOG_BROTLI_PARTS || '') === 'true'; } catch { return false; }
+})();
+async function brotliDecode(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  try {
+    const ds = new DecompressionStream('brotli' as CompressionFormat);
+    return await new Response(new Blob([bytes]).stream().pipeThrough(ds)).text();
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error; // Only fall through when the format is unsupported.
+  }
+  const brotli = await (await import('brotli-dec-wasm')).default;
+  return new TextDecoder().decode(brotli.decompress(bytes));
+}
+async function fetchBrotliText(url: string): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45_000);
+  try {
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-cache', credentials: 'omit' });
+    if (!response.ok) throw new Error(`Catalog download failed (${response.status})`);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    // If something upstream already decoded it (plain JSON), use the bytes as they are.
+    if (bytes[0] === 0x7b) return new TextDecoder().decode(bytes);
+    return await brotliDecode(bytes);
+  } finally { clearTimeout(timer); }
+}
 async function digest(text: string): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -240,13 +272,25 @@ async function assetText(asset: Asset, base: string): Promise<string> {
   return text;
 }
 /** Fetch every piece, verify each checksum, then verify the reassembled snapshot. Any failure throws. */
+async function partText(asset: Asset, base: string): Promise<string> {
+  if (BROTLI_PARTS && asset && /^[a-f0-9]{64}$/.test(asset.sha256)) {
+    try {
+      const url = new URL(asset.url + '.br', new URL(base, globalThis.location?.href || 'https://localhost'));
+      if (url.origin === new URL(base, globalThis.location?.href || 'https://localhost').origin) {
+        const text = await fetchBrotliText(url.href);
+        if (await digest(text) === asset.sha256) return text;
+      }
+    } catch { /* fall back to the plain part */ }
+  }
+  return assetText(asset, base);
+}
 export async function downloadSnapshotParts(manifest: CatalogManifest, base: string): Promise<CatalogSnapshot> {
   const parts = manifest.snapshot?.parts;
   if (!Array.isArray(parts) || !parts.length || parts.length > MAX_PARTS ||
       !/^[a-f0-9]{64}$/.test(String(manifest.snapshot.sha256))) {
     throw new Error('Invalid catalog manifest parts');
   }
-  const texts = await Promise.all(parts.map(part => assetText(part, base)));
+  const texts = await Promise.all(parts.map(part => partText(part, base)));
   const medicines: CatalogRow[] = [];
   texts.forEach((text, index) => {
     const piece = JSON.parse(text);

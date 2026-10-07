@@ -20,6 +20,7 @@
     "@capacitor/share": "^6.0.4",
     "@noble/ed25519": "^2.3.0",
     "barcode-detector": "^3.0.0",
+    "brotli-dec-wasm": "2.3.2",
     "capacitor-native-settings": "^6.0.6",
     "leaflet": "1.9.4",
     "tesseract.js": "^5.1.1"
