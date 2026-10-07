@@ -47,6 +47,8 @@ jobs:
       AMPLIFY_BRANCH: ${{ matrix.amplify_branch }}
       # Empty for main = the signed offline catalog stays ON in production; 'false' only for the aws-phase1 test build.
       VITE_LOCAL_CATALOG_ENABLED: ${{ matrix.local_catalog }}
+      # The app fetches the brotli copies (<part>.br) written by scripts/precompress-catalog.mjs, falling back to plain parts.
+      VITE_CATALOG_BROTLI_PARTS: 'true'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,7 +62,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
-      # Brotli q11 snapshot parts (served with Content-Encoding: br via Amplify customHeaders).
+      # Brotli q11 copies of the snapshot parts (<part>.br); the plain parts and the signed manifest are unchanged.
       - run: node scripts/precompress-catalog.mjs apps/web/dist/public/data/catalog
       - name: Check build output
         run: |
@@ -68,6 +70,7 @@ jobs:
           test -f apps/web/dist/public/data/catalog/manifest.json
           if [ -z "$VITE_LOCAL_CATALOG_ENABLED" ]; then echo "offline catalog: ON"; else echo "offline catalog: $VITE_LOCAL_CATALOG_ENABLED"; fi
           grep -rq "t8s0eaytq4" apps/web/dist/public/assets
+          ls apps/web/dist/public/data/catalog/snapshot-*.json.br >/dev/null
       - name: Zip
         run: cd apps/web/dist/public && zip -qr "$GITHUB_WORKSPACE/site.zip" .
       - uses: aws-actions/configure-aws-credentials@v4
