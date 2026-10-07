@@ -42,3 +42,32 @@
   - Time-to-cards from the box: 6.6–8.4 s before, 7.2–9.8 s after. No change here; the box bandwidth is high, and the time goes to page boot (manifest at ~3.5–4 s) plus verify/parse/IndexedDB (~3 s).
   - The smaller download should help slow mobile networks, but that is not measured.
 - Parity: 47/48 + 1 EXT. Plain-part fallback was verified when .br was unavailable (it served HTML before the rule fix).
+
+## 2026-10-07 round 6: throttled first visit + startup
+- Harness:
+  - /tmp/pw/throttle-proxy.mjs is a CONNECT proxy emulating DevTools "Slow 4G" (which used to be called "Fast 3G"): 1.6 Mbps down, 750 kbps up, 150 ms RTT, shared link.
+  - /tmp/pw/firstvisit.mjs records first cards, the manifest request time, when the parts finish, and when the catalog is stored (IndexedDB `checked` key).
+  - Plain mode aborts the .br requests, so the app falls back to the plain parts.
+- Baseline on the deployed build e97a8ad, /medicines on main:
+  - Slow 4G, plain parts: first cards 58.1 / 60.3 s; manifest requested at 12.0 / 16.1 s; 6.01 MB.
+  - Slow 4G, brotli parts: first cards 37.6 / 36.2 s; manifest requested at 12.9 s; 2.83 MB.
+  - Unthrottled: plain 7.5 s, brotli 7.3 s. In every run, first cards waited for the full catalog to be stored.
+- Cause: fetchMedicinesPage and fetchMedicineByCanonicalId block on `isLocalCatalogReadyInWorker()`, which waits for the whole first download, verify and store. The worker also starts only when the page mounts.
+- Changes (commits 7e…, see git log):
+  - Catalog worker: a non-blocking `status` op. On AWS builds (VITE_CATALOG_API_ENDPOINT set), when the catalog isn't loaded yet:
+    - the first page and the detail lookup answer from the AWS API with an explicit read (listCatalogDocumentsFromCloud);
+    - cloud cursors stay on the cloud path, so a listing never mixes sources.
+  - Local cursors, offset paging and everything after the catalog is ready are unchanged.
+  - Appwrite-backed builds keep the original blocking rule, so there are no new Appwrite reads.
+  - main.tsx starts the catalog worker before React renders on /medicines and /encyclopedia routes.
+  - Checksum and signature checks are untouched.
+- Harness bug found and fixed: waitForFunction with an async predicate resolves immediately, so the earlier "catalogStoredMs" values were invalid. The first-cards numbers were valid, because cards waited for the catalog.
+- After (deployed build, /medicines on main):
+  - Slow 4G:
+    - First cards: 12.3 / 14.7 s (brotli) and 12.9 / 13.3 s (plain).
+    - Catalog stored, brotli: 35.2 / 37.7 s.
+    - Catalog stored, plain: not done within 240 s in 2 of 2 runs. The existing 45 s per-part fetch timeout trips when 5 × 1.2 MB parts share 1.6 Mbps together with API traffic.
+  - Unthrottled: first cards 2.6–3.2 s; catalog stored 5.6–6.1 s (brotli) and 6.0 s (plain).
+  - The manifest request is now at 7.5–10.8 s on Slow 4G (was 12.0–16.1 s) and 2.0–2.5 s unthrottled.
+- Parity 47/48 + 1 EXT; smoke test passes on main and aws-phase1.
+- Not done: splitting the main bundle (index chunk 1.08 MB raw). On Slow 4G, most of the ~8–10 s before the manifest is JS download.
