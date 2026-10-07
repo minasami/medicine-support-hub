@@ -5,11 +5,25 @@ import pg from 'pg'; import { Signer } from '@aws-sdk/rds-signer';
 const DB_ID = 'medicine_support_hub';
 const TABLES = new Set(['medicines','company_profiles','company_portfolios','medicine_facets','pharmacy_inventory_items','manufacturer_stock_batches','manufacturer_stock_lots','platform_taxonomy','catalog_quality_flags','pair_interest']);
 const signer = new Signer({ hostname: process.env.DB_HOST, port: 5432, username: process.env.DB_USER, region: process.env.AWS_REGION });
-const pool = new pg.Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: process.env.DB_USER, password: () => signer.getAuthToken(), ssl: { rejectUnauthorized: false }, max: 2, idleTimeoutMillis: 60000 });
+// IAM auth tokens are valid for 15 min; sign once per ~10 min instead of on every new connection.
+let tok = null, tokAt = 0;
+const token = async () => { if (!tok || Date.now() - tokAt > 600000) { tok = await signer.getAuthToken(); tokAt = Date.now(); } return tok; };
+// Keep connections for the life of the execution environment (no idle close), so warm requests skip TLS + auth + catalog warm-up.
+const pool = new pg.Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: process.env.DB_USER, password: token, ssl: { rejectUnauthorized: false }, max: 2, idleTimeoutMillis: 0, keepAlive: true });
+pool.on('error', e => console.error('pg pool error', e.message));
+// Open both connections during init (overlaps with cold start instead of the first request).
+const tInit = Date.now(); let tTok = 0;
+const warm = token().then(() => { tTok = Date.now() - tInit; return Promise.all([pool.connect(), pool.connect()]); })
+  .then(cs => { cs.forEach(c => c.release()); console.log(JSON.stringify({ msg: 'cold-connect', tokenMs: tTok, connectMs: Date.now() - tInit })); })
+  .catch(e => console.error('warm', e.message));
 // Appwrite rejects search() on attributes without a fulltext index; mirror that (schema from dump/_tables.json).
 const FULLTEXT = { medicines: new Set(['name_en','name_ar','scientific_name','manufacturer','barcode','toll_manufacturer']),
   // AWS-only extension: Appwrite has no fulltext index here and returns 400; the web app's company search relies on it.
   company_profiles: new Set(['display_name']) };
+// Narrow generated columns (migrations/002-search-columns.sql): harakat-stripped text for fulltext attrs, float8 for scores.
+const SCOL = { medicines: { name_en: 's_name_en', name_ar: 's_name_ar', scientific_name: 's_scientific_name', manufacturer: 's_manufacturer', barcode: 's_barcode', toll_manufacturer: 's_toll_manufacturer' },
+  company_profiles: { display_name: 's_display_name' } };
+const NCOL = { medicines: { search_score: 's_search_score', completeness_score: 's_completeness_score' } };
 const META = { '$id': 'id', '$sequence': 'seq', '$createdAt': 'created_at', '$updatedAt': 'updated_at' };
 // InnoDB default full-text stopwords + min token size 3 (Appwrite Cloud runs MariaDB/InnoDB).
 const FT_STOP = new Set('a about an are as at be by com de en for from how i in is it la of on or that the this to was what when where who will with und www'.split(' '));
@@ -49,10 +63,10 @@ function build(queries, col) {
         const exact = /^".*"$/.test(raw.trim());
         const clean = raw.replace(/[@+\-*)(<>~"]/g, ' ').replace(/\s+/g, ' ').trim();
         if (!clean) return 'false';
-        if (exact) return `${tv(a)} ~* ${add('(^|[^[:alnum:]_])' + reEsc(clean) + '($|[^[:alnum:]_])')}`;
+        const col_ = x => SCOL[col]?.[x] || `catalog.ft_norm(${tv(x)})`;
+        if (exact) return `${col_(a)} ~* ${add('(^|[^[:alnum:]_])' + reEsc(clean) + '($|[^[:alnum:]_])')}`;
         // MariaDB utf8mb4 general collation ignores Arabic diacritics (harakat); strip them on both sides.
         const AR_MARKS = /[\u064B-\u065F\u0670]/g;
-        const col_ = x => /[\u0600-\u06FF]/.test(clean) ? `regexp_replace(${tv(x)}, '[\u064B-\u065F\u0670]', '', 'g')` : tv(x);
         const words = clean.replace(AR_MARKS, '').split(' ').filter(Boolean);
         const conds = words.map((w, i) => {
           const last = i === words.length - 1;
@@ -62,7 +76,11 @@ function build(queries, col) {
           // Stopword tokens are not indexed either, so the prefix must not match a token that is itself a stopword.
           const stops = last ? [...FT_STOP].filter(x => x.length >= 3 && x.startsWith(w.toLowerCase())) : [];
           const neg = stops.length ? `(?!(${stops.join('|')})($|[^[:alnum:]_]))` : '';
-          return `${col_(a)} ~* ${add('(^|[^[:alnum:]_])' + neg + reEsc(w) + tail)}`;
+          // \m (word start) / \M (word end) are equivalent to the bracket forms when the word starts/ends with a word
+          // char, and ~10x cheaper for case-insensitive matching (same matches verified on the full table).
+          const head = /^[\p{L}\p{N}_]/u.test(w) ? '\\m' : '(^|[^[:alnum:]_])';
+          const tl = !last && /[\p{L}\p{N}_]$/u.test(w) ? '\\M' : tail;
+          return `${col_(a)} ~* ${add(head + neg + reEsc(w) + tl)}`;
         }).filter(Boolean);
         return conds.length ? '(' + conds.join(' OR ') + ')' : 'false';
       }
@@ -91,6 +109,7 @@ function build(queries, col) {
     if (a === '__random') return 'random()';
     const nulls = `NULLS ${d === 'ASC' ? 'FIRST' : 'LAST'}`;
     if (META[a]) return `${META[a]} ${d} ${nulls}`;
+    if (NCOL[col]?.[a]) return `${NCOL[col][a]} ${d} ${nulls}`; // numbers/nulls only (verified), same order as jsonb
     const k = a.replace(/'/g, "''");
     return `(CASE WHEN jsonb_typeof(doc->'${k}')='string' THEN upper(doc->>'${k}') END) COLLATE "C" ${d} ${nulls}, NULLIF(doc->'${k}','null'::jsonb) ${d} ${nulls}`;
   });
@@ -101,7 +120,17 @@ function project(doc, select) {
   if (!select || select.includes('*')) return doc;
   const o = {}; for (const k of Object.keys(doc)) if (k.startsWith('$') || select.includes(k)) o[k] = doc[k]; return o;
 }
+// Per-container response cache (60 s, same as the Cache-Control we send). Catalog data changes at most every 15 min (sync).
+const CACHE = new Map(), CACHE_MS = 60000, CACHE_MAX = 500;
+const cached = k => { const e = CACHE.get(k); if (e && Date.now() - e.at < CACHE_MS) return e.v; if (e) CACHE.delete(k); };
+const remember = (k, v) => { if (v.statusCode === 200) { if (CACHE.size >= CACHE_MAX) CACHE.delete(CACHE.keys().next().value); CACHE.set(k, { at: Date.now(), v }); } return v; };
 export const handler = async (ev) => {
+  if (ev.warm) { await warm; await Promise.all([pool.query('SELECT 1'), pool.query('SELECT 1')]); return { warm: true }; } // keep-warm ping
+  const key = (ev.rawPath || '') + '?' + (ev.rawQueryString || '');
+  const hit = cached(key); if (hit) return hit;
+  return remember(key, await handle(ev));
+};
+const handle = async (ev) => {
   const path = ev.rawPath || '';
   if (path === '/health') { const r = await pool.query('SELECT count(*)::int n FROM catalog.medicines'); return ok({ status: 'pass', medicines: r.rows[0].n }); }
   const { db, col, id } = ev.pathParameters || {};
@@ -128,7 +157,9 @@ export const handler = async (ev) => {
     const params = b.p;
     const countSql = `SELECT count(*)::int n FROM (SELECT 1 FROM ${t} ${b.where} LIMIT 5000) x`;
     const nWhere = (b.where.match(/\$\d+/g) || []).reduce((m, s) => Math.max(m, Number(s.slice(1))), 0);
-    const [rows, cnt] = await Promise.all([pool.query(sql, params), pool.query(countSql, params.slice(0, nWhere))]);
+    await warm; const t0 = Date.now(); let tq = 0, tc = 0;
+    const [rows, cnt] = await Promise.all([pool.query(sql, params).then(r => (tq = Date.now() - t0, r)), pool.query(countSql, params.slice(0, nWhere)).then(r => (tc = Date.now() - t0, r))]);
+    console.log(JSON.stringify({ msg: 'timing', col, q: tq, count: tc, n: rows.rows.length }));
     let docs = rows.rows.map(r => project(r.doc, b.select));
     if (b.cursor && b.cursorDir === 'before') docs = docs.reverse();
     return ok({ total: cnt.rows[0].n, documents: docs });
