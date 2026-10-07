@@ -532,6 +532,55 @@ function mergeDocs(batches: Array<{ documents: unknown[]; total: number }>): {
   return { documents, total: documents.length };
 }
 
+type ListRes = { documents: unknown[]; total: number };
+type Runner = (queries: string[]) => Promise<ListRes>;
+
+/**
+ * Speculative, memoized request runner. `prefetch` starts a request early (FIFO, at most
+ * `maxInFlight` at once); `run` returns the memoized result (or throws its error), so the
+ * sequential decision logic below stays exactly the same while requests overlap.
+ */
+function makeRunner(db: Databases, filters: MedicinePageFilters, maxInFlight = 4) {
+  const memo = new Map<string, Promise<{ ok: true; v: ListRes } | { ok: false; e: unknown }>>();
+  const waiting: Array<() => void> = [];
+  let active = 0;
+  const slot = async () => {
+    if (active >= maxInFlight) await new Promise<void>((r) => waiting.push(r));
+    active++;
+  };
+  const release = () => {
+    active--;
+    waiting.shift()?.();
+  };
+  const get = (queries: string[]) => {
+    const key = JSON.stringify(queries);
+    let p = memo.get(key);
+    if (!p) {
+      p = (async () => {
+        await slot();
+        try {
+          return { ok: true as const, v: await listSafe(db, queries, filters) };
+        } catch (e) {
+          return { ok: false as const, e };
+        } finally {
+          release();
+        }
+      })();
+      memo.set(key, p);
+    }
+    return p;
+  };
+  const run: Runner = async (queries) => {
+    const r = await get(queries);
+    if (!r.ok) throw r.e;
+    return r.v;
+  };
+  const prefetch = (queries: string[]) => {
+    void get(queries);
+  };
+  return { run, prefetch };
+}
+
 async function multiTokenSearch(
   db: Databases,
   term: string,
@@ -543,29 +592,26 @@ async function multiTokenSearch(
   if (tokens.length < 2) return null;
   const probe = tokens.slice(0, 4);
   const attrs = ["name_en", "scientific_name", "manufacturer"] as const;
-  const batches: Array<{ documents: unknown[]; total: number }> = [];
+  const runner = makeRunner(db, filters);
+  const plan: string[][] = [];
   for (const token of probe) {
     for (const attr of attrs) {
-      try {
-        const mode = token.length < 3 ? "startsWith" : "search";
-        const res = await listSafe(
-          db,
-          buildQueries({
-            limit: Math.min(limit, 40),
-            cursorAfter: null,
-            filters,
-            mode: mode as "search" | "startsWith",
-            searchAttr: attr,
-            term: token,
-          }),
+      const mode = token.length < 3 ? "startsWith" : "search";
+      plan.push(
+        buildQueries({
+          limit: Math.min(limit, 40),
+          cursorAfter: null,
           filters,
-        );
-        if (res.documents?.length) batches.push(res);
-      } catch {
-        /* next */
-      }
+          mode: mode as "search" | "startsWith",
+          searchAttr: attr,
+          term: token,
+        }),
+      );
     }
   }
+  // Same requests and same merge order as before; they now overlap instead of running one by one.
+  const settled = await Promise.all(plan.map((q) => runner.run(q).catch(() => null)));
+  const batches = settled.filter((r): r is ListRes => Boolean(r?.documents?.length));
   if (!batches.length) return null;
   const merged = mergeDocs(batches);
   if (!merged.documents.length) return null;
@@ -625,15 +671,35 @@ async function multiTokenSearch(
   return { documents: page.map((x) => x.doc), total: chosen.length };
 }
 
+/** Every request the variant pass may need, in the order the sequential loop consumes them. */
+function variantPlan(term: string, limit: number, filters: MedicinePageFilters) {
+  const variants = expandSearchQuery(term, Math.min(EXPAND_MAX, 8));
+  if (variants.length <= 1) return null;
+  const attrs = ["name_en", "name_ar", "scientific_name"] as const;
+  const queries: string[][] = [];
+  for (const variant of variants.slice(1, 6)) {
+    for (const attr of attrs) {
+      const mode = variant.length < 3 ? "startsWith" : "search";
+      queries.push(buildQueries({ limit: Math.min(limit, 40), cursorAfter: null, filters, mode: mode as "search" | "startsWith", searchAttr: attr, term: variant }));
+    }
+    if (variant.length >= 4 && variant.length <= 10) {
+      queries.push(buildQueries({ limit: Math.min(limit, 40), cursorAfter: null, filters, mode: "startsWith", searchAttr: "name_en", term: variant }));
+    }
+  }
+  return { variants, attrs, queries };
+}
+
 async function variantExpandedSearch(
   db: Databases,
   term: string,
   limit: number,
   filters: MedicinePageFilters,
+  runner: { run: Runner; prefetch: (q: string[]) => void } = makeRunner(db, filters),
 ): Promise<{ documents: unknown[]; total: number; searchAttr: string | null } | null> {
-  const variants = expandSearchQuery(term, Math.min(EXPAND_MAX, 8));
-  if (variants.length <= 1) return null;
-  const attrs = ["name_en", "name_ar", "scientific_name"] as const;
+  const plan = variantPlan(term, limit, filters);
+  if (!plan) return null;
+  const { variants, attrs } = plan;
+  for (const q of plan.queries) runner.prefetch(q);
   const batches: Array<{ documents: unknown[]; total: number }> = [];
   let hitAttr: string | null = null;
   for (const variant of variants.slice(1, 6)) {
@@ -641,8 +707,7 @@ async function variantExpandedSearch(
     for (const attr of attrs) {
       try {
         const mode = variant.length < 3 ? "startsWith" : "search";
-        const res = await listSafe(
-          db,
+        const res = await runner.run(
           buildQueries({
             limit: Math.min(limit, 40),
             cursorAfter: null,
@@ -651,7 +716,6 @@ async function variantExpandedSearch(
             searchAttr: attr,
             term: variant,
           }),
-          filters,
         );
         if (res.documents?.length) {
           batches.push(res);
@@ -664,8 +728,7 @@ async function variantExpandedSearch(
     }
     if (variant.length >= 4 && variant.length <= 10) {
       try {
-        const res = await listSafe(
-          db,
+        const res = await runner.run(
           buildQueries({
             limit: Math.min(limit, 40),
             cursorAfter: null,
@@ -674,7 +737,6 @@ async function variantExpandedSearch(
             searchAttr: "name_en",
             term: variant,
           }),
-          filters,
         );
         if (res.documents?.length) {
           batches.push(res);
@@ -792,10 +854,20 @@ export async function fetchMedicinesPage(opts: {
     let lastError: unknown = null;
     const primaryBatches: Array<{ documents: unknown[]; total: number }> = [];
     let primaryAttr: string | null = null;
+    const runner = makeRunner(db, filters, 5);
+    const primaryQuery = (attr: (typeof FULLTEXT_SEARCH_ATTRS)[number], first: boolean) =>
+      buildQueries({ limit, cursorAfter: first ? cursorAfter : null, filters, mode: "search", searchAttr: attr, term });
+    // Start every primary probe at once; the loop below still consumes them in order.
+    FULLTEXT_SEARCH_ATTRS.forEach((attr, i) => runner.prefetch(primaryQuery(attr, i === 0)));
+    let variantsStarted = false;
+    const startVariants = () => {
+      if (variantsStarted || cursorAfter) return;
+      variantsStarted = true;
+      for (const q of variantPlan(term, limit, filters)?.queries || []) runner.prefetch(q);
+    };
     for (const attr of FULLTEXT_SEARCH_ATTRS) {
       try {
-        const res = await listSafe(
-          db,
+        const res = await runner.run(
           buildQueries({
             limit,
             cursorAfter: primaryBatches.length ? null : cursorAfter,
@@ -804,11 +876,12 @@ export async function fetchMedicinesPage(opts: {
             searchAttr: attr,
             term,
           }),
-          filters,
         );
         if (res.documents?.length) {
           primaryBatches.push(res);
           if (!primaryAttr) primaryAttr = attr;
+          // First hit decides needVariants below; start those requests now if they will be needed.
+          if (primaryBatches.length === 1 && res.documents.length < Math.min(6, limit)) startVariants();
           if (res.documents.length >= Math.min(8, limit)) break;
         }
       } catch (e) {
@@ -819,7 +892,7 @@ export async function fetchMedicinesPage(opts: {
       !primaryBatches.length || (primaryBatches[0]?.documents?.length || 0) < Math.min(6, limit);
     if (needVariants && !cursorAfter) {
       try {
-        const expanded = await variantExpandedSearch(db, term, limit, filters);
+        const expanded = await variantExpandedSearch(db, term, limit, filters, runner);
         if (expanded?.documents?.length) {
           primaryBatches.push(expanded);
           if (!primaryAttr) primaryAttr = expanded.searchAttr;
