@@ -7,7 +7,9 @@ const TABLES = new Set(['medicines','company_profiles','company_portfolios','med
 const signer = new Signer({ hostname: process.env.DB_HOST, port: 5432, username: process.env.DB_USER, region: process.env.AWS_REGION });
 const pool = new pg.Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: process.env.DB_USER, password: () => signer.getAuthToken(), ssl: { rejectUnauthorized: false }, max: 2, idleTimeoutMillis: 60000 });
 // Appwrite rejects search() on attributes without a fulltext index; mirror that (schema from dump/_tables.json).
-const FULLTEXT = { medicines: new Set(['name_en','name_ar','scientific_name','manufacturer','barcode','toll_manufacturer']) };
+const FULLTEXT = { medicines: new Set(['name_en','name_ar','scientific_name','manufacturer','barcode','toll_manufacturer']),
+  // AWS-only extension: Appwrite has no fulltext index here and returns 400; the web app's company search relies on it.
+  company_profiles: new Set(['display_name']) };
 const META = { '$id': 'id', '$sequence': 'seq', '$createdAt': 'created_at', '$updatedAt': 'updated_at' };
 // InnoDB default full-text stopwords + min token size 3 (Appwrite Cloud runs MariaDB/InnoDB).
 const FT_STOP = new Set('a about an are as at be by com de en for from how i in is it la of on or that the this to was what when where who will with und www'.split(' '));
@@ -83,7 +85,15 @@ function build(queries, col) {
       default: where.push(filter(q));
     }
   }
-  const ob = order.map(([a, d]) => a === '__random' ? 'random()' : `${META[a] || `NULLIF(doc->'${a.replace(/'/g, "''")}','null'::jsonb)`} ${d} NULLS ${d === 'ASC' ? 'FIRST' : 'LAST'}`);
+  // Strings sort like MariaDB utf8mb4_general_ci (case-insensitive, code-point order: ' ' < '&' < '.' < digits < letters),
+  // not by the Postgres locale collation, which ignores punctuation and spaces.
+  const ob = order.map(([a, d]) => {
+    if (a === '__random') return 'random()';
+    const nulls = `NULLS ${d === 'ASC' ? 'FIRST' : 'LAST'}`;
+    if (META[a]) return `${META[a]} ${d} ${nulls}`;
+    const k = a.replace(/'/g, "''");
+    return `(CASE WHEN jsonb_typeof(doc->'${k}')='string' THEN upper(doc->>'${k}') END) COLLATE "C" ${d} ${nulls}, NULLIF(doc->'${k}','null'::jsonb) ${d} ${nulls}`;
+  });
   if (!order.some(([a]) => a === '$sequence' || a === '$id')) ob.push('seq ASC'); // Appwrite tiebreak: internal sequence ascending (verified against prod)
   return { p, add, where: where.length ? 'WHERE ' + where.join(' AND ') : '', ob: ob.join(', '), limit, offset, cursor, cursorDir, select };
 }
