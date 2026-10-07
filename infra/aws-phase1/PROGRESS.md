@@ -71,3 +71,28 @@
   - The manifest request is now at 7.5–10.8 s on Slow 4G (was 12.0–16.1 s) and 2.0–2.5 s unthrottled.
 - Parity 47/48 + 1 EXT; smoke test passes on main and aws-phase1.
 - Not done: splitting the main bundle (index chunk 1.08 MB raw). On Slow 4G, most of the ~8–10 s before the manifest is JS download.
+
+## 2026-10-07 round 7: bundle split + route preload
+- Baseline on the deployed build 699bdc3, /medicines on main, brotli parts:
+  - Slow 4G: manifest requested at 9.5 / 10.5 s; first cards 13.6 / 14.3 s. A third run was a 48 s network outlier and is excluded.
+  - Unthrottled: manifest 1.98–2.32 s; first cards 2.46–2.83 s.
+- Entry chunk analysis (source-map-explorer): 1,075,782 B raw / 246.9 kB gzip.
+  - 347 KB of it is src/data/egyptian-medicines-dataset.json, statically imported by patient-auth.tsx (and mis-attributed to native-oauth.ts in the sourcemap).
+  - Next largest: react-dom 174 KB, appwrite 51 KB, patient-auth 30 KB, vaul 30 KB, query-core 28 KB, tailwind-merge 27 KB, pwa-experience 19 KB, baby-formulas-data 17 KB.
+- Changes (commits 23fcf0c, 078a2b6):
+  - patient-auth.tsx: the dataset JSON is no longer statically imported. Its local-fallback paths (all in tryAppwriteFetch) now load the dataset on demand: /data copy first, bundled chunk if that fails. This is the same precedence as before, when the /data copy fetched at startup replaced the bundled one. Facets still come from the bundled copy.
+  - The startup fetch of /data/egyptian-medicines-dataset.json (88 KB br) is gone.
+  - layout.tsx:
+    - lazy chunks for PwaExperience, PlatformFieldStandardizer, NativeFirstRunTip and FloatingFounderContact;
+    - PWA/first-run/founder widgets mount after window load + idle.
+  - global-medicine-search: the baby-formula fallback list is loaded on demand.
+  - vite.config.ts: a routeModulePreload plugin. An inline script, first in <head> (after the stylesheet it waited for the CSS), adds modulepreload links for the /medicines and /medicines/:id chunks and their imports, so they download alongside the entry chunk.
+- Entry chunk: 1,075,782 B (246.9 kB gzip) → 610,700 B (190.2 kB gzip); 182 kB br over the wire.
+- After (deployed 078a2b6, /medicines on main, brotli parts):
+  - Slow 4G: manifest 6.6–8.2 s (was 9.5–10.5); first cards 8.2–9.8 s (was 13.6–14.3); catalog stored 35.1–36.5 s.
+  - Unthrottled: manifest 2.03–2.27 s (was 1.98–2.32); first cards 2.47–2.78 s (was 2.46–2.83). No change; it isn't size-bound.
+- Checks:
+  - Typecheck OK. CI tests all pass: collection-results/counter 7, ad-placement 2, account-deletion 13 + rx-isolation 33, eptts 1, recent-searches 2, local-catalog 77. i18n audit OK. pnpm run build OK.
+  - Parity 47/48 + 1 EXT. Smoke test passes on main and aws-phase1.
+  - Page check (/, /medicines, /companies, /baby-formulas, /account) on main: same text length as the previous build, no page errors.
+- Not changed (needs a decision): Google Tag Manager (gtm.js, 119 KB) loads from index.html at startup and competes for bandwidth on slow links.
