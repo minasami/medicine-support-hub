@@ -20,9 +20,27 @@ import {
   rememberOAuthNext,
   stripOAuthParamsFromUrl,
 } from "@/lib/native-oauth";
-import egyptianDataset from "@/data/egyptian-medicines-dataset.json";
-
-let EGYPTIAN_MEDICINES = (egyptianDataset as any)?.medicines || [];
+// The bundled dataset (~350 KB) is loaded on demand in its own chunk, only by the local-fallback paths
+// below (all inside tryAppwriteFetch), instead of being part of the entry bundle. Same data, same
+// precedence: the fresher /data copy fetched at startup still replaces it when it arrives first or later.
+let EGYPTIAN_MEDICINES: any[] = [];
+let BUNDLED_MEDICINES: any[] = [];
+let fetchedDatasetApplied = false;
+let bundledDatasetPromise: Promise<void> | null = null;
+function ensureBundledDataset(): Promise<void> {
+  if (!bundledDatasetPromise) {
+    bundledDatasetPromise = import("@/data/egyptian-medicines-dataset.json")
+      .then((mod) => {
+        BUNDLED_MEDICINES = ((mod as any).default ?? mod)?.medicines || [];
+        if (!fetchedDatasetApplied) {
+          EGYPTIAN_MEDICINES = BUNDLED_MEDICINES;
+          cachedCompanies = null;
+        }
+      })
+      .catch(() => {});
+  }
+  return bundledDatasetPromise;
+}
 let cachedCompanies: any[] | null = null;
 
 const FALLBACK_MEDICINES = [
@@ -237,19 +255,24 @@ if (typeof window !== "undefined") {
     .then((data) => {
       if (data && Array.isArray(data.medicines) && data.medicines.length > 0) {
         EGYPTIAN_MEDICINES = data.medicines;
+        fetchedDatasetApplied = true;
         cachedCompanies = null;
       }
     })
     .catch(() => {});
 }
 
-const EGYPTIAN_FACETS = (() => {
+// Facets from the bundled dataset (as before, when they were computed at module load).
+let egyptianFacetsCache: any[] | null = null;
+function getEgyptianFacets(): any[] {
+  if (egyptianFacetsCache) return egyptianFacetsCache;
+  egyptianFacetsCache = (() => {
   const mfgCounts = new Map<string, number>();
   const classCounts = new Map<string, number>();
   const routeCounts = new Map<string, number>();
   const catCounts = new Map<string, number>();
 
-  EGYPTIAN_MEDICINES.forEach((m: any) => {
+  BUNDLED_MEDICINES.forEach((m: any) => {
     if (m.manufacturer) mfgCounts.set(m.manufacturer, (mfgCounts.get(m.manufacturer) || 0) + 1);
     if (m.drug_class) classCounts.set(m.drug_class, (classCounts.get(m.drug_class) || 0) + 1);
     if (m.route) routeCounts.set(m.route, (routeCounts.get(m.route) || 0) + 1);
@@ -263,6 +286,8 @@ const EGYPTIAN_FACETS = (() => {
   catCounts.forEach((cnt, val) => res.push({ facet_type: "category", facet_value: val, product_count: cnt }));
   return res.length > 0 ? res : FALLBACK_FACETS;
 })();
+  return egyptianFacetsCache;
+}
 
 // Endpoint / project imported from native-oauth (single source of truth for OAuth + client).
 const APPWRITE_DATABASE_ID = "medicine_support_hub";
@@ -540,6 +565,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
           }
         }
 
+        await ensureBundledDataset();
         const datasetDocs = filterFallbackMedicines(body);
         const combined = [...dedupedAppwrite];
         for (const dsDoc of datasetDocs) {
@@ -559,6 +585,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     } catch (err) {
       console.warn("Appwrite search query fallback to local dataset:", err);
     }
+    await ensureBundledDataset();
     return filterFallbackMedicines(body);
   }
 
@@ -606,6 +633,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     }
 
     // Local fallback matching
+    await ensureBundledDataset();
     const slugClean = companySlug.toLowerCase().trim();
     const sourceList = EGYPTIAN_MEDICINES.length > 0 ? EGYPTIAN_MEDICINES : FALLBACK_MEDICINES;
     const matches = sourceList.filter((m: any) => {
@@ -641,11 +669,13 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
         }
       } catch {}
     }
-    return EGYPTIAN_FACETS;
+    await ensureBundledDataset();
+    return getEgyptianFacets();
   }
 
   // 3. Company Directory Directory Profiles Interceptor
   if (path.includes("/rest/v1/rpc/company_profile_directory_page") || path.includes("/rest/v1/company_directory_profiles_v2")) {
+    await ensureBundledDataset();
     let allCompanies = getEgyptianCompanies();
     let searchWord = "";
     let limit = 60;
@@ -838,6 +868,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
 
   // 6. Default Fallback
   if (path.includes("medicine_encyclopedia_products_v2") || path.includes("medicines")) {
+    await ensureBundledDataset();
     return EGYPTIAN_MEDICINES.length > 0 ? EGYPTIAN_MEDICINES : FALLBACK_MEDICINES;
   }
 

@@ -6,7 +6,6 @@ import { useLanguage } from "@/lib/i18n";
 import { PackshotFrame } from "@/components/packshot-frame";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { searchCollection } from "@/lib/search-engine";
-import { BABY_FORMULAS_DATA } from "@/data/baby-formulas-data";
 import { encyclopediaProductUrl } from "@/lib/catalog-links";
 import { localeMedicineNames } from "@/lib/medicine-display";
 import { fetchMedicinesPage } from "@/lib/medicines-appwrite-page";
@@ -23,6 +22,11 @@ import {
   RECENT_SEARCHES_CHANGED,
   type RecentSearch,
 } from "@/lib/recent-searches";
+
+// Static baby-formula fallback list: loaded on demand (own chunk), only when the live lookup has no answer.
+let babyFormulasPromise: Promise<typeof import("@/data/baby-formulas-data")["BABY_FORMULAS_DATA"]> | null = null;
+const loadBabyFormulas = () =>
+  (babyFormulasPromise ||= import("@/data/baby-formulas-data").then((m) => m.BABY_FORMULAS_DATA));
 
 function HighlightMatch({ text, search }: { text: string; search: string }) {
   if (!search.trim()) return <>{text}</>;
@@ -249,33 +253,41 @@ export function GlobalMedicineSearch({
             return;
           }
 
-          const localMatches = searchCollection(BABY_FORMULAS_DATA, normalized)
-            .slice(0, 7)
-            .map((r) => ({
-              canonical_id: Number(r.item.canonical_id || 90001),
-              name_en: r.item.name_en,
-              name_ar: r.item.name_ar,
-              scientific_name: r.item.key_ingredients,
-              manufacturer: r.item.manufacturer,
-              image_url: r.item.image_url || null,
-              id_source: "static_dataset" as const,
-            }));
-          setSuggestions(localMatches);
+          void loadBabyFormulas().then((babyFormulas) => {
+
+            if (currentRequest !== requestId.current) return;
+            const localMatches = searchCollection(babyFormulas, normalized)
+              .slice(0, 7)
+              .map((r) => ({
+                canonical_id: Number(r.item.canonical_id || 90001),
+                name_en: r.item.name_en,
+                name_ar: r.item.name_ar,
+                scientific_name: r.item.key_ingredients,
+                manufacturer: r.item.manufacturer,
+                image_url: r.item.image_url || null,
+                id_source: "static_dataset" as const,
+              }));
+            setSuggestions(localMatches);
+
+          }).catch(() => {});
         })
         .catch(() => {
           if (currentRequest !== requestId.current) return;
-          const localMatches = searchCollection(BABY_FORMULAS_DATA, normalized)
-            .slice(0, 7)
-            .map((r) => ({
-              canonical_id: Number(r.item.canonical_id || 90001),
-              name_en: r.item.name_en,
-              name_ar: r.item.name_ar,
-              scientific_name: r.item.key_ingredients,
-              manufacturer: r.item.manufacturer,
-              image_url: r.item.image_url || null,
-              id_source: "static_dataset" as const,
-            }));
-          setSuggestions(localMatches);
+          void loadBabyFormulas().then((babyFormulas) => {
+            if (currentRequest !== requestId.current) return;
+            const localMatches = searchCollection(babyFormulas, normalized)
+              .slice(0, 7)
+              .map((r) => ({
+                canonical_id: Number(r.item.canonical_id || 90001),
+                name_en: r.item.name_en,
+                name_ar: r.item.name_ar,
+                scientific_name: r.item.key_ingredients,
+                manufacturer: r.item.manufacturer,
+                image_url: r.item.image_url || null,
+                id_source: "static_dataset" as const,
+              }));
+            setSuggestions(localMatches);
+          }).catch(() => {});
         })
         .finally(() => {
           if (currentRequest === requestId.current) setLoading(false);
