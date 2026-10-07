@@ -27,3 +27,7 @@ Manual run: `aws lambda invoke --function-name meds-hub-catalog-sync --payload '
 
 ## Web deploy
 `.github/workflows/deploy-amplify.yml` uses GitHub OIDC → role `meds-hub-gh-amplify-deploy` (stack `meds-hub-gh-deploy`, `gh-deploy.yaml`). It is limited to Amplify deployment actions on app `d3lqo1ub8r4z29`.
+
+## Amplify app settings applied outside git (meds-hub-web)
+- customHeaders: `amplify-custom-headers.yml`.
+- SPA rewrite rule: `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|xml|webmanifest|html|wasm|br)$)([^.]+$)/>` → `/index.html` (200). `wasm` and `br` are needed for the brotli catalog parts and their decoder.
