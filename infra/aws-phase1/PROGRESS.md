@@ -19,3 +19,8 @@
 - 18:00: Secrets endpoint TEMPORARILY ENABLED for search-index DDL; disable after.
 - 18:11: migrations 002/003 applied (generated search cols + trgm, score order idx, canonical_id idx); Secrets endpoint disabled again.
 - 18:20: API: \m/\M regex, response cache 60s, token cache, persistent pool, keep-warm rule 5m; memory stays 512 (1024 no gain).
+
+## 2026-10-07 round 4 wrap-up
+- Final parity: 47/48 exact + 1 aws-extension.
+- Final bench, warm uncached: EN p50 51 / p95 206, AR p50 42 / p95 63 ms. Cached: EN 36/46, AR 37/52. Details in PERF.md.
+- Added cutover-smoke.mjs (read-only). It passes 12/12 against main.d3lqo1ub8r4z29.amplifyapp.com.
