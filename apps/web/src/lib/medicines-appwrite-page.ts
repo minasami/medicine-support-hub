@@ -1,4 +1,4 @@
-import { CATALOG_ENDPOINT } from "./catalog-endpoint";
+import { CATALOG_API_IS_AWS, CATALOG_ENDPOINT } from "./catalog-endpoint";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItem, searchLocalCatalogStrict } from "./catalog-client";
 /**
@@ -490,7 +490,8 @@ export async function fetchMedicineByCanonicalId(canonicalId: number, opts: Look
   const id = Number(canonicalId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   // Not loaded yet: answer from the cloud now instead of waiting for the first catalog download.
-  if (!(await isLocalCatalogReadyNow())) return fetchLiveMedicineByCanonicalId(id, opts); // Cloud fallback.
+  const ready = CATALOG_API_IS_AWS ? await isLocalCatalogReadyNow() : await isLocalCatalogReadyInWorker();
+  if (!ready) return fetchLiveMedicineByCanonicalId(id, opts); // Cloud fallback.
   // O(1) id lookup in the worker (previously: map all ~86k rows, then a linear find).
   const item = await localCatalogItem(id);
   return item ? { ...item, visibility_source: "signed_catalog" } : null;
@@ -768,6 +769,7 @@ export async function fetchMedicinesPage(opts: {
   const filters = opts.filters || {};
   const cursorAfter = opts.cursorAfter || null;
   const term = (filters.query || "").trim();
+  let bridge = false;
   if (isLocalCatalogEnabled() && !filters.includeHidden) {
     // Serve from the verified local catalog; if none is available, continue with the cloud path below.
     // Local cursors are "<version>:<id>"; cloud cursors are plain $ids and stay on the cloud path.
@@ -776,11 +778,23 @@ export async function fetchMedicinesPage(opts: {
     const firstPage = !cursorAfter && !opts.offset;
     if (localCursor || (!cursorAfter && opts.offset)) {
       if (await isLocalCatalogReadyInWorker()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
+    } else if (!CATALOG_API_IS_AWS) {
+      // Appwrite-backed builds keep the original rule (wait for the catalog; no cloud medicines reads).
+      if (await isLocalCatalogReadyInWorker()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
     } else if (firstPage && await isLocalCatalogReadyNow()) {
       return staticPage(term, limit, cursorAfter, filters, opts.offset);
+    } else {
+      // AWS API answers while the first catalog download runs, and keeps serving the pages of a
+      // listing it started (cloud cursor), so a listing never mixes the two sources.
+      bridge = true;
     }
   }
-  const db = getDatabases();
+  const realDb = getDatabases();
+  // The bridge read is explicit (listCatalogDocumentsFromCloud) because the guard blocks medicines reads
+  // whenever the offline catalog is enabled.
+  const db: Databases | null = bridge && realDb
+    ? ({ listDocuments: (d: string, c: string, q: string[]) => listCatalogDocumentsFromCloud(realDb, d, c, q) } as unknown as Databases)
+    : realDb;
   const emptyOk = (): MedicinePageResult => ({
     items: [],
     total: 0,
