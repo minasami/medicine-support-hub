@@ -211,6 +211,17 @@ Resources:
   SyncInvokePerm:
     Type: AWS::Lambda::Permission
     Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref SyncFn, Principal: events.amazonaws.com, SourceArn: !GetAtt SyncSchedule.Arn}
+  ApiWarmRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: meds-hub-catalog-api-warm
+      Description: Keep one catalog API execution environment warm (DB connections open). ~8.6k invocations/month, inside the free tier.
+      ScheduleExpression: rate(5 minutes)
+      State: ENABLED
+      Targets: [{Id: warm, Arn: !GetAtt ApiFn.Arn, Input: '{"warm":true}'}]
+  ApiWarmPerm:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ApiFn, Principal: events.amazonaws.com, SourceArn: !GetAtt ApiWarmRule.Arn}
 Outputs:
   ApiUrl: {Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'}
   DbEndpoint: {Value: !GetAtt Db.Endpoint.Address}
