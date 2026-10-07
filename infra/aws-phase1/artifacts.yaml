@@ -1,0 +1,12 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: meds-hub phase 1 - artifacts bucket (Lambda code + catalog export)
+Resources:
+  Artifacts:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      LifecycleConfiguration: {Rules: [{Id: expire-noncurrent, Status: Enabled, NoncurrentVersionExpirationInDays: 7}]}
+      Tags: [{Key: project, Value: meds-hub}]
+Outputs:
+  BucketName: {Value: !Ref Artifacts, Export: {Name: meds-hub-artifacts-bucket}}

@@ -1,3 +1,4 @@
+import { CATALOG_ENDPOINT } from "./catalog-endpoint";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { isLocalCatalogReadyInWorker, localCatalogItem, searchLocalCatalogStrict } from "./catalog-client";
 /**
@@ -21,10 +22,7 @@ import { fuzzyMatchScore, isStrongFuzzyMatch, normalizeFuzzy } from "@/lib/fuzzy
 
 const VARIANT_CANDIDATE_CAP = 80;
 
-const ENDPOINT =
-  (typeof import.meta !== "undefined" &&
-    (import.meta as any).env?.VITE_APPWRITE_ENDPOINT) ||
-  "https://fra.cloud.appwrite.io/v1";
+const ENDPOINT = CATALOG_ENDPOINT; // catalog reads: AWS when VITE_CATALOG_API_ENDPOINT is set
 const PROJECT_ID =
   (typeof import.meta !== "undefined" &&
     (import.meta as any).env?.VITE_APPWRITE_PROJECT_ID) ||

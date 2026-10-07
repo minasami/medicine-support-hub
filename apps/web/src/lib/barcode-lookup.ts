@@ -1,3 +1,4 @@
+import { CATALOG_ENDPOINT } from "./catalog-endpoint";
 /**
  * Resolve a scanned product barcode or QR payload to encyclopedia candidates.
  * Order: local catalog → local name search → Open Product Facts.
@@ -10,8 +11,7 @@ import { encyclopediaProductUrl } from "./catalog-links";
 import { parseScanPayload } from "./scan-payload";
 import { fetchMedicinesPage } from "./medicines-appwrite-page";
 
-const ENDPOINT =
-  import.meta.env.VITE_APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
+const ENDPOINT = CATALOG_ENDPOINT; // catalog reads: AWS when VITE_CATALOG_API_ENDPOINT is set
 const PROJECT =
   import.meta.env.VITE_APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
 const DATABASE_ID =

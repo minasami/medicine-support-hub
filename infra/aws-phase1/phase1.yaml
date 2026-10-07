@@ -1,0 +1,183 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: meds-hub phase 1 - private RDS PostgreSQL + public read-only catalog API (Lambda + HTTP API). Tear down with delete-stack.
+Parameters:
+  EnableSecretsEndpoint: {Type: String, Default: 'false', AllowedValues: ['true','false'], Description: 'Temporary Secrets Manager VPC endpoint for the loader (~$0.013/h). Turn off after loading.'}
+  BackupRetentionDays: {Type: Number, Default: 1, Description: "AWS Free plan caps RDS automated backup retention; 7 days was rejected. Raise after plan upgrade."}
+Conditions:
+  SecretsEp: !Equals [!Ref EnableSecretsEndpoint, 'true']
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.40.0.0/16, EnableDnsSupport: true, EnableDnsHostnames: true, Tags: [{Key: project, Value: meds-hub}, {Key: Name, Value: meds-hub-vpc}]}
+  SubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.40.1.0/24, AvailabilityZone: !Select [0, !GetAZs ''], Tags: [{Key: project, Value: meds-hub}, {Key: Name, Value: meds-hub-private-a}]}
+  SubnetB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.40.2.0/24, AvailabilityZone: !Select [1, !GetAZs ''], Tags: [{Key: project, Value: meds-hub}, {Key: Name, Value: meds-hub-private-b}]}
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc, Tags: [{Key: project, Value: meds-hub}]}
+  RtA: {Type: AWS::EC2::SubnetRouteTableAssociation, Properties: {SubnetId: !Ref SubnetA, RouteTableId: !Ref RouteTable}}
+  RtB: {Type: AWS::EC2::SubnetRouteTableAssociation, Properties: {SubnetId: !Ref SubnetB, RouteTableId: !Ref RouteTable}}
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties: {VpcId: !Ref Vpc, ServiceName: !Sub 'com.amazonaws.${AWS::Region}.s3', VpcEndpointType: Gateway, RouteTableIds: [!Ref RouteTable]}
+  LambdaSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties: {GroupDescription: meds-hub lambdas, VpcId: !Ref Vpc, Tags: [{Key: project, Value: meds-hub}]}
+  DbSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: meds-hub postgres (only from lambdas)
+      VpcId: !Ref Vpc
+      SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref LambdaSg}]
+      Tags: [{Key: project, Value: meds-hub}]
+  EpSg:
+    Type: AWS::EC2::SecurityGroup
+    Condition: SecretsEp
+    Properties:
+      GroupDescription: meds-hub secrets endpoint
+      VpcId: !Ref Vpc
+      SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 443, ToPort: 443, SourceSecurityGroupId: !Ref LambdaSg}]
+      Tags: [{Key: project, Value: meds-hub}]
+  SecretsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: SecretsEp
+    Properties: {VpcId: !Ref Vpc, ServiceName: !Sub 'com.amazonaws.${AWS::Region}.secretsmanager', VpcEndpointType: Interface, PrivateDnsEnabled: true, SubnetIds: [!Ref SubnetA], SecurityGroupIds: [!Ref EpSg]}
+  DbSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties: {DBSubnetGroupDescription: meds-hub private, SubnetIds: [!Ref SubnetA, !Ref SubnetB], Tags: [{Key: project, Value: meds-hub}]}
+  DbParams:
+    Type: AWS::RDS::DBParameterGroup
+    Properties: {Family: postgres16, Description: meds-hub force TLS, Parameters: {rds.force_ssl: '1'}, Tags: [{Key: project, Value: meds-hub}]}
+  Db:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: meds-hub-catalog-pg
+      Engine: postgres
+      EngineVersion: '16.9'
+      DBInstanceClass: db.t3.micro  # db.t4g.micro is not orderable for postgres in us-east-1 on this account
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      MultiAZ: false
+      PubliclyAccessible: false
+      DBSubnetGroupName: !Ref DbSubnets
+      VPCSecurityGroups: [!Ref DbSg]
+      DBParameterGroupName: !Ref DbParams
+      DBName: medshub
+      MasterUsername: medshub_admin
+      ManageMasterUserPassword: true
+      EnableIAMDatabaseAuthentication: true
+      BackupRetentionPeriod: !Ref BackupRetentionDays
+      PreferredBackupWindow: '00:00-00:30'
+      CopyTagsToSnapshot: true
+      DeletionProtection: false
+      AutoMinorVersionUpgrade: true
+      Tags: [{Key: project, Value: meds-hub}]
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole]
+      Policies:
+        - PolicyName: rds-iam-connect
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: rds-db:connect, Resource: !Sub 'arn:aws:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${Db.DbiResourceId}/catalog_api'}]}
+      Tags: [{Key: project, Value: meds-hub}]
+  LoaderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole]
+      Policies:
+        - PolicyName: loader
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !GetAtt Db.MasterUserSecret.SecretArn}
+      Tags: [{Key: project, Value: meds-hub}]
+  ApiFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-catalog-api
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler  # real code pushed by deploy.sh via update-function-code (box cannot write to us-east-1 S3)
+      MemorySize: 512
+      Timeout: 15
+      Role: !GetAtt ApiRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      VpcConfig: {SubnetIds: [!Ref SubnetA, !Ref SubnetB], SecurityGroupIds: [!Ref LambdaSg]}
+      Environment: {Variables: {DB_HOST: !GetAtt Db.Endpoint.Address, DB_NAME: medshub, DB_USER: catalog_api}}
+      Tags: [{Key: project, Value: meds-hub}]
+  LoaderFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-catalog-loader
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler  # real code pushed by deploy.sh via update-function-code (box cannot write to us-east-1 S3)
+      MemorySize: 1024
+      Timeout: 900
+      Role: !GetAtt LoaderRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      VpcConfig: {SubnetIds: [!Ref SubnetA, !Ref SubnetB], SecurityGroupIds: [!Ref LambdaSg]}
+      Environment: {Variables: {DB_HOST: !GetAtt Db.Endpoint.Address, DB_NAME: medshub, SECRET_ARN: !GetAtt Db.MasterUserSecret.SecretArn}}
+      Tags: [{Key: project, Value: meds-hub}]
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/meds-hub-catalog-api, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
+  LoaderLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/meds-hub-catalog-loader, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: meds-hub-catalog-api
+      ProtocolType: HTTP
+      # Appwrite web SDK sends credentials:'include', so '*' origins are rejected by browsers; list origins explicitly.
+      CorsConfiguration:
+        AllowOrigins: ['https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com', 'https://main.d3lqo1ub8r4z29.amplifyapp.com', 'http://localhost:5173', 'http://localhost:4173']
+        AllowCredentials: true
+        AllowMethods: [GET, OPTIONS]
+        AllowHeaders: [content-type, x-appwrite-project, x-appwrite-response-format, x-appwrite-locale, x-appwrite-jwt, x-appwrite-session, x-fallback-cookies, x-sdk-name, x-sdk-platform, x-sdk-language, x-sdk-version]
+        MaxAge: 600
+      Tags: {project: meds-hub}
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties: {ApiId: !Ref HttpApi, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt ApiFn.Arn, PayloadFormatVersion: '2.0'}
+  RouteList:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v1/databases/{db}/collections/{col}/documents', Target: !Sub 'integrations/${Integration}'}
+  RouteListTables:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v1/tablesdb/{db}/tables/{col}/rows', Target: !Sub 'integrations/${Integration}'}
+  RouteGet:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v1/databases/{db}/collections/{col}/documents/{id}', Target: !Sub 'integrations/${Integration}'}
+  RouteHealth:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /health', Target: !Sub 'integrations/${Integration}'}
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: {ThrottlingBurstLimit: 50, ThrottlingRateLimit: 25}
+      Tags: {project: meds-hub}
+  InvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ApiFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*'}
+Outputs:
+  ApiUrl: {Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'}
+  DbEndpoint: {Value: !GetAtt Db.Endpoint.Address}
+  DbArn: {Value: !Sub 'arn:aws:rds:${AWS::Region}:${AWS::AccountId}:db:meds-hub-catalog-pg'}
+  DbSecretArn: {Value: !GetAtt Db.MasterUserSecret.SecretArn}
+  ApiFnArn: {Value: !GetAtt ApiFn.Arn}
+  LoaderFnArn: {Value: !GetAtt LoaderFn.Arn}
+  HttpApiId: {Value: !Ref HttpApi}
+  VpcId: {Value: !Ref Vpc}

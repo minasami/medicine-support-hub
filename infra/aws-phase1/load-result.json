@@ -1,0 +1,52 @@
+{
+ "medicines": {
+  "export": 85896,
+  "inserted": 85896,
+  "dbCount": 85896
+ },
+ "company_profiles": {
+  "export": 4971,
+  "inserted": 4971,
+  "dbCount": 4971
+ },
+ "company_portfolios": {
+  "export": 0,
+  "inserted": 0,
+  "dbCount": 0
+ },
+ "medicine_facets": {
+  "export": 0,
+  "inserted": 0,
+  "dbCount": 0
+ },
+ "pharmacy_inventory_items": {
+  "export": 0,
+  "inserted": 0,
+  "dbCount": 0
+ },
+ "manufacturer_stock_batches": {
+  "export": 4,
+  "inserted": 4,
+  "dbCount": 4
+ },
+ "manufacturer_stock_lots": {
+  "export": 847,
+  "inserted": 847,
+  "dbCount": 847
+ },
+ "platform_taxonomy": {
+  "export": 6053,
+  "inserted": 6053,
+  "dbCount": 6053
+ },
+ "catalog_quality_flags": {
+  "export": 1509,
+  "inserted": 1509,
+  "dbCount": 1509
+ },
+ "pair_interest": {
+  "export": 29,
+  "inserted": 29,
+  "dbCount": 29
+ }
+}

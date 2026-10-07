@@ -1,3 +1,4 @@
+import { CATALOG_ENDPOINT } from "./catalog-endpoint";
 import { Client, Databases, Query } from "appwrite";
 import { fetchMedicinesPage } from "@/lib/medicines-appwrite-page";
 import { expandSearchQuery } from "@/lib/expand-search-query";
@@ -11,10 +12,7 @@ export type CompanyHit = {
   origin?: string | null;
 };
 
-const ENDPOINT =
-  (typeof import.meta !== "undefined" &&
-    (import.meta as any).env?.VITE_APPWRITE_ENDPOINT) ||
-  "https://fra.cloud.appwrite.io/v1";
+const ENDPOINT = CATALOG_ENDPOINT; // catalog reads: AWS when VITE_CATALOG_API_ENDPOINT is set
 const PROJECT_ID =
   (typeof import.meta !== "undefined" &&
     (import.meta as any).env?.VITE_APPWRITE_PROJECT_ID) ||
