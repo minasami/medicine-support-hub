@@ -14,3 +14,8 @@
 - 17:20: sync verified (4999 changed-since-10-01 medicines re-pulled, 0 diffs; counts equal all 10 tables; 49-row sample identical); schedule ENABLED rate(15m).
 - 17:50: OIDC deploy verified (run 37631238616, Amplify main job 2); euc1 temp bucket deleted (user-approved).
 - 16:55 (box clock): DNS-CONSOLIDATION.md written (not executed). Note: earlier timestamps in this file after 16:05 were estimates; box clock is authoritative.
+- 17:00 (box clock): PR #274 body updated; all round-3 items done.
+- 17:56: round 4 (search perf) started.
+- 18:00: Secrets endpoint TEMPORARILY ENABLED for search-index DDL; disable after.
+- 18:11: migrations 002/003 applied (generated search cols + trgm, score order idx, canonical_id idx); Secrets endpoint disabled again.
+- 18:20: API: \m/\M regex, response cache 60s, token cache, persistent pool, keep-warm rule 5m; memory stays 512 (1024 no gain).
