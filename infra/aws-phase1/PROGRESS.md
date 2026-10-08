@@ -96,3 +96,31 @@
   - Parity 47/48 + 1 EXT. Smoke test passes on main and aws-phase1.
   - Page check (/, /medicines, /companies, /baby-formulas, /account) on main: same text length as the previous build, no page errors.
 - Not changed (needs a decision): Google Tag Manager (gtm.js, 119 KB) loads from index.html at startup and competes for bandwidth on slow links.
+
+## 2026-10-08 round 8: delayed Google Tag Manager
+- The published GTM container GTM-WLV5JX7C (gtm.js, 338 KB raw / ~119 KB transferred) has no tags, triggers or consent settings ("tags":[]). The web app itself has no other gtag/consent/ads code; AdMob is in the Android app only.
+  - So there are no outgoing tag hits to check. "Fires" here means the GTM runtime starts and processes dataLayer: the gtm.js/gtm.dom/gtm.load events, plus a probe event pushed at DOMContentLoaded.
+- Real-browser check before the change (/tmp/pw/gtm.mjs, main):
+  - gtm.js requested at 1100 ms (before DOMContentLoaded at 1749 ms).
+  - google_tag_manager['GTM-WLV5JX7C'] present; dataLayer [gtm.js, msh_test_early, gtm.dom, gtm.load]; GTM's data model returns the early probe value.
+- Baseline on the deployed build 17db21b, /medicines on main:
+  - Slow 4G first cards 8.2–8.9 s (manifest 6.7–7.0 s).
+  - Unthrottled first cards 2.5–3.3 s (manifest 1.9–2.0 s). One 15.9 s outlier was excluded and re-run.
+- Change (commit 14e86f6, deployed):
+  - index.html still creates dataLayer and pushes gtm.start/gtm.js at startup.
+  - gtm.js is injected after window load: requestIdleCallback with a 2 s timeout, plus a 2 s setTimeout, plus a 10 s hard fallback if load never fires. Native-shell skip unchanged.
+  - Nothing else references GTM in the repo.
+- Real-browser check after (main, unthrottled):
+  - gtm.js requested at 1979–2178 ms, after the load event at 1746–1948 ms.
+  - google_tag_manager['GTM-WLV5JX7C'] present; dataLayer [gtm.js, msh_test_early, gtm.dom, gtm.load]; GTM's data model returns the probe pushed at DOMContentLoaded (before gtm.js loaded). So queued events are replayed.
+  - Slow 4G: requested at 6.0 s, runtime ready at 29.7 s (it now downloads alongside the 2.8 MB catalog).
+- First cards, same-build A/B (/tmp/pw/gtmab.mjs). The HTML is served from memory in both modes; "old" restores the previous snippet. Four pairs on Slow 4G, three unthrottled:
+  - Slow 4G first cards: old 6.75–7.04 s, new 6.94–7.97 s. No improvement (new is equal or slightly slower).
+  - Slow 4G GTM runtime ready: old 11.3–27.1 s (one run not ready within 60 s); new 27.7–30.3 s.
+  - Unthrottled first cards: old 1.90–2.31 s, new 1.85–2.25 s. No difference.
+  - Separate before/after runs on the deployed builds agree. Slow 4G: before 8.2–8.9 s, after 8.1–9.2 s. Unthrottled: before 2.5–3.3 s, after 2.39–2.64 s.
+  - Likely reason: Chrome already loads the async third-party gtm.js at low priority behind the app's critical requests.
+  - Recommendation: revert (it is a one-file change) unless delaying GTM is wanted for other reasons. Left deployed as approved, pending the user's call.
+- Checks:
+  - Typecheck OK. CI tests pass: 7, 2, 13 + 33, 1, 2, 77. i18n audit OK. Build OK.
+  - Parity 47/48 + 1 EXT. Smoke test passes on main and aws-phase1. Page check on /, /medicines and /companies has no errors.
