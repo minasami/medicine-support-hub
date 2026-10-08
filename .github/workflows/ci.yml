@@ -45,6 +45,9 @@ jobs:
       - name: Account deletion (function, cross-user, Arabic i18n)
         run: pnpm run test:account-deletion
 
+      - name: Partner service authorization and persistence regressions
+        run: pnpm run test:partner-submission && pnpm run test:partner-service
+
       - name: Typecheck
         run: pnpm run typecheck
 

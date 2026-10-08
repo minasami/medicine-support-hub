@@ -66,6 +66,7 @@ const IndustryOpportunityMarketplace = lazy(
   () => import("@/pages/industry-opportunity-marketplace"),
 );
 const ProfessionalJobs = lazy(() => import("@/pages/professional-jobs"));
+const PartnerWorkspace = lazy(() => import("@/pages/partner-workspace"));
 const CompanyWorkspace = lazy(() => import("@/pages/company-workspace"));
 const PlatformNetwork = lazy(() => import("@/pages/platform-network"));
 const PlatformSearch = lazy(() => import("@/pages/platform-search"));
@@ -253,6 +254,7 @@ export function AppRouter() {
           component={IndustryOpportunityMarketplace}
         />
         <Route path="/company-workspace" component={CompanyWorkspace} />
+        <Route path="/partner-workspace" component={PartnerWorkspace} />
         <Route path="/industry/workspace" component={CompanyWorkspace} />
         <Route path="/ngos/:slug" component={NgoDirectoryPage} />
         <Route path="/ngos" component={NgoDirectoryPage} />

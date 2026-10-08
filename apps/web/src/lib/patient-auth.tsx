@@ -1,3 +1,4 @@
+import { isPartnerPath, partnerCompatibilityFetch, partnerServiceEnabled } from "./partner-service";
 import { assertPartnerWriteSupported } from "./partner-submission";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
@@ -1115,6 +1116,7 @@ export function PatientAuthProvider({
   ): Promise<T> {
     const { url, key } = getConfig();
     const method = String(init.method || "GET").toUpperCase();
+    if (partnerServiceEnabled && isPartnerPath(path)) return await partnerCompatibilityFetch(path, init) as T;
     assertPartnerWriteSupported(path, method, Boolean(APPWRITE_PROJECT_ID));
     if (isLocalCatalogEnabled() && method === "POST" && path.includes("/rest/v1/rpc/search_medicine_encyclopedia_v4")) {
       const body = init.body ? JSON.parse(String(init.body)) : {};
