@@ -16,6 +16,7 @@ function setup(options = {}) {
       reads.push({ col, key });
       if (col === "partner_companies") return { ...owner, ...(options.owner || {}) };
       if (col === "company_area_representatives") return { ...rep, ...(options.rep || {}) };
+      if (col === "company_representative_messages") return { $id: key, company_profile_id: owner.$id, sender_user_id: "original-sender", subject: "Enquiry", body: "Is this available?", status: "open", ...(options.message || {}) };
       return { $id: key, company_profile_id: owner.$id, submitted_by: "other-user", status: "pending", ...(options.record || {}) };
     },
     list: async (col, queries) => { reads.push({ col, queries }); return { documents: col === "partner_companies" ? [owner] : (options.rows || []) }; },
@@ -129,8 +130,63 @@ test("pending team invitation is not authorization", async () => {
   } finally { globalThis.fetch = original; }
 });
 test("provision plan denies browser writes and public raw reads", () => {
-  assert.equal(partnerSchema.length, 4); assert.ok(partnerSchema.every(c => c.id.length <= 36));
+  assert.equal(partnerSchema.length, 5); assert.ok(partnerSchema.every(c => c.id.length <= 36));
 });
 test("provision rejects broad existing permissions instead of silently changing them", async () => {
   await assert.rejects(provision(async () => ({ documentSecurity: true, $permissions: ['read("any")'] })), /Unsafe collection/);
+});
+test("unrelated account cannot read or reply to a private enquiry", async () => {
+  const s = setup({ nonmember: true });
+  for (const action of ["get_thread", "reply", "set_enquiry_status"]) {
+    assert.equal((await s.run({ action, jwt: token, message_id: "message-1", body: "Reply", status: "resolved" })).status, 403);
+  }
+  assert.equal(s.writes.length, 0);
+});
+test("original sender can read the thread without company membership", async () => {
+  const s = setup({ nonmember: true, message: { sender_user_id: "caller-1" }, rows: [{ $id: "reply-1", sender_user_id: "private-id", body: "Reply", sender_role: "company" }] });
+  const r = await s.run({ action: "get_thread", jwt: token, message_id: "message-1" });
+  assert.equal(r.status, 200); assert.equal(r.body.can_manage_status, false);
+  assert.equal("sender_user_id" in r.body.replies[0], false);
+  const read = s.reads.find(r => r.col === "partner_enquiry_replies");
+  assert.ok(read.queries.some(q => JSON.parse(q).attribute === "message_id" && JSON.parse(q).values[0] === "message-1"));
+  assert.ok(read.queries.some(q => JSON.parse(q).method === "limit" && JSON.parse(q).values[0] === 50));
+});
+test("sender reply gets server-derived identity and private permissions", async () => {
+  const s = setup({ nonmember: true, message: { sender_user_id: "caller-1" } });
+  const r = await s.run({ action: "reply", jwt: token, message_id: "message-1", body: "Thank you", sender_user_id: "spoof", sender_role: "company", company_profile_id: "another-company" });
+  assert.equal(r.status, 201); assert.ok(r.body.id);
+  assert.equal(s.writes[0].data.sender_user_id, "caller-1");
+  assert.equal(s.writes[0].data.sender_role, "sender");
+  assert.equal(s.writes[0].data.company_profile_id, "soul-pharma");
+  assert.deepEqual(s.writes[0].permissions, ['read("user:caller-1")', 'read("team:soul-team")']);
+});
+test("company reply uses confirmed membership and retains sender read access", async () => {
+  const s = setup(); const r = await s.run({ action: "reply", jwt: token, message_id: "message-1", body: "Available today" });
+  assert.equal(r.status, 201); assert.equal(s.writes[0].data.sender_role, "company");
+  assert.deepEqual(s.writes[0].permissions, ['read("user:original-sender")', 'read("team:soul-team")']);
+});
+test("sender cannot resolve the enquiry by claiming a company role", async () => {
+  const s = setup({ nonmember: true, message: { sender_user_id: "caller-1" } });
+  assert.equal((await s.run({ action: "set_enquiry_status", jwt: token, message_id: "message-1", status: "resolved", role: "company" })).status, 403);
+});
+test("company status updates are audited and do not rewrite document permissions", async () => {
+  const s = setup(); const r = await s.run({ action: "set_enquiry_status", jwt: token, message_id: "message-1", status: "resolved", status_updated_by: "spoof" });
+  assert.equal(r.status, 200); assert.equal(s.writes[0].data.status_updated_by, "caller-1");
+  assert.ok(s.writes[0].data.status_updated_at); assert.equal(s.writes[0].permissions, undefined);
+});
+test("resolved enquiries reject replies without creating a record", async () => {
+  const s = setup({ message: { status: "resolved" } });
+  assert.equal((await s.run({ action: "reply", jwt: token, message_id: "message-1", body: "Reply" })).status, 409);
+  assert.equal(s.writes.length, 0);
+});
+test("company status accepts only supported lifecycle values", async () => {
+  const s = setup();
+  assert.equal((await s.run({ action: "set_enquiry_status", jwt: token, message_id: "message-1", status: "approved" })).status, 400);
+  assert.equal(s.writes.length, 0);
+});
+test("blank reply is rejected; failed persistence never returns a receipt", async () => {
+  const s = setup({ failWrite: true });
+  assert.equal((await s.run({ action: "reply", jwt: token, message_id: "message-1", body: "" })).status, 400);
+  const r = await s.run({ action: "reply", jwt: token, message_id: "message-1", body: "Reply" });
+  assert.equal(r.status, 503); assert.equal(r.body.id, undefined);
 });

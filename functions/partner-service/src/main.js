@@ -5,6 +5,7 @@ const COL = {
   availability: "medicine_distribution_availability",
   representative: "company_area_representatives",
   message: "company_representative_messages",
+  reply: "partner_enquiry_replies",
 };
 const query = (method, attribute, values) => JSON.stringify({ method, ...(attribute ? { attribute } : {}), ...(values ? { values } : {}) });
 const equal = (key, value) => query("equal", key, [value]);
@@ -73,6 +74,30 @@ export function createHandler(deps, reviewerTeam = "partner_reviewers") {
         return res.json({ success: true, availability: availability.documents.map(row => publicFields("availability", row)), representatives: representatives.documents.map(row => publicFields("representative", row)) }, 200);
       }
       const user = await caller(req, body);
+      if (["get_thread", "reply", "set_enquiry_status"].includes(action)) {
+        const message = await deps.get(COL.message, id(body.message_id));
+        const owner = await company(message.company_profile_id);
+        const sender = message.sender_user_id === user;
+        const teamMember = await deps.member(owner.team_id, user);
+        if (!sender && !teamMember) throw new HttpError(403, "You are not part of this enquiry.");
+        if (action === "get_thread") {
+          const replies = await deps.list(COL.reply, [equal("message_id", message.$id), query("orderDesc", "$createdAt"), limit(50)]);
+          return res.json({ success: true, enquiry: { id: message.$id, subject: message.subject, body: message.body, status: message.status, created_at: message.$createdAt, status_updated_at: message.status_updated_at || null }, can_manage_status: teamMember,
+            replies: [...replies.documents].reverse().map(row => ({ id: row.$id, body: row.body, sender_role: row.sender_role, created_at: row.$createdAt })) }, 200);
+        }
+        if (action === "set_enquiry_status") {
+          if (!teamMember) throw new HttpError(403, "Only the company team can change enquiry status.");
+          const status = oneOf(body.status, ["open", "in_progress", "resolved"]);
+          const row = await deps.update(COL.message, message.$id, { status, status_updated_by: user, status_updated_at: new Date().toISOString() });
+          return res.json({ success: true, id: row.$id, status }, 200);
+        }
+        if (message.status === "resolved") throw new HttpError(409, "The company team must reopen this enquiry before another reply.");
+        const row = await deps.create(COL.reply, randomUUID(), {
+          message_id: message.$id, company_profile_id: owner.$id, sender_user_id: user,
+          sender_role: teamMember ? "company" : "sender", body: text(body.body, 4000, true),
+        }, [read(`user:${message.sender_user_id}`), read(`team:${owner.team_id}`)]);
+        return res.json({ success: true, id: row.$id }, 201);
+      }
       if (action === "list_my_companies") {
         const teams = await deps.userTeams(req.headers?.["x-appwrite-user-jwt"] || body.jwt);
         const teamIds = teams.teams.map(team => team.$id).slice(0, 50);
@@ -180,7 +205,7 @@ export function restDependencies(env, headers) {
     get: (col, recordId) => call(`${docs(col)}/${e(recordId)}`),
     list: (col, queries) => call(docs(col) + qs(queries)),
     create: (col, documentId, data, permissions) => call(docs(col), "POST", { documentId, data, permissions }),
-    update: (col, recordId, data, permissions) => call(`${docs(col)}/${e(recordId)}`, "PATCH", { data, permissions }),
+    update: (col, recordId, data, permissions) => call(`${docs(col)}/${e(recordId)}`, "PATCH", { data, ...(permissions ? { permissions } : {}) }),
     async member(teamId, userId) {
       try {
         const result = await call(`/teams/${e(teamId)}/memberships` + qs([equal("userId", userId), limit(1)]));

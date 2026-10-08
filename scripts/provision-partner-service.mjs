@@ -10,7 +10,8 @@ export const partnerSchema = [
         : [["full_name",256,true],["role_title",128,false],["email",256,false],["phone",64,true],["whatsapp_phone",64,false]])],
     indexes: [["company_status",["company_profile_id","status"]],["public_records",["company_profile_id","status","is_public"]]],
   })),
-  { id: "company_representative_messages", fields: [["representative_id",36,true],["company_profile_id",36,true],["organization_id",36,true],["sender_user_id",36,true],["subject",256,true],["body",4000,true],["status",32,true]], indexes: [["company_inbox",["company_profile_id"]]] },
+  { id: "company_representative_messages", fields: [["representative_id",36,true],["company_profile_id",36,true],["organization_id",36,true],["sender_user_id",36,true],["subject",256,true],["body",4000,true],["status",32,true],["status_updated_by",36,false],["status_updated_at",64,false]], indexes: [["company_inbox",["company_profile_id"]]] },
+  { id: "partner_enquiry_replies", fields: [["message_id",36,true],["company_profile_id",36,true],["sender_user_id",36,true],["sender_role",32,true],["body",4000,true]], indexes: [["thread_messages",["message_id"]]] },
 ];
 
 export async function provision(call) {

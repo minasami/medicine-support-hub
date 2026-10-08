@@ -53,9 +53,10 @@ export default function PartnerWorkspace() {
       {[...pending.availability, ...pending.representatives].map(row => <div key={String(row.id)} className="rounded-lg border p-3">{String(row.medicine_name || row.full_name || "Submission")}<span className="ml-3 text-sm text-muted-foreground">Pending · Reference: {String(row.id)}</span></div>)}
       {!loading && !error && !pending.availability.length && !pending.representatives.length && <p>No pending submissions.</p>}
     </section>}
-    {selected && <section className="space-y-3"><h2 className="text-xl font-semibold">Company enquiries</h2><p className="text-sm text-muted-foreground">Latest 25 enquiries. Replies and order routing are the next service milestone.</p>
-      {inbox.messages.map(message => <article key={message.id} className="rounded-lg border p-4"><h3 className="font-semibold">{message.subject}</h3><p className="mt-2 whitespace-pre-wrap">{message.body}</p><p className="mt-2 text-sm text-muted-foreground">{message.status} · Reference: {message.id}</p></article>)}
+    {selected && <section className="space-y-3"><h2 className="text-xl font-semibold">Company enquiries</h2><p className="text-sm text-muted-foreground">Latest 25 enquiries. Open a conversation to reply or update its status.</p>
+      {inbox.messages.map(message => <article key={message.id} className="rounded-lg border p-4"><h3 className="font-semibold">{message.subject}</h3><p className="mt-2 whitespace-pre-wrap">{message.body}</p><p className="mt-2 text-sm text-muted-foreground">{message.status} · Reference: {message.id}</p><Button asChild variant="outline" className="mt-3"><a href={`/partner-enquiries/${encodeURIComponent(message.id)}`}>Open conversation</a></Button></article>)}
       {!loading && !error && !inbox.messages.length && <p>No enquiries received.</p>}
     </section>}
   </main>;
 }
+
