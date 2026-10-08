@@ -72,10 +72,17 @@
     <script>
       (function () {
         if (window.__MSH_NATIVE_SHELL__) return;
+        // Standard GTM snippet, but gtm.js is requested after the page has loaded (window load, then idle
+        // with a 2 s cap) so it does not compete with the app's first content on slow links. dataLayer and
+        // the gtm.start event are created now, so anything pushed before gtm.js arrives is replayed by GTM.
         (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-        new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+        new Date().getTime(),event:'gtm.js'});var injected=false;function inject(){if(injected)return;injected=true;
+        var f=d.getElementsByTagName(s)[0],
         j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-        'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+        'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}
+        function afterLoad(){if(w.requestIdleCallback){w.requestIdleCallback(inject,{timeout:2000});}else{setTimeout(inject,1);}
+        setTimeout(inject,2000);}
+        if(d.readyState==='complete'){afterLoad();}else{w.addEventListener('load',afterLoad,{once:true});setTimeout(afterLoad,10000);}
         })(window,document,'script','dataLayer','GTM-WLV5JX7C');
       })();
     </script>
