@@ -4,13 +4,13 @@ export const partnerSchema = [
   { id: "partner_companies", fields: [["team_id",36,true],["company_slug",128,true],["display_name",256,true],["status",32,true]], indexes: [["team_status",["team_id","status"]]] },
   ...["medicine_distribution_availability", "company_area_representatives"].map(id => ({
     id,
-    fields: [["company_profile_id",36,true],["organization_id",36,true],["submitted_by",36,true],["status",32,true],["is_public","boolean",true],["country",128,false],["governorate",128,false],["city",128,false],["area",128,false],["reviewed_by",36,false],["reviewed_at",64,false],
+    fields: [["company_profile_id",36,true],["organization_id",36,true],["submitted_by",36,true],["status",32,true],["is_public","boolean",true],["country",128,false],["governorate",128,false],["city",128,false],["area",128,false],["reviewed_by",36,false],["reviewed_at",64,false],["mutation_token",36,false],
       ...(id === "medicine_distribution_availability"
         ? [["medicine_name",256,true],["channel_type",64,true],["channel_name",256,true],["availability_status",32,true],["source_url",512,false],["observed_at",64,true],["representative_name",256,false],["representative_email",256,false],["representative_phone",64,false]]
         : [["full_name",256,true],["role_title",128,false],["email",256,false],["phone",64,true],["whatsapp_phone",64,false]])],
     indexes: [["company_status",["company_profile_id","status"]],["public_records",["company_profile_id","status","is_public"]],["review_status",["status"]]],
   })),
-  { id: "company_representative_messages", fields: [["representative_id",36,true],["company_profile_id",36,true],["organization_id",36,true],["sender_user_id",36,true],["subject",256,true],["body",4000,true],["status",32,true],["status_updated_by",36,false],["status_updated_at",64,false]], indexes: [["company_inbox",["company_profile_id"]]] },
+  { id: "company_representative_messages", fields: [["representative_id",36,true],["company_profile_id",36,true],["organization_id",36,true],["sender_user_id",36,true],["subject",256,true],["body",4000,true],["status",32,true],["status_updated_by",36,false],["status_updated_at",64,false],["mutation_token",36,false]], indexes: [["company_inbox",["company_profile_id"]]] },
   { id: "partner_enquiry_replies", fields: [["message_id",36,true],["company_profile_id",36,true],["sender_user_id",36,true],["sender_role",32,true],["body",4000,true]], indexes: [["thread_messages",["message_id"]]] },
 ];
 

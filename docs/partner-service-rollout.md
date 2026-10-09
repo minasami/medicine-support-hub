@@ -32,19 +32,29 @@ This service implements reviewed availability and representative records and a p
 
 POST actions: list_public {company_profile_id}; list_my_companies {}; submit_availability {company_profile_id, medicine_name, channel_type, channel_name, availability_status, geographic/contact/source fields}; submit_representative {company_profile_id, full_name, phone, geographic/contact fields}; list_pending {company_profile_id}; list_inbox {company_profile_id}; send_message {representative_id, subject, body}; list_review_queue {kind, after?}; review {kind, record_id, status}; get_thread {message_id}; reply {message_id, body}; set_enquiry_status {message_id, status: open|in_progress|resolved}.
 
-Authenticated actions require an Appwrite-injected x-appwrite-user-jwt or a body.jwt created by the signed-in account. Submitted organization/sender/approval fields are ignored. POST is the only supported method. Review status conflicts return 409 after a record has already been reviewed; simultaneous review or status/reply requests require additional concurrency hardening before a large multi-reviewer rollout.
+Authenticated actions require an Appwrite-injected x-appwrite-user-jwt or a body.jwt created by the signed-in account. Submitted organization/sender/approval fields are ignored. POST is the only supported method. Review decisions, enquiry status updates, and replies use native Appwrite transactions. The service first stages a private mutation_token update on the target record, then validates its transaction-scoped state. A reply and its parent token change commit together. Conflicts return 409 with a refresh instruction; success receipts are returned only after commit. Failed operations attempt rollback; abandoned transactions expire after 60 seconds. No writes are automatically retried.
 
 ## Validation and remaining work
 
 Run pnpm test:partner-service and pnpm test:partner-submission. A full workspace build/typecheck and live staging/device checks are required before enabling. Tests use isolated injected dependencies; they do not claim live database persistence.
 
-Remaining: verified Soul Pharma registry/team setup; staging deployment; availability expiry/reconfirmation; product-ID association; order routing; operational outcome reporting; concurrency control for review and enquiry operations; pagination beyond the bounded initial pilot.
+Remaining: verified Soul Pharma registry/team setup; staging deployment; availability expiry/reconfirmation; product-ID association; order routing; operational outcome reporting; live validation of transaction conflict behavior; pagination beyond the bounded initial pilot.
 
 
-Enquiry status is an operational conversation state, not proof of stock, payment, delivery, or a clinical outcome. Status changes are audited with the authenticated company member ID and server timestamp. Replies derive sender identity and role server-side; they are immutable for browser clients. Reply creation and status updates are separate operations, and the service never retries writes automatically.
+Enquiry status is an operational conversation state, not proof of stock, payment, delivery, or a clinical outcome. Status changes are audited with the authenticated company member ID and server timestamp. Replies derive sender identity and role server-side; they are immutable for browser clients. Each reply or status request is a separate transaction on the same parent enquiry, so concurrent changes conflict. If a response is lost, refresh before resubmitting: an unconfirmed response does not prove the commit failed.
 
 ## Setup findings (9 October 2026)
 
 Read-only project checks found the Soul Pharma team `team_org_soulpharma` with one confirmed owner membership. Exact company-profile queries for slug `soul-pharma` and display names `Soul Pharma`, `SOUL PHARMA`, and `SoulPharma` returned no records. This does not prove no profile exists under another identifier. Resolve the public profile identity before creating the partner registry mapping; the existing team alone does not establish that link. No team memberships were changed.
 
 A bounded claim lookup also found one Soul Pharma claim marked approved and two pending claims. The approved claim includes an owner-level update permission, so its approval flag is not a sufficient authority for the server-owned partner registry. Reconcile the public profile and trusted team mapping through an administrator; do not automatically promote these claim flags into partner-service authorization.
+
+## Transaction rollout gate
+
+The deployment must support the legacy `/databases/transactions` endpoint and transactionId on document GET/POST/PATCH. The existing documents.write scope covers transaction creation/commit/rollback; no broader database administration scope is added. Provision the optional mutation_token string attribute on availability, representatives, and enquiries before testing.
+
+In staging, submit simultaneous approve/reject requests against one pending record, then race reply against resolve on one enquiry. Confirm exactly one competing transaction commits and the other returns a conflict, with no orphan reply. Also test an interrupted commit response followed by manual refresh. Local tests simulate optimistic conflict detection and validate REST parameters; they do not replace this live gate.
+
+Reference: [Appwrite transactions](https://appwrite.io/docs/products/databases/documentsdb/transactions). REST paths and scope were checked against the official Node SDK and Appwrite transaction controllers.
+
+The prior draft revision d9b80 passed web build/typecheck, partner regressions, Quality, and Platform Health. Android startup CI failed with instrumentation `keyDispatchingTimedOut`; its cause remains unresolved and Android release is still blocked pending a passing run and device validation.

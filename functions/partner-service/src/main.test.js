@@ -5,14 +5,28 @@ import { partnerSchema, provision } from "../../../scripts/provision-partner-ser
 
 const token = "valid-session-token-at-least-20";
 function setup(options = {}) {
-  const writes = [], reads = [];
+  const writes = [], reads = [], transactions = new Map(), persisted = new Map(), versions = new Map();
+  let serial = 0;
   const owner = { $id: "soul-pharma", status: "verified", team_id: "soul-team", display_name: "Soul Pharma" };
   const rep = { $id: "rep-1", company_profile_id: owner.$id, status: "approved", is_public: true };
   const deps = {
     account: async jwt => { if (jwt !== token) throw new Error("Rejected"); return { $id: "caller-1" }; },
     userTeams: async () => ({ teams: [{ $id: "soul-team" }] }),
     member: async (team, user) => user === "caller-1" && (team === "soul-team" || options.reviewer),
-    get: async (col, key) => {
+    begin: async () => { const $id = "tx-" + ++serial; transactions.set($id, { staged: [], baseline: new Map(), rows: new Map() }); return { $id }; },
+    commit: async tx => {
+      if (options.beforeCommit) await options.beforeCommit(tx);
+      if (options.failCommit) throw Object.assign(new Error("Commit unavailable"), { status: 503 });
+      const t = transactions.get(tx);
+      for (const [key, version] of t.baseline) if ((versions.get(key) || 0) !== version) throw Object.assign(new Error("Conflict"), { status: 409 });
+      for (const [key, row] of t.rows) { persisted.set(key, row); versions.set(key, (versions.get(key) || 0) + 1); }
+      writes.push(...t.staged.filter(w => !w.data.mutation_token));
+      transactions.delete(tx);
+    },
+    rollback: async tx => { transactions.delete(tx); },
+    get: async (col, key, tx) => {
+      const stored = transactions.get(tx)?.rows.get(col + "/" + key) || persisted.get(col + "/" + key);
+      if (stored) return { ...stored };
       reads.push({ col, key });
       if (col === "partner_companies") return { ...owner, ...(options.owner || {}) };
       if (col === "company_area_representatives") return { ...rep, ...(options.rep || {}) };
@@ -20,16 +34,28 @@ function setup(options = {}) {
       return { $id: key, company_profile_id: owner.$id, submitted_by: "other-user", status: "pending", ...(options.record || {}) };
     },
     list: async (col, queries) => { reads.push({ col, queries }); return { documents: col === "partner_companies" ? [owner] : (options.rows || []) }; },
-    create: async (col, key, data, permissions) => {
+    create: async (col, key, data, permissions, tx) => {
       if (options.failWrite) throw Object.assign(new Error("Database unavailable"), { status: 503 });
-      writes.push({ col, data, permissions }); return { $id: key, ...data };
+      if (tx) {
+        const t = transactions.get(tx);
+        t.staged.push({ col, data, permissions }); t.rows.set(col + "/" + key, { $id: key, ...data });
+      } else writes.push({ col, data, permissions });
+      return { $id: key, ...data };
     },
-    update: async (col, key, data, permissions) => { writes.push({ col, data, permissions }); return { $id: key, ...data }; },
+    update: async (col, key, data, permissions, tx) => {
+      const row = { ...await deps.get(col, key, tx), ...data };
+      if (tx) {
+        const t = transactions.get(tx), recordKey = col + "/" + key;
+        if (!t.baseline.has(recordKey)) t.baseline.set(recordKey, versions.get(recordKey) || 0);
+        t.rows.set(recordKey, row); t.staged.push({ col, data, permissions });
+      } else writes.push({ col, data, permissions });
+      return row;
+    },
   };
   if (options.nonmember) deps.member = async () => false;
   const handler = createHandler(deps);
   const run = async (body, headers = {}, method = "POST") => handler({ req: { method, headers, bodyJson: body }, res: { json: (body, status) => ({ body, status }) } });
-  return { run, writes, reads, deps };
+  return { run, writes, reads, deps, transactions };
 }
 const availability = { action: "submit_availability", jwt: token, company_profile_id: "soul-pharma", medicine_name: "Example product", channel_type: "pharmacy", channel_name: "Example pharmacy", availability_status: "available" };
 
@@ -215,4 +241,54 @@ test("review queue passes cursor and has no next page for short results", async 
   const s = setup({ reviewer: true }); const r = await s.run({ action: "list_review_queue", jwt: token, kind: "availability", after: "previous-row" });
   assert.equal(r.status, 200); assert.equal(r.body.next_cursor, null);
   assert.ok(s.reads[0].queries.some(q => JSON.parse(q).method === "cursorAfter" && JSON.parse(q).values[0] === "previous-row"));
+});
+
+function twoCommits() {
+  let count = 0, release;
+  const barrier = new Promise(resolve => { release = resolve; });
+  return async () => { if (++count === 2) release(); await barrier; };
+}
+test("competing reviewers commit exactly one decision", async () => {
+  const s = setup({ reviewer: true, beforeCommit: twoCommits() });
+  const results = await Promise.all(["approved", "rejected"].map(status => s.run({ action: "review", jwt: token, kind: "availability", record_id: "record-1", status })));
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  assert.equal(s.writes.length, 1);
+  assert.equal(s.transactions.size, 0);
+});
+test("reply racing with resolution cannot partially commit", async () => {
+  const s = setup({ beforeCommit: twoCommits() });
+  const results = await Promise.all([
+    s.run({ action: "reply", jwt: token, message_id: "message-1", body: "Reply" }),
+    s.run({ action: "set_enquiry_status", jwt: token, message_id: "message-1", status: "resolved" }),
+  ]);
+  assert.equal(results.filter(r => r.status === 409).length, 1);
+  assert.equal(results.filter(r => r.body.success).length, 1);
+  assert.equal(s.writes.length, 1);
+  assert.equal(s.transactions.size, 0);
+});
+test("failed commit gives no receipt and rolls back staged reply", async () => {
+  const s = setup({ failCommit: true });
+  const r = await s.run({ action: "reply", jwt: token, message_id: "message-1", body: "Reply" });
+  assert.equal(r.status, 503); assert.equal(r.body.id, undefined);
+  assert.match(r.body.error, /Refresh/);
+  assert.equal(s.writes.length, 0); assert.equal(s.transactions.size, 0);
+});
+test("transaction REST adapter carries transaction ID on reads and writes", async () => {
+  const original = globalThis.fetch, calls = [];
+  try {
+    globalThis.fetch = async (url, options) => { calls.push({ url, ...options }); return { ok: true, json: async () => ({ $id: "tx-1" }) }; };
+    const deps = restDependencies({ APPWRITE_ENDPOINT: "https://example.test/v1", APPWRITE_PROJECT_ID: "project", APPWRITE_API_KEY: "key" }, {});
+    await deps.begin();
+    await deps.update("records", "row-1", { status: "pending" }, undefined, "tx-1");
+    await deps.get("records", "row-1", "tx-1");
+    await deps.create("replies", "reply-1", { body: "Reply" }, [], "tx-1");
+    await deps.commit("tx-1"); await deps.rollback("tx-1");
+    assert.equal(calls[0].url, "https://example.test/v1/databases/transactions");
+    assert.equal(JSON.parse(calls[0].body).ttl, 60);
+    assert.equal(JSON.parse(calls[1].body).transactionId, "tx-1");
+    assert.equal(new URL(calls[2].url).searchParams.get("transactionId"), "tx-1");
+    assert.equal(JSON.parse(calls[3].body).transactionId, "tx-1");
+    assert.deepEqual(JSON.parse(calls[4].body), { commit: true });
+    assert.deepEqual(JSON.parse(calls[5].body), { rollback: true });
+  } finally { globalThis.fetch = original; }
 });

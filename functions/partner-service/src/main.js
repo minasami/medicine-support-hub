@@ -35,6 +35,23 @@ function publicFields(kind, row) {
 }
 
 export function createHandler(deps, reviewerTeam = "partner_reviewers") {
+  async function mutateRecord(col, recordId, work) {
+    const tx = (await deps.begin()).$id;
+    try {
+      // Stage a real change before reading: conflict detection must cover the
+      // validation read, not just the later decision/reply write.
+      await deps.update(col, recordId, { mutation_token: randomUUID() }, undefined, tx);
+      const row = await deps.get(col, recordId, tx);
+      const result = await work(row, tx);
+      await deps.commit(tx);
+      return result;
+    } catch (e) {
+      await deps.rollback(tx).catch(() => {});
+      if (e.status === 409) throw new HttpError(409, "This record changed or no longer accepts this action. Refresh before trying again.");
+      if (!e.status || e.status >= 500) throw new HttpError(503, "The save could not be confirmed. Refresh the record before trying again.");
+      throw e;
+    }
+  }
   async function caller(req, body) {
     const jwt = req.headers?.["x-appwrite-user-jwt"] || body.jwt;
     if (typeof jwt !== "string" || jwt.length < 20 || jwt.length > 4096) throw new HttpError(401, "Sign in again to continue.");
@@ -108,14 +125,23 @@ export function createHandler(deps, reviewerTeam = "partner_reviewers") {
         if (action === "set_enquiry_status") {
           if (!teamMember) throw new HttpError(403, "Only the company team can change enquiry status.");
           const status = oneOf(body.status, ["open", "in_progress", "resolved"]);
-          const row = await deps.update(COL.message, message.$id, { status, status_updated_by: user, status_updated_at: new Date().toISOString() });
+          const row = await mutateRecord(COL.message, message.$id, async (fresh, tx) => {
+            await member(fresh.company_profile_id, user);
+            return deps.update(COL.message, fresh.$id, { status, status_updated_by: user, status_updated_at: new Date().toISOString() }, undefined, tx);
+          });
           return res.json({ success: true, id: row.$id, status }, 200);
         }
-        if (message.status === "resolved") throw new HttpError(409, "The company team must reopen this enquiry before another reply.");
-        const row = await deps.create(COL.reply, randomUUID(), {
-          message_id: message.$id, company_profile_id: owner.$id, sender_user_id: user,
-          sender_role: teamMember ? "company" : "sender", body: text(body.body, 4000, true),
-        }, [read(`user:${message.sender_user_id}`), read(`team:${owner.team_id}`)]);
+        const replyBody = text(body.body, 4000, true);
+        const row = await mutateRecord(COL.message, message.$id, async (fresh, tx) => {
+          const freshOwner = await company(fresh.company_profile_id);
+          const freshMember = await deps.member(freshOwner.team_id, user);
+          if (fresh.sender_user_id !== user && !freshMember) throw new HttpError(403, "You are not part of this enquiry.");
+          if (fresh.status === "resolved") throw new HttpError(409, "The company team must reopen this enquiry before another reply.");
+          return deps.create(COL.reply, randomUUID(), {
+            message_id: fresh.$id, company_profile_id: freshOwner.$id, sender_user_id: user,
+            sender_role: freshMember ? "company" : "sender", body: replyBody,
+          }, [read(`user:${fresh.sender_user_id}`), read(`team:${freshOwner.team_id}`)], tx);
+        });
         return res.json({ success: true, id: row.$id }, 201);
       }
       if (action === "list_my_companies") {
@@ -173,13 +199,14 @@ export function createHandler(deps, reviewerTeam = "partner_reviewers") {
         if (!await deps.member(reviewerTeam, user)) throw new HttpError(403, "Partner reviewer access is required.");
         const kind = oneOf(body.kind, ["availability", "representative"]);
         const recordId = id(body.record_id);
-        const row = await deps.get(COL[kind], recordId);
-        const owner = await company(row.company_profile_id);
-        if (row.submitted_by === user) throw new HttpError(403, "A different reviewer must review this submission.");
-        if (row.status !== "pending") throw new HttpError(409, "This submission has already been reviewed.");
         const status = oneOf(body.status, ["approved", "rejected"]);
-        // The service alone publishes redacted fields; full records remain private.
-        const updated = await deps.update(COL[kind], recordId, { status, is_public: status === "approved", reviewed_by: user, reviewed_at: new Date().toISOString() }, privatePermissions(row.submitted_by, owner.team_id));
+        const updated = await mutateRecord(COL[kind], recordId, async (row, tx) => {
+          const owner = await company(row.company_profile_id);
+          if (row.submitted_by === user) throw new HttpError(403, "A different reviewer must review this submission.");
+          if (row.status !== "pending") throw new HttpError(409, "This submission has already been reviewed.");
+          // The service alone publishes redacted fields; full records remain private.
+          return deps.update(COL[kind], recordId, { status, is_public: status === "approved", reviewed_by: user, reviewed_at: new Date().toISOString() }, privatePermissions(row.submitted_by, owner.team_id), tx);
+        });
         return res.json({ success: true, id: updated.$id, status }, 200);
       }
       if (action === "send_message") {
@@ -197,7 +224,7 @@ export function createHandler(deps, reviewerTeam = "partner_reviewers") {
     } catch (e) {
       const status = e.status || e.code || 500;
       if (status >= 500) error("Partner service failed.");
-      return res.json({ success: false, error: status >= 500 ? "Partner service unavailable. Please try again later." : e.message }, status);
+      return res.json({ success: false, error: status >= 500 ? "The request could not be confirmed. Refresh before trying again." : e.message }, status);
     }
   };
 }
@@ -222,10 +249,13 @@ export function restDependencies(env, headers) {
   return {
     account: jwt => call("/account", "GET", undefined, jwt),
     userTeams: jwt => call("/teams" + qs([limit(50)]), "GET", undefined, jwt),
-    get: (col, recordId) => call(`${docs(col)}/${e(recordId)}`),
+    begin: () => call("/databases/transactions", "POST", { ttl: 60 }),
+    commit: tx => call(`/databases/transactions/${e(tx)}`, "PATCH", { commit: true }),
+    rollback: tx => call(`/databases/transactions/${e(tx)}`, "PATCH", { rollback: true }),
+    get: (col, recordId, transactionId) => call(`${docs(col)}/${e(recordId)}` + (transactionId ? `?transactionId=${e(transactionId)}` : "")),
     list: (col, queries) => call(docs(col) + qs(queries)),
-    create: (col, documentId, data, permissions) => call(docs(col), "POST", { documentId, data, permissions }),
-    update: (col, recordId, data, permissions) => call(`${docs(col)}/${e(recordId)}`, "PATCH", { data, ...(permissions ? { permissions } : {}) }),
+    create: (col, documentId, data, permissions, transactionId) => call(docs(col), "POST", { documentId, data, permissions, ...(transactionId ? { transactionId } : {}) }),
+    update: (col, recordId, data, permissions, transactionId) => call(`${docs(col)}/${e(recordId)}`, "PATCH", { data, ...(permissions ? { permissions } : {}), ...(transactionId ? { transactionId } : {}) }),
     async member(teamId, userId) {
       try {
         const result = await call(`/teams/${e(teamId)}/memberships` + qs([equal("userId", userId), limit(1)]));
