@@ -23,14 +23,14 @@ This service implements reviewed availability and representative records and a p
 5. Deploy only partner-service using scripts/deploy-appwrite-functions.mjs --only partner-service --ensure. autoDeploy=false keeps the function out of bulk deployments. Check runtime scopes documents.read, documents.write, teams.read; no API key belongs in the client.
 6. Keep VITE_PARTNER_SERVICE_ENABLED unset until schema, registry, team membership and function deployment are ready. Enable it in a staging web/native build first.
 7. Open /partner-workspace as the confirmed company member; submit a sample availability report and representative. Verify pending rows exist in Appwrite with private permissions.
-8. Have a different reviewer call the function action review with kind availability or representative, record_id and status approved or rejected. This version exposes the review operation through the API; a reviewer dashboard is a follow-up.
+8. Open /partner-review as a different confirmed reviewer. Review availability or representatives, inspect the submitted source and private contact details, and approve for publication or reject. The queue uses 25-record pages and marks your own submissions as requiring another reviewer. Both queue access and decisions are authorized server-side.
 9. Verify the public company page shows only approved redacted rows. Send an enquiry as another signed-in account; confirm receipt, company inbox visibility, and unrelated account denial.
 10. Open /partner-enquiries/<receipt-id> as sender and company member; exchange replies, mark in progress/resolved, and confirm that a sender cannot change status and an unrelated account cannot read/reply. Verify resolved threads require company reopening before further replies.
 11. Build Android with the same feature flag, run the same journey on a device, and then decide whether to release.
 
 ## Requests
 
-POST actions: list_public {company_profile_id}; list_my_companies {}; submit_availability {company_profile_id, medicine_name, channel_type, channel_name, availability_status, geographic/contact/source fields}; submit_representative {company_profile_id, full_name, phone, geographic/contact fields}; list_pending {company_profile_id}; list_inbox {company_profile_id}; send_message {representative_id, subject, body}; review {kind, record_id, status}; get_thread {message_id}; reply {message_id, body}; set_enquiry_status {message_id, status: open|in_progress|resolved}.
+POST actions: list_public {company_profile_id}; list_my_companies {}; submit_availability {company_profile_id, medicine_name, channel_type, channel_name, availability_status, geographic/contact/source fields}; submit_representative {company_profile_id, full_name, phone, geographic/contact fields}; list_pending {company_profile_id}; list_inbox {company_profile_id}; send_message {representative_id, subject, body}; list_review_queue {kind, after?}; review {kind, record_id, status}; get_thread {message_id}; reply {message_id, body}; set_enquiry_status {message_id, status: open|in_progress|resolved}.
 
 Authenticated actions require an Appwrite-injected x-appwrite-user-jwt or a body.jwt created by the signed-in account. Submitted organization/sender/approval fields are ignored. POST is the only supported method. Review status conflicts return 409 after a record has already been reviewed; simultaneous review or status/reply requests require additional concurrency hardening before a large multi-reviewer rollout.
 
@@ -38,7 +38,13 @@ Authenticated actions require an Appwrite-injected x-appwrite-user-jwt or a body
 
 Run pnpm test:partner-service and pnpm test:partner-submission. A full workspace build/typecheck and live staging/device checks are required before enabling. Tests use isolated injected dependencies; they do not claim live database persistence.
 
-Remaining: verified Soul Pharma registry/team setup; staging deployment; reviewer UI; availability expiry/reconfirmation; product-ID association; order routing; operational outcome reporting; concurrency control for review and enquiry operations; pagination beyond the bounded initial pilot.
+Remaining: verified Soul Pharma registry/team setup; staging deployment; availability expiry/reconfirmation; product-ID association; order routing; operational outcome reporting; concurrency control for review and enquiry operations; pagination beyond the bounded initial pilot.
 
 
 Enquiry status is an operational conversation state, not proof of stock, payment, delivery, or a clinical outcome. Status changes are audited with the authenticated company member ID and server timestamp. Replies derive sender identity and role server-side; they are immutable for browser clients. Reply creation and status updates are separate operations, and the service never retries writes automatically.
+
+## Setup findings (9 October 2026)
+
+Read-only project checks found the Soul Pharma team `team_org_soulpharma` with one confirmed owner membership. Exact company-profile queries for slug `soul-pharma` and display names `Soul Pharma`, `SOUL PHARMA`, and `SoulPharma` returned no records. This does not prove no profile exists under another identifier. Resolve the public profile identity before creating the partner registry mapping; the existing team alone does not establish that link. No team memberships were changed.
+
+A bounded claim lookup also found one Soul Pharma claim marked approved and two pending claims. The approved claim includes an owner-level update permission, so its approval flag is not a sufficient authority for the server-owned partner registry. Reconcile the public profile and trusted team mapping through an administrator; do not automatically promote these claim flags into partner-service authorization.

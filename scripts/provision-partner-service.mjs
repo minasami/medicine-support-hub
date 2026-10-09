@@ -8,7 +8,7 @@ export const partnerSchema = [
       ...(id === "medicine_distribution_availability"
         ? [["medicine_name",256,true],["channel_type",64,true],["channel_name",256,true],["availability_status",32,true],["source_url",512,false],["observed_at",64,true],["representative_name",256,false],["representative_email",256,false],["representative_phone",64,false]]
         : [["full_name",256,true],["role_title",128,false],["email",256,false],["phone",64,true],["whatsapp_phone",64,false]])],
-    indexes: [["company_status",["company_profile_id","status"]],["public_records",["company_profile_id","status","is_public"]]],
+    indexes: [["company_status",["company_profile_id","status"]],["public_records",["company_profile_id","status","is_public"]],["review_status",["status"]]],
   })),
   { id: "company_representative_messages", fields: [["representative_id",36,true],["company_profile_id",36,true],["organization_id",36,true],["sender_user_id",36,true],["subject",256,true],["body",4000,true],["status",32,true],["status_updated_by",36,false],["status_updated_at",64,false]], indexes: [["company_inbox",["company_profile_id"]]] },
   { id: "partner_enquiry_replies", fields: [["message_id",36,true],["company_profile_id",36,true],["sender_user_id",36,true],["sender_role",32,true],["body",4000,true]], indexes: [["thread_messages",["message_id"]]] },

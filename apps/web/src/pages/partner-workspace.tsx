@@ -42,6 +42,7 @@ export default function PartnerWorkspace() {
   if (!partnerServiceEnabled) return <main className="container max-w-3xl py-10"><h1 className="text-2xl font-bold">Partner services</h1><p className="mt-4">Partner services are being prepared. Availability submissions are not open yet.</p></main>;
   if (!isAuthenticated) return <main className="container max-w-3xl py-10"><h1 className="text-2xl font-bold">Partner workspace</h1><p className="my-4">Sign in with your verified company account.</p><Button asChild><a href="/account?next=%2Fpartner-workspace">Sign in</a></Button></main>;
   return <main className="container max-w-5xl space-y-6 py-10">
+    <a href="/partner-review" className="text-sm underline">Reviewer queue</a>
     <div><h1 className="text-3xl font-bold">Partner workspace</h1><p className="mt-2 text-muted-foreground">Submit distribution updates for review and follow incoming enquiries.</p></div>
     {error && <p role="alert" className="rounded-lg border p-4">{error}</p>}
     {loading && <p role="status">Loading partner records...</p>}

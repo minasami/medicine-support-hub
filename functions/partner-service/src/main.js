@@ -74,6 +74,26 @@ export function createHandler(deps, reviewerTeam = "partner_reviewers") {
         return res.json({ success: true, availability: availability.documents.map(row => publicFields("availability", row)), representatives: representatives.documents.map(row => publicFields("representative", row)) }, 200);
       }
       const user = await caller(req, body);
+      if (action === "list_review_queue") {
+        if (!await deps.member(reviewerTeam, user)) throw new HttpError(403, "Partner reviewer access is required.");
+        const kind = oneOf(body.kind, ["availability", "representative"]);
+        const filters = [equal("status", "pending"), query("orderAsc", "$id"), limit(26)];
+        if (body.after) filters.push(query("cursorAfter", null, [id(body.after)]));
+        const result = await deps.list(COL[kind], filters);
+        const page = result.documents.slice(0, 25);
+        const companyIds = [...new Set(page.map(row => row.company_profile_id))];
+        const companies = companyIds.length ? await deps.list("partner_companies", [query("equal", "$id", companyIds), limit(25)]) : { documents: [] };
+        const companyNames = new Map(companies.documents.map(row => [row.$id, row.display_name]));
+        return res.json({ success: true, records: page.map(row => ({
+          ...publicFields(kind, row),
+          company_name: companyNames.get(row.company_profile_id) || row.company_profile_id,
+          email: row.email || row.representative_email || "",
+          phone: row.phone || row.representative_phone || "",
+          whatsapp_phone: row.whatsapp_phone || "",
+          created_at: row.$createdAt,
+          can_review: row.submitted_by !== user,
+        })), next_cursor: result.documents.length > 25 ? page[page.length - 1].$id : null }, 200);
+      }
       if (["get_thread", "reply", "set_enquiry_status"].includes(action)) {
         const message = await deps.get(COL.message, id(body.message_id));
         const owner = await company(message.company_profile_id);

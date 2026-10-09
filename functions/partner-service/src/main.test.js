@@ -190,3 +190,29 @@ test("blank reply is rejected; failed persistence never returns a receipt", asyn
   const r = await s.run({ action: "reply", jwt: token, message_id: "message-1", body: "Reply" });
   assert.equal(r.status, 503); assert.equal(r.body.id, undefined);
 });
+test("review queue rejects company-only membership before reading records", async () => {
+  const s = setup(); const r = await s.run({ action: "list_review_queue", jwt: token, kind: "availability" });
+  assert.equal(r.status, 403); assert.equal(s.reads.length, 0);
+});
+test("review queue is bounded, marks self-submissions, and offers a cursor", async () => {
+  const rows = Array.from({ length: 26 }, (_, i) => ({ $id: "row-" + i, company_profile_id: "soul-pharma", submitted_by: i ? "other" : "caller-1", phone: "private-contact", status: "pending" }));
+  const s = setup({ reviewer: true, rows }); const r = await s.run({ action: "list_review_queue", jwt: token, kind: "representative" });
+  assert.equal(r.status, 200); assert.equal(r.body.records.length, 25);
+  assert.equal(r.body.records[0].can_review, false); assert.equal(r.body.records[1].can_review, true);
+  assert.equal(r.body.next_cursor, "row-24");
+  assert.equal(r.body.records[0].phone, "private-contact");
+  assert.equal("submitted_by" in r.body.records[0], false);
+  assert.ok(s.reads[0].queries.some(q => JSON.parse(q).attribute === "status" && JSON.parse(q).values[0] === "pending"));
+});
+test("review queue validates kind and cursor before reading", async () => {
+  const s = setup({ reviewer: true });
+  for (const body of [{ kind: "message" }, { kind: "availability", after: "../bad" }]) {
+    assert.equal((await s.run({ action: "list_review_queue", jwt: token, ...body })).status, 400);
+  }
+  assert.equal(s.reads.length, 0);
+});
+test("review queue passes cursor and has no next page for short results", async () => {
+  const s = setup({ reviewer: true }); const r = await s.run({ action: "list_review_queue", jwt: token, kind: "availability", after: "previous-row" });
+  assert.equal(r.status, 200); assert.equal(r.body.next_cursor, null);
+  assert.ok(s.reads[0].queries.some(q => JSON.parse(q).method === "cursorAfter" && JSON.parse(q).values[0] === "previous-row"));
+});
