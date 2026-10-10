@@ -48,7 +48,7 @@
     "mobile:add:android": "cap add android",
     "mobile:add:ios": "cap add ios",
     "mobile:build:android": "node scripts/build-android-bundle.mjs",
-    "mobile:build:ios": "node -e \"console.log('macOS only: App Store / TestFlight builds need Xcode.'); console.log('1) On a Mac: pnpm install && pnpm run build'); console.log('2) npx cap add ios  (once; do not run on Linux)'); console.log('3) Podfile: platform :ios, \\x2715.5\\x27 + Info.plist NSCameraUsageDescription'); console.log('4) pnpm mobile:sync && npx cap open ios \u2192 Archive'); console.log('See docs/app-store/IOS_MAC_SETUP.md'); process.exit(0)\"",
+    "mobile:build:ios": "node -e \"console.log('macOS only: App Store / TestFlight builds need Xcode.'); console.log('1) On a Mac: pnpm install && pnpm run build'); console.log('2) npx cap add ios  (once; do not run on Linux)'); console.log('3) Podfile: platform :ios, \\x2715.5\\x27 + Info.plist NSCameraUsageDescription'); console.log('4) pnpm mobile:sync && npx cap open ios → Archive'); console.log('See docs/app-store/IOS_MAC_SETUP.md'); process.exit(0)\"",
     "seed:platform-taxonomy": "node scripts/seed-platform-taxonomy.mjs",
     "test:platform-taxonomy": "node scripts/test-platform-taxonomy.mjs",
     "photos:enrich:dry": "node scripts/enrich-product-photos-from-csv.mjs --dry-run",
@@ -81,9 +81,10 @@
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
     "bench:catalog-search": "node scripts/bench-catalog-search.mjs",
     "rx:teams:dry": "node scripts/rx-team-recovery.mjs",
-    "test:company-crm": "node --test functions/partner-service/src/crm.test.js scripts/tests/company-crm-client.test.mjs scripts/tests/company-crm-readiness.test.mjs",
+    "test:company-crm": "node --test functions/partner-service/src/crm.test.js scripts/tests/company-crm-client.test.mjs scripts/tests/company-crm-readiness.test.mjs scripts/tests/company-crm-anonymous.test.mjs",
     "crm:schema:dry": "node scripts/provision-crm.mjs",
-    "crm:readiness": "node scripts/check-company-crm-readiness.mjs"
+    "crm:readiness": "node scripts/check-company-crm-readiness.mjs",
+    "crm:anonymous": "node scripts/check-company-crm-anonymous.mjs"
   },
   "private": true,
   "devDependencies": {

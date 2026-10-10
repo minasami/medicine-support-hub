@@ -54,7 +54,7 @@ Rollback: disable the frontend CRM flag and server `CRM_ENABLED`; retain the CRM
 
 ## Validation for this change
 
-- 103 automated tests passed: 38 CRM, 51 partner-service and 14 partner-submission tests.
+- 109 automated tests passed: 44 CRM, 51 partner-service and 14 partner-submission tests.
 - Frozen dependency installation, workspace TypeScript checks and production web builds passed, including a build with both partner/CRM flags enabled.
 - A DOM smoke check exercised account creation, exact payment amounts, stable retry IDs and clearing company-specific data/notices.
 - Cloud browser checks passed using the actual CRM component with synthetic responses: account creation, exact payment amounts, stable retry IDs, company-data/notices reset, representative resource filtering and desktop/mobile layout. These are component checks, not a signed-in end-to-end backend test.
@@ -83,7 +83,7 @@ Verified against the deployed staging service:
 
 Deterministic competing transactions were staged through Appwrite's transaction API using the same parent-lock, ledger, balance and audit sequence as the service. One payment transaction committed and the other failed with `transaction_conflict` (409): the invoice was paid 9,000 of 10,000 minor units, with no losing payment or audit record. The matching stock test left two units, with no losing movement or audit record. Explicit rollback discarded a staged movement and balance update. These verify real storage behavior; they do not replace browser concurrency/uncertain-response checks.
 
-The read-only configuration checker passed against the staging metadata. Anonymous raw-document isolation and full signed-in frontend/backend checks remain pending. The full frontend has not been deployed for staging, and production activation still requires review of #275 → #276 → this PR. Staging function deployment: `6acaa986ca2ccf86f5e6`.
+The read-only configuration checker passed against the staging metadata. Full signed-in frontend/backend checks remain pending. Anonymous staging isolation checks passed as documented below. The full frontend has not been deployed for staging, and production activation still requires review of #275 → #276 → this PR. Staging function deployment: `6acaa986ca2ccf86f5e6`.
 
 ## Browser component checks — 2026-10-11 (Africa/Cairo)
 
@@ -92,3 +92,9 @@ The read-only configuration checker passed against the staging metadata. Anonymo
 The fixture was deployed as `crm-ui-checks` in the isolated staging project, without function scopes. Its Appwrite deployment preview requires organization access. In a real cloud browser, account creation displayed its receipt and new row; a payment retry reused the identical request ID and converted `10.25` to `1025` minor units. Switching companies removed the previous company's account and success notice. The representative view exposed accounts, products, visits and attendance only. All seven settled resource views had page scroll width equal to viewport width at a 375px iframe (360px content width when a vertical scrollbar appeared). A 1200px desktop viewport also had no page overflow. Tables retain their own horizontal scrolling. No app-origin console errors were observed; the browser extension emitted unrelated metadata errors.
 
 This does not establish mobile-device behavior, all role combinations, real network concurrency, or authenticated browser access to the staging function. Those remain rollout checks before activation.
+
+## Anonymous staging isolation — 2026-10-11 (Africa/Cairo)
+
+`pnpm run crm:anonymous` makes GET requests with only an explicit project ID: no key, JWT, cookie or session. Configure `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, optional `APPWRITE_DATABASE_ID`, and optional `CRM_ANONYMOUS_SAMPLES` containing `[{"collection":"crm_accounts","document":"confirmed-existing-id"}]`. Confirm each sample exists separately with a privileged staging read first: a missing-document response alone cannot prove isolation. The checker logs status/pass results only, never returned business records. Empty lists or explicit authorization denial pass; missing collections, rate limits, service errors, unreadable responses and visible records fail.
+
+Against the Frankfurt staging project, all eight anonymous CRM list requests returned HTTP 200 with zero total records and an empty documents array. Known account, product and invoice samples separately confirmed to exist with empty document ACLs each returned HTTP 404 `document_not_found` anonymously. All 11 probes passed. Six checker regression tests cover hidden records, leaked records/counts, service errors and credential-free requests. This verifies anonymous raw-document access only; it does not establish signed-in raw access isolation or end-to-end browser execution.
