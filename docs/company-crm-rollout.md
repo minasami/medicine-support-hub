@@ -48,16 +48,16 @@ Lists return 25 records plus a cursor; they are page views, not company-wide tot
 4. Create two synthetic verified companies with different teams, assign explicit CRM roles and synthetic users. Do not copy Soul Pharma production data into the test.
 5. Run `pnpm run test:company-crm`, `pnpm run test:partner-service`, `pnpm run test:partner-submission`, `pnpm run typecheck`, and `pnpm --filter @workspace/web build`. Test real transaction support on the staging Appwrite version, including simultaneous payments and stock dispatches. Unit tests model conflicts but are not a substitute for that service check.
 6. Set staging `CRM_ENABLED=true`, `VITE_PARTNER_SERVICE_ENABLED=true` and `VITE_COMPANY_CRM_ENABLED=true`, then rebuild the frontend. Verify desktop/mobile forms, company switching, revoked membership and all enabled roles using synthetic records.
-7. Review before production activation. No schema has been provisioned and no application/function has been deployed by this change.
+7. Review before production activation. Production remains unchanged. Staging provisioning and service deployment are documented below.
 
 Rollback: disable the frontend CRM flag and server `CRM_ENABLED`; retain the CRM ledger/audit data. Do not delete financial collections as a rollback. The existing partner routes remain independent.
 
 ## Validation for this change
 
-- 101 automated tests passed: 36 CRM, 51 partner-service and 14 partner-submission tests.
+- 103 automated tests passed: 38 CRM, 51 partner-service and 14 partner-submission tests.
 - Frozen dependency installation, workspace TypeScript checks and production web builds passed, including a build with both partner/CRM flags enabled.
 - A DOM smoke check exercised account creation, exact payment amounts, stable retry IDs and clearing company-specific data/notices.
-- Desktop/mobile visual verification remains pending: Chromium could not launch in this environment. No staging Appwrite transaction, schema or role configuration was changed or verified remotely.
+- Desktop/mobile visual verification remains pending: Chromium could not launch in this environment. Real Appwrite staging configuration and transaction checks are documented below.
 
 ## Read-only configuration check
 
@@ -66,3 +66,21 @@ Run `pnpm run crm:readiness` with explicit `APPWRITE_ENDPOINT`, `APPWRITE_PROJEC
 An offline metadata snapshot can be checked using `pnpm run crm:readiness --snapshot metadata.json`, where the file contains `{ "collections": [...], "functions": [...] }` with Appwrite collection/function metadata. A passing report certifies configuration only; it cannot certify which code is deployed, document ACLs, confirmed CRM roles, real concurrent transactions or browser layouts.
 
 On 2026-10-10, the connected Appwrite account exposed one MSH project and no dedicated staging project. Read-only inspection found none of the five partner collections or eight CRM collections, and no `partner-service` function. Configuration is not ready for activation. No resources were created or modified. GitHub CI/Quality/package checks passed on the initial CRM commit; two Vercel deployment failures also occur on its parent branch. A separate Cloudflare build failure needs provider build logs to diagnose; it has no error details in the GitHub check.
+
+## Isolated staging validation — 2026-10-11 (Africa/Cairo)
+
+Created `medicine-support-hub-staging` (Frankfurt), project `6acaa7f2000198cca9e7`, in the existing education organization. The production MSH project and Hostinger were not modified. The staging database `medicine_support_hub` contains all five private partner and eight private CRM collections, with available attributes/indexes and empty collection ACLs. The `partner-service` function is deployed with `CRM_ENABLED=true`, required document/team scopes and **empty execution permissions**; it has no public browser execution access. Two synthetic verified companies and three synthetic users were used; no production records or credentials were copied.
+
+Provisioning exposed the invoice schema's row-size budget: declaring `lines_json` as 16,000 characters exceeded Appwrite's 65,535-byte collection budget after other fields and metadata. It is now limited to 12,000 characters, with matching server validation. Staging also exposed generic conflict messages hiding business-rule errors; overpayment and insufficient-stock messages are now preserved. Both fixes have regression tests. An unused second test database was removed after diagnosing the misleading provisioning error; the final setup uses one database.
+
+Verified against the deployed staging service:
+
+- Accounts, products and invoices persist successfully; payment and stock changes return confirmed receipts.
+- A duplicate payment request returns 409 without incrementing the balance again.
+- Cross-company reads and a representative's payment attempt return 403. Removing confirmed membership immediately blocks CRM access; the synthetic representative role was restored afterward.
+- Assigned visits can be completed, and self attendance supports check-in/out; duplicate daily check-in returns 409.
+- Overpayment and excessive stock dispatch return explicit business conflict messages.
+
+Deterministic competing transactions were staged through Appwrite's transaction API using the same parent-lock, ledger, balance and audit sequence as the service. One payment transaction committed and the other failed with `transaction_conflict` (409): the invoice was paid 9,000 of 10,000 minor units, with no losing payment or audit record. The matching stock test left two units, with no losing movement or audit record. Explicit rollback discarded a staged movement and balance update. These verify real storage behavior; they do not replace browser concurrency/uncertain-response checks.
+
+The read-only configuration checker passed against the staging metadata. Desktop/mobile visual verification and anonymous raw-document isolation checks remain pending. The frontend has not been deployed for staging, and production activation still requires review of #275 → #276 → this PR. Staging function deployment: `6acaa986ca2ccf86f5e6`.

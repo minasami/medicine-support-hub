@@ -1,3 +1,4 @@
+export const CRM_INVOICE_LINES_MAX = 12000;
 const common = [
   ["company_profile_id", 36, true],
   ["created_by", 36, true],
@@ -54,7 +55,7 @@ export const crmSchema = [
       ...common,
       ["account_id", 36, true],
       ["currency", 3, true],
-      ["lines_json", 16000, true],
+      ["lines_json", CRM_INVOICE_LINES_MAX, true],
       ["subtotal_minor", "integer", true],
       ["tax_minor", "integer", true],
       ["total_minor", "integer", true],

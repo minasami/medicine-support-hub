@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
+import { CRM_INVOICE_LINES_MAX } from "./crm-schema.js";
 
 export const CRM_COLLECTIONS = Object.freeze({
   accounts: "crm_accounts",
@@ -133,7 +134,7 @@ export function createCrmService(deps) {
       return result;
     } catch (e) {
       await deps.rollback(tx).catch(() => {});
-      if (e.status === 409 || e.code === 409)
+      if (!(e instanceof Failure) && (e.status === 409 || e.code === 409))
         fail(
           409,
           "The record changed or this request was already saved. Refresh before retrying.",
@@ -418,7 +419,8 @@ export function createCrmService(deps) {
       const tax = integer(body.tax_minor);
       integer(subtotal + tax);
       const lines_json = JSON.stringify(lines);
-      if (lines_json.length > 16000) fail(400, "Invoice lines are too long.");
+      if (lines_json.length > CRM_INVOICE_LINES_MAX)
+        fail(400, "Invoice details are too long. Use fewer lines.");
       return transaction((tx) =>
         save(
           "invoices",

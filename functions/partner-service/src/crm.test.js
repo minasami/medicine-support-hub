@@ -575,3 +575,35 @@ test("REST role adapter ignores unconfirmed memberships", async () => {
     globalThis.fetch = original;
   }
 });
+
+test("oversized invoice snapshots fail before persistence", async () => {
+  const s = setup();
+  s.rows.get("crm_products/product").name =
+    "\u0001".repeat(60) + "a".repeat(196);
+  const result = await s.run({
+    action: "crm_create_invoice",
+    account_id: "account",
+    lines: Array.from({ length: 20 }, () => ({
+      product_id: "product",
+      quantity: 1,
+    })),
+    tax_minor: 0,
+    due_date: "2026-10-20",
+  });
+  assert.equal(result.status, 400);
+  assert.match(result.body.error, /Use fewer lines/);
+  assert.equal(s.writes.length, 0);
+});
+
+test("business conflicts retain actionable payment and stock messages", async () => {
+  const s = setup();
+  const paymentResult = await s.run({ ...payment, amount_minor: 10001 });
+  assert.equal(paymentResult.status, 409);
+  assert.match(paymentResult.body.error, /outstanding balance/);
+  const stockResult = await s.run({ ...stock, quantity_delta: -11 });
+  assert.equal(stockResult.status, 409);
+  assert.match(stockResult.body.error, /Insufficient stock/);
+  assert.equal(s.writes.length, 0);
+  assert.equal(s.rows.get("crm_invoices/invoice").paid_minor, 0);
+  assert.equal(s.rows.get("crm_products/product").stock_units, 10);
+});
