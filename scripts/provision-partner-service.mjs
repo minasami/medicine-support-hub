@@ -14,8 +14,8 @@ export const partnerSchema = [
   { id: "partner_enquiry_replies", fields: [["message_id",36,true],["company_profile_id",36,true],["sender_user_id",36,true],["sender_role",32,true],["body",4000,true]], indexes: [["thread_messages",["message_id"]]] },
 ];
 
-export async function provision(call) {
-  for (const collection of partnerSchema) {
+export async function provision(call, schema = partnerSchema) {
+  for (const collection of schema) {
     const base = `/databases/medicine_support_hub/collections/${collection.id}`;
     let existing;
     try { existing = await call(base); }
@@ -27,12 +27,13 @@ export async function provision(call) {
       throw new Error(`Unsafe collection permissions: ${collection.id}. Inspect manually before continuing.`);
     }
     for (const [key, size, required] of collection.fields) {
+      const type = typeof size === "string" ? size : "string";
       const prior = (existing.attributes || []).find(attribute => attribute.key === key);
       if (prior) {
-        if (prior.type !== (size === "boolean" ? "boolean" : "string") || prior.required !== required || prior.array === true || (typeof size === "number" && prior.size < size)) throw new Error(`Schema mismatch: ${collection.id}.${key}`);
+        if (prior.type !== type || prior.required !== required || prior.array === true || (typeof size === "number" && prior.size < size)) throw new Error(`Schema mismatch: ${collection.id}.${key}`);
         continue;
       }
-      await call(`${base}/attributes/${size === "boolean" ? "boolean" : "string"}`, "POST", { key, required, ...(size === "boolean" ? {} : { size }) });
+      await call(`${base}/attributes/${type}`, "POST", { key, required, ...(type === "string" ? { size } : type === "integer" ? { min: -1000000000, max: 1000000000 } : {}) });
     }
     // Attribute creation is asynchronous. Fail clearly rather than deploy with missing fields.
     let ready;

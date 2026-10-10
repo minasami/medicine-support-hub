@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { platformLogoUrl } from "@/lib/brand-assets";
+import { partnerServiceEnabled } from "@/lib/partner-service";
 import {
   Pill,
   Baby,
@@ -177,6 +178,7 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
                 {t("Pharmaceutical Industry", "قطاع شركات الدواء")}
               </div>
               {navItem("/industry", <Building2 className="h-4 w-4" />, "Industry Contribution Network", "شبكة مساهمات الشركات")}
+              {partnerServiceEnabled && session && navItem("/partner-workspace", <Building2 className="h-4 w-4" />, "Company workspace", "مساحة عمل الشركة")}
               {navItem("/manifesto", <FileText className="h-4 w-4" />, "Platform Manifesto & Security", "بيان وسلامة المنصة")}
             </div>
           </div>

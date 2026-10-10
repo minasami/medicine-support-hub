@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createCrmService } from "./crm.js";
 
 const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const COL = {
@@ -34,7 +35,8 @@ function publicFields(kind, row) {
   return Object.fromEntries([["id", row.$id], ...keys.map(key => [key, row[key] || null])]);
 }
 
-export function createHandler(deps, reviewerTeam = "partner_reviewers") {
+export function createHandler(deps, reviewerTeam = "partner_reviewers", crmEnabled = false) {
+  const crm = createCrmService(deps);
   async function mutateRecord(col, recordId, work) {
     const tx = (await deps.begin()).$id;
     try {
@@ -91,6 +93,10 @@ export function createHandler(deps, reviewerTeam = "partner_reviewers") {
         return res.json({ success: true, availability: availability.documents.map(row => publicFields("availability", row)), representatives: representatives.documents.map(row => publicFields("representative", row)) }, 200);
       }
       const user = await caller(req, body);
+      if (typeof action === "string" && action.startsWith("crm_")) {
+        if (!crmEnabled) throw new HttpError(503, "Company CRM is not available yet.");
+        return res.json({ success: true, ...await crm(body, user) }, ["crm_list","crm_capabilities","crm_assignable_members"].includes(action) ? 200 : 201);
+      }
       if (action === "list_review_queue") {
         if (!await deps.member(reviewerTeam, user)) throw new HttpError(403, "Partner reviewer access is required.");
         const kind = oneOf(body.kind, ["availability", "representative"]);
@@ -256,6 +262,13 @@ export function restDependencies(env, headers) {
     list: (col, queries) => call(docs(col) + qs(queries)),
     create: (col, documentId, data, permissions, transactionId) => call(docs(col), "POST", { documentId, data, permissions, ...(transactionId ? { transactionId } : {}) }),
     update: (col, recordId, data, permissions, transactionId) => call(`${docs(col)}/${e(recordId)}`, "PATCH", { data, ...(permissions ? { permissions } : {}), ...(transactionId ? { transactionId } : {}) }),
+    async memberRoles(teamId, userId) {
+      try {
+        const result = await call(`/teams/${e(teamId)}/memberships` + qs([equal("userId", userId), limit(1)]));
+        return result.memberships.find(m => m.userId === userId && m.confirm === true)?.roles || [];
+      } catch (e) { if (e.status === 404) return []; throw e; }
+    },
+    members: (teamId, queries) => call(`/teams/${e(teamId)}/memberships` + qs(queries)),
     async member(teamId, userId) {
       try {
         const result = await call(`/teams/${e(teamId)}/memberships` + qs([equal("userId", userId), limit(1)]));
@@ -265,6 +278,6 @@ export function restDependencies(env, headers) {
   };
 }
 export default async function handler(context) {
-  try { return await createHandler(restDependencies(process.env, context.req.headers || {}), process.env.PARTNER_REVIEWER_TEAM_ID || "partner_reviewers")(context); }
+  try { return await createHandler(restDependencies(process.env, context.req.headers || {}), process.env.PARTNER_REVIEWER_TEAM_ID || "partner_reviewers", process.env.CRM_ENABLED === "true")(context); }
   catch { return context.res.json({ success: false, error: "Partner service is not configured." }, 503); }
 }
