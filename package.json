@@ -81,8 +81,9 @@
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
     "bench:catalog-search": "node scripts/bench-catalog-search.mjs",
     "rx:teams:dry": "node scripts/rx-team-recovery.mjs",
-    "test:company-crm": "node --test functions/partner-service/src/crm.test.js scripts/tests/company-crm-client.test.mjs",
-    "crm:schema:dry": "node scripts/provision-crm.mjs"
+    "test:company-crm": "node --test functions/partner-service/src/crm.test.js scripts/tests/company-crm-client.test.mjs scripts/tests/company-crm-readiness.test.mjs",
+    "crm:schema:dry": "node scripts/provision-crm.mjs",
+    "crm:readiness": "node scripts/check-company-crm-readiness.mjs"
   },
   "private": true,
   "devDependencies": {

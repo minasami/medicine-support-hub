@@ -54,7 +54,15 @@ Rollback: disable the frontend CRM flag and server `CRM_ENABLED`; retain the CRM
 
 ## Validation for this change
 
-- 93 automated tests passed: 28 CRM, 51 partner-service and 14 partner-submission tests.
+- 101 automated tests passed: 36 CRM, 51 partner-service and 14 partner-submission tests.
 - Frozen dependency installation, workspace TypeScript checks and production web builds passed, including a build with both partner/CRM flags enabled.
 - A DOM smoke check exercised account creation, exact payment amounts, stable retry IDs and clearing company-specific data/notices.
 - Desktop/mobile visual verification remains pending: Chromium could not launch in this environment. No staging Appwrite transaction, schema or role configuration was changed or verified remotely.
+
+## Read-only configuration check
+
+Run `pnpm run crm:readiness` with explicit `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, optional `APPWRITE_DATABASE_ID` (default `medicine_support_hub`), and an API key restricted to collection/function metadata reads. It uses GET requests only, does not fetch business documents or secrets, and exits nonzero when a prerequisite is absent or incompatible. It checks all partner/CRM collection ACLs, enabled status, required attributes, integer bounds, index readiness and the partner function's active deployment and document/team scopes.
+
+An offline metadata snapshot can be checked using `pnpm run crm:readiness --snapshot metadata.json`, where the file contains `{ "collections": [...], "functions": [...] }` with Appwrite collection/function metadata. A passing report certifies configuration only; it cannot certify which code is deployed, document ACLs, confirmed CRM roles, real concurrent transactions or browser layouts.
+
+On 2026-10-10, the connected Appwrite account exposed one MSH project and no dedicated staging project. Read-only inspection found none of the five partner collections or eight CRM collections, and no `partner-service` function. Configuration is not ready for activation. No resources were created or modified. GitHub CI/Quality/package checks passed on the initial CRM commit; two Vercel deployment failures also occur on its parent branch. A separate Cloudflare build failure needs provider build logs to diagnose; it has no error details in the GitHub check.
