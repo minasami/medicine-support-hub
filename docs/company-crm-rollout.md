@@ -54,7 +54,7 @@ Rollback: disable the frontend CRM flag and server `CRM_ENABLED`; retain the CRM
 
 ## Validation for this change
 
-- 109 automated tests passed: 44 CRM, 51 partner-service and 14 partner-submission tests.
+- 113 automated tests passed: 48 CRM, 51 partner-service and 14 partner-submission tests.
 - Frozen dependency installation, workspace TypeScript checks and production web builds passed, including a build with both partner/CRM flags enabled.
 - A DOM smoke check exercised account creation, exact payment amounts, stable retry IDs and clearing company-specific data/notices.
 - Cloud browser checks passed using the actual CRM component with synthetic responses: account creation, exact payment amounts, stable retry IDs, company-data/notices reset, representative resource filtering and desktop/mobile layout. These are component checks, not a signed-in end-to-end backend test.
@@ -98,3 +98,11 @@ This does not establish mobile-device behavior, all role combinations, real netw
 `pnpm run crm:anonymous` makes GET requests with only an explicit project ID: no key, JWT, cookie or session. Configure `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, optional `APPWRITE_DATABASE_ID`, and optional `CRM_ANONYMOUS_SAMPLES` containing `[{"collection":"crm_accounts","document":"confirmed-existing-id"}]`. Confirm each sample exists separately with a privileged staging read first: a missing-document response alone cannot prove isolation. The checker logs status/pass results only, never returned business records. Empty lists or explicit authorization denial pass; missing collections, rate limits, service errors, unreadable responses and visible records fail.
 
 Against the Frankfurt staging project, all eight anonymous CRM list requests returned HTTP 200 with zero total records and an empty documents array. Known account, product and invoice samples separately confirmed to exist with empty document ACLs each returned HTTP 404 `document_not_found` anonymously. All 11 probes passed. Six checker regression tests cover hidden records, leaked records/counts, service errors and credential-free requests. This verifies anonymous raw-document access only; it does not establish signed-in raw access isolation or end-to-end browser execution.
+
+## Signed-in raw database isolation — 2026-10-11 (Africa/Cairo)
+
+`pnpm run crm:signed-in` accepts a single JSON configuration line through stdin containing `endpoint`, `projectId`, optional `databaseId`, `samples`, a short-lived synthetic `jwt` and `expectedUserId`. Keep tokens out of command arguments, shell history and checked-in files. The checker verifies `/account` before and after its GET-only database probes; wrong, expired or changed identities cannot certify isolation. It reports statuses only, without tokens or business records.
+
+Tested the synthetic manager, representative and other-company user in staging. Each identity was verified before and after all eight collection lists and three known-record probes. Every list returned zero records, and the separately confirmed account, product and invoice records each returned 404. All 33 business probes passed. Temporary test sessions were deleted afterward. Four regression tests cover valid identity, invalid/wrong identity, readable private records and identity expiration during the probes.
+
+These checks establish direct database isolation for the three tested identities. They do not replace a complete signed-in frontend/backend workflow or browser network-concurrency test. The staging function still has empty execution permissions; no access permissions were broadened for these checks.
