@@ -3,6 +3,8 @@
 BEGIN;
 INSERT INTO rx.teams VALUES ('t_pharm_a','Pharm A','pharmacy'),('t_pharm_b','Pharm B','pharmacy');
 INSERT INTO rx.team_members VALUES ('t_pharm_a','u_pharm_a','member'),('t_pharm_b','u_pharm_b','member');
+INSERT INTO rx.pharmacies (id,name,owner_user_id,notify_user_id) VALUES ('ph_a','Pharm A','u_pharm_a','u_pharm_a');
+INSERT INTO rx.user_trust (id,user_id,is_pharmacist) VALUES ('ut1','u_pat_1',false);
 INSERT INTO rx.pharmacy_teams VALUES ('ph_a','t_pharm_a'),('ph_b','t_pharm_b');
 INSERT INTO rx.prescriptions (id, owner_id) VALUES ('rx1','u_pat_1'),('rx2','u_pat_2');
 INSERT INTO rx.prescription_items (id, owner_id, prescription_id, drug_name) VALUES ('i1','u_pat_1','rx1','Synthetic A');
@@ -46,4 +48,13 @@ BEGIN; -- no context set
 COMMIT;
 DO $$ BEGIN BEGIN DELETE FROM rx.prescriptions; INSERT INTO r VALUES ('app role cannot delete', false);
   EXCEPTION WHEN insufficient_privilege THEN INSERT INTO r VALUES ('app role cannot delete', true); END; END $$;
+BEGIN; SET LOCAL app.user_id='u_pat_1';
+  INSERT INTO r SELECT 'anyone reads pharmacies', count(*)=1 FROM rx.pharmacies;
+COMMIT;
+DO $$ BEGIN PERFORM set_config('app.user_id','u_pat_1',true);
+  BEGIN UPDATE rx.pharmacies SET notify_user_id='u_pat_1'; INSERT INTO r VALUES ('client cannot hijack pharmacy notify id', false);
+  EXCEPTION WHEN insufficient_privilege THEN INSERT INTO r VALUES ('client cannot hijack pharmacy notify id', true); END;
+  BEGIN UPDATE rx.user_trust SET is_pharmacist=true; INSERT INTO r VALUES ('client cannot self-flag is_pharmacist', false);
+  EXCEPTION WHEN insufficient_privilege THEN INSERT INTO r VALUES ('client cannot self-flag is_pharmacist', true); END;
+END $$;
 SELECT name, ok FROM r; SELECT count(*) FILTER (WHERE ok) AS pass, count(*) AS total FROM r;

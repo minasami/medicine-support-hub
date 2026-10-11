@@ -7,7 +7,7 @@ Started 2026-10-11 00:02 Cairo time. Branch `aws/phase2` (from `aws/phase1`, PR 
 | 1 Inventory (Appwrite, read-only) | DONE |
 | 2 Private encrypted versioned S3 bucket + copy non-Rx files | Template written and linted; **not deployed** (AWS session expired). Copy: **0 non-Rx files exist**, nothing to copy |
 | 3 Port simple stateless functions to Lambda | edge-api ported; 17/17 local parity vs the original handler; **not deployed** |
-| 4 Rx schema + migration (no real data) | Drafted; RLS tested on a local Postgres 17 with synthetic rows, 15/15 pass. Copy plan below needs approval |
+| 4 Rx schema + migration (no real data) | Drafted; RLS tested on a local Postgres 17 with synthetic rows, 18/18 pass (pharmacies/user_trust added 10-11). Copy plan below needs approval |
 | 5 Branch + draft PR | Done |
 
 ## BLOCKER
@@ -57,7 +57,8 @@ prescriptions 8, prescription_items 9, annotations 8, orders 1, order_quotes 2, 
 ## 4. Rx schema (draft) — `migrations/010-rx-schema.sql`, tests `migrations/010-rx-policy-tests.sql`
 - Fixes to `out-dump/schema.sql`: it **does not parse**, because `-- comment,` swallows the column commas; annotations has a duplicate `created_at` column; orders, quotes and messages only had owner policies, so pharmacies were locked out.
 - Model: `owner_id NOT NULL` + FKs; `teams`, `team_members` and `pharmacy_teams` replace Appwrite Teams; `SET LOCAL app.user_id` per transaction, taken from the verified JWT; team membership is looked up in the DB.
-- Tested on a local throwaway Postgres 17 with synthetic users only: **15/15**. Covered: owner isolation, cross-patient denial, assigned-pharmacy read/quote/message, other-pharmacy denial, forged owner insert denied, no context → no rows, app role can't DELETE.
+- 2026-10-11: added `rx.pharmacies` and `rx.user_trust` as server-managed tables (rx_app SELECT only), mirroring Appwrite's 2026-10-05 tightening to read(any) (PR #272), so clients can't hijack pharmacy owner/notify ids or self-flag is_pharmacist.
+- Tested on a local throwaway Postgres 17 with synthetic users only: **18/18** (was 15/15). Covered: owner isolation, cross-patient denial, assigned-pharmacy read/quote/message, other-pharmacy denial, forged owner insert denied, no context → no rows, app role can't DELETE.
 - Known follow-ups: column-level UPDATE grants so a pharmacy can't change orders.owner_id/prescription_id; a separate delete role for delete-account; Cognito id mapping (Phase 3).
 
 ### Rx copy plan (PROPOSED — needs approval; nothing copied)
@@ -91,9 +92,16 @@ aws cloudformation deploy --profile meds-hub --region us-east-1 --stack-name med
 curl -s $API/edge/health; curl -s "$API/edge/search/expand?q=Panadol"; curl -s $API/edge/catalog/ping
 ```
 
+## Platform changes since the AWS work began (checked 2026-10-11 ~13:55 Cairo)
+- main: only 4 bot price-snapshot commits (mcp-server data). Merged main→aws/phase1→aws/phase2 with merge commits.
+- Appwrite: no column/index/table/function/bucket changes since the 10-05 export; table permissions tightened on 10-05 (see infra/aws-phase1/PROGRESS.md). Rx draft extended for pharmacies/user_trust; phase 1 needs no change.
+- Local checks on aws/phase2: typecheck, CI tests (7, 2, 13+33, 1, 2), i18n, function syntax, build all pass; edge parity 17/17; Rx RLS 18/18.
+- AWS session still expired at ~13:58 Cairo, so nothing deployed.
+
 ## Progress log
 - 00:02 started; read FAST-TRACK.md, phase 1 infra, inventory.md.
 - 00:05 AWS session expired → AWS steps blocked; continuing with reversible work.
 - 00:10 Appwrite read: 2 buckets (non-Rx 0 files, Rx 2 files), 17 functions.
 - 00:25 Rx schema + RLS tests 15/15 on local PG17 (synthetic).
 - 00:35 edge-api Lambda port, parity 17/17 local; phase2.yaml linted.
+- 10-11 13:50 merged main; Appwrite drift check (permissions only); Rx draft +pharmacies/user_trust, RLS 18/18; local CI green; AWS still expired.

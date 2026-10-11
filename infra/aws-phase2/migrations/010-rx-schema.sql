@@ -87,13 +87,27 @@ CREATE TABLE rx.order_messages (
   message text, attachments jsonb, "timestamp" timestamptz NOT NULL DEFAULT now());
 CREATE INDEX ON rx.order_messages (order_id, "timestamp");
 
+
+-- Server-managed reference tables (Appwrite perms tightened 2026-10-05, PR #272: read("any") only, writes by API-key functions).
+-- Clients must not change pharmacy owner/notify ids or self-flag is_pharmacist / trust.
+CREATE TABLE rx.pharmacies (
+  id varchar(36) PRIMARY KEY, appwrite_seq bigint,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  name varchar(256) NOT NULL, lat double precision, lng double precision, address varchar(512), is_active boolean,
+  owner_user_id varchar(64), user_id varchar(64), notify_user_id varchar(64), phone varchar(64));
+CREATE TABLE rx.user_trust (
+  id varchar(36) PRIMARY KEY, appwrite_seq bigint,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  user_id varchar(64) NOT NULL UNIQUE, approved_count bigint, rejected_count bigint, account_created_at timestamptz,
+  is_verified_rep boolean, is_pharmacist boolean, trust_score double precision, client_updated_at timestamptz);
+
 -- Order visibility helper: patient owner OR a member of the assigned pharmacy's team.
 CREATE FUNCTION rx.can_see_order(o varchar) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = rx, pg_temp AS $$
   SELECT EXISTS (SELECT 1 FROM rx.orders WHERE id = o AND (owner_id = rx.uid() OR rx.can_act_for_pharmacy(pharmacy_id))) $$;
 
 -- RLS: on and forced everywhere.
 DO $$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['prescriptions','prescription_items','annotations','user_profiles','orders','order_quotes','order_messages','teams','team_members','pharmacy_teams'] LOOP
+  FOREACH t IN ARRAY ARRAY['prescriptions','prescription_items','annotations','user_profiles','orders','order_quotes','order_messages','teams','team_members','pharmacy_teams','pharmacies','user_trust'] LOOP
     EXECUTE format('ALTER TABLE rx.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE rx.%I FORCE ROW LEVEL SECURITY', t);
   END LOOP; END $$;
@@ -115,10 +129,13 @@ CREATE POLICY quote_write ON rx.order_quotes FOR INSERT WITH CHECK (rx.can_act_f
 CREATE POLICY msg_read  ON rx.order_messages FOR SELECT USING (rx.can_see_order(order_id));
 CREATE POLICY msg_write ON rx.order_messages FOR INSERT WITH CHECK (sender_id = rx.uid() AND rx.can_see_order(order_id));
 -- Team tables: members can see their own memberships; management is done by the migration/admin role only.
+CREATE POLICY public_read ON rx.pharmacies FOR SELECT USING (true);
+CREATE POLICY public_read ON rx.user_trust FOR SELECT USING (true);
 CREATE POLICY own_membership ON rx.team_members FOR SELECT USING (user_id = rx.uid());
 
 -- Least privilege: no DELETE for the app role except via delete-account flow (separate role, later); no TRUNCATE.
 GRANT SELECT, INSERT, UPDATE ON rx.prescriptions, rx.prescription_items, rx.annotations, rx.user_profiles, rx.orders TO rx_app;
 GRANT SELECT, INSERT ON rx.order_quotes, rx.order_messages TO rx_app;
 GRANT SELECT ON rx.team_members TO rx_app;
+GRANT SELECT ON rx.pharmacies, rx.user_trust TO rx_app; -- read-only, matches Appwrite read("any")
 COMMIT;
