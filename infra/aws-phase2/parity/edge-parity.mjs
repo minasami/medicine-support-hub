@@ -14,7 +14,15 @@ const runOrig = async ({ method, path, query = {}, body }) => {
   await orig({ req: { method, path, query, headers: {}, body: body ? JSON.stringify(body) : "" }, res, log() {}, error() {} });
   return out;
 };
+// Optional: node edge-parity.mjs https://<api>/edge  -> compare the original against the deployed Lambda instead.
+const REMOTE = process.argv[2]?.replace(/\/$/, "");
 const runNew = async ({ method, path, query = {}, body }) => {
+  if (REMOTE) {
+    const qs = new URLSearchParams(query).toString();
+    const r = await fetch(REMOTE + path + (qs ? "?" + qs : ""), { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    const t = await r.text();
+    return { status: r.status, body: r.status === 204 ? {} : JSON.parse(t) };
+  }
   const r = await handler({ rawPath: "/edge" + path, queryStringParameters: query, requestContext: { http: { method } }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.statusCode, body: r.statusCode === 204 ? {} : JSON.parse(r.body) };
 };
@@ -35,4 +43,4 @@ for (const c of cases) {
   const same = a.status === b.status && JSON.stringify(strip(a.body, keysOnly)) === JSON.stringify(strip(b.body, keysOnly));
   if (same) pass++; rows.push({ case: `${c.method} ${c.path} ${JSON.stringify(c.query || c.body || {})}`.slice(0, 90), status: [a.status, b.status], same });
 }
-console.table(rows); console.log(`edge-api parity: ${pass}/${cases.length}`); process.exit(pass === cases.length ? 0 : 1);
+console.table(rows); console.log(`edge-api parity${REMOTE ? " (deployed " + REMOTE + ")" : " (local)"}: ${pass}/${cases.length}`); process.exit(pass === cases.length ? 0 : 1);

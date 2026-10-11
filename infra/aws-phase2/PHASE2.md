@@ -5,12 +5,12 @@ Started 2026-10-11 00:02 Cairo time. Branch `aws/phase2` (from `aws/phase1`, PR 
 | Step | Status |
 |---|---|
 | 1 Inventory (Appwrite, read-only) | DONE |
-| 2 Private encrypted versioned S3 bucket + copy non-Rx files | Template written and linted; **not deployed** (AWS session expired). Copy: **0 non-Rx files exist**, nothing to copy |
-| 3 Port simple stateless functions to Lambda | edge-api ported; 17/17 local parity vs the original handler; **not deployed** |
+| 2 Private encrypted versioned S3 bucket + copy non-Rx files | **Deployed 10-11** (`meds-hub-storage-243894880675-us-east-1`); SSE-KMS, versioning, BPA ×4 and tags verified via Cloud Control. Copy: 0 non-Rx files in Appwrite, so nothing copied. Object listing is blocked from the box (VPC endpoint policy) |
+| 3 Port simple stateless functions to Lambda | edge-api **deployed 10-11** at `/edge/*` (`meds-hub-edge-api`); deployed output matches the original handler on 17/17 samples; /catalog/ping against RDS OK |
 | 4 Rx schema + migration (no real data) | Drafted; RLS tested on a local Postgres 17 with synthetic rows, 18/18 pass (pharmacies/user_trust added 10-11). Copy plan below needs approval |
 | 5 Branch + draft PR | Done |
 
-## BLOCKER
+## (Resolved 2026-10-11 23:33) former blocker
 `aws sts get-caller-identity --profile meds-hub` → "Your session has expired. Please reauthenticate using 'aws login'" (2026-10-11 ~00:05 Cairo). This was already noted on 2026-10-07. Nothing was created in AWS during this pass. The user needs to run `aws login --profile meds-hub` on a desktop. After that, deploy with the commands in "Deploy (after re-login)".
 
 ## 1. Inventory (Appwrite project 6a54ac3a00272c02d6e0, fra; read 2026-10-11 ~00:10 Cairo, Appwrite MCP, read-only)
@@ -92,6 +92,17 @@ aws cloudformation deploy --profile meds-hub --region us-east-1 --stack-name med
 curl -s $API/edge/health; curl -s "$API/edge/search/expand?q=Panadol"; curl -s $API/edge/catalog/ping
 ```
 
+## Deployment 2026-10-11 23:33–23:40 Cairo
+- Stack `meds-hub-phase2` CREATE_COMPLETE: StorageKey, StorageBucket, StorageBucketPolicy, EdgeFn, EdgeLogs, EdgeIntegration, EdgeRoute(+Root), EdgePerm. The template now creates the Lambda with a placeholder and pushes the code with update-function-code (the box can't write to S3).
+- Bucket (read back via `aws cloudcontrol get-resource`):
+  - SSE-KMS with CMK daf659a9… (customer-managed, rotation on), bucket key on, SSE-C blocked.
+  - Versioning Enabled; all four Block Public Access settings true; BucketOwnerEnforced; 90-day noncurrent expiry.
+  - Tags project=meds-hub, data-class=non-rx; TLS-only and KMS-only bucket policy present.
+- **Bucket empty: not verified by listing.** `s3api list-object-versions` from the box is denied by the network's VPC endpoint policy. The bucket is new, nothing was uploaded, and the Appwrite source has 0 files. Run `aws s3api list-object-versions --bucket meds-hub-storage-243894880675-us-east-1` from a desktop to confirm.
+- edge-api: `node parity/edge-parity.mjs https://t8s0eaytq4.execute-api.us-east-1.amazonaws.com/edge` → **17/17**. /health 200 (~70 ms); /version reports us-east-1 / AWS_Lambda_nodejs22.x. /catalog/ping → `{"ok":true,"catalog":"up","sampleTotal":5000}` (cold 5.3 s with IAM token + TLS, warm 0.10–0.21 s). OPTIONS 204 is answered by the API's CORS config.
+- Phase 1 re-checked after the deploy: parity 47/48 + 1 EXT, smoke test passes.
+- Actual cost delta: KMS CMK $1.00/mo (prorated from 10-11). S3 $0 (empty). Lambda, API requests and logs are within free tier/cents. **≈ +$1/mo.** No billing or plan changes.
+
 ## Platform changes since the AWS work began (checked 2026-10-11 ~13:55 Cairo)
 - main: only 4 bot price-snapshot commits (mcp-server data). Merged main→aws/phase1→aws/phase2 with merge commits.
 - Appwrite: no column/index/table/function/bucket changes since the 10-05 export; table permissions tightened on 10-05 (see infra/aws-phase1/PROGRESS.md). Rx draft extended for pharmacies/user_trust; phase 1 needs no change.
@@ -105,3 +116,4 @@ curl -s $API/edge/health; curl -s "$API/edge/search/expand?q=Panadol"; curl -s $
 - 00:25 Rx schema + RLS tests 15/15 on local PG17 (synthetic).
 - 00:35 edge-api Lambda port, parity 17/17 local; phase2.yaml linted.
 - 10-11 13:50 merged main; Appwrite drift check (permissions only); Rx draft +pharmacies/user_trust, RLS 18/18; local CI green; AWS still expired.
+- 10-11 23:40 deployed meds-hub-phase2 + edge Lambda; redeployed phase 1 API code; parity 47/48+1 EXT, edge 17/17 deployed.
