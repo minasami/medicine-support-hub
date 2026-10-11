@@ -1,3 +1,4 @@
+import { assertPartnerWriteSupported } from "./partner-submission";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
@@ -1114,6 +1115,7 @@ export function PatientAuthProvider({
   ): Promise<T> {
     const { url, key } = getConfig();
     const method = String(init.method || "GET").toUpperCase();
+    assertPartnerWriteSupported(path, method, Boolean(APPWRITE_PROJECT_ID));
     if (isLocalCatalogEnabled() && method === "POST" && path.includes("/rest/v1/rpc/search_medicine_encyclopedia_v4")) {
       const body = init.body ? JSON.parse(String(init.body)) : {};
       const page = await fetchMedicinesPage({ limit: body.p_limit || 20, offset: body.p_offset || 0,
