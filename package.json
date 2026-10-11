@@ -85,7 +85,8 @@
     "crm:schema:dry": "node scripts/provision-crm.mjs",
     "crm:readiness": "node scripts/check-company-crm-readiness.mjs",
     "crm:anonymous": "node scripts/check-company-crm-anonymous.mjs",
-    "crm:signed-in": "node scripts/check-company-crm-signed-in.mjs"
+    "crm:signed-in": "node scripts/check-company-crm-signed-in.mjs",
+    "crm:live-client": "node scripts/check-company-crm-live-client.mjs"
   },
   "private": true,
   "devDependencies": {
