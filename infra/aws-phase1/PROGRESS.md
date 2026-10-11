@@ -124,3 +124,11 @@
 - Checks:
   - Typecheck OK. CI tests pass: 7, 2, 13 + 33, 1, 2, 77. i18n audit OK. Build OK.
   - Parity 47/48 + 1 EXT. Smoke test passes on main and aws-phase1. Page check on /, /medicines and /companies has no errors.
+
+## 2026-10-11 13:50 Cairo: sync with main + Appwrite drift check
+- main since the branch point 0e5b530 (2026-10-07 11:05 Cairo): 4 commits, all github-actions "Update catalog price snapshot" (apps/mcp-server/src/data/price-snapshot.json only). No merged PRs after the branch point. Merged into aws/phase1 with a merge commit (19ed68d), no force-push.
+- PRs merged after the 10-05 07:23 export but before the branch point (so already in this branch): #271 (Rx pharmacy teams, client), #272 (submit-annotation 404 fix; pharmacies/user_trust provisioning read(any) only), #270 (Android R8). No schema, attribute or catalog-read changes.
+- Live Appwrite (read-only, 2026-10-11 ~13:55 Cairo) vs dump/_tables.json: same 32 tables; **no column or index changes**. Only table permissions were tightened (2026-10-05 19:25–19:30 Cairo): pharmacies, user_trust, platform_taxonomy → read(any) only; catalog_quality_flags / catalog_admin_audit → writes limited to 2 admin users; drug_contributions → read(any)+create(users); fcm_tokens, user_watchlist, mcp_support_requests → create(users) only. The phase 1 API is read-only and exposes none of the tightened write paths; catalog_admin_audit isn't served. **No loader/sync/API/parity changes needed.**
+- Functions: 17, all last deployed 2026-10-07 10:54 Cairo (delete-account 10-04); nothing new. Buckets unchanged (non-Rx 0 files, Rx 2).
+- Local checks on the merged branch: typecheck OK; CI tests 7, 2, 13+33, 1, 2 pass; i18n audit OK; function syntax check OK; pnpm run build OK.
+- AWS: `meds-hub` session still expired at 13:58 Cairo, so nothing deployed and phase 1 parity was not re-run.
