@@ -132,3 +132,11 @@
 - Functions: 17, all last deployed 2026-10-07 10:54 Cairo (delete-account 10-04); nothing new. Buckets unchanged (non-Rx 0 files, Rx 2).
 - Local checks on the merged branch: typecheck OK; CI tests 7, 2, 13+33, 1, 2 pass; i18n audit OK; function syntax check OK; pnpm run build OK.
 - AWS: `meds-hub` session still expired at 13:58 Cairo, so nothing deployed and phase 1 parity was not re-run.
+
+## 2026-10-11 23:33 Cairo: redeploy after re-login
+- `aws sts get-caller-identity --profile meds-hub` → root, 243894880675.
+- Stack `meds-hub-catalog`: the deployed template is identical to phase1.yaml (only a trailing newline differs), so no stack update was needed. Sync and loader code SHA256 match the repo zips.
+- The API code SHA (dTaq…, 10-07 19:06) didn't match the stale box zip, so I rebuilt it from the repo's api/ (`npm ci --omit=dev`) and pushed it with update-function-code at 23:34 Cairo (new SHA 1RHh9Ra5…). /health → `{"status":"pass","medicines":85896}`.
+- Parity: 47/48 exact + 1 AWS extension, 0 failures (parity/parity-results.json). company_profiles is now 4,974 on both sides (was 4,971), so the 15-min sync is tracking Appwrite.
+- Cutover smoke test: passes on main.d3lqo1ub8r4z29 and aws-phase1.d3lqo1ub8r4z29, and again on main after the phase 2 stack was added.
+- Note: from the box, S3 data/bucket-config calls are denied ("no VPC endpoint policy allows…"); use Cloud Control/CloudFormation for read-back.
