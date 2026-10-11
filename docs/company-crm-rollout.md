@@ -132,3 +132,25 @@ The organization-protected `crm-live-checks` preview was tested in a cloud brows
 Cleanup restored every original function setting, including empty execution permissions, removed the synthetic membership, verified zero remaining test sessions, blocked the disposable user while reserving its audit identity, disabled the live preview and removed its temporary web-platform registration. The synthetic account and audit history remain in staging. Deployment `6acb904be4201a55a59e` contains the harness only; the full MSH frontend was not deployed. The staging-only screenshot records the overpayment error and preserved form values.
 
 These checks establish rendered component/SDK/service integration with a real browser session. They do not certify the full application's email/password login flow, every role/resource workflow, simultaneous browser submissions or uncertain network responses. Those remain separate rollout checks, along with review of the stacked PRs. Production and Hostinger remain unchanged.
+
+## Live role workflows and competing browser submissions — 2026-10-11 (Africa/Cairo)
+
+Reused the same live harness with a fresh disposable synthetic session, confirmed membership and execution access limited to that user. Changed the user's role through the staging operator and remounted CRM between role checks. No application or function code changed for these tests.
+
+| Role | Rendered live result |
+| --- | --- |
+| `crm_inventory` | Only products and stock views. Created a product at EGP 10.25, recorded five units, rejected a six-unit dispatch with `Insufficient stock.`, and reloaded an unchanged five-unit balance with no failed movement row. |
+| `crm_finance` | Only accounts, products, invoices and payments. Created an invoice for two units plus EGP 0.50 tax: EGP 21.00 total. Recorded EGP 10.25, then reloaded EGP 10.25 paid and EGP 10.75 due. |
+| `crm_sales` | Only accounts, products, visits and invoice views. Planned a synthetic visit assigned to the test user. An already-open finance form submitted after the role change was rejected by the server, without a payment row. |
+| `crm_rep` | Only accounts, products, visits and attendance. Saw its assigned visit without the other representative's visit, completed it, saw only its own attendance, and checked out successfully. |
+| `crm_hr` | Only attendance. Saw existing company attendance and recorded the test user's own check-in. |
+
+A second daily check-in after checkout was rejected with the conflict/retry message; the representative's attendance table still contained exactly one completed record. The manager view and company/membership isolation were checked in the earlier browser session above. This is evidence for the tested paths, not every possible role combination or assignment.
+
+Two browser tabs then shared the same real session and independently loaded the same invoice at EGP 10.75 due. Both payment forms submitted EGP 7.00 concurrently using distinct references. Tab A displayed a successful save; tab B displayed the conflict/retry error and retained its values. Retrying tab B returned the overpayment explanation. A fresh ledger read contained exactly one competing payment and no losing payment; the invoice reloaded as EGP 21.00 total, EGP 17.25 paid and EGP 3.75 due.
+
+Both tabs independently loaded the five-unit product and submitted three-unit dispatches concurrently. One saved; the other returned `Insufficient stock.` A fresh movement list contained one competing dispatch and no losing dispatch. Reloading the product confirmed two units remained. The payment test observed a conflict; the stock test observed the business balance guard. These browser checks complement the deterministic transaction collision tests above and do not prove that every simultaneous submission overlaps inside the transaction.
+
+Cleanup again restored the complete original function configuration and empty execution ACL, removed membership, verified zero sessions, blocked the disposable user while retaining its audit identity, disabled the live preview and removed its platform registration. Synthetic products, invoices, ledger, visit and attendance records remain in staging. No merge, production deployment or Hostinger change occurred.
+
+GitHub checks on `b630e426` passed validation, TypeScript/build, function packaging, Arabic paths, offline smoke and security. The Android startup result and Cloudflare provider status are recorded in the PR. Remaining release checks include the full application's login flow and recovery from genuinely uncertain network responses; the synthetic harness does not exercise those.
