@@ -1,5 +1,5 @@
 {
-  "observed_at": "2026-10-10T11:44:38.013Z",
+  "observed_at": "2026-10-11T11:57:04.449Z",
   "threshold_pct": 5,
   "items": {
     "Zurcal": {
@@ -10,7 +10,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     },
     "Controloc": {
       "query": "Controloc",
@@ -20,7 +20,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     },
     "Augmentin": {
       "query": "Augmentin",
@@ -30,7 +30,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     },
     "Brufen": {
       "query": "Brufen",
@@ -40,7 +40,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     },
     "Cataflam": {
       "query": "Cataflam",
@@ -50,7 +50,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     },
     "Panadol": {
       "query": "Panadol",
@@ -60,7 +60,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     },
     "GABIMASH": {
       "query": "GABIMASH",
@@ -70,7 +70,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     },
     "Plavix": {
       "query": "Plavix",
@@ -80,7 +80,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     },
     "Concor": {
       "query": "Concor",
@@ -90,7 +90,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     },
     "Glucophage": {
       "query": "Glucophage",
@@ -100,7 +100,7 @@
       "manufacturer": null,
       "price_egp": null,
       "url": null,
-      "observed_at": "2026-10-10T11:44:38.013Z"
+      "observed_at": "2026-10-11T11:57:04.449Z"
     }
   }
 }
