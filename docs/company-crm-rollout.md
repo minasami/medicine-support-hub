@@ -114,3 +114,21 @@ These checks establish direct database isolation for the three tested identities
 The manager passed six live checks: identity/capabilities, own-company account list, foreign-company rejection, a confirmed synthetic account receipt, reloading that saved record, and unchanged retry rejection. The representative passed four: identity/capabilities, own-company accounts, foreign-company rejection and payment-view rejection. Real `Account.get`, `Account.createJWT` and `Functions.createExecution` calls backed these checks. This establishes client-wrapper/SDK/service integration, not browser-cookie sign-in or a complete rendered browser workflow.
 
 For this test, execution permissions were temporarily restricted to the two synthetic users. Appwrite's function-update API resets omitted fields: an execute-only update cleared scopes, and a scopes-only update cleared execute access. Preserving the complete original configuration resolved that test setup error without application code changes. The same source was redeployed in staging as `6acb6a6be75804241b77`. After testing, the complete original configuration was restored, including empty execution permissions, and temporary sessions were removed. The restored empty execution ACL was also checked using a still-valid synthetic session. A metadata readiness pass cannot replace these live dynamic-key checks.
+
+## Rendered live staging checks — 2026-10-11 (Africa/Cairo)
+
+`node scripts/e2e/build-company-crm-live-browser.mjs` builds a separate harness with the actual `CompanyCrm`, frontend request wrappers and Appwrite SDK. Its build configuration targets only the Frankfurt staging project and enables the two feature flags. It embeds no credentials, intercepts no service responses, and is not imported by the production application. Run the web build first for its production stylesheet. Connect a disposable anonymous Appwrite test session, grant the displayed user confirmed membership in a synthetic company and user-specific function execution through the staging operator, then reload CRM access. No invitation email or SMS is sent.
+
+The organization-protected `crm-live-checks` preview was tested in a cloud browser against the live staging service:
+
+- Before granting execution access, CRM access was denied.
+- As a confirmed manager, the account form saved a synthetic account, displayed a success receipt, and loaded the saved row after a refresh.
+- The payment form rejected `11.00` against a synthetic `10.00` remaining balance, preserved the inputs and displayed `Payment exceeds the outstanding balance.` No payment was added to the displayed ledger.
+- Switching to a company without membership cleared the previous company's records and displayed `Confirmed company membership is required.`
+- Changing the same test user's confirmed role to `crm_rep` and remounting CRM exposed only accounts, products, visits and attendance; account creation and financial views were absent.
+- Removing membership while the CRM remained open caused the next ordinary record refresh to be denied and removed the previously displayed account rows.
+- Signing out unmounted CRM and removed its records from the page.
+
+Cleanup restored every original function setting, including empty execution permissions, removed the synthetic membership, verified zero remaining test sessions, blocked the disposable user while reserving its audit identity, disabled the live preview and removed its temporary web-platform registration. The synthetic account and audit history remain in staging. Deployment `6acb904be4201a55a59e` contains the harness only; the full MSH frontend was not deployed. The staging-only screenshot records the overpayment error and preserved form values.
+
+These checks establish rendered component/SDK/service integration with a real browser session. They do not certify the full application's email/password login flow, every role/resource workflow, simultaneous browser submissions or uncertain network responses. Those remain separate rollout checks, along with review of the stacked PRs. Production and Hostinger remain unchanged.
