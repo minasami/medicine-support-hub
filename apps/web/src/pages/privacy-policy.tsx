@@ -33,8 +33,8 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p>
               {t(
-                "Medicine Support Hub is dedicated to providing transparent pharmaceutical information while safeguarding user privacy. We do not sell personal medical queries, location data, or prescription records to third parties.",
-                "تلتزم منصة دليل الخدمات والأدوية بتوفير معلومات دوائية شفافة مع التزام كامل بحماية خصوصية المستخدمين. لا نقوم ببيع أو مشاركة بيانات البحث الطبي أو الموقع أو معلومات السجلات مع أي أطراف خارجية.",
+                "Medicine Support Hub provides transparent medicine information and protects your privacy. We never sell your personal data, medical searches, location or prescriptions, and we never use prescription data for advertising. When you place an order, we share your prescription details only with the pharmacy team assigned to that order, and we store data with the service provider described in section 3, only as this policy describes.",
+                "يقدّم Medicine Support Hub معلومات دوائية شفافة ويحمي خصوصيتك. لا نبيع أبداً بياناتك الشخصية أو عمليات البحث الطبي أو موقعك أو الروشتات، ولا نستخدم بيانات الروشتات في الإعلانات أبداً. عند تقديم طلب، لا نشارك تفاصيل الروشتة إلا مع فريق الصيدلية المكلّف بهذا الطلب، ونخزّن البيانات لدى مقدّم الخدمة الموضّح في القسم ٣، وفقط على النحو الموضّح في هذه السياسة.",
               )}
             </p>
           </CardContent>
@@ -59,6 +59,34 @@ export default function PrivacyPolicyPage() {
                 "الاسم، البريد الإلكتروني المهني، التبعية للشركة، وإثباتات التفويض المقدمة عند تسجيل حسابات الشركات وتوثيق الملكية.",
               )}
             </li>
+            <li>
+              <strong>{t("Patient Accounts:", "حسابات المرضى:")}</strong>{" "}
+              {t(
+                "Name, email address and sign-in details (including Google sign-in, if you use it), handled by Appwrite.",
+                "الاسم والبريد الإلكتروني وبيانات تسجيل الدخول (بما في ذلك تسجيل الدخول بحساب Google إن استخدمته)، وتتولاها Appwrite.",
+              )}
+            </li>
+            <li>
+              <strong>{t("Prescriptions and Orders (sensitive health data):", "الروشتات والطلبات (بيانات صحية حساسة):")}</strong>{" "}
+              {t(
+                "If you choose to use the optional prescription feature: prescription photos; the medicines, doses, frequency and duration read from them; your edits; the pharmacy you choose; quotes, prices and order status; and chat messages and attachments in an order. The medicine catalog works without this feature.",
+                "إذا اخترت استخدام خاصية الروشتة الاختيارية: صور الروشتات، والأدوية والجرعات وعدد المرات والمدة المستخرجة منها، وتعديلاتك، والصيدلية التي تختارها، وعروض الأسعار والأسعار وحالة الطلب، ورسائل المحادثة والمرفقات داخل الطلب. يعمل دليل الأدوية بدون هذه الخاصية.",
+              )}
+            </li>
+            <li>
+              <strong>{t("Pharmacy Team Members:", "أعضاء فرق الصيدليات:")}</strong>{" "}
+              {t(
+                "Name, email, the pharmacy you work for, and the quotes and messages you send.",
+                "الاسم والبريد الإلكتروني والصيدلية التي تعمل بها، وعروض الأسعار والرسائل التي ترسلها.",
+              )}
+            </li>
+            <li>
+              <strong>{t("Text Reading:", "قراءة النص:")}</strong>{" "}
+              {t(
+                "The app reads text from a prescription photo on your phone (Google ML Kit) or in your browser (Tesseract.js) before the photo is uploaded.",
+                "يقرأ التطبيق نص الروشتة من الصورة على هاتفك (Google ML Kit) أو في متصفحك (Tesseract.js) قبل رفع الصورة.",
+              )}
+            </li>
           </ul>
         </section>
 
@@ -72,6 +100,30 @@ export default function PrivacyPolicyPage() {
               "تستخدم بيانات الدليل والحسابات لعرض معلومات الأدوية الموثقة، حساب مؤشرات دقة الأسعار، تمكين الشركات من تحديث بيانات مستحضراتها، وضمان الامتثال للمعايير التنظيمية.",
             )}
           </p>
+          <p>
+            {t(
+              "Prescription and order data is used only to: send your order to the pharmacy you choose; let that pharmacy team prepare a quote and talk with you about the order; show you your own prescriptions and order history; and keep the service secure. We do not use prescription data for advertising, profiling or marketing, and we do not sell it.",
+              "تُستخدم بيانات الروشتات والطلبات فقط من أجل: إرسال طلبك إلى الصيدلية التي تختارها؛ وتمكين فريق هذه الصيدلية من إعداد عرض سعر والتواصل معك بشأن الطلب؛ وعرض الروشتات وسجل الطلبات الخاصة بك لك؛ والحفاظ على أمان الخدمة. لا نستخدم بيانات الروشتات في الإعلانات أو التنميط أو التسويق، ولا نبيعها.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Pharmacist review is optional. Only if you tick the unticked \"verified pharmacists may review\" box on the upload screen, a small group of verified pharmacists may see the medicines the AI read from that prescription, to correct reading mistakes. If you leave it unticked, no reviewer is assigned.",
+              "مراجعة الصيادلة اختيارية. فقط إذا حددت مربع \"مراجعة الصيادلة المعتمدين\" (غير المحدد افتراضياً) في شاشة رفع الروشتة، قد يطّلع عدد محدود من الصيادلة المعتمدين على الأدوية التي قرأها الذكاء الاصطناعي من تلك الروشتة لتصحيح أخطاء القراءة. إذا تركته دون تحديد، فلن يُكلَّف أي مراجع.",
+            )}
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-foreground">
+            {t("2a. Who Can See Your Prescription", "٢أ. من يمكنه رؤية الروشتة")}
+          </h2>
+          <p>
+            {t(
+              "Your prescription records are visible to you. When you send an order to a pharmacy, only the members of that pharmacy's team can see the order: the medicines and doses in it, quotes, and the messages and attachments exchanged in that order. Other pharmacies, other users and advertisers cannot see it. These rules are enforced by per-record permissions in our database.",
+              "سجلات الروشتة مرئية لك. عند إرسال طلب إلى صيدلية، لا يرى الطلب إلا أعضاء فريق تلك الصيدلية: الأدوية والجرعات الواردة فيه وعروض الأسعار والرسائل والمرفقات المتبادلة في هذا الطلب. لا تستطيع الصيدليات الأخرى ولا المستخدمون الآخرون ولا المعلنون رؤيته، وتُطبَّق هذه القواعد عبر صلاحيات لكل سجل في قاعدة البيانات.",
+            )}
+          </p>
         </section>
 
         <section className="space-y-3">
@@ -80,8 +132,38 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p>
             {t(
-              "All data transmissions are encrypted via TLS 1.3. User account data and claim records are stored securely within our Appwrite Cloud infrastructure with strict role-based access control.",
-              "تتم جميع عمليات نقل البيانات مشفرة باستخدام TLS 1.3. يتم تخزين بيانات الحسابات ومستندات التوثيق بأمان عبر منصة Appwrite Cloud المشفرة مع تطبيق صلاحيات وصول صارمة.",
+              "All data is encrypted in transit (HTTPS/TLS). Account data, claim records, prescriptions, prescription images, orders, quotes and order messages are stored with Appwrite Cloud in Frankfurt, Germany (EU), which processes them on our behalf, with per-user and per-pharmacy-team access controls.",
+              "تُشفَّر جميع البيانات أثناء النقل (HTTPS/TLS). تُخزَّن بيانات الحسابات ومستندات التوثيق والروشتات وصورها والطلبات وعروض الأسعار ورسائل الطلبات لدى Appwrite Cloud في فرانكفورت بألمانيا (الاتحاد الأوروبي)، والتي تعالجها نيابةً عنا، مع ضوابط وصول حسب المستخدم وفريق الصيدلية.",
+            )}
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-foreground">
+            {t("3a. Transfer Outside Egypt", "٣أ. نقل البيانات خارج مصر")}
+          </h2>
+          <p>
+            {t(
+              "Our servers are outside Egypt. When you use the app, your data, including prescription data, is transferred to and stored in Frankfurt, Germany (EU) with Appwrite Cloud. We protect it with encryption in transit and access controls.",
+              "خوادمنا تقع خارج مصر. عند استخدامك للتطبيق تُنقل بياناتك، بما فيها بيانات الروشتات، وتُخزَّن في فرانكفورت بألمانيا (الاتحاد الأوروبي) لدى Appwrite Cloud، ونحميها بالتشفير أثناء النقل وضوابط الوصول.",
+            )}
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-foreground">
+            {t("3b. Your Rights and Withdrawing Consent", "٣ب. حقوقك وسحب الموافقة")}
+          </h2>
+          <p>
+            {t(
+              "Under Egypt's Personal Data Protection Law (Law 151 of 2020) you can: know what personal data we hold about you and get a copy; withdraw your consent; have your data corrected, updated or deleted; limit processing to a specific scope; be told about any breach affecting your data; and object to processing.",
+              "يحق لك وفقاً لقانون حماية البيانات الشخصية المصري (القانون رقم ١٥١ لسنة ٢٠٢٠): معرفة البيانات الشخصية التي نحتفظ بها عنك والحصول على نسخة منها؛ وسحب موافقتك؛ وتصحيح بياناتك أو تحديثها أو حذفها؛ وقصر المعالجة على نطاق محدد؛ والعلم بأي اختراق يمس بياناتك؛ والاعتراض على المعالجة.",
+            )}
+          </p>
+          <p>
+            {t(
+              "To withdraw consent for prescription processing, or to exercise any of these rights, email minasamitawfiksaad@gmail.com. To delete your account together with your prescriptions and orders, use Delete my account in the app or the Account & data deletion page linked below. Pharmacist review applies only to uploads where you ticked the box; leave it unticked on future uploads to keep reviewers out. Withdrawing consent does not undo work a pharmacy already did on an order before you withdrew.",
+              "لسحب موافقتك على معالجة الروشتات أو لممارسة أي من هذه الحقوق، راسلنا على minasamitawfiksaad@gmail.com. ولحذف حسابك مع الروشتات والطلبات استخدم «حذف حسابي» داخل التطبيق أو صفحة حذف الحساب والبيانات المرتبطة أدناه. لا تنطبق مراجعة الصيادلة إلا على الروشتات التي حددت فيها المربع؛ اتركه دون تحديد في المرات القادمة لمنع المراجعين. سحب الموافقة لا يلغي ما قامت به الصيدلية بالفعل في طلبٍ ما قبل سحبها.",
             )}
           </p>
         </section>
@@ -119,6 +201,12 @@ export default function PrivacyPolicyPage() {
           </p>
           <p>
             {t(
+              "In our Android app, ads are shown only on the About and Manifesto pages; they never appear on prescription, order or account screens. No prescription, order or health data is sent to Google AdMob or RevenueCat.",
+              "في تطبيق أندرويد، تظهر الإعلانات فقط في صفحتي نبذة عنا والبيان، ولا تظهر أبداً في صفحات الروشتات أو الطلبات أو الحساب. لا تُرسل أي بيانات روشتات أو طلبات أو بيانات صحية إلى Google AdMob أو RevenueCat.",
+            )}
+          </p>
+          <p>
+            {t(
               "Where required, Google's consent form lets you accept, decline, or manage your choices before ads load. You can reopen the advertising privacy options from the app footer when available. You can also manage your advertising identifier in Android settings.",
               "حيثما يلزم، يتيح نموذج موافقة Google قبول اختياراتك أو رفضها أو إدارتها قبل تحميل الإعلانات. يمكنك إعادة فتح خيارات خصوصية الإعلانات من تذييل التطبيق عندما تكون متاحة، كما يمكنك إدارة معرّف الإعلانات في إعدادات أندرويد.",
             )}
@@ -139,8 +227,8 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p>
             {t(
-              "For questions regarding data privacy or to request account data removal, please contact privacy@medicinesupport.app.",
-              "لأي استفسارات تتعلق بخصوصية البيانات أو لطلب حذف بيانات الحساب، يرجى التواصل عبر privacy@medicinesupport.app.",
+              "For privacy questions, to exercise your rights, to withdraw consent or to request account data removal, contact the developer at minasamitawfiksaad@gmail.com.",
+              "لأي استفسارات تتعلق بالخصوصية أو لممارسة حقوقك أو سحب موافقتك أو لطلب حذف بيانات الحساب، تواصل مع المطوّر عبر minasamitawfiksaad@gmail.com.",
             )}
           </p>
           <p>

@@ -7,7 +7,10 @@
  *   { image|image_base64|image_url } — optional server OCR
  *
  * Creates prescriptions + prescription_items. On low confidence (<0.8),
- * creates annotations and assigns up to 3 pharmacists with trust_score > 50.
+ * creates annotations and assigns up to 3 pharmacists with trust_score > 50,
+ * but ONLY when the patient opted in (reviewer_optin === true, an unticked
+ * checkbox on the upload screen). Without opt-in no annotation is created and
+ * no reviewer can see anything from the prescription.
  *
  * MedGemma / Document AI stub when GCP secrets missing.
  *
@@ -57,6 +60,8 @@ const InputSchema = z
     image: z.string().optional(),
     data: z.string().optional(),
     image_crop_id: z.string().optional(),
+    // Pharmacist review is opt-in: only a literal true enables annotations.
+    reviewer_optin: z.boolean().optional(),
   })
   .passthrough();
 
@@ -458,8 +463,9 @@ export function createHandler(depsFactory) {
       }
     }
 
+    const reviewerOptIn = payload.reviewer_optin === true;
     const { annotationIds, assigned } = await createLowConfidenceAnnotations(
-      db,
+      reviewerOptIn ? db : null,
       medicines,
       {
         user_id: userId,
