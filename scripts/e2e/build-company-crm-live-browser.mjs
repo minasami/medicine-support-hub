@@ -31,6 +31,16 @@ await build({
       VITE_COMPANY_CRM_ENABLED: "true",
     }),
   },
+  plugins: [
+    {
+      name: "live-staging-response-loss",
+      setup(b) {
+        b.onResolve({ filter: /^@\/lib\/company-crm$/ }, () => ({
+          path: resolve(web, "src/__fixtures__/company-crm-response-loss.ts"),
+        }));
+      },
+    },
+  ],
 });
 const cssNames = (await import("node:fs/promises")).readdir;
 const css = (await cssNames(resolve(web, "dist/public/assets"))).find((name) =>
@@ -54,8 +64,7 @@ await writeFile(
     {
       private: true,
       scripts: {
-        build:
-          "mkdir -p dist && cp app.js style.css index.html dist/",
+        build: "mkdir -p dist && cp app.js style.css index.html dist/",
       },
     },
     null,
