@@ -82,10 +82,10 @@
   },
   "private": true,
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0",
-    "fast-xml-parser": "5.11.1",
-    "prettier": "^3.8.3",
-    "typescript": "~5.9.3"
+    "@capacitor/cli": "^8.5.3",
+    "fast-xml-parser": "5.11.2",
+    "prettier": "^3.9.9",
+    "typescript": "~7.0.2"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^6.2.0",
