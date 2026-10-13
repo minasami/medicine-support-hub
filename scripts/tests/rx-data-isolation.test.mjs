@@ -68,7 +68,7 @@ const canDelete = async (db, col, id) => db.deleteDocument(DB, col, id).then(() 
 
 /** Full happy path: A uploads, sends to ph1, P1 quotes, both chat. */
 async function scenario(w) {
-  const up = await w.ocr("A", { imageId: "imgA", text: "Amoxicillin 500mg tid 7 days\nX bd", user_id: "B" });
+  const up = await w.ocr("A", { imageId: "imgA", text: "Amoxicillin 500mg tid 7 days\nX bd", user_id: "B", reviewer_optin: true });
   assert.equal(up.status, 200, JSON.stringify(up.body));
   const rxId = up.body.prescription_id;
   const ord = await w.order("A", { action: "create_order", prescription_id: rxId, pharmacy_id: "ph1", user_id: "B" });
@@ -275,6 +275,22 @@ describe("ocr-prescription-parser", () => {
       assert.deepEqual(ann.$permissions, access.annotationPermissions("A"));
     }
     assert.equal(await canRead(w.fa.asUser("B"), "prescriptions", rx.$id), false);
+  });
+
+  test("pharmacist review is opt-in: no annotations or reviewer assignment without reviewer_optin === true", async () => {
+    for (const extra of [{}, { reviewer_optin: false }, { reviewer_optin: "true" }]) {
+      const w = world();
+      const r = await w.ocr("A", { imageId: "imgA", text: "Amoxicillin 500mg tid 7 days\nX bd", ...extra });
+      if (extra.reviewer_optin === "true") { assert.equal(r.status, 400); continue; }
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.ok(r.body.prescription_id);
+      assert.deepEqual(r.body.annotations_created, []);
+      assert.deepEqual(r.body.assigned_pharmacists, []);
+      assert.equal(w.fa.raw("annotations").size, 0);
+    }
+    const w = world();
+    const r = await w.ocr("A", { imageId: "imgA", text: "Amoxicillin 500mg tid 7 days\nX bd", reviewer_optin: true });
+    assert.ok(r.body.annotations_created.length > 0, "opted-in low-confidence lines are queued for review");
   });
 
   test("body user_id without a session stores nothing (parse only)", async () => {
