@@ -176,3 +176,14 @@ A fresh payment-list read found exactly one row for the unique test reference `S
 Cleanup verified zero remaining sessions or synthetic membership, blocked the disposable user while reserving its audit identity, restored every original function setting including empty execution permissions, disabled the live preview, and removed its temporary platform registration. The synthetic payment/audit history remains in staging. No application code changed for this run; the PR remains draft and unmerged, and production and Hostinger remain untouched.
 
 The Android WebView startup job on `015f8613` failed before launching the application: its emulator logged `Not enough space to create userdata partition` (6,930.12 MB available versus 7,372.80 MB required), then timed out waiting for boot. Packaged assets had built successfully, and the app tests never ran. The PR emulator configuration now specifies the action's supported `disk-size: 4096M` input to bound its userdata partition. This change affects the CI emulator only. A new GitHub run must validate emulator boot and app startup; this diagnosis is not a passing Android test. Cloudflare's separate provider build failure remains unresolved.
+
+
+### October 13: full-app authentication review
+
+The Android WebView startup job on `0905d04c` passed after setting the emulator userdata disk to 4096M. The emulator booted and the connected test build succeeded; all active GitHub Actions checks passed on that head.
+
+Reviewing the real patient/company sign-in path exposed an existing fail-open UI behavior: failed credentials could trigger registration and then fabricate a local session. Registration also swallowed backend failures. The provider now authenticates only after Appwrite confirms login, propagates failures, keeps registration explicit, and uses the server session expiry. On startup it verifies the Appwrite cookie instead of trusting cached or URL-hash display-session claims. The CRM backend already independently verifies session JWTs and company membership; these changes correct the surrounding application's authentication state.
+
+Nine regression checks execute the provider's actual auth functions against a controlled SDK boundary: invalid credentials, transport failure, absent configuration, confirmed identity/expiry, registration errors, partial registration, successful registration, verified-cookie recovery, and rejection of stale local identity. These are automated boundary tests, not a completed end-to-end browser login. CI runs the new tests before typechecking.
+
+Remaining gates: live full-app sign-in with a test account, genuine browser transport interruption, and provider-specific build failures. Vercel integration has been requested for deployment-log access; Cloudflare build output from GitHub still contains no failure reason. No merge, production activation or Hostinger change is included.

@@ -51,6 +51,9 @@ jobs:
       - name: Company CRM isolation and transaction regressions
         run: pnpm run test:company-crm
 
+      - name: Patient and company sign-in regressions
+        run: node --test scripts/tests/patient-auth-session.test.mjs
+
       - name: Typecheck
         run: pnpm run typecheck
 
