@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
@@ -15,11 +15,59 @@ const basePath = process.env.BASE_PATH ?? "/";
 const isProduction = process.env.NODE_ENV === "production";
 const isReplitDevelopment = !isProduction && process.env.REPL_ID !== undefined;
 
+/**
+ * Route-aware modulepreload: lazy route chunks normally start downloading only after the entry chunk
+ * has run and the router has resolved. For the medicines list/detail routes, a tiny inline script in
+ * index.html (first element in <head>) adds <link rel="modulepreload"> for that route's chunk (and its static imports) right
+ * away, so they download in parallel with the entry chunk. Same chunks, same code; only earlier.
+ */
+function routeModulePreload(routes: Array<{ pattern: string; module: string }>): Plugin {
+  return {
+    name: "route-module-preload",
+    apply: "build",
+    enforce: "post",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        const bundle = ctx.bundle;
+        if (!bundle) return html;
+        const chunks = Object.values(bundle).filter((c): c is Extract<typeof c, { type: "chunk" }> => c.type === "chunk");
+        const entry = chunks.find((c) => c.isEntry);
+        const inEntry = new Set<string>();
+        const walk = (file: string, into: Set<string>) => {
+          if (into.has(file)) return;
+          into.add(file);
+          const c = chunks.find((x) => x.fileName === file);
+          for (const dep of c?.imports || []) walk(dep, into);
+        };
+        if (entry) walk(entry.fileName, inEntry);
+        const table: Array<[string, string[]]> = [];
+        for (const r of routes) {
+          const chunk = chunks.find((c) => c.facadeModuleId && c.facadeModuleId.replace(/\\/g, "/").endsWith(r.module));
+          if (!chunk) continue;
+          const files = new Set<string>();
+          walk(chunk.fileName, files);
+          table.push([r.pattern, [...files].filter((f) => !inEntry.has(f))]);
+        }
+        if (!table.length) return html;
+        const base = (ctx.server ? "/" : basePath).replace(/\/?$/, "/");
+        const script = `<script>(function(){try{var t=${JSON.stringify(table)},p=location.pathname;for(var i=0;i<t.length;i++){if(new RegExp(t[i][0]).test(p)){for(var j=0;j<t[i][1].length;j++){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=${JSON.stringify(base)}+t[i][1][j];document.head.appendChild(l);}break;}}}catch(e){}})();</script>`;
+        // First thing in <head>: an inline script placed after the stylesheet link would wait for the CSS.
+        return html.replace(/<head[^>]*>/i, (m) => m + "\n" + script);
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   plugins: [
     react(),
     tailwindcss(),
+    routeModulePreload([
+      { pattern: "^/medicines/?$", module: "src/pages/medicines-encyclopedia.tsx" },
+      { pattern: "^/medicines/[^/]+/?$", module: "src/pages/medicine-detail.tsx" },
+    ]),
     ...(!isProduction ? [runtimeErrorOverlay()] : []),
     ...(isReplitDevelopment
       ? [

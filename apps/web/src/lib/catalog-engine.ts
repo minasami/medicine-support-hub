@@ -8,6 +8,7 @@ import { CatalogSearchIndex, computeSearchKeys, isUsableSearchKeys, type Catalog
 
 export type CatalogOp =
   | { op: "warm" }
+  | { op: "status" }
   | { op: "search"; req: SearchRequest }
   | { op: "byId"; id: number }
   | { op: "byBarcode"; barcode: string; limit?: number }
@@ -56,6 +57,11 @@ async function ensureIndex(): Promise<CatalogSearchIndex> {
 }
 
 export async function runCatalogOp(message: CatalogOp): Promise<unknown> {
+  if (message.op === "status") {
+    // Non-blocking: report what is loaded now and start loading in the background if needed.
+    if (!index) void ensureIndex().catch(() => {});
+    return { version: index?.version ?? null, rows: index?.size ?? 0 };
+  }
   const idx = await ensureIndex();
   switch (message.op) {
     case "warm":

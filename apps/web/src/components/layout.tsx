@@ -1,13 +1,10 @@
 import { AndroidAds } from "@/components/android-ads";
 import { Link, useLocation } from "wouter";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { useRole, ROLE_LABELS, ROLE_HOME, ROLE_COLOR } from "@/lib/role";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { FloatingFounderContact } from "@/components/floating-founder-contact";
-import { PwaExperience } from "@/components/pwa-experience";
-import { PlatformFieldStandardizer } from "@/components/platform-field-standardizer";
 import { GlobalMedicineSearch } from "@/components/global-medicine-search";
 import { PlatformSidebarDrawer } from "@/components/platform-sidebar-drawer";
 import {
@@ -16,7 +13,6 @@ import {
 } from "@/components/platform-discovery";
 import { prefetchCanonicalIdMap } from "@/lib/canonical-id-map";
 import { CanonicalMapStatusBanner } from "@/components/canonical-map-status-banner";
-import { NativeFirstRunTip } from "@/components/native-first-run-tip";
 import { platformLogoUrl } from "@/lib/brand-assets";
 import {
   Stethoscope,
@@ -34,6 +30,27 @@ import {
   CircleUserRound,
   Scan,
 } from "lucide-react";
+
+// Non-critical, below-the-fold / overlay widgets load after first paint in their own chunks.
+const FloatingFounderContact = lazy(() => import("@/components/floating-founder-contact").then((m) => ({ default: m.FloatingFounderContact })));
+const PwaExperience = lazy(() => import("@/components/pwa-experience").then((m) => ({ default: m.PwaExperience })));
+const PlatformFieldStandardizer = lazy(() => import("@/components/platform-field-standardizer").then((m) => ({ default: m.PlatformFieldStandardizer })));
+/** Mounts children only after the page has loaded and the browser is idle, so these chunks don't compete with first content. */
+function AfterLoad({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const go = () => {
+      const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+      const run = () => { if (!cancelled) setReady(true); };
+      if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 3000 }); else setTimeout(run, 1000);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
+    return () => { cancelled = true; window.removeEventListener("load", go); };
+  }, []);
+  return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
+}
+const NativeFirstRunTip = lazy(() => import("@/components/native-first-run-tip").then((m) => ({ default: m.NativeFirstRunTip })));
 
 const ROLE_ICONS: Record<string, React.ElementType> = {
   REVIEWER: Stethoscope,
@@ -297,11 +314,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
       <AndroidAds publicPage={isPublicPage} />
-      <PwaExperience />
-      <PlatformFieldStandardizer />
+      <AfterLoad><PwaExperience /></AfterLoad>
+      <Suspense fallback={null}><PlatformFieldStandardizer /></Suspense>
       <MobilePlatformNav isStaffPage={isStaffPage} roleHome={roleHome} />
-      <NativeFirstRunTip />
-      <FloatingFounderContact />
+      <AfterLoad><NativeFirstRunTip /></AfterLoad>
+      <AfterLoad><FloatingFounderContact /></AfterLoad>
     </div>
   );
 }

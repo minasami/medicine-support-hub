@@ -1,0 +1,1072 @@
+{
+ "at": "2026-10-11T20:35:18.204Z",
+ "pass": 47,
+ "awsExtensionOk": 1,
+ "tieOnly": 0,
+ "sameError": 0,
+ "of": 48,
+ "results": [
+  {
+   "name": "en search name_en \"panadol\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 28,
+    "n": 28
+   },
+   "aws": {
+    "status": 200,
+    "total": 28,
+    "n": 28
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"augmentin\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 13,
+    "n": 13
+   },
+   "aws": {
+    "status": 200,
+    "total": 13,
+    "n": 13
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"paracetamol\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 13,
+    "n": 13
+   },
+   "aws": {
+    "status": 200,
+    "total": 13,
+    "n": 13
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"omeprazole 20\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"vitamin c\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"insulin\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 32,
+    "n": 32
+   },
+   "aws": {
+    "status": 200,
+    "total": 32,
+    "n": 32
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"amoxicillin clavulanic\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 3,
+    "n": 3
+   },
+   "aws": {
+    "status": 200,
+    "total": 3,
+    "n": 3
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"brufen 400\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 1612,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 1612,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"concor\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 14,
+    "n": 14
+   },
+   "aws": {
+    "status": 200,
+    "total": 14,
+    "n": 14
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"cataflam\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 6,
+    "n": 6
+   },
+   "aws": {
+    "status": 200,
+    "total": 6,
+    "n": 6
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"vitamin b\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"zinc\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 133,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 133,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"cough syrup\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 1280,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 1280,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "en search name_en \"ab\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 198,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 198,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"بانادول\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 25,
+    "n": 25
+   },
+   "aws": {
+    "status": 200,
+    "total": 25,
+    "n": 25
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"اوجمنتين\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 12,
+    "n": 12
+   },
+   "aws": {
+    "status": 200,
+    "total": 12,
+    "n": 12
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"فيتامين\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 284,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 284,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"باراسيتامول\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 14,
+    "n": 14
+   },
+   "aws": {
+    "status": 200,
+    "total": 14,
+    "n": 14
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"انسولين\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 30,
+    "n": 30
+   },
+   "aws": {
+    "status": 200,
+    "total": 30,
+    "n": 30
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"كونكور\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 12,
+    "n": 12
+   },
+   "aws": {
+    "status": 200,
+    "total": 12,
+    "n": 12
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"بروفين\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 27,
+    "n": 27
+   },
+   "aws": {
+    "status": 200,
+    "total": 27,
+    "n": 27
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"كتافلام\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5,
+    "n": 5
+   },
+   "aws": {
+    "status": 200,
+    "total": 5,
+    "n": 5
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"شراب\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 1688,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 1688,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"اقراص\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 1106,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 1106,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"فيتامين د\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 3837,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 3837,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"كحة\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 0,
+    "n": 0
+   },
+   "aws": {
+    "status": 200,
+    "total": 0,
+    "n": 0
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "ar search name_ar \"مضاد حيوي\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 80,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 80,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "search scientific_name \"paracetamol\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 310,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 310,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "search scientific_name \"amoxicillin\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 230,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 230,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "startsWith name_en \"Pana\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 44,
+    "n": 44
+   },
+   "aws": {
+    "status": 200,
+    "total": 44,
+    "n": 44
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "browse orderDesc search_score",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "browse orderDesc completeness_score",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "equal canonical_id 1001",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 1,
+    "n": 1
+   },
+   "aws": {
+    "status": 200,
+    "total": 1,
+    "n": 1
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "filter contains dosage_form \"tablet\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 0,
+    "n": 0
+   },
+   "aws": {
+    "status": 200,
+    "total": 0,
+    "n": 0
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "filter contains drug_class \"antibiotic\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 1638,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 1638,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "filter search manufacturer \"glaxo\" + search name_en \"panadol\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 17,
+    "n": 17
+   },
+   "aws": {
+    "status": 200,
+    "total": 17,
+    "n": 17
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "filter contains route \"oral\" + contains category \"pain\"",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 34,
+    "n": 34
+   },
+   "aws": {
+    "status": 200,
+    "total": 34,
+    "n": 34
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy scan isNotNull scientific_name orderAsc $id",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 100
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 100
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy scan page 2 (cursorAfter med_10099)",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 100
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 100
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy equal kind \"dosage_form\" orderAsc value",
+   "table": "platform_taxonomy",
+   "appwrite": {
+    "status": 200,
+    "total": 17,
+    "n": 17
+   },
+   "aws": {
+    "status": 200,
+    "total": 17,
+    "n": 17
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy equal kind \"route\" orderAsc value",
+   "table": "platform_taxonomy",
+   "appwrite": {
+    "status": 200,
+    "total": 24,
+    "n": 24
+   },
+   "aws": {
+    "status": 200,
+    "total": 24,
+    "n": 24
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy equal kind \"drug_class\" orderAsc value",
+   "table": "platform_taxonomy",
+   "appwrite": {
+    "status": 200,
+    "total": 1075,
+    "n": 100
+   },
+   "aws": {
+    "status": 200,
+    "total": 1075,
+    "n": 100
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy equal kind \"category\" orderAsc value",
+   "table": "platform_taxonomy",
+   "appwrite": {
+    "status": 200,
+    "total": 1106,
+    "n": 100
+   },
+   "aws": {
+    "status": 200,
+    "total": 1106,
+    "n": 100
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "detail equal canonical_id 1201",
+   "table": "medicines",
+   "appwrite": {
+    "status": 200,
+    "total": 1,
+    "n": 1
+   },
+   "aws": {
+    "status": 200,
+    "total": 1,
+    "n": 1
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "companies orderDesc product_count",
+   "table": "company_profiles",
+   "appwrite": {
+    "status": 200,
+    "total": 4974,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 4974,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "company search display_name \"pharma\" [aws-extension]",
+   "table": "company_profiles",
+   "appwrite": {
+    "status": 400,
+    "n": 0,
+    "err": "Searching by attribute \"display_name\" requires a fulltext index."
+   },
+   "aws": {
+    "status": 200,
+    "total": 2673,
+    "n": 50
+   },
+   "sameSet": false,
+   "sameOrder": false,
+   "ok": false,
+   "extOk": true,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": [
+    "copad-drug-pharma-egypt_6",
+    "ebewe-novartis-pharma-sandoz-d_15",
+    "hikma-pharma_197",
+    "copad-egypt-drug-pharma-egypt_3",
+    "prostemics-normandy-pharma_6"
+   ]
+  },
+  {
+   "name": "company startsWith display_name \"Eva\"",
+   "table": "company_profiles",
+   "appwrite": {
+    "status": 200,
+    "total": 10,
+    "n": 10
+   },
+   "aws": {
+    "status": 200,
+    "total": 10,
+    "n": 10
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  },
+  {
+   "name": "taxonomy first page",
+   "table": "platform_taxonomy",
+   "appwrite": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "aws": {
+    "status": 200,
+    "total": 5000,
+    "n": 50
+   },
+   "sameSet": true,
+   "sameOrder": true,
+   "ok": true,
+   "extOk": false,
+   "tieOnly": false,
+   "sameError": false,
+   "onlyAppwrite": [],
+   "onlyAws": []
+  }
+ ]
+}

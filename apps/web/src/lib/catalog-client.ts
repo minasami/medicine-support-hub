@@ -59,6 +59,10 @@ async function orNull<T>(message: CatalogOp): Promise<T | null> {
 
 /** Start loading/verifying the catalog in the worker (no-op if already loaded). */
 export function warmLocalCatalog(): void { void orNull({ op: "warm" }); }
+/** True only if the verified catalog is already loaded; never waits for a download (starts one if needed). */
+export function isLocalCatalogReadyNow(): Promise<boolean> {
+  return orNull<{ rows: number }>({ op: "status" }).then(r => Boolean(r && r.rows > 0));
+}
 export function isLocalCatalogReadyInWorker(): Promise<boolean> {
   return orNull<{ rows: number }>({ op: "warm" }).then(r => Boolean(r && r.rows > 0));
 }

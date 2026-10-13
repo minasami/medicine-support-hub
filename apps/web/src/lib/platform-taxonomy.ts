@@ -1,3 +1,4 @@
+import { CATALOG_ENDPOINT } from "./catalog-endpoint";
 import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
 /**
  * Platform taxonomy (active learning / crowdsourced catalog enrichment).
@@ -57,6 +58,16 @@ function getDatabases(): Databases | null {
     if (!PROJECT_ID) return null;
     const client = new Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID);
     return new Databases(client);
+  } catch {
+    return null;
+  }
+}
+
+/** Read-only client for catalog lists (AWS when VITE_CATALOG_API_ENDPOINT is set). Writes keep using getDatabases(). */
+function getReadDatabases(): Databases | null {
+  try {
+    if (!PROJECT_ID) return null;
+    return new Databases(new Client().setEndpoint(CATALOG_ENDPOINT).setProject(PROJECT_ID));
   } catch {
     return null;
   }
@@ -152,7 +163,7 @@ export async function loadTaxonomyOptions(
   }
 
   const task = (async () => {
-    const db = getDatabases();
+    const db = getReadDatabases();
     const collected: TaxonomyOption[] = [];
     const seen = new Set<string>();
 
@@ -321,7 +332,7 @@ export async function loadScientificIngredientOptions(): Promise<
   }
 
   } else {
-  const db = getDatabases();
+  const db = getReadDatabases();
   if (db) {
     try {
       let cursor: string | undefined;

@@ -1,10 +1,11 @@
+import { CATALOG_ENDPOINT } from "./catalog-endpoint";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { fetchMedicinesPage } from "./medicines-appwrite-page";
 // apps/web/src/lib/appwrite-cache-client.ts
 import { Client, Databases, Query } from "appwrite";
 import { hasArabicScript } from "@/lib/arabic-transliterate";
 
-const APPWRITE_ENDPOINT = import.meta.env.VITE_APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
+const APPWRITE_ENDPOINT = CATALOG_ENDPOINT; // catalog reads: AWS when VITE_CATALOG_API_ENDPOINT is set
 const APPWRITE_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
 const APPWRITE_DATABASE_ID = import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_support_hub";
 const MEDICINES_COLLECTION_ID = import.meta.env.VITE_APPWRITE_MEDICINES_COLLECTION_ID || "medicines";

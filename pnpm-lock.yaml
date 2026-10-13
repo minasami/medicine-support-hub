@@ -239,6 +239,9 @@ importers:
       barcode-detector:
         specifier: ^3.0.0
         version: 3.2.1
+      brotli-dec-wasm:
+        specifier: 2.3.2
+        version: 2.3.2
       capacitor-native-settings:
         specifier: ^6.0.6
         version: 6.0.6(@capacitor/core@6.2.1)
@@ -1540,6 +1543,9 @@ packages:
 
   brace-expansion@2.1.4:
     resolution: {integrity: sha512-hGfVzPxthbf3+2yjg/RBs60cB0FhqBS/zvdV/4wn4/BmN0bNMMHPc4V/BbFieqf1TKAGGAHnY4eSjajCl0f2Xg==}
+
+  brotli-dec-wasm@2.3.2:
+    resolution: {integrity: sha512-5H+k8eVLIJY6B4olN2HP9QzJAxcplf0jV7mWnkpxvOSeUE9Npg3dQ2pgLn30a9MUFHNro1iSmtdu6VNdlb+TIw==}
 
   browserslist@4.28.2:
     resolution: {integrity: sha512-48xSriZYYg+8qXna9kwqjIVzuQxi+KYWp2+5nCYnYKPTr0LvD89Jqk2Or5ogxz0NUMfIjhh2lIUX/LyX9B4oIg==}
@@ -3648,6 +3654,8 @@ snapshots:
   brace-expansion@2.1.4:
     dependencies:
       balanced-match: 1.0.2
+
+  brotli-dec-wasm@2.3.2: {}
 
   browserslist@4.28.2:
     dependencies:
