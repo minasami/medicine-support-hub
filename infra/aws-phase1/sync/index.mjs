@@ -26,10 +26,10 @@ async function get(t, qs) {
 export const handler = async (ev = {}) => {
   const started = Date.now();
   const state = Object.fromEntries((await loader({ op: 'state_get' })).map(r => [r.tbl, r.watermark]));
-  // Full id reconcile (hard deletions) once a day (first run after 03:00 UTC) or on demand. It reads every id
-  // (~100k documents), so it is kept daily to stay well inside Appwrite read quotas; merges/hides travel as normal updates.
-  const now = new Date();
-  const reconcile = ev.reconcile ?? (now.getUTCHours() === 3 && now.getUTCMinutes() < 15);
+  // Full id reconcile (hard deletions) runs ONLY on demand: invoke with {"reconcile": true}. It reads every id
+  // (~100k documents = ~100k billed Appwrite reads, `select` does not reduce billing), so it must never run on a
+  // schedule. Merges/hides travel as normal updates through the incremental sync.
+  const reconcile = ev.reconcile === true;
   const summary = { at: new Date().toISOString(), reconcile, tables: {} };
   for (const t of (ev.tables || TABLES)) {
     const s = { fetched: 0, changed: 0 };
