@@ -6,7 +6,7 @@ import {
   parseBody,
   requirePlatformAdmin,
   sendJson,
-} from "./_platform-server.js";
+} from "../../api/_platform-server.js";
 
 const SNAPSHOT_PATHS = [
   join(process.cwd(), "apps/web/src/data/sellout-mounjaro.json"),

@@ -187,3 +187,14 @@ Reviewing the real patient/company sign-in path exposed an existing fail-open UI
 Nine regression checks execute the provider's actual auth functions against a controlled SDK boundary: invalid credentials, transport failure, absent configuration, confirmed identity/expiry, registration errors, partial registration, successful registration, verified-cookie recovery, and rejection of stale local identity. These are automated boundary tests, not a completed end-to-end browser login. CI runs the new tests before typechecking.
 
 Remaining gates: live full-app sign-in with a test account, genuine browser transport interruption, and provider-specific build failures. Vercel integration has been requested for deployment-log access; Cloudflare build output from GitHub still contains no failure reason. No merge, production activation or Hostinger change is included.
+
+
+### October 13: Vercel diagnostics and runner disk follow-up
+
+Authenticated Vercel logs confirmed the web project's wrong output/build settings and the duplicate MCP project's incorrect repository root. A deployment-specific MCP preview using `apps/mcp-server` reached READY (`dpl_vN6NKZXmF48359bbfXEDkpy5CWic`). No permanent project configuration or production alias was changed.
+
+The web preview built with `pnpm run build` and `apps/web/dist/public`, then hit the Hobby plan's 12-function cap. Root `vercel.json` now records the correct web build/output settings. Eight existing handlers share an explicit URL dispatcher, reducing root API entrypoints from 18 to 11. Handler logic and authorization remain unchanged; only helper import paths moved. Four regression checks cover forwarding the same request/response objects, retaining authorization responses, rejecting unknown paths/query overrides, module loading and error propagation. An existing extra closing brace in entity metadata was also removed.
+
+Android on `149b6056` failed before app launch: the emulator still demanded 7,372.80 MB despite the 4096M input, while only 6,886.08 MB remained. CI now removes unused preinstalled .NET/Haskell/Boost files on the disposable runner before boot. This follow-up needs CI verification.
+
+Permanent MCP root correction affects future deployments and has not been applied. Cloudflare logs, live full-app login and actual transport-interruption testing remain outstanding. The Vercel protected-preview fetch also returned an internal error while obtaining deployment access; protection was not disabled.

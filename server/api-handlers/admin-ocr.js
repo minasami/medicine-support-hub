@@ -1,5 +1,5 @@
 import { createHash, createSign } from "node:crypto";
-import { errorStatus, parseBody, requirePlatformAdmin, sendJson, supabaseRest } from "./_platform-server.js";
+import { errorStatus, parseBody, requirePlatformAdmin, sendJson, supabaseRest } from "../../api/_platform-server.js";
 
 const ALLOWED_MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/tiff", "image/webp"]);
 

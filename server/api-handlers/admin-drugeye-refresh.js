@@ -24,7 +24,7 @@ import {
   parseBody,
   requirePlatformAdmin,
   sendJson,
-} from "./_platform-server.js";
+} from "../../api/_platform-server.js";
 
 const DRUGEYE_URL =
   process.env.DRUGEYE_SEARCH_URL ||

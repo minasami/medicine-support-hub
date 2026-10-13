@@ -68,7 +68,6 @@ async function supabaseRequest(path) {
   } catch {}
   return [];
 }
-}
 
 function replaceTag(html, pattern, replacement) {
   return pattern.test(html) ? html.replace(pattern, replacement) : html.replace("</head>", `    ${replacement}\n  </head>`);
