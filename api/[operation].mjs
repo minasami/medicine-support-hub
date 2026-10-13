@@ -23,8 +23,15 @@ export function createHandler(routes = handlers) {
       return;
     }
     const module = await routes[name]();
-    return module.default(request, response);
+    // Vercel transpiles the existing .js ESM handlers to CommonJS. Dynamic
+    // import then wraps their exported default in a second default property.
+    const target = typeof module.default === "function"
+      ? module.default
+      : module.default?.default;
+    if (typeof target !== "function") throw new Error("API handler unavailable");
+    return target(request, response);
   };
 }
 
 export default createHandler();
+
