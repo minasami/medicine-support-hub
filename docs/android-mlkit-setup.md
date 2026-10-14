@@ -6,7 +6,7 @@
 |------|--------|
 | `android/` shell | Present (Capacitor-generated) |
 | `applicationId` | `com.medicinesupporthub.app` (`app/build.gradle`) |
-| `minSdk` / `targetSdk` | **22** / **34** (`variables.gradle`) — OK for ML Kit |
+| `minSdk` / `targetSdk` | **24** / **34** (`variables.gradle`) — OK for ML Kit |
 | `AndroidManifest.xml` (before fix) | Only `INTERNET` — **missing camera + ML Kit meta-data** |
 | `AndroidManifest.xml` (after fix) | `CAMERA`, `FLASHLIGHT`, optional camera features, `barcode_ui` meta-data |
 | `capacitor.settings.gradle` | Only `:capacitor-android` until **`pnpm install` + `npx cap sync`** registers the ML Kit plugin |
