@@ -53,19 +53,22 @@ function harness(overrides = {}, configured = true) {
     async getSession() {
       return { $id: "recovered-session" };
     },
+    async deleteSession() {},
     ...overrides,
   };
   const code = ts.transpileModule(
     [
       "signIn",
       "signUp",
+      "signOut",
+      "applySession",
       "applyAppwriteUserSession",
       "recoverAppwriteSession",
       "bootstrap",
     ]
       .map((name) => functions.get(name))
       .join("\n") +
-      "\nglobalThis.api = { signIn, signUp, bootstrap, initial: " +
+      "\nglobalThis.api = { signIn, signUp, signOut, bootstrap, initial: " +
       initialSession +
       " };",
     { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
@@ -78,7 +81,10 @@ function harness(overrides = {}, configured = true) {
       }
     },
     AppwriteID: { unique: () => "new-user" },
-    applySession: (s) => applied.push(s),
+    sessionRevision: { current: 0 },
+    setSession: (s) => applied.push(s),
+    saveSession: () => {},
+    setProfile: () => {},
     loadSession: () => ({ access_token: "old-fabricated-session" }),
     readOAuthSession: () => ({ access_token: "unverified-hash-token" }),
     isNativePlatform: () => false,
@@ -191,4 +197,67 @@ test("invalid cookie leaves cached local identity signed out", async () => {
   assert.equal(h.api.initial(), null);
   await h.api.bootstrap();
   assert.equal(h.applied.length, 0);
+});
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+for (const delayedMethod of ["get", "getSession"]) {
+  test(`startup recovery cannot restore a signed-out account after pending ${delayedMethod}`, async () => {
+    const started = deferred();
+    const response = deferred();
+    const h = harness({
+      [delayedMethod]: async () => {
+        started.resolve();
+        return response.promise;
+      },
+    });
+    const recovery = h.api.bootstrap();
+    await started.promise;
+    h.api.signOut();
+    response.resolve(delayedMethod === "get"
+      ? { $id: "old-user", email: "old@example.invalid" }
+      : { $id: "old-session" });
+    await recovery;
+    assert.deepEqual(h.applied, [null]);
+  });
+}
+
+test("startup recovery cannot overwrite a newer confirmed sign-in", async () => {
+  const started = deferred();
+  const response = deferred();
+  const h = harness({ getSession: async () => {
+    started.resolve();
+    return response.promise;
+  } });
+  const recovery = h.api.bootstrap();
+  await started.promise;
+  await h.api.signIn("new@example.invalid", "unused");
+  response.resolve({ $id: "old-session" });
+  await recovery;
+  assert.equal(h.applied.length, 1);
+  assert.equal(h.applied[0].user.id, "server-user");
+});
+
+test("starting a sign-in invalidates recovery before the login response arrives", async () => {
+  const started = deferred();
+  const recovered = deferred();
+  const login = deferred();
+  const h = harness({
+    getSession: async () => { started.resolve(); return recovered.promise; },
+    createEmailPasswordSession: async () => login.promise,
+  });
+  const recovery = h.api.bootstrap();
+  await started.promise;
+  const signingIn = h.api.signIn("new@example.invalid", "unused");
+  recovered.resolve({ $id: "old-session" });
+  await recovery;
+  assert.equal(h.applied.length, 0);
+  login.resolve({ $id: "new-session", userId: "new-user", expire: "2027-01-01T00:00:00Z" });
+  await signingIn;
+  assert.equal(h.applied.length, 1);
+  assert.equal(h.applied[0].user.id, "new-user");
 });

@@ -1017,8 +1017,10 @@ export function PatientAuthProvider({
   );
   const [profile, setProfile] = useState<PatientProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const sessionRevision = useRef(0);
 
   function applySession(next: SupabaseSession | null) {
+    sessionRevision.current += 1;
     setSession(next);
     saveSession(next);
   }
@@ -1046,6 +1048,7 @@ export function PatientAuthProvider({
 
   async function recoverAppwriteSession(): Promise<SupabaseSession | null> {
     if (!appwriteClient) return null;
+    const revision = sessionRevision.current;
     try {
       const account = new AppwriteAccount(appwriteClient);
       const user = await account.get();
@@ -1055,6 +1058,9 @@ export function PatientAuthProvider({
         const current = await account.getSession("current");
         if (current?.$id) sessionId = current.$id;
       } catch {}
+      // A startup read must not restore an account after sign-out or replace
+      // a newer sign-in while its SDK requests were in flight.
+      if (revision !== sessionRevision.current) return null;
       return applyAppwriteUserSession(user, sessionId);
     } catch {
       return null;
@@ -1447,6 +1453,7 @@ export function PatientAuthProvider({
 
   async function signIn(email: string, password: string) {
     if (!appwriteClient) throw new Error("Sign in is unavailable. Please try again later.");
+    sessionRevision.current += 1;
     const account = new AppwriteAccount(appwriteClient);
     const appwriteSession = await account.createEmailPasswordSession(email, password);
     const userSession: SupabaseSession = {
