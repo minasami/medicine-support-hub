@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: MedS Hub phase 2 private encrypted storage bucket + edge-api Lambda on the phase 1 HTTP API. No Rx data.
+Parameters:
+  HttpApiId: {Type: String, Default: t8s0eaytq4, Description: phase 1 HTTP API}
+  ApiRoleArn: {Type: String, Description: 'phase 1 ApiRole ARN - VPC access and rds-db connect, read-only catalog user'}
+  LambdaSgId: {Type: AWS::EC2::SecurityGroup::Id}
+  SubnetIds: {Type: 'List<AWS::EC2::Subnet::Id>'}
+  DbHost: {Type: String}
+  DbName: {Type: String, Default: medshub}
+  DbUser: {Type: String, Description: same read-only IAM DB user as phase 1 ApiFn}
+Resources:
+  StorageKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: meds-hub app storage (non-Rx)
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement: [{Sid: Root, Effect: Allow, Principal: {AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'}, Action: 'kms:*', Resource: '*'}]
+      Tags: [{Key: project, Value: meds-hub}]
+  StorageBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'meds-hub-storage-${AWS::AccountId}-${AWS::Region}'
+      VersioningConfiguration: {Status: Enabled}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: 'aws:kms', KMSMasterKeyID: !GetAtt StorageKey.Arn}, BucketKeyEnabled: true}]
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      LifecycleConfiguration: {Rules: [{Id: old-versions, Status: Enabled, NoncurrentVersionExpiration: {NoncurrentDays: 90}}]}
+      Tags: [{Key: project, Value: meds-hub}, {Key: data-class, Value: non-rx}]
+  StorageBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref StorageBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - {Sid: TlsOnly, Effect: Deny, Principal: '*', Action: 's3:*', Resource: [!GetAtt StorageBucket.Arn, !Sub '${StorageBucket.Arn}/*'], Condition: {Bool: {'aws:SecureTransport': 'false'}}}
+          - {Sid: KmsOnly, Effect: Deny, Principal: '*', Action: 's3:PutObject', Resource: !Sub '${StorageBucket.Arn}/*', Condition: {StringNotEqualsIfExists: {'s3:x-amz-server-side-encryption': 'aws:kms'}}}
+  EdgeFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 10
+      Role: !Ref ApiRoleArn
+      FunctionName: meds-hub-edge-api
+      # real code pushed via update-function-code (same pattern as phase 1)
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      VpcConfig: {SecurityGroupIds: [!Ref LambdaSgId], SubnetIds: !Ref SubnetIds}
+      Environment: {Variables: {DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: !Ref DbUser}}
+      Tags: [{Key: project, Value: meds-hub}]
+  EdgeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub '/aws/lambda/${EdgeFn}', RetentionInDays: 30}
+  EdgeIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties: {ApiId: !Ref HttpApiId, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt EdgeFn.Arn, PayloadFormatVersion: '2.0'}
+  EdgeRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApiId, RouteKey: 'ANY /edge/{proxy+}', Target: !Sub 'integrations/${EdgeIntegration}'}
+  EdgeRouteRoot:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApiId, RouteKey: 'ANY /edge', Target: !Sub 'integrations/${EdgeIntegration}'}
+  EdgePerm:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref EdgeFn, Action: lambda:InvokeFunction, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApiId}/*/*/edge*'}
+Outputs:
+  StorageBucketName: {Value: !Ref StorageBucket}
+  EdgeBase: {Value: !Sub 'https://${HttpApiId}.execute-api.${AWS::Region}.amazonaws.com/edge'}
