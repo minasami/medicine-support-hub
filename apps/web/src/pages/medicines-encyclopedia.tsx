@@ -48,6 +48,8 @@ import {
   type CompanyHit,
 } from "@/lib/company-search-hits";
 import { suggestDidYouMean, type DidYouMeanSuggestion } from "@/lib/did-you-mean";
+import { SearchAliasSuggest } from "@/components/search-alias-suggest";
+import { recordSearchClick } from "@/lib/search-aliases/api";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useRole } from "@/lib/role";
 import { isPlatformAdminUser } from "@/lib/platform-admin";
@@ -404,6 +406,12 @@ export default function MedicinesEncyclopediaPage() {
             {"?"}
           </div>
         ) : null}
+        {query.trim() && !loading && displayItems.length > 0 ? (
+          <SearchAliasSuggest
+            query={query}
+            items={displayItems.filter((i): i is typeof i & { canonical_id: number } => typeof i.canonical_id === "number")}
+          />
+        ) : null}
       </div>
 
       {error && !offline ? (
@@ -616,7 +624,7 @@ export default function MedicinesEncyclopediaPage() {
                   : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"
             }
           >
-            {displayItems.map((item) => (
+            {displayItems.map((item, itemIndex) => (
               <div
                 key={item.$id || `${item.canonical_id}-${item.name_en}`}
                 onClick={() => {
@@ -627,6 +635,10 @@ export default function MedicinesEncyclopediaPage() {
                     canonicalId: item.canonical_id,
                     source: "encyclopedia",
                   });
+                  // Collaborative aliases (flag off by default): anonymous, only after poor results.
+                  if (query.trim() && typeof item.canonical_id === "number") {
+                    recordSearchClick(query, item.canonical_id, total, itemIndex + 1);
+                  }
                 }}
               >
                 <EncyclopediaCatalogCard

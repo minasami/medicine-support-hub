@@ -18,9 +18,20 @@ export function loadCatalog(dir = catalogDir) {
   return { version: manifest.version, dataAsOf: manifest.dataAsOf, medicines };
 }
 
-export async function evaluate(queries = QUERIES, snapshot = loadCatalog()) {
+/** TEST-ONLY: `seedAsApproved` treats every seed alias as pharmacist-approved (the app never does this). */
+export async function evaluate(queries = QUERIES, snapshot = loadCatalog(), { seedAsApproved = false, approved = false } = {}) {
   const core = await importWebModule('src/lib/catalog-search-core.ts');
   const index = new core.CatalogSearchIndex(snapshot);
+  if (seedAsApproved) {
+    const al = await importWebModule('src/lib/search-aliases/aliases.ts');
+    const seed = JSON.parse(fs.readFileSync(path.join(here, '../apps/web/src/data/search-aliases.seed.json'), 'utf8'));
+    index.setAliases(al.buildAliasLookup(al.asApprovedForEval(seed.entries)));
+  }
+  if (approved) {
+    const al = await importWebModule('src/lib/search-aliases/aliases.ts');
+    const ap = JSON.parse(fs.readFileSync(path.join(here, '../apps/web/src/data/search-aliases.approved.json'), 'utf8'));
+    index.setAliases(al.buildAliasLookup(al.approvedOnly(ap.entries)));
+  }
   const results = [];
   for (const { q, expect, kind, set } of queries) {
     const t0 = performance.now();
@@ -45,7 +56,7 @@ export async function evaluate(queries = QUERIES, snapshot = loadCatalog()) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { summary, results } = await evaluate();
+  const { summary, results } = await evaluate(QUERIES, loadCatalog(), { seedAsApproved: process.argv.includes('--seed-as-approved'), approved: process.argv.includes('--approved') });
   if (process.argv.includes('--json')) console.log(JSON.stringify({ summary, results }, null, 1));
   else {
     for (const r of results) console.log(`${r.rank ?? (r.found ? 'F' : '-')}\t${r.set}\t${r.kind}\t${r.q}\t=> ${r.top1}`);
