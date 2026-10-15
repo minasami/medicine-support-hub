@@ -67,3 +67,32 @@ test('generic → brand via ingredient, incl. brand-family hint for rows with a 
   assert.ok(r.includes(1) && r.includes(2) && r.includes(3), JSON.stringify(r));
   assert.ok(!ids('active').includes(2), 'placeholder text is not searchable');
 });
+
+const forms = await importWebModule('src/lib/form-words.ts');
+
+test('Latin/Arabizi sound-alike key (typo candidates only)', () => {
+  assert.equal(norm.latinSoundToken('bandol'), norm.latinSoundToken('panadol'));
+  assert.equal(norm.latinSoundToken('kitofan'), norm.latinSoundToken('ketofan'));
+  assert.equal(norm.latinSoundToken('glocophage'), norm.latinSoundToken('glucophage'));
+  assert.equal(norm.latinSoundToken('voltarin'), norm.latinSoundToken('voltaren'));
+  assert.equal(norm.latinSoundToken('بنادول'), 'بنادول', 'Arabic untouched');
+  assert.equal(norm.latinSoundToken('500'), '500');
+});
+
+test('form words are optional and only boost within a tier', () => {
+  assert.deepEqual(forms.splitFormWords('لبوس كيتوفان'), { core: 'كيتوفان', groups: ['supp'] });
+  assert.deepEqual(forms.splitFormWords('شراب بروفين للاطفال'), { core: 'بروفين', groups: ['syrup', 'ped'] });
+  assert.deepEqual(forms.splitFormWords('فوار سي').groups, [], 'core < 4 letters keeps the query intact');
+  assert.deepEqual(forms.splitFormWords('شراب').groups, [], 'a form word alone is still a normal query');
+  const r = [
+    { canonical_id: 1, name_en: 'KETOFAN 25 MG 20 TABS', name_ar: 'كيتوفان 25 مجم 20 قرص' },
+    { canonical_id: 2, name_en: 'KETOFAN 100 MG 5 SUPP.', name_ar: 'كيتوفان 100 مجم 5 اقماع' },
+    { canonical_id: 3, name_en: 'GLYCERIN ADULT 6 SUPP', name_ar: 'جلسرين لبوس' },
+    { canonical_id: 4, name_en: 'PANADOL EXTRA', name_ar: 'بنادول اكسترا' },
+  ];
+  const ix = new core.CatalogSearchIndex({ version: 'f', dataAsOf: null, medicines: r });
+  const got = ix.search({ term: 'لبوس كيتوفان', limit: 10 }).items.map(i => i.canonical_id);
+  assert.deepEqual(got.slice(0, 2), [2, 1]);
+  assert.ok(!got.includes(3), 'a row matching only the form word is not returned');
+  assert.ok(ix.search({ term: 'bandol', limit: 10 }).items.some(i => i.canonical_id === 4));
+});

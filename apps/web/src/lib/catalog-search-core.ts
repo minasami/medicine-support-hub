@@ -11,7 +11,8 @@
  */
 import type { CatalogRow } from "./local-catalog";
 import type { MedicineListItem, MedicinePageFilters, MedicineSort } from "./medicines-appwrite-page";
-import { normalizeSearchKey, hasArabicScript, arabicSoundToken, arabicSkeletonToken } from "./arabic-normalize";
+import { normalizeSearchKey, hasArabicScript, arabicSoundToken, arabicSkeletonToken, latinSoundToken } from "./arabic-normalize";
+import { splitFormWords, nameHasForm } from "./form-words";
 import { expandSearchQuery, EXPAND_MAX } from "./expand-search-query";
 import { rankMedicineResults } from "./rank-medicine-results";
 import { hasActiveFilters, medicineMatchesFilters, type FilterableMedicine } from "./encyclopedia-filters";
@@ -254,6 +255,11 @@ export class CatalogSearchIndex {
       const sk = arabicSkeletonToken(tok);
       if (sk.length >= 4) add("k:" + sk, v);
     });
+    this.vocab!.forEach((tok, v) => {
+      if (tok.length < 4 || !/^[a-z]+$/.test(tok)) return;
+      const ls = latinSoundToken(tok);
+      if (ls.length >= 4) add("l:" + ls, v);
+    });
     this.soundIndex = idx;
     return idx;
   }
@@ -336,7 +342,7 @@ export class CatalogSearchIndex {
       // 1-edit typo for words >= 5 letters, or Arabic sound-alike / long-vowel-skeleton equality).
       this.ensureVocab();
       const vocab = this.vocab!;
-      const sound = qTokens.some(hasArabicScript) ? this.ensureSoundIndex() : null;
+      const sound = this.ensureSoundIndex();
       const perToken: Uint8Array[] = qTokens.map(q => {
         const rowsFor = new Uint8Array(n);
         const mark2 = (v: number, level: number) => { for (const i of this.postings![v]) if (rowsFor[i] < level) rowsFor[i] = level; };
@@ -353,7 +359,15 @@ export class CatalogSearchIndex {
             mark2(v, cand === tok && d <= 1 && q.length >= 5 ? 2 : 1);
           }
         }
-        if (sound && hasArabicScript(q)) {
+        if (/^[a-z]+$/.test(q)) {
+          // English/Arabizi sound-alike ("bandol" → PANADOL): same skeleton AND a bounded edit distance.
+          const ls = latinSoundToken(q);
+          const maxD = Math.max(2, Math.floor(q.length * 0.34));
+          if (ls.length >= 4) for (const v of sound.get("l:" + ls) || []) {
+            if (levenshteinRaw(q, vocab[v]) <= maxD) mark2(v, 2);
+          }
+        }
+        if (hasArabicScript(q)) {
           for (const v of sound.get("s:" + arabicSoundToken(q)) || []) mark2(v, 2);
           const sk = arabicSkeletonToken(q);
           // Skeletons of 3 letters collide too often (ميلجه vs ملغي "cancelled"), so they need >= 4.
@@ -439,11 +453,19 @@ export class CatalogSearchIndex {
       }
       result.sort((a, b) => rank[a] - rank[b]);
     } else {
-      const { hits, fuzzy, strongFuzzy, primary, probes } = this.match(term);
+      // Dosage-form / audience words are optional: match on the rest, boost rows of that form.
+      const { core, groups } = splitFormWords(normalizeSearchKey(term));
+      const matchTerm = groups.length ? core : term;
+      const { hits, fuzzy, strongFuzzy, primary, probes } = this.match(matchTerm);
       const filtered = useFilters ? hits.filter(i => medicineMatchesFilters(this.rows[i] as FilterableMedicine, rest)) : hits;
       if (sort === "search_score") {
         const tiers = new Map<number, number>();
-        for (const i of filtered) tiers.set(i, this.tier(i, primary, fuzzy, strongFuzzy, probes));
+        for (const i of filtered) {
+          const t = this.tier(i, primary, fuzzy, strongFuzzy, probes);
+          // Within its tier only (never across tiers): rows whose name has the requested form first.
+          const formBoost = groups.length && (nameHasForm(this.keys.nameEn[i], groups) || nameHasForm(this.keys.nameAr[i], groups));
+          tiers.set(i, formBoost ? t - 0.001 : t);
+        }
         const nameLen = (i: number) => (this.keys.nameEn[i] || this.keys.nameAr[i]).length;
         filtered.sort((a, b) => tiers.get(a)! - tiers.get(b)! || rank[a] - rank[b] || nameLen(a) - nameLen(b) ||
           this.rows[a].canonical_id - this.rows[b].canonical_id);
@@ -457,7 +479,7 @@ export class CatalogSearchIndex {
           let b = a;
           const t = tiers.get(byItem.get(items[a])!);
           while (b < items.length && tiers.get(byItem.get(items[b])!) === t) b++;
-          reranked.push(...rankMedicineResults(items.slice(a, b), term).map(it => byItem.get(it)!));
+          reranked.push(...rankMedicineResults(items.slice(a, b), matchTerm).map(it => byItem.get(it)!));
           a = b;
         }
         result = reranked.concat(filtered.slice(RANK_WINDOW));
