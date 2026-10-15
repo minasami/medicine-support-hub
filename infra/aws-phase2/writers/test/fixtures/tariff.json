@@ -1,0 +1,4 @@
+{ "tariff_list_version": "fixture-2026-10", "products": [
+  { "name_en": "Concor 5mg Film-Coated Tablets", "official_tariff_egp": 66 },
+  { "name_en": "Antinal 220mg Capsules", "official_tariff_egp": 33 },
+  { "name_en": "Totally Unknown Product XYZ", "official_tariff_egp": 10 } ] }
