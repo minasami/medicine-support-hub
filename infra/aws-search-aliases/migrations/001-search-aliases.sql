@@ -59,8 +59,5 @@ CREATE TABLE IF NOT EXISTS search.alias_audit (
 );
 REVOKE UPDATE, DELETE ON search.alias_audit FROM PUBLIC;
 
--- Roles (created in phase 1 style): the public API role may only insert signals/suggestions and read approved.
--- GRANT USAGE ON SCHEMA search TO catalog_api;
--- GRANT INSERT ON search.click_signals TO catalog_api;
--- GRANT SELECT, INSERT, UPDATE ON search.aliases, search.rate_limits TO catalog_api;
--- GRANT INSERT, SELECT ON search.alias_audit TO catalog_api;
+-- Roles: see 001b-search-api-role.sql (dedicated least-privilege role search_api).
+-- catalog_api is NOT used: it is read-only (default_transaction_read_only = on).
