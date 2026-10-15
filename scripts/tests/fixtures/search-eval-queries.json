@@ -1,0 +1,425 @@
+{
+ "_doc": "Search quality gate. A query hits when a top-N result's name_en contains `expect` (case-insensitive). Thresholds in search-eval-thresholds.json only ever go UP.",
+ "queries": [
+  {
+   "q": "بندول",
+   "expect": "panadol",
+   "kind": "ar-colloquial",
+   "set": "core"
+  },
+  {
+   "q": "البنادول",
+   "expect": "panadol",
+   "kind": "ar-al-prefix",
+   "set": "core"
+  },
+  {
+   "q": "بانادول اكسترا",
+   "expect": "panadol",
+   "kind": "ar-spelling",
+   "set": "core"
+  },
+  {
+   "q": "اوغمنتين",
+   "expect": "augmentin",
+   "kind": "ar-ghain-vs-jeem",
+   "set": "core"
+  },
+  {
+   "q": "أوجمانتين",
+   "expect": "augmentin",
+   "kind": "ar-extra-alef",
+   "set": "core"
+  },
+  {
+   "q": "بروفن",
+   "expect": "brufen",
+   "kind": "ar-short-vowel",
+   "set": "core"
+  },
+  {
+   "q": "كتافلام",
+   "expect": "cataflam",
+   "kind": "ar-dropped-alef",
+   "set": "core"
+  },
+  {
+   "q": "كاتافلم",
+   "expect": "cataflam",
+   "kind": "ar-dropped-alef",
+   "set": "core"
+  },
+  {
+   "q": "فولتارين جل",
+   "expect": "voltaren",
+   "kind": "ar-plus-form",
+   "set": "core"
+  },
+  {
+   "q": "فلتارين",
+   "expect": "voltaren",
+   "kind": "ar-dropped-waw",
+   "set": "core"
+  },
+  {
+   "q": "انتينال",
+   "expect": "antinal",
+   "kind": "ar-hamza",
+   "set": "core"
+  },
+  {
+   "q": "انتنال",
+   "expect": "antinal",
+   "kind": "ar-dropped-yaa",
+   "set": "core"
+  },
+  {
+   "q": "فلاجل",
+   "expect": "flagyl",
+   "kind": "ar-dropped-yaa",
+   "set": "core"
+  },
+  {
+   "q": "فلاچيل",
+   "expect": "flagyl",
+   "kind": "ar-che-letter",
+   "set": "core"
+  },
+  {
+   "q": "كونجيستال",
+   "expect": "congestal",
+   "kind": "ar-extra-yaa",
+   "set": "core"
+  },
+  {
+   "q": "كونجستال برد",
+   "expect": "congestal",
+   "kind": "ar-plus-colloquial",
+   "set": "core"
+  },
+  {
+   "q": "كومتركس",
+   "expect": "comtrex",
+   "kind": "ar-dropped-yaa",
+   "set": "core"
+  },
+  {
+   "q": "اوترفين",
+   "expect": "otrivin",
+   "kind": "ar-dropped-yaa",
+   "set": "core"
+  },
+  {
+   "q": "نكسيوم",
+   "expect": "nexium",
+   "kind": "ar-dropped-yaa",
+   "set": "core"
+  },
+  {
+   "q": "بوسكوبان",
+   "expect": "buscopan",
+   "kind": "ar-extra-waw",
+   "set": "core"
+  },
+  {
+   "q": "موتيليم",
+   "expect": "motilium",
+   "kind": "ar-dropped-waw",
+   "set": "core"
+  },
+  {
+   "q": "جلوكوفاچ",
+   "expect": "glucophage",
+   "kind": "ar-che-letter",
+   "set": "core"
+  },
+  {
+   "q": "جلكوفاج",
+   "expect": "glucophage",
+   "kind": "ar-dropped-waw",
+   "set": "core"
+  },
+  {
+   "q": "كيتوفين",
+   "expect": "ketofan",
+   "kind": "ar-vowel-swap",
+   "set": "core"
+  },
+  {
+   "q": "زيثرون",
+   "expect": "xithrone",
+   "kind": "ar-exact",
+   "set": "core"
+  },
+  {
+   "q": "زسرون",
+   "expect": "xithrone",
+   "kind": "ar-tha-as-seen",
+   "set": "core"
+  },
+  {
+   "q": "دفلون",
+   "expect": "daflon",
+   "kind": "ar-dropped-alef",
+   "set": "core"
+  },
+  {
+   "q": "فيوسيدين",
+   "expect": "fucidin",
+   "kind": "ar-exact",
+   "set": "core"
+  },
+  {
+   "q": "فوسيدين",
+   "expect": "fucidin",
+   "kind": "ar-spelling",
+   "set": "core"
+  },
+  {
+   "q": "ميلجه",
+   "expect": "milga",
+   "kind": "ar-taa-haa",
+   "set": "core"
+  },
+  {
+   "q": "اسبوسيد",
+   "expect": "aspocid",
+   "kind": "ar-exact",
+   "set": "core"
+  },
+  {
+   "q": "تجريتول",
+   "expect": "tegretol",
+   "kind": "ar-dropped-yaa",
+   "set": "core"
+  },
+  {
+   "q": "ديباكين",
+   "expect": "depakine",
+   "kind": "ar-spelling",
+   "set": "core"
+  },
+  {
+   "q": "بلافكس",
+   "expect": "plavix",
+   "kind": "ar-dropped-yaa",
+   "set": "core"
+  },
+  {
+   "q": "ليريكا",
+   "expect": "lyrica",
+   "kind": "ar-exact",
+   "set": "core"
+  },
+  {
+   "q": "panadool",
+   "expect": "panadol",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "augmantin",
+   "expect": "augmentin",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "cataflm",
+   "expect": "cataflam",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "voltarin",
+   "expect": "voltaren",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "flagil",
+   "expect": "flagyl",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "congestl",
+   "expect": "congestal",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "nexiom",
+   "expect": "nexium",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "glocophage",
+   "expect": "glucophage",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "brofen",
+   "expect": "brufen",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "kitofan",
+   "expect": "ketofan",
+   "kind": "en-arabizi",
+   "set": "core"
+  },
+  {
+   "q": "zethromax",
+   "expect": "zithromax",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "bandol",
+   "expect": "panadol",
+   "kind": "en-arabizi-b-p",
+   "set": "core"
+  },
+  {
+   "q": "telfas",
+   "expect": "telfast",
+   "kind": "en-truncated",
+   "set": "core"
+  },
+  {
+   "q": "feroglobine",
+   "expect": "feroglobin",
+   "kind": "en-french",
+   "set": "core"
+  },
+  {
+   "q": "antinall",
+   "expect": "antinal",
+   "kind": "en-typo",
+   "set": "core"
+  },
+  {
+   "q": "باراسيتامول",
+   "expect": "panadol",
+   "kind": "generic-ar->brand",
+   "set": "hard"
+  },
+  {
+   "q": "paracetamol",
+   "expect": "paracetamol",
+   "kind": "generic-en (any product)",
+   "set": "hard"
+  },
+  {
+   "q": "ايبوبروفين",
+   "expect": "brufen",
+   "kind": "generic-ar->brand",
+   "set": "hard"
+  },
+  {
+   "q": "ديكلوفيناك",
+   "expect": "cataflam",
+   "kind": "generic-ar->brand",
+   "set": "hard"
+  },
+  {
+   "q": "diclofenac potassium",
+   "expect": "cataflam",
+   "kind": "generic-en->brand",
+   "set": "hard"
+  },
+  {
+   "q": "اموكسيسيلين",
+   "expect": "amox",
+   "kind": "generic-ar",
+   "set": "hard"
+  },
+  {
+   "q": "metformin",
+   "expect": "glucophage",
+   "kind": "generic-en->brand",
+   "set": "hard"
+  },
+  {
+   "q": "اوميبرازول",
+   "expect": "omepra",
+   "kind": "generic-ar",
+   "set": "hard"
+  },
+  {
+   "q": "بنادول احمر",
+   "expect": "panadol extra",
+   "kind": "nickname-colour",
+   "set": "hard"
+  },
+  {
+   "q": "بنادول ازرق",
+   "expect": "panadol",
+   "kind": "nickname-colour",
+   "set": "hard"
+  },
+  {
+   "q": "لبوس كيتوفان",
+   "expect": "ketofan",
+   "kind": "form-word",
+   "set": "hard"
+  },
+  {
+   "q": "كيتوفان حقن",
+   "expect": "ketofan",
+   "kind": "form-word",
+   "set": "hard"
+  },
+  {
+   "q": "شراب بروفين للاطفال",
+   "expect": "brufen",
+   "kind": "form+audience",
+   "set": "hard"
+  },
+  {
+   "q": "فيتامين سي",
+   "expect": "vit",
+   "kind": "vitamin-ar",
+   "set": "hard"
+  },
+  {
+   "q": "فوار سي",
+   "expect": "c",
+   "kind": "colloquial",
+   "set": "hard"
+  },
+  {
+   "q": "كتفلم",
+   "expect": "cataflam",
+   "kind": "heavy-drop",
+   "set": "hard"
+  },
+  {
+   "q": "اجمنتن",
+   "expect": "augmentin",
+   "kind": "heavy-drop",
+   "set": "hard"
+  },
+  {
+   "q": "augmentine",
+   "expect": "augmentin",
+   "kind": "en-french",
+   "set": "hard"
+  },
+  {
+   "q": "kataflam",
+   "expect": "cataflam",
+   "kind": "arabizi-k-c",
+   "set": "hard"
+  },
+  {
+   "q": "ogmentin",
+   "expect": "augmentin",
+   "kind": "arabizi",
+   "set": "hard"
+  }
+ ]
+}

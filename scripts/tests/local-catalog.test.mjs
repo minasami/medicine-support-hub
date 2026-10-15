@@ -453,3 +453,14 @@ test('publisher uses the shared visibility policy module (same function the app 
     source_kind: null, merged_into_id: null, merged_into_canonical_id: null, $createdAt: '2026-09-20T10:00:00Z' };
   assert.equal(liveExclusionReason(slim), 'invalid_lifecycle_status');
 });
+
+test('placeholder active ingredients ("Active Ingredient") are not published; real ones are kept', () => {
+  const rows = publicRows([
+    { canonical_id: 1, name_en: 'PANADOL EXTRA', scientific_name: 'Active Ingredient' },
+    { canonical_id: 2, name_en: 'PANADOL', scientific_name: 'PARACETAMOL(ACETAMINOPHEN)' },
+    { canonical_id: 3, name_en: 'X', scientific_name: '  n/a ' },
+  ]);
+  assert.equal(rows.find(r => r.canonical_id === 1).scientific_name, undefined);
+  assert.equal(rows.find(r => r.canonical_id === 2).scientific_name, 'PARACETAMOL(ACETAMINOPHEN)');
+  assert.equal(rows.find(r => r.canonical_id === 3).scientific_name, undefined);
+});

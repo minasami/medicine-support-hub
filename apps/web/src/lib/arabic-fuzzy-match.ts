@@ -5,30 +5,13 @@
  */
 
 import { expandQueryVariants, hasArabicScript, toLatinDrugKey } from "./arabic-transliterate";
-import { normalizeUnicodeForMatch } from "./unicode-normalize";
+import { normalizeSearchKey, stripArabicDiacritics } from "./arabic-normalize";
 
-export function stripArabicDiacritics(input: string): string {
-  return normalizeUnicodeForMatch(input || "")
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
-    .replace(/\u0640/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+export { stripArabicDiacritics };
 
+/** Same key as normalizeSearchKey (one shared implementation in ./arabic-normalize). */
 export function normalizeArabicDrugName(input: string): string {
-  let s = stripArabicDiacritics(input || "");
-  s = s
-    .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
-    .replace(/\u0649/g, "\u064A")
-    .replace(/\u0629/g, "\u0647")
-    .replace(/[\u0624\u0626\u0621]/g, "")
-    .replace(/[\u0660-\u0669]/g, (d) => String("\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(d)))
-    .replace(/[.,;:!?()\[\]{}/\\|+*=~`'"]/g, " ")
-    .replace(/[-\u2013\u2014]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-  return s;
+  return normalizeSearchKey(input);
 }
 
 export const normalizeTradeName = normalizeArabicDrugName;
