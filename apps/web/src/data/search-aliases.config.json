@@ -1,0 +1,6 @@
+{
+  "_doc": "Auto-approval thresholds (shared by client tests and the AWS aggregator). Auto-approval itself is OFF unless VITE_SEARCH_ALIASES_ENABLED=true AND the server env SEARCH_ALIAS_AUTO_APPROVE=true.",
+  "promote": { "minDistinctUsers": 10, "minConfirmRate": 0.5, "minImpressions": 20, "minAgeDays": 3, "windowDays": 30, "maxReports": 0, "maxTypoDistance": 2 },
+  "demote": { "minImpressions": 20, "maxBounceRate": 0.5, "maxReports": 2, "windowDays": 14 },
+  "signals": { "minDistinctUsers": 5, "minShare": 0.6, "maxPerAnonPerDay": 1, "maxQueriesPerAnonPerDay": 20 }
+}

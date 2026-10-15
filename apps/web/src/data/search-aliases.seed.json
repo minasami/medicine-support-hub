@@ -1,0 +1,15 @@
+{
+  "_doc": "Seed aliases for search. EVERY entry is pending_review: nothing here affects search until a pharmacist approves it in /admin/search-aliases and the approved export (search-aliases.approved.json) is rebuilt. 'targets' are name_en prefixes of catalog brands (verified to exist in catalog 37581d62).",
+  "version": 1,
+  "entries": [
+    { "id": "seed-001", "kind": "generic_to_brand", "aliases": ["باراسيتامول", "paracetamol", "acetaminophen"], "targets": ["PANADOL", "ABIMOL"], "status": "pending_review", "source": "seed", "note": "Paracetamol brands" },
+    { "id": "seed-002", "kind": "generic_to_brand", "aliases": ["ايبوبروفين", "ibuprofen"], "targets": ["BRUFEN"], "status": "pending_review", "source": "seed", "note": "Some BRUFEN rows are ibuprofen+pseudoephedrine combinations" },
+    { "id": "seed-003", "kind": "generic_to_brand", "aliases": ["ديكلوفيناك", "diclofenac"], "targets": ["CATAFLAM", "VOLTAREN"], "status": "pending_review", "source": "seed", "note": "CATAFLAM = diclofenac potassium; VOLTAREN = diclofenac sodium/diethylamine" },
+    { "id": "seed-004", "kind": "generic_to_brand", "aliases": ["اموكسيسيلين", "amoxicillin", "amoxycillin"], "targets": ["AMOXIL", "IBIAMOX"], "status": "pending_review", "source": "seed", "note": "2 of 8 AMOXIL rows are amoxicillin+clavulanic acid" },
+    { "id": "seed-005", "kind": "generic_to_brand", "aliases": ["ميتفورمين", "metformin"], "targets": ["GLUCOPHAGE", "CIDOPHAGE"], "status": "pending_review", "source": "seed", "note": "" },
+    { "id": "seed-006", "kind": "generic_to_brand", "aliases": ["اسبرين", "aspirin", "اسبيرين"], "targets": ["ASPOCID", "RIVO"], "status": "pending_review", "source": "seed", "note": "Acetylsalicylic acid brands" },
+    { "id": "seed-007", "kind": "generic_to_brand", "aliases": ["نيفوروكسازيد", "nifuroxazide"], "targets": ["ANTINAL"], "status": "pending_review", "source": "seed", "note": "" },
+    { "id": "seed-008", "kind": "colloquial_spelling", "aliases": ["بندول", "bandol"], "targets": ["PANADOL"], "status": "pending_review", "source": "seed", "note": "Common Egyptian/Arabizi spelling" },
+    { "id": "seed-009", "kind": "nickname", "aliases": ["بنادول احمر", "panadol ahmar", "panadol red"], "targets": ["PANADOL EXTRA"], "status": "pending_review", "source": "seed", "note": "Colour nickname: pharmacist must confirm the red pack is Panadol Extra" }
+  ]
+}

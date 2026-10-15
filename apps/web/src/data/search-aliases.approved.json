@@ -1,0 +1,1 @@
+{ "_doc": "Pharmacist-APPROVED aliases only (exported from the moderation queue). Empty until the reviewer approves entries; used only when VITE_SEARCH_ALIASES_ENABLED=true.", "version": 1, "entries": [] }

@@ -5,6 +5,10 @@
  */
 import { getLocalCatalog, readCatalogDerived, writeCatalogDerived, type CatalogSnapshot } from "./local-catalog";
 import { CatalogSearchIndex, computeSearchKeys, isUsableSearchKeys, type CatalogSearchKeys, type SearchRequest } from "./catalog-search-core";
+import approvedAliases from "../data/search-aliases.approved.json";
+import { buildAliasLookup } from "./search-aliases/aliases";
+import { searchAliasesEnabled } from "./search-aliases/flags";
+import type { SearchAlias } from "./search-aliases/types";
 
 export type CatalogOp =
   | { op: "warm" }
@@ -29,6 +33,8 @@ async function buildIndex(snapshot: CatalogSnapshot): Promise<CatalogSearchIndex
     void writeCatalogDerived("search-keys", keys);
   }
   const next = new CatalogSearchIndex(snapshot, keys);
+  // Collaborative aliases: OFF by default; only pharmacist-approved entries are ever loaded.
+  if (searchAliasesEnabled()) next.setAliases(buildAliasLookup(approvedAliases.entries as SearchAlias[]));
   // Warm the token index for 1-2 letter queries without delaying the first answer.
   setTimeout(() => { try { next.search({ term: "a", limit: 1 }); } catch { /* ignore */ } }, 0);
   return next;

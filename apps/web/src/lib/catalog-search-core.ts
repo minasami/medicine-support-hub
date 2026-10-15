@@ -13,6 +13,7 @@ import type { CatalogRow } from "./local-catalog";
 import type { MedicineListItem, MedicinePageFilters, MedicineSort } from "./medicines-appwrite-page";
 import { normalizeSearchKey, hasArabicScript, arabicSoundToken, arabicSkeletonToken, latinSoundToken } from "./arabic-normalize";
 import { splitFormWords, nameHasForm } from "./form-words";
+import type { AliasLookup } from "./search-aliases/aliases";
 import { expandSearchQuery, EXPAND_MAX } from "./expand-search-query";
 import { rankMedicineResults } from "./rank-medicine-results";
 import { hasActiveFilters, medicineMatchesFilters, type FilterableMedicine } from "./encyclopedia-filters";
@@ -34,6 +35,7 @@ const WORD_SPLIT = /[^\p{L}\p{N}]+/u;
 export const RANK_WINDOW = 60;
 const FUZZY_MIN_EXACT = 12;
 const RESULT_CACHE_SIZE = 8;
+const ALIAS_TOP = 2;
 
 /** Source placeholders that are not an active ingredient (8.5k rows say literally "Active Ingredient"). */
 export function isPlaceholderIngredient(value: unknown): boolean {
@@ -201,6 +203,13 @@ export class CatalogSearchIndex {
   private vocab: string[] | null = null;
   private postings: Uint32Array[] | null = null;
   private soundIndex: Map<string, number[]> | null = null;
+  private aliasLookup: AliasLookup | null = null;
+
+  /** Pharmacist-approved aliases (whole query → brand name prefixes). Pass null to disable. */
+  setAliases(lookup: AliasLookup | null) {
+    this.aliasLookup = lookup;
+    this.cache.clear();
+  }
   private sortOrders = new Map<string, Int32Array>();
   private cache = new Map<string, Int32Array>();
   private companyKeys: Array<[string, string]> | null = null;
@@ -274,8 +283,9 @@ export class CatalogSearchIndex {
     }
   }
 
-  private predicates(term: string): { preds: Predicate[]; primary: string; probes: string[] } {
-    const variants = expandSearchQuery(term, EXPAND_MAX);
+  private predicates(term: string): { preds: Predicate[]; primary: string; probes: string[]; aliasTargets: string[] } {
+    const aliasTargets = this.aliasLookup ? this.aliasLookup(normalizeSearchKey(term)) : [];
+    const variants = [...expandSearchQuery(term, EXPAND_MAX), ...aliasTargets];
     const preds: Predicate[] = [];
     const seen = new Set<string>();
     const primary = normalizeSearchKey(term);
@@ -295,12 +305,12 @@ export class CatalogSearchIndex {
     }
     // Single-word probes (the term and its spelling/transliteration variants) for ingredient ranking.
     const probes = [...seen].filter(k => k.length >= 4 && !k.includes(" ") && !(k !== primary && primary.startsWith(k)));
-    return { preds, primary, probes };
+    return { preds, primary, probes, aliasTargets };
   }
 
   /** Row indices matching the text term (unordered), plus which ones only matched by fuzziness. */
-  private match(term: string): { hits: number[]; fuzzy: Set<number>; strongFuzzy: Set<number>; primary: string; probes: string[] } {
-    const { preds, primary, probes } = this.predicates(term);
+  private match(term: string): { hits: number[]; fuzzy: Set<number>; strongFuzzy: Set<number>; primary: string; probes: string[]; aliasTargets: string[] } {
+    const { preds, primary, probes, aliasTargets } = this.predicates(term);
     const hay = this.keys.hay;
     const n = hay.length;
     const mark = new Uint8Array(n);
@@ -383,7 +393,7 @@ export class CatalogSearchIndex {
         }
       }
     }
-    return { hits, fuzzy, strongFuzzy, primary, probes };
+    return { hits, fuzzy, strongFuzzy, primary, probes, aliasTargets };
   }
 
   /**
@@ -391,7 +401,7 @@ export class CatalogSearchIndex {
    * Arabic sound-alike/skeleton key) ranks just below names that start with the query (tier 1.5),
    * never above an exact name or a whole-word prefix.
    */
-  private tier(i: number, q: string, fuzzy: Set<number>, strongFuzzy?: Set<number>, probes: string[] = []): number {
+  private tier(i: number, q: string, fuzzy: Set<number>, strongFuzzy?: Set<number>, probes: string[] = [], aliasTargets: string[] = []): number {
     // Single-word queries only: for "كيتوفان حقن" rows matching both words exactly must win.
     if (strongFuzzy?.has(i)) return q.includes(" ") ? 5.5 : 1.5;
     if (fuzzy.has(i)) return 6;
@@ -399,6 +409,10 @@ export class CatalogSearchIndex {
     const ar = this.keys.nameAr[i];
     if (!q) return 5;
     if (en === q || ar === q) return 0;
+    // Approved alias ("باراسيتامول" → PANADOL): pharmacist-curated, so the brand ranks right after exact names.
+    for (const a of aliasTargets) {
+      if (en.startsWith(a) && (en.length === a.length || WORD_SPLIT.test(en[a.length]))) return 0.5;
+    }
     if (en.startsWith(q) || ar.startsWith(q)) {
       // Whole-word prefix ("panadol" in "panadol extra") stays tier 1. A partial-word prefix of a
       // query of >= 5 letters ("بندول" in "بندولين") ranks just after whole-word typo matches (1.5), so the
@@ -456,17 +470,30 @@ export class CatalogSearchIndex {
       // Dosage-form / audience words are optional: match on the rest, boost rows of that form.
       const { core, groups } = splitFormWords(normalizeSearchKey(term));
       const matchTerm = groups.length ? core : term;
-      const { hits, fuzzy, strongFuzzy, primary, probes } = this.match(matchTerm);
+      const { hits, fuzzy, strongFuzzy, primary, probes, aliasTargets } = this.match(matchTerm);
       const filtered = useFilters ? hits.filter(i => medicineMatchesFilters(this.rows[i] as FilterableMedicine, rest)) : hits;
       if (sort === "search_score") {
         const tiers = new Map<number, number>();
         for (const i of filtered) {
-          const t = this.tier(i, primary, fuzzy, strongFuzzy, probes);
+          const t = this.tier(i, primary, fuzzy, strongFuzzy, probes, aliasTargets);
           // Within its tier only (never across tiers): rows whose name has the requested form first.
           const formBoost = groups.length && (nameHasForm(this.keys.nameEn[i], groups) || nameHasForm(this.keys.nameAr[i], groups));
           tiers.set(i, formBoost ? t - 0.001 : t);
         }
         const nameLen = (i: number) => (this.keys.nameEn[i] || this.keys.nameAr[i]).length;
+        // Alias boost is capped at ALIAS_TOP rows per target brand (most popular, shortest name first),
+        // so "paracetamol" still shows generic PARACETAMOL products in the top 10.
+        if (aliasTargets.length) {
+          const boosted = filtered.filter(i => tiers.get(i) === 0.5)
+            .sort((a, b) => rank[a] - rank[b] || nameLen(a) - nameLen(b));
+          const used = new Map<string, number>();
+          for (const i of boosted) {
+            const t = aliasTargets.find(x => this.keys.nameEn[i].startsWith(x)) || "";
+            const n = (used.get(t) || 0) + 1;
+            used.set(t, n);
+            if (n > ALIAS_TOP) tiers.set(i, 1);
+          }
+        }
         filtered.sort((a, b) => tiers.get(a)! - tiers.get(b)! || rank[a] - rank[b] || nameLen(a) - nameLen(b) ||
           this.rows[a].canonical_id - this.rows[b].canonical_id);
         // Fine-grained relevance (same ranker as before) only for the visible top of the list.
