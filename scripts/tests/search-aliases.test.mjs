@@ -15,11 +15,16 @@ const approvedFile = JSON.parse(fs.readFileSync('apps/web/src/data/search-aliase
 const config = JSON.parse(fs.readFileSync('apps/web/src/data/search-aliases.config.json', 'utf8'));
 const catalog = loadCatalog().medicines;
 
-test('feature flag defaults off; seed is all pending; shipped approved list is empty', () => {
+test('feature flag defaults off; approved export holds only pharmacist-approved entries with reviewer + date', () => {
   assert.equal(flags.searchAliasesEnabled(), false);
-  assert.ok(seed.entries.length >= 5 && seed.entries.every(e => e.status === 'pending_review'));
-  assert.equal(al.approvedOnly(seed.entries).length, 0, 'pending seed never reaches ranking');
-  assert.equal(approvedFile.entries.length, 0);
+  assert.equal(approvedFile.entries.length, seed.entries.length);
+  for (const e of approvedFile.entries) {
+    assert.equal(e.status, 'approved', e.id);
+    assert.equal(e.reviewedBy, 'pharmacist (owner)', e.id);
+    assert.match(e.reviewedAt, /^\d{4}-\d{2}-\d{2}$/, e.id);
+  }
+  assert.equal(al.approvedOnly(approvedFile.entries).length, approvedFile.entries.length);
+  assert.equal(al.approvedOnly([{ ...seed.entries[0], status: 'pending_review' }]).length, 0, 'pending never reaches ranking');
 });
 
 test('every seed target exists in the catalog', () => {
@@ -101,6 +106,17 @@ test('AWS handler: disabled by default, rate limits, reviewer-only moderation', 
   assert.equal((await post('/search-aliases/x/review', { decision: 'approved' }, 'bad')).statusCode, 403);
   assert.equal((await post('/search-aliases/x/review', { decision: 'approved' }, 'ok')).statusCode, 200);
   assert.ok(calls.some(s => /alias_audit/.test(s)));
+});
+
+test('eval with the shipped approved export (normal approved mode) meets thresholds', async () => {
+  const off = await evaluate(QUERIES);
+  const on = await evaluate(QUERIES, loadCatalog(), { approved: true });
+  const th = JSON.parse(fs.readFileSync('scripts/tests/fixtures/search-eval-thresholds.json', 'utf8')).seedAsApproved;
+  console.log('approved', JSON.stringify(on.summary));
+  for (const set of ['core', 'hard', 'all']) for (const k of ['top1', 'top10']) {
+    assert.ok(on.summary[set][k] >= off.summary[set][k], `${set}.${k} must not regress`);
+    assert.ok(on.summary[set][k] >= th[set][k], `${set}.${k} ${on.summary[set][k]} < ${th[set][k]}`);
+  }
 });
 
 test('eval (TEST-ONLY seed treated as approved) beats the flag-off baseline', async () => {

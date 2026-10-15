@@ -1,1 +1,159 @@
-{ "_doc": "Pharmacist-APPROVED aliases only (exported from the moderation queue). Empty until the reviewer approves entries; used only when VITE_SEARCH_ALIASES_ENABLED=true.", "version": 1, "entries": [] }
+{
+ "_doc": "Pharmacist-APPROVED aliases only (exported from the moderation queue). Used only when VITE_SEARCH_ALIASES_ENABLED=true.",
+ "version": 1,
+ "entries": [
+  {
+   "id": "seed-001",
+   "kind": "generic_to_brand",
+   "aliases": [
+    "باراسيتامول",
+    "paracetamol",
+    "acetaminophen"
+   ],
+   "targets": [
+    "PANADOL",
+    "ABIMOL"
+   ],
+   "status": "approved",
+   "source": "seed",
+   "note": "Paracetamol brands",
+   "reviewedBy": "pharmacist (owner)",
+   "reviewedAt": "2026-10-15"
+  },
+  {
+   "id": "seed-002",
+   "kind": "generic_to_brand",
+   "aliases": [
+    "ايبوبروفين",
+    "ibuprofen"
+   ],
+   "targets": [
+    "BRUFEN"
+   ],
+   "status": "approved",
+   "source": "seed",
+   "note": "Some BRUFEN rows are ibuprofen+pseudoephedrine combinations",
+   "reviewedBy": "pharmacist (owner)",
+   "reviewedAt": "2026-10-15"
+  },
+  {
+   "id": "seed-003",
+   "kind": "generic_to_brand",
+   "aliases": [
+    "ديكلوفيناك",
+    "diclofenac"
+   ],
+   "targets": [
+    "CATAFLAM",
+    "VOLTAREN"
+   ],
+   "status": "approved",
+   "source": "seed",
+   "note": "CATAFLAM = diclofenac potassium; VOLTAREN = diclofenac sodium/diethylamine",
+   "reviewedBy": "pharmacist (owner)",
+   "reviewedAt": "2026-10-15"
+  },
+  {
+   "id": "seed-004",
+   "kind": "generic_to_brand",
+   "aliases": [
+    "اموكسيسيلين",
+    "amoxicillin",
+    "amoxycillin"
+   ],
+   "targets": [
+    "AMOXIL",
+    "IBIAMOX"
+   ],
+   "status": "approved",
+   "source": "seed",
+   "note": "2 of 8 AMOXIL rows are amoxicillin+clavulanic acid",
+   "reviewedBy": "pharmacist (owner)",
+   "reviewedAt": "2026-10-15"
+  },
+  {
+   "id": "seed-005",
+   "kind": "generic_to_brand",
+   "aliases": [
+    "ميتفورمين",
+    "metformin"
+   ],
+   "targets": [
+    "GLUCOPHAGE",
+    "CIDOPHAGE"
+   ],
+   "status": "approved",
+   "source": "seed",
+   "note": "",
+   "reviewedBy": "pharmacist (owner)",
+   "reviewedAt": "2026-10-15"
+  },
+  {
+   "id": "seed-006",
+   "kind": "generic_to_brand",
+   "aliases": [
+    "اسبرين",
+    "aspirin",
+    "اسبيرين"
+   ],
+   "targets": [
+    "ASPOCID",
+    "RIVO"
+   ],
+   "status": "approved",
+   "source": "seed",
+   "note": "Acetylsalicylic acid brands",
+   "reviewedBy": "pharmacist (owner)",
+   "reviewedAt": "2026-10-15"
+  },
+  {
+   "id": "seed-007",
+   "kind": "generic_to_brand",
+   "aliases": [
+    "نيفوروكسازيد",
+    "nifuroxazide"
+   ],
+   "targets": [
+    "ANTINAL"
+   ],
+   "status": "approved",
+   "source": "seed",
+   "note": "",
+   "reviewedBy": "pharmacist (owner)",
+   "reviewedAt": "2026-10-15"
+  },
+  {
+   "id": "seed-008",
+   "kind": "colloquial_spelling",
+   "aliases": [
+    "بندول",
+    "bandol"
+   ],
+   "targets": [
+    "PANADOL"
+   ],
+   "status": "approved",
+   "source": "seed",
+   "note": "Common Egyptian/Arabizi spelling",
+   "reviewedBy": "pharmacist (owner)",
+   "reviewedAt": "2026-10-15"
+  },
+  {
+   "id": "seed-009",
+   "kind": "nickname",
+   "aliases": [
+    "بنادول احمر",
+    "panadol ahmar",
+    "panadol red"
+   ],
+   "targets": [
+    "PANADOL EXTRA"
+   ],
+   "status": "approved",
+   "source": "seed",
+   "note": "Colour nickname: pharmacist must confirm the red pack is Panadol Extra",
+   "reviewedBy": "pharmacist (owner)",
+   "reviewedAt": "2026-10-15"
+  }
+ ]
+}
