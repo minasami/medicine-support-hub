@@ -87,3 +87,19 @@ export function arabicSoundKey(input: string): string {
 export function arabicSkeletonKey(input: string): string {
   return normalizeSearchKey(input).split(SPLIT).filter(Boolean).map(arabicSkeletonToken).join(" ");
 }
+
+/**
+ * English / Arabizi sound-alike skeleton for ONE normalised Latin token (typo candidates only).
+ * ph→f, v→f, p→b, ck/c/q→k, x→ks, z→s, gh→g, dropping h after a consonant; then vowels (a e i o u y)
+ * after the first letter and doubled letters are removed: "bandol"/"panadol" → "bndl",
+ * "kitofan"/"ketofan" → "ktfn", "glocophage"/"glucophage" → "glkfg". Digits/Arabic: returned unchanged.
+ */
+export function latinSoundToken(token: string): string {
+  if (!token || !/^[a-z]+$/.test(token)) return token;
+  let s = token
+    .replace(/ph/g, "f").replace(/gh/g, "g").replace(/ck/g, "k")
+    .replace(/([bcdfgjklmnpqrstvwxz])h/g, "$1")
+    .replace(/v/g, "f").replace(/p/g, "b").replace(/[cq]/g, "k").replace(/x/g, "ks").replace(/z/g, "s");
+  s = s[0] + s.slice(1).replace(/[aeiouy]/g, "");
+  return s.replace(/(.)\1+/g, "$1");
+}
