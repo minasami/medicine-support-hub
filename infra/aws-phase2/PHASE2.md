@@ -26,7 +26,7 @@ Note: the bucket id is `6a6b…`, not `medicine-support-hub` (inventory.md used 
 |---|---|---|
 | edge-api | **yes** (health/version/expand; ping is a read-only count) | **Ported**: Lambda `EdgeFn` at `ANY /edge/{proxy+}` on the phase 1 API |
 | record-pair-interest | no (increments pair_interest) | **Ported 10-15 (code only, flag off)**: `writers/record-pair-interest`, atomic `jsonb_set(+1)` / `INSERT … ON CONFLICT` |
-| adaptive-signal-aggregator | no (3 collections that don't exist in the dump) | confirm it is still in use before porting |
+| adaptive-signal-aggregator | no (3 collections that don't exist in the dump) | **Unused - not ported (10-15).** Deployed on Appwrite but 0 executions ever; no schedule, no events; `VITE_ADAPTIVE_FUNCTION_URL` unset (client beacon is a no-op); its 3 collections (`adaptive_signal_daily`, `adaptive_alias_candidates`, `adaptive_alias_decisions`) don't exist; no API key. Code kept in `functions/adaptive-signal-aggregator`; revisit at a few thousand active users |
 | rankDrugs, detectCatalogQuality | no (catalog writes, crons) | **Ported 10-15 (code only, flag off)**: unmodified handler + Postgres-backed node-appwrite shim; Scheduler created DISABLED |
 | eda-tariff-sync, drugeye-refresh | no (catalog writes via raw Appwrite REST, external fetch) | **Ported 10-15 (code only, flag off)**: non-VPC Lambdas + REST adapter → in-VPC catalog gateway (user decision: no NAT) |
 | firecrawl-image-enricher | **yes** (returns image URLs, no DB write) | not a writer; port with the stateless set |
@@ -146,8 +146,9 @@ Branch `aws/phase2-writers` (stacked on `aws/phase2`). D-P2-3 is resolved as "po
   AWS writes would be overwritten (and Appwrite would never see them) while both run. Enable only together with turning the
   sync off for medicines/catalog_quality_flags/pair_interest and pointing the app at the new route. `search_logs` is not synced
   (rankDrugs popularity = 0 on AWS until search logging moves).
-- Left: adaptive-signal-aggregator (collections absent;
-  confirm use), processContribution (touches Rx `annotations` + Users API → after Rx approval/Cognito), sendPush,
+- adaptive-signal-aggregator: **unused - not ported** (0 executions ever, no schedule/events, `VITE_ADAPTIVE_FUNCTION_URL`
+  unset, its 3 collections absent, no API key). Code kept; revisit at a few thousand active users.
+- Left: processContribution (touches Rx `annotations` + Users API → after Rx approval/Cognito), sendPush,
   order-status-webhook (Phase 2b/4), Rx functions (legal/PDPL).
 
 ## 2026-10-15 ~08:20–08:45 Cairo: eda-tariff-sync + drugeye-refresh outside the VPC (code + IaC + tests; NOT deployed)
