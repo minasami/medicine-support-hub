@@ -15,5 +15,15 @@
 - Offline app: the reviewer exports approved entries (admin page → Export) into
   `apps/web/src/data/search-aliases.approved.json`, or the app fetches `GET /search-aliases/approved` when enabled.
 
-Enablement (all OFF today): apply the migration, deploy the handler + nightly job, set `SEARCH_ALIASES_ENABLED=true`
-(server), `VITE_SEARCH_ALIASES_ENABLED=true` and `VITE_SEARCH_ALIAS_API_URL` (app), and optionally `SEARCH_ALIAS_AUTO_APPROVE=true`.
+## Deployable pieces (this folder)
+- `lambda/api.mjs`: alias API entry (in VPC; pg pool with RDS IAM auth as `search_api`; reviewer id only from the HTTP API authorizer context).
+- `lambda/authorizer.mjs`: HTTP API Lambda authorizer for queue/history/review. Verifies the Appwrite JWT via `GET /account`
+  and allows only Appwrite Auth labels `pharmacist` / `platform_admin` / `admin` / `super_admin` or a VERIFIED email in `REVIEWER_EMAILS`.
+- `lambda/nightly.mjs` + `lambda/nightly-core.mjs`: nightly job (aggregate signals → queue, daily stats, auto-approve/demote when
+  `SEARCH_ALIAS_AUTO_APPROVE=true`, purge raw signals > 7 days). The planning logic is pure and unit-tested.
+- `template.yaml`: stack `meds-hub-search-aliases` (own HTTP API, 3 Lambdas, nightly EventBridge rule). Flags default `false`, schedule `DISABLED`.
+- `migrations/001b-search-api-role.sql`: least-privilege role `search_api` (+ `search.daily_salt`).
+- `build.mjs`: builds `dist/{api,authorizer,nightly}.zip` and `dist/seed-approved.sql` (the 9 pharmacist-approved seeds).
+- `enable.sh`: the exact enablement commands. Prepared, not run.
+
+Enablement (all OFF today): see `enable.sh`.

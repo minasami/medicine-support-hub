@@ -5,10 +5,15 @@
 //   GET  /search-aliases/queue?status=…                             reviewer (pharmacist/admin) only
 //   GET  /search-aliases/{id}/history                               reviewer only
 //   POST /search-aliases/{id}/review   {decision: approved|rejected|revert, targets?, note?}   reviewer only
-// Dependencies are injected (db.query(sql, params), verifyReviewer(jwt) → {id} | null, salt()) so the logic
+// Dependencies are injected (db.query(sql, params), verifyReviewer(jwt, event) → {id} | null, salt()) so the logic
 // is unit-tested without AWS. Reviewer auth must use a VERIFIED JWT (PR #283 decision D3), never a client claim.
 import { createHash, randomUUID } from 'node:crypto';
 
+/** Reviewer identity set by the HTTP API Lambda authorizer (lambda/authorizer.mjs); never from a client header. */
+export const reviewerFromEvent = (ev) => {
+  const id = ev?.requestContext?.authorizer?.lambda?.reviewerId;
+  return typeof id === 'string' && id ? { id } : null;
+};
 export const LIMITS = { suggest: 5, signal: 20 };
 const STATUSES = new Set(['pending_review', 'approved', 'auto_approved', 'demoted', 'rejected']);
 const RX = /(روشته|روشتة|وصفه|وصفة|prescription|\brx\b|دكتور|doctor|مريض|patient)/iu;
@@ -66,7 +71,7 @@ export function makeHandler({ db, verifyReviewer, salt, enabled = process.env.SE
     }
     // Everything below is reviewer-only.
     const jwt = String(ev.headers?.authorization || ev.headers?.Authorization || '').replace(/^Bearer\s+/i, '');
-    const reviewer = jwt ? await verifyReviewer(jwt) : null;
+    const reviewer = jwt ? await verifyReviewer(jwt, ev) : null;
     if (!reviewer) return json(403, { error: 'pharmacist or admin only' });
     if (method === 'GET' && path.endsWith('/queue')) {
       const status = ev.queryStringParameters?.status || 'pending_review';

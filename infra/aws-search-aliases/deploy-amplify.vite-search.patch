@@ -1,0 +1,14 @@
+diff --git a/.github/workflows/deploy-amplify.yml b/.github/workflows/deploy-amplify.yml
+index b31c932..3202b51 100644
+--- a/.github/workflows/deploy-amplify.yml
++++ b/.github/workflows/deploy-amplify.yml
+@@ -49,6 +49,9 @@ jobs:
+       VITE_LOCAL_CATALOG_ENABLED: ${{ matrix.local_catalog }}
+       # The app fetches the brotli copies (<part>.br) written by scripts/precompress-catalog.mjs, falling back to plain parts.
+       VITE_CATALOG_BROTLI_PARTS: 'true'
++      # Collaborative search aliases (infra/aws-search-aliases). Empty = OFF. Set as repository variables, not secrets (public values).
++      VITE_SEARCH_ALIASES_ENABLED: ${{ vars.VITE_SEARCH_ALIASES_ENABLED || '' }}
++      VITE_SEARCH_ALIAS_API_URL: ${{ vars.VITE_SEARCH_ALIAS_API_URL || '' }}
+     steps:
+       - uses: actions/checkout@v4
+         with:

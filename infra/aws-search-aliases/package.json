@@ -1,0 +1,7 @@
+{
+  "name": "aws-search-aliases",
+  "private": true,
+  "type": "module",
+  "description": "Search-alias Lambdas (API, authorizer, nightly). Build: node build.mjs -> dist/*.zip. Not deployed by CI.",
+  "dependencies": { "@aws-sdk/rds-signer": "^3.1147.0", "pg": "^8.23.1" }
+}
