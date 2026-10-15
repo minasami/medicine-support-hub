@@ -117,8 +117,28 @@ export function isPlaceholderIngredient(value) {
   const v = String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
   return !v || ['active ingredient', 'active ingredients', 'n/a', 'na', '-', 'none', 'null', 'unknown'].includes(v);
 }
+const CORRECTIONS_PATH = path.join(root, 'scripts/data/catalog-corrections.json');
+export function loadCorrections(file = CORRECTIONS_PATH) {
+  if (!fs.existsSync(file)) return [];
+  return JSON.parse(fs.readFileSync(file, 'utf8')).corrections || [];
+}
+/** Apply reviewed field corrections to PUBLISHED rows only, guarded by the expected current source values. */
+export function applyCorrections(rows, corrections) {
+  const byId = new Map(rows.map(r => [r.canonical_id, r]));
+  const applied = [], stale = [];
+  for (const c of corrections) {
+    const row = byId.get(Number(c.canonical_id));
+    if (!row) { stale.push({ canonical_id: c.canonical_id, why: 'not published' }); continue; }
+    const mismatch = Object.entries(c.expect || {}).filter(([k, v]) => row[k] !== v).map(([k]) => k);
+    if (!c.expect || !Object.keys(c.expect).length || mismatch.length) { stale.push({ canonical_id: c.canonical_id, why: `source changed: ${mismatch.join(', ') || 'no expect'}` }); continue; }
+    const allowed = Object.entries(c.set || {}).filter(([k]) => fields.includes(k) && k !== 'canonical_id');
+    for (const [k, v] of allowed) row[k] = v;
+    applied.push({ canonical_id: row.canonical_id, fields: allowed.map(([k]) => k) });
+  }
+  return { applied, stale };
+}
 /** Split an input into published rows and excluded records (with reasons). */
-export function classifyCatalog(input, sourceKind = 'static_dataset') {
+export function classifyCatalog(input, sourceKind = 'static_dataset', { corrections = loadCorrections() } = {}) {
   const list = Array.isArray(input) ? input : input.medicines;
   if (!Array.isArray(list) || !list.length) throw new Error('Catalog input is empty or invalid');
   const rows = new Map();
@@ -155,11 +175,14 @@ export function classifyCatalog(input, sourceKind = 'static_dataset') {
     row.has_verified_dataset = raw.has_verified_dataset === true;
     rows.set(id, row);
   }
-  return { rows: [...rows.values()].sort((a, b) => a.canonical_id - b.canonical_id), excluded, total: list.length };
+  const sorted = [...rows.values()].sort((a, b) => a.canonical_id - b.canonical_id);
+  const { applied, stale } = applyCorrections(sorted, corrections);
+  for (const s of stale) console.warn(`catalog correction for ${s.canonical_id} not applied (${s.why}); review scripts/data/catalog-corrections.json`);
+  return { rows: sorted, excluded, total: list.length, corrections: { applied, stale } };
 }
 
-export function publicRows(input, sourceKind = 'static_dataset') {
-  return classifyCatalog(input, sourceKind).rows;
+export function publicRows(input, sourceKind = 'static_dataset', opts) {
+  return classifyCatalog(input, sourceKind, opts).rows;
 }
 
 /** Split rows into balanced, ordered pieces, each at most maxPartBytes of serialized rows. */

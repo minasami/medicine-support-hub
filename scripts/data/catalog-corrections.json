@@ -1,0 +1,15 @@
+{
+  "_doc": "Reviewed field corrections applied by scripts/publish-local-catalog.mjs when building the signed offline catalog. Each entry applies ONLY while every 'expect' value still matches the source record (so a fix made at the source, or any other change, makes the correction a no-op and it is reported as stale). Corrections never un-hide, un-merge or un-exclude a record; excluded records stay excluded. Fix the source record in Appwrite through the admin editor as well; then delete the entry.",
+  "version": 1,
+  "corrections": [
+    {
+      "canonical_id": 26884,
+      "expect": { "name_en": "setavlon conc topical solution", "code": "M22852", "barcode": "6222012235131" },
+      "set": { "name_en": "PARACETAMOL-PHARCO B 1 GM I.V. VIAL 100 ML", "category": "ادوية السخونة" },
+      "reason": "Mis-merged record: name_en (and the 'antiseptics' category) came from egyptdwa.com/m/26884 (Setavlon Conc, cetrimide+chlorhexidine), while name_ar, scientific_name, manufacturer, route, strength, barcode (Pharco 622201223... prefix) and code M22852 all describe Paracetamol-Pharco B 1 g IV vial 100 ml. English name and category aligned with the Arabic record and the sibling PARACETAMOL-PHARCO B 50 ML row (78427).",
+      "verify": "Price 86 EGP equals the egyptdwa Setavlon Conc price; pharmacist to confirm the paracetamol IV price at the source.",
+      "proposedAt": "2026-10-15",
+      "reviewedBy": null
+    }
+  ]
+}
