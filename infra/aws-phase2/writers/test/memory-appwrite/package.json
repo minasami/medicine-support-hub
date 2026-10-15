@@ -1,0 +1,1 @@
+{ "name": "node-appwrite", "type": "module", "main": "index.mjs", "private": true }

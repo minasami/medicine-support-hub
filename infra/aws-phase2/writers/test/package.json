@@ -1,0 +1,3 @@
+{ "name": "meds-hub-writers-test", "private": true, "type": "module",
+  "scripts": { "test": "node --test --test-concurrency=1 writers.test.mjs scrapers.test.mjs" },
+  "devDependencies": { "embedded-postgres": "^17.5.0-beta.15", "pg": "^8.12.0" } }

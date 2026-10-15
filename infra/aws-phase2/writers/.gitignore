@@ -1,0 +1,3 @@
+lib/node-appwrite/db.mjs
+dist/
+test/node_modules/

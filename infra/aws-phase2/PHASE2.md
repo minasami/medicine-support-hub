@@ -25,9 +25,11 @@ Note: the bucket id is `6a6b…`, not `medicine-support-hub` (inventory.md used 
 | function | stateless? | Phase 2 target |
 |---|---|---|
 | edge-api | **yes** (health/version/expand; ping is a read-only count) | **Ported**: Lambda `EdgeFn` at `ANY /edge/{proxy+}` on the phase 1 API |
-| record-pair-interest | no (increments pair_interest) | Lambda + `UPDATE … SET x = x + 1` (catalog DB) — next |
-| adaptive-signal-aggregator | no (3 collections that don't exist in the dump) | confirm it is still in use before porting |
-| firecrawl-image-enricher, rankDrugs, detectCatalogQuality, eda-tariff-sync, drugeye-refresh | no (catalog writes, crons) | Lambda + EventBridge Scheduler, after the catalog-write freeze decision |
+| record-pair-interest | no (increments pair_interest) | **Ported 10-15 (code only, flag off)**: `writers/record-pair-interest`, atomic `jsonb_set(+1)` / `INSERT … ON CONFLICT` |
+| adaptive-signal-aggregator | no (3 collections that don't exist in the dump) | **Unused - not ported (10-15).** Deployed on Appwrite but 0 executions ever; no schedule, no events; `VITE_ADAPTIVE_FUNCTION_URL` unset (client beacon is a no-op); its 3 collections (`adaptive_signal_daily`, `adaptive_alias_candidates`, `adaptive_alias_decisions`) don't exist; no API key. Code kept in `functions/adaptive-signal-aggregator`; revisit at a few thousand active users |
+| rankDrugs, detectCatalogQuality | no (catalog writes, crons) | **Ported 10-15 (code only, flag off)**: unmodified handler + Postgres-backed node-appwrite shim; Scheduler created DISABLED |
+| eda-tariff-sync, drugeye-refresh | no (catalog writes via raw Appwrite REST, external fetch) | **Ported 10-15 (code only, flag off)**: non-VPC Lambdas + REST adapter → in-VPC catalog gateway (user decision: no NAT) |
+| firecrawl-image-enricher | **yes** (returns image URLs, no DB write) | not a writer; port with the stateless set |
 | processContribution, sendPush, order-status-webhook | no (event/Messaging) | Phase 2b / Phase 4 (push) |
 | ocr-prescription-parser, submit-annotation, pharmacy-update-quote, rx-order-service, delete-account | no, **Rx** | after the Rx schema is approved; they need verified-JWT auth (D3) |
 | retrainModel | stub | drop |
@@ -117,3 +119,66 @@ curl -s $API/edge/health; curl -s "$API/edge/search/expand?q=Panadol"; curl -s $
 - 00:35 edge-api Lambda port, parity 17/17 local; phase2.yaml linted.
 - 10-11 13:50 merged main; Appwrite drift check (permissions only); Rx draft +pharmacies/user_trust, RLS 18/18; local CI green; AWS still expired.
 - 10-11 23:40 deployed meds-hub-phase2 + edge Lambda; redeployed phase 1 API code; parity 47/48+1 EXT, edge 17/17 deployed.
+
+## 2026-10-15 07:35–08:10 Cairo: writer functions ported (code + IaC + tests; NOT deployed)
+Branch `aws/phase2-writers` (stacked on `aws/phase2`). D-P2-3 is resolved as "port now, keep dark": every writer is behind
+`WRITES_ENABLED` (default `false`; anything other than the exact string `true` returns 503 before any DB access), so
+**Appwrite stays the sole writer**. Nothing was deployed, applied to RDS, or written to Appwrite.
+- `writers/record-pair-interest`: same request contract (imports the original `validateEvent`), same deterministic doc id;
+  the increment is one atomic statement on `catalog.pair_interest` (matches pair_key first so Appwrite-id legacy rows are kept).
+- `writers/rank-drugs`, `writers/detect-catalog-quality`: the unmodified Appwrite handlers, with `node-appwrite` resolved to
+  `writers/lib/node-appwrite` (list/get/create/update over the phase 1 `catalog."<col>"` jsonb layout; equal, ≥, order,
+  limit, cursorAfter keyset). It refuses Rx collections (403) and anything outside `WRITER_COLLECTIONS` (404).
+- `writers/migrations/011-catalog-writer.sql` (NOT applied): `catalog_writer` role (IAM), SELECT/INSERT/UPDATE on
+  medicines, catalog_quality_flags, pair_interest, search_logs only; no DELETE, no Rx; `catalog.writer_seq` starting at 1e12.
+- `writers/writers.yaml` (cfn-lint clean, NOT deployed): WriterRole (rds-db:connect as catalog_writer only), 3 Lambdas in
+  the phase 1 VPC, 30-day logs, Scheduler at Appwrite's crons (03:00 / 04:30 UTC) with State DISABLED unless
+  WritesEnabled=true. **No API route** (adding `POST /writers/record-pair-interest` is a cut-over step).
+- Tests (`writers/test`, local throwaway Postgres 17, runs as `catalog_writer`; 300 public catalog rows from the dump + synthetic pair keys; no Rx data):
+  **6/6 pass**: flag off → 503 and zero writes for all 3 functions (4 flag values each); writer role denied on an Rx table and on DELETE;
+  shim refuses Rx/unlisted collections; pair-interest validation + 30 concurrent increments (new and legacy rows) all kept;
+  rankDrugs and detectCatalogQuality: response and written rows identical to the original handler run against an in-memory
+  Appwrite stand-in (timestamps masked, floats to 6 dp; 300 medicines updated / 48 flags created on both sides).
+  Also: original `counter.test.js` 3/3; original `detect.test.js` 1/1 run against the built Lambda package.
+- **Not verified:** against live Appwrite (would need executions = writes), on AWS (not deployed), the in-memory stand-in is a
+  reference implementation of Appwrite query semantics, not Appwrite itself.
+- **Before enabling (cut-over):** the 15-min Appwrite→RDS sync upserts any row whose Appwrite `$updatedAt` is newer, so
+  AWS writes would be overwritten (and Appwrite would never see them) while both run. Enable only together with turning the
+  sync off for medicines/catalog_quality_flags/pair_interest and pointing the app at the new route. `search_logs` is not synced
+  (rankDrugs popularity = 0 on AWS until search logging moves).
+- adaptive-signal-aggregator: **unused - not ported** (0 executions ever, no schedule/events, `VITE_ADAPTIVE_FUNCTION_URL`
+  unset, its 3 collections absent, no API key). Code kept; revisit at a few thousand active users.
+- Left: processContribution (touches Rx `annotations` + Users API → after Rx approval/Cognito), sendPush,
+  order-status-webhook (Phase 2b/4), Rx functions (legal/PDPL).
+
+## 2026-10-15 ~08:20–08:45 Cairo: eda-tariff-sync + drugeye-refresh outside the VPC (code + IaC + tests; NOT deployed)
+User decision: run them as non-VPC Lambdas (internet egress, no NAT gateway).
+**DB write path chosen: synchronous lambda:Invoke of an in-VPC "catalog gateway" Lambda.** Options considered:
+- RDS Data API: **not available**. It supports Aurora only, and `meds-hub-catalog-pg` is a plain RDS for PostgreSQL 16.9 db.t3.micro
+  instance (phase1.yaml). Moving to Aurora is a billing/plan change, so it was not considered further.
+- Making RDS public, or an RDS Proxy with a public endpoint: rejected. RDS stays private.
+- In-VPC gateway (chosen): the scrapers' IAM role (`ScraperRole`) can **only** `lambda:InvokeFunction` on the gateway ARN, with no
+  rds-db:connect, no VPC and no secrets. The gateway has no route and no function URL, and connects as `catalog_writer`. It allows
+  list/get/update on `medicines` only (no create or delete; other collections 404, Rx 404), caps list limit at 200, and returns 400
+  for unknown attributes, using the Appwrite medicines attribute list from the dump. That 400 is needed for parity: both functions retry
+  without optional fields when Appwrite returns 400 (drugeye sends `price_updated_at`, which is not a medicines column). Gated by
+  WRITES_ENABLED.
+- Appwrite REST adapter (`writers/lib/appwrite-rest-adapter.mjs`): the unmodified handlers get `APPWRITE_ENDPOINT` set to a
+  sentinel URL. Their fetches to it become `{op, collection, id, queries, data}` gateway calls, and every other fetch (DrugEye, tariff
+  JSON) goes to the network. No Appwrite key exists in the AWS functions.
+- IaC (`writers.yaml`, cfn-lint clean, not deployed): GatewayFn (VPC, WriterRole), ScraperRole, EdaTariffFn and DrugEyeFn (no VpcConfig),
+  30-day logs. eda-tariff-sync schedule cron(0 2 * * ? *) UTC (same as Appwrite), created **DISABLED**. drugeye-refresh has no
+  schedule (it has none on Appwrite). `TARIFF_JSON_URL` is unset, so the eda cron answers "idle", as it does on Appwrite when unset.
+- Tests (`writers/test/scrapers.test.mjs`): **6/6**. Combined suite (`npm test`): **12/12**. Local throwaway Postgres 17; fixture
+  DrugEye form and result HTML plus fixture tariff JSON served from 127.0.0.1; lambda:Invoke replaced by an in-process call to the built
+  gateway, with JSON serialisation as over the wire. The reference side is the unmodified Appwrite handler against a fake Appwrite REST
+  server that rejects unknown attributes with 400, like Appwrite.
+  - Flag off: the scrapers and the gateway return 503, with zero outbound fetches and zero row changes.
+  - Gateway narrowness checks as listed above.
+  - Parity, same response and same medicines rows: eda cron (2 rows patched), eda single document (1 row), drugeye cron (2 rows,
+    including the 400 retry path), drugeye single + force_price (1 row).
+- Read-only smoke fetch of the DrugEye form page from the box: **timed out after 20 s** (no response). Live reachability and the
+  current page layout are **not verified**. The fixtures follow the parser's expected layout and are synthetic.
+- Not verified: anything on AWS (not deployed), live DrugEye/EDA sources, live Appwrite.
+- Cost when deployed: non-VPC Lambdas need no NAT (saves ~$33/mo vs the NAT option). Gateway and scraper invocations at a cron
+  or daily scale fall within the Lambda free tier, and logs cost cents. **≈ +$0/mo.** Nothing deployed today: **$0**.
