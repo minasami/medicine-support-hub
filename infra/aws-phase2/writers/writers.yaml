@@ -1,0 +1,93 @@
+AWSTemplateFormatVersion: '2010-09-09'
+# Appwrite crons are UTC; Scheduler default timezone is UTC.
+Description: >-
+  MedS Hub phase 2 catalog WRITER Lambdas (record-pair-interest, rankDrugs, detectCatalogQuality).
+  NOT DEPLOYED. Dark by design - no API routes, schedules created DISABLED, WRITES_ENABLED=false.
+  Appwrite stays the sole writer until cut-over. No Rx access (DB role has no Rx grants; shim refuses Rx collections).
+Parameters:
+  LambdaSgId: {Type: 'AWS::EC2::SecurityGroup::Id'}
+  SubnetIds: {Type: 'List<AWS::EC2::Subnet::Id>'}
+  DbHost: {Type: String}
+  DbName: {Type: String, Default: medshub}
+  DbResourceId: {Type: String, Description: RDS DbiResourceId of meds-hub-catalog-pg}
+  WritesEnabled: {Type: String, Default: 'false', AllowedValues: ['false', 'true'], Description: kill switch; keep false until cut-over approval}
+Conditions:
+  Enabled: !Equals [!Ref WritesEnabled, 'true']
+Resources:
+  WriterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole']
+      Policies:
+        - PolicyName: rds-connect-catalog-writer
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: rds-db:connect, Resource: !Sub 'arn:aws:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DbResourceId}/catalog_writer'}]}
+      Tags: [{Key: project, Value: meds-hub}]
+  PairInterestFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-writer-record-pair-interest
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 10
+      Role: !GetAtt WriterRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      VpcConfig: {SecurityGroupIds: [!Ref LambdaSgId], SubnetIds: !Ref SubnetIds}
+      Environment: {Variables: {DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: catalog_writer, WRITES_ENABLED: !Ref WritesEnabled}}
+      Tags: [{Key: project, Value: meds-hub}]
+  RankDrugsFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-writer-rank-drugs
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 300
+      Role: !GetAtt WriterRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      VpcConfig: {SecurityGroupIds: [!Ref LambdaSgId], SubnetIds: !Ref SubnetIds}
+      Environment: {Variables: {DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: catalog_writer, WRITES_ENABLED: !Ref WritesEnabled}}
+      Tags: [{Key: project, Value: meds-hub}]
+  DetectQualityFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-writer-detect-catalog-quality
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 300
+      Role: !GetAtt WriterRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      VpcConfig: {SecurityGroupIds: [!Ref LambdaSgId], SubnetIds: !Ref SubnetIds}
+      Environment: {Variables: {DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: catalog_writer, WRITES_ENABLED: !Ref WritesEnabled}}
+      Tags: [{Key: project, Value: meds-hub}]
+  PairInterestLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: !Sub '/aws/lambda/${PairInterestFn}', RetentionInDays: 30}}
+  RankDrugsLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: !Sub '/aws/lambda/${RankDrugsFn}', RetentionInDays: 30}}
+  DetectQualityLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: !Sub '/aws/lambda/${DetectQualityFn}', RetentionInDays: 30}}
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: scheduler.amazonaws.com}, Action: sts:AssumeRole}]}
+      Policies:
+        - PolicyName: invoke-writers
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: lambda:InvokeFunction, Resource: [!GetAtt RankDrugsFn.Arn, !GetAtt DetectQualityFn.Arn]}]}
+  # Schedules mirror appwrite.json crons; State follows the kill switch (DISABLED by default).
+  RankDrugsSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: cron(0 3 * * ? *)
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      State: !If [Enabled, ENABLED, DISABLED]
+      Target: {Arn: !GetAtt RankDrugsFn.Arn, RoleArn: !GetAtt SchedulerRole.Arn, Input: '{"source":"aws.events","detail-type":"Scheduled Event","detail":{}}'}
+  DetectQualitySchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: cron(30 4 * * ? *)
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      State: !If [Enabled, ENABLED, DISABLED]
+      Target: {Arn: !GetAtt DetectQualityFn.Arn, RoleArn: !GetAtt SchedulerRole.Arn, Input: '{"source":"aws.events","detail-type":"Scheduled Event","detail":{}}'}
+# No API Gateway route for record-pair-interest yet: adding `POST /writers/record-pair-interest` is a cut-over step.
