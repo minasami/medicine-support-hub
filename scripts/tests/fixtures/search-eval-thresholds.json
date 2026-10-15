@@ -1,0 +1,1 @@
+{"_doc":"Ratchet: raise these when search improves; never lower them. Measured 2026-10-15 on catalog 37581d62.","core":{"top1":45,"top10":49,"found":49},"hard":{"top1":11,"top10":14,"found":19},"all":{"top1":56,"top10":63,"found":68}}

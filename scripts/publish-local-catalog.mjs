@@ -112,6 +112,11 @@ const isEmpty = value => value === null || value === undefined || (typeof value 
 export { LIVE_VISIBILITY_KEYS, IS_HIDDEN_ADDED_AT, LIFECYCLE_ADDED_AT, EXCLUSION_REASONS, liveExclusionReason }
   from '../apps/web/src/lib/catalog-visibility-policy.mjs';
 
+/** Mirrors isPlaceholderIngredient in apps/web/src/lib/catalog-search-core.ts (the app also ignores them). */
+export function isPlaceholderIngredient(value) {
+  const v = String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return !v || ['active ingredient', 'active ingredients', 'n/a', 'na', '-', 'none', 'null', 'unknown'].includes(v);
+}
 /** Split an input into published rows and excluded records (with reasons). */
 export function classifyCatalog(input, sourceKind = 'static_dataset') {
   const list = Array.isArray(input) ? input : input.medicines;
@@ -142,6 +147,8 @@ export function classifyCatalog(input, sourceKind = 'static_dataset') {
       const value = raw[field];
       // Empty fields are dropped; readers treat a missing field exactly like null.
       if (isEmpty(value)) continue;
+      // "Active Ingredient" & co. are source placeholders, not ingredients (8,469 rows in the 2026-09-27 snapshot).
+      if (field === 'scientific_name' && isPlaceholderIngredient(value)) continue;
       if (['string', 'number', 'boolean'].includes(typeof value)) row[field] = value;
     }
     row.name_en = raw.name_en || raw.name || '';

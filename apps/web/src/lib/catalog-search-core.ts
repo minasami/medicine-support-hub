@@ -11,16 +11,16 @@
  */
 import type { CatalogRow } from "./local-catalog";
 import type { MedicineListItem, MedicinePageFilters, MedicineSort } from "./medicines-appwrite-page";
-import { normalizeSearchKey } from "./search-normalize";
+import { normalizeSearchKey, hasArabicScript, arabicSoundToken, arabicSkeletonToken } from "./arabic-normalize";
 import { expandSearchQuery, EXPAND_MAX } from "./expand-search-query";
 import { rankMedicineResults } from "./rank-medicine-results";
 import { hasActiveFilters, medicineMatchesFilters, type FilterableMedicine } from "./encyclopedia-filters";
 import { levenshteinRaw } from "./fuzzy-search";
 import { normalizeCompanyName } from "./search-engine";
 
-export const SEARCH_KEYS_SCHEMA = 1;
+export const SEARCH_KEYS_SCHEMA = 2; // 2: placeholder ingredients dropped, brand-family ingredient hints
 /** Normalized per-row keys. Fields are separated by "\n", which normalization never emits. */
-export type CatalogSearchKeys = { schema: number; version: string; hay: string[]; nameEn: string[]; nameAr: string[] };
+export type CatalogSearchKeys = { schema: number; version: string; hay: string[]; nameEn: string[]; nameAr: string[]; ingr: string[] };
 
 const SEARCH_FIELDS = ["name_en", "name_ar", "scientific_name", "manufacturer", "barcode"] as const;
 const SEARCH_STOP = new Set([
@@ -34,33 +34,98 @@ export const RANK_WINDOW = 60;
 const FUZZY_MIN_EXACT = 12;
 const RESULT_CACHE_SIZE = 8;
 
+/** Source placeholders that are not an active ingredient (8.5k rows say literally "Active Ingredient"). */
+export function isPlaceholderIngredient(value: unknown): boolean {
+  const v = String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  return !v || v === "active ingredient" || v === "active ingredients" || v === "n/a" || v === "na" || v === "-" ||
+    v === "none" || v === "null" || v === "unknown";
+}
+// Ingredient words too generic to identify a drug.
+const INGREDIENT_STOP = new Set(["acid", "sodium", "potassium", "calcium", "hydrochloride", "hcl", "magnesium",
+  "vitamin", "extract", "oil", "water", "base", "free", "anhydrous", "monohydrate", "dihydrate", "trihydrate",
+  "citrate", "sulphate", "sulfate", "phosphate", "acetate", "maleate", "succinate", "tartrate", "fumarate", "besylate",
+  // cosmetic / supplement words: not a drug identity
+  "formula", "protection", "aloe", "vera", "zinc", "carbonate", "collagen", "gelatin", "hydrolysate", "panthenol",
+  "complex", "minerals", "vitamins", "glycerin", "hyaluronic", "coconut", "caffeine", "menthol", "biotin", "probiotic",
+  "protein", "whey", "lactose", "milk", "herbal", "natural", "cream", "lotion", "fragrance", "perfume", "spf", "sun"]);
+// Brand stems that are product-type words, not brands.
+const STEM_STOP = new Set(["anti", "active", "blue", "red", "green", "white", "black", "gold", "vitamin", "omega", "baby", "sun", "hair", "cream", "gel", "oral", "nasal", "eye", "ear",
+  "multi", "super", "natural", "herbal", "kids", "adult", "plus", "forte", "extra", "new", "care", "medical",
+  "syrup", "drops", "spray", "lotion", "shampoo", "soap", "wash", "serum", "mask", "tea", "milk", "formula"]);
+const brandStem = (nameEn: string) => {
+  const first = normalizeSearchKey(nameEn).split(WORD_SPLIT)[0] || "";
+  return /^[a-z]{4,}$/.test(first) && !STEM_STOP.has(first) ? first : "";
+};
+const ingredientTokens = (sci: string) =>
+  normalizeSearchKey(sci).split(WORD_SPLIT).filter(t => t.length >= 4 && /^[a-z]+$/.test(t) && !INGREDIENT_STOP.has(t));
+
+/**
+ * Search-only hints for rows whose ingredient is missing: the ingredient words shared by >= 80% of the
+ * rows of the same brand family (first word of name_en) that do list one, from >= 2 such rows.
+ * E.g. most PANADOL rows list PARACETAMOL, so "باراسيتامول"/"paracetamol" also finds PANADOL rows
+ * without an ingredient. Never displayed; only appended to the haystack.
+ */
+const NON_DRUG = new Set(["cosmetic", "fragrance"]);
+export function brandIngredientHints(rows: CatalogRow[]): Map<number, string> {
+  const fam = new Map<string, { n: number; df: Map<string, number> }>();
+  for (const row of rows) {
+    if (isPlaceholderIngredient(row.scientific_name) || NON_DRUG.has(String(row.product_type || ""))) continue;
+    const stem = brandStem(String(row.name_en || ""));
+    if (!stem) continue;
+    const f = fam.get(stem) || { n: 0, df: new Map() };
+    f.n++;
+    for (const t of new Set(ingredientTokens(String(row.scientific_name)))) f.df.set(t, (f.df.get(t) || 0) + 1);
+    fam.set(stem, f);
+  }
+  const shared = new Map<string, string>();
+  for (const [stem, f] of fam) {
+    if (f.n < 2) continue;
+    const toks = [...f.df].filter(([, c]) => c >= 0.8 * f.n).map(([t]) => t).sort();
+    if (toks.length) shared.set(stem, toks.join(" "));
+  }
+  const out = new Map<number, string>();
+  rows.forEach((row, i) => {
+    if (!isPlaceholderIngredient(row.scientific_name) || NON_DRUG.has(String(row.product_type || ""))) return;
+    const hint = shared.get(brandStem(String(row.name_en || "")));
+    if (hint) out.set(i, hint);
+  });
+  return out;
+}
+
 export function computeSearchKeys(rows: CatalogRow[], version: string): CatalogSearchKeys {
+  const hints = brandIngredientHints(rows);
   const hay = new Array<string>(rows.length);
   const nameEn = new Array<string>(rows.length);
   const nameAr = new Array<string>(rows.length);
+  const ingr = new Array<string>(rows.length);
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const parts: string[] = [];
     for (const field of SEARCH_FIELDS) {
       const value = row[field];
       if (value == null || value === "") continue;
+      if (field === "scientific_name" && isPlaceholderIngredient(value)) continue;
       const key = normalizeSearchKey(String(value));
       if (key) parts.push(key);
       if (field === "name_en") nameEn[i] = key;
       else if (field === "name_ar") nameAr[i] = key;
+      else if (field === "scientific_name") ingr[i] = key;
     }
     nameEn[i] = nameEn[i] || "";
     nameAr[i] = nameAr[i] || "";
+    const hint = hints.get(i);
+    if (hint) { parts.push(hint); ingr[i] = hint; }
+    ingr[i] = ingr[i] || "";
     hay[i] = parts.join("\n");
   }
-  return { schema: SEARCH_KEYS_SCHEMA, version, hay, nameEn, nameAr };
+  return { schema: SEARCH_KEYS_SCHEMA, version, hay, nameEn, nameAr, ingr };
 }
 
 export function isUsableSearchKeys(keys: unknown, version: string, rowCount: number): keys is CatalogSearchKeys {
   const k = keys as CatalogSearchKeys | null;
   return Boolean(k && k.schema === SEARCH_KEYS_SCHEMA && k.version === version && Array.isArray(k.hay) &&
     k.hay.length === rowCount && Array.isArray(k.nameEn) && k.nameEn.length === rowCount &&
-    Array.isArray(k.nameAr) && k.nameAr.length === rowCount);
+    Array.isArray(k.nameAr) && k.nameAr.length === rowCount && Array.isArray(k.ingr) && k.ingr.length === rowCount);
 }
 
 /** Same shape the UI used to get from mapDoc() for local rows. */
@@ -84,6 +149,17 @@ export function catalogRowToListItem(row: CatalogRow): MedicineListItem {
 
 function splitTokens(normalized: string): string[] {
   return normalized.split(WORD_SPLIT).filter(t => t.length >= 2 && !SEARCH_STOP.has(t));
+}
+/** True when `word` occurs in `hay` as a whole word. */
+function hasWholeWord(hay: string, word: string): boolean {
+  let from = 0;
+  for (;;) {
+    const at = hay.indexOf(word, from);
+    if (at < 0) return false;
+    const end = at + word.length;
+    if ((at === 0 || WORD_SPLIT.test(hay[at - 1])) && (end === hay.length || WORD_SPLIT.test(hay[end]))) return true;
+    from = at + 1;
+  }
 }
 /** True when `token` starts a word in `hay` (word = run of letters/digits). */
 function hasWordPrefix(hay: string, token: string): boolean {
@@ -123,6 +199,7 @@ export class CatalogSearchIndex {
   private byId = new Map<number, number>();
   private vocab: string[] | null = null;
   private postings: Uint32Array[] | null = null;
+  private soundIndex: Map<string, number[]> | null = null;
   private sortOrders = new Map<string, Int32Array>();
   private cache = new Map<string, Int32Array>();
   private companyKeys: Array<[string, string]> | null = null;
@@ -165,6 +242,21 @@ export class CatalogSearchIndex {
     this.vocab = vocab;
     this.postings = vocab.map(tok => Uint32Array.from(map.get(tok)!));
   }
+  /** Arabic vocabulary tokens grouped by sound-alike key and by long-vowel skeleton ("s:"/"k:" prefixed). */
+  private ensureSoundIndex() {
+    if (this.soundIndex) return this.soundIndex;
+    this.ensureVocab();
+    const idx = new Map<string, number[]>();
+    const add = (k: string, v: number) => { const l = idx.get(k); if (l) l.push(v); else idx.set(k, [v]); };
+    this.vocab!.forEach((tok, v) => {
+      if (tok.length < 3 || !hasArabicScript(tok)) return;
+      add("s:" + arabicSoundToken(tok), v);
+      const sk = arabicSkeletonToken(tok);
+      if (sk.length >= 4) add("k:" + sk, v);
+    });
+    this.soundIndex = idx;
+    return idx;
+  }
   /** Rows having a word that starts with `prefix` (binary search over the sorted vocabulary). */
   private prefixRows(prefix: string, mark: Uint8Array) {
     this.ensureVocab();
@@ -176,7 +268,7 @@ export class CatalogSearchIndex {
     }
   }
 
-  private predicates(term: string): { preds: Predicate[]; primary: string } {
+  private predicates(term: string): { preds: Predicate[]; primary: string; probes: string[] } {
     const variants = expandSearchQuery(term, EXPAND_MAX);
     const preds: Predicate[] = [];
     const seen = new Set<string>();
@@ -187,17 +279,22 @@ export class CatalogSearchIndex {
       if (!qn || seen.has(qn)) continue;
       // Truncated prefix probes of a barcode would match every product of that manufacturer.
       if (barcodeLike && qn !== primary && primary.startsWith(qn)) continue;
+      // Truncated prefix probes of an Arabic word ("فلتارين" → "فلتار") match hundreds of unrelated rows;
+      // Arabic typos are handled by the vocabulary fuzzy stage instead.
+      if (qn !== primary && !primary.includes(" ") && hasArabicScript(primary) && primary.startsWith(qn)) continue;
       seen.add(qn);
       const tokens = splitTokens(qn);
       if (tokens.length >= 2) preds.push({ tokens: tokens.map(t => ({ t, prefix: t.length <= 3 })) });
       preds.push({ sub: qn, prefix: qn.length <= 2 });
     }
-    return { preds, primary };
+    // Single-word probes (the term and its spelling/transliteration variants) for ingredient ranking.
+    const probes = [...seen].filter(k => k.length >= 4 && !k.includes(" ") && !(k !== primary && primary.startsWith(k)));
+    return { preds, primary, probes };
   }
 
   /** Row indices matching the text term (unordered), plus which ones only matched by fuzziness. */
-  private match(term: string): { hits: number[]; fuzzy: Set<number>; primary: string } {
-    const { preds, primary } = this.predicates(term);
+  private match(term: string): { hits: number[]; fuzzy: Set<number>; strongFuzzy: Set<number>; primary: string; probes: string[] } {
+    const { preds, primary, probes } = this.predicates(term);
     const hay = this.keys.hay;
     const n = hay.length;
     const mark = new Uint8Array(n);
@@ -222,14 +319,27 @@ export class CatalogSearchIndex {
     const hits: number[] = [];
     for (let i = 0; i < n; i++) if (mark[i]) hits.push(i);
     const fuzzy = new Set<number>();
+    const strongFuzzy = new Set<number>();
     const qTokens = primary.split(WORD_SPLIT).filter(t => t.length >= 4 && !/^\d+$/.test(t));
-    if (hits.length < FUZZY_MIN_EXACT && qTokens.length) {
-      // Typo tolerance: compare against the unique vocabulary (tens of thousands of short tokens),
-      // never against every row. A row qualifies when every long query token has a close token.
+    // Gate typo tolerance on hit QUALITY, not count: substring/prefix hits such as "بندولين" for "بندول"
+    // must not suppress the fuzzy stage. A strong hit has every query word as a whole word.
+    let strong = 0;
+    if (qTokens.length) {
+      const words = primary.split(WORD_SPLIT).filter(Boolean);
+      for (const i of hits) {
+        if (words.every(w => hasWholeWord(hay[i], w)) && ++strong >= FUZZY_MIN_EXACT) break;
+      }
+    }
+    if (strong < FUZZY_MIN_EXACT && qTokens.length) {
+      // Compare against the unique vocabulary (tens of thousands of short tokens), never every row.
+      // Per row and query token: 1 = weak (edit distance / typing prefix), 2 = strong (whole-word
+      // 1-edit typo for words >= 5 letters, or Arabic sound-alike / long-vowel-skeleton equality).
       this.ensureVocab();
       const vocab = this.vocab!;
+      const sound = qTokens.some(hasArabicScript) ? this.ensureSoundIndex() : null;
       const perToken: Uint8Array[] = qTokens.map(q => {
         const rowsFor = new Uint8Array(n);
+        const mark2 = (v: number, level: number) => { for (const i of this.postings![v]) if (rowsFor[i] < level) rowsFor[i] = level; };
         const threshold = q.length <= 4 ? 0.75 : q.length <= 6 ? 0.78 : 0.7;
         const maxEdits = Math.floor(q.length * (1 - threshold) + 1e-9);
         for (let v = 0; v < vocab.length; v++) {
@@ -240,29 +350,54 @@ export class CatalogSearchIndex {
           if (Math.abs(cand.length - q.length) > maxEdits) continue;
           const d = levenshteinRaw(q, cand);
           if (d <= maxEdits && 1 - d / Math.max(q.length, cand.length) >= threshold) {
-            for (const i of this.postings![v]) rowsFor[i] = 1;
+            mark2(v, cand === tok && d <= 1 && q.length >= 5 ? 2 : 1);
           }
+        }
+        if (sound && hasArabicScript(q)) {
+          for (const v of sound.get("s:" + arabicSoundToken(q)) || []) mark2(v, 2);
+          const sk = arabicSkeletonToken(q);
+          // Skeletons of 3 letters collide too often (ميلجه vs ملغي "cancelled"), so they need >= 4.
+          if (sk.length >= 4) for (const v of sound.get("k:" + sk) || []) mark2(v, 2);
         }
         return rowsFor;
       });
       for (let i = 0; i < n; i++) {
         if (mark[i]) continue;
-        if (perToken.every(r => r[i])) { hits.push(i); fuzzy.add(i); }
+        if (perToken.every(r => r[i])) {
+          hits.push(i); fuzzy.add(i);
+          if (perToken.every(r => r[i] === 2)) strongFuzzy.add(i);
+        }
       }
     }
-    return { hits, fuzzy, primary };
+    return { hits, fuzzy, strongFuzzy, primary, probes };
   }
 
-  /** 0 = exact name … 6 = fuzzy only. */
-  private tier(i: number, q: string, fuzzy: Set<number>): number {
+  /**
+   * 0 = exact name … 6 = weak fuzzy only. A strong typo match (whole word one edit away, or the same
+   * Arabic sound-alike/skeleton key) ranks just below names that start with the query (tier 1.5),
+   * never above an exact name or a whole-word prefix.
+   */
+  private tier(i: number, q: string, fuzzy: Set<number>, strongFuzzy?: Set<number>, probes: string[] = []): number {
+    // Single-word queries only: for "كيتوفان حقن" rows matching both words exactly must win.
+    if (strongFuzzy?.has(i)) return q.includes(" ") ? 5.5 : 1.5;
     if (fuzzy.has(i)) return 6;
     const en = this.keys.nameEn[i];
     const ar = this.keys.nameAr[i];
     if (!q) return 5;
     if (en === q || ar === q) return 0;
-    if (en.startsWith(q) || ar.startsWith(q)) return 1;
+    if (en.startsWith(q) || ar.startsWith(q)) {
+      // Whole-word prefix ("panadol" in "panadol extra") stays tier 1. A partial-word prefix of a
+      // query of >= 5 letters ("بندول" in "بندولين") ranks just after whole-word typo matches (1.5), so the
+      // common Egyptian spelling "بندول" shows PANADOL (بنادول) before PENDULINE (بندولين).
+      const boundary = (s: string) => s.startsWith(q) && (s.length === q.length || WORD_SPLIT.test(s[q.length]));
+      return boundary(en) || boundary(ar) || q.length < 5 ? 1 : 1.6;
+    }
     if (en.includes(" " + q) || ar.includes(" " + q)) return 2;
     if (en.includes(q) || ar.includes(q)) return 3;
+    // Generic → brand: the query (or its transliteration, "باراسيتامول" → "paracetamol") is a whole word of
+    // the active ingredient. Ranks after products whose NAME has the word, before plain substring matches.
+    const ing = this.keys.ingr[i];
+    if (ing && probes.some(p => hasWholeWord(ing, p))) return 2.5;
     if (this.keys.hay[i].includes(q)) return 4;
     return 5; // matched through a variant (alias/transliteration) or token combination
   }
@@ -304,11 +439,11 @@ export class CatalogSearchIndex {
       }
       result.sort((a, b) => rank[a] - rank[b]);
     } else {
-      const { hits, fuzzy, primary } = this.match(term);
+      const { hits, fuzzy, strongFuzzy, primary, probes } = this.match(term);
       const filtered = useFilters ? hits.filter(i => medicineMatchesFilters(this.rows[i] as FilterableMedicine, rest)) : hits;
       if (sort === "search_score") {
         const tiers = new Map<number, number>();
-        for (const i of filtered) tiers.set(i, this.tier(i, primary, fuzzy));
+        for (const i of filtered) tiers.set(i, this.tier(i, primary, fuzzy, strongFuzzy, probes));
         const nameLen = (i: number) => (this.keys.nameEn[i] || this.keys.nameAr[i]).length;
         filtered.sort((a, b) => tiers.get(a)! - tiers.get(b)! || rank[a] - rank[b] || nameLen(a) - nameLen(b) ||
           this.rows[a].canonical_id - this.rows[b].canonical_id);
@@ -316,7 +451,15 @@ export class CatalogSearchIndex {
         const head = filtered.slice(0, RANK_WINDOW);
         const byItem = new Map<MedicineListItem, number>();
         const items = head.map(i => { const it = catalogRowToListItem(this.rows[i]); byItem.set(it, i); return it; });
-        const reranked = rankMedicineResults(items, term).map(it => byItem.get(it)!);
+        // Re-rank inside each tier only, so the coarse tier order (exact > prefix > strong typo > …) is kept.
+        const reranked: number[] = [];
+        for (let a = 0; a < items.length;) {
+          let b = a;
+          const t = tiers.get(byItem.get(items[a])!);
+          while (b < items.length && tiers.get(byItem.get(items[b])!) === t) b++;
+          reranked.push(...rankMedicineResults(items.slice(a, b), term).map(it => byItem.get(it)!));
+          a = b;
+        }
         result = reranked.concat(filtered.slice(RANK_WINDOW));
       } else {
         result = filtered.sort((a, b) => rank[a] - rank[b]);
