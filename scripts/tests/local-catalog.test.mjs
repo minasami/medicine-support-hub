@@ -473,6 +473,9 @@ test('reviewed corrections: applied only while the source still matches; never r
   assert.equal(r2.name_en, 'PARACETAMOL IV'); assert.equal(r2.category, 'x');
   assert.equal('is_hidden' in r2, false, 'only published catalog fields can be set');
   assert.deepEqual(a.corrections.applied, [{ canonical_id: 2, fields: ['name_en', 'category'] }]);
+  const priced = classifyCatalog({ medicines: [row(1), row(2, { name_en: 'setavlon conc topical solution', code: 'M22852', current_price_egp: 86 })] }, 'live_db',
+    { corrections: [{ ...fix, expect: { ...fix.expect, current_price_egp: 86 }, set: { current_price_egp: null, name_en: 'X' } }] });
+  assert.equal('current_price_egp' in priced.rows[1], false, 'null removes the field'); assert.equal(priced.rows[1].name_en, 'X');
   const fixedAtSource = classifyCatalog({ medicines: [row(1), row(2, { name_en: 'Fixed upstream', code: 'M22852' })] }, 'live_db', { corrections: [fix] });
   assert.equal(fixedAtSource.rows[1].name_en, 'Fixed upstream'); assert.equal(fixedAtSource.corrections.stale.length, 1);
   const hidden = classifyCatalog({ medicines: [row(1), row(2, { name_en: 'setavlon conc topical solution', code: 'M22852', is_hidden: true })] }, 'live_db', { corrections: [fix] });
@@ -486,4 +489,5 @@ test('shipped correction for canonical 26884 matches the current signed snapshot
   const dir = 'apps/web/public/data/catalog'; const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
   const rec = readPublishedSnapshot(dir, m).medicines.find(r => r.canonical_id === 26884);
   for (const [k, v] of Object.entries(c.expect)) assert.equal(rec[k], v, k);
+  assert.equal(c.set.current_price_egp, null, 'the Setavlon price is removed, not replaced by a guess');
 });

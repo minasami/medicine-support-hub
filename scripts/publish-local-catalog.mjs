@@ -132,7 +132,8 @@ export function applyCorrections(rows, corrections) {
     const mismatch = Object.entries(c.expect || {}).filter(([k, v]) => row[k] !== v).map(([k]) => k);
     if (!c.expect || !Object.keys(c.expect).length || mismatch.length) { stale.push({ canonical_id: c.canonical_id, why: `source changed: ${mismatch.join(', ') || 'no expect'}` }); continue; }
     const allowed = Object.entries(c.set || {}).filter(([k]) => fields.includes(k) && k !== 'canonical_id');
-    for (const [k, v] of allowed) row[k] = v;
+    // null removes the field, exactly like an empty source field (readers treat missing as null).
+    for (const [k, v] of allowed) { if (v === null) delete row[k]; else row[k] = v; }
     applied.push({ canonical_id: row.canonical_id, fields: allowed.map(([k]) => k) });
   }
   return { applied, stale };
