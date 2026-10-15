@@ -167,10 +167,10 @@ export default function MedicinesEncyclopediaPage() {
         if (mode === "replace" && id !== requestId.current) return;
 
         if (page.searchAttr) searchAttrRef.current = page.searchAttr;
-        const ranked = adaptiveRankMedicineResults(
-          applyLocalProductUpdates(page.items) as MedicineListItem[],
-          nextQuery,
-        );
+        // The signed offline catalog (worker) already returns tiered, re-ranked results (exact > approved alias >
+        // prefix > fuzzy). Re-sorting them here by text score alone undid those tiers (e.g. approved aliases).
+        const updated = applyLocalProductUpdates(page.items) as MedicineListItem[];
+        const ranked = page.source === "local_catalog" ? updated : adaptiveRankMedicineResults(updated, nextQuery);
         setTotal(page.total);
         setCatalogDataAsOf(page.source === "local_catalog" ? page.catalogDataAsOf ?? null : undefined);
         setHasMore(page.hasMore);
