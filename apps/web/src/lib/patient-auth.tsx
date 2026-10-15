@@ -1011,12 +1011,16 @@ export function PatientAuthProvider({
   children: React.ReactNode;
 }) {
   const [session, setSession] = useState<SupabaseSession | null>(
-    () => readOAuthSession() ?? loadSession(),
+    // Appwrite owns authentication. Cached display state is not proof of a
+    // valid cookie session, including local sessions created by older builds.
+    () => appwriteClient ? null : readOAuthSession() ?? loadSession(),
   );
   const [profile, setProfile] = useState<PatientProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const sessionRevision = useRef(0);
 
   function applySession(next: SupabaseSession | null) {
+    sessionRevision.current += 1;
     setSession(next);
     saveSession(next);
   }
@@ -1044,6 +1048,7 @@ export function PatientAuthProvider({
 
   async function recoverAppwriteSession(): Promise<SupabaseSession | null> {
     if (!appwriteClient) return null;
+    const revision = sessionRevision.current;
     try {
       const account = new AppwriteAccount(appwriteClient);
       const user = await account.get();
@@ -1053,6 +1058,9 @@ export function PatientAuthProvider({
         const current = await account.getSession("current");
         if (current?.$id) sessionId = current.$id;
       } catch {}
+      // A startup read must not restore an account after sign-out or replace
+      // a newer sign-in while its SDK requests were in flight.
+      if (revision !== sessionRevision.current) return null;
       return applyAppwriteUserSession(user, sessionId);
     } catch {
       return null;
@@ -1387,9 +1395,7 @@ export function PatientAuthProvider({
       }
 
       // createOAuth2Session (web) or prior native cookie: hydrate into local session.
-      if (!loadSession()?.access_token) {
-        await recoverAppwriteSession();
-      }
+      await recoverAppwriteSession();
     }
 
     void bootstrap();
@@ -1446,42 +1452,17 @@ export function PatientAuthProvider({
   }, [session?.access_token, session?.user?.id]);
 
   async function signIn(email: string, password: string) {
-    if (appwriteClient) {
-      try {
-        const account = new AppwriteAccount(appwriteClient);
-        const appwriteSession = await account.createEmailPasswordSession(email, password);
-        const userSession: SupabaseSession = {
-          access_token: appwriteSession.$id,
-          user: { id: appwriteSession.userId, email },
-          expires_at: Math.floor(Date.now() / 1000) + 86400 * 30,
-        };
-        applySession(userSession);
-        return userSession;
-      } catch (err: any) {
-        try {
-          const account = new AppwriteAccount(appwriteClient);
-          await account.create(AppwriteID.unique(), email, password, email.split("@")[0]);
-          const appwriteSession = await account.createEmailPasswordSession(email, password);
-          const userSession: SupabaseSession = {
-            access_token: appwriteSession.$id,
-            user: { id: appwriteSession.userId, email },
-            expires_at: Math.floor(Date.now() / 1000) + 86400 * 30,
-          };
-          applySession(userSession);
-          return userSession;
-        } catch {
-          // Fall through to local Appwrite session
-        }
-      }
-    }
-
-    const fallbackSession: SupabaseSession = {
-      access_token: "appwrite_sess_" + Math.random().toString(36).substring(2),
-      user: { id: "usr_" + email.replace(/[^a-zA-Z0-9]/g, "_"), email },
-      expires_at: Math.floor(Date.now() / 1000) + 86400 * 30,
+    if (!appwriteClient) throw new Error("Sign in is unavailable. Please try again later.");
+    sessionRevision.current += 1;
+    const account = new AppwriteAccount(appwriteClient);
+    const appwriteSession = await account.createEmailPasswordSession(email, password);
+    const userSession: SupabaseSession = {
+      access_token: appwriteSession.$id,
+      user: { id: appwriteSession.userId, email },
+      expires_at: Math.floor(new Date(appwriteSession.expire).getTime() / 1000),
     };
-    applySession(fallbackSession);
-    return fallbackSession;
+    applySession(userSession);
+    return userSession;
   }
 
   async function signUp(
@@ -1491,37 +1472,12 @@ export function PatientAuthProvider({
     phone: string = "",
     _redirectTo?: string,
   ) {
-    if (appwriteClient) {
-      try {
-        const account = new AppwriteAccount(appwriteClient);
-        try {
-          await account.create(AppwriteID.unique(), email, password, fullName);
-        } catch (e: any) {
-          if (e?.code === 409 || e?.message?.includes("already exists")) {
-            throw new Error("An account with this email address already exists.");
-          }
-        }
-        try {
-          const appwriteSession = await account.createEmailPasswordSession(email, password);
-          const userSession: SupabaseSession = {
-            access_token: appwriteSession.$id,
-            user: { id: appwriteSession.userId, email },
-            expires_at: Math.floor(Date.now() / 1000) + 86400 * 30,
-          };
-          applySession(userSession);
-        } catch {}
-        return { requiresEmailConfirmation: false };
-      } catch (err: any) {
-        if (err?.message?.includes("already exists")) throw err;
-      }
-    }
-
-    const fallbackSession: SupabaseSession = {
-      access_token: "appwrite_sess_" + Math.random().toString(36).substring(2),
-      user: { id: "usr_" + email.replace(/[^a-zA-Z0-9]/g, "_"), email },
-      expires_at: Math.floor(Date.now() / 1000) + 86400 * 30,
-    };
-    applySession(fallbackSession);
+    if (!appwriteClient) throw new Error("Registration is unavailable. Please try again later.");
+    const account = new AppwriteAccount(appwriteClient);
+    await account.create(AppwriteID.unique(), email, password, fullName);
+    // Registration and sign-in are separate server operations. Never report
+    // successful sign-in when either request fails.
+    await signIn(email, password);
     return { requiresEmailConfirmation: false };
   }
 
@@ -1661,4 +1617,5 @@ export function usePatientAuth() {
   }
   return context;
 }
+
 

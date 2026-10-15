@@ -48,6 +48,15 @@ jobs:
       - name: Partner service authorization and persistence regressions
         run: pnpm run test:partner-submission && pnpm run test:partner-service
 
+      - name: Company CRM isolation and transaction regressions
+        run: pnpm run test:company-crm
+
+      - name: Patient and company sign-in regressions
+        run: node --test scripts/tests/patient-auth-session.test.mjs
+
+      - name: API dispatch regressions
+        run: node --test scripts/tests/api-dispatch.test.mjs
+
       - name: Typecheck
         run: pnpm run typecheck
 
@@ -183,12 +192,19 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Free disk space for the Android emulator
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h /
+
       - name: Launch packaged app
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
+          disk-size: 4096M
           working-directory: android
           script: ./gradlew connectedDebugAndroidTest -PmshAdsMode=test
       - uses: actions/upload-artifact@v4

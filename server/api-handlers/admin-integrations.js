@@ -1,5 +1,5 @@
-import { firecrawlConfiguration } from "./_firecrawl-client.js";
-import { errorStatus, requirePlatformAdmin, sendJson, supabaseRest } from "./_platform-server.js";
+import { firecrawlConfiguration } from "../../api/_firecrawl-client.js";
+import { errorStatus, requirePlatformAdmin, sendJson, supabaseRest } from "../../api/_platform-server.js";
 
 function configured(...names) {
   return names.every((name) => Boolean(String(process.env[name] || "").trim()));

@@ -80,7 +80,13 @@
     "test:e2e:cloud-visibility": "node scripts/e2e/cloud-fallback-visibility.mjs",
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
     "bench:catalog-search": "node scripts/bench-catalog-search.mjs",
-    "rx:teams:dry": "node scripts/rx-team-recovery.mjs"
+    "rx:teams:dry": "node scripts/rx-team-recovery.mjs",
+    "test:company-crm": "node --test functions/partner-service/src/crm.test.js scripts/tests/company-crm-client.test.mjs scripts/tests/company-crm-readiness.test.mjs scripts/tests/company-crm-anonymous.test.mjs scripts/tests/company-crm-signed-in.test.mjs",
+    "crm:schema:dry": "node scripts/provision-crm.mjs",
+    "crm:readiness": "node scripts/check-company-crm-readiness.mjs",
+    "crm:anonymous": "node scripts/check-company-crm-anonymous.mjs",
+    "crm:signed-in": "node scripts/check-company-crm-signed-in.mjs",
+    "crm:live-client": "node scripts/check-company-crm-live-client.mjs"
   },
   "private": true,
   "devDependencies": {

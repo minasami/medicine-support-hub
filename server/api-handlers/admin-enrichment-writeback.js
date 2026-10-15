@@ -24,7 +24,7 @@ import {
   parseBody,
   requirePlatformAdmin,
   sendJson,
-} from "./_platform-server.js";
+} from "../../api/_platform-server.js";
 
 function isEmpty(v) {
   if (v == null) return true;

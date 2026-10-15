@@ -1,4 +1,4 @@
-import { errorStatus, requirePlatformAdmin, sendJson, supabaseConfig } from "./_platform-server.js";
+import { errorStatus, requirePlatformAdmin, sendJson, supabaseConfig } from "../../api/_platform-server.js";
 
 export default async function handler(request, response) {
   if (request.method !== "POST") return sendJson(response, 405, { message: "POST required." });

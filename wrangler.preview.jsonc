@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.151.0/config-schema.json",
+  "name": "medicine-support-hub-crm-preview",
+  "main": "infra/cloudflare-preview/worker.mjs",
+  "compatibility_date": "2026-10-15",
+  "workers_dev": false,
+  "preview_urls": true,
+  "assets": {
+    "directory": ".cloudflare-preview/static",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "none"
+  }
+}

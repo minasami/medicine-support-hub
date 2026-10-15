@@ -1,5 +1,5 @@
-import { firecrawlRequest } from "./_firecrawl-client.js";
-import { errorStatus, parseBody, requirePlatformAdmin, safeUrl, sendJson, sha256, supabaseRest } from "./_platform-server.js";
+import { firecrawlRequest } from "../../api/_firecrawl-client.js";
+import { errorStatus, parseBody, requirePlatformAdmin, safeUrl, sendJson, sha256, supabaseRest } from "../../api/_platform-server.js";
 
 function extractionFormat(entityType) {
   if (entityType === "medicine") {
