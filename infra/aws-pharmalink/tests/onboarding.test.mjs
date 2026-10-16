@@ -33,6 +33,7 @@ test('P3 administrator onboarding against real shared core', async t => {
   await sql.exec(await read('../migrations/001-pharmalink.sql'));
   await sql.exec(await read('../../aws-core/migrations/001-employer-onboarding.sql'));
   await sql.query("INSERT INTO core.users(id,auth_provider,auth_subject) VALUES($1,'appwrite','onboarding-admin')", [adminId]);
+  await sql.query("INSERT INTO core.platform_roles(user_id,module,role,approval_reference) VALUES($1,'platform','employer_admin','MIGRATION-SEED-1')", [adminId]);
   await t.test('anonymous, invalid token and ordinary runtime cannot onboard', async () => {
    await assert.rejects(onboard({}, async () => ({ isAuthorized: false })), e => e.status === 401);
    await assert.rejects(onboard({}, authorized, runtimePool), e => e.status === 403);
