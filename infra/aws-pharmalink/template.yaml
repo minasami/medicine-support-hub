@@ -1,0 +1,216 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: MSH Pharmalink milestone 1 (us-east-1). Review-only; does not create core identities or run migrations.
+Parameters:
+  Enabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  ArtifactBucket:
+    Type: String
+  ApiArtifactKey:
+    Type: String
+  AuthorizerArtifactKey:
+    Type: String
+  DbHost:
+    Type: String
+  DbName:
+    Type: String
+  DbResourceId:
+    Type: String
+    Description: RDS resource ID (not instance identifier), with IAM database authentication enabled
+  Subnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+  AppwriteEndpoint:
+    Type: String
+    AllowedPattern: 'https://.*'
+  AppwriteProject:
+    Type: String
+  WebOrigin:
+    Type: String
+    Description: Exact Amplify/custom HTTPS origin, without trailing slash
+    AllowedPattern: 'https://[^/]+'
+Resources:
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
+      Policies:
+        - PolicyName: PharmalinkDatabaseOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: rds-db:connect
+                Resource: !Sub arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DbResourceId}/pharmalink_api
+  AuthorizerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Role: !GetAtt ApiRole.Arn
+      Code: {S3Bucket: !Ref ArtifactBucket, S3Key: !Ref ApiArtifactKey}
+      Timeout: 25
+      MemorySize: 256
+      ReservedConcurrentExecutions: 5
+      VpcConfig:
+        SubnetIds: !Ref Subnets
+        SecurityGroupIds: [!Ref SecurityGroup]
+      Environment:
+        Variables:
+          PHARMALINK_ENABLED: !Ref Enabled
+          DB_HOST: !Ref DbHost
+          DB_NAME: !Ref DbName
+          DB_USER: pharmalink_api
+  AuthorizerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Role: !GetAtt AuthorizerRole.Arn
+      Code: {S3Bucket: !Ref ArtifactBucket, S3Key: !Ref AuthorizerArtifactKey}
+      Timeout: 8
+      MemorySize: 128
+      Environment:
+        Variables:
+          APPWRITE_ENDPOINT: !Ref AppwriteEndpoint
+          APPWRITE_PROJECT: !Ref AppwriteProject
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ApiFunction}
+      RetentionInDays: 30
+  AuthorizerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AuthorizerFunction}
+      RetentionInDays: 30
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: msh-pharmalink
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: [!Ref WebOrigin]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, PATCH, OPTIONS]
+  Authorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref Api
+      Name: validated-shared-identity
+      AuthorizerType: REQUEST
+      AuthorizerPayloadFormatVersion: '2.0'
+      EnableSimpleResponses: true
+      AuthorizerResultTtlInSeconds: 0
+      IdentitySource: ['$request.header.Authorization']
+      AuthorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthorizerFunction.Arn}/invocations
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt ApiFunction.Arn
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 25000
+  ListJobs:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: GET /pharmalink/jobs
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  PublishJob:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /pharmalink/jobs
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  Apply:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /pharmalink/jobs/{jobId}/applications
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  ListApplications:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: GET /pharmalink/jobs/{jobId}/applications
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  ReviewApplication:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: PATCH /pharmalink/applications/{applicationId}
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  UpdateJob:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: PATCH /pharmalink/jobs/{jobId}
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  WithdrawApplication:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /pharmalink/applications/{applicationId}/withdraw
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  ApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ApiFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/*/pharmalink/*
+  AuthorizerPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AuthorizerFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/authorizers/${Authorizer}
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+Outputs:
+  ApiUrl:
+    Value: !GetAtt Api.ApiEndpoint
