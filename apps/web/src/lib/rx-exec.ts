@@ -74,12 +74,16 @@ export async function execRx<T = Record<string, unknown>>(
     if (parsed && parsed.success === false && parsed.error) {
       return { ...parsed, error: mapTeamError(String(parsed.error)) };
     }
-    // Non-2xx function HTTP status with empty/odd body
+    // HTTP errors may omit the success flag but still include a server message.
     const status = Number((exec as { responseStatusCode?: number }).responseStatusCode || 0);
     if (status >= 400 && (!parsed || parsed.success === undefined)) {
+      const body = parsed as { error?: unknown; message?: unknown } | null;
+      const message = [body?.error, body?.message].find(
+        (value): value is string => typeof value === "string" && value.trim().length > 0,
+      ) || `Rx service error (${status})`;
       return {
         success: false,
-        error: mapTeamError(`Rx service error (${status})`) || `Rx service error (${status})`,
+        error: mapTeamError(message),
       } as T & { success?: boolean; error?: string };
     }
     return parsed;
