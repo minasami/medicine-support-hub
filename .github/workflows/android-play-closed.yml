@@ -130,14 +130,17 @@ jobs:
 
       - name: Bump versionCode / versionName
         id: bump
+        env:
+          VERSION_CODE: ${{ github.event.inputs.version_code }}
+          VERSION_NAME: ${{ github.event.inputs.version_name }}
         run: |
           set -euo pipefail
           ARGS=()
-          if [ -n "${{ github.event.inputs.version_code }}" ]; then
-            ARGS+=(--version-code "${{ github.event.inputs.version_code }}")
+          if [ -n "${VERSION_CODE}" ]; then
+            ARGS+=(--version-code "${VERSION_CODE}")
           fi
-          if [ -n "${{ github.event.inputs.version_name }}" ]; then
-            ARGS+=(--version-name "${{ github.event.inputs.version_name }}")
+          if [ -n "${VERSION_NAME}" ]; then
+            ARGS+=(--version-name "${VERSION_NAME}")
           fi
           node scripts/bump-android-version.mjs "${ARGS[@]}"
           VC=$(grep -E '^[[:space:]]*versionCode[[:space:]]+[0-9]+' android/app/build.gradle | awk '{print $2}')
@@ -289,13 +292,17 @@ jobs:
 
       - name: Prepare Play release notes
         id: notes
+        env:
+          RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
+          VERSION_NAME: ${{ steps.bump.outputs.version_name }}
+          VERSION_CODE: ${{ steps.bump.outputs.version_code }}
         run: |
           set -euo pipefail
           NOTES_DIR=play-whatsnew
           mkdir -p "$NOTES_DIR"
-          NOTES="${{ github.event.inputs.release_notes }}"
+          NOTES="${RELEASE_NOTES}"
           if [ -z "$NOTES" ]; then
-            NOTES="Medicine Support Hub ${{ steps.bump.outputs.version_name }} (${{ steps.bump.outputs.version_code }}) — bug fixes and improvements."
+            NOTES="Medicine Support Hub ${VERSION_NAME} (${VERSION_CODE}) — bug fixes and improvements."
           fi
           printf '%s\n' "$NOTES" > "$NOTES_DIR/whatsnew-en-US"
           echo "dir=$NOTES_DIR" >> "$GITHUB_OUTPUT"
@@ -338,12 +345,15 @@ jobs:
       - name: Mark upload success
         if: steps.upload_gate.outputs.uploaded == 'pending' && success()
         id: uploaded_ok
+        env:
+          VERSION_NAME: ${{ steps.bump.outputs.version_name }}
+          VERSION_CODE: ${{ steps.bump.outputs.version_code }}
         run: |
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
           echo "### Play upload" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Tracks:** \`${{ env.INTERNAL_TRACK }}\` + \`${{ env.CLOSED_TRACK }}\` (status: completed)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Package:** \`${{ env.PACKAGE_NAME }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Release:** ${{ steps.bump.outputs.version_name }} (${{ steps.bump.outputs.version_code }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Tracks:** \`${INTERNAL_TRACK}\` + \`${CLOSED_TRACK}\` (status: completed)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Package:** \`${PACKAGE_NAME}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Release:** ${VERSION_NAME} (${VERSION_CODE})" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Play Console account:** octoberservice1@gmail.com" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit version bump (after successful upload)
@@ -351,6 +361,9 @@ jobs:
           (steps.uploaded_ok.outputs.uploaded == 'true')
           && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         continue-on-error: true
+        env:
+          VERSION_NAME: ${{ steps.bump.outputs.version_name }}
+          VERSION_CODE: ${{ steps.bump.outputs.version_code }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -362,7 +375,7 @@ jobs:
           fi
 
           git add android/app/build.gradle
-          git commit -m "chore(android): bump to ${{ steps.bump.outputs.version_name }} (${{ steps.bump.outputs.version_code }}) [skip ci]"
+          git commit -m "chore(android): bump to ${VERSION_NAME} (${VERSION_CODE}) [skip ci]"
 
           BRANCH="${GITHUB_REF_NAME}"
           echo "Attempting to push version bump to origin/${BRANCH} ..."
@@ -372,10 +385,10 @@ jobs:
             echo "Pushed bump to \`${BRANCH}\`." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::Could not push version bump (branch may be protected). Apply manually:"
-            echo "  versionCode ${{ steps.bump.outputs.version_code }}"
-            echo "  versionName \"${{ steps.bump.outputs.version_name }}\""
+            echo "  versionCode ${VERSION_CODE}"
+            echo "  versionName \"${VERSION_NAME}\""
             echo "### Version commit" >> "$GITHUB_STEP_SUMMARY"
             echo "**Push skipped** (protected branch or missing write access)." >> "$GITHUB_STEP_SUMMARY"
-            echo "Set \`android/app/build.gradle\` to **versionCode ${{ steps.bump.outputs.version_code }}** / **versionName \"${{ steps.bump.outputs.version_name }}\"** before the next release." >> "$GITHUB_STEP_SUMMARY"
+            echo "Set \`android/app/build.gradle\` to **versionCode ${VERSION_CODE}** / **versionName \"${VERSION_NAME}\"** before the next release." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
