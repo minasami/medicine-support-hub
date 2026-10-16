@@ -67,6 +67,10 @@ android {
             testProguardFiles 'proguard-test-rules.pro'
             if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
+            } else if (project.hasProperty("mshCiDebugSignRelease")) {
+                // PR CI only: no upload keystore on PRs, so sign the minified release build with the
+                // debug key purely so the R8 build can be installed and startup-tested on an emulator.
+                signingConfig signingConfigs.debug
             }
         }
     }
