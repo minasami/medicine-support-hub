@@ -7,32 +7,17 @@ production migration, changes Amplify app `d3lqo1ub8r4z29`, or enables the front
 Payments (#129), trainer marketplace, courses/enrolments/progress and legacy-data
 migration are deliberately deferred.
 
-## Shared core dependency (must be reconciled before deployment)
+## Shared core dependency
 
-Latest main does not contain the shared Traklly Postgres core migrations. This PR
-therefore makes the required contract explicit rather than creating another user
-or company directory. The production migration fails transactionally if the
-contract is missing. `tests/core-fixture.sql` is a disposable test fixture only.
+This module consumes the shared core contract v1 from PR #299
+(`infra/aws-core/migrations/000-core.sql`, `docs/architecture/msh-unified-core.md`). A byte-identical copy of
+`infra/aws-core/` is included so tests run against the real core migration (no hand-made fixture schema);
+it merges cleanly with #299. Apply 000-core.sql first; 001-pharmalink.sql fails transactionally otherwise.
 
-Required shared tables:
-
-| Table | Required columns / guarantees |
-| --- | --- |
-| `core.users` | `id uuid` primary key, `auth_provider text`, `auth_subject text`, `is_active boolean`; unique provider + subject |
-| `core.companies` | `id uuid` primary key, `is_active boolean` |
-| `core.memberships` | `id uuid` primary key, `user_id uuid`, `company_id uuid`, `is_active boolean`; shared user/company foreign keys |
-
-Align this contract with the actual shared-core migration before applying anything.
-If core has its own RLS, its policies must explicitly permit the service's identity
-lookup and active membership/company reads; this migration does not override core
-RLS. Runtime receives SELECT only on these three core tables. Never provision
-identity or memberships from request fields. Shared administration owns their
-lifecycle; it must deactivate memberships rather than delete referenced records.
-
-`pharmalink.membership_roles` attaches a module-specific recruiter grant to an
-existing membership. Only the trusted migration/admin service can grant or revoke
-it. No CRM grants are created. Membership, company, user and module role must all
-remain active. There is no recruiter self-enrolment endpoint.
+- Identity: `core.resolve_user(provider, subject)` then transaction-local `msh.user_id`.
+- Recruiter rights: `core.module_roles(module='pharmalink', role='recruiter')` via `core.has_module_role`.
+  There is no module-local role table, no CRM grant, no self-enrolment, and payment never grants the role.
+- Memberships use `status` confirmed/revoked; companies must be `verified`. Runtime never writes to `core`.
 
 ## Authorization and persistence
 

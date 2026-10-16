@@ -1,9 +1,12 @@
 -- Run once, as the migration administrator, after the shared core contract exists.
 BEGIN;
 -- Fail before creating anything if the shared Traklly identity contract is absent.
+-- Contract: infra/aws-core/migrations/000-core.sql (v1, docs/architecture/msh-unified-core.md).
 SELECT id, auth_provider, auth_subject, is_active FROM core.users LIMIT 0;
-SELECT id, is_active FROM core.companies LIMIT 0;
-SELECT id, user_id, company_id, is_active FROM core.memberships LIMIT 0;
+SELECT id, status, is_active FROM core.companies LIMIT 0;
+SELECT id, user_id, company_id, status, is_active FROM core.memberships LIMIT 0;
+SELECT membership_id, module, role, revoked_at FROM core.module_roles LIMIT 0;
+SELECT core.has_module_role(NULL::uuid, 'pharmalink', ARRAY['recruiter']);
 DO $$ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='pharmalink_owner') THEN
     CREATE ROLE pharmalink_owner NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
@@ -25,32 +28,19 @@ CREATE SCHEMA pharmalink AUTHORIZATION pharmalink_owner;
 REVOKE ALL ON SCHEMA pharmalink FROM PUBLIC;
 GRANT USAGE ON SCHEMA core TO pharmalink_owner, pharmalink_api;
 GRANT SELECT ON core.users, core.companies, core.memberships TO pharmalink_owner, pharmalink_api;
-GRANT REFERENCES ON core.users, core.companies, core.memberships TO pharmalink_owner;
+GRANT REFERENCES ON core.users, core.companies TO pharmalink_owner;
+GRANT EXECUTE ON FUNCTION core.current_user_id(), core.resolve_user(text,text), core.has_module_role(uuid,text,text[]), core.is_member(uuid)
+  TO pharmalink_owner, pharmalink_api;
 SET LOCAL ROLE pharmalink_owner;
 CREATE FUNCTION pharmalink.actor() RETURNS uuid LANGUAGE sql STABLE AS $$
-  SELECT NULLIF(current_setting('pharmalink.user_id',true),'')::uuid
+  SELECT core.current_user_id()
 $$;
 CREATE FUNCTION pharmalink.active_actor() RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT EXISTS(SELECT FROM core.users WHERE id=pharmalink.actor() AND is_active)
 $$;
-CREATE TABLE pharmalink.membership_roles (
-  membership_id uuid NOT NULL REFERENCES core.memberships(id),
-  role text NOT NULL CHECK (role='recruiter'),
-  revoked_at timestamptz,
-  PRIMARY KEY(membership_id,role)
-);
-ALTER TABLE pharmalink.membership_roles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE pharmalink.membership_roles FORCE ROW LEVEL SECURITY;
-CREATE POLICY own_roles ON pharmalink.membership_roles FOR SELECT TO pharmalink_api USING (
-  pharmalink.active_actor() AND EXISTS(SELECT FROM core.memberships m JOIN core.companies c ON c.id=m.company_id
-    WHERE m.id=membership_id AND m.user_id=pharmalink.actor() AND m.is_active AND c.is_active)
-);
+-- Recruiter grants live in core.module_roles(module='pharmalink', role='recruiter'); no module-local role table.
 CREATE FUNCTION pharmalink.can_recruit(company uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
- SELECT pharmalink.active_actor() AND EXISTS (
-   SELECT FROM core.memberships m JOIN core.companies c ON c.id=m.company_id
-   JOIN pharmalink.membership_roles r ON r.membership_id=m.id
-   WHERE m.user_id=pharmalink.actor() AND m.company_id=company AND m.is_active AND c.is_active
-   AND r.role='recruiter' AND r.revoked_at IS NULL)
+ SELECT core.has_module_role(company, 'pharmalink', ARRAY['recruiter'])
 $$;
 CREATE TABLE pharmalink.jobs (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -99,7 +89,7 @@ CREATE POLICY audit_read ON pharmalink.audit FOR SELECT TO pharmalink_api USING 
 -- Trigger owner can append even under FORCE RLS; API cannot write audit directly.
 CREATE POLICY audit_append ON pharmalink.audit FOR INSERT TO pharmalink_owner WITH CHECK(true);
 CREATE FUNCTION pharmalink.record_change() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
- SET search_path=pg_catalog,pharmalink AS $$ BEGIN
+ SET search_path=pg_catalog,pharmalink,pg_temp AS $$ BEGIN
  IF TG_TABLE_NAME='applications' AND TG_OP='UPDATE' THEN NEW.updated_at=now(); END IF;
  INSERT INTO pharmalink.audit(company_id,actor_id,entity_id,action,details)
  VALUES(NEW.company_id,pharmalink.actor(),NEW.id,TG_TABLE_NAME||'.'||lower(TG_OP),jsonb_build_object('status',NEW.status));

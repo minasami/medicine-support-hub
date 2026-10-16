@@ -32,9 +32,10 @@ test('token authorizer fails closed and trusts only the validated account', asyn
 
 test('migration, handler and RLS execute together in embedded PostgreSQL', async t => {
  const sql = new PGlite();
+ await sql.exec(await read('../../aws-core/migrations/000-core.sql'));
  await sql.exec(await read('./core-fixture.sql'));
  await sql.exec(await read('../migrations/001-pharmalink.sql'));
- await sql.exec("INSERT INTO pharmalink.membership_roles(membership_id,role) SELECT id,'recruiter' FROM core.memberships");
+ await sql.exec("INSERT INTO core.module_roles(membership_id,module,role,granted_by) SELECT id,'pharmalink','recruiter',user_id FROM core.memberships");
  // Every API query executes as the real non-owner role, including identity lookup.
  const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION pharmalink_api'); return { query: (q,p) => sql.query(q,p), release() {} }; } };
  const handler = makeHandler({ pool, enabled: true });
@@ -73,22 +74,22 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
    assert.equal((await handler(event('candidate', 'PATCH /pharmalink/applications/{applicationId}', { status: 'shortlisted' }, { applicationId: application.id }))).statusCode, 403);
   });
   await t.test('revoked membership immediately denies same authenticated identity', async () => {
-   await admin("UPDATE core.memberships SET is_active=false WHERE user_id='" + actorA + "'");
+   await admin("UPDATE core.memberships SET status='revoked',revoked_at=now() WHERE user_id='" + actorA + "'");
    assert.equal((await handler(event('recruiter-a', 'POST /pharmalink/jobs', vacancy(companyA)))).statusCode, 403);
    assert.equal((await handler(event('recruiter-a', 'GET /pharmalink/jobs/{jobId}/applications', undefined, { jobId: job.id }))).statusCode, 403);
-   await admin("UPDATE core.memberships SET is_active=true WHERE user_id='" + actorA + "'");
+   await admin("UPDATE core.memberships SET status='confirmed',revoked_at=NULL WHERE user_id='" + actorA + "'");
   });
   await t.test('revoked module role denies even with active company membership', async () => {
-   await admin("UPDATE pharmalink.membership_roles SET revoked_at=now()");
+   await admin("UPDATE core.module_roles SET revoked_at=now()");
    assert.equal((await handler(event('recruiter-a', 'POST /pharmalink/jobs', vacancy(companyA)))).statusCode, 403);
-   await admin('UPDATE pharmalink.membership_roles SET revoked_at=NULL');
+   await admin('UPDATE core.module_roles SET revoked_at=NULL');
   });
   await t.test('inactive user and company denied', async () => {
    await admin("UPDATE core.users SET is_active=false WHERE id='" + actorA + "'");
    assert.equal((await handler(event('recruiter-a', 'GET /pharmalink/jobs'))).statusCode, 403);
-   await admin("UPDATE core.users SET is_active=true; UPDATE core.companies SET is_active=false WHERE id='" + companyA + "'");
+   await admin("UPDATE core.users SET is_active=true; UPDATE core.companies SET status='suspended' WHERE id='" + companyA + "'");
    assert.equal((await handler(event('recruiter-a', 'POST /pharmalink/jobs', vacancy(companyA)))).statusCode, 403);
-   await admin('UPDATE core.companies SET is_active=true');
+   await admin("UPDATE core.companies SET status='verified'");
   });
   await t.test('duplicates and forged scope fields rejected, no partial audit', async () => {
    assert.equal((await handler(event('candidate', 'POST /pharmalink/jobs/{jobId}/applications', {}, { jobId: job.id }))).statusCode, 409);
@@ -98,20 +99,20 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
   await t.test('RLS independently denies anonymous and cross-company SQL; audit is immutable', async () => {
    await sql.exec('SET SESSION AUTHORIZATION pharmalink_api');
    assert.equal((await sql.query('SELECT * FROM pharmalink.jobs')).rows.length, 0);
-   await sql.query("SELECT set_config('pharmalink.user_id',$1,false)", [actorB]);
+   await sql.query("SELECT set_config('msh.user_id',$1,false)", [actorB]);
    assert.equal((await sql.query('SELECT * FROM pharmalink.applications')).rows.length, 0);
    await assert.rejects(sql.query('INSERT INTO pharmalink.jobs(company_id,created_by,title,description) VALUES($1,$2,$3,$4)', [companyA,actorB,'x','x']), e => e.code === '42501');
    assert.equal((await sql.query('UPDATE pharmalink.applications SET status=$1,reviewed_by=$2 WHERE id=$3 RETURNING *', ['rejected',actorB,application.id])).rows.length, 0);
-   for (const q of ['DELETE FROM pharmalink.audit', 'UPDATE pharmalink.audit SET action=\'forged\'', 'INSERT INTO pharmalink.membership_roles SELECT * FROM pharmalink.membership_roles']) await assert.rejects(sql.query(q), e => e.code === '42501');
+   for (const q of ['DELETE FROM pharmalink.audit', 'UPDATE pharmalink.audit SET action=\'forged\'', 'INSERT INTO core.module_roles SELECT * FROM core.module_roles']) await assert.rejects(sql.query(q), e => e.code === '42501');
    await assert.rejects(sql.query('SET ROLE pharmalink_owner'), e => e.code === '42501');
-   await sql.query("SELECT set_config('pharmalink.user_id','',false)");
+   await sql.query("SELECT set_config('msh.user_id','',false)");
   });
   await t.test('runtime role does not own tables or bypass RLS; all tables force RLS', async () => {
    await admin('SELECT 1');
    const r = (await sql.query("SELECT rolsuper,rolbypassrls,rolcreaterole FROM pg_roles WHERE rolname='pharmalink_api'")).rows[0];
    assert.deepEqual(r, { rolsuper: false, rolbypassrls: false, rolcreaterole: false });
    const tables = (await sql.query("SELECT c.relrowsecurity,c.relforcerowsecurity,r.rolname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='pharmalink' AND c.relkind='r'")).rows;
-   assert.equal(tables.length, 4); assert.ok(tables.every(r => r.relrowsecurity && r.relforcerowsecurity && r.rolname === 'pharmalink_owner'));
+   assert.equal(tables.length, 3); assert.ok(tables.every(r => r.relrowsecurity && r.relforcerowsecurity && r.rolname === 'pharmalink_owner'));
   });
  } finally { await sql.close(); }
 });

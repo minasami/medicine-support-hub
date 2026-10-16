@@ -1,0 +1,11 @@
+# MSH shared core (AWS) — contract v1
+
+See `docs/architecture/msh-unified-core.md`. Draft only; not applied anywhere.
+
+- `migrations/000-core.sql` — schema `core` (users, companies, memberships, module_roles, external_ids, audit) with forced RLS.
+- `lambda/auth.mjs` — `makeAppwriteAuthorizer`, `identityFromEvent`, `withActor`, `requireModuleRole`.
+- Tests: `npm ci && npm test` (embedded PostgreSQL via PGlite).
+
+Module migrations: create `<module>_owner` (NOLOGIN) and `<module>_api` (LOGIN, IAM, NOBYPASSRLS, NOINHERIT); grant
+`USAGE ON SCHEMA core`, `EXECUTE` on `core.current_user_id()`, `core.resolve_user(text,text)`,
+`core.has_module_role(uuid,text,text[])`, `core.is_member(uuid)`, and `REFERENCES` for FKs. Never write to `core`.

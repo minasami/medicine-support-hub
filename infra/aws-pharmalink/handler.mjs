@@ -22,10 +22,11 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
   try {
     db = await pool.connect();
     await db.query('BEGIN');
-    const { rows: users } = await db.query('SELECT id FROM core.users WHERE auth_provider=$1 AND auth_subject=$2 AND is_active', [identity.authProvider, identity.authSubject]);
-    if (users.length !== 1) fail(403, 'Active shared user required');
-    const actor = users[0].id;
-    await db.query("SELECT set_config('pharmalink.user_id',$1,true)", [actor]);
+    // Shared core contract (infra/aws-core): definer lookup, then transaction-local msh.user_id for RLS.
+    const { rows: users } = await db.query('SELECT core.resolve_user($1,$2) AS id', [identity.authProvider, identity.authSubject]);
+    const actor = users[0]?.id;
+    if (!actor) fail(403, 'Active shared user required');
+    await db.query("SELECT set_config('msh.user_id',$1,true)", [actor]);
     const recruit = async company => {
       const { rows } = await db.query('SELECT pharmalink.can_recruit($1::uuid) AS allowed', [company]);
       if (!rows[0]?.allowed) fail(403, 'Active company membership and Pharmalink recruiter role required');
