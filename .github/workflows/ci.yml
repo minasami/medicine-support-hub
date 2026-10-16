@@ -146,6 +146,61 @@ jobs:
             node --check "$f"
           done
 
+  android-release-startup:
+    name: Android release (R8) WebView startup
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36'
+      - run: pnpm install --frozen-lockfile
+      - name: Build packaged web assets
+        env:
+          BASE_PATH: ./
+          VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+          VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+          VITE_APPWRITE_DATABASE_ID: medicine_support_hub
+        run: pnpm run build && pnpm exec cap sync android
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Free runner disk space for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: Launch minified release app (R8, debug-signed for CI only)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          working-directory: android
+          script: ./gradlew connectedReleaseAndroidTest -PmshTestBuildType=release -PmshCiDebugSignRelease=true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-release-startup-pr-reports
+          path: |
+            android/app/build/reports/androidTests
+            android/app/build/outputs/androidTest-results
+          if-no-files-found: ignore
+
   android-startup:
     name: Android WebView startup
     if: github.event_name == 'pull_request'
