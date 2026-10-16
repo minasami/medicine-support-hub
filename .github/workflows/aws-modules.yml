@@ -1,0 +1,58 @@
+name: AWS modules
+
+on:
+  pull_request:
+    paths:
+      - "infra/aws-*/**"
+      - "scripts/tests/**"
+      - ".github/workflows/android-play-closed.yml"
+      - ".github/workflows/aws-modules.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/aws-*/**"
+      - "scripts/tests/**"
+      - ".github/workflows/android-play-closed.yml"
+      - ".github/workflows/aws-modules.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws-modules-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: npm ci && npm test (aws-core, aws-pharmalink, aws-crm)
+        run: |
+          set -euo pipefail
+          for d in infra/aws-core infra/aws-pharmalink infra/aws-crm; do
+            if [ -f "$d/package.json" ]; then
+              echo "::group::$d"
+              (cd "$d" && npm ci && npm test)
+              echo "::endgroup::"
+            else
+              echo "Skipping $d (not present)"
+            fi
+          done
+      - name: cfn-lint
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          templates=(infra/aws-*/template.yaml)
+          if [ ${#templates[@]} -eq 0 ]; then echo "No templates"; exit 0; fi
+          pip install cfn-lint
+          cfn-lint "${templates[@]}"
+      - name: Android Play workflow tests
+        run: python3 -m unittest scripts/tests/test_android_play_workflow.py
