@@ -45,6 +45,9 @@ jobs:
       - name: Account deletion (function, cross-user, Arabic i18n)
         run: pnpm run test:account-deletion
 
+      - name: Pharmalink AWS (RLS + company scope, flags off)
+        run: pnpm run test:pharmalink-aws
+
       - name: Typecheck
         run: pnpm run typecheck
 

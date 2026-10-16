@@ -1,0 +1,8 @@
+{
+  "name": "aws-pharmalink",
+  "private": true,
+  "type": "module",
+  "description": "Pharmalink (jobs) API + authorizer Lambdas. Build: node build.mjs -> dist/*.zip. Not deployed by CI.",
+  "dependencies": { "@aws-sdk/rds-signer": "^3.1147.0", "pg": "^8.23.1" },
+  "devDependencies": { "@electric-sql/pglite": "^0.5.10" }
+}

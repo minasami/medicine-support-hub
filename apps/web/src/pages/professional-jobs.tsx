@@ -23,6 +23,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { account } from "@/lib/appwrite";
+import { pharmalinkAwsEnabled } from "@/lib/pharmalink/flags";
+import {
+  canRecruit,
+  createPharmalinkClient,
+  type PharmalinkJob,
+  type PharmalinkMembership,
+} from "@/lib/pharmalink/api";
 
 type Profile = {
   id: string;
@@ -140,6 +148,59 @@ const splitList = (value: string) =>
     .filter(Boolean);
 const place = (city: string | null, country: string | null) =>
   [city, country].filter(Boolean).join(", ");
+// Pharmalink AWS path (VITE_PHARMALINK_AWS=true). Off by default: the Supabase path below is unchanged.
+const pharmalink = createPharmalinkClient();
+const awsJwt = async () => (await account.createJWT()).jwt;
+const fromAwsJob = (job: PharmalinkJob): Job => ({
+  ...job,
+  organization_id: job.company_id,
+  company_profile_id: job.company_id,
+});
+const fromAwsCompany = (m: PharmalinkMembership): Company => ({
+  id: m.company_id,
+  organization_id: m.company_id,
+  company_slug: m.company_id,
+  display_name: m.company_name,
+  verification_status: "verified",
+  is_public: true,
+});
+async function loadAwsRecruiting(): Promise<{
+  memberships: Membership[];
+  companies: Company[];
+  applications: Application[];
+}> {
+  const jwt = await awsJwt();
+  const mine = (await pharmalink.me(jwt)).filter(canRecruit);
+  const perCompany = await Promise.all(
+    mine.map(async (m) =>
+      (await pharmalink.listCompanyApplications(jwt, m.company_id)).map(
+        (a): Application => ({
+          id: a.id,
+          job_id: a.job_id,
+          applicant_id: a.applicant_id,
+          status: a.status,
+          created_at: a.created_at,
+          professional_job_posts: {
+            title: a.job_title,
+            company_name: m.company_name,
+            city: null,
+            country: null,
+            organization_id: m.company_id,
+          },
+          professional_profiles: null,
+        }),
+      ),
+    ),
+  );
+  return {
+    memberships: mine.map((m) => ({
+      organization_id: m.company_id,
+      role: m.membership_role,
+    })),
+    companies: mine.map(fromAwsCompany),
+    applications: perCompany.flat(),
+  };
+}
 const month = (value: string | null) =>
   value
     ? new Intl.DateTimeFormat(undefined, {
@@ -223,14 +284,17 @@ export default function ProfessionalJobs() {
     setLoading(true);
     setError(null);
     try {
-      const [publicJobs, publicCompanies] = await Promise.all([
-        supabaseFetch<Job[]>(
-          "/rest/v1/professional_job_posts?select=id,organization_id,company_profile_id,company_name,company_slug,title,employment_type,workplace_type,city,country,description,requirements,skills,status,published_at,closes_at&status=eq.published&order=published_at.desc&limit=100",
-        ),
-        supabaseFetch<Company[]>(
-          "/rest/v1/industry_company_profiles?select=id,organization_id,company_slug,display_name,verification_status,is_public&verification_status=eq.verified&is_public=eq.true&order=display_name.asc&limit=200",
-        ),
-      ]);
+      const aws = pharmalinkAwsEnabled();
+      const [publicJobs, publicCompanies] = aws
+        ? [(await pharmalink.listJobs()).map(fromAwsJob), [] as Company[]]
+        : await Promise.all([
+            supabaseFetch<Job[]>(
+              "/rest/v1/professional_job_posts?select=id,organization_id,company_profile_id,company_name,company_slug,title,employment_type,workplace_type,city,country,description,requirements,skills,status,published_at,closes_at&status=eq.published&order=published_at.desc&limit=100",
+            ),
+            supabaseFetch<Company[]>(
+              "/rest/v1/industry_company_profiles?select=id,organization_id,company_slug,display_name,verification_status,is_public&verification_status=eq.verified&is_public=eq.true&order=display_name.asc&limit=200",
+            ),
+          ]);
       setJobs(publicJobs);
       setCompanies(publicCompanies);
       if (!isAuthenticated || !session?.user?.id) {
@@ -245,35 +309,47 @@ export default function ProfessionalJobs() {
       const userId = session.user.id;
       const [memberRows, profileRows, applicationRows, verificationRows] =
         await Promise.all([
-          supabaseFetch<Membership[]>(
-            `/rest/v1/organization_members?select=organization_id,role&user_id=eq.${userId}&is_active=eq.true&limit=100`,
-          ),
+          aws
+            ? Promise.resolve([] as Membership[])
+            : supabaseFetch<Membership[]>(
+                `/rest/v1/organization_members?select=organization_id,role&user_id=eq.${userId}&is_active=eq.true&limit=100`,
+              ),
           supabaseFetch<Profile[]>(
             `/rest/v1/professional_profiles?select=*&user_id=eq.${userId}&limit=1`,
           ),
-          supabaseFetch<Application[]>(
-            "/rest/v1/professional_job_applications?select=id,job_id,applicant_id,status,created_at,professional_job_posts(title,company_name,city,country,organization_id),professional_profiles(full_name,headline,professional_type)&order=created_at.desc&limit=200",
-          ),
+          aws
+            ? Promise.resolve([] as Application[])
+            : supabaseFetch<Application[]>(
+                "/rest/v1/professional_job_applications?select=id,job_id,applicant_id,status,created_at,professional_job_posts(title,company_name,city,country,organization_id),professional_profiles(full_name,headline,professional_type)&order=created_at.desc&limit=200",
+              ),
           supabaseFetch<Verification[]>(
             "/rest/v1/employment_verification_requests?select=id,organization_id,status,requester_note,professional_employment_records(professional_name,title,company_name,start_date,end_date,is_current)&order=created_at.desc&limit=100",
           ),
         ]);
-      setMemberships(memberRows);
-      setApplications(
-        applicationRows.filter((item) => item.applicant_id === userId),
-      );
-      const memberOrganizationIds = new Set(
-        memberRows.map((membership) => membership.organization_id),
-      );
-      setCompanyApplications(
-        applicationRows.filter(
-          (item) =>
-            item.professional_job_posts?.organization_id &&
-            memberOrganizationIds.has(
-              item.professional_job_posts.organization_id,
-            ),
-        ),
-      );
+      if (aws) {
+        const recruiting = await loadAwsRecruiting();
+        setMemberships(recruiting.memberships);
+        setCompanies(recruiting.companies);
+        setApplications([]);
+        setCompanyApplications(recruiting.applications);
+      } else {
+        setMemberships(memberRows);
+        setApplications(
+          applicationRows.filter((item) => item.applicant_id === userId),
+        );
+        const memberOrganizationIds = new Set(
+          memberRows.map((membership) => membership.organization_id),
+        );
+        setCompanyApplications(
+          applicationRows.filter(
+            (item) =>
+              item.professional_job_posts?.organization_id &&
+              memberOrganizationIds.has(
+                item.professional_job_posts.organization_id,
+              ),
+          ),
+        );
+      }
       setVerifications(verificationRows);
       const nextProfile = profileRows[0] || null;
       setProfile(nextProfile);
@@ -477,30 +553,46 @@ export default function ProfessionalJobs() {
     setError(null);
     setMessage(null);
     try {
-      await supabaseFetch("/rest/v1/professional_job_posts", {
-        method: "POST",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          organization_id: company.organization_id,
-          company_profile_id: company.id,
-          company_name: company.display_name,
-          company_slug: company.company_slug,
-          posted_by: session.user.id,
+      if (pharmalinkAwsEnabled()) {
+        await pharmalink.publishJob(await awsJwt(), {
+          companyId: company.organization_id,
           title: jobDraft.title.trim(),
-          employment_type: jobDraft.employmentType,
-          workplace_type: jobDraft.workplaceType,
-          city: jobDraft.city.trim() || null,
-          country: jobDraft.country.trim() || null,
           description: jobDraft.description.trim(),
-          requirements: jobDraft.requirements.trim() || null,
+          requirements: jobDraft.requirements.trim(),
+          employmentType: jobDraft.employmentType,
+          workplaceType: jobDraft.workplaceType,
+          city: jobDraft.city.trim(),
+          country: jobDraft.country.trim(),
           skills: splitList(jobDraft.skills),
-          status: "published",
-          published_at: new Date().toISOString(),
-          closes_at: jobDraft.closesAt
+          closesAt: jobDraft.closesAt
             ? new Date(jobDraft.closesAt).toISOString()
             : null,
-        }),
-      });
+        });
+      } else
+        await supabaseFetch("/rest/v1/professional_job_posts", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            organization_id: company.organization_id,
+            company_profile_id: company.id,
+            company_name: company.display_name,
+            company_slug: company.company_slug,
+            posted_by: session.user.id,
+            title: jobDraft.title.trim(),
+            employment_type: jobDraft.employmentType,
+            workplace_type: jobDraft.workplaceType,
+            city: jobDraft.city.trim() || null,
+            country: jobDraft.country.trim() || null,
+            description: jobDraft.description.trim(),
+            requirements: jobDraft.requirements.trim() || null,
+            skills: splitList(jobDraft.skills),
+            status: "published",
+            published_at: new Date().toISOString(),
+            closes_at: jobDraft.closesAt
+              ? new Date(jobDraft.closesAt).toISOString()
+              : null,
+          }),
+        });
       setJobDraft({
         organizationId: company.organization_id,
         title: "",
@@ -533,17 +625,24 @@ export default function ProfessionalJobs() {
     setError(null);
     setMessage(null);
     try {
-      await supabaseFetch("/rest/v1/professional_job_applications", {
-        method: "POST",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          job_id: selectedJob.id,
-          applicant_profile_id: profile.id,
-          applicant_id: session.user.id,
-          cover_note: coverNote.trim() || null,
-          status: "submitted",
-        }),
-      });
+      if (pharmalinkAwsEnabled())
+        await pharmalink.apply(
+          await awsJwt(),
+          selectedJob.id,
+          coverNote.trim(),
+        );
+      else
+        await supabaseFetch("/rest/v1/professional_job_applications", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            job_id: selectedJob.id,
+            applicant_profile_id: profile.id,
+            applicant_id: session.user.id,
+            cover_note: coverNote.trim() || null,
+            status: "submitted",
+          }),
+        });
       setSelectedJob(null);
       setCoverNote("");
       setMessage(t("Application submitted.", "تم إرسال طلب التقديم."));
