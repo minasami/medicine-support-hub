@@ -2,21 +2,23 @@
 /**
  * Rx pharmacy team recovery (DRY-RUN BY DEFAULT).
  *
- * Ensures each pharmacies document has a matching Appwrite Auth team
- * `pharmacy_<pharmacyId>`, and optionally copies memberships from legacy teams
- * via an owner-supplied map file.
+ * Plans matching Appwrite Auth teams `pharmacy_<pharmacyId>` and copies
+ * confirmed memberships from legacy teams via an owner-supplied map file.
+ * Missing pharmacy teams are created only when eligible members can be copied.
+ * Apply stops on failure and reports completed writes; it is not transactional.
+ * Failed or ambiguous writes require operator review before retrying.
  *
  * Usage:
  *   # From a saved inventory (no live API key needed for planning):
  *   node scripts/rx-team-recovery.mjs --inventory inv.json
  *   # Live read-only:
  *   APPWRITE_API_KEY=... node scripts/rx-team-recovery.mjs
- *   # Apply (creates missing teams / memberships only — never deletes):
+ *   # Apply (creates teams / memberships; cleans up newly created empty teams):
  *   APPWRITE_API_KEY=... node scripts/rx-team-recovery.mjs --apply --confirm-project <id>
  *   # Legacy map JSON: { "team_org_soulpharma": "6aa69fd7002fba82c6dd", ... }
  *   ... --map legacy-map.json
  *
- * Required API key scopes for --apply: teams.read, teams.write.
+ * Required API key scopes for --apply: documents.read, teams.read, teams.write.
  * Does NOT dump patient PHI. Pharmacies are public directory rows.
  */
 import fs from "node:fs";
@@ -40,12 +42,14 @@ export function pharmacyTeamId(pharmacyId) {
 
 /**
  * Pure planner.
- * inventory: { pharmacies:[{$id,name}], teams:[{$id,name,total?}], memberships?:{ [teamId]:[{userId,roles,userEmail?}] }, function_scopes_live?:{} }
+ * inventory: { pharmacies:[{$id,name}], teams:[{$id,name,total?}], memberships?:{ [teamId]:[{userId,roles,confirm}] }, function_scopes_live?:{} }
  * legacyMap: { [legacyTeamId]: pharmacyId }
  */
 export function buildTeamPlan(inventory, { legacyMap = {}, reviewerTeam = REVIEWER_TEAM_ID } = {}) {
   const teamsById = new Map((inventory.teams || []).map((t) => [t.$id, t]));
   const memberships = inventory.memberships || {};
+  const pharmacyIds = new Set((inventory.pharmacies || []).map((p) => p.$id));
+  const scheduled = new Set();
   const plan = {
     reviewerTeam,
     pharmacies: [],
@@ -87,17 +91,22 @@ export function buildTeamPlan(inventory, { legacyMap = {}, reviewerTeam = REVIEW
       plan.legacyUnmapped.push({ legacyId, reason: "invalid_pharmacy_id", pharmacyId });
       continue;
     }
+    if (!pharmacyIds.has(pharmacyId)) {
+      plan.legacyUnmapped.push({ legacyId, reason: "pharmacy_not_found", pharmacyId });
+      continue;
+    }
     const legacyMembers = memberships[legacyId] || [];
     const targetMembers = new Set((memberships[target] || []).map((m) => m.userId));
     const toAdd = [];
     for (const m of legacyMembers) {
-      if (!m.userId) continue;
-      if (targetMembers.has(m.userId)) continue;
+      if (!m.userId || m.confirm !== true) continue;
+      const identity = JSON.stringify([target, m.userId]);
+      if (targetMembers.has(m.userId) || scheduled.has(identity)) continue;
+      scheduled.add(identity);
       toAdd.push({
         teamId: target,
         userId: m.userId,
-        userEmail: m.userEmail || undefined,
-        roles: Array.isArray(m.roles) && m.roles.length ? m.roles : ["pharmacist"],
+        roles: safeRoles(m.roles),
         fromLegacy: legacyId,
       });
     }
@@ -116,6 +125,8 @@ export function buildTeamPlan(inventory, { legacyMap = {}, reviewerTeam = REVIEW
     }
   }
 
+  plan.teamsToCreate = plan.teamsToCreate.filter((t) =>
+    t.pharmacyId === null || plan.membershipsToAdd.some((m) => m.teamId === t.teamId));
   plan.totals.membershipsMissing = plan.membershipsToAdd.length;
 
   const liveScopes = inventory.function_scopes_live || {};
@@ -182,57 +193,102 @@ function api(endpoint, project, key) {
       ...(data ? { body: JSON.stringify(data) } : {}),
     });
     const text = await res.text();
-    if (!res.ok) throw Object.assign(new Error(`${method} ${p} -> ${res.status} ${text.slice(0, 200)}`), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(`${method} request failed (${res.status})`), { status: res.status });
     return text ? JSON.parse(text) : {};
   };
 }
 
-async function readLiveInventory(call, db) {
-  const pharmacies = [];
-  let cursor = null;
+function safeRoles(roles) {
+  const filtered = [...new Set((Array.isArray(roles) ? roles : [])
+    .filter((role) => typeof role === "string" && role.toLowerCase() !== "owner"))];
+  return filtered.length ? filtered : ["pharmacist"];
+}
+
+async function listAll(call, resource, field) {
+  const entries = [];
+  const cursors = new Set();
+  let cursor;
   for (;;) {
-    const queries = [JSON.stringify({ method: "limit", values: [100] })];
-    if (cursor) queries.push(JSON.stringify({ method: "cursorAfter", values: [cursor] }));
-    const qs = queries.map((q) => `queries[]=${encodeURIComponent(q)}`).join("&");
-    const page = await call(`/databases/${encodeURIComponent(db)}/collections/pharmacies/documents?${qs}`);
-    const docs = page.documents || [];
-    for (const d of docs) pharmacies.push({ $id: d.$id, name: d.name || d.data?.name || d.$id });
-    if (docs.length < 100) break;
-    cursor = docs[docs.length - 1].$id;
+    const queries = [{ method: "limit", values: [100] }];
+    if (cursor) queries.push({ method: "cursorAfter", values: [cursor] });
+    const qs = queries.map((q) => `queries[]=${encodeURIComponent(JSON.stringify(q))}`).join("&");
+    const page = await call(`${resource}?${qs}`);
+    if (!Array.isArray(page[field])) throw new Error(`Invalid ${field} page`);
+    entries.push(...page[field]);
+    if (page[field].length < 100) return entries;
+    cursor = page[field].at(-1).$id;
+    if (!cursor || cursors.has(cursor)) throw new Error(`Invalid ${field} cursor`);
+    cursors.add(cursor);
   }
-  const teamsRes = await call(`/teams?queries[]=${encodeURIComponent(JSON.stringify({ method: "limit", values: [100] }))}`);
-  const teams = teamsRes.teams || [];
+}
+
+export async function readLiveInventory(call, db) {
+  const pharmacies = await listAll(call, `/databases/${encodeURIComponent(db)}/collections/pharmacies/documents`, "documents");
+  const teams = await listAll(call, "/teams", "teams");
   const memberships = {};
   for (const t of teams) {
-    const m = await call(`/teams/${encodeURIComponent(t.$id)}/memberships?queries[]=${encodeURIComponent(JSON.stringify({ method: "limit", values: [100] }))}`);
-    memberships[t.$id] = (m.memberships || []).map((x) => ({
-      userId: x.userId,
-      userEmail: x.userEmail,
-      roles: x.roles || [],
-    }));
+    memberships[t.$id] = await listAll(call, `/teams/${encodeURIComponent(t.$id)}/memberships`, "memberships");
   }
   return { pharmacies, teams, memberships };
 }
 
-async function applyTeamPlan(call, plan, log) {
-  let created = 0;
-  let memberships = 0;
-  for (const t of plan.teamsToCreate) {
-    await call("/teams", "POST", { teamId: t.teamId, name: t.name, roles: ["owner", "pharmacist"] });
-    created += 1;
-    log(`created team ${t.teamId}`);
+// Stop on the first failure. Preserve successful memberships and report every write.
+export async function applyTeamPlan(call, plan, log = () => {}, db = "medicine_support_hub") {
+  const result = { status: "complete", teamsCreated: [], membershipsAdded: [], teamsRemoved: [], failures: [] };
+  let operation;
+  let emptyTeam;
+  try {
+    const targets = new Set(plan.membershipsToAdd.map((m) => m.teamId));
+    for (const teamId of targets) {
+      const pharmacyId = teamId.slice(PHARMACY_TEAM_PREFIX.length);
+      operation = { action: "verify_pharmacy", teamId };
+      if (pharmacyTeamId(pharmacyId) !== teamId) throw new Error("Invalid pharmacy team");
+      const pharmacy = await call(`/databases/${encodeURIComponent(db)}/collections/pharmacies/documents/${encodeURIComponent(pharmacyId)}`);
+      if (pharmacy.$id !== pharmacyId) throw new Error("Pharmacy mismatch");
+    }
+    const creations = new Map(plan.teamsToCreate.map((t) => [t.teamId, t]));
+    const seen = new Set();
+    for (const teamId of new Set([...targets, ...creations.keys()])) {
+      const t = creations.get(teamId);
+      if (t && (targets.has(teamId) || t.pharmacyId === null)) {
+        operation = { action: "create_team", teamId };
+        await call("/teams", "POST", { teamId, name: t.name, roles: ["pharmacist"] });
+        result.teamsCreated.push(teamId);
+        if (t.pharmacyId !== null) emptyTeam = teamId;
+      }
+      for (const m of plan.membershipsToAdd.filter((m) => m.teamId === teamId)) {
+        const identity = JSON.stringify([teamId, m.userId]);
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        operation = { action: "add_membership", teamId, userId: m.userId };
+        await call(`/teams/${encodeURIComponent(teamId)}/memberships`, "POST", {
+          roles: safeRoles(m.roles), userId: m.userId,
+        });
+        result.membershipsAdded.push({ teamId, userId: m.userId });
+        emptyTeam = undefined;
+      }
+    }
+  } catch (error) {
+    result.status = "failed";
+    // Do not log server bodies: they can contain credentials or personal data.
+    result.failures.push({ ...operation, status: error.status || null });
+    if (emptyTeam) {
+      try {
+        const remaining = await listAll(call, `/teams/${encodeURIComponent(emptyTeam)}/memberships`, "memberships");
+        if (remaining.length === 0) {
+          await call(`/teams/${encodeURIComponent(emptyTeam)}`, "DELETE");
+          result.teamsRemoved.push(emptyTeam);
+        } else {
+          result.failures.push({ action: "retain_nonempty_team", teamId: emptyTeam });
+        }
+      } catch (cleanupError) {
+        result.failures.push({ action: "remove_empty_team", teamId: emptyTeam, status: cleanupError.status || null });
+      }
+    }
+    result.requiresReview = true; // Failed requests may have committed before a transport error.
   }
-  for (const m of plan.membershipsToAdd) {
-    const body = {
-      roles: m.roles,
-      ...(m.userEmail ? { email: m.userEmail } : {}),
-      userId: m.userId,
-    };
-    await call(`/teams/${encodeURIComponent(m.teamId)}/memberships`, "POST", body);
-    memberships += 1;
-    log(`added ${m.userId} -> ${m.teamId}`);
-  }
-  return { teamsCreated: created, membershipsAdded: memberships };
+  log(`apply result: ${JSON.stringify(result)}`);
+  return result;
 }
 
 function arg(name) {
@@ -270,15 +326,15 @@ async function main() {
   const plan = buildTeamPlan(inventory, { legacyMap });
   const mode = apply ? "APPLY" : `DRY RUN${inventoryFile ? ` (inventory ${path.basename(inventoryFile)})` : " (live, read-only)"}`;
   const report = { mode, project, database: db, generatedAt: new Date().toISOString(), plan };
-  if (asJson) console.log(JSON.stringify(report, null, 2));
-  else console.log(formatTeamPlan(plan, { mode }));
+  if (!asJson) console.log(formatTeamPlan(plan, { mode }));
 
   if (apply) {
-    report.result = await applyTeamPlan(call, plan, (m) => console.error(m));
-    console.error(`applied: ${JSON.stringify(report.result)}`);
+    report.result = await applyTeamPlan(call, plan, (m) => console.error(m), db);
+    if (report.result.status !== "complete") process.exitCode = 1;
   } else {
     console.error("\nDry run only. Nothing was changed.");
   }
+  if (asJson) console.log(JSON.stringify(report, null, 2));
   if (reportFile) fs.writeFileSync(reportFile, JSON.stringify(report, null, 2));
 }
 
