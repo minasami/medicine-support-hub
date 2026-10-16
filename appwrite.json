@@ -5,7 +5,7 @@
     {
       "$id": "edge-api",
       "name": "Edge API (health + catalog ping)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "any"
       ],
@@ -21,7 +21,7 @@
     {
       "$id": "firecrawl-image-enricher",
       "name": "Firecrawl Product Image Enricher",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -37,7 +37,7 @@
     {
       "$id": "ocr-prescription-parser",
       "name": "OCR Prescription Scanner & Document Parser",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -58,7 +58,7 @@
     {
       "$id": "eda-tariff-sync",
       "name": "EDA Price Tariff Sync & Recalls",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -74,7 +74,7 @@
     {
       "$id": "adaptive-signal-aggregator",
       "name": "Adaptive Signal Aggregator",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "any"
       ],
@@ -90,7 +90,7 @@
     {
       "$id": "drugeye-refresh",
       "name": "DrugEye Catalog Refresh",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -106,7 +106,7 @@
     {
       "$id": "rankDrugs",
       "name": "Rank Drugs (CF + completeness)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users",
         "any"
@@ -123,7 +123,7 @@
     {
       "$id": "sendPush",
       "name": "Send Push via Appwrite Messaging",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -139,7 +139,7 @@
     {
       "$id": "processContribution",
       "name": "Process barcode wiki contribution (TrustScore)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users",
         "any"
@@ -159,7 +159,7 @@
     {
       "$id": "retrainModel",
       "name": "RLAIF Retrain Model (weekly export)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -175,7 +175,7 @@
     {
       "$id": "pharmacy-update-quote",
       "name": "Pharmacy Update Quote (versioned)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -198,7 +198,7 @@
     {
       "$id": "submit-annotation",
       "name": "Submit RLAIF Annotation Vote",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -241,7 +241,7 @@
     {
       "$id": "order-status-webhook",
       "name": "Order Status Webhook (Messaging)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users",
         "any"
@@ -260,7 +260,7 @@
     {
       "$id": "detectCatalogQuality",
       "name": "Detect Catalog Quality (dupes + misinfo)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users",
         "any"
