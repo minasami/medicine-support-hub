@@ -22,7 +22,7 @@ actor lookup and the fixed onboarding function. The function runs as NOLOGIN
 all existing core tables remain under ENABLE/FORCE RLS. No UPDATE/DELETE policy is
 added. The function cannot grant CRM, trainer or patient roles.
 
-Migration: `infra/aws-core/migrations/001-employer-onboarding.sql`, after
+Migration: `infra/aws-core/migrations/001-employer-onboarding.sql` (owned by the shared core, PR #299; this branch carries a byte-identical copy), after
 `000-core.sql`. It is a run-once migration and refuses to reuse an existing
 `core_employer_admin` role. It has not been applied outside disposable tests.
 The module Lambda/template receives no admin permissions. A separately approved

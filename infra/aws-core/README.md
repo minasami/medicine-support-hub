@@ -12,5 +12,5 @@ Module migrations: create `<module>_owner` (NOLOGIN) and `<module>_api` (LOGIN, 
 
 P3 adds `migrations/001-employer-onboarding.sql`: a separately privileged,
 execute-only administrator service role and fixed employer onboarding operation.
-Module runtime privileges remain unchanged. See `../aws-pharmalink/admin/README.md`
-for the approval boundary, audit behavior, testing and operator workflow.
+Module runtime privileges remain unchanged; covered by `tests/employer-onboarding.test.mjs`.
+The Pharmalink operator command/workflow lives in `infra/aws-pharmalink/admin/` (PR #298).
