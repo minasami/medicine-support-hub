@@ -115,3 +115,11 @@ runs in the VPC, while authorizer remains outside it as in PR #287.
 `Enabled=false` is the template default. Live RDS IAM/TLS, API Gateway token flow
 and shared sign-in integration are not exercised by local tests. Production and
 Amplify are unchanged by this PR.
+
+## P3 employer onboarding
+
+The [administrator command](admin/README.md) onboards employers through shared
+core only. It requires a validated shared identity and separate administrator IAM
+DB credentials, grants only Pharmalink recruiter, and records approval audit data
+atomically. No public self-enrolment or payment-triggered role grant is exposed.
+Apply the additional core migration only during a separately authorized rollout.

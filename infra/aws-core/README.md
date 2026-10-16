@@ -9,3 +9,8 @@ See `docs/architecture/msh-unified-core.md`. Draft only; not applied anywhere.
 Module migrations: create `<module>_owner` (NOLOGIN) and `<module>_api` (LOGIN, IAM, NOBYPASSRLS, NOINHERIT); grant
 `USAGE ON SCHEMA core`, `EXECUTE` on `core.current_user_id()`, `core.resolve_user(text,text)`,
 `core.has_module_role(uuid,text,text[])`, `core.is_member(uuid)`, and `REFERENCES` for FKs. Never write to `core`.
+
+P3 adds `migrations/001-employer-onboarding.sql`: a separately privileged,
+execute-only administrator service role and fixed employer onboarding operation.
+Module runtime privileges remain unchanged. See `../aws-pharmalink/admin/README.md`
+for the approval boundary, audit behavior, testing and operator workflow.
