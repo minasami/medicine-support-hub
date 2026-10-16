@@ -172,6 +172,22 @@ Resources:
       Target: !Sub integrations/${Integration}
       AuthorizationType: CUSTOM
       AuthorizerId: !Ref Authorizer
+  UpdateJob:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: PATCH /pharmalink/jobs/{jobId}
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  WithdrawApplication:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /pharmalink/applications/{applicationId}/withdraw
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
   ApiPermission:
     Type: AWS::Lambda::Permission
     Properties:

@@ -3,7 +3,7 @@
 export const pharmalinkAwsEnabled = import.meta.env.VITE_PHARMALINK_AWS === 'true';
 export type Job = { id: string; company_id: string; title: string; description: string; status: 'published' | 'closed'; created_at: string };
 export type ReviewStatus = 'reviewing' | 'shortlisted' | 'rejected';
-export type Application = { id: string; job_id: string; company_id: string; applicant_id: string; cover_note: string; status: 'submitted' | ReviewStatus; reviewed_by: string | null; created_at: string; updated_at: string };
+export type Application = { id: string; job_id: string; company_id: string; applicant_id: string; cover_note: string; status: 'submitted' | ReviewStatus | 'withdrawn'; reviewed_by: string | null; created_at: string; updated_at: string };
 export function createPharmalinkClient(getToken: () => Promise<string>, options: {
   enabled?: boolean; baseUrl?: string; fetchImpl?: typeof fetch;
 } = {}) {
@@ -26,8 +26,11 @@ export function createPharmalinkClient(getToken: () => Promise<string>, options:
   return {
     listJobs: (limit = 50) => request<Job[]>('GET', `/jobs?limit=${limit}`),
     publishVacancy: (job: Pick<Job, 'company_id' | 'title' | 'description'>) => request<Job>('POST', '/jobs', job),
+    closeJob: (jobId: string) => request<Job>('PATCH', `/jobs/${encodeURIComponent(jobId)}`, { status: 'closed' }),
+    reopenJob: (jobId: string) => request<Job>('PATCH', `/jobs/${encodeURIComponent(jobId)}`, { status: 'published' }),
     apply: (jobId: string, cover_note = '') => request<Application>('POST', `/jobs/${encodeURIComponent(jobId)}/applications`, { cover_note }),
     listApplications: (jobId: string) => request<Application[]>('GET', `/jobs/${encodeURIComponent(jobId)}/applications`),
     reviewApplication: (id: string, status: ReviewStatus) => request<Application>('PATCH', `/applications/${encodeURIComponent(id)}`, { status }),
+    withdrawApplication: (id: string) => request<Application>('POST', `/applications/${encodeURIComponent(id)}/withdraw`),
   };
 }

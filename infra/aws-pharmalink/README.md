@@ -55,9 +55,11 @@ All routes require the custom authorizer:
 | --- | --- |
 | `GET /pharmalink/jobs?limit=50` | Published jobs, bounded 1–100 |
 | `POST /pharmalink/jobs` | Publish `{company_id,title,description}` as an active recruiter |
+| `PATCH /pharmalink/jobs/{jobId}` | Recruiter close/reopen vacancy `{status: published\|closed}` |
 | `POST /pharmalink/jobs/{jobId}/applications` | Apply with `{cover_note}` as authenticated actor; company derived from job |
 | `GET /pharmalink/jobs/{jobId}/applications` | Recruiter-only list, latest 100 |
-| `PATCH /pharmalink/applications/{applicationId}` | Recruiter review `{status: reviewing\|shortlisted\|rejected}` |
+| `PATCH /pharmalink/applications/{applicationId}` | Recruiter review `{status: reviewing\|shortlisted\|rejected}` or applicant withdraw `{status: withdrawn}` |
+| `POST /pharmalink/applications/{applicationId}/withdraw` | Applicant withdraw own application |
 
 List pagination beyond the bounded first page and audit access UI are follow-ups.
 Missing/hidden applications return 404 to avoid disclosing cross-company existence.

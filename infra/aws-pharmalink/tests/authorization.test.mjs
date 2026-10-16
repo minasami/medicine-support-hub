@@ -96,6 +96,55 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
    assert.equal((await handler(event('recruiter-a', 'POST /pharmalink/jobs', { ...vacancy(companyA), created_by: actorB }))).statusCode, 400);
    await admin('SELECT 1'); assert.equal((await sql.query('SELECT count(*)::int AS n FROM pharmalink.audit')).rows[0].n, 3);
   });
+  await t.test('recruiter close and reopen vacancy with audit and discovery filtering', async () => {
+   // Non-recruiter cannot close a published vacancy (gets 403 because job is visible but not recruiter)
+   assert.equal((await handler(event('candidate', 'PATCH /pharmalink/jobs/{jobId}', { status: 'closed' }, { jobId: job.id }))).statusCode, 403);
+   // Cross-company recruiter cannot close vacancy (gets 403)
+   assert.equal((await handler(event('recruiter-b', 'PATCH /pharmalink/jobs/{jobId}', { status: 'closed' }, { jobId: job.id }))).statusCode, 403);
+   // Recruiter closes vacancy
+   let r = await handler(event('recruiter-a', 'PATCH /pharmalink/jobs/{jobId}', { status: 'closed' }, { jobId: job.id }));
+   assert.equal(r.statusCode, 200, r.body); assert.equal(data(r).status, 'closed');
+   // Closed job is not returned in public job list
+   r = await handler(event('candidate', 'GET /pharmalink/jobs'));
+   assert.equal(data(r).some(j => j.id === job.id), false);
+   // Applying to closed job is denied (404)
+   r = await handler(event('candidate', 'POST /pharmalink/jobs/{jobId}/applications', { cover_note: 'Late' }, { jobId: job.id }));
+   assert.equal(r.statusCode, 404);
+   // Non-recruiter / cross-company cannot see closed job (404)
+   assert.equal((await handler(event('candidate', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published' }, { jobId: job.id }))).statusCode, 404);
+   assert.equal((await handler(event('recruiter-b', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published' }, { jobId: job.id }))).statusCode, 404);
+   // Reopen vacancy
+   r = await handler(event('recruiter-a', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published' }, { jobId: job.id }));
+   assert.equal(r.statusCode, 200, r.body); assert.equal(data(r).status, 'published');
+   r = await handler(event('candidate', 'GET /pharmalink/jobs'));
+   assert.equal(data(r).some(j => j.id === job.id), true);
+   // Convenience action routes
+   r = await handler(event('recruiter-a', 'POST /pharmalink/jobs/{jobId}/close', undefined, { jobId: job.id }));
+   assert.equal(r.statusCode, 200); assert.equal(data(r).status, 'closed');
+   r = await handler(event('recruiter-a', 'POST /pharmalink/jobs/{jobId}/reopen', undefined, { jobId: job.id }));
+   assert.equal(r.statusCode, 200); assert.equal(data(r).status, 'published');
+   // Audit logged jobs.update
+   await admin('SELECT 1');
+   const jobAudits = (await sql.query("SELECT action,details FROM pharmalink.audit WHERE action='jobs.update' ORDER BY at")).rows;
+   assert.ok(jobAudits.length >= 2);
+   assert.ok(jobAudits.some(a => a.details.status === 'closed'));
+   assert.ok(jobAudits.some(a => a.details.status === 'published'));
+  });
+  await t.test('applicant withdraw application with audit and isolation', async () => {
+   // Cross-user who cannot see application gets 404 (isolation)
+   assert.equal((await handler(event('recruiter-b', 'POST /pharmalink/applications/{applicationId}/withdraw', undefined, { applicationId: application.id }))).statusCode, 404);
+   assert.equal((await handler(event('no-company', 'POST /pharmalink/applications/{applicationId}/withdraw', undefined, { applicationId: application.id }))).statusCode, 404);
+   // Recruiter who can see application cannot withdraw applicant's application (403)
+   assert.equal((await handler(event('recruiter-a', 'POST /pharmalink/applications/{applicationId}/withdraw', undefined, { applicationId: application.id }))).statusCode, 403);
+   // Applicant withdraws own application
+   let r = await handler(event('candidate', 'POST /pharmalink/applications/{applicationId}/withdraw', undefined, { applicationId: application.id }));
+   assert.equal(r.statusCode, 200, r.body); assert.equal(data(r).status, 'withdrawn');
+   // Verify audit record was written
+   await admin('SELECT 1');
+   const withdrawAudit = (await sql.query("SELECT action,details,actor_id FROM pharmalink.audit WHERE action='applications.update' AND details->>'status'='withdrawn'")).rows;
+   assert.equal(withdrawAudit.length, 1);
+   assert.equal(withdrawAudit[0].actor_id, '00000000-0000-0000-0000-000000000003');
+  });
   await t.test('RLS independently denies anonymous and cross-company SQL; audit is immutable', async () => {
    await sql.exec('SET SESSION AUTHORIZATION pharmalink_api');
    assert.equal((await sql.query('SELECT * FROM pharmalink.jobs')).rows.length, 0);
@@ -103,6 +152,13 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
    assert.equal((await sql.query('SELECT * FROM pharmalink.applications')).rows.length, 0);
    await assert.rejects(sql.query('INSERT INTO pharmalink.jobs(company_id,created_by,title,description) VALUES($1,$2,$3,$4)', [companyA,actorB,'x','x']), e => e.code === '42501');
    assert.equal((await sql.query('UPDATE pharmalink.applications SET status=$1,reviewed_by=$2 WHERE id=$3 RETURNING *', ['rejected',actorB,application.id])).rows.length, 0);
+   // Cross-company recruiter cannot update companyA job
+   assert.equal((await sql.query('UPDATE pharmalink.jobs SET status=$1 WHERE id=$2 RETURNING *', ['closed', job.id])).rows.length, 0);
+   // Runtime role cannot update non-status column on jobs (privilege check)
+   await assert.rejects(sql.query('UPDATE pharmalink.jobs SET title=$1 WHERE id=$2', ['hacked', job.id]), e => e.code === '42501');
+   // Candidate RLS: candidate cannot review or change status to shortlisted
+   await sql.query("SELECT set_config('msh.user_id',$1,false)", ['00000000-0000-0000-0000-000000000003']);
+   await assert.rejects(sql.query('UPDATE pharmalink.applications SET status=$1 WHERE id=$2', ['shortlisted', application.id]), e => e.code === '42501');
    for (const q of ['DELETE FROM pharmalink.audit', 'UPDATE pharmalink.audit SET action=\'forged\'', 'INSERT INTO core.module_roles SELECT * FROM core.module_roles']) await assert.rejects(sql.query(q), e => e.code === '42501');
    await assert.rejects(sql.query('SET ROLE pharmalink_owner'), e => e.code === '42501');
    await sql.query("SELECT set_config('msh.user_id','',false)");

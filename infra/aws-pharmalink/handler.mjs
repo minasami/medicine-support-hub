@@ -35,6 +35,34 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           result = (await db.query('INSERT INTO pharmalink.jobs(company_id,created_by,title,description) VALUES($1,$2,$3,$4) RETURNING *', [company, actor, title, description])).rows[0];
           status = 201; break;
         }
+        case 'PATCH /pharmalink/jobs/{jobId}': {
+          const id = uuid(event.pathParameters?.jobId), b = body(['status']);
+          if (!['published', 'closed'].includes(b.status)) fail(400, 'Invalid job status');
+          const job = (await db.query('SELECT id,company_id FROM pharmalink.jobs WHERE id=$1', [id])).rows[0];
+          if (!job) fail(404, 'Job not found');
+          await recruit(job.company_id);
+          result = (await db.query('UPDATE pharmalink.jobs SET status=$1 WHERE id=$2 RETURNING *', [b.status, id])).rows[0];
+          if (!result) fail(403, 'Update denied');
+          break;
+        }
+        case 'POST /pharmalink/jobs/{jobId}/close': {
+          const id = uuid(event.pathParameters?.jobId);
+          const job = (await db.query('SELECT id,company_id FROM pharmalink.jobs WHERE id=$1', [id])).rows[0];
+          if (!job) fail(404, 'Job not found');
+          await recruit(job.company_id);
+          result = (await db.query("UPDATE pharmalink.jobs SET status='closed' WHERE id=$1 RETURNING *", [id])).rows[0];
+          if (!result) fail(403, 'Update denied');
+          break;
+        }
+        case 'POST /pharmalink/jobs/{jobId}/reopen': {
+          const id = uuid(event.pathParameters?.jobId);
+          const job = (await db.query('SELECT id,company_id FROM pharmalink.jobs WHERE id=$1', [id])).rows[0];
+          if (!job) fail(404, 'Job not found');
+          await recruit(job.company_id);
+          result = (await db.query("UPDATE pharmalink.jobs SET status='published' WHERE id=$1 RETURNING *", [id])).rows[0];
+          if (!result) fail(403, 'Update denied');
+          break;
+        }
         case 'POST /pharmalink/jobs/{jobId}/applications': {
           const jobId = uuid(event.pathParameters?.jobId), b = body(['cover_note']);
           const cover = text(b.cover_note, 20000, true);
@@ -52,12 +80,27 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
         }
         case 'PATCH /pharmalink/applications/{applicationId}': {
           const id = uuid(event.pathParameters?.applicationId), b = body(['status']);
-          if (!['reviewing', 'shortlisted', 'rejected'].includes(b.status)) fail(400, 'Invalid review status');
-          const application = (await db.query('SELECT id,company_id FROM pharmalink.applications WHERE id=$1', [id])).rows[0];
+          if (!['reviewing', 'shortlisted', 'rejected', 'withdrawn'].includes(b.status)) fail(400, 'Invalid review status');
+          const application = (await db.query('SELECT id,company_id,applicant_id FROM pharmalink.applications WHERE id=$1', [id])).rows[0];
           if (!application) fail(404, 'Application not found');
-          await recruit(application.company_id);
-          result = (await db.query('UPDATE pharmalink.applications SET status=$1,reviewed_by=$2 WHERE id=$3 RETURNING *', [b.status, actor, id])).rows[0];
-          if (!result) fail(403, 'Review denied');
+          if (b.status === 'withdrawn') {
+            if (application.applicant_id !== actor) fail(403, 'Withdraw denied');
+            result = (await db.query("UPDATE pharmalink.applications SET status='withdrawn' WHERE id=$1 RETURNING *", [id])).rows[0];
+            if (!result) fail(403, 'Withdraw denied');
+          } else {
+            await recruit(application.company_id);
+            result = (await db.query('UPDATE pharmalink.applications SET status=$1,reviewed_by=$2 WHERE id=$3 RETURNING *', [b.status, actor, id])).rows[0];
+            if (!result) fail(403, 'Review denied');
+          }
+          break;
+        }
+        case 'POST /pharmalink/applications/{applicationId}/withdraw': {
+          const id = uuid(event.pathParameters?.applicationId);
+          const application = (await db.query('SELECT id,applicant_id FROM pharmalink.applications WHERE id=$1', [id])).rows[0];
+          if (!application) fail(404, 'Application not found');
+          if (application.applicant_id !== actor) fail(403, 'Withdraw denied');
+          result = (await db.query("UPDATE pharmalink.applications SET status='withdrawn' WHERE id=$1 RETURNING *", [id])).rows[0];
+          if (!result) fail(403, 'Withdraw denied');
           break;
         }
         default: fail(404, 'Route not found');
