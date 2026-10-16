@@ -1,0 +1,100 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: meds-hub Pharmalink (jobs) - API Lambda in VPC (IAM DB auth as pharmalink_api, RLS enforced), Appwrite-JWT authorizer. PharmalinkEnabled defaults OFF. NOT DEPLOYED; code is pushed with update-function-code (placeholder until then).
+Parameters:
+  PharmalinkEnabled: {Type: String, Default: 'false', AllowedValues: ['true','false'], Description: 'Master switch (PHARMALINK_ENABLED). false -> every route returns 404 disabled.'}
+  VpcSubnetIds: {Type: 'List<AWS::EC2::Subnet::Id>', Description: 'Private subnets of stack meds-hub-catalog (SubnetA, SubnetB).'}
+  LambdaSecurityGroupId: {Type: 'AWS::EC2::SecurityGroup::Id', Description: 'LambdaSg of stack meds-hub-catalog (allowed into DbSg on 5432).'}
+  DbHost: {Type: String, Description: 'DbEndpoint output of meds-hub-catalog.'}
+  DbResourceId: {Type: String, Description: 'DbiResourceId of meds-hub-catalog-pg (for rds-db:connect).'}
+  AppwriteEndpoint: {Type: String, Default: 'https://fra.cloud.appwrite.io/v1'}
+  AppwriteProject: {Type: String, Default: '6a54ac3a00272c02d6e0'}
+Resources:
+  DbRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole]
+      Policies:
+        - PolicyName: rds-iam-connect-pharmalink-api
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: rds-db:connect, Resource: !Sub 'arn:aws:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DbResourceId}/pharmalink_api'}]}
+      Tags: [{Key: project, Value: meds-hub}, {Key: module, Value: pharmalink}]
+  AuthRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]
+      Tags: [{Key: project, Value: meds-hub}, {Key: module, Value: pharmalink}]
+  ApiFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-pharmalink
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 10
+      Role: !GetAtt DbRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      VpcConfig: {SubnetIds: !Ref VpcSubnetIds, SecurityGroupIds: [!Ref LambdaSecurityGroupId]}
+      Environment: {Variables: {DB_HOST: !Ref DbHost, DB_NAME: medshub, DB_USER: pharmalink_api, PHARMALINK_ENABLED: !Ref PharmalinkEnabled}}
+      Tags: [{Key: project, Value: meds-hub}, {Key: module, Value: pharmalink}]
+  AuthFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-pharmalink-authorizer
+      Description: Verifies the Appwrite JWT and passes only the verified user id. Not in the VPC (calls Appwrite).
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 5
+      Role: !GetAtt AuthRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({isAuthorized: false});"}
+      Environment: {Variables: {APPWRITE_ENDPOINT: !Ref AppwriteEndpoint, APPWRITE_PROJECT: !Ref AppwriteProject}}
+      Tags: [{Key: project, Value: meds-hub}, {Key: module, Value: pharmalink}]
+  ApiLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: /aws/lambda/meds-hub-pharmalink, RetentionInDays: 30}}
+  AuthLogs: {Type: AWS::Logs::LogGroup, Properties: {LogGroupName: /aws/lambda/meds-hub-pharmalink-authorizer, RetentionInDays: 14}}
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: meds-hub-pharmalink
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: ['https://medicinesupport.app', 'https://www.medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com', 'https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com', 'http://localhost:5173', 'http://localhost:4173']
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type, authorization]
+        MaxAge: 600
+      Tags: {project: meds-hub, module: pharmalink}
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties: {ApiId: !Ref HttpApi, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt ApiFn.Arn, PayloadFormatVersion: '2.0'}
+  UserAuthorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref HttpApi
+      Name: appwrite-user
+      AuthorizerType: REQUEST
+      AuthorizerUri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthFn.Arn}/invocations'
+      AuthorizerPayloadFormatVersion: '2.0'
+      EnableSimpleResponses: true
+      IdentitySource: [$request.header.Authorization]
+      AuthorizerResultTtlInSeconds: 60
+  RouteListJobs: {Type: AWS::ApiGatewayV2::Route, Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /pharmalink/jobs', Target: !Sub 'integrations/${Integration}'}}
+  RouteMe: {Type: AWS::ApiGatewayV2::Route, Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /pharmalink/me', AuthorizationType: CUSTOM, AuthorizerId: !Ref UserAuthorizer, Target: !Sub 'integrations/${Integration}'}}
+  RoutePublish: {Type: AWS::ApiGatewayV2::Route, Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /pharmalink/jobs', AuthorizationType: CUSTOM, AuthorizerId: !Ref UserAuthorizer, Target: !Sub 'integrations/${Integration}'}}
+  RouteApply: {Type: AWS::ApiGatewayV2::Route, Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /pharmalink/jobs/{id}/applications', AuthorizationType: CUSTOM, AuthorizerId: !Ref UserAuthorizer, Target: !Sub 'integrations/${Integration}'}}
+  RouteReview: {Type: AWS::ApiGatewayV2::Route, Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /pharmalink/companies/{id}/applications', AuthorizationType: CUSTOM, AuthorizerId: !Ref UserAuthorizer, Target: !Sub 'integrations/${Integration}'}}
+  RouteDecide: {Type: AWS::ApiGatewayV2::Route, Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /pharmalink/applications/{id}/decision', AuthorizationType: CUSTOM, AuthorizerId: !Ref UserAuthorizer, Target: !Sub 'integrations/${Integration}'}}
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties: {ApiId: !Ref HttpApi, StageName: $default, AutoDeploy: true, DefaultRouteSettings: {ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10}}
+  ApiInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ApiFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*'}
+  AuthInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref AuthFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/authorizers/${UserAuthorizer}'}
+Outputs:
+  ApiUrl: {Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com'}
+  ApiFnName: {Value: !Ref ApiFn}
+  AuthFnName: {Value: !Ref AuthFn}
