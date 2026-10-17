@@ -21,6 +21,7 @@ const root = path.resolve(__dirname, "..");
 const reportDir = path.join(root, "scripts/reports");
 
 import { request } from "./lib/tariff-appwrite.mjs";
+import { identityMismatch } from "./lib/tariff-identity.mjs";
 
 function argValue(flag, fallback = "") {
   const i = process.argv.indexOf(flag);
@@ -101,10 +102,10 @@ function findMatch(product, index) {
   const candidates = [...new Set([
     ...(index.byEn.get(normalizeName(product.name_en)) || []),
     ...(index.byAr.get(normalizeName(product.name_ar)) || []),
-  ])].filter((doc) => ["strength", "pack", "registration_no"].every((key) =>
+  ])].filter((doc) => ["strength", "pack", "registration_no", "dosage_form", "form"].every((key) =>
     !product[key] || normalizeName(product[key]) === normalizeName(doc[key])));
   return candidates.length === 1
-    ? { doc: candidates[0], score: 100, method: "exact_unique" }
+    ? { doc: candidates[0], score: 100, method: "exact_unique", matchedKeys: ["name_en", "name_ar"].filter((key) => normalizeName(product[key]) && normalizeName(product[key]) === normalizeName(candidates[0][key])) }
     : { doc: null, score: 0, method: "ambiguous_or_missing" };
 }
 
@@ -169,7 +170,7 @@ async function main() {
       patched: 0,
       errors: 0,
     },
-    samples: { matched: [], unmatched: [], errors: [] },
+    samples: { matched: [], unmatched: [], identity_mismatches: [], errors: [] },
   };
 
   const conflicts = new Set();
@@ -189,7 +190,7 @@ async function main() {
       report.stats.unmatched += 1;
       continue;
     }
-    const { doc, score, method } = findMatch(product, index);
+    const { doc, score, method, matchedKeys } = findMatch(product, index);
     if (!doc || conflicts.has(doc)) {
       report.stats.unmatched += 1;
       if (report.samples.unmatched.length < 25) {
@@ -207,6 +208,12 @@ async function main() {
       try {
         if (!id) throw new Error("Missing Appwrite $id");
         current = await request(`/documents/${encodeURIComponent(id)}`);
+        const mismatch = identityMismatch(doc, current, product, matchedKeys);
+        if (mismatch) {
+          report.stats.skipped += 1;
+          if (report.samples.identity_mismatches.length < 25) report.samples.identity_mismatches.push({ id, field: mismatch, reason: "live_identity_changed" });
+          continue;
+        }
       } catch (error) {
         report.stats.errors += 1;
         report.samples.errors.push({ id, error: error.message });
@@ -223,6 +230,7 @@ async function main() {
         matched: doc.name_en || doc.name_ar,
         score,
         method,
+        matched_keys: matchedKeys,
         id,
         reasons,
         patch: data,

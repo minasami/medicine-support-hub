@@ -184,6 +184,17 @@ async function applyTariffRow(product, log, write) {
   };
 }
 
+// Stateless rotation survives cold starts and performs no checkpoint writes in dry-run.
+// Keep the tariff order, batch size and period stable for a complete cycle.
+export function tariffWindow(products, limit, now = Date.now()) {
+  const seconds = Number(process.env.TARIFF_ROTATION_SECONDS || 86400);
+  if (!Number.isSafeInteger(seconds) || seconds < 1) throw new Error("TARIFF_ROTATION_SECONDS must be a positive integer");
+  const pages = Math.max(1, Math.ceil(products.length / limit));
+  const slot = Math.floor(now / (seconds * 1000));
+  const offset = (slot % pages) * limit;
+  return { products: products.slice(offset, offset + limit), offset, total: products.length, rotation_seconds: seconds };
+}
+
 export default async ({ req, res, log, error }) => {
   try {
     if (!API_KEY) {
@@ -232,14 +243,16 @@ export default async ({ req, res, log, error }) => {
     if (new Set(names).size !== names.length) throw new Error("Duplicate tariff names require operator review");
     const limit = Math.min(
       500,
-      Math.max(1, Number(body.limit || process.env.TARIFF_CRON_LIMIT || 40) || 40),
+      Math.max(1, Math.floor(Number(body.limit || process.env.TARIFF_CRON_LIMIT || 40) || 40)),
     );
-    const slice = products.slice(0, limit);
+    const window = tariffWindow(products, limit);
+    const slice = window.products;
 
     const results = [];
     let patched = 0;
     let planned = 0;
     let unmatched = 0;
+    let skipped = 0;
     let errors = 0;
 
     for (const product of slice) {
@@ -257,6 +270,7 @@ export default async ({ req, res, log, error }) => {
         if (r.status === "patched") patched += 1;
         else if (r.status === "planned") planned += 1;
         else if (r.status === "no_match") unmatched += 1;
+        else if (r.status === "skip") skipped += 1;
       } catch (err) {
         errors += 1;
         results.push({ status: "error", error: String(err.message || err) });
@@ -266,18 +280,23 @@ export default async ({ req, res, log, error }) => {
     }
 
     return res.json({
-      success: true,
+      success: errors === 0,
+      status: errors ? "partial_failure" : "complete",
       job: "eda_tariff_sync",
       mode,
       dry_run: !write,
       scanned: slice.length,
+      offset: window.offset,
+      total: window.total,
+      rotation_seconds: window.rotation_seconds,
       planned,
       patched,
       unmatched,
+      skipped,
       errors,
       results: results.slice(0, 30),
       timestamp: new Date().toISOString(),
-    });
+    }, errors ? 502 : 200);
   } catch (err) {
     error("eda-tariff-sync: " + String(err.message || err));
     return res.json(

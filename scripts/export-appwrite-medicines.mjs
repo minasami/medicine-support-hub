@@ -102,6 +102,7 @@ function pick(doc) {
     merged_into_id: doc.merged_into_id,
     merged_into_canonical_id: doc.merged_into_canonical_id,
     dosage_form: doc.dosage_form ?? null,
+    form: doc.form ?? null,
     strength: doc.strength ?? null,
     company_slug: doc.company_slug ?? null,
     ingredients: doc.ingredients ?? null,

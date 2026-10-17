@@ -102,3 +102,6 @@ try {
   delete process.env.TARIFF_SYNC_WRITE;
   delete process.env.TARIFF_JSON_URL;
 }
+
+// Additional offline regressions: live identity changes, rotating batches and failed PATCH status.
+await import('./test-moh-tariff-regressions.mjs');

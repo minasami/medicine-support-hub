@@ -137,3 +137,35 @@ For real data, place a verified regulator CSV outside version control, replace `
 Matching requires a unique exact normalized English/Arabic name and agreement on every supplied strength, pack, and registration number. Missing catalog identity fields, duplicate tariff matches, and ambiguous names are skipped for operator review; fuzzy matching is disabled. The exporter preserves tariff and identity fields and still reads anonymously (it does not load `.env`). Writes re-read each live document before building the patch; run with other price writers paused because read-then-patch is not atomic. Schema errors fail without a display-only retry. Reports with write errors exit nonzero.
 
 The scheduled function is also fill-only, rejects manual prices and fixture files, and requires exact unique matches. Deploy its updated code before resuming an existing scheduled deployment; repository changes do not update the deployed function automatically.
+
+### Live identity and scheduled progress safeguards
+
+Before any CLI PATCH, the live document must still have the export's document ID,
+canonical ID, English/Arabic names, strength, dosage form/form, pack and registration
+number. The original matching name key(s) and supplied identity fields are rechecked.
+Changed identities are skipped and recorded in `samples.identity_mismatches`, even
+with `--force`. Re-export and review changes before retrying. Refresh old exports
+that did not include form fields. This is still read-then-write, not a transaction;
+keep other identity/price writers paused during an approved import.
+
+The scheduled function selects a time-based rotating page instead of the first
+page every time. `TARIFF_ROTATION_SECONDS` defaults to `86400` (one UTC day), matching
+the suggested daily schedule. The page is `floor(epoch_seconds / rotation_seconds)
+mod ceil(product_count / limit)`. Each consecutive time slot visits the next page;
+it wraps after a full cycle, including a partial last page. Keep input ordering,
+limit and rotation interval stable through a cycle. For an hourly schedule set
+`TARIFF_ROTATION_SECONDS=3600`; run at least once per slot to avoid missed pages.
+Repeated calls within a slot retry that same page; downtime/missed slots are revisited
+on the next cycle. The initial page is time-derived, not necessarily zero. There is
+no checkpoint database or dry-run state write. Reports include `offset`, `total`
+and `rotation_seconds`. Large files need a suitable schedule/limit for timely coverage.
+
+Any row read/PATCH failures now return HTTP 502 and `success:false` with
+`status:partial_failure`, `scanned`, `patched`, `planned`, `skipped`, `unmatched` and
+`errors` counts. Successful rows remain applied; the operation is not atomic across
+rows. A clean batch returns HTTP 200. The existing write switches, fixture rejection
+and environment-only source URL remain unchanged.
+
+`node scripts/test-moh-tariff.mjs` also runs the new offline live-identity, rotating
+window and failed-PATCH regression cases. Every simulated write is intercepted by
+a mock; tests do not contact Appwrite.
