@@ -64,15 +64,17 @@ function loadManifest() {
     byId.set(f.$id, {
       $id: f.$id,
       name: f.name || f.$id,
-      runtime: f.runtime || "node-18.0",
+      runtime: f.runtime || "node-22",
       entrypoint: f.entrypoint || "src/main.js",
       execute: f.execute || ["users"],
+      scopes: f.scopes || [],
       timeout: f.timeout || 60,
       enabled: f.enabled !== false,
       path: f.path || `functions/${f.$id}`,
       schedule: f.schedule || "",
       events: f.events || [],
       commands: f.commands || "npm install",
+      autoDeploy: f.autoDeploy !== false,
     });
   }
   for (const id of discovered) {
@@ -80,7 +82,7 @@ function loadManifest() {
       byId.set(id, {
         $id: id,
         name: id,
-        runtime: "node-18.0",
+        runtime: "node-22",
         entrypoint: "src/main.js",
         execute: ["users"],
         timeout: 60,
@@ -94,6 +96,9 @@ function loadManifest() {
   }
   let out = [...byId.values()];
   if (only) out = out.filter((f) => f.$id === only);
+  // "autoDeploy": false in appwrite.json keeps a function out of push-to-main and
+  // bulk deploys; it ships only when named explicitly with --only <id>.
+  else out = out.filter((f) => f.autoDeploy !== false);
   return out;
 }
 
@@ -159,7 +164,7 @@ async function pickNodeRuntime(preferred) {
   try {
     const data = await api("/functions/runtimes");
     const runtimes = (data.runtimes || []).map((r) => r.$id || r.name).filter(Boolean);
-    if (!runtimes.length) return preferred || "node-18.0";
+    if (!runtimes.length) return preferred || "node-22";
     console.log(`Available runtimes (sample): ${runtimes.filter((r) => /node/i.test(r)).join(", ")}`);
     const order = [
       preferred,
@@ -174,10 +179,10 @@ async function pickNodeRuntime(preferred) {
       if (runtimes.includes(id)) return id;
     }
     const anyNode = runtimes.find((r) => /^node/i.test(r));
-    return anyNode || preferred || "node-18.0";
+    return anyNode || preferred || "node-22";
   } catch (e) {
-    console.warn(`Could not list runtimes (${e.message}); using ${preferred || "node-18.0"}`);
-    return preferred || "node-18.0";
+    console.warn(`Could not list runtimes (${e.message}); using ${preferred || "node-22"}`);
+    return preferred || "node-22";
   }
 }
 
@@ -218,6 +223,7 @@ async function ensureFunction(fn, runtime) {
           name: fn.name,
           runtime: rt,
           execute: fn.execute,
+          scopes: fn.scopes || [],
           events: fn.events || [],
           schedule: fn.schedule || "",
           timeout: fn.timeout || 60,
@@ -309,7 +315,7 @@ async function main() {
     process.exit(1);
   }
 
-  const runtime = await pickNodeRuntime(functions[0]?.runtime || "node-18.0");
+  const runtime = await pickNodeRuntime(functions[0]?.runtime || "node-22");
   console.log(`Using runtime: ${runtime}\nDeploying ${functions.length} function(s)…`);
 
   const results = [];

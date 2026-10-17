@@ -36,8 +36,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Analytics and collection regressions
+        run: node --experimental-strip-types --test apps/web/src/lib/collection-results.test.ts functions/record-pair-interest/src/counter.test.js
+
+      - name: Ad placement regressions
+        run: node --experimental-strip-types --test apps/web/src/lib/ad-placement.test.ts
+
+      - name: Account deletion (function, cross-user, Arabic i18n)
+        run: pnpm run test:account-deletion
+
       - name: Typecheck
         run: pnpm run typecheck
+
+      - name: EPTTS validator regressions
+        run: pnpm test:eptts-phase1
 
       - name: Production build (web)
         run: pnpm run build
@@ -107,6 +119,9 @@ jobs:
             console.log('adaptive modules present');
           "
 
+      - name: Recent search history regressions
+        run: pnpm run test:recent-searches
+
       - name: Wire scripts are executable node modules
         run: |
           node --check scripts/promote-approved-aliases.mjs
@@ -130,3 +145,145 @@ jobs:
             echo "check $f"
             node --check "$f"
           done
+
+  android-release-startup:
+    name: Android release (R8) WebView startup
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36'
+      - run: pnpm install --frozen-lockfile
+      - name: Build packaged web assets
+        env:
+          BASE_PATH: ./
+          VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+          VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+          VITE_APPWRITE_DATABASE_ID: medicine_support_hub
+        run: pnpm run build && pnpm exec cap sync android
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Free runner disk space for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: Launch minified release app (R8, debug-signed for CI only)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          working-directory: android
+          script: ./gradlew connectedReleaseAndroidTest -PmshTestBuildType=release -PmshCiDebugSignRelease=true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-release-startup-pr-reports
+          path: |
+            android/app/build/reports/androidTests
+            android/app/build/outputs/androidTest-results
+          if-no-files-found: ignore
+
+  android-startup:
+    name: Android WebView startup
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36'
+      - run: pnpm install --frozen-lockfile
+      - name: Build packaged web assets
+        env:
+          BASE_PATH: ./
+          VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+          VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+          VITE_APPWRITE_DATABASE_ID: medicine_support_hub
+        run: pnpm run build && pnpm exec cap sync android
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Launch packaged app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          working-directory: android
+          script: ./gradlew connectedDebugAndroidTest -PmshAdsMode=test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-startup-pr-reports
+          path: |
+            android/app/build/reports/androidTests
+            android/app/build/outputs/androidTest-results
+          if-no-files-found: ignore
+
+      - name: Check 16 KB native library compatibility
+        run: |
+          python3 - <<'PY'
+          import glob, os, pathlib, re, subprocess, tempfile, zipfile
+          apk = "android/app/build/outputs/apk/debug/app-debug.apk"
+          sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ["ANDROID_HOME"]
+          candidates = glob.glob(sdk + "/build-tools/*/zipalign")
+          if not candidates:
+              raise SystemExit("Android zipalign not found")
+          zipalign = max(candidates, key=lambda p: tuple(map(int, re.findall(r"\d+", pathlib.Path(p).parent.name))))
+          subprocess.run([zipalign, "-c", "-P", "16", "-v", "4", apk], check=True)
+          failures = []
+          checked = 0
+          with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory() as tmp:
+              for name in archive.namelist():
+                  if not re.fullmatch(r"lib/(arm64-v8a|x86_64)/[^/]+\.so", name):
+                      continue
+                  checked += 1
+                  target = pathlib.Path(tmp) / str(checked)
+                  target.write_bytes(archive.read(name))
+                  headers = subprocess.check_output(["readelf", "-lW", str(target)], text=True)
+                  loads = [line.split() for line in headers.splitlines() if line.strip().startswith("LOAD ")]
+                  if not loads or any(int(fields[-1], 16) < 16384 for fields in loads):
+                      failures.append(name)
+          print(f"Checked {checked} 64-bit native libraries")
+          if failures:
+              raise SystemExit("ELF alignment below 16 KB: " + ", ".join(failures))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-test-ads-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+

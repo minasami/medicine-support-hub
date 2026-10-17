@@ -1,0 +1,11 @@
+{
+  "note": "Public Ed25519 keys trusted to sign the public catalog manifest. Public keys only; see docs/local-catalog-rollout.md for rotation.",
+  "keys": [
+    {
+      "kid": "msh-cat-ed25519-56500e1f7dd138d0",
+      "alg": "Ed25519",
+      "publicKey": "iWhlQC05XJ1BPZs2P_oW-Aiph_yiuWtcOS8vPmRQ_hA",
+      "addedAt": "2026-09-27"
+    }
+  ]
+}

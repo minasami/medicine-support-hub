@@ -2,17 +2,34 @@
  * OCR Prescription Parser (v3)
  *
  * Accepts:
- *   { imageId, user_id }  — Cap camera / Storage upload path (primary UI)
+ *   { imageId }           — Cap camera / Storage upload path (primary UI)
  *   { text }              — on-device ML Kit text
  *   { image|image_base64|image_url } — optional server OCR
  *
  * Creates prescriptions + prescription_items. On low confidence (<0.8),
- * creates annotations and assigns up to 3 pharmacists with trust_score > 50.
+ * creates annotations and assigns up to 3 pharmacists with trust_score > 50,
+ * but ONLY when the patient opted in (reviewer_optin === true, an unticked
+ * checkbox on the upload screen). Without opt-in no annotation is created and
+ * no reviewer can see anything from the prescription.
  *
  * MedGemma / Document AI stub when GCP secrets missing.
+ *
+ * Data isolation: the owner is ONLY the caller verified from the session JWT
+ * (x-appwrite-user-jwt, or body.jwt verified via GET /account). Any user_id /
+ * userId in the body is ignored. Without a verified caller the text is parsed
+ * but nothing is stored. Created documents carry explicit per-document
+ * permissions (see rx-access.js); imageId must be a file the caller owns.
  */
-import { Client, Databases, ID, Query, Storage } from "node-appwrite";
 import { z } from "zod";
+import {
+  annotationPermissions,
+  fileOwnedBy,
+  ownerOnlyPermissions,
+  q,
+  resolveCallerId,
+  restDeps,
+  uniqueId,
+} from "./rx-access.js";
 
 const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const COL_ANN = process.env.ANNOTATIONS_COLLECTION_ID || "annotations";
@@ -31,8 +48,10 @@ const InputSchema = z
   .object({
     imageId: z.string().optional(),
     image_id: z.string().optional(),
+    // Accepted for old app builds, never used: the owner comes from the JWT.
     user_id: z.string().optional(),
     userId: z.string().optional(),
+    jwt: z.string().optional(),
     text: z.string().optional(),
     ocr_text: z.string().optional(),
     image_url: z.string().optional(),
@@ -41,6 +60,8 @@ const InputSchema = z
     image: z.string().optional(),
     data: z.string().optional(),
     image_crop_id: z.string().optional(),
+    // Pharmacist review is opt-in: only a literal true enables annotations.
+    reviewer_optin: z.boolean().optional(),
   })
   .passthrough();
 
@@ -49,7 +70,7 @@ function json(res, status, body) {
     "content-type": "application/json",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "content-type,x-appwrite-project,x-appwrite-key",
+    "access-control-allow-headers": "content-type,x-appwrite-project,x-appwrite-jwt",
   });
 }
 
@@ -74,15 +95,6 @@ function medgemmaConfigured() {
   );
 }
 
-function getClient() {
-  const endpoint =
-    process.env.APPWRITE_FUNCTION_API_ENDPOINT || process.env.APPWRITE_ENDPOINT;
-  const project =
-    process.env.APPWRITE_FUNCTION_PROJECT_ID || process.env.APPWRITE_PROJECT_ID;
-  const key = process.env.APPWRITE_API_KEY || process.env.APPWRITE_FUNCTION_API_KEY;
-  if (!endpoint || !project || !key) return null;
-  return new Client().setEndpoint(endpoint).setProject(project).setKey(key);
-}
 
 function buildPharmacistPrompt(rawText) {
   return `You are a licensed pharmacist AI assistant. Parse the prescription text below.
@@ -210,10 +222,10 @@ async function pickTrustedPharmacists(db, log) {
   const ids = [];
   try {
     const trust = await db.listDocuments(DB, COL_TRUST, [
-      Query.greaterThan("trust_score", RLAIF_TRUST_MIN),
-      Query.equal("is_pharmacist", true),
-      Query.orderDesc("trust_score"),
-      Query.limit(RLAIF_ASSIGN),
+      q.greaterThan("trust_score", RLAIF_TRUST_MIN),
+      q.equal("is_pharmacist", true),
+      q.orderDesc("trust_score"),
+      q.limit(RLAIF_ASSIGN),
     ]);
     for (const d of trust.documents) ids.push(d.user_id || d.$id);
   } catch (e) {
@@ -222,10 +234,10 @@ async function pickTrustedPharmacists(db, log) {
   if (ids.length < RLAIF_ASSIGN) {
     try {
       const profiles = await db.listDocuments(DB, COL_PROFILES, [
-        Query.equal("role", "pharmacist"),
-        Query.equal("is_verified_pharmacist", true),
-        Query.greaterThan("trust_score", RLAIF_TRUST_MIN),
-        Query.limit(RLAIF_ASSIGN),
+        q.equal("role", "pharmacist"),
+        q.equal("is_verified_pharmacist", true),
+        q.greaterThan("trust_score", RLAIF_TRUST_MIN),
+        q.limit(RLAIF_ASSIGN),
       ]);
       for (const p of profiles.documents) {
         const id = p.user_id || p.$id;
@@ -245,10 +257,11 @@ async function createLowConfidenceAnnotations(db, medicines, meta, log) {
 
   const assigned = await pickTrustedPharmacists(db, log);
   const annotationIds = [];
+  const permissions = annotationPermissions(meta.user_id);
 
   // One queue item covering all low-confidence lines (plus per-drug for legacy)
   try {
-    const doc = await db.createDocument(DB, COL_ANN, ID.unique(), {
+    const doc = await db.createDocument(DB, COL_ANN, uniqueId(), {
       image_crop_id: meta.imageId || meta.image_url || "",
       image_id: meta.imageId || "",
       prescription_id: meta.prescription_id || "",
@@ -262,13 +275,13 @@ async function createLowConfidenceAnnotations(db, medicines, meta, log) {
       confidence: Math.min(...low.map((m) => Number(m.confidence) || 0)),
       drug_name: String(low[0]?.drug_name || "").slice(0, 256),
       assigned_pharmacists: JSON.stringify(assigned),
-    });
+    }, permissions);
     annotationIds.push(doc.$id);
   } catch (e) {
     log(`annotation batch create failed: ${e.message || e}`);
     for (const m of low) {
       try {
-        const doc = await db.createDocument(DB, COL_ANN, ID.unique(), {
+        const doc = await db.createDocument(DB, COL_ANN, uniqueId(), {
           image_crop_id: meta.imageId || meta.image_url || "",
           user_id: meta.user_id || "",
           label_json: JSON.stringify(m),
@@ -277,7 +290,7 @@ async function createLowConfidenceAnnotations(db, medicines, meta, log) {
           created_at: new Date().toISOString(),
           confidence: Number(m.confidence) || 0,
           drug_name: String(m.drug_name || "").slice(0, 256),
-        });
+        }, permissions);
         annotationIds.push(doc.$id);
       } catch (err) {
         log(`annotation create failed: ${err.message || err}`);
@@ -292,8 +305,10 @@ async function persistPrescription(db, { userId, imageId, medicines, source }, l
     medicines.length > 0
       ? medicines.reduce((s, m) => s + (Number(m.confidence) || 0), 0) / medicines.length
       : 0;
-  const rx = await db.createDocument(DB, COL_RX, ID.unique(), {
-    user_id: userId || "",
+  if (!userId) throw new Error("persistPrescription requires a verified owner");
+  const permissions = ownerOnlyPermissions(userId);
+  const rx = await db.createDocument(DB, COL_RX, uniqueId(), {
+    user_id: userId,
     image_id: imageId || "",
     image_url: "",
     status: "parsed",
@@ -302,11 +317,11 @@ async function persistPrescription(db, { userId, imageId, medicines, source }, l
     confidence_score: avg,
     final_order_json: "",
     parse_source: source,
-  });
+  }, permissions);
   const itemIds = [];
   for (const m of medicines) {
     try {
-      const item = await db.createDocument(DB, COL_ITEMS, ID.unique(), {
+      const item = await db.createDocument(DB, COL_ITEMS, uniqueId(), {
         prescription_id: rx.$id,
         drug_name: String(m.drug_name || "").slice(0, 256),
         suggested_dose: String(m.dose || "").slice(0, 128),
@@ -315,7 +330,7 @@ async function persistPrescription(db, { userId, imageId, medicines, source }, l
         confidence: Number(m.confidence) || 0,
         user_edited: false,
         status: "ai",
-      });
+      }, permissions);
       itemIds.push(item.$id);
     } catch (e) {
       log(`prescription_item: ${e.message || e}`);
@@ -324,9 +339,15 @@ async function persistPrescription(db, { userId, imageId, medicines, source }, l
   return { prescription_id: rx.$id, item_ids: itemIds, confidence_score: avg };
 }
 
-export default async ({ req, res, log, error }) => {
+/**
+ * depsFactory(req) -> { db, storage, fetchAccount }; injected so tests run offline.
+ * db/storage use node-appwrite method shapes; see rx-access.restDeps.
+ */
+export function createHandler(depsFactory) {
+  return async ({ req, res, log, error }) => {
   if (req.method === "OPTIONS") return json(res, 204, {});
   log("OCR Prescription Parser v3 triggered.");
+  const deps = (typeof depsFactory === "function" ? depsFactory(req) : depsFactory) || {};
 
   try {
     const raw = parseBody(req);
@@ -341,7 +362,10 @@ export default async ({ req, res, log, error }) => {
     }
     const payload = checked.data;
     const imageId = payload.imageId || payload.image_id || "";
-    const userId = payload.user_id || payload.userId || "";
+    // Owner = verified session only. payload.user_id / payload.userId are ignored.
+    const userId = deps.fetchAccount
+      ? await resolveCallerId(deps.fetchAccount, req.headers, payload)
+      : "";
     let text = String(payload.text || payload.ocr_text || "").trim();
     const imageUrl = payload.image_url || payload.url || "";
     const base64Data = payload.image_base64 || payload.image || payload.data || "";
@@ -354,9 +378,26 @@ export default async ({ req, res, log, error }) => {
       });
     }
 
-    const client = getClient();
-    const db = client ? new Databases(client) : null;
-    const storage = client ? new Storage(client) : null;
+    // Nothing is persisted without a verified owner (anonymous text paste = parse only).
+    const db = userId && deps.db ? deps.db : null;
+    const storage = deps.storage || null;
+
+    if (imageId) {
+      if (!userId) {
+        return json(res, 401, { success: false, error: "Sign in to upload a prescription image.", disclaimer: DISCLAIMER });
+      }
+      let file = null;
+      if (storage) {
+        try {
+          file = await storage.getFile(BUCKET, imageId);
+        } catch (e) {
+          log(`storage.getFile: ${e.message || e}`);
+        }
+      }
+      if (!file || !fileOwnedBy(file, userId)) {
+        return json(res, 403, { success: false, error: "Image not found for this account.", disclaimer: DISCLAIMER });
+      }
+    }
 
     if (!text && imageId && storage) {
       try {
@@ -422,8 +463,9 @@ export default async ({ req, res, log, error }) => {
       }
     }
 
+    const reviewerOptIn = payload.reviewer_optin === true;
     const { annotationIds, assigned } = await createLowConfidenceAnnotations(
-      db,
+      reviewerOptIn ? db : null,
       medicines,
       {
         user_id: userId,
@@ -475,4 +517,7 @@ export default async ({ req, res, log, error }) => {
       disclaimer: DISCLAIMER,
     });
   }
-};
+  };
+}
+
+export default createHandler((req) => restDeps(process.env, req.headers || {}));

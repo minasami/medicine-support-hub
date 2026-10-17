@@ -33,6 +33,28 @@ const seoByPath: Record<string, SeoDefinition> = {
       "healthcare platform manifesto, connected healthcare, medicine support",
     type: "article",
   },
+  "/account-deletion": {
+    title: "Delete Your Account | Medicine Support Hub",
+    description:
+      "How to delete your Medicine Support Hub account and data in the app or by email, what is deleted, what is kept, and for how long.",
+  },
+  "/delete-account": {
+    title: "Delete Your Account | Medicine Support Hub",
+    description:
+      "How to delete your Medicine Support Hub account and data in the app or by email, what is deleted, what is kept, and for how long.",
+    canonicalPath: "/account-deletion",
+  },
+  "/privacy": {
+    title: "Privacy Policy | Medicine Support Hub",
+    description:
+      "How Medicine Support Hub collects, uses, protects and deletes personal data.",
+  },
+  "/privacy-policy": {
+    title: "Privacy Policy | Medicine Support Hub",
+    description:
+      "How Medicine Support Hub collects, uses, protects and deletes personal data.",
+    canonicalPath: "/privacy",
+  },
   "/vision": {
     title: "Vision | Medicine Support Hub",
     description:
@@ -128,6 +150,10 @@ const seoByPath: Record<string, SeoDefinition> = {
       "Pharmaceutical, medical-product, device, diagnostics, biotech, supplier, distributor, and healthcare companies can claim verified profiles and contribute reviewed evidence, products, resources, and patient-support programs.",
     keywords:
       "pharmaceutical company profile, medical device company profile, medicine data contribution, healthcare industry platform, patient support programs",
+  },
+  "/industry/eptts": {
+    title: "EPTTS CSV Workshop | Medicine Support Hub",
+    description: "Prepare and check commissioning and packing CSV files locally in your browser.",
   },
   "/industry/opportunities": {
     title:

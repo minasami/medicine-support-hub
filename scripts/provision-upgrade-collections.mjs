@@ -24,7 +24,7 @@ const databases = new Databases(
   new Client().setEndpoint(ENDPOINT).setProject(PROJECT).setKey(KEY),
 );
 
-async function ensureCollection(id, name, attrs, indexes = []) {
+async function ensureCollection(id, name, attrs, indexes = [], { readOnly = false } = {}) {
   try {
     await databases.getCollection(DB, id);
     console.log("exists", id);
@@ -34,12 +34,14 @@ async function ensureCollection(id, name, attrs, indexes = []) {
       DB,
       id,
       name,
-      [
-        Permission.read(Role.any()),
-        Permission.create(Role.users()),
-        Permission.update(Role.users()),
-        Permission.delete(Role.users()),
-      ],
+      readOnly
+        ? [Permission.read(Role.any())]
+        : [
+            Permission.read(Role.any()),
+            Permission.create(Role.users()),
+            Permission.update(Role.users()),
+            Permission.delete(Role.users()),
+          ],
       true,
       true,
     );
@@ -226,6 +228,8 @@ await ensureCollection(
     { key: "idx_user_id", type: "key", attributes: ["user_id"], orders: ["ASC"] },
     { key: "idx_trust_score", type: "key", attributes: ["trust_score"], orders: ["DESC"] },
   ],
+  // Server-managed: clients must not self-flag is_pharmacist / trust.
+  { readOnly: true },
 );
 
 {

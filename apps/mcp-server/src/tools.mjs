@@ -14,7 +14,12 @@ import { listPriceWatchlist, runPriceAlerts } from "./price-alerts.mjs";
 import { USER_TOOLS, USER_TOOL_NAMES, callUserTool } from "./user-tools.mjs";
 import { authRequiredResult } from "./auth-context.mjs";
 
-export const SERVER_INFO = { name: "medicine-support-hub", version: "0.3.3" };
+export const SERVER_INFO = {
+  name: "medicine-support-hub",
+  title: "Medicine Support Hub",
+  version: "0.4.0",
+  description: "Egyptian medicine catalog search, indicative EGP cost estimates, same-INN catalog comparisons and generic insurance hints. Information only, not medical advice.",
+};
 export const INSTRUCTIONS = [
   "Medicine Support Hub provides Egyptian medicine catalog search, indicative EGP cost estimates, same-INN price comparisons, catalog price alerts, and generic insurance HINTS.",
   "Public catalog tools work without login. Account tools (support requests, prescriptions, contributions, personal watchlist) require OAuth — sign in via medicinesupport.app / Google (Appwrite).",
@@ -223,7 +228,8 @@ const PUBLIC_TOOLS = [
   },
 ];
 
-export const TOOLS = [...PUBLIC_TOOLS, ...USER_TOOLS];
+// 2025-06-18+: top-level `title` is the human-friendly display name (annotations.title kept for older clients).
+export const TOOLS = [...PUBLIC_TOOLS, ...USER_TOOLS].map((t) => (t.title || !t.annotations?.title ? t : { ...t, title: t.annotations.title }));
 
 function textResult(obj) {
   return { content: [{ type: "text", text: JSON.stringify(obj, null, 2) }], structuredContent: obj };
@@ -286,6 +292,6 @@ export async function callTool(name, args = {}, auth = null) {
     case "partner_coverage_probe":
       return textResult(await partnerCoverageProbe(args));
     default:
-      throw Object.assign(new Error(`Unknown tool: ${name}`), { code: -32601 });
+      throw Object.assign(new Error(`Unknown tool: ${name}`), { code: -32602 });
   }
 }

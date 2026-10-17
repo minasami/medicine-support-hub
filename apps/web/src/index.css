@@ -140,7 +140,17 @@
 
 @layer base {
   * { @apply border-border; }
-  body { @apply font-sans antialiased bg-background text-foreground transition-colors duration-300; }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply font-sans antialiased bg-background text-foreground transition-colors duration-300;
+    overflow-x: clip;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  img, video, canvas {
+    max-width: 100%;
+  }
 }
 
 header a[aria-label="Medicine Support Hub home"] > div:first-child,

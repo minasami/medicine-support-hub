@@ -100,10 +100,11 @@ export function cleanCompanyRouteSlug(slugOrName: string) {
 export function humanizeCompanySlug(slug: string): string {
   const cleaned = String(slug || "")
     .replace(/-[a-z0-9]{7,8}$/i, "")
+    .replace(/-\d{1,6}$/, "") // numeric directory ids, e.g. "fresenius-kabi-112"
     .replace(/[_-]+/g, " ")
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .trim();
-  const compact = cleanCompanyRouteSlug(slug);
+  const compact = cleanCompanyRouteSlug(slug).replace(/(?<=[a-z])\d{1,6}$/, "");
   const source = cleaned.includes(" ")
     ? cleaned
     : compact.replace(

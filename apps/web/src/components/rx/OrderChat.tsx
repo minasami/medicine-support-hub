@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "wouter";
 import { ID, Query } from "appwrite";
+import { execRx } from "@/lib/rx-exec";
 import { account, client, databases, storage } from "@/lib/appwrite";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,14 +63,15 @@ export default function OrderChat() {
         const up = await storage.createFile(BUCKET, ID.unique(), file);
         attachments = JSON.stringify([up.$id]);
       }
-      await databases.createDocument(DB, "order_messages", ID.unique(), {
+      // Server-side: the message is shared with the patient and the pharmacy
+      // team only; sender and role are derived from the verified session.
+      const sent = await execRx("rx-order-service", {
+        action: "send_message",
         order_id,
-        sender_id: me,
-        sender_role: role,
         message: text.trim(),
-        attachments,
-        timestamp: new Date().toISOString(),
+        attachments: JSON.parse(attachments),
       });
+      if (!sent.success) throw new Error(sent.error || "Message not sent");
       setText("");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

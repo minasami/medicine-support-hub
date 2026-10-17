@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SERVER_INFO, INSTRUCTIONS, TOOLS, callTool } from "./tools.mjs";
+import { USER_TOOL_NAMES } from "./user-tools.mjs";
 import {
   protectedResourceMetadata,
   authorizationServerMetadata,
@@ -19,8 +20,32 @@ const RATE = Number(process.env.RATE_LIMIT_PER_MIN || 60);
 const buckets = new Map();
 const sseSessions = new Map();
 
-export const PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"];
+/** Supported MCP protocol revisions, newest first. */
+export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+export const LATEST_PROTOCOL_VERSION = PROTOCOL_VERSIONS[0];
+/** Spec: if a Streamable HTTP request has no MCP-Protocol-Version header, assume 2025-03-26. */
+export const DEFAULT_HTTP_PROTOCOL_VERSION = "2025-03-26";
 export { SERVER_INFO, INSTRUCTIONS, TOOLS };
+
+/**
+ * Lifecycle negotiation: echo the client's version when supported, otherwise
+ * answer with the latest version this server supports (client may then disconnect).
+ */
+export function negotiateProtocolVersion(requested) {
+  return PROTOCOL_VERSIONS.includes(requested) ? requested : LATEST_PROTOCOL_VERSION;
+}
+
+/**
+ * Origin check for Streamable HTTP (DNS-rebinding protection). Opt-in allowlist via
+ * MCP_ALLOWED_ORIGINS (comma-separated). Unset or "*" keeps the current public behaviour.
+ * Requests without an Origin header (server-to-server clients) are always allowed.
+ */
+export function originAllowed(origin, allowList = process.env.MCP_ALLOWED_ORIGINS) {
+  if (!origin) return true;
+  const list = String(allowList || "*").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!list.length || list.includes("*")) return true;
+  return list.includes(String(origin).replace(/\/+$/, ""));
+}
 
 export async function handleRpc(body, auth = null) {
   if (Array.isArray(body)) return Promise.all(body.map((m) => handleRpc(m, auth)));
@@ -28,8 +53,7 @@ export async function handleRpc(body, auth = null) {
   const isNote = id === undefined || id === null;
   try {
     if (method === "initialize") {
-      const requested = params?.protocolVersion;
-      const protocolVersion = PROTOCOL_VERSIONS.includes(requested) ? requested : "2025-03-26";
+      const protocolVersion = negotiateProtocolVersion(params?.protocolVersion);
       return {
         jsonrpc: "2.0",
         id,
@@ -45,9 +69,27 @@ export async function handleRpc(body, auth = null) {
       return isNote ? null : { jsonrpc: "2.0", id, result: {} };
     }
     if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
+    // `logging` capability is advertised, so logging/setLevel must be accepted.
+    if (method === "logging/setLevel") return isNote ? null : { jsonrpc: "2.0", id, result: {} };
     if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
     if (method === "tools/call") {
-      return { jsonrpc: "2.0", id, result: await callTool(params?.name, params?.arguments || {}, auth) };
+      const name = params?.name;
+      if (typeof name !== "string" || !(TOOLS.some((t) => t.name === name) || USER_TOOL_NAMES.has(name))) {
+        // Unknown tool is a protocol error (-32602 Invalid params), per spec 2025-06-18+.
+        return { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown tool: ${name}` } };
+      }
+      try {
+        return { jsonrpc: "2.0", id, result: await callTool(name, params?.arguments || {}, auth) };
+      } catch (err) {
+        // 2025-11-25 (SEP-1303): input validation and execution failures are tool execution
+        // errors (isError: true) so the model can self-correct, not JSON-RPC protocol errors.
+        const message = err?.message || "Tool failed";
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: { content: [{ type: "text", text: message }], structuredContent: { error: message, code: err?.code ?? null }, isError: true },
+        };
+      }
     }
     if (isNote) return null;
     return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } };
@@ -414,6 +456,24 @@ export async function handleHttp(req, res) {
         login_bridge: `${process.env.PUBLIC_SITE_URL || "https://medicinesupport.app"}/mcp-oauth/`,
       },
       tools: TOOLS.map((t) => t.name),
+    }));
+    return;
+  }
+
+  if (!originAllowed(req.headers.origin)) {
+    res.writeHead(403, corsHeaders());
+    res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Forbidden: invalid Origin" }, id: null }));
+    return;
+  }
+
+  // MCP-Protocol-Version header (2025-06-18+): reject unsupported values with 400; absent means 2025-03-26.
+  const headerVersion = req.headers["mcp-protocol-version"];
+  if (headerVersion != null && headerVersion !== "" && !PROTOCOL_VERSIONS.includes(String(headerVersion).trim())) {
+    res.writeHead(400, corsHeaders());
+    res.end(JSON.stringify({
+      jsonrpc: "2.0",
+      error: { code: -32600, message: `Unsupported MCP-Protocol-Version: ${headerVersion}. Supported: ${PROTOCOL_VERSIONS.join(", ")}` },
+      id: null,
     }));
     return;
   }

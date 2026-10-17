@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Query, ExecutionMethod } from "appwrite";
-import { account, databases, functions } from "@/lib/appwrite";
+import { databases, functions } from "@/lib/appwrite";
+import { execRx } from "@/lib/rx-exec";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DB, haversineKm, type PharmacyDoc, type PrescriptionItemDoc } from "./rx-types";
@@ -53,23 +54,15 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
     setBusy(true);
     setError(null);
     try {
-      const user = await account.get();
-      await databases.updateDocument(DB, "prescriptions", prescriptionId, {
-        pharmacy_id: pharmacy.$id,
-        status: "sent",
-      });
-      const order = await databases.createDocument(DB, "orders", "unique()", {
+      // Server-side so the order can be shared with the pharmacy team only
+      // (a browser session cannot grant read access to a team it is not in).
+      const order = await execRx<{ order_id?: string }>("rx-order-service", {
+        action: "create_order",
         prescription_id: prescriptionId,
-        user_id: user.$id,
         pharmacy_id: pharmacy.$id,
-        items_json: JSON.stringify(
-          items.map((i) => ({ drug_name: i.drug_name, dose: i.suggested_dose, confidence: i.confidence })),
-        ),
-        status: "sent",
-        current_quote_id: "",
-        quote_price: 0,
-        currency: "EGP",
+        items: items.map((i) => ({ drug_name: i.drug_name, dose: i.suggested_dose, confidence: i.confidence })),
       });
+      if (!order.success || !order.order_id) throw new Error(order.error || "Could not send to pharmacy");
       try {
         await functions.createExecution(
           "sendPush",
@@ -81,7 +74,7 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
       } catch {
         /* optional */
       }
-      window.location.href = `/order/${order.$id}`;
+      window.location.href = `/order/${order.order_id}`;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setBusy(false);

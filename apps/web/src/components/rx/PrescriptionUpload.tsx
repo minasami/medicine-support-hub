@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Camera, Loader2, Upload } from "lucide-react";
-import { ExecutionMethod, ID } from "appwrite";
-import { account, functions, storage } from "@/lib/appwrite";
+import { ID } from "appwrite";
+import { account, storage } from "@/lib/appwrite";
+import { execRx } from "@/lib/rx-exec";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/lib/i18n";
 import { OcrAiDisclaimer } from "@/components/ocr-ai-disclaimer";
@@ -15,33 +17,28 @@ export default function PrescriptionUpload() {
   const [, nav] = useLocation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Pharmacist review is opt-in and starts unticked on every visit.
+  const [reviewerOptIn, setReviewerOptIn] = useState(false);
 
   async function handleFile(file: File) {
     setBusy(true);
     setError(null);
     try {
-      let user;
       try {
-        user = await account.get();
+        await account.get();
       } catch {
         nav(`/patient-auth?next=${encodeURIComponent("/rx/upload")}`);
         return;
       }
       const ocr = await recognizeDocumentText(file);
       const uploaded = await storage.createFile(BUCKET, ID.unique(), file);
-      const exec = await functions.createExecution(
-        "ocr-prescription-parser",
-        JSON.stringify({
-          imageId: uploaded.$id,
-          user_id: user.$id,
-          text: ocr.text || undefined,
-          ocr_source: ocr.source,
-        }),
-        false,
-        "/",
-        ExecutionMethod.POST,
-      );
-      const data = JSON.parse(exec.responseBody || "{}");
+      // Owner is derived server-side from the session JWT; no user id is sent.
+      const data = await execRx<{ prescription_id?: string }>("ocr-prescription-parser", {
+        imageId: uploaded.$id,
+        text: ocr.text || undefined,
+        ocr_source: ocr.source,
+        reviewer_optin: reviewerOptIn,
+      });
       if (!data.success || !data.prescription_id) {
         throw new Error(data.error || t("Parse failed", "فشل التحليل"));
       }
@@ -65,6 +62,21 @@ export default function PrescriptionUpload() {
         )}
       </p>
       <OcrAiDisclaimer />
+      <div className="flex items-start gap-3 rounded-xl border p-3 text-sm">
+        <Checkbox
+          id="rx-reviewer-optin"
+          checked={reviewerOptIn}
+          disabled={busy}
+          onCheckedChange={(v) => setReviewerOptIn(v === true)}
+          className="mt-0.5"
+        />
+        <label htmlFor="rx-reviewer-optin" className="cursor-pointer leading-snug">
+          {t(
+            "Optional: let a small group of verified pharmacists review the medicines the AI read from this prescription, to correct reading mistakes. If you leave this unticked, only you and the pharmacy you send the order to will see it.",
+            "اختياري: أوافق على أن يراجع عدد محدود من الصيادلة المعتمدين الأدوية التي قرأها الذكاء الاصطناعي من هذه الروشتة لتصحيح أخطاء القراءة. إذا تركت هذا المربع دون تحديد، فلن يراها إلا أنت والصيدلية التي ترسل إليها الطلب.",
+          )}
+        </label>
+      </div>
       <label className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border border-dashed border-teal-300 bg-teal-50/40 p-8 text-center">
         {busy ? <Loader2 className="h-8 w-8 animate-spin text-teal-700" /> : <Camera className="h-8 w-8 text-teal-700" />}
         <span className="text-sm font-medium">

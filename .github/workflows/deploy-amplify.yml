@@ -1,0 +1,104 @@
+name: Deploy web to AWS Amplify (meds-hub-web)
+
+# Manual Amplify deploy via GitHub OIDC (no stored AWS keys). Builds with production settings and
+# deploys to Amplify app meds-hub-web, branch `main` (default domain only; no custom domain attached).
+# Runs on push to main, on manual dispatch, or on aws/phase1 pushes whose commit message contains [amplify-deploy].
+on:
+  push:
+    branches: [main, aws/phase1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-amplify-meds-hub-web
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  AMPLIFY_APP_ID: d3lqo1ub8r4z29
+  AWS_ROLE_ARN: arn:aws:iam::243894880675:role/meds-hub-gh-amplify-deploy
+
+jobs:
+  deploy:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Production settings, offline catalog ON.
+          - amplify_branch: main
+            local_catalog: ''
+          # Test build: offline catalog OFF so every search goes to the AWS API.
+          - amplify_branch: aws-phase1
+            local_catalog: 'false'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[amplify-deploy]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Production settings. Public values only (they ship in the browser bundle).
+      VITE_PUBLIC_SITE_URL: ${{ matrix.amplify_branch == 'main' && 'https://medicinesupport.app' || 'https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com' }}
+      VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
+      VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
+      VITE_APPWRITE_DATABASE_ID: medicine_support_hub
+      VITE_APPWRITE_MEDICINES_COLLECTION_ID: medicines
+      VITE_CATALOG_API_ENDPOINT: https://t8s0eaytq4.execute-api.us-east-1.amazonaws.com/v1
+      AMPLIFY_BRANCH: ${{ matrix.amplify_branch }}
+      # Empty for main = the signed offline catalog stays ON in production; 'false' only for the aws-phase1 test build.
+      VITE_LOCAL_CATALOG_ENABLED: ${{ matrix.local_catalog }}
+      # The app fetches the brotli copies (<part>.br) written by scripts/precompress-catalog.mjs, falling back to plain parts.
+      VITE_CATALOG_BROTLI_PARTS: 'true'
+      # Collaborative search aliases (infra/aws-search-aliases). Empty = OFF. Set as repository variables, not secrets (public values).
+      VITE_SEARCH_ALIASES_ENABLED: ${{ vars.VITE_SEARCH_ALIASES_ENABLED || '' }}
+      VITE_SEARCH_ALIAS_API_URL: ${{ vars.VITE_SEARCH_ALIAS_API_URL || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      # Brotli q11 copies of the snapshot parts (<part>.br); the plain parts and the signed manifest are unchanged.
+      - run: node scripts/precompress-catalog.mjs apps/web/dist/public/data/catalog
+      - name: Check build output
+        run: |
+          test -f apps/web/dist/public/index.html
+          test -f apps/web/dist/public/data/catalog/manifest.json
+          if [ -z "$VITE_LOCAL_CATALOG_ENABLED" ]; then echo "offline catalog: ON"; else echo "offline catalog: $VITE_LOCAL_CATALOG_ENABLED"; fi
+          grep -rq "t8s0eaytq4" apps/web/dist/public/assets
+          ls apps/web/dist/public/data/catalog/snapshot-*.json.br >/dev/null
+      - name: Zip
+        run: cd apps/web/dist/public && zip -qr "$GITHUB_WORKSPACE/site.zip" .
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy to Amplify
+        run: |
+          set -euo pipefail
+          out=$(aws amplify create-deployment --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH" --output json)
+          job=$(echo "$out" | jq -r .jobId); url=$(echo "$out" | jq -r .zipUploadUrl)
+          curl -fsS -X PUT -H 'Content-Type: application/zip' --upload-file site.zip "$url"
+          aws amplify start-deployment --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH" --job-id "$job" >/dev/null
+          for i in $(seq 1 60); do
+            st=$(aws amplify get-job --app-id "$AMPLIFY_APP_ID" --branch-name "$AMPLIFY_BRANCH" --job-id "$job" --query job.summary.status --output text)
+            echo "job $job: $st"
+            case "$st" in SUCCEED) break;; FAILED|CANCELLED) exit 1;; esac
+            sleep 10
+          done
+          test "$st" = SUCCEED
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          base="https://${AMPLIFY_BRANCH}.${AMPLIFY_APP_ID}.amplifyapp.com"
+          curl -fsS "$base/" | grep -q '<div id="root"'
+          curl -fsS -o /dev/null "$base/data/catalog/manifest.json"
+          curl -fsS -o /dev/null "$base/medicines"
+          curl -fsS -H "Origin: https://medicinesupport.app" "https://t8s0eaytq4.execute-api.us-east-1.amazonaws.com/health"

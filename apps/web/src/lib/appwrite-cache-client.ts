@@ -1,8 +1,11 @@
+import { CATALOG_ENDPOINT } from "./catalog-endpoint";
+import { isLocalCatalogEnabled } from "./local-catalog";
+import { fetchMedicinesPage } from "./medicines-appwrite-page";
 // apps/web/src/lib/appwrite-cache-client.ts
 import { Client, Databases, Query } from "appwrite";
 import { hasArabicScript } from "@/lib/arabic-transliterate";
 
-const APPWRITE_ENDPOINT = import.meta.env.VITE_APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
+const APPWRITE_ENDPOINT = CATALOG_ENDPOINT; // catalog reads: AWS when VITE_CATALOG_API_ENDPOINT is set
 const APPWRITE_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
 const APPWRITE_DATABASE_ID = import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_support_hub";
 const MEDICINES_COLLECTION_ID = import.meta.env.VITE_APPWRITE_MEDICINES_COLLECTION_ID || "medicines";
@@ -42,6 +45,18 @@ export async function fetchMedicinesFastCache(
   searchQuery: string,
   fallbackSupabaseFetch: () => Promise<CachedMedicine[]>
 ): Promise<CachedMedicine[]> {
+  if (isLocalCatalogEnabled()) {
+    const page = await fetchMedicinesPage({ limit: 50, filters: { query: searchQuery } });
+    if (page.connectionError) throw new Error(page.errorMessage || "Local catalog unavailable");
+    return page.items.map(doc => ({
+      canonical_id: doc.canonical_id, name_en: doc.name_en || "", name_ar: doc.name_ar || "",
+      scientific_name: doc.scientific_name || "", manufacturer: doc.manufacturer || "",
+      drug_class: doc.drug_class || "", route: doc.route || "", category: doc.category || "",
+      dosage_form: doc.dosage_form || "", strength: doc.strength || "",
+      current_price_egp: doc.current_price_egp || 0, image_url: doc.image_url || "",
+    }));
+  }
+
   if (databases && APPWRITE_PROJECT_ID) {
     try {
       const term = searchQuery.trim();
@@ -99,3 +114,4 @@ export async function fetchMedicinesFastCache(
   // Transparent fallback to Supabase PostgreSQL
   return fallbackSupabaseFetch();
 }
+

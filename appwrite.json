@@ -5,7 +5,7 @@
     {
       "$id": "edge-api",
       "name": "Edge API (health + catalog ping)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "any"
       ],
@@ -21,7 +21,7 @@
     {
       "$id": "firecrawl-image-enricher",
       "name": "Firecrawl Product Image Enricher",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -37,7 +37,7 @@
     {
       "$id": "ocr-prescription-parser",
       "name": "OCR Prescription Scanner & Document Parser",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -48,12 +48,17 @@
       "logging": true,
       "entrypoint": "src/main.js",
       "commands": "npm install",
-      "path": "functions/ocr-prescription-parser"
+      "path": "functions/ocr-prescription-parser",
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "files.read"
+      ]
     },
     {
       "$id": "eda-tariff-sync",
       "name": "EDA Price Tariff Sync & Recalls",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -69,7 +74,7 @@
     {
       "$id": "adaptive-signal-aggregator",
       "name": "Adaptive Signal Aggregator",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "any"
       ],
@@ -85,7 +90,7 @@
     {
       "$id": "drugeye-refresh",
       "name": "DrugEye Catalog Refresh",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -101,7 +106,7 @@
     {
       "$id": "rankDrugs",
       "name": "Rank Drugs (CF + completeness)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users",
         "any"
@@ -118,7 +123,7 @@
     {
       "$id": "sendPush",
       "name": "Send Push via Appwrite Messaging",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -134,7 +139,7 @@
     {
       "$id": "processContribution",
       "name": "Process barcode wiki contribution (TrustScore)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users",
         "any"
@@ -154,7 +159,7 @@
     {
       "$id": "retrainModel",
       "name": "RLAIF Retrain Model (weekly export)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -170,7 +175,7 @@
     {
       "$id": "pharmacy-update-quote",
       "name": "Pharmacy Update Quote (versioned)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -181,12 +186,19 @@
       "logging": true,
       "entrypoint": "src/main.js",
       "commands": "npm install",
-      "path": "functions/pharmacy-update-quote"
+      "path": "functions/pharmacy-update-quote",
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "teams.read",
+        "messages.write",
+        "targets.read"
+      ]
     },
     {
       "$id": "submit-annotation",
       "name": "Submit RLAIF Annotation Vote",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users"
       ],
@@ -197,12 +209,39 @@
       "logging": true,
       "entrypoint": "src/main.js",
       "commands": "npm install",
-      "path": "functions/submit-annotation"
+      "path": "functions/submit-annotation",
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "teams.read"
+      ]
+    },
+    {
+      "$id": "rx-order-service",
+      "name": "Rx Order Service (orders + order chat)",
+      "runtime": "node-22",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 30,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/rx-order-service",
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "files.read",
+        "teams.read"
+      ]
     },
     {
       "$id": "order-status-webhook",
       "name": "Order Status Webhook (Messaging)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users",
         "any"
@@ -221,7 +260,7 @@
     {
       "$id": "detectCatalogQuality",
       "name": "Detect Catalog Quality (dupes + misinfo)",
-      "runtime": "node-18.0",
+      "runtime": "node-22",
       "execute": [
         "users",
         "any"
@@ -234,6 +273,49 @@
       "entrypoint": "src/main.js",
       "commands": "npm install",
       "path": "functions/detectCatalogQuality"
+    },
+    {
+      "$id": "record-pair-interest",
+      "name": "Record pair interest",
+      "runtime": "node-22",
+      "execute": [
+        "any"
+      ],
+      "scopes": [
+        "documents.read",
+        "documents.write"
+      ],
+      "timeout": 30,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/record-pair-interest"
+    },
+    {
+      "$id": "delete-account",
+      "name": "delete-account",
+      "runtime": "node-22",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 120,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/delete-account",
+      "scopes": [
+        "users.read",
+        "users.write",
+        "documents.read",
+        "documents.write",
+        "files.read",
+        "files.write"
+      ],
+      "autoDeploy": false
     }
   ]
 }

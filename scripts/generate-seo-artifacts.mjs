@@ -24,6 +24,7 @@ const staticRoutes = [
   "/diseases",
   "/therapeutic-categories",
   "/industry",
+  "/industry/eptts",
   "/industry/opportunities",
   "/integrations",
   "/data-sources/item-export-20260501",

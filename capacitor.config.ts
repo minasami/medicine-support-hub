@@ -7,6 +7,10 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * Package id must match Android applicationId and the Appwrite Android platform:
  *   com.medicinesupporthub.app
  *
+ * server.hostname is intentionally NOT bare "localhost". Older builds registered
+ * a PWA SW on https://localhost; Play updates keep that SW/cache and poison the
+ * WebView (blank white screen). A stable custom hostname orphans the old SW.
+ *
  * Commands:
  *   pnpm mobile:sync
  *   pnpm mobile:add:android
@@ -18,9 +22,8 @@ const config: CapacitorConfig = {
   appName: "Medicine Support Hub",
   webDir: "apps/web/dist/public",
   server: {
-    // Production loads the same origin as the PWA when packaged;
-    // for live reload during dev, uncomment androidScheme + url:
-    // url: "https://medicinesupport.app",
+    // Local Capacitor origin only — NOT a remote URL.
+    hostname: "app.medicinesupport.local",
     androidScheme: "https",
     cleartext: false,
   },

@@ -1,3 +1,4 @@
+import { rememberRecentSearch } from "@/lib/recent-searches";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -47,6 +48,8 @@ import {
   type CompanyHit,
 } from "@/lib/company-search-hits";
 import { suggestDidYouMean, type DidYouMeanSuggestion } from "@/lib/did-you-mean";
+import { SearchAliasSuggest } from "@/components/search-alias-suggest";
+import { recordSearchClick } from "@/lib/search-aliases/api";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useRole } from "@/lib/role";
 import { isPlatformAdminUser } from "@/lib/platform-admin";
@@ -107,6 +110,7 @@ export default function MedicinesEncyclopediaPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
+  const [catalogDataAsOf, setCatalogDataAsOf] = useState<string | null | undefined>(undefined);
   const [hasMore, setHasMore] = useState(false);
   const [view, setView] = useState<CatalogView>(() => readStoredView());
   const [showIngredient, setShowIngredient] = useState(true);
@@ -151,26 +155,28 @@ export default function MedicinesEncyclopediaPage() {
           },
         });
 
-        const companyPromise =
-          mode === "replace"
-            ? fetchCompanyHits(term, term ? 8 : 0)
-            : Promise.resolve(null);
+        // Company chips come from the network; never hold back the (local) medicine results for them.
+        if (mode === "replace") {
+          void fetchCompanyHits(term, term ? 8 : 0)
+            .then((hits) => { if (id === requestId.current) setCompanies(hits); })
+            .catch(() => {});
+        }
 
-        const [page, companyHits] = await Promise.all([pagePromise, companyPromise]);
+        const page = await pagePromise;
 
         if (mode === "replace" && id !== requestId.current) return;
 
         if (page.searchAttr) searchAttrRef.current = page.searchAttr;
-        const ranked = adaptiveRankMedicineResults(
-          applyLocalProductUpdates(page.items) as MedicineListItem[],
-          nextQuery,
-        );
+        // The signed offline catalog (worker) already returns tiered, re-ranked results (exact > approved alias >
+        // prefix > fuzzy). Re-sorting them here by text score alone undid those tiers (e.g. approved aliases).
+        const updated = applyLocalProductUpdates(page.items) as MedicineListItem[];
+        const ranked = page.source === "local_catalog" ? updated : adaptiveRankMedicineResults(updated, nextQuery);
         setTotal(page.total);
+        setCatalogDataAsOf(page.source === "local_catalog" ? page.catalogDataAsOf ?? null : undefined);
         setHasMore(page.hasMore);
         nextCursorRef.current = page.nextCursor;
         if (mode === "replace") {
           setItems(ranked);
-          if (companyHits) setCompanies(companyHits);
           const q = nextQuery.trim();
           setDidYouMean(q ? suggestDidYouMean(q, ranked) : null);
           if (q) {
@@ -232,7 +238,7 @@ export default function MedicinesEncyclopediaPage() {
     searchAttrRef.current = null;
     const immediate = skipDebounceOnce.current;
     skipDebounceOnce.current = false;
-    const delay = immediate || !query.trim() ? 0 : 280;
+    const delay = immediate || !query.trim() ? 0 : 150; // search runs in the catalog worker
     const handle = window.setTimeout(() => {
       syncMedicinesQueryUrl(query, filters);
       void load(query, filters, "replace");
@@ -242,6 +248,7 @@ export default function MedicinesEncyclopediaPage() {
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
+    rememberRecentSearch(query);
     nextCursorRef.current = null;
     searchAttrRef.current = null;
     syncMedicinesQueryUrl(query, filters);
@@ -288,8 +295,8 @@ export default function MedicinesEncyclopediaPage() {
             </h1>
             <p className="hidden sm:block text-xs text-muted-foreground mt-0.5">
               {t(
-                "Search and browse the live catalog — one place for names, barcodes, companies, and ingredients.",
-                "ابحث وتصفح الكتالوج المباشر — مكان واحد للأسماء والباركود والشركات والمواد الفعالة.",
+                "Search medicines by name, barcode, company, or ingredient.",
+                "ابحث عن الأدوية بالاسم أو الباركود أو الشركة أو المادة الفعالة.",
               )}
             </p>
           </div>
@@ -300,6 +307,14 @@ export default function MedicinesEncyclopediaPage() {
             </Button>
           </Link>
         </div>
+        {catalogDataAsOf !== undefined && (
+          <p className="mb-2 text-xs text-muted-foreground" role="status">
+            {catalogDataAsOf
+              ? t(`Catalog updated ${new Date(catalogDataAsOf).toLocaleDateString()}.`, `آخر تحديث للكتالوج ${new Date(catalogDataAsOf).toLocaleDateString()}.`)
+              : t("Catalog update date unavailable.", "تاريخ تحديث الكتالوج غير متاح.")}
+            {" "}{t("Prices are estimates; confirm price and availability with the pharmacy.", "الأسعار استرشادية؛ تأكد من السعر والتوفر لدى الصيدلية.")}
+          </p>
+        )}
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5">
           <div className="relative flex-1 min-w-0">
             <button
@@ -390,6 +405,12 @@ export default function MedicinesEncyclopediaPage() {
             </button>
             {"?"}
           </div>
+        ) : null}
+        {query.trim() && !loading && displayItems.length > 0 ? (
+          <SearchAliasSuggest
+            query={query}
+            items={displayItems.filter((i): i is typeof i & { canonical_id: number } => typeof i.canonical_id === "number")}
+          />
         ) : null}
       </div>
 
@@ -482,7 +503,11 @@ export default function MedicinesEncyclopediaPage() {
       </div>
 
       <div className="flex items-center gap-2 mb-2">
-        <p className="text-xs text-muted-foreground flex-1 tabular-nums">
+        <p
+          className="text-xs text-muted-foreground flex-1 tabular-nums"
+          data-testid="medicines-result-count"
+          data-loading={loading ? "true" : "false"}
+        >
           {loading && items.length === 0
             ? t("Searching…", "جاري البحث…")
             : query.trim()
@@ -599,7 +624,7 @@ export default function MedicinesEncyclopediaPage() {
                   : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"
             }
           >
-            {displayItems.map((item) => (
+            {displayItems.map((item, itemIndex) => (
               <div
                 key={item.$id || `${item.canonical_id}-${item.name_en}`}
                 onClick={() => {
@@ -610,6 +635,10 @@ export default function MedicinesEncyclopediaPage() {
                     canonicalId: item.canonical_id,
                     source: "encyclopedia",
                   });
+                  // Collaborative aliases (flag off by default): anonymous, only after poor results.
+                  if (query.trim() && typeof item.canonical_id === "number") {
+                    recordSearchClick(query, item.canonical_id, total, itemIndex + 1);
+                  }
                 }}
               >
                 <EncyclopediaCatalogCard
@@ -646,3 +675,4 @@ export default function MedicinesEncyclopediaPage() {
     </div>
   );
 }
+

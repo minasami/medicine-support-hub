@@ -1,3 +1,5 @@
+import { CATALOG_ENDPOINT } from "./catalog-endpoint";
+import { getLocalCatalogOrNull, isLocalCatalogEnabled } from "./local-catalog";
 /**
  * Platform taxonomy (active learning / crowdsourced catalog enrichment).
  *
@@ -56,6 +58,16 @@ function getDatabases(): Databases | null {
     if (!PROJECT_ID) return null;
     const client = new Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID);
     return new Databases(client);
+  } catch {
+    return null;
+  }
+}
+
+/** Read-only client for catalog lists (AWS when VITE_CATALOG_API_ENDPOINT is set). Writes keep using getDatabases(). */
+function getReadDatabases(): Databases | null {
+  try {
+    if (!PROJECT_ID) return null;
+    return new Databases(new Client().setEndpoint(CATALOG_ENDPOINT).setProject(PROJECT_ID));
   } catch {
     return null;
   }
@@ -151,7 +163,7 @@ export async function loadTaxonomyOptions(
   }
 
   const task = (async () => {
-    const db = getDatabases();
+    const db = getReadDatabases();
     const collected: TaxonomyOption[] = [];
     const seen = new Set<string>();
 
@@ -308,7 +320,19 @@ export async function loadScientificIngredientOptions(): Promise<
     });
   }
 
-  const db = getDatabases();
+  const snapshot = isLocalCatalogEnabled() ? await getLocalCatalogOrNull() : null;
+  if (snapshot) {
+  for (const doc of snapshot.medicines) {
+    const name = String(doc.scientific_name || "").trim();
+    if (!name || /^active (pharmaceutical )?ingredient/i.test(name)) continue;
+    const cls = String(doc.drug_class || "").trim();
+    const key = normalizeTaxonomyKey(name);
+    if (!byName.has(key)) byName.set(key, { label: name, value: name, drugClasses: new Set() });
+    if (cls && !/^therapeutic category$/i.test(cls)) byName.get(key)!.drugClasses.add(cls);
+  }
+
+  } else {
+  const db = getReadDatabases();
   if (db) {
     try {
       let cursor: string | undefined;
@@ -349,6 +373,8 @@ export async function loadScientificIngredientOptions(): Promise<
     }
   }
 
+  }
+
   return Array.from(byName.values())
     .map((row) => {
       const classList = Array.from(row.drugClasses);
@@ -381,3 +407,4 @@ export function invalidateTaxonomyCache(kind?: TaxonomyKind) {
     inFlight.clear();
   }
 }
+

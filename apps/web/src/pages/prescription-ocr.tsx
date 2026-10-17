@@ -9,8 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
 import { OcrAiDisclaimer } from "@/components/ocr-ai-disclaimer";
-import { ExecutionMethod } from "appwrite";
-import { functions } from "@/lib/appwrite";
+import { execRx } from "@/lib/rx-exec";
 
 type ParsedMed = {
   drug_name?: string;
@@ -37,15 +36,8 @@ export default function PrescriptionOcrPage() {
     setMedicines([]);
     setMeta(null);
     try {
-      const execution = await functions.createExecution(
-        "ocr-prescription-parser",
-        JSON.stringify({ text: text.trim() }),
-        false,
-        "/",
-        ExecutionMethod.POST,
-      );
-      const raw = execution.responseBody || "{}";
-      const data = typeof raw === "string" ? JSON.parse(raw) : raw;
+      // Signed-in: stored under the verified session owner. Signed-out: parse only.
+      const data = (await execRx("ocr-prescription-parser", { text: text.trim() })) as Record<string, any>;
       if (!data.success && data.error) {
         setError(String(data.error));
       }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Query, ExecutionMethod } from "appwrite";
-import { databases, functions } from "@/lib/appwrite";
+import { Query } from "appwrite";
+import { databases } from "@/lib/appwrite";
+import { execRx } from "@/lib/rx-exec";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,20 +51,14 @@ export default function PharmacyQuoteEditor({ orderId, pharmacyId }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const exec = await functions.createExecution(
-        "pharmacy-update-quote",
-        JSON.stringify({
-          order_id: orderId,
-          pharmacy_id: pharmacyId || order.pharmacy_id,
-          quoted_items: items,
-          total_price: total,
-          notes,
-        }),
-        false,
-        "/",
-        ExecutionMethod.POST,
-      );
-      const data = JSON.parse(exec.responseBody || "{}");
+      // The server checks the caller is in the order's pharmacy team.
+      const data = await execRx("pharmacy-update-quote", {
+        order_id: orderId,
+        pharmacy_id: pharmacyId || order.pharmacy_id,
+        quoted_items: items,
+        total_price: total,
+        notes,
+      });
       if (!data.success) throw new Error(data.error || "Quote failed");
       window.location.reload();
     } catch (e) {

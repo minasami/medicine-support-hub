@@ -7,15 +7,38 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
+// Explicit opt-in only. Debug test builds: -PmshAdsMode=test.
+// Live builds require a separate reviewed release decision.
+def mshAdsMode = project.findProperty("mshAdsMode") ?: "off"
+if (!(mshAdsMode in ["off", "test", "live"])) throw new GradleException("Invalid mshAdsMode")
+def mshAdAppId = mshAdsMode == "live" ? "ca-app-pub-1322819973511136~2685304780" : "ca-app-pub-3940256099942544~3347511713"
+def mshAdUnitId = mshAdsMode == "live" ? "ca-app-pub-1322819973511136/5143947165" : "ca-app-pub-3940256099942544/6300978111"
+
+// Public client identifier for the Medicine Support Hub RevenueCat Android app.
+// This is safe to ship in the APK; never put a secret API key here.
+def rcAdsKey = (project.findProperty("mshRevenueCatAndroidKey") ?: "goog_AmcPMJZWljZujPvhgTQzFYOilJB").toString()
+if (rcAdsKey && !(rcAdsKey ==~ /goog_[A-Za-z0-9]+/)) {
+    throw new GradleException("Expected RevenueCat public Google Play SDK key")
+}
+if (mshAdsMode == "live" && !rcAdsKey) {
+    throw new GradleException("Live ads require mshRevenueCatAndroidKey")
+}
+
 android {
+    buildFeatures { buildConfig true }
     namespace "com.medicinesupporthub.app"
     compileSdk rootProject.ext.compileSdkVersion
+    testBuildType project.findProperty("mshTestBuildType") ?: "debug"
     defaultConfig {
         applicationId "com.medicinesupporthub.app"
+        buildConfigField "String", "MSH_RC_ANDROID_KEY", '"' + rcAdsKey + '"'
+        manifestPlaceholders.mshAdMobAppId = mshAdAppId
+        buildConfigField "boolean", "MSH_ADS_ENABLED", (mshAdsMode != "off").toString()
+        buildConfigField "String", "MSH_AD_UNIT_ID", '\"' + mshAdUnitId + '\"' 
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 29
-        versionName "1.0.28"
+        versionCode 51
+        versionName "1.0.50"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -35,10 +58,19 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8: shrink, optimize and obfuscate release code (Play flags low obfuscation).
+            // CI uploads build/outputs/mapping/release/mapping.txt to Play for deobfuscation.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Used only for the instrumented test APK (CI runs connectedReleaseAndroidTest).
+            testProguardFiles 'proguard-test-rules.pro'
             if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
+            } else if (project.hasProperty("mshCiDebugSignRelease")) {
+                // PR CI only: no upload keystore on PRs, so sign the minified release build with the
+                // debug key purely so the R8 build can be installed and startup-tested on an emulator.
+                signingConfig signingConfigs.debug
             }
         }
     }
@@ -67,6 +99,12 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     
+    // 24.x retains API 23 support; 25.x requires API 24.
+    implementation 'com.google.android.gms:play-services-ads:24.9.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    implementation 'com.revenuecat.purchases:purchases:10.19.0'
+    implementation 'com.revenuecat.purchases:purchases-admob:10.19.0'
+
     // Appwrite Android SDK
     implementation 'io.appwrite:sdk-for-android:14.1.0'
 
@@ -86,3 +124,4 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+

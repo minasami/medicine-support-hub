@@ -43,7 +43,9 @@ export function mapDeepLinkToPath(url: string): string | null {
       u.hostname === "medicinesupport.app" ||
       u.hostname.endsWith(".medicinesupport.app") ||
       u.hostname.includes("appwrite") ||
-      u.hostname === "localhost";
+      u.hostname === "localhost" ||
+      u.hostname === "app.medicinesupport.local" ||
+      u.hostname.endsWith(".local");
     if (!hostOk && Capacitor.isNativePlatform()) {
       // Still allow path-shaped app links if scheme is https and path matches
       if (!/^\/(drug|rx|invite|medicines|medicine|catalog)\b/.test(u.pathname)) {

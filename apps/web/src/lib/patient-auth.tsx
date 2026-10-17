@@ -1,3 +1,8 @@
+import { isLocalCatalogEnabled } from "./local-catalog";
+import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
+import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
+import { encyclopediaProductUrl as portfolioProductUrl } from "./catalog-links";
+import { fetchMedicinesPage } from "./medicines-appwrite-page";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
@@ -15,9 +20,40 @@ import {
   rememberOAuthNext,
   stripOAuthParamsFromUrl,
 } from "@/lib/native-oauth";
-import egyptianDataset from "@/data/egyptian-medicines-dataset.json";
-
-let EGYPTIAN_MEDICINES = (egyptianDataset as any)?.medicines || [];
+// Local-fallback dataset, loaded on demand by the fallback paths below (all inside tryAppwriteFetch)
+// instead of at startup: the fresher /data copy first (it used to be fetched at module load and replace
+// the bundled one), the bundled copy (own ~350 KB chunk, no longer in the entry bundle) if that fails.
+let EGYPTIAN_MEDICINES: any[] = [];
+let BUNDLED_MEDICINES: any[] = [];
+let bundledDatasetPromise: Promise<void> | null = null;
+let fallbackDatasetPromise: Promise<void> | null = null;
+function loadBundledDataset(): Promise<void> {
+  if (!bundledDatasetPromise) {
+    bundledDatasetPromise = import("@/data/egyptian-medicines-dataset.json")
+      .then((mod) => { BUNDLED_MEDICINES = ((mod as any).default ?? mod)?.medicines || []; })
+      .catch(() => {});
+  }
+  return bundledDatasetPromise;
+}
+function ensureBundledDataset(): Promise<void> {
+  if (!fallbackDatasetPromise) {
+    fallbackDatasetPromise = (async () => {
+      try {
+        const res = await fetch("/data/egyptian-medicines-dataset.json");
+        const data = await res.json();
+        if (data && Array.isArray(data.medicines) && data.medicines.length > 0) {
+          EGYPTIAN_MEDICINES = data.medicines;
+          cachedCompanies = null;
+          return;
+        }
+      } catch { /* use the bundled copy */ }
+      await loadBundledDataset();
+      EGYPTIAN_MEDICINES = BUNDLED_MEDICINES;
+      cachedCompanies = null;
+    })();
+  }
+  return fallbackDatasetPromise;
+}
 let cachedCompanies: any[] | null = null;
 
 const FALLBACK_MEDICINES = [
@@ -226,25 +262,18 @@ function getEgyptianCompanies() {
   return list;
 }
 
-if (typeof window !== "undefined") {
-  fetch("/data/egyptian-medicines-dataset.json")
-    .then((res) => res.json())
-    .then((data) => {
-      if (data && Array.isArray(data.medicines) && data.medicines.length > 0) {
-        EGYPTIAN_MEDICINES = data.medicines;
-        cachedCompanies = null;
-      }
-    })
-    .catch(() => {});
-}
 
-const EGYPTIAN_FACETS = (() => {
+// Facets from the bundled dataset (as before, when they were computed at module load).
+let egyptianFacetsCache: any[] | null = null;
+function getEgyptianFacets(): any[] {
+  if (egyptianFacetsCache) return egyptianFacetsCache;
+  egyptianFacetsCache = (() => {
   const mfgCounts = new Map<string, number>();
   const classCounts = new Map<string, number>();
   const routeCounts = new Map<string, number>();
   const catCounts = new Map<string, number>();
 
-  EGYPTIAN_MEDICINES.forEach((m: any) => {
+  BUNDLED_MEDICINES.forEach((m: any) => {
     if (m.manufacturer) mfgCounts.set(m.manufacturer, (mfgCounts.get(m.manufacturer) || 0) + 1);
     if (m.drug_class) classCounts.set(m.drug_class, (classCounts.get(m.drug_class) || 0) + 1);
     if (m.route) routeCounts.set(m.route, (routeCounts.get(m.route) || 0) + 1);
@@ -258,6 +287,8 @@ const EGYPTIAN_FACETS = (() => {
   catCounts.forEach((cnt, val) => res.push({ facet_type: "category", facet_value: val, product_count: cnt }));
   return res.length > 0 ? res : FALLBACK_FACETS;
 })();
+  return egyptianFacetsCache;
+}
 
 // Endpoint / project imported from native-oauth (single source of truth for OAuth + client).
 const APPWRITE_DATABASE_ID = "medicine_support_hub";
@@ -535,6 +566,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
           }
         }
 
+        await ensureBundledDataset();
         const datasetDocs = filterFallbackMedicines(body);
         const combined = [...dedupedAppwrite];
         for (const dsDoc of datasetDocs) {
@@ -554,6 +586,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     } catch (err) {
       console.warn("Appwrite search query fallback to local dataset:", err);
     }
+    await ensureBundledDataset();
     return filterFallbackMedicines(body);
   }
 
@@ -601,6 +634,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     }
 
     // Local fallback matching
+    await ensureBundledDataset();
     const slugClean = companySlug.toLowerCase().trim();
     const sourceList = EGYPTIAN_MEDICINES.length > 0 ? EGYPTIAN_MEDICINES : FALLBACK_MEDICINES;
     const matches = sourceList.filter((m: any) => {
@@ -636,11 +670,13 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
         }
       } catch {}
     }
-    return EGYPTIAN_FACETS;
+    await loadBundledDataset();
+    return getEgyptianFacets();
   }
 
   // 3. Company Directory Directory Profiles Interceptor
   if (path.includes("/rest/v1/rpc/company_profile_directory_page") || path.includes("/rest/v1/company_directory_profiles_v2")) {
+    await ensureBundledDataset();
     let allCompanies = getEgyptianCompanies();
     let searchWord = "";
     let limit = 60;
@@ -833,6 +869,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
 
   // 6. Default Fallback
   if (path.includes("medicine_encyclopedia_products_v2") || path.includes("medicines")) {
+    await ensureBundledDataset();
     return EGYPTIAN_MEDICINES.length > 0 ? EGYPTIAN_MEDICINES : FALLBACK_MEDICINES;
   }
 
@@ -1109,6 +1146,71 @@ export function PatientAuthProvider({
   ): Promise<T> {
     const { url, key } = getConfig();
     const method = String(init.method || "GET").toUpperCase();
+    if (isLocalCatalogEnabled() && method === "POST" && path.includes("/rest/v1/rpc/search_medicine_encyclopedia_v4")) {
+      const body = init.body ? JSON.parse(String(init.body)) : {};
+      const page = await fetchMedicinesPage({ limit: body.p_limit || 20, offset: body.p_offset || 0,
+        filters: { query: body.p_query || "", manufacturer: body.p_manufacturer,
+          scientificName: body.p_scientific_name, category: body.p_category,
+          drugClass: body.p_drug_class, route: body.p_route, dosageForm: body.p_dosage_form,
+          verifiedOnly: body.p_verified_only } });
+      if (page.connectionError) throw new Error(page.errorMessage || "Local catalog unavailable");
+      return page.items.map(row => ({ ...row, total_count: page.total, price_currency: "EGP",
+        source_systems: ["Downloaded public catalog"], current_price_source: "Catalog estimate",
+        has_company_verified_source: false, marketplace_offer_count: 0, marketplace_seller_count: 0,
+        min_price_egp: row.current_price_egp, max_price_egp: row.current_price_egp,
+        catalog_data_as_of: page.catalogDataAsOf })) as T;
+    }
+    if (isLocalCatalogEnabled() && path.includes("/rest/v1/rpc/company_medicine_portfolio_page")) {
+      const params = new URLSearchParams(path.split("?")[1] || "");
+      let body: Record<string, unknown> = {};
+      try { body = init.body ? JSON.parse(String(init.body)) : {}; } catch { /* query-string form */ }
+      const slug = String(params.get("p_company_slug") || body.p_company_slug || body.company_slug || "");
+      const rows = await companyPortfolioFromLocalCatalog(slug, String(params.get("p_query") || body.p_query || ""),
+        Number(params.get("p_limit") || body.p_limit || 50), Number(params.get("p_offset") || body.p_offset || 0));
+      if (rows && rows.length) return rows as T;
+      // Most on-device catalog rows carry no company link, so an empty local portfolio is not
+      // authoritative: read this company's products from Appwrite (reads are available again).
+      const limit = Math.min(100, Math.max(1, Number(params.get("p_limit") || body.p_limit || 50)));
+      const offset = Math.max(0, Number(params.get("p_offset") || body.p_offset || 0));
+      const query = String(params.get("p_query") || body.p_query || "").trim();
+      if (slug && appwriteDatabases) {
+        try {
+          const queries = [AppwriteQuery.equal("company_slug", slug), AppwriteQuery.limit(limit),
+            AppwriteQuery.offset(offset)];
+          if (query) queries.push(AppwriteQuery.search("name_en", query));
+          const res = await listCatalogDocumentsFromCloud(appwriteDatabases, APPWRITE_DATABASE_ID, "medicines", queries);
+          const docs = (res.documents || []) as any[];
+          const visible = docs.filter(doc => !doc.is_hidden && !doc.merged_into_canonical_id &&
+            (!doc.lifecycle_status || doc.lifecycle_status === "published"));
+          return visible.map(doc => ({
+            id: String(doc.canonical_id || doc.$id),
+            canonical_id: doc.canonical_id,
+            product_name: String(doc.name_en || doc.name_ar || ""),
+            name_en: String(doc.name_en || ""),
+            name_ar: String(doc.name_ar || ""),
+            product_url: portfolioProductUrl({ nameEn: doc.name_en, nameAr: doc.name_ar,
+              canonicalId: doc.canonical_id, idSource: "live_db" }),
+            disease_name: String(doc.category || doc.drug_class || "") || null,
+            final_price: doc.current_price_egp != null ? Number(doc.current_price_egp) : null,
+            current_price_egp: doc.current_price_egp != null ? Number(doc.current_price_egp) : null,
+            price_currency: "EGP",
+            prescription_required: null,
+            drug_variant: String(doc.strength || doc.dosage_form || doc.scientific_name || "") || null,
+            company_name: String(doc.manufacturer || ""),
+            manufacturer: String(doc.manufacturer || ""),
+            company_slug: slug,
+            generic_name: String(doc.scientific_name || ""),
+            scientific_name: String(doc.scientific_name || ""),
+            image_url: String(doc.image_url || ""),
+            total_count: Number(res.total || visible.length),
+          })) as T;
+        } catch (err) {
+          console.warn("Company portfolio cloud fallback unavailable:", err);
+        }
+      }
+      if (rows) return rows as T; // Verified catalog, and no cloud data either: an empty portfolio.
+    }
+
 
     if (APPWRITE_PROJECT_ID) {
       try {
@@ -1587,3 +1689,4 @@ export function usePatientAuth() {
   }
   return context;
 }
+

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Query, ExecutionMethod } from "appwrite";
-import { account, databases, functions } from "@/lib/appwrite";
+import { Query } from "appwrite";
+import { account, databases } from "@/lib/appwrite";
+import { execRx } from "@/lib/rx-exec";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { DB, type AnnotationDoc } from "./rx-types";
@@ -30,31 +31,41 @@ export default function AnnotationDashboard() {
     (async () => {
       const user = await account.get();
       setUid(user.$id);
-      const profiles = await databases.listDocuments(DB, "user_profiles", [
-        Query.equal("user_id", user.$id),
-        Query.limit(1),
-      ]);
-      const p = profiles.documents[0] as
-        | {
-            role?: string;
-            trust_score?: number;
-            is_verified_pharmacist?: boolean;
-            annotation_points?: number;
-            annotation_streak?: number;
-          }
-        | undefined;
-      setTrust(Number(p?.trust_score || 50));
-      setPoints(Number(p?.annotation_points || 0));
-      setStreak(Number(p?.annotation_streak || 0));
-      const ok = p?.role === "pharmacist" && Boolean(p?.is_verified_pharmacist);
-      setRoleOk(ok);
-      if (!ok) return;
-      const list = await databases.listDocuments(DB, "annotations", [
-        Query.equal("status", ["pending", "in_review"]),
-        Query.limit(50),
-      ]);
-      setQueue(list.documents as unknown as AnnotationDoc[]);
-    })().catch((e) => setError(String(e.message || e)));
+      // Profiles are optional UX only — server trusts verified_pharmacists team membership.
+      try {
+        const profiles = await databases.listDocuments(DB, "user_profiles", [
+          Query.equal("user_id", user.$id),
+          Query.limit(1),
+        ]);
+        const p = profiles.documents[0] as
+          | {
+              trust_score?: number;
+              annotation_points?: number;
+              annotation_streak?: number;
+            }
+          | undefined;
+        if (p) {
+          setTrust(Number(p.trust_score || 50));
+          setPoints(Number(p.annotation_points || 0));
+          setStreak(Number(p.annotation_streak || 0));
+        }
+      } catch {
+        // No profile row (create-only collection) — continue; team membership is the gate.
+      }
+      try {
+        const list = await databases.listDocuments(DB, "annotations", [
+          Query.equal("status", ["pending", "in_review"]),
+          Query.limit(50),
+        ]);
+        setQueue(list.documents as unknown as AnnotationDoc[]);
+        setRoleOk(true);
+      } catch (e) {
+        setRoleOk(false);
+        setError(
+          "Could not load annotations. You need membership in the verified_pharmacists Appwrite team.",
+        );
+      }
+    })().catch((e) => setError(String((e as Error).message || e)));
   }, []);
 
   async function submit() {
@@ -66,19 +77,12 @@ export default function AnnotationDashboard() {
       return;
     }
     setError(null);
-    const exec = await functions.createExecution(
-      "submit-annotation",
-      JSON.stringify({
-        annotation_id: active.$id,
-        pharmacist_id: uid,
-        corrected_json: JSON.parse(draft),
-        ballot: "correct",
-      }),
-      false,
-      "/",
-      ExecutionMethod.POST,
-    );
-    const data = JSON.parse(exec.responseBody || "{}");
+    // The voter is the verified session; reviewer-team membership is checked server-side.
+    const data = (await execRx("submit-annotation", {
+      annotation_id: active.$id,
+      corrected_json: JSON.parse(draft),
+      ballot: "correct",
+    })) as Record<string, any>;
     if (!data.success) {
       setError(data.error || "Submit failed");
       return;
@@ -102,7 +106,7 @@ export default function AnnotationDashboard() {
 
   if (error && !roleOk) return <p className="p-6 text-red-600">{error}</p>;
   if (!roleOk) {
-    return <p className="p-6 text-sm">Annotation dashboard is limited to verified pharmacists.</p>;
+    return <p className="p-6 text-sm">Annotation dashboard is limited to members of the verified_pharmacists team. Ask an admin if you should have access.</p>;
   }
 
   return (
