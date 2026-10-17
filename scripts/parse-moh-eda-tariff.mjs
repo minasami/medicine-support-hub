@@ -47,6 +47,7 @@ function splitCsvLine(line) {
     }
     cur += ch;
   }
+  if (inQuotes) throw new Error("Unclosed CSV quote; export one product per line");
   out.push(cur);
   return out.map((s) => s.trim());
 }
@@ -67,14 +68,15 @@ function detectDelimiter(sampleLine) {
 
 function splitDelimitedLine(line, delimiter) {
   if (delimiter === ",") return splitCsvLine(line);
-  if (delimiter === "\t") return line.split("\t").map((x) => x.trim());
+
   const out = [];
   let cur = "";
   let inQuotes = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
     if (ch === '"') {
-      inQuotes = !inQuotes;
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
       continue;
     }
     if (ch === delimiter && !inQuotes) {
@@ -84,6 +86,7 @@ function splitDelimitedLine(line, delimiter) {
     }
     cur += ch;
   }
+  if (inQuotes) throw new Error("Unclosed CSV quote; export one product per line");
   out.push(cur.trim());
   return out;
 }
@@ -98,6 +101,7 @@ function parseCsv(text) {
   for (let i = 1; i < lines.length; i++) {
     if (!lines[i].trim()) continue;
     const cols = splitDelimitedLine(lines[i], delimiter);
+    if (cols.length !== header.length) throw new Error(`CSV row ${i + 1}: column count mismatch`);
     const row = {};
     for (let c = 0; c < header.length; c++) row[header[c]] = cols[c] ?? "";
     rows.push(row);
@@ -123,7 +127,7 @@ const ALIASES = {
     "المادة الفعالة", "المواد الفعالة", "الاسم العلمي", "التركيب", "التركيب العلمي",
   ],
   price: [
-    "price", "tariff", "official price", "public price", "retail price",
+    "official price", "السعر الرسمي", "tariff", "price", "public price", "retail price",
     "list price", "unit price", "price_egp", "egp",
     "السعر", "السعر الرسمي", "سعر", "سعر الجمهور", "سعر البيع",
     "سعر التسعيرة", "التسعيرة", "السعر الجبري",
@@ -155,22 +159,22 @@ function normHeader(h) {
 function pick(row, logical) {
   const keys = Object.keys(row);
   const aliases = ALIASES[logical] || [];
-  for (const k of keys) {
-    const nk = normHeader(k);
-    if (aliases.includes(nk)) return String(row[k] || "").trim();
-  }
-  for (const k of keys) {
-    const nk = normHeader(k);
-    for (const a of aliases) {
-      if (nk.includes(a) || a.includes(nk)) return String(row[k] || "").trim();
-    }
+  // Exact aliases only: never mistake an unrelated price column for a tariff.
+  for (const alias of aliases) {
+    const key = keys.find((key) => normHeader(key) === normHeader(alias));
+    if (key) return String(row[key] || "").trim();
   }
   return "";
 }
 
 function parsePrice(raw) {
-  const s = String(raw || "").replace(/,/g, "").replace(/[^0-9.]/g, "");
-  const n = Number(s);
+  const s = String(raw || "").trim()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+    .replace(/٬/g, ",").replace(/٫/g, ".")
+    .replace(/\s*(EGP|LE|ج\.م\.?)\s*$/i, "").trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(s)) return null;
+  const n = Number(s.replace(/,/g, ""));
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
@@ -211,7 +215,7 @@ function main() {
     if (!price && !nameEn && !nameAr) continue;
 
     const display = nameEn || nameAr;
-    const key = `${String(display).toLowerCase()}|${price || ""}`;
+    const key = JSON.stringify([display.toLowerCase(), price, pick(r, "strength"), pick(r, "pack"), pick(r, "reg_no")]);
     if (seen.has(key)) continue;
     seen.add(key);
     if (price) withPrice += 1;
@@ -233,6 +237,7 @@ function main() {
 
   const payload = {
     version: 1,
+    fixture: process.argv.includes("--fixture"),
     generated_at: new Date().toISOString(),
     source: "moh_eda_tariff",
     tariff_list_version: version,

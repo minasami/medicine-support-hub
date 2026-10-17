@@ -20,24 +20,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
 const reportDir = path.join(root, "scripts/reports");
 
-const ENDPOINT = (
-  process.env.APPWRITE_ENDPOINT ||
-  process.env.VITE_APPWRITE_ENDPOINT ||
-  "https://fra.cloud.appwrite.io/v1"
-).replace(/\/$/, "");
-const PROJECT =
-  process.env.APPWRITE_PROJECT_ID ||
-  process.env.VITE_APPWRITE_PROJECT_ID ||
-  "6a54ac3a00272c02d6e0";
-const API_KEY = process.env.APPWRITE_API_KEY || "";
-const DATABASE_ID =
-  process.env.APPWRITE_DATABASE_ID ||
-  process.env.VITE_APPWRITE_DATABASE_ID ||
-  "medicine_support_hub";
-const COLLECTION_ID =
-  process.env.APPWRITE_MEDICINES_COLLECTION_ID ||
-  process.env.VITE_APPWRITE_MEDICINES_COLLECTION_ID ||
-  "medicines";
+import { request } from "./lib/tariff-appwrite.mjs";
+import { identityMismatch } from "./lib/tariff-identity.mjs";
 
 function argValue(flag, fallback = "") {
   const i = process.argv.indexOf(flag);
@@ -49,19 +33,17 @@ function hasFlag(flag) {
 }
 
 const IS_WRITE = hasFlag("--write");
+const FORCE = hasFlag("--force");
+if (IS_WRITE && hasFlag("--dry-run")) throw new Error("Choose --write or --dry-run");
 const OFFICIAL_ONLY = hasFlag("--official-only");
 const LIMIT = Number(argValue("--limit", "0")) || 0;
 const THROTTLE_MS = Number(argValue("--throttle-ms", "100")) || 100;
-const MIN_SCORE = Number(argValue("--min-score", "85")) || 85;
+
 
 const DATA_PATH =
   argValue("--data") || path.join(reportDir, "moh-eda-tariff.json");
-const EXPORT_PATH = path.join(reportDir, "appwrite-medicines-export.json");
-const STATIC_PATH = path.join(
-  root,
-  "apps/web/public/data/egyptian-medicines-dataset.json",
-);
-const REPORT_PATH = path.join(reportDir, "moh-eda-tariff-enrichment-report.json");
+const EXPORT_PATH = argValue("--export") || path.join(reportDir, "appwrite-medicines-export.json");
+const REPORT_PATH = argValue("--report") || path.join(reportDir, "moh-eda-tariff-enrichment-report.json");
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -75,28 +57,15 @@ function normalizeName(s) {
     .trim();
 }
 
-function scoreNames(a, b) {
-  const na = normalizeName(a);
-  const nb = normalizeName(b);
-  if (!na || !nb) return 0;
-  if (na === nb) return 100;
-  if (na.startsWith(nb) || nb.startsWith(na)) return 85;
-  if (na.includes(nb) || nb.includes(na)) return 70;
-  const ta = new Set(na.split(" ").filter(Boolean));
-  const tb = new Set(nb.split(" ").filter(Boolean));
-  let inter = 0;
-  for (const t of ta) if (tb.has(t)) inter += 1;
-  const union = ta.size + tb.size - inter || 1;
-  return (inter / union) * 55;
-}
-
 function loadTariff() {
   if (!fs.existsSync(DATA_PATH)) {
     throw new Error(`Missing ${DATA_PATH}. Run parse-moh-eda-tariff.mjs first.`);
   }
   const data = JSON.parse(fs.readFileSync(DATA_PATH, "utf8"));
+  if (data.source !== "moh_eda_tariff" || !Array.isArray(data.products)) throw new Error("Expected parsed MOH/EDA tariff file");
+  if (IS_WRITE && data.fixture) throw new Error("Synthetic fixtures cannot be written");
   return {
-    products: data.products || [],
+    products: data.products,
     tariff_list_version: data.tariff_list_version || data.input || "unknown",
   };
 }
@@ -107,11 +76,6 @@ function loadDocs() {
     return Array.isArray(data)
       ? data
       : data.documents || data.medicines || [];
-  }
-  if (fs.existsSync(STATIC_PATH)) {
-    console.warn("[tariff] Using static dataset (prefer live export)." );
-    const data = JSON.parse(fs.readFileSync(STATIC_PATH, "utf8"));
-    return data.medicines || data || [];
   }
   throw new Error("Run export-appwrite-medicines.mjs first");
 }
@@ -135,51 +99,38 @@ function buildIndex(docs) {
 }
 
 function findMatch(product, index) {
-  const en = normalizeName(product.name_en);
-  const ar = normalizeName(product.name_ar);
-  if (en && index.byEn.has(en)) {
-    return { doc: index.byEn.get(en)[0], score: 100, method: "exact_en" };
-  }
-  if (ar && index.byAr.has(ar)) {
-    return { doc: index.byAr.get(ar)[0], score: 100, method: "exact_ar" };
-  }
+  const candidates = [...new Set([
+    ...(index.byEn.get(normalizeName(product.name_en)) || []),
+    ...(index.byAr.get(normalizeName(product.name_ar)) || []),
+  ])].filter((doc) => ["strength", "pack", "registration_no", "dosage_form", "form"].every((key) =>
+    !product[key] || normalizeName(product[key]) === normalizeName(doc[key])));
+  return candidates.length === 1
+    ? { doc: candidates[0], score: 100, method: "exact_unique", matchedKeys: ["name_en", "name_ar"].filter((key) => normalizeName(product[key]) && normalizeName(product[key]) === normalizeName(candidates[0][key])) }
+    : { doc: null, score: 0, method: "ambiguous_or_missing" };
+}
 
-  const name = product.display_name || product.name_en || product.name_ar || "";
-  let best = null;
-  let bestScore = 0;
-  for (const d of index.docs) {
-    const s = Math.max(
-      scoreNames(name, d.name_en),
-      scoreNames(name, d.name_ar),
-    );
-    if (s > bestScore) {
-      bestScore = s;
-      best = d;
-    }
-  }
-  if (bestScore >= MIN_SCORE) {
-    return { doc: best, score: bestScore, method: "fuzzy" };
-  }
-  return { doc: null, score: bestScore, method: null };
+function empty(value) {
+  return value == null || (typeof value === "string" && !value.trim());
 }
 
 function buildPatch(doc, product, listVersion) {
   const data = {};
   const reasons = [];
   const price = product.official_tariff_egp;
-  if (price == null) return { data, reasons };
+  if (typeof price !== "number" || !Number.isFinite(price) || price <= 0) return { data, reasons };
+  if (!FORCE && !empty(doc.official_tariff_egp)) return { data, reasons };
 
   data.official_tariff_egp = price;
   reasons.push("set_official_tariff");
 
-  if (!OFFICIAL_ONLY) {
+  if (!OFFICIAL_ONLY && (FORCE || empty(doc.current_price_egp))) {
     data.current_price_egp = price;
     reasons.push("set_display_price");
   }
 
-  data.price_source = "moh_eda_tariff";
-  data.tariff_updated_at = new Date().toISOString();
-  data.tariff_list_version = listVersion;
+  if (FORCE || empty(doc.price_source)) data.price_source = "moh_eda_tariff";
+  if (FORCE || empty(doc.tariff_updated_at)) data.tariff_updated_at = new Date().toISOString();
+  if (FORCE || empty(doc.tariff_list_version)) data.tariff_list_version = listVersion;
 
   if (product.scientific_name && !doc.scientific_name) {
     data.scientific_name = product.scientific_name;
@@ -195,45 +146,6 @@ function buildPatch(doc, product, listVersion) {
   }
 
   return { data, reasons };
-}
-
-async function patchDocument(id, data) {
-  if (!API_KEY) throw new Error("APPWRITE_API_KEY required for --write");
-  const url = `${ENDPOINT}/databases/${DATABASE_ID}/collections/${COLLECTION_ID}/documents/${encodeURIComponent(id)}`;
-
-  async function attempt(payload) {
-    const res = await fetch(url, {
-      method: "PATCH",
-      headers: {
-        "X-Appwrite-Project": PROJECT,
-        "X-Appwrite-Key": API_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ data: payload }),
-    });
-    const text = await res.text();
-    return { ok: res.ok, status: res.status, text };
-  }
-
-  let result = await attempt(data);
-  if (!result.ok && result.status === 400) {
-    const {
-      official_tariff_egp,
-      price_source,
-      tariff_updated_at,
-      tariff_list_version,
-      ...core
-    } = data;
-    // Always keep price write
-    const minimal = {
-      ...core,
-      current_price_egp: data.current_price_egp ?? official_tariff_egp,
-    };
-    result = await attempt(minimal);
-  }
-  if (!result.ok) {
-    throw new Error(`PATCH ${id} ${result.status}: ${result.text.slice(0, 200)}`);
-  }
 }
 
 async function main() {
@@ -253,12 +165,22 @@ async function main() {
       scanned: 0,
       matched: 0,
       unmatched: 0,
+      planned: 0,
+      skipped: 0,
       patched: 0,
       errors: 0,
     },
-    samples: { matched: [], unmatched: [], errors: [] },
+    samples: { matched: [], unmatched: [], identity_mismatches: [], errors: [] },
   };
 
+  const conflicts = new Set();
+  const seenIds = new Set();
+  for (const product of products) {
+    const { doc } = findMatch(product, index);
+    if (!doc) continue;
+    if (seenIds.has(doc)) conflicts.add(doc);
+    seenIds.add(doc);
+  }
   let list = products;
   if (LIMIT > 0) list = products.slice(0, LIMIT);
 
@@ -268,8 +190,8 @@ async function main() {
       report.stats.unmatched += 1;
       continue;
     }
-    const { doc, score, method } = findMatch(product, index);
-    if (!doc) {
+    const { doc, score, method, matchedKeys } = findMatch(product, index);
+    if (!doc || conflicts.has(doc)) {
       report.stats.unmatched += 1;
       if (report.samples.unmatched.length < 25) {
         report.samples.unmatched.push({
@@ -280,14 +202,35 @@ async function main() {
       continue;
     }
     report.stats.matched += 1;
-    const { data, reasons } = buildPatch(doc, product, tariff_list_version);
-    const id = doc.$id || doc.id;
+    const id = doc.$id;
+    let current = doc;
+    if (IS_WRITE) {
+      try {
+        if (!id) throw new Error("Missing Appwrite $id");
+        current = await request(`/documents/${encodeURIComponent(id)}`);
+        const mismatch = identityMismatch(doc, current, product, matchedKeys);
+        if (mismatch) {
+          report.stats.skipped += 1;
+          if (report.samples.identity_mismatches.length < 25) report.samples.identity_mismatches.push({ id, field: mismatch, reason: "live_identity_changed" });
+          continue;
+        }
+      } catch (error) {
+        report.stats.errors += 1;
+        report.samples.errors.push({ id, error: error.message });
+        continue;
+      }
+    }
+    const { data, reasons } = buildPatch(current, product, tariff_list_version);
+    if (!Object.keys(data).length) { report.stats.skipped += 1; continue; }
+    report.stats.planned += 1;
+    Object.assign(doc, data);
     if (report.samples.matched.length < 30) {
       report.samples.matched.push({
         product: product.display_name,
         matched: doc.name_en || doc.name_ar,
         score,
         method,
+        matched_keys: matchedKeys,
         id,
         reasons,
         patch: data,
@@ -295,7 +238,7 @@ async function main() {
     }
     if (IS_WRITE && id) {
       try {
-        await patchDocument(id, data);
+        await request(`/documents/${encodeURIComponent(id)}`, "PATCH", { data });
         report.stats.patched += 1;
         if (THROTTLE_MS) await sleep(THROTTLE_MS);
       } catch (err) {
@@ -310,10 +253,11 @@ async function main() {
     }
   }
 
-  fs.mkdirSync(reportDir, { recursive: true });
+  fs.mkdirSync(path.dirname(REPORT_PATH), { recursive: true });
   fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2), "utf8");
   console.log(`[tariff] report → ${REPORT_PATH}`);
   console.log(JSON.stringify(report.stats, null, 2));
+  if (report.stats.errors) process.exitCode = 1;
 }
 
 main().catch((e) => {

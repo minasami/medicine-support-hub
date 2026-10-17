@@ -19,9 +19,9 @@
 
 1. **Delimiter auto-detect**: `,` or `;` or tab (most common column count wins).
 2. **BOM strip** on first header (`\uFEFF`).
-3. **Alias match**: exact normalized header, then substring contains.
+3. **Alias match**: exact normalized aliases only; official-price headers take precedence over generic price headers.
 4. **Script detect**: if only one name column is present, Arabic script → `name_ar`, else `name_en`.
-5. **Price parse**: strips currency symbols and thousand separators.
+5. **Price parse**: accepts positive decimal prices, Arabic/Persian digits, validated thousands grouping, and EGP/LE/ج.م suffixes. Negative, range, and malformed values are rejected.
 
 ## Example minimal Arabic CSV
 
@@ -40,3 +40,5 @@ node scripts/enrich-appwrite-from-moh-tariff.mjs --dry-run
 - Prefer one row per **trade name + pack** strength.
 - Keep `السعر الرسمي` as the MOH/EDA figure (not pharmacy promo prices).
 - Re-run parse + enrich after each official circular.
+
+Synthetic offline fixtures and production file instructions: [integration guide](MOH_EDA_TARIFF_INTEGRATION.md#offline-fixture-and-real-file-drop-in).

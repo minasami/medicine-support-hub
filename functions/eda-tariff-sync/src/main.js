@@ -5,23 +5,25 @@
  *
  * Modes
  * -----
- * 1) Cron / schedule
- *    Body: {} or { "mode": "cron", "limit": 50 }
- *    Loads tariff JSON from TARIFF_JSON_URL (or embedded minimal noop).
+ * Cron / schedule (or manual execution)
+ *    Body: {} or { "dry_run": true } (body.limit is ignored)
+ *    Loads tariff JSON only from TARIFF_JSON_URL (operator-controlled env).
+ *    A caller-supplied "url" is refused: execute permission is "users", so any
+ *    signed-in user could otherwise point the writer at arbitrary prices.
  *
- * 2) Remote tariff JSON
- *    { "mode": "url", "url": "https://.../moh-eda-tariff.json", "limit": 100 }
+ * Dry-run by default: nothing is written unless TARIFF_SYNC_WRITE=true is set
+ * on the function. A body "dry_run": true always forces dry-run.
  *
- * 3) Single product patch
- *    { "name_en": "Panadol Extra", "price_egp": 32.5, "document_id": "..." }
+ * Manual price writes are disabled; an official tariff file is required.
  *
  * Env
  * ---
  *   APPWRITE_API_KEY, APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID
  *   APPWRITE_DATABASE_ID, APPWRITE_MEDICINES_COLLECTION_ID
- *   TARIFF_JSON_URL          optional public JSON from parse-moh-eda-tariff
- *   TARIFF_CRON_LIMIT        default 40
- *   TARIFF_MIN_SCORE         default 85
+ *   TARIFF_JSON_URL          public JSON from parse-moh-eda-tariff (unset = idle)
+ *   TARIFF_SYNC_WRITE        "true" to patch documents; anything else = dry-run
+ *   TARIFF_CRON_LIMIT        env-only batch size; default 40, capped at 500
+ *   TARIFF_ROTATION_SECONDS  time slot length; default 86400 (one UTC day)
  *   TARIFF_THROTTLE_MS       default 150
  */
 
@@ -90,36 +92,21 @@ function headers() {
   };
 }
 
-async function listMedicines(limit) {
-  const queries = [
-    JSON.stringify({ method: "limit", values: [limit] }),
-    JSON.stringify({ method: "orderDesc", values: ["$updatedAt"] }),
-  ];
-  const qs = queries.map((q) => `queries[]=${encodeURIComponent(q)}`).join("&");
-  const url = `${ENDPOINT}/databases/${DATABASE_ID}/collections/${MEDICINES}/documents?${qs}`;
-  const res = await fetch(url, { headers: headers() });
-  if (!res.ok) throw new Error(`list ${res.status}: ${(await res.text()).slice(0, 180)}`);
-  const data = await res.json();
-  return data.documents || [];
-}
-
 async function searchByName(name) {
-  const n = encodeURIComponent(name);
-  // Try exact name_en first
-  let url = `${ENDPOINT}/databases/${DATABASE_ID}/collections/${MEDICINES}/documents?queries[]=${encodeURIComponent(JSON.stringify({ method: "equal", attribute: "name_en", values: [name] }))}&queries[]=${encodeURIComponent(JSON.stringify({ method: "limit", values: [5] }))}`;
-  let res = await fetch(url, { headers: headers() });
-  if (res.ok) {
-    const data = await res.json();
-    if (data.documents?.length) return data.documents;
+  const found = new Map();
+  for (const attribute of ["name_en", "name_ar"]) {
+    const queries = [
+      { method: "equal", attribute, values: [name] },
+      { method: "limit", values: [100] },
+    ].map((query) => `queries[]=${encodeURIComponent(JSON.stringify(query))}`).join("&");
+    const url = `${ENDPOINT}/databases/${DATABASE_ID}/collections/${MEDICINES}/documents?${queries}`;
+    const response = await fetch(url, { headers: headers() });
+    if (!response.ok) throw new Error(`Search HTTP ${response.status}`);
+    const data = await response.json();
+    if (data.total > data.documents.length) throw new Error("Too many matching documents; review identity");
+    for (const doc of data.documents) found.set(doc.$id, doc);
   }
-  // Fallback: recent page + client filter
-  const page = await listMedicines(200);
-  const t = normalizeName(name);
-  return page.filter((d) => {
-    const en = normalizeName(d.name_en);
-    const ar = normalizeName(d.name_ar);
-    return en === t || ar === t || en.includes(t) || t.includes(en);
-  });
+  return [...found.values()];
 }
 
 async function patchDoc(id, data) {
@@ -134,14 +121,6 @@ async function patchDoc(id, data) {
     return { ok: res.ok, status: res.status, text };
   }
   let result = await attempt(data);
-  if (!result.ok && result.status === 400) {
-    const { official_tariff_egp, price_source, tariff_updated_at, tariff_list_version, ...rest } =
-      data;
-    result = await attempt({
-      ...rest,
-      current_price_egp: data.current_price_egp ?? official_tariff_egp,
-    });
-  }
   if (!result.ok) {
     throw new Error(`PATCH ${result.status}: ${result.text.slice(0, 160)}`);
   }
@@ -166,17 +145,20 @@ function pickBest(docs, name) {
   return { doc: best, score: bestScore };
 }
 
-async function applyTariffRow(product, minScore, log) {
+async function applyTariffRow(product, log, write) {
   const name = product.display_name || product.name_en || product.name_ar;
-  const price = product.official_tariff_egp ?? product.price_egp;
-  if (!name || price == null) return { status: "skip" };
+  const price = product.official_tariff_egp;
+  if (!name || typeof price !== "number" || !Number.isFinite(price) || price <= 0) return { status: "skip" };
 
   const docs = await searchByName(String(name));
   const { doc, score } = pickBest(docs, String(name));
-  if (!doc || score < minScore) {
+  if (!doc || score !== 100 || docs.filter((d) => Math.max(scoreNames(name, d.name_en), scoreNames(name, d.name_ar)) === 100).length !== 1 ||
+      ["strength", "pack", "registration_no"].some((key) => product[key] && normalizeName(product[key]) !== normalizeName(doc[key]))) {
     return { status: "no_match", name, score };
   }
 
+  const empty = (value) => value == null || (typeof value === "string" && !value.trim());
+  if (!empty(doc.official_tariff_egp)) return { status: "skip", name };
   const listVersion = product.tariff_list_version || "function";
   const data = {
     official_tariff_egp: Number(price),
@@ -186,6 +168,12 @@ async function applyTariffRow(product, minScore, log) {
     tariff_list_version: listVersion,
   };
 
+  for (const key of Object.keys(data)) {
+    if (!empty(doc[key])) delete data[key];
+  }
+  if (!write) {
+    return { status: "planned", name, document_id: doc.$id, score, price: Number(price), patch: data };
+  }
   await patchDoc(doc.$id, data);
   log?.(`Tariff applied: ${name} → ${doc.name_en || doc.$id} EGP ${price}`);
   return {
@@ -195,6 +183,17 @@ async function applyTariffRow(product, minScore, log) {
     score,
     price: Number(price),
   };
+}
+
+// Stateless rotation survives cold starts and performs no checkpoint writes in dry-run.
+// Keep the tariff order, batch size and period stable for a complete cycle.
+export function tariffWindow(products, limit, now = Date.now()) {
+  const seconds = Number(process.env.TARIFF_ROTATION_SECONDS || 86400);
+  if (!Number.isSafeInteger(seconds) || seconds < 1) throw new Error("TARIFF_ROTATION_SECONDS must be a positive integer");
+  const pages = Math.max(1, Math.ceil(products.length / limit));
+  const slot = Math.floor(now / (seconds * 1000));
+  const offset = (slot % pages) * limit;
+  return { products: products.slice(offset, offset + limit), offset, total: products.length, rotation_seconds: seconds };
 }
 
 export default async ({ req, res, log, error }) => {
@@ -207,47 +206,23 @@ export default async ({ req, res, log, error }) => {
     }
 
     const body = parseBody(req);
-    const minScore = Number(process.env.TARIFF_MIN_SCORE || body.min_score || 85);
     const throttleMs = Number(
       process.env.TARIFF_THROTTLE_MS || body.throttle_ms || 150,
     );
 
-    // Single product
-    if (body.name_en || body.name_ar || body.display_name) {
-      const product = {
-        name_en: body.name_en,
-        name_ar: body.name_ar,
-        display_name: body.display_name || body.name_en || body.name_ar,
-        official_tariff_egp: body.price_egp ?? body.official_tariff_egp,
-        tariff_list_version: body.tariff_list_version || "manual",
-      };
-      if (body.document_id && product.official_tariff_egp != null) {
-        await patchDoc(body.document_id, {
-          official_tariff_egp: Number(product.official_tariff_egp),
-          current_price_egp: Number(product.official_tariff_egp),
-          price_source: "moh_eda_tariff",
-          tariff_updated_at: new Date().toISOString(),
-          tariff_list_version: product.tariff_list_version,
-        });
-        return res.json({
-          success: true,
-          mode: "single",
-          document_id: body.document_id,
-          price: product.official_tariff_egp,
-        });
-      }
-      const result = await applyTariffRow(product, minScore, log);
-      return res.json({ success: true, mode: "single", result });
+    if (body.name_en || body.name_ar || body.display_name || body.document_id || body.price_egp != null) {
+      return res.json({ success: false, error: "An official tariff JSON file is required; manual price writes are disabled" }, 400);
     }
 
-    const mode =
-      body.mode ||
-      (req.headers?.["x-appwrite-trigger"] === "schedule" ? "cron" : "cron");
+    if (body.url) {
+      return res.json({ success: false, error: "Caller-supplied tariff URLs are disabled; set TARIFF_JSON_URL on the function" }, 400);
+    }
 
-    const tariffUrl =
-      body.url || process.env.TARIFF_JSON_URL || "";
+    const mode = "cron";
+    const write = process.env.TARIFF_SYNC_WRITE === "true" && body.dry_run !== true;
+    const tariffUrl = process.env.TARIFF_JSON_URL || "";
 
-    if (!tariffUrl && mode !== "single") {
+    if (!tariffUrl) {
       log("No TARIFF_JSON_URL configured — cron idle.");
       return res.json({
         success: true,
@@ -261,15 +236,24 @@ export default async ({ req, res, log, error }) => {
 
     log(`Loading tariff JSON from ${tariffUrl}`);
     const tariff = await loadTariffJson(tariffUrl);
-    const products = tariff.products || [];
-    const limit = Number(
-      body.limit || process.env.TARIFF_CRON_LIMIT || 40,
+    if (tariff.source !== "moh_eda_tariff" || tariff.fixture || !Array.isArray(tariff.products)) {
+      throw new Error("Expected a non-fixture official tariff JSON file");
+    }
+    const products = tariff.products;
+    const names = products.map((product) => normalizeName(product.display_name || product.name_en || product.name_ar));
+    if (new Set(names).size !== names.length) throw new Error("Duplicate tariff names require operator review");
+    const limit = Math.min(
+      500,
+      Math.max(1, Math.floor(Number(process.env.TARIFF_CRON_LIMIT || 40) || 40)),
     );
-    const slice = products.slice(0, limit);
+    const window = tariffWindow(products, limit);
+    const slice = window.products;
 
     const results = [];
     let patched = 0;
+    let planned = 0;
     let unmatched = 0;
+    let skipped = 0;
     let errors = 0;
 
     for (const product of slice) {
@@ -280,12 +264,14 @@ export default async ({ req, res, log, error }) => {
             tariff_list_version:
               product.tariff_list_version || tariff.tariff_list_version,
           },
-          minScore,
           log,
+          write,
         );
         results.push(r);
         if (r.status === "patched") patched += 1;
+        else if (r.status === "planned") planned += 1;
         else if (r.status === "no_match") unmatched += 1;
+        else if (r.status === "skip") skipped += 1;
       } catch (err) {
         errors += 1;
         results.push({ status: "error", error: String(err.message || err) });
@@ -295,16 +281,23 @@ export default async ({ req, res, log, error }) => {
     }
 
     return res.json({
-      success: true,
+      success: errors === 0,
+      status: errors ? "partial_failure" : "complete",
       job: "eda_tariff_sync",
       mode,
+      dry_run: !write,
       scanned: slice.length,
+      offset: window.offset,
+      total: window.total,
+      rotation_seconds: window.rotation_seconds,
+      planned,
       patched,
       unmatched,
+      skipped,
       errors,
       results: results.slice(0, 30),
       timestamp: new Date().toISOString(),
-    });
+    }, errors ? 502 : 200);
   } catch (err) {
     error("eda-tariff-sync: " + String(err.message || err));
     return res.json(
