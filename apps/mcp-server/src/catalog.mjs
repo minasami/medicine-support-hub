@@ -1,3 +1,12 @@
+import {
+  parseQuery,
+  filterRows,
+  rankRows,
+  closestKnownBrand,
+  brandDistance,
+  typoBudget,
+} from "./search-text.mjs";
+
 const ENDPOINT = process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const PROJECT = process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
 const DATABASE = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
@@ -54,6 +63,16 @@ function mapDoc(doc) {
   };
 }
 
+/** Rows fetched by a typo-fallback query (ranked by edit distance in memory). Only spent on zero-hit searches. */
+export const FALLBACK_FETCH = 20;
+/** Hard cap on extra Appwrite list calls a typo / spacing fallback may add to one search. */
+export const MAX_FALLBACK_QUERIES = 2;
+
+/** Thrown for bad tool input; rpc.mjs turns it into an isError tool result with code -32602 (SEP-1303). */
+export function invalidParams(message) {
+  return Object.assign(new Error(message), { code: -32602 });
+}
+
 async function listDocuments(queries) {
   const qs = encodeQueries(queries);
   const url = `${ENDPOINT}/databases/${DATABASE}/collections/${COLLECTION}/documents?${qs}`;
@@ -66,74 +85,181 @@ async function listDocuments(queries) {
   return (data.documents || []).map(mapDoc);
 }
 
-export async function searchMedicines(query, limit = 8) {
-  const q = String(query || "").trim();
+const searchQ = (attribute, value) => ({ method: "search", attribute, values: [value] });
+const limitQ = (n) => ({ method: "limit", values: [n] });
+
+function looksLikeBarcode(q) {
+  return /^\d{8,14}$/.test(q.replace(/[\s-]/g, ""));
+}
+
+/**
+ * Catalog search, bounded in Appwrite reads (billed per returned row; an empty result costs 1).
+ *
+ * 1. One full-text query on name_en (Latin) or name_ar (Arabic) with every significant token ANDed
+ *    as separate `search` clauses, fetching `cap` rows. A single Appwrite search clause is OR-like
+ *    ("panadol extra" matched any row containing "extra"), which is why multi-word queries failed.
+ *    Arabic spellings of a POPULAR brand (كتافلام / كاتافلام) query the English name instead.
+ * 2. If the query has a strength token ("40mg") and (1) did not fill the page: one brand-only
+ *    refetch (FALLBACK_FETCH rows) with strength matched in memory ("50mg" vs "50 MG").
+ * 3. Latin only, if still short: the alphabetic tokens ANDed on scientific_name (as before).
+ * 4. Only if nothing matched: typo fallback — a POPULAR-brand correction (edit distance <= 1-2),
+ *    then a shorter brand prefix — ranked by edit distance in memory. Steps 2 and 4 share a budget
+ *    of MAX_FALLBACK_QUERIES extra list calls.
+ * Every returned row contains every required token; ranking puts exact/prefix brand matches first
+ * and is stable otherwise. Old zero-hit path cost 3 searches + a 40-row unfiltered scan (43 reads).
+ *
+ * Returns { items, strategy, corrected_brand, appwrite_queries }.
+ */
+export async function searchMedicinesDetailed(query, limit = 8) {
   const cap = Math.min(Math.max(Number(limit) || 8, 1), 20);
-  if (!q) return [];
+  const parsed = parseQuery(query);
+  const out = { items: [], strategy: "none", corrected_brand: null, appwrite_queries: 0 };
+  if (!parsed.required.length && !parsed.optional.length) return out;
 
-  const attempts = [
-    [{ method: "search", attribute: "name_en", values: [q] }, { method: "limit", values: [cap] }],
-    [{ method: "search", attribute: "name_ar", values: [q] }, { method: "limit", values: [cap] }],
-    [{ method: "search", attribute: "scientific_name", values: [q] }, { method: "limit", values: [cap] }],
-  ];
-
-  const seen = new Set();
-  const out = [];
-  for (const queries of attempts) {
+  const run = async (queries) => {
+    out.appwrite_queries += 1;
     try {
-      const rows = await listDocuments(queries);
-      for (const row of rows) {
-        const key = String(row.canonical_id);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push(row);
-        if (out.length >= cap) return out;
-      }
-    } catch {
-      // try next attribute
-    }
-  }
-
-  if (out.length === 0) {
-    try {
-      const rows = await listDocuments([{ method: "limit", values: [40] }]);
-      const nq = q.toLowerCase();
-      return rows
-        .filter((r) =>
-          [r.name_en, r.name_ar, r.scientific_name, r.manufacturer]
-            .join(" ")
-            .toLowerCase()
-            .includes(nq),
-        )
-        .slice(0, cap);
+      return await listDocuments(queries);
     } catch {
       return [];
     }
+  };
+  const seen = new Set();
+  const collect = (rows) => {
+    for (const row of rows) {
+      const k = String(row.canonical_id);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.items.push(row);
+    }
+  };
+
+  if (looksLikeBarcode(parsed.db)) {
+    collect(await run([searchQ("barcode", `"${parsed.db.replace(/[\s-]/g, "")}"`), limitQ(cap)]));
+    if (out.items.length) {
+      out.strategy = "barcode";
+      out.items = out.items.slice(0, cap);
+      return out;
+    }
+  }
+
+  // Arabic spelling of a known brand (كتافلام / كاتافلام): search the English name instead, same cost.
+  let primaryAttr = parsed.arabic ? "name_ar" : "name_en";
+  let primaryTokens = parsed.dbTokens;
+  let effective = parsed;
+  if (parsed.arabic && parsed.brand && parsed.required.filter((t) => !/\d/.test(t)).length === 1) {
+    const known = closestKnownBrand(parsed.brand, POPULAR);
+    if (known) {
+      const en = known.brand.name_en.toLowerCase();
+      primaryAttr = "name_en";
+      primaryTokens = [en];
+      effective = { ...parsed, required: parsed.required.map((t) => (t === parsed.brand ? en : t)), brand: en };
+      out.corrected_brand = known.dist ? known.brand.name_en : null;
+    }
+  }
+
+  let budget = MAX_FALLBACK_QUERIES;
+  const alphaTokens = primaryTokens.filter((t) => !/\d/.test(t));
+  const hasStrengthToken = effective.required.some((t) => /\d/.test(t));
+  let brandOnlyDone = false;
+  if (primaryTokens.length) {
+    collect(filterRows(await run([...primaryTokens.map((t) => searchQ(primaryAttr, t)), limitQ(cap)]), effective));
+    // Strength spelled differently in the catalog ("50mg" vs "50 MG"): one brand-only refetch,
+    // strength matched in memory. Counts against the fallback budget.
+    if (hasStrengthToken && out.items.length < cap && alphaTokens.length && alphaTokens.length < primaryTokens.length) {
+      budget -= 1;
+      brandOnlyDone = true;
+      collect(filterRows(await run([...alphaTokens.map((t) => searchQ(primaryAttr, t)), limitQ(FALLBACK_FETCH)]), effective));
+    }
+    // Scientific (INN) name, as before; strength tokens are matched in memory (name_en / strength).
+    if (!parsed.arabic && out.items.length < cap && alphaTokens.length) {
+      collect(filterRows(await run([...alphaTokens.map((t) => searchQ("scientific_name", t)), limitQ(cap)]), effective));
+    }
+  }
+  if (out.items.length) {
+    out.strategy = brandOnlyDone ? "all_tokens_strength_in_memory" : "all_tokens";
+    out.items = rankRows(out.items, effective).slice(0, cap);
+    return out;
+  }
+
+  // ---- zero hits: typo fallback, sharing the MAX_FALLBACK_QUERIES budget ----
+  const brand = effective.brand;
+  if (!brand || budget <= 0) return out;
+  const brandAttr = /[\u0600-\u06FF]/.test(brand) ? "name_ar" : "name_en";
+  const plans = [];
+  const known = closestKnownBrand(brand, POPULAR);
+  if (known && known.dist > 0) {
+    const fixed = (brandAttr === "name_ar" ? known.brand.name_ar : known.brand.name_en).toLowerCase();
+    plans.push({ token: fixed, fuzzy: brand, strategy: "known_brand_correction", corrected: known.brand.name_en });
+  }
+  if (typoBudget(brand) > 0) {
+    const chars = [...brand];
+    const p1 = chars.slice(0, Math.max(4, chars.length - 2)).join("");
+    const p2 = chars.slice(0, Math.max(3, Math.floor(chars.length / 2))).join("");
+    if (p1.length < brand.length) plans.push({ token: p1, fuzzy: brand, strategy: "typo_prefix" });
+    if (p2.length < p1.length) plans.push({ token: p2, fuzzy: brand, strategy: "typo_prefix" });
+  }
+
+  for (const plan of plans.slice(0, budget)) {
+    const rows = await run([searchQ(brandAttr, plan.token), limitQ(FALLBACK_FETCH)]);
+    const kept = filterRows(rows, effective, { fuzzyBrand: plan.fuzzy });
+    if (!kept.length) continue;
+    const ranked = rankRows(kept, effective, { fuzzyBrand: plan.fuzzy }).sort(
+      (a, b) => brandDistance(plan.fuzzy, a) - brandDistance(plan.fuzzy, b),
+    );
+    out.items = ranked.slice(0, cap);
+    out.strategy = plan.strategy;
+    out.corrected_brand = plan.corrected || (ranked[0]?.name_en.split(/\s+/)[0] ?? null);
+    return out;
   }
   return out;
 }
 
+export async function searchMedicines(query, limit = 8) {
+  return (await searchMedicinesDetailed(query, limit)).items;
+}
+
+/**
+ * Exact lookup by canonical_id (numeric) or Appwrite document id. Never falls back to a fuzzy
+ * search: a nonexistent id returns null (it used to return whatever full-text matched the digits).
+ * Throws only when the catalog could not be reached for every lookup, so callers can tell
+ * "not found" from "backend down".
+ */
 export async function getMedicine(id) {
-  const key = String(id || "").trim();
+  const key = String(id ?? "").trim();
   if (!key) return null;
-  try {
-    const byCanonical = await listDocuments([
-      { method: "equal", attribute: "canonical_id", values: [Number.isFinite(Number(key)) ? Number(key) : key] },
-      { method: "limit", values: [1] },
-    ]);
-    if (byCanonical[0]) return byCanonical[0];
-  } catch {
-    /* fall through */
+  let failures = 0;
+  let attempts = 0;
+  if (/^\d{1,16}$/.test(key) && Number.isSafeInteger(Number(key))) {
+    attempts += 1;
+    try {
+      const rows = await listDocuments([
+        { method: "equal", attribute: "canonical_id", values: [Number(key)] },
+        { method: "limit", values: [1] },
+      ]);
+      const hit = rows.find((r) => String(r.canonical_id) === key);
+      if (hit) return hit;
+    } catch {
+      failures += 1;
+    }
   }
-  try {
-    const url = `${ENDPOINT}/databases/${DATABASE}/collections/${COLLECTION}/documents/${encodeURIComponent(key)}`;
-    const res = await fetch(url, { headers: headers() });
-    if (res.ok) return mapDoc(await res.json());
-  } catch {
-    /* ignore */
+  if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(key)) {
+    attempts += 1;
+    try {
+      const url = `${ENDPOINT}/databases/${DATABASE}/collections/${COLLECTION}/documents/${encodeURIComponent(key)}`;
+      const res = await fetch(url, { headers: headers() });
+      if (res.ok) {
+        const row = mapDoc(await res.json());
+        if (row.document_id === key || String(row.canonical_id) === key) return row;
+      } else if (res.status !== 404 && res.status !== 400) {
+        failures += 1;
+      }
+    } catch {
+      failures += 1;
+    }
   }
-  const hits = await searchMedicines(key, 1);
-  return hits[0] || null;
+  if (attempts > 0 && failures === attempts) throw new Error("Catalog lookup failed; try again later.");
+  return null;
 }
 
 export async function estimateCost(lines) {

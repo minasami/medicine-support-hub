@@ -1,4 +1,4 @@
-# Medicine Support Hub — MCP 0.4.0 (catalog + OAuth account tools)
+# Medicine Support Hub — MCP 0.4.1 (catalog + OAuth account tools)
 
 Protocol revisions: **2025-11-25** (latest), 2025-06-18, 2025-03-26, 2024-11-05. `initialize` echoes a supported
 client version, otherwise answers 2025-11-25. Unsupported `MCP-Protocol-Version` headers get HTTP 400; a missing
@@ -22,6 +22,14 @@ OpenAI domain challenge: `https://mcp.medicinesupport.app/.well-known/openai-app
 
 ## Tools
 
+**Catalog search (0.4.1):** `search_medicines` ANDs every significant word (brand + strength/form, e.g.
+`controloc 40mg`, `Panadol Extra`), ranks exact/prefix brand matches first, normalises Arabic (alef/hamza,
+ة/ه, ى/ي, tatweel, diacritics, bidi marks) and, only when nothing matched, tries at most 2 extra bounded
+queries for typos (`Augmentn`, `controlok`); the result reports `match_strategy` and `corrected_brand`.
+An empty query is an invalid-params tool error (`isError`, code -32602). `get_medicine` is an exact id
+lookup: an unknown id returns `found: false` (never a different record). Offline tests (mocked Appwrite,
+read-cost asserted): `pnpm --dir apps/mcp-server test`.
+
 ## Authenticated account tools (0.3.0)
 
 Public catalog tools stay open. Account tools use **OAuth 2.1 + PKCE** with Appwrite/Google login on [medicinesupport.app/mcp-oauth/](https://medicinesupport.app/mcp-oauth/).
@@ -38,10 +46,10 @@ Full connect/login guide: [docs/OAUTH.md](./docs/OAUTH.md)
 ### Smoke (post-deploy)
 
 ```bash
-# Expect AS + PRM metadata (not health JSON) and health version 0.4.0
+# Expect AS + PRM metadata (not health JSON) and health version 0.4.1
 pnpm --dir apps/mcp-server smoke:oauth
 # or
-MCP_BASE=https://mcp.medicinesupport.app EXPECT_VERSION=0.4.0 \
+MCP_BASE=https://mcp.medicinesupport.app EXPECT_VERSION=0.4.1 \
   node apps/mcp-server/scripts/smoke-oauth-wellknown.mjs
 pnpm --dir apps/mcp-server test:oauth-ticket
 

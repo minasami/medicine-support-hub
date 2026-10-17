@@ -1,4 +1,14 @@
-import { estimateCost, getMedicine, searchMedicines, listPopular, DISCLAIMER_AR, DISCLAIMER_EN } from "./catalog.mjs";
+import {
+  estimateCost,
+  getMedicine,
+  searchMedicines,
+  searchMedicinesDetailed,
+  listPopular,
+  invalidParams,
+  DISCLAIMER_AR,
+  DISCLAIMER_EN,
+} from "./catalog.mjs";
+import { normalizeKey, tokenize } from "./search-text.mjs";
 import {
   listPayers,
   explainBenefitTerms,
@@ -17,7 +27,7 @@ import { authRequiredResult } from "./auth-context.mjs";
 export const SERVER_INFO = {
   name: "medicine-support-hub",
   title: "Medicine Support Hub",
-  version: "0.4.0",
+  version: "0.4.1",
   description: "Egyptian medicine catalog search, indicative EGP cost estimates, same-INN catalog comparisons and generic insurance hints. Information only, not medical advice.",
 };
 export const INSTRUCTIONS = [
@@ -49,11 +59,12 @@ const PUBLIC_TOOLS = [
     name: "search_medicines",
     annotations: toolAnnotations({ title: "Search medicines", openWorldHint: true }),
     securitySchemes: NOAUTH,
-    description: "Search the Medicine Support Hub Egyptian catalog by brand, Arabic name, or scientific name.",
+    description:
+      "Search the Medicine Support Hub Egyptian catalog by brand, Arabic name, or scientific name. Multi-word queries match products containing every word (e.g. brand + strength: \"controloc 40mg\"); small brand typos are corrected and reported in corrected_brand.",
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string" },
+        query: { type: "string", minLength: 1 },
         limit: { type: "integer", minimum: 1, maximum: 20, default: 8 },
       },
       required: ["query"],
@@ -66,7 +77,7 @@ const PUBLIC_TOOLS = [
     description: "Get one catalog product by canonical_id or document id.",
     inputSchema: {
       type: "object",
-      properties: { id: { type: "string" } },
+      properties: { id: { type: "string", minLength: 1 } },
       required: ["id"],
     },
   },
@@ -241,12 +252,34 @@ export async function callTool(name, args = {}, auth = null) {
   }
   switch (name) {
     case "search_medicines": {
-      const items = await searchMedicines(args.query, args.limit);
-      return textResult({ query: args.query, count: items.length, items, disclaimer_en: DISCLAIMER_EN, disclaimer_ar: DISCLAIMER_AR });
+      if (args.query != null && typeof args.query !== "string") throw invalidParams("query must be a string");
+      if (!tokenize(normalizeKey(args.query || "")).length) throw invalidParams("query is required and must contain at least one letter or digit");
+      const res = await searchMedicinesDetailed(args.query, args.limit);
+      return textResult({
+        query: args.query,
+        count: res.items.length,
+        items: res.items,
+        match_strategy: res.strategy,
+        corrected_brand: res.corrected_brand,
+        disclaimer_en: DISCLAIMER_EN,
+        disclaimer_ar: DISCLAIMER_AR,
+      });
     }
     case "get_medicine": {
-      const item = await getMedicine(args.id);
-      return textResult({ found: Boolean(item), item, disclaimer_en: DISCLAIMER_EN, disclaimer_ar: DISCLAIMER_AR });
+      const id = args.id == null ? "" : String(args.id).trim();
+      if (!id) throw invalidParams("id is required (a canonical_id or document id)");
+      const item = await getMedicine(id);
+      if (!item) {
+        return textResult({
+          found: false,
+          id,
+          item: null,
+          message: `No catalog product with canonical_id or document id "${id}". Use search_medicines to find the right id.`,
+          disclaimer_en: DISCLAIMER_EN,
+          disclaimer_ar: DISCLAIMER_AR,
+        });
+      }
+      return textResult({ found: true, id, item, disclaimer_en: DISCLAIMER_EN, disclaimer_ar: DISCLAIMER_AR });
     }
     case "estimate_cost":
       return textResult(await estimateCost(args.lines || []));
