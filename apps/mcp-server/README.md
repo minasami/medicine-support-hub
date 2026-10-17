@@ -1,4 +1,9 @@
-# Medicine Support Hub — MCP 0.3.3 (catalog + OAuth account tools)
+# Medicine Support Hub — MCP 0.4.0 (catalog + OAuth account tools)
+
+Protocol revisions: **2025-11-25** (latest), 2025-06-18, 2025-03-26, 2024-11-05. `initialize` echoes a supported
+client version, otherwise answers 2025-11-25. Unsupported `MCP-Protocol-Version` headers get HTTP 400; a missing
+header is treated as 2025-03-26. Optional `MCP_ALLOWED_ORIGINS` (comma-separated) enables Origin checking (HTTP 403
+for an invalid Origin); unset keeps the public `*` behaviour. Protocol tests: `node --test scripts/test-protocol.mjs`.
 
 Remote Model Context Protocol server so Grok, ChatGPT, Gemini, Claude, Codex, and Cursor can search the Egyptian catalog and produce indicative medicine cost estimates.
 
@@ -33,10 +38,10 @@ Full connect/login guide: [docs/OAUTH.md](./docs/OAUTH.md)
 ### Smoke (post-deploy)
 
 ```bash
-# Expect AS + PRM metadata (not health JSON) and health version 0.3.3
+# Expect AS + PRM metadata (not health JSON) and health version 0.4.0
 pnpm --dir apps/mcp-server smoke:oauth
 # or
-MCP_BASE=https://mcp.medicinesupport.app EXPECT_VERSION=0.3.3 \
+MCP_BASE=https://mcp.medicinesupport.app EXPECT_VERSION=0.4.0 \
   node apps/mcp-server/scripts/smoke-oauth-wellknown.mjs
 pnpm --dir apps/mcp-server test:oauth-ticket
 

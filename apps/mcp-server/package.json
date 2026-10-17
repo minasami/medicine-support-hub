@@ -1,6 +1,6 @@
 {
   "name": "@medicine-support-hub/mcp-server",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "private": true,
   "description": "Remote MCP server for Medicine Support Hub \u2014 catalog search, OAuth user tools, cost estimates, INN compare, and price alerts.",
   "type": "module",
@@ -12,7 +12,8 @@
     "dev": "node --watch src/server.mjs",
     "alerts": "node src/price-alerts.mjs --write",
     "smoke:oauth": "node scripts/test-oauth-compact-ticket.mjs && node scripts/smoke-oauth-wellknown.mjs && node scripts/smoke-oauth-authorize-bridge.mjs",
-    "test:oauth-ticket": "node scripts/test-oauth-compact-ticket.mjs"
+    "test:oauth-ticket": "node scripts/test-oauth-compact-ticket.mjs",
+    "test:protocol": "node --test scripts/test-protocol.mjs"
   },
   "engines": {
     "node": ">=18"
