@@ -1,7 +1,7 @@
 /**
  * Client helpers for barcode-wiki contributions → drug_contributions + processContribution.
  */
-import { ID, ExecutionMethod } from "appwrite";
+import { ID, ExecutionMethod, Permission, Role } from "appwrite";
 import { account, databases, functions } from "@/lib/appwrite";
 import { fetchMedicinesPage, type MedicineListItem } from "@/lib/medicines-appwrite-page";
 import { computeTrustScore, shouldAutoApprove, accountAgeDaysFrom } from "@/lib/trust-score";
@@ -109,22 +109,33 @@ export async function createDrugContribution(
     notes: input.notes?.trim() || undefined,
   };
 
-  const doc = await databases.createDocument(DATABASE_ID, COL_CONTRIB, ID.unique(), {
-    barcode,
-    medicine_id: input.medicine_id || undefined,
-    canonical_id:
-      input.canonical_id != null && Number.isFinite(Number(input.canonical_id))
-        ? Number(input.canonical_id)
-        : undefined,
-    kind: input.kind,
-    payload: JSON.stringify(payload),
-    contributor_id: userId,
-    status: "pending",
-    created_at: new Date().toISOString(),
-    trust_score_at_submit: trustScore,
-    name_en: input.name_en?.trim() || undefined,
-    name_ar: input.name_ar?.trim() || undefined,
-  });
+  const doc = await databases.createDocument(
+    DATABASE_ID,
+    COL_CONTRIB,
+    ID.unique(),
+    {
+      barcode,
+      medicine_id: input.medicine_id || undefined,
+      canonical_id:
+        input.canonical_id != null && Number.isFinite(Number(input.canonical_id))
+          ? Number(input.canonical_id)
+          : undefined,
+      kind: input.kind,
+      payload: JSON.stringify(payload),
+      contributor_id: userId,
+      status: "pending",
+      created_at: new Date().toISOString(),
+      trust_score_at_submit: trustScore,
+      name_en: input.name_en?.trim() || undefined,
+      name_ar: input.name_ar?.trim() || undefined,
+    },
+    [
+      Permission.read(Role.user(userId)),
+      Permission.update(Role.user(userId)),
+      Permission.delete(Role.user(userId)),
+      Permission.read(Role.any()),
+    ],
+  );
 
   let processed: { status?: string; auto_approved?: boolean; trust_score?: number } | null =
     null;

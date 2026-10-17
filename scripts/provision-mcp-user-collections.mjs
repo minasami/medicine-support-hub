@@ -26,12 +26,9 @@ if (!KEY) {
 
 const databases = new Databases(new Client().setEndpoint(ENDPOINT).setProject(PROJECT).setKey(KEY));
 
-const perms = [
-  Permission.read(Role.users()),
-  Permission.create(Role.users()),
-  Permission.update(Role.users()),
-  Permission.delete(Role.users()),
-];
+// create-own: clients/MCP set document ACLs for the owner; no collection-level read/update/delete
+// (live harden 2026-10-05). MCP server writes with API key + owner document permissions.
+const perms = [Permission.create(Role.users())];
 
 async function ensureCollection(id, name, attrs, indexes = []) {
   try {

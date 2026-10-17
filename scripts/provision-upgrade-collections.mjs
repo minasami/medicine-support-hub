@@ -24,25 +24,55 @@ const databases = new Databases(
   new Client().setEndpoint(ENDPOINT).setProject(PROJECT).setKey(KEY),
 );
 
-async function ensureCollection(id, name, attrs, indexes = [], { readOnly = false } = {}) {
+const CATALOG_ADMIN_USER_IDS = (
+  process.env.CATALOG_ADMIN_USER_IDS ||
+  "6a6c9bf7001a0db7fa4e,6a6306760014d22851d8"
+)
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+async function catalogAdminPermissions(kind) {
+  const { Permission, Role } = await import("node-appwrite");
+  const perms = [Permission.read(Role.any())];
+  for (const uid of CATALOG_ADMIN_USER_IDS) {
+    if (kind === "flags") perms.push(Permission.update(Role.user(uid)));
+    if (kind === "audit") perms.push(Permission.create(Role.user(uid)));
+  }
+  return perms;
+}
+
+async function ensureCollection(
+  id,
+  name,
+  attrs,
+  indexes = [],
+  { permissions = null, documentSecurity = true, readOnly = false, createOwn = false } = {},
+) {
   try {
     await databases.getCollection(DB, id);
     console.log("exists", id);
   } catch {
     const { Permission, Role } = await import("node-appwrite");
+    let perms = permissions;
+    if (!perms) {
+      if (readOnly) {
+        // Function/API-key writes only (user_trust / pharmacies pattern).
+        perms = [Permission.read(Role.any())];
+      } else if (createOwn) {
+        // Clients create with document-level owner ACLs; no collection-level read/update/delete.
+        perms = [Permission.create(Role.users())];
+      } else {
+        // Public read + authenticated create; no collection-level update/delete (2026-10-05 harden).
+        perms = [Permission.read(Role.any()), Permission.create(Role.users())];
+      }
+    }
     await databases.createCollection(
       DB,
       id,
       name,
-      readOnly
-        ? [Permission.read(Role.any())]
-        : [
-            Permission.read(Role.any()),
-            Permission.create(Role.users()),
-            Permission.update(Role.users()),
-            Permission.delete(Role.users()),
-          ],
-      true,
+      perms,
+      documentSecurity,
       true,
     );
     console.log("created", id);
@@ -136,6 +166,7 @@ await ensureCollection(
     { key: "idx_user_id", type: "key", attributes: ["user_id"], orders: ["ASC"] },
     { key: "idx_token", type: "key", attributes: ["token"], orders: ["ASC"] },
   ],
+  { createOwn: true },
 );
 
 {
@@ -255,6 +286,8 @@ await ensureCollection(
 console.log("done");
 
 // --- Catalog admin / quality (hide, merge, flags) ---
+const flagPerms = await catalogAdminPermissions("flags");
+const auditPerms = await catalogAdminPermissions("audit");
 await ensureCollection(
   "catalog_quality_flags",
   "Catalog Quality Flags",
@@ -281,6 +314,7 @@ await ensureCollection(
     { key: "idx_medicine_id", type: "key", attributes: ["medicine_id"], orders: ["ASC"] },
     { key: "idx_fingerprint", type: "key", attributes: ["fingerprint"], orders: ["ASC"] },
   ],
+  { permissions: flagPerms },
 );
 
 await ensureCollection(
@@ -300,6 +334,7 @@ await ensureCollection(
     { key: "idx_at", type: "key", attributes: ["at"], orders: ["DESC"] },
     { key: "idx_medicine_id", type: "key", attributes: ["medicine_id"], orders: ["ASC"] },
   ],
+  { permissions: auditPerms },
 );
 
 {

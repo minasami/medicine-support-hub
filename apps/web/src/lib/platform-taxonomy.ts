@@ -257,6 +257,7 @@ export async function persistTaxonomyValue(
   };
 
   try {
+    // Live collection is read-only (seed/API-key writes). Client falls back to overlay on 401/403.
     // Prefer lookup by unique (kind, value_key) to avoid duplicate creates.
     const existing = await db.listDocuments(DATABASE_ID, COLLECTION_ID, [
       Query.equal("kind", kind),
@@ -282,7 +283,7 @@ export async function persistTaxonomyValue(
       COLLECTION_ID,
       ID.unique(),
       payload,
-      [Permission.read(Role.any()), Permission.update(Role.any())],
+      [Permission.read(Role.any())],
     );
     memoryLists.delete(kind);
     return { ok: true, value, created: true };

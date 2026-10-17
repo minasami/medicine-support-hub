@@ -8,7 +8,7 @@
  * configured under Appwrite Console → Messaging → FCM provider — the app
  * never calls Firebase Admin.
  */
-import { ID, Query } from "appwrite";
+import { ID, Permission, Query, Role } from "appwrite";
 import { Capacitor } from "@capacitor/core";
 import { account, databases } from "@/lib/appwrite";
 
@@ -116,12 +116,18 @@ async function mirrorFcmToken(token: string): Promise<boolean> {
       platform,
       updated_at: new Date().toISOString(),
     };
+    const ownerPerms = [
+      Permission.read(Role.user(user.$id)),
+      Permission.update(Role.user(user.$id)),
+      Permission.delete(Role.user(user.$id)),
+    ];
     if (existing.documents.length) {
       await databases.updateDocument(
         DATABASE_ID,
         COLLECTION_ID,
         existing.documents[0].$id,
         payload,
+        ownerPerms,
       );
     } else {
       await databases.createDocument(
@@ -129,6 +135,7 @@ async function mirrorFcmToken(token: string): Promise<boolean> {
         COLLECTION_ID,
         ID.unique(),
         payload,
+        ownerPerms,
       );
     }
     return true;
