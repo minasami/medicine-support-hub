@@ -88,11 +88,14 @@ Path: `functions/eda-tariff-sync/`
 
 | Mode | Body |
 |------|------|
-| Cron / schedule | `{}` or `{ "mode": "cron", "limit": 50 }` |
-| Manual file URL | `{ "mode": "url", "url": "https://.../moh-eda-tariff.json" }` |
+| Cron / schedule | `{}` or `{ "limit": 50 }` (limit capped at 500) |
+| Force dry-run | `{ "dry_run": true }` |
+| Caller-supplied URL | Disabled: the tariff file comes only from `TARIFF_JSON_URL` |
 | Single product | Disabled: an official tariff JSON file is required |
 
-**Env:** `APPWRITE_API_KEY`, `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_DATABASE_ID`, `APPWRITE_MEDICINES_COLLECTION_ID`, optional `TARIFF_JSON_URL`, `TARIFF_CRON_LIMIT`.
+**Dry-run by default.** The function only patches documents when `TARIFF_SYNC_WRITE=true` is set on the function; otherwise it reports `planned` rows and writes nothing. With no `TARIFF_JSON_URL` it stays idle.
+
+**Env:** `APPWRITE_API_KEY`, `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_DATABASE_ID`, `APPWRITE_MEDICINES_COLLECTION_ID`, `TARIFF_JSON_URL` (unset = idle), `TARIFF_SYNC_WRITE` (`true` to write), optional `TARIFF_CRON_LIMIT`, `TARIFF_THROTTLE_MS`.
 
 Suggested schedule: `0 3 * * *` (daily 03:00 UTC) after you publish a refreshed `moh-eda-tariff.json` to a URL or Appwrite Storage.
 
@@ -131,6 +134,6 @@ Expected: 5 scanned, 3 matched, 2 unmatched, 2 planned, 1 skipped, 0 patched. Th
 
 For real data, place a verified regulator CSV outside version control, replace `--input` with its path, omit `--fixture`, and use `--version <circular-id>` (maximum 128 characters). Export current medicines, run schema ensure, dry-run, review the report, then use `--write`. Do not use fixture exports for production. No full official CSV is bundled.
 
-Matching requires a unique exact normalized English/Arabic name and agreement on every supplied strength, pack, and registration number. Missing catalog identity fields, duplicate tariff matches, and ambiguous names are skipped for operator review; fuzzy matching is disabled. The exporter preserves tariff and identity fields. Writes re-read each live document before building the patch; run with other price writers paused because read-then-patch is not atomic. Schema errors fail without a display-only retry. Reports with write errors exit nonzero.
+Matching requires a unique exact normalized English/Arabic name and agreement on every supplied strength, pack, and registration number. Missing catalog identity fields, duplicate tariff matches, and ambiguous names are skipped for operator review; fuzzy matching is disabled. The exporter preserves tariff and identity fields and still reads anonymously (it does not load `.env`). Writes re-read each live document before building the patch; run with other price writers paused because read-then-patch is not atomic. Schema errors fail without a display-only retry. Reports with write errors exit nonzero.
 
 The scheduled function is also fill-only, rejects manual prices and fixture files, and requires exact unique matches. Deploy its updated code before resuming an existing scheduled deployment; repository changes do not update the deployed function automatically.

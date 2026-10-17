@@ -41,13 +41,13 @@ function splitCsvLine(line) {
       continue;
     }
     if (ch === "," && !inQuotes) {
-      if (inQuotes) throw new Error("Unclosed CSV quote; export one product per line");
-  out.push(cur);
+      out.push(cur);
       cur = "";
       continue;
     }
     cur += ch;
   }
+  if (inQuotes) throw new Error("Unclosed CSV quote; export one product per line");
   out.push(cur);
   return out.map((s) => s.trim());
 }
@@ -80,8 +80,7 @@ function splitDelimitedLine(line, delimiter) {
       continue;
     }
     if (ch === delimiter && !inQuotes) {
-      if (inQuotes) throw new Error("Unclosed CSV quote; export one product per line");
-  out.push(cur.trim());
+      out.push(cur.trim());
       cur = "";
       continue;
     }

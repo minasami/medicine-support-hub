@@ -43,6 +43,9 @@ try {
   fs.writeFileSync(data, JSON.stringify(parsed));
   result = enrich(["--dry-run"]);
   assert.equal(result.stats.planned, 1);
+  const bad = path.join(tmp, "bad.csv");
+  fs.writeFileSync(bad, 'Trade Name,Price\n"Unclosed,10\n');
+  run("parse-moh-eda-tariff", ["--fixture", "--input", bad, "--out", path.join(tmp, "bad.json")], false);
   console.log("Tariff safeguards passed");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
@@ -67,12 +70,26 @@ globalThis.fetch = async (url, options = {}) => {
 async function invoke(body) {
   return handler({ req: { body }, res: { json: (data) => data }, log: () => {}, error: () => {} });
 }
+process.env.TARIFF_JSON_URL = "https://fixture.invalid/tariff.json";
+delete process.env.TARIFF_SYNC_WRITE;
 try {
-  let result = await invoke({ url: "https://fixture.invalid/tariff.json" });
+  let result = await invoke({ url: "https://attacker.invalid/tariff.json" });
+  assert.equal(result.success, false, "Caller-supplied tariff URLs must be refused");
+  existing = null;
+  result = await invoke({});
+  assert.equal(result.dry_run, true, "Scheduled sync must default to dry-run");
+  assert.equal(result.planned, 1);
+  assert.equal(patches.length, 0, "Dry-run must not PATCH");
+  process.env.TARIFF_SYNC_WRITE = "true";
+  result = await invoke({ dry_run: true });
+  assert.equal(result.dry_run, true);
+  assert.equal(patches.length, 0, "Body dry_run must override the write flag");
+  existing = 22;
+  result = await invoke({});
   assert.equal(result.patched, 0);
   assert.equal(patches.length, 0);
   existing = null;
-  result = await invoke({ url: "https://fixture.invalid/tariff.json" });
+  result = await invoke({});
   assert.equal(result.errors, 1);
   assert.equal(patches.length, 1, "Schema failure must not retry a display-only patch");
   assert.equal(patches[0].official_tariff_egp, 50);
@@ -82,4 +99,6 @@ try {
   console.log("Scheduled tariff safeguards passed");
 } finally {
   globalThis.fetch = originalFetch;
+  delete process.env.TARIFF_SYNC_WRITE;
+  delete process.env.TARIFF_JSON_URL;
 }

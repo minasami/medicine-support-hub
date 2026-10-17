@@ -5,12 +5,14 @@
  *
  * Modes
  * -----
- * 1) Cron / schedule
- *    Body: {} or { "mode": "cron", "limit": 50 }
- *    Loads tariff JSON from TARIFF_JSON_URL (or embedded minimal noop).
+ * Cron / schedule (or manual execution)
+ *    Body: {} or { "limit": 50, "dry_run": true }
+ *    Loads tariff JSON only from TARIFF_JSON_URL (operator-controlled env).
+ *    A caller-supplied "url" is refused: execute permission is "users", so any
+ *    signed-in user could otherwise point the writer at arbitrary prices.
  *
- * 2) Remote tariff JSON
- *    { "mode": "url", "url": "https://.../moh-eda-tariff.json", "limit": 100 }
+ * Dry-run by default: nothing is written unless TARIFF_SYNC_WRITE=true is set
+ * on the function. A body "dry_run": true always forces dry-run.
  *
  * Manual price writes are disabled; an official tariff file is required.
  *
@@ -18,8 +20,9 @@
  * ---
  *   APPWRITE_API_KEY, APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID
  *   APPWRITE_DATABASE_ID, APPWRITE_MEDICINES_COLLECTION_ID
- *   TARIFF_JSON_URL          optional public JSON from parse-moh-eda-tariff
- *   TARIFF_CRON_LIMIT        default 40
+ *   TARIFF_JSON_URL          public JSON from parse-moh-eda-tariff (unset = idle)
+ *   TARIFF_SYNC_WRITE        "true" to patch documents; anything else = dry-run
+ *   TARIFF_CRON_LIMIT        default 40, capped at 500
  *   TARIFF_THROTTLE_MS       default 150
  */
 
@@ -141,7 +144,7 @@ function pickBest(docs, name) {
   return { doc: best, score: bestScore };
 }
 
-async function applyTariffRow(product, log) {
+async function applyTariffRow(product, log, write) {
   const name = product.display_name || product.name_en || product.name_ar;
   const price = product.official_tariff_egp;
   if (!name || typeof price !== "number" || !Number.isFinite(price) || price <= 0) return { status: "skip" };
@@ -166,6 +169,9 @@ async function applyTariffRow(product, log) {
 
   for (const key of Object.keys(data)) {
     if (!empty(doc[key])) delete data[key];
+  }
+  if (!write) {
+    return { status: "planned", name, document_id: doc.$id, score, price: Number(price), patch: data };
   }
   await patchDoc(doc.$id, data);
   log?.(`Tariff applied: ${name} → ${doc.name_en || doc.$id} EGP ${price}`);
@@ -196,14 +202,15 @@ export default async ({ req, res, log, error }) => {
       return res.json({ success: false, error: "An official tariff JSON file is required; manual price writes are disabled" }, 400);
     }
 
-    const mode =
-      body.mode ||
-      (req.headers?.["x-appwrite-trigger"] === "schedule" ? "cron" : "cron");
+    if (body.url) {
+      return res.json({ success: false, error: "Caller-supplied tariff URLs are disabled; set TARIFF_JSON_URL on the function" }, 400);
+    }
 
-    const tariffUrl =
-      body.url || process.env.TARIFF_JSON_URL || "";
+    const mode = "cron";
+    const write = process.env.TARIFF_SYNC_WRITE === "true" && body.dry_run !== true;
+    const tariffUrl = process.env.TARIFF_JSON_URL || "";
 
-    if (!tariffUrl && mode !== "single") {
+    if (!tariffUrl) {
       log("No TARIFF_JSON_URL configured — cron idle.");
       return res.json({
         success: true,
@@ -223,13 +230,15 @@ export default async ({ req, res, log, error }) => {
     const products = tariff.products;
     const names = products.map((product) => normalizeName(product.display_name || product.name_en || product.name_ar));
     if (new Set(names).size !== names.length) throw new Error("Duplicate tariff names require operator review");
-    const limit = Number(
-      body.limit || process.env.TARIFF_CRON_LIMIT || 40,
+    const limit = Math.min(
+      500,
+      Math.max(1, Number(body.limit || process.env.TARIFF_CRON_LIMIT || 40) || 40),
     );
     const slice = products.slice(0, limit);
 
     const results = [];
     let patched = 0;
+    let planned = 0;
     let unmatched = 0;
     let errors = 0;
 
@@ -242,9 +251,11 @@ export default async ({ req, res, log, error }) => {
               product.tariff_list_version || tariff.tariff_list_version,
           },
           log,
+          write,
         );
         results.push(r);
         if (r.status === "patched") patched += 1;
+        else if (r.status === "planned") planned += 1;
         else if (r.status === "no_match") unmatched += 1;
       } catch (err) {
         errors += 1;
@@ -258,7 +269,9 @@ export default async ({ req, res, log, error }) => {
       success: true,
       job: "eda_tariff_sync",
       mode,
+      dry_run: !write,
       scanned: slice.length,
+      planned,
       patched,
       unmatched,
       errors,
