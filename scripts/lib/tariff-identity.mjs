@@ -16,7 +16,7 @@ export function identityMismatch(exported, live, product, matchedKeys) {
     if (!normalizedName(product[field]) || normalizedName(product[field]) !== normalizedName(live[field])) return field;
   }
   for (const field of ['strength', 'pack', 'registration_no', 'dosage_form', 'form']) {
-    if (product[field] && text(product[field]) !== text(live[field])) return field;
+    if (product[field] && normalizedName(product[field]) !== normalizedName(live[field])) return field;
   }
   return null;
 }

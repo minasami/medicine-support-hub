@@ -6,7 +6,7 @@
  * Modes
  * -----
  * Cron / schedule (or manual execution)
- *    Body: {} or { "limit": 50, "dry_run": true }
+ *    Body: {} or { "dry_run": true } (body.limit is ignored)
  *    Loads tariff JSON only from TARIFF_JSON_URL (operator-controlled env).
  *    A caller-supplied "url" is refused: execute permission is "users", so any
  *    signed-in user could otherwise point the writer at arbitrary prices.
@@ -22,7 +22,8 @@
  *   APPWRITE_DATABASE_ID, APPWRITE_MEDICINES_COLLECTION_ID
  *   TARIFF_JSON_URL          public JSON from parse-moh-eda-tariff (unset = idle)
  *   TARIFF_SYNC_WRITE        "true" to patch documents; anything else = dry-run
- *   TARIFF_CRON_LIMIT        default 40, capped at 500
+ *   TARIFF_CRON_LIMIT        env-only batch size; default 40, capped at 500
+ *   TARIFF_ROTATION_SECONDS  time slot length; default 86400 (one UTC day)
  *   TARIFF_THROTTLE_MS       default 150
  */
 
@@ -243,7 +244,7 @@ export default async ({ req, res, log, error }) => {
     if (new Set(names).size !== names.length) throw new Error("Duplicate tariff names require operator review");
     const limit = Math.min(
       500,
-      Math.max(1, Math.floor(Number(body.limit || process.env.TARIFF_CRON_LIMIT || 40) || 40)),
+      Math.max(1, Math.floor(Number(process.env.TARIFF_CRON_LIMIT || 40) || 40)),
     );
     const window = tariffWindow(products, limit);
     const slice = window.products;

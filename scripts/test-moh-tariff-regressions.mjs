@@ -44,17 +44,31 @@ try {
   }
   result=run({...snapshot,official_tariff_egp:null},['--write']);
   assert.deepEqual(result.report.samples.matched[0].matched_keys,['name_en']);
+  // Matching normalizes punctuation in tariff fields, but export/live drift must
+  // still be rejected even if it normalizes to the same tariff value.
+  const formatted = {...snapshot,strength:'500-mg',pack:'20-tablets',registration_no:'ABC-1',dosage_form:'film-coated',form:'oral-tablet'};
+  const tariff = {...product,strength:'500 mg',pack:'20 tablets',registration_no:'ABC 1',dosage_form:'film coated',form:'oral tablet'};
+  fs.writeFileSync(path.join(tmp,'export.json'),JSON.stringify([formatted]));
+  fs.writeFileSync(path.join(tmp,'tariff.json'),JSON.stringify({source:'moh_eda_tariff',products:[tariff]}));
+  result=run(formatted,['--write']);
+  assert.equal(result.patches.length,1,'tariff punctuation differences accepted consistently with matching');
+  for (const field of ['strength','pack','registration_no','dosage_form','form']) {
+    result=run({...formatted,[field]:tariff[field]},['--write','--force']);
+    assert.equal(result.patches.length,0,`${field}: export/live comparison must remain strict`);
+    assert.equal(result.report.samples.identity_mismatches[0].field,field);
+  }
   console.log('Live identity and fill-only regressions passed');
 } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
 
 process.env.APPWRITE_API_KEY='offline-only';
 const {default:handler,tariffWindow}=await import('../functions/eda-tariff-sync/src/main.js');
 const originalFetch=globalThis.fetch, originalNow=Date.now;
-const saved=Object.fromEntries(['TARIFF_JSON_URL','TARIFF_SYNC_WRITE','TARIFF_THROTTLE_MS','TARIFF_ROTATION_SECONDS'].map(k=>[k,process.env[k]]));
+const saved=Object.fromEntries(['TARIFF_JSON_URL','TARIFF_SYNC_WRITE','TARIFF_THROTTLE_MS','TARIFF_ROTATION_SECONDS','TARIFF_CRON_LIMIT'].map(k=>[k,process.env[k]]));
 const products=Array.from({length:5},(_,i)=>({name_en:`Product ${i}`,official_tariff_egp:10+i}));
 let failPatch=false,patches=[],fetches=[];
 try {
   process.env.TARIFF_JSON_URL='https://offline.invalid/tariff.json';
+  process.env.TARIFF_CRON_LIMIT='2';
   process.env.TARIFF_THROTTLE_MS='0';process.env.TARIFF_ROTATION_SECONDS='86400';
   delete process.env.TARIFF_SYNC_WRITE;
   globalThis.fetch=async(url,options={})=>{
@@ -67,6 +81,16 @@ try {
     return Response.json({total:1,documents:[{$id:query.values[0],name_en:query.values[0]}]});
   };
   const invoke=body=>handler({req:{body},res:{json:(data,status=200)=>({data,status})},log(){},error(){}});
+  Date.now=()=>0;
+  for (const limit of [1, 500, 99999, -1, 'invalid']) {
+    assert.equal((await invoke({limit})).data.scanned,2,'caller cannot override environment batch size');
+  }
+  process.env.TARIFF_CRON_LIMIT='99999';
+  const originalProducts=[...products];
+  products.splice(0,products.length,...Array.from({length:501},(_,i)=>({name_en:`Cap test ${i}`,official_tariff_egp:10})));
+  assert.equal((await invoke({limit:1})).data.scanned,500,'environment limit is capped at 500');
+  products.splice(0,products.length,...originalProducts);
+  process.env.TARIFF_CRON_LIMIT='2';
   const covered=[];
   for(let day=0;day<3;day++){
     Date.now=()=>day*86400000;

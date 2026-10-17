@@ -88,14 +88,14 @@ Path: `functions/eda-tariff-sync/`
 
 | Mode | Body |
 |------|------|
-| Cron / schedule | `{}` or `{ "limit": 50 }` (limit capped at 500) |
+| Cron / schedule | `{}` (batch size from `TARIFF_CRON_LIMIT` only, capped at 500; body.limit ignored) |
 | Force dry-run | `{ "dry_run": true }` |
 | Caller-supplied URL | Disabled: the tariff file comes only from `TARIFF_JSON_URL` |
 | Single product | Disabled: an official tariff JSON file is required |
 
 **Dry-run by default.** The function only patches documents when `TARIFF_SYNC_WRITE=true` is set on the function; otherwise it reports `planned` rows and writes nothing. With no `TARIFF_JSON_URL` it stays idle.
 
-**Env:** `APPWRITE_API_KEY`, `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_DATABASE_ID`, `APPWRITE_MEDICINES_COLLECTION_ID`, `TARIFF_JSON_URL` (unset = idle), `TARIFF_SYNC_WRITE` (`true` to write), optional `TARIFF_CRON_LIMIT`, `TARIFF_THROTTLE_MS`.
+**Env:** `APPWRITE_API_KEY`, `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_DATABASE_ID`, `APPWRITE_MEDICINES_COLLECTION_ID`, `TARIFF_JSON_URL` (unset = idle), `TARIFF_SYNC_WRITE` (`true` to write), optional `TARIFF_CRON_LIMIT`, `TARIFF_ROTATION_SECONDS`, `TARIFF_THROTTLE_MS`.
 
 Suggested schedule: `0 3 * * *` (daily 03:00 UTC) after you publish a refreshed `moh-eda-tariff.json` to a URL or Appwrite Storage.
 
@@ -169,3 +169,9 @@ and environment-only source URL remain unchanged.
 `node scripts/test-moh-tariff.mjs` also runs the new offline live-identity, rotating
 window and failed-PATCH regression cases. Every simulated write is intercepted by
 a mock; tests do not contact Appwrite.
+
+Tariff-to-live strength, pack, registration and form comparisons use the same name
+normalization as candidate matching (for example, `500 mg` matches `500-mg`).
+Export-to-live identity comparisons remain strict about punctuation; a changed
+live strength or form is still skipped. Request `body.limit` is ignored, so public
+function callers cannot change the operator-configured batch size or rotation.
