@@ -1,4 +1,4 @@
-# Medicine Support Hub — MCP 0.4.1 (catalog + OAuth account tools)
+# Medicine Support Hub — MCP 0.4.2 (catalog + OAuth account tools)
 
 Protocol revisions: **2025-11-25** (latest), 2025-06-18, 2025-03-26, 2024-11-05. `initialize` echoes a supported
 client version, otherwise answers 2025-11-25. Unsupported `MCP-Protocol-Version` headers get HTTP 400; a missing
@@ -30,6 +30,19 @@ An empty query is an invalid-params tool error (`isError`, code -32602). `get_me
 lookup: an unknown id returns `found: false` (never a different record). Offline tests (mocked Appwrite,
 read-cost asserted): `pnpm --dir apps/mcp-server test`.
 
+**Like-for-like INN compare + dedupe (0.4.2):** `compare_inn_prices` only compares rows with the same
+active-ingredient set (`PARACETAMOL(ACETAMINOPHEN)` = `Paracetamol`, but not `paracetamol + caffeine`), the same
+dosage form, route (oral / I.V. / I.M. / S.C. ...) and, when it can be parsed from the name, the same strength as the
+selected product. min / max / spread use only those rows; other forms and strengths are summarised in `other_groups`.
+Each row shows `dosage_form`, `route`, normalized `strength`, `pack_count` and `unit_price_egp` (per tablet / capsule /
+sachet when the pack count is in the name). The catalog `dosage_form` attribute is empty today, so the form is inferred
+from `name_en` then `route` (`src/product-form.mjs`). Optional `form` input (`tablet`, `injection`, `iv`, `im`, `syrup`,
+...). Peers come from one bounded query: `equal(scientific_name)` + `contains(name_en, strength spellings)`, ≤ 50 rows.
+`search_medicines` and `compare_inn_prices` collapse duplicate catalog rows (normalized name + strength + form +
+manufacturer) to the visible, priced, available, most complete, most recently updated row; the others are listed in
+`duplicates` with their prices, and `duplicates_collapsed` counts them. The database is never modified;
+`scripts/report-duplicates.mjs` writes a read-only duplicate report.
+
 ## Authenticated account tools (0.3.0)
 
 Public catalog tools stay open. Account tools use **OAuth 2.1 + PKCE** with Appwrite/Google login on [medicinesupport.app/mcp-oauth/](https://medicinesupport.app/mcp-oauth/).
@@ -46,10 +59,10 @@ Full connect/login guide: [docs/OAUTH.md](./docs/OAUTH.md)
 ### Smoke (post-deploy)
 
 ```bash
-# Expect AS + PRM metadata (not health JSON) and health version 0.4.1
+# Expect AS + PRM metadata (not health JSON) and health version 0.4.2
 pnpm --dir apps/mcp-server smoke:oauth
 # or
-MCP_BASE=https://mcp.medicinesupport.app EXPECT_VERSION=0.4.1 \
+MCP_BASE=https://mcp.medicinesupport.app EXPECT_VERSION=0.4.2 \
   node apps/mcp-server/scripts/smoke-oauth-wellknown.mjs
 pnpm --dir apps/mcp-server test:oauth-ticket
 
