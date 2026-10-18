@@ -27,7 +27,7 @@ import { authRequiredResult } from "./auth-context.mjs";
 export const SERVER_INFO = {
   name: "medicine-support-hub",
   title: "Medicine Support Hub",
-  version: "0.4.1",
+  version: "0.4.2",
   description: "Egyptian medicine catalog search, indicative EGP cost estimates, same-INN catalog comparisons and generic insurance hints. Information only, not medical advice.",
 };
 export const INSTRUCTIONS = [
@@ -130,12 +130,17 @@ const PUBLIC_TOOLS = [
     name: "compare_inn_prices",
     annotations: toolAnnotations({ title: "Compare INN prices", openWorldHint: true }),
     securitySchemes: NOAUTH,
-    description: "Compare catalog prices of other brands with the same scientific name. Not live competitor shelf prices.",
+    description:
+      "Compare catalog prices of other brands with the same scientific name, like for like: only the same dosage form, route (oral / I.V. / I.M. ...) and strength as the selected product are compared; other forms and strengths are summarised separately in other_groups. Optional form filter (e.g. \"tablet\", \"injection\", \"iv\", \"syrup\"). Duplicate catalog rows are collapsed. Not live competitor shelf prices.",
     inputSchema: {
       type: "object",
       properties: {
         query: { type: "string" },
         canonical_id: { type: ["string", "number"] },
+        form: {
+          type: "string",
+          description: "Optional dosage form or route to compare, e.g. tablet, capsule, syrup, suspension, sachet, injection, infusion, iv, im, oral, cream, eye_drops, suppository.",
+        },
         limit: { type: "integer", minimum: 1, maximum: 20, default: 8 },
       },
     },
@@ -261,6 +266,7 @@ export async function callTool(name, args = {}, auth = null) {
         items: res.items,
         match_strategy: res.strategy,
         corrected_brand: res.corrected_brand,
+        duplicates_collapsed: res.duplicates_collapsed,
         disclaimer_en: DISCLAIMER_EN,
         disclaimer_ar: DISCLAIMER_AR,
       });
@@ -296,6 +302,7 @@ export async function callTool(name, args = {}, auth = null) {
     case "list_price_sources":
       return textResult(listPriceSources());
     case "compare_inn_prices":
+      if (args.form != null && typeof args.form !== "string") throw invalidParams("form must be a string");
       return textResult(await compareInnPrices(args));
     case "list_price_watchlist":
       return textResult(listPriceWatchlist());

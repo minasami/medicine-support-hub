@@ -149,7 +149,7 @@ test("health advertises the new protocol versions and server version", async () 
   await withServer(async (base) => {
     const res = await fetch(`${base}/health`);
     const j = await res.json();
-    assert.equal(j.version, "0.4.1");
+    assert.equal(j.version, "0.4.2");
     assert.equal(j.protocolVersions[0], "2025-11-25");
   });
 });

@@ -6,6 +6,7 @@ import {
   brandDistance,
   typoBudget,
 } from "./search-text.mjs";
+import { inferForm, parseStrength, parsePackCount, dedupeRows } from "./product-form.mjs";
 
 const ENDPOINT = process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const PROJECT = process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
@@ -46,6 +47,7 @@ function encodeQueries(queries) {
 
 function mapDoc(doc) {
   const price = Number(doc.current_price_egp);
+  const shape = inferForm(doc);
   return {
     canonical_id: doc.canonical_id ?? doc.$id,
     document_id: doc.$id,
@@ -54,11 +56,20 @@ function mapDoc(doc) {
     scientific_name: doc.scientific_name || "",
     manufacturer: doc.manufacturer || "",
     strength: doc.strength || "",
-    dosage_form: doc.dosage_form || "",
+    // dosage_form is empty in the catalog today; when absent it is inferred from name_en / route.
+    dosage_form: doc.dosage_form || shape.form || "",
+    dosage_form_source: doc.dosage_form ? "catalog" : shape.source,
+    route: shape.route || "",
+    strength_normalized: parseStrength(doc),
+    pack_count: parsePackCount(doc),
     category: doc.category || "",
     drug_class: doc.drug_class || "",
     barcode: doc.barcode || "",
     current_price_egp: Number.isFinite(price) && price > 0 ? price : null,
+    updated_at: doc.$updatedAt || null,
+    ...(doc.is_hidden === true ? { is_hidden: true } : {}),
+    ...(doc.merged_into_id ? { merged_into_id: doc.merged_into_id } : {}),
+    ...(doc.image_url ? { image_url: doc.image_url } : {}),
     url: `${process.env.PUBLIC_SITE_URL || "https://medicinesupport.app"}/catalog/${doc.canonical_id ?? doc.$id}`,
   };
 }
@@ -113,7 +124,14 @@ function looksLikeBarcode(q) {
 export async function searchMedicinesDetailed(query, limit = 8) {
   const cap = Math.min(Math.max(Number(limit) || 8, 1), 20);
   const parsed = parseQuery(query);
-  const out = { items: [], strategy: "none", corrected_brand: null, appwrite_queries: 0 };
+  const out = { items: [], strategy: "none", corrected_brand: null, appwrite_queries: 0, duplicates_collapsed: 0 };
+  // Duplicate catalog rows (same normalized name + strength + form + manufacturer) are collapsed
+  // to the most complete / most recently updated row before the page is cut.
+  const finish = (rows) => {
+    const d = dedupeRows(rows);
+    out.duplicates_collapsed = d.collapsed;
+    return d.rows.slice(0, cap);
+  };
   if (!parsed.required.length && !parsed.optional.length) return out;
 
   const run = async (queries) => {
@@ -138,7 +156,7 @@ export async function searchMedicinesDetailed(query, limit = 8) {
     collect(await run([searchQ("barcode", `"${parsed.db.replace(/[\s-]/g, "")}"`), limitQ(cap)]));
     if (out.items.length) {
       out.strategy = "barcode";
-      out.items = out.items.slice(0, cap);
+      out.items = finish(out.items);
       return out;
     }
   }
@@ -178,7 +196,7 @@ export async function searchMedicinesDetailed(query, limit = 8) {
   }
   if (out.items.length) {
     out.strategy = brandOnlyDone ? "all_tokens_strength_in_memory" : "all_tokens";
-    out.items = rankRows(out.items, effective).slice(0, cap);
+    out.items = finish(rankRows(out.items, effective));
     return out;
   }
 
@@ -207,12 +225,53 @@ export async function searchMedicinesDetailed(query, limit = 8) {
     const ranked = rankRows(kept, effective, { fuzzyBrand: plan.fuzzy }).sort(
       (a, b) => brandDistance(plan.fuzzy, a) - brandDistance(plan.fuzzy, b),
     );
-    out.items = ranked.slice(0, cap);
+    out.items = finish(ranked);
     out.strategy = plan.strategy;
     out.corrected_brand = plan.corrected || (ranked[0]?.name_en.split(/\s+/)[0] ?? null);
     return out;
   }
   return out;
+}
+
+/** Max rows one compare_inn_prices peer query may return (Appwrite bills per returned row). */
+export const PEER_FETCH = 50;
+
+/** "40mg" -> ["40MG", "40 MG"]; "1000mg" -> also ["1 GM", "1GM", "1G", "1 G"]; used as a name_en contains() OR-list. */
+export function strengthNameVariants(strength) {
+  const first = String(strength || "").split("/")[0];
+  const m = /^(\d+(?:\.\d+)?)(mg|iu|%)$/.exec(first);
+  if (!m) return [];
+  const [, n, u] = m;
+  const U = u.toUpperCase();
+  const v = new Set([`${n}${U}`, `${n} ${U}`]);
+  if (u === "mg" && Number(n) >= 100 && Number(n) % 100 === 0) {
+    const g = String(Number(n) / 1000);
+    for (const gu of ["GM", "G", "GRAM"]) {
+      v.add(`${g}${gu}`);
+      v.add(`${g} ${gu}`);
+    }
+  }
+  if (u === "iu") ["I.U.", "IU", "UNIT"].forEach((x) => v.add(`${n} ${x}`) && v.add(`${n}${x}`));
+  return [...v];
+}
+
+/**
+ * Same-INN peers for compare_inn_prices in ONE Appwrite call: exact scientific_name match, plus
+ * (when the strength is known) a name_en contains() OR-list of strength spellings so only that
+ * strength comes back. Bounded by PEER_FETCH rows. Returns { rows, truncated, appwrite_queries }.
+ */
+export async function listSameInn(scientificName, { strength = null, limit = PEER_FETCH } = {}) {
+  const n = Math.min(Math.max(Number(limit) || PEER_FETCH, 1), PEER_FETCH);
+  const queries = [{ method: "equal", attribute: "scientific_name", values: [String(scientificName)] }];
+  const variants = strengthNameVariants(strength);
+  if (variants.length) queries.push({ method: "contains", attribute: "name_en", values: variants });
+  queries.push(limitQ(n));
+  try {
+    const rows = await listDocuments(queries);
+    return { rows, truncated: rows.length >= n, appwrite_queries: 1 };
+  } catch {
+    return { rows: [], truncated: false, appwrite_queries: 1, error: true };
+  }
 }
 
 export async function searchMedicines(query, limit = 8) {

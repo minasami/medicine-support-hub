@@ -1,5 +1,5 @@
 /**
- * Offline regression tests for catalog search / get_medicine (v0.4.1).
+ * Offline regression tests for catalog search / get_medicine (v0.4.1, dedupe since 0.4.2).
  * Run: node --test apps/mcp-server/scripts/test-search.mjs
  * The Appwrite backend is mocked: globalThis.fetch is replaced by a tiny in-memory imitation of the
  * medicines collection (MariaDB-style full-text: a search clause matches when ANY of its words is a
@@ -137,10 +137,16 @@ test("'controloc 40mg' returns Controloc 40mg rows only, Controloc first", async
 });
 
 test("'Panadol Extra' matches Panadol Extra, not hair gels / other EXTRA products", async () => {
-  const n = names(await tool("search_medicines", { query: "Panadol Extra" }));
-  assert.ok(n.length >= 2);
+  const r = await tool("search_medicines", { query: "Panadol Extra" });
+  const n = names(r);
+  assert.ok(n.length >= 1);
   for (const x of n) assert.match(x, /panadol extra/i);
   assert.ok(!n.some((x) => /GEL|LOREAL|FILLER/i.test(x)));
+  // 0.4.2: "PANADOL EXTRA 24 F.C. TAB #" and "PANADOL EXTRA 24 F.C. TABS." are the same product
+  // (same normalized name + strength + form + manufacturer) and are collapsed into one row.
+  assert.equal(n.length, 1, n.join(" | "));
+  assert.equal(r.structuredContent.duplicates_collapsed, 1);
+  assert.equal(r.structuredContent.items[0].duplicates.length, 1);
 });
 
 test("strength spacing: 'cataflam 50mg' still finds 'CATAFLAM 50 MG' (one bounded brand-only refetch)", async () => {
