@@ -1,3 +1,4 @@
+import { soulCompanyParties } from "@/lib/soul-company-parties";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
@@ -162,6 +163,7 @@ function getEgyptianCompanies() {
     company_slug: string;
     origin: string;
     products: any[];
+    roles: Set<string>;
     scientificNames: Set<string>;
     drugClasses: Set<string>;
     categories: Set<string>;
@@ -179,8 +181,9 @@ function getEgyptianCompanies() {
       m.trademark_owner,
     ].filter(Boolean);
 
-    rawNames.forEach((rawName) => {
-      const name = String(rawName).trim();
+    const parties = rawNames.flatMap((rawName) => soulCompanyParties(String(rawName)) || [{ name: String(rawName).trim(), role: rawName === m.toll_manufacturer ? "toll_manufacturer" : "manufacturer" }]);
+    const seenForProduct = new Set<string>();
+    parties.forEach(({ name, role }) => {
       if (!name || name.length < 2 || name.toLowerCase() === "n/a" || name.toLowerCase() === "unknown") return;
 
       const cleanSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "company";
@@ -192,6 +195,7 @@ function getEgyptianCompanies() {
           company_slug: cleanSlug,
           origin: m.manufacturer_origin || m.origin || "Egypt",
           products: [],
+          roles: new Set(),
           scientificNames: new Set(),
           drugClasses: new Set(),
           categories: new Set(),
@@ -201,7 +205,10 @@ function getEgyptianCompanies() {
       }
 
       const val = map.get(key)!;
-      val.products.push(m);
+      val.roles.add(role);
+      if (seenForProduct.has(key)) return;
+      seenForProduct.add(key);
+      if (!val.products.some((p) => p.canonical_id === m.canonical_id)) val.products.push(m);
       if (m.scientific_name) val.scientificNames.add(m.scientific_name);
       if (m.drug_class) val.drugClasses.add(m.drug_class);
       if (m.category) val.categories.add(m.category);
@@ -246,14 +253,14 @@ function getEgyptianCompanies() {
       therapeutic_areas: therapeuticAreas,
       leading_generics: leadingGenerics,
       portfolio_sample: portfolioSample,
-      dataset_metadata: { portfolioImported: true, relationshipRoles: ["manufacturer"] },
+      dataset_metadata: { portfolioImported: true, relationshipRoles: Array.from(val.roles) },
       latest_source_update: new Date().toISOString(),
       official_display_name: val.company_name,
       official_company_type: "Pharmaceutical Entity",
-      official_description: `${val.company_name} is a profiled pharmaceutical manufacturer operating in Egypt with ${pCount} registered formulation${pCount > 1 ? "s" : ""} in the live encyclopedia.`,
+      official_description: `${val.company_name} has ${pCount} catalog-linked formulation${pCount > 1 ? "s" : ""} in the live encyclopedia.`,
       official_country: val.origin,
       official_city: "Cairo",
-      official_verified: true,
+      official_verified: false,
     });
   });
 
@@ -1689,4 +1696,5 @@ export function usePatientAuth() {
   }
   return context;
 }
+
 
