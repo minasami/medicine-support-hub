@@ -19,11 +19,19 @@
  *
  * Output:
  *   scripts/reports/appwrite-medicines-export.json
+ *   scripts/reports/appwrite-medicines-raw.ndjson.gz
+ *
+ * The compressed raw stream contains every field returned by Appwrite and is
+ * reused by the PostgreSQL disaster-recovery backup job so that weekly backup
+ * does not perform a second full medicines scan.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { createGzip } from "node:zlib";
+import { finished } from "node:stream/promises";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -41,10 +49,9 @@ const COLLECTION_ID =
 const PAGE = 100;
 
 export const VISIBILITY_FIELDS = ["is_hidden", "merged_into_id", "merged_into_canonical_id", "lifecycle_status", "source_kind"];
-const SELECT = ["$id", "$createdAt", "$updatedAt", "canonical_id", "name_en", "name_ar", "scientific_name", "manufacturer",
-  "company_slug", "drug_class", "route", "category", "product_type", "dosage_form", "strength", "current_price_egp",
-  "image_url", "barcode", "code", "description", "ingredients", "has_verified_dataset", "is_medcare_toll",
-  "toll_manufacturer", "search_score", "search_count_30d", "completeness_score", ...VISIBILITY_FIELDS];
+// Fetch every document field once. The publication path still narrows records
+// through pick(); the raw stream is the complete medicine backup source.
+const SELECT = ["*"];
 
 async function listPage(cursor) {
   const queries = [
@@ -68,6 +75,10 @@ async function listPage(cursor) {
           "X-Appwrite-Project": PROJECT,
           ...(API_KEY ? { "X-Appwrite-Key": API_KEY } : {}),
           "Content-Type": "application/json",
+          "X-SDK-Name": "msh-catalog-export",
+          "X-SDK-Version": "2",
+          "X-SDK-Platform": "server",
+          "X-SDK-Language": "javascript",
         },
       });
 
@@ -142,6 +153,13 @@ async function main() {
   console.log("Exporting Appwrite medicines…");
   console.log(`  ${ENDPOINT} / ${DATABASE_ID} / ${COLLECTION_ID} (${API_KEY ? "API key" : "anonymous public read"})`);
 
+  fs.mkdirSync(reportDir, { recursive: true });
+  const rawPath = path.join(reportDir, "appwrite-medicines-raw.ndjson.gz");
+  const rawFile = fs.createWriteStream(rawPath);
+  const rawGzip = createGzip({ level: 9 });
+  const rawHash = createHash("sha256");
+  rawGzip.pipe(rawFile);
+
   const all = [];
   let cursor = null;
   let total = null;
@@ -149,8 +167,19 @@ async function main() {
   for (;;) {
     const page = await listPage(cursor);
     const docs = page.documents || [];
-    if (total == null) total = page.total ?? docs.length;
-    for (const d of docs) all.push(pick(d));
+    const pageTotal = Number(page.total ?? docs.length);
+    if (total == null) total = pageTotal;
+    else if (pageTotal !== total) {
+      throw new Error(`Appwrite medicine total changed during export (${total} -> ${pageTotal}); retry in a write-quiescent window`);
+    }
+    for (const d of docs) {
+      all.push(pick(d));
+      const rawLine = JSON.stringify(d) + "\n";
+      rawHash.update(rawLine);
+      if (!rawGzip.write(rawLine)) {
+        await new Promise((resolve) => rawGzip.once("drain", resolve));
+      }
+    }
     if (all.length % 5000 === 0 || docs.length < PAGE) console.log(`  fetched ${all.length}`);
     if (docs.length < PAGE) break;
     const nextCursor = docs[docs.length - 1].$id;
@@ -161,8 +190,29 @@ async function main() {
 
   const ids = new Set(all.map((d) => d.$id));
   if (ids.size !== all.length) throw new Error("Export returned duplicate document IDs");
+  if (total !== all.length) throw new Error(`Export count mismatch: expected ${total}, got ${all.length}`);
   if (all.length < 1000) throw new Error(`Export returned only ${all.length} rows; refusing a partial snapshot`);
-  fs.mkdirSync(reportDir, { recursive: true });
+  rawGzip.end();
+  await finished(rawFile);
+
+  const rawManifestPath = path.join(reportDir, "appwrite-medicines-raw.manifest.json");
+  fs.writeFileSync(
+    rawManifestPath,
+    JSON.stringify(
+      {
+        format: 1,
+        generated_at: new Date().toISOString(),
+        project_id: PROJECT,
+        database_id: DATABASE_ID,
+        collection_id: COLLECTION_ID,
+        document_count: all.length,
+        ndjson_sha256: rawHash.digest("hex"),
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+
   const outPath = path.join(reportDir, "appwrite-medicines-export.json");
   const payload = {
     exported_at: new Date().toISOString(),
@@ -175,6 +225,8 @@ async function main() {
   };
   fs.writeFileSync(outPath, JSON.stringify(payload, null, 2));
   console.log(`\nWrote ${all.length} rows → ${outPath}`);
+  console.log(`Wrote complete raw stream → ${rawPath}`);
+  console.log(`Wrote raw backup manifest → ${rawManifestPath}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

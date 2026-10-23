@@ -5,7 +5,13 @@ name: Refresh static-to-live ID map
 on:
   schedule:
     - cron: "0 3 * * 1"   # Mondays 03:00 UTC
-  workflow_dispatch:       # manual "Run workflow"
+  workflow_dispatch:
+    inputs:
+      confirm_full_export:
+        description: "Run a full Appwrite catalog export (~86k database reads)"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -17,6 +23,9 @@ concurrency:
 
 jobs:
   map:
+    # Scheduled publication is automatic. Manual runs must explicitly acknowledge
+    # the full-catalog Appwrite read cost.
+    if: github.event_name == 'schedule' || inputs.confirm_full_export == true
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -34,6 +43,16 @@ jobs:
           APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1' }}
           APPWRITE_DATABASE_ID: ${{ vars.APPWRITE_DATABASE_ID || 'medicine_support_hub' }}
         run: node scripts/export-appwrite-medicines.mjs
+
+      - name: Upload complete medicine backup source
+        uses: actions/upload-artifact@v4
+        with:
+          name: appwrite-medicines-raw
+          path: |
+            scripts/reports/appwrite-medicines-raw.ndjson.gz
+            scripts/reports/appwrite-medicines-raw.manifest.json
+          if-no-files-found: error
+          retention-days: 2
 
       - name: Diff report against the published snapshot
         run: |

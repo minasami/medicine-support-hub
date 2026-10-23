@@ -1,0 +1,111 @@
+name: Backup Appwrite to Supabase and Neon
+
+on:
+  workflow_run:
+    workflows: ["Refresh static-to-live ID map"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful Refresh static-to-live ID map workflow run ID"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: appwrite-postgres-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: >
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.event == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1' }}
+      APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID || '6a54ac3a00272c02d6e0' }}
+      APPWRITE_BACKUP_API_KEY: ${{ secrets.APPWRITE_BACKUP_API_KEY }}
+      APPWRITE_BACKUP_KEY_BASE64: ${{ secrets.APPWRITE_BACKUP_KEY_BASE64 }}
+      SUPABASE_BACKUP_DATABASE_URL: ${{ secrets.SUPABASE_BACKUP_DATABASE_URL }}
+      NEON_BACKUP_DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
+      APPWRITE_MEDICINE_RAW_ARCHIVE: ${{ github.workspace }}/scripts/reports/appwrite-medicines-raw.ndjson.gz
+      APPWRITE_MEDICINE_RAW_MANIFEST: ${{ github.workspace }}/scripts/reports/appwrite-medicines-raw.manifest.json
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Resolve catalog-refresh source run
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            echo "run_id=${{ inputs.source_run_id }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_id=${{ github.event.workflow_run.id }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download verified full medicine handoff
+        uses: actions/download-artifact@v4
+        with:
+          name: appwrite-medicines-raw
+          path: scripts/reports
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Install isolated backup dependencies
+        working-directory: scripts/appwrite-backup
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Validate backup secrets and handoff
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${APPWRITE_BACKUP_API_KEY}" || { echo "APPWRITE_BACKUP_API_KEY is required"; exit 1; }
+          test -n "${APPWRITE_BACKUP_KEY_BASE64}" || { echo "APPWRITE_BACKUP_KEY_BASE64 is required"; exit 1; }
+          test -n "${SUPABASE_BACKUP_DATABASE_URL}" || { echo "SUPABASE_BACKUP_DATABASE_URL is required"; exit 1; }
+          test -n "${NEON_BACKUP_DATABASE_URL}" || { echo "NEON_BACKUP_DATABASE_URL is required"; exit 1; }
+          test -s "${APPWRITE_MEDICINE_RAW_ARCHIVE}"
+          test -s "${APPWRITE_MEDICINE_RAW_MANIFEST}"
+
+      - name: Export encrypted Appwrite archive
+        id: export
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="${RUNNER_TEMP}/msh-appwrite-backup-${GITHUB_RUN_ID}"
+          echo "archive=${archive}" >> "$GITHUB_OUTPUT"
+          node scripts/appwrite-backup/backup.mjs export "${archive}"
+
+      - name: Verify encrypted archive locally
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/appwrite-backup/backup.mjs verify "${{ steps.export.outputs.archive }}"
+
+      - name: Import and byte-verify same archive in Supabase and Neon
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/appwrite-backup/backup.mjs import "${{ steps.export.outputs.archive }}"
+
+      - name: Destroy runner copy
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="${{ steps.export.outputs.archive }}"
+          if [ -n "${archive}" ] && [ -d "${archive}" ]; then
+            rm -rf -- "${archive}"
+          fi
