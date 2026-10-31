@@ -42,6 +42,10 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
+    // Release must not expose the WebView to chrome://inspect. MainActivity also
+    // calls WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG) so debug
+    // builds keep devtools.
+    webContentsDebuggingEnabled: false,
   },
   ios: {
     contentInset: "automatic",

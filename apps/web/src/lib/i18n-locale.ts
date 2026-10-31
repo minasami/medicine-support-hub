@@ -1,6 +1,12 @@
 export type Language = "en" | "ar";
 
-const STORAGE_KEY = "app-language";
+/**
+ * Explicit in-app choice only. The legacy "app-language" key was written on every
+ * mount (including auto-detected values), so it froze the first detected language
+ * and ignored later device-locale changes; it is no longer read.
+ */
+const STORAGE_KEY = "app-language-choice";
+const LEGACY_STORAGE_KEY = "app-language";
 
 /** Resolve UI language from an explicit store, else device/browser locale (`ar*` → Arabic). */
 export function detectDeviceLanguage(
@@ -14,20 +20,25 @@ export function detectDeviceLanguage(
     ...(nav?.languages ? Array.from(nav.languages) : []),
     nav?.language || "",
   ].filter(Boolean);
-  for (const tag of candidates) {
-    if (/^ar([_-]|$)/i.test(String(tag).trim())) return "ar";
-  }
-  return "en";
+  // Primary (first) preferred language decides: ar* → Arabic, else English.
+  const primary = String(candidates[0] ?? "").trim();
+  return /^ar([_-]|$)/i.test(primary) ? "ar" : "en";
 }
 
 export function readStoredLanguage(): string | null {
   try {
+    try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
     return localStorage.getItem(STORAGE_KEY);
   } catch {
     return null;
   }
 }
 
+/** Call only for an explicit user choice (toggle), never for auto-detection. */
 export function persistLanguage(language: Language) {
   try {
     localStorage.setItem(STORAGE_KEY, language);

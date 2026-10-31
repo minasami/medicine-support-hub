@@ -169,6 +169,21 @@ jobs:
           chmod 600 "$HOME/android-ci/upload.keystore"
           echo "KEYSTORE_FILE=$HOME/android-ci/upload.keystore" >> "$GITHUB_ENV"
 
+      - name: Provide google-services.json (optional, enables FCM push)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            echo "::warning::Secret GOOGLE_SERVICES_JSON_BASE64 not set — building without Firebase; remote push stays disabled (local reminders still work)."
+            exit 0
+          fi
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+          python3 -c "import json,sys; d=json.load(open('android/app/google-services.json')); assert any(c['client_info']['android_client_info']['package_name']=='com.medicinesupporthub.app' for c in d['client']), 'package mismatch'" \
+            || { echo "::error::google-services.json invalid or missing client for com.medicinesupporthub.app"; exit 1; }
+          echo "VITE_REMOTE_PUSH_ENABLED=true" >> "$GITHUB_ENV"
+          echo "google-services.json written; remote push enabled for this build."
+
       - name: Build signed AAB
         env:
           ANDROID_KEYSTORE_PATH: ${{ env.KEYSTORE_FILE }}

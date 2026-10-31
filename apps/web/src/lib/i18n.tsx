@@ -19,14 +19,20 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguage] = useState<Language>(() => {
+  const [language, setLanguageState] = useState<Language>(() => {
     const lang = detectDeviceLanguage(readStoredLanguage());
     applyDocumentLocale(lang);
     return lang;
   });
 
+  // Only an explicit choice is persisted; auto-detected language must stay
+  // re-detectable so the app follows the device locale until the user picks.
+  const setLanguage = (lang: Language) => {
+    persistLanguage(lang);
+    setLanguageState(lang);
+  };
+
   useEffect(() => {
-    persistLanguage(language);
     applyDocumentLocale(language);
   }, [language]);
 
