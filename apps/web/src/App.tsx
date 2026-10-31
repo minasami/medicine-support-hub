@@ -33,7 +33,7 @@ export default function App() {
     if (import.meta.env.VITE_APPWRITE_PROJECT_ID) {
       try {
         appwriteClient.setEndpoint(
-          import.meta.env.VITE_APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1",
+          import.meta.env.VITE_APPWRITE_ENDPOINT || "https://appwrite.medicinesupport.app/v1",
         );
         appwriteClient.setProject(import.meta.env.VITE_APPWRITE_PROJECT_ID);
       } catch (e) {

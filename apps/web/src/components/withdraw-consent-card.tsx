@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { account } from "@/lib/appwrite";
+import { useLocation } from "wouter";
+import { usePatientAuth } from "@/lib/patient-auth";
+import { requireRxConsentAccount, RxConsentNoSessionError } from "@/lib/rx-consent-session";
 import { withdrawRxConsents } from "@/lib/rx-consent";
 import { useLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -9,16 +11,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export function WithdrawConsentCard() {
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<"idle" | "done" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "done" | "error" | "signin">("idle");
+  const { isAuthenticated } = usePatientAuth();
+  const [, nav] = useLocation();
+  const signIn = () => nav(`/patient-auth?next=${encodeURIComponent("/account")}`);
 
   async function withdraw() {
     setBusy(true);
     setStatus("idle");
     try {
-      await withdrawRxConsents(account);
+      if (!isAuthenticated) throw new RxConsentNoSessionError();
+      await withdrawRxConsents(await requireRxConsentAccount());
       setStatus("done");
-    } catch {
-      setStatus("error");
+    } catch (err) {
+      setStatus(err instanceof RxConsentNoSessionError ? "signin" : "error");
     } finally {
       setBusy(false);
     }
@@ -41,6 +47,12 @@ export function WithdrawConsentCard() {
         </Button>
         {status === "done" ? (
           <p className="text-sm text-emerald-700">{t("Consent withdrawn.", "تم سحب الموافقة.")}</p>
+        ) : null}
+        {status === "signin" ? (
+          <p className="text-sm text-amber-700" data-testid="withdraw-signin">
+            {t("Please sign in again to withdraw consent.", "يرجى تسجيل الدخول مرة أخرى لسحب الموافقة.")}{" "}
+            <button type="button" className="underline" onClick={signIn}>{t("Sign in", "تسجيل الدخول")}</button>
+          </p>
         ) : null}
         {status === "error" ? (
           <p className="text-sm text-red-600">

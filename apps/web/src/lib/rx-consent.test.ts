@@ -64,3 +64,10 @@ test("withdraw card is bilingual and points to account deletion", () => {
   assert.match(card, /سحب الموافقة/);
   assert.match(card, /account-deletion/);
 });
+
+test("upload and withdraw card share the Appwrite consent session helper", () => {
+  assert.match(upload, /requireRxConsentAccount/);
+  assert.match(card, /requireRxConsentAccount/);
+  assert.match(card, /usePatientAuth/);
+  assert.doesNotMatch(card, /from "@\/lib\/auth"/);
+});
