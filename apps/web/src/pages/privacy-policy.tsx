@@ -46,8 +46,8 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p>
             {t(
-              "The controller of your personal data is Mena Samy Tawfik Saad, operating MedS Hub (company not yet registered). Contact: minasamitawfiksaad@gmail.com.",
-              "المتحكم في بياناتك الشخصية هو مينا سامي توفيق سعد، الذي يدير MedS Hub (شركة لم تُسجَّل بعد). للتواصل: minasamitawfiksaad@gmail.com.",
+              "The controller of your personal data is Mena Samy Tawfik Saad (also known as Mina Sami Tawfik), operating MedS Hub (company not yet registered). Contact: minasamitawfiksaad@gmail.com.",
+              "المتحكم في بياناتك الشخصية هو مينا سامي توفيق سعد (Mena Samy Tawfik Saad)، المعروف أيضاً باسم Mina Sami Tawfik، الذي يدير MedS Hub (شركة لم تُسجَّل بعد). للتواصل: minasamitawfiksaad@gmail.com.",
             )}
           </p>
         </section>
@@ -174,8 +174,8 @@ export default function PrivacyPolicyPage() {
           </p>
           <p>
             {t(
-              "By using the app and by ticking the consent box when you upload a prescription, you consent to this transfer of your personal data, including health data, to Germany (EU) and the United States for the purposes in this policy. You can withdraw this consent at any time as described in section 3b; we will then stop transferring your new data, although some features, such as prescription orders, will no longer work.",
-              "باستخدامك للتطبيق وبتحديدك مربع الموافقة عند رفع روشتة، فإنك توافق على نقل بياناتك الشخصية، بما فيها البيانات الصحية، إلى ألمانيا (الاتحاد الأوروبي) والولايات المتحدة للأغراض الواردة في هذه السياسة. يمكنك سحب هذه الموافقة في أي وقت كما هو موضّح في القسم ٣ب، وسنتوقف حينها عن نقل بياناتك الجديدة، مع أن بعض الخصائص، مثل طلبات الروشتات، لن تعمل بعد ذلك.",
+              "By using the app and by ticking the separate cross-border transfer consent box (unticked by default) when you upload a prescription, you consent to this transfer of your personal data, including health data, to Germany (EU) and the United States for the purposes in this policy. You can withdraw this consent at any time as described in section 3b; we will then stop transferring your new data, although some features, such as prescription orders, will no longer work.",
+              "باستخدامك للتطبيق وبتحديدك مربع الموافقة المستقل على النقل خارج مصر (غير محدد افتراضياً) عند رفع روشتة، فإنك توافق على نقل بياناتك الشخصية، بما فيها البيانات الصحية، إلى ألمانيا (الاتحاد الأوروبي) والولايات المتحدة للأغراض الواردة في هذه السياسة. يمكنك سحب هذه الموافقة في أي وقت كما هو موضّح في القسم ٣ب، وسنتوقف حينها عن نقل بياناتك الجديدة، مع أن بعض الخصائص، مثل طلبات الروشتات، لن تعمل بعد ذلك.",
             )}
           </p>
         </section>
@@ -192,8 +192,8 @@ export default function PrivacyPolicyPage() {
           </p>
           <p>
             {t(
-              "To withdraw consent for prescription processing or cross-border transfer, or to exercise any of these rights, email minasamitawfiksaad@gmail.com. To delete your account together with your prescriptions and orders, use Delete my account in the app or the Account & data deletion page linked below. Pharmacist review applies only to uploads where you ticked the box; leave it unticked on future uploads to keep reviewers out. Withdrawing consent does not undo work a pharmacy already did on an order before you withdrew.",
-              "لسحب موافقتك على معالجة الروشتات أو نقل البيانات خارج مصر، أو لممارسة أي من هذه الحقوق، راسلنا على minasamitawfiksaad@gmail.com. ولحذف حسابك مع الروشتات والطلبات استخدم «حذف حسابي» داخل التطبيق أو صفحة حذف الحساب والبيانات المرتبطة أدناه. لا تنطبق مراجعة الصيادلة إلا على الروشتات التي حددت فيها المربع؛ اتركه دون تحديد في المرات القادمة لمنع المراجعين. سحب الموافقة لا يلغي ما قامت به الصيدلية بالفعل في طلبٍ ما قبل سحبها.",
+              "To withdraw consent for prescription processing and cross-border transfer, use Withdraw consent on your Account page; this clears your saved consent records and you will be asked again before any new upload. Withdrawing does not delete prescriptions already uploaded. You can also email minasamitawfiksaad@gmail.com to withdraw consent or exercise any of these rights. To delete your account together with your prescriptions and orders, use Delete my account in the app or the Account & data deletion page linked below. Pharmacist review applies only to uploads where you ticked the box; leave it unticked on future uploads to keep reviewers out. Withdrawing consent does not undo work a pharmacy already did on an order before you withdrew.",
+              "لسحب موافقتك على معالجة الروشتات ونقل البيانات خارج مصر استخدم «سحب الموافقة» في صفحة حسابك؛ يؤدي ذلك إلى مسح سجلات موافقتك المحفوظة، وسيُطلب منك الموافقة من جديد قبل أي رفع جديد. سحب الموافقة لا يحذف الروشتات المرفوعة بالفعل. يمكنك أيضاً مراسلتنا على minasamitawfiksaad@gmail.com لسحب الموافقة أو لممارسة أي من هذه الحقوق. ولحذف حسابك مع الروشتات والطلبات استخدم «حذف حسابي» داخل التطبيق أو صفحة حذف الحساب والبيانات المرتبطة أدناه. لا تنطبق مراجعة الصيادلة إلا على الروشتات التي حددت فيها المربع؛ اتركه دون تحديد في المرات القادمة لمنع المراجعين. سحب الموافقة لا يلغي ما قامت به الصيدلية بالفعل في طلبٍ ما قبل سحبها.",
             )}
           </p>
           <p>
