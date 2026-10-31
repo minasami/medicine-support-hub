@@ -26,6 +26,7 @@ import { CompanyStockCsvImport } from "@/components/company-stock-csv-import";
 import { CompanyMedicineAdditionForm } from "@/components/company-medicine-addition-form";
 import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { DeleteAccountCard } from "@/components/delete-account-card";
+import { WithdrawConsentCard } from "@/components/withdraw-consent-card";
 
 export default function AccountPage() {
   const { t } = useLanguage();
@@ -531,6 +532,8 @@ export default function AccountPage() {
           </form>
         </CardContent>
       </Card>
+
+      <WithdrawConsentCard />
 
       <DeleteAccountCard
         onDeleted={() => {

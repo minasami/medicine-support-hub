@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Camera, Loader2, Upload } from "lucide-react";
 import { ID } from "appwrite";
-import { account, storage } from "@/lib/appwrite";
+import { storage } from "@/lib/appwrite";
+import { requireRxConsentAccount, RxConsentNoSessionError } from "@/lib/rx-consent-session";
 import { execRx } from "@/lib/rx-exec";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,6 +10,7 @@ import { useLocation } from "wouter";
 import { useLanguage } from "@/lib/i18n";
 import { OcrAiDisclaimer } from "@/components/ocr-ai-disclaimer";
 import { recognizeDocumentText } from "@/lib/document-ocr";
+import { canUpload, recordRxConsents } from "@/lib/rx-consent";
 
 const BUCKET = import.meta.env.VITE_APPWRITE_RX_BUCKET || "prescription-images";
 
@@ -19,17 +21,31 @@ export default function PrescriptionUpload() {
   const [error, setError] = useState<string | null>(null);
   // Pharmacist review is opt-in and starts unticked on every visit.
   const [reviewerOptIn, setReviewerOptIn] = useState(false);
+  // Required consents, both unticked by default; upload is blocked until both are ticked.
+  const [rxConsent, setRxConsent] = useState(false); // prescription processing
+  const [transferConsent, setTransferConsent] = useState(false); // transfer outside Egypt
+  const consentOk = canUpload(rxConsent, transferConsent);
+  const locked = busy || !consentOk;
 
   async function handleFile(file: File) {
+    if (!canUpload(rxConsent, transferConsent)) {
+      setError(t("Please tick both consent boxes before uploading.", "يرجى تحديد مربعي الموافقة قبل الرفع."));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
+      let acct;
       try {
-        await account.get();
-      } catch {
-        nav(`/patient-auth?next=${encodeURIComponent("/rx/upload")}`);
-        return;
+        acct = await requireRxConsentAccount();
+      } catch (err) {
+        if (err instanceof RxConsentNoSessionError) {
+          nav(`/patient-auth?next=${encodeURIComponent("/rx/upload")}`);
+          return;
+        }
+        throw err;
       }
+      await recordRxConsents(acct);
       const ocr = await recognizeDocumentText(file);
       const uploaded = await storage.createFile(BUCKET, ID.unique(), file);
       // Owner is derived server-side from the session JWT; no user id is sent.
@@ -64,6 +80,36 @@ export default function PrescriptionUpload() {
       <OcrAiDisclaimer />
       <div className="flex items-start gap-3 rounded-xl border p-3 text-sm">
         <Checkbox
+          id="rx-processing-consent"
+          checked={rxConsent}
+          disabled={busy}
+          onCheckedChange={(v) => setRxConsent(v === true)}
+          className="mt-0.5"
+        />
+        <label htmlFor="rx-processing-consent" className="cursor-pointer leading-snug">
+          {t(
+            "Required: I consent to MedS Hub processing my prescription photo and the medicines read from it (health data) to prepare my order, as described in the Privacy Policy.",
+            "مطلوب: أوافق على أن يعالج MedS Hub صورة روشتتي والأدوية المقروءة منها (بيانات صحية) لتجهيز طلبي، كما هو موضّح في سياسة الخصوصية.",
+          )}
+        </label>
+      </div>
+      <div className="flex items-start gap-3 rounded-xl border p-3 text-sm">
+        <Checkbox
+          id="rx-transfer-consent"
+          checked={transferConsent}
+          disabled={busy}
+          onCheckedChange={(v) => setTransferConsent(v === true)}
+          className="mt-0.5"
+        />
+        <label htmlFor="rx-transfer-consent" className="cursor-pointer leading-snug">
+          {t(
+            "Required: I consent to my data being transferred outside Egypt: prescription photos are stored with Appwrite in Frankfurt, Germany (EU), and, if the server text reader is switched on, the text read from the prescription may be processed by Google Vertex AI in the USA. You can withdraw this consent from your Account page.",
+            "مطلوب: أوافق على نقل بياناتي خارج مصر: تُخزَّن صور الروشتات لدى Appwrite في فرانكفورت بألمانيا (الاتحاد الأوروبي)، وإذا كان قارئ النصوص على الخادم مُفعّلاً فقد يعالج Google Vertex AI في الولايات المتحدة النص المقروء من الروشتة. يمكنك سحب هذه الموافقة من صفحة حسابك.",
+          )}
+        </label>
+      </div>
+      <div className="flex items-start gap-3 rounded-xl border p-3 text-sm">
+        <Checkbox
           id="rx-reviewer-optin"
           checked={reviewerOptIn}
           disabled={busy}
@@ -77,19 +123,19 @@ export default function PrescriptionUpload() {
           )}
         </label>
       </div>
-      <label className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border border-dashed border-teal-300 bg-teal-50/40 p-8 text-center">
+      <label aria-disabled={locked} className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border border-dashed border-teal-300 bg-teal-50/40 p-8 text-center">
         {busy ? <Loader2 className="h-8 w-8 animate-spin text-teal-700" /> : <Camera className="h-8 w-8 text-teal-700" />}
         <span className="text-sm font-medium">
           {busy ? t("Reading the prescription…", "قراءة الروشتة…") : t("Take photo or choose file", "التقط صورة أو اختر ملفًا")}
         </span>
-        <input type="file" accept="image/*" capture="environment" className="hidden" disabled={busy}
+        <input type="file" accept="image/*" capture="environment" className="hidden" disabled={locked}
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleFile(f); }} />
       </label>
-      <Button type="button" variant="outline" className="w-full rounded-full" disabled={busy} asChild>
+      <Button type="button" variant="outline" className="w-full rounded-full" disabled={locked} asChild>
         <label>
           <Upload className="mr-2 h-4 w-4" />
           {t("Upload from gallery", "رفع من المعرض")}
-          <input type="file" accept="image/*" className="hidden" disabled={busy}
+          <input type="file" accept="image/*" className="hidden" disabled={locked}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleFile(f); }} />
         </label>
       </Button>
