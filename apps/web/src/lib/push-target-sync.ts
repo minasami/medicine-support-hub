@@ -12,10 +12,17 @@ export interface KeyValueStore {
 export const PUSH_TARGET_ID_KEY = "msh_appwrite_push_target_id";
 export const PUSH_PENDING_TOKEN_KEY = "msh_push_pending_token";
 export const PUSH_LAST_TOKEN_KEY = "msh_push_last_token";
+/** Appwrite user id that owns PUSH_TARGET_ID_KEY. */
+export const PUSH_TARGET_USER_KEY = "msh_appwrite_push_target_user";
 
 export interface PushTargetApi {
-  isSignedIn(): Promise<boolean>;
-  create(targetId: string, token: string): Promise<void>;
+  /** Current Appwrite user id, or null when signed out. */
+  currentUserId(): Promise<string | null>;
+  /**
+   * Create a push target. Appwrite may return an existing target for the
+   * session/provider with a different $id — return the server $id.
+   */
+  create(targetId: string, token: string): Promise<string | void>;
   update(targetId: string, token: string): Promise<void>;
   remove(targetId: string): Promise<void>;
   newId(): string;
@@ -57,32 +64,48 @@ function safeRemove(store: KeyValueStore, key: string) {
 
 /**
  * Create or update the Appwrite push target for `token`.
- * - Reuses the stored targetId (update); if the target is gone (404) → create.
- * - If create collides (409, target already exists) → update instead.
- * - Not signed in → token kept pending for retry after sign-in.
+ * - Stored target belongs to a different user → purge it (never touch it).
+ * - Reuses the stored targetId (update); 401/403/404 → clear + recreate.
+ * - Persists the server-returned target $id from create.
+ * - 409 on create → update only a previously stored id, else transient error.
+ * - Not signed in / cancelled / transient failure → token kept pending.
  */
 export async function upsertPushTarget(
   token: string,
   api: PushTargetApi,
   store: KeyValueStore,
+  opts: { isCancelled?: () => boolean } = {},
 ): Promise<UpsertResult> {
   const value = token?.trim();
   if (!value) return { ok: false, pending: false, error: "empty_token" };
+  const cancelled = () => Boolean(opts.isCancelled?.());
 
   safeSet(store, PUSH_LAST_TOKEN_KEY, value);
 
-  let signedIn = false;
+  let userId: string | null = null;
   try {
-    signedIn = await api.isSignedIn();
+    userId = await api.currentUserId();
   } catch {
-    signedIn = false;
+    userId = null;
   }
-  if (!signedIn) {
+  if (!userId) {
     safeSet(store, PUSH_PENDING_TOKEN_KEY, value);
     return { ok: false, pending: true, error: "not_authenticated" };
   }
+  if (cancelled()) {
+    safeSet(store, PUSH_PENDING_TOKEN_KEY, value);
+    return { ok: false, pending: true, error: "cancelled" };
+  }
 
-  const stored = safeGet(store, PUSH_TARGET_ID_KEY);
+  let stored = safeGet(store, PUSH_TARGET_ID_KEY);
+  const owner = safeGet(store, PUSH_TARGET_USER_KEY);
+  if (stored && owner !== userId) {
+    // Account switch (or legacy id without owner): the old target is not ours.
+    safeRemove(store, PUSH_TARGET_ID_KEY);
+    safeRemove(store, PUSH_TARGET_USER_KEY);
+    stored = null;
+  }
+
   try {
     if (stored) {
       try {
@@ -90,20 +113,44 @@ export async function upsertPushTarget(
         safeRemove(store, PUSH_PENDING_TOKEN_KEY);
         return { ok: true, targetId: stored, action: "updated" };
       } catch (e) {
-        if (errCode(e) !== 404) throw e;
-        // Target deleted server-side (or belonged to another session) → recreate.
+        const code = errCode(e);
+        if (code !== 401 && code !== 403 && code !== 404) throw e;
+        // Deleted server-side, expired session, or not owned → recreate.
+        safeRemove(store, PUSH_TARGET_ID_KEY);
+        safeRemove(store, PUSH_TARGET_USER_KEY);
       }
     }
-    const targetId = api.newId();
+    if (cancelled()) {
+      safeSet(store, PUSH_PENDING_TOKEN_KEY, value);
+      return { ok: false, pending: true, error: "cancelled" };
+    }
+
+    let targetId = api.newId();
+    let action: "created" | "updated" = "created";
     try {
-      await api.create(targetId, value);
+      const serverId = await api.create(targetId, value);
+      if (typeof serverId === "string" && serverId.trim()) targetId = serverId.trim();
     } catch (e) {
-      if (errCode(e) !== 409) throw e;
-      await api.update(targetId, value);
+      if (errCode(e) !== 409 || !stored) throw e;
+      // Only a previously stored id can be the conflicting existing target.
+      await api.update(stored, value);
+      targetId = stored;
+      action = "updated";
+    }
+    if (cancelled()) {
+      // Signed out mid-flight: don't leave a live target behind.
+      try {
+        await api.remove(targetId);
+      } catch {
+        /* best effort */
+      }
+      safeSet(store, PUSH_PENDING_TOKEN_KEY, value);
+      return { ok: false, pending: true, error: "cancelled" };
     }
     safeSet(store, PUSH_TARGET_ID_KEY, targetId);
+    safeSet(store, PUSH_TARGET_USER_KEY, userId);
     safeRemove(store, PUSH_PENDING_TOKEN_KEY);
-    return { ok: true, targetId, action: "created" };
+    return { ok: true, targetId, action };
   } catch (e) {
     // Transient failure: keep the token so the next launch / sign-in retries.
     safeSet(store, PUSH_PENDING_TOKEN_KEY, value);
@@ -115,10 +162,11 @@ export async function upsertPushTarget(
 export async function flushPendingPushToken(
   api: PushTargetApi,
   store: KeyValueStore,
+  opts: { isCancelled?: () => boolean } = {},
 ): Promise<UpsertResult | null> {
   const pending = safeGet(store, PUSH_PENDING_TOKEN_KEY);
   if (!pending) return null;
-  return upsertPushTarget(pending, api, store);
+  return upsertPushTarget(pending, api, store, opts);
 }
 
 /**
@@ -131,6 +179,7 @@ export async function removePushTarget(
 ): Promise<{ removed: boolean; error?: string }> {
   const targetId = safeGet(store, PUSH_TARGET_ID_KEY);
   safeRemove(store, PUSH_TARGET_ID_KEY);
+  safeRemove(store, PUSH_TARGET_USER_KEY);
   const last = safeGet(store, PUSH_LAST_TOKEN_KEY);
   if (last) safeSet(store, PUSH_PENDING_TOKEN_KEY, last);
   if (!targetId) return { removed: false };
@@ -177,4 +226,54 @@ export async function withBackoff<T>(
     }
   }
   throw lastErr;
+}
+
+/** Minimal slice of @capacitor/push-notifications used for one register round. */
+export interface PushPluginLike {
+  addListener(
+    event: "registration",
+    cb: (token: { value: string }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    event: "registrationError",
+    cb: (err: { error?: string }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  register(): Promise<void>;
+}
+
+/**
+ * One register() round. Listener handles are awaited BEFORE register() so an
+ * immediate rejection can never orphan them; handles are always removed.
+ * Removes only its own listeners (never removeAllListeners).
+ */
+export async function registerPushOnce(
+  plugin: PushPluginLike,
+  timeoutMs = 8000,
+): Promise<string> {
+  const handles: Array<{ remove: () => Promise<void> }> = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    let resolveToken!: (v: string) => void;
+    let rejectToken!: (e: Error) => void;
+    const result = new Promise<string>((resolve, reject) => {
+      resolveToken = resolve;
+      rejectToken = reject;
+    });
+    handles.push(
+      await plugin.addListener("registration", (token) => resolveToken(token.value)),
+    );
+    handles.push(
+      await plugin.addListener("registrationError", (err) =>
+        rejectToken(new Error(String(err?.error || "registration_error"))),
+      ),
+    );
+    timer = setTimeout(() => rejectToken(new Error("registration_timeout")), timeoutMs);
+    await plugin.register();
+    return await result;
+  } catch (e) {
+    throw e instanceof Error ? e : new Error(String(e));
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    await Promise.all(handles.map((h) => h.remove().catch(() => undefined)));
+  }
 }

@@ -915,7 +915,7 @@ export type PatientAuthContextValue = {
     redirectTo?: string,
   ) => Promise<{ requiresEmailConfirmation: boolean }>;
   signInWithGoogle: (nextPath?: string) => void | Promise<void>;
-  signOut: () => void;
+  signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (profile: Partial<PatientProfile>) => Promise<void>;
   updateEmail: (email: string, redirectTo?: string) => Promise<void>;
@@ -1348,20 +1348,25 @@ export function PatientAuthProvider({
 
   // Push target registration on launch (existing session) and after sign-in.
   // Only runs when permission is already granted — never prompts.
+  const pushRegistrationSeq = useRef(0);
   const signedInUserId = session?.user?.id ?? null;
   useEffect(() => {
     if (!signedInUserId || !isNativePlatform()) return;
-    let cancelled = false;
+    const seq = ++pushRegistrationSeq.current;
     void (async () => {
       try {
-        const { resumeNativePushRegistration } = await import("./native-notifications");
-        if (!cancelled) await resumeNativePushRegistration();
+        const mod = await import("./native-notifications");
+        if (seq === pushRegistrationSeq.current) await mod.resumeNativePushRegistration();
       } catch (err) {
         console.warn("Push registration resume notice:", err);
       }
     })();
     return () => {
-      cancelled = true;
+      // Account switch / unmount: stop the old run before it writes a target.
+      pushRegistrationSeq.current++;
+      void import("./native-notifications")
+        .then((m) => m.cancelNativePushRegistration())
+        .catch(() => undefined);
     };
   }, [signedInUserId]);
 
@@ -1619,22 +1624,24 @@ export function PatientAuthProvider({
     }
   }
 
-  function signOut() {
+  async function signOut() {
+    pushRegistrationSeq.current++; // invalidate any running resume in this provider
     if (appwriteClient) {
-      const client = appwriteClient;
-      void (async () => {
-        // Delete this device's push target while the session is still valid.
-        if (isNativePlatform()) {
-          try {
-            const { unregisterNativePushTarget } = await import("./native-notifications");
-            await unregisterNativePushTarget();
-          } catch {}
-        }
+      // Delete this device's push target while the session is still valid,
+      // and only then end the session. Bounded so sign-out never hangs.
+      if (isNativePlatform()) {
         try {
-          const account = new AppwriteAccount(client);
-          await account.deleteSession("current").catch(() => {});
+          const { unregisterNativePushTarget } = await import("./native-notifications");
+          await Promise.race([
+            unregisterNativePushTarget(),
+            new Promise<void>((r) => setTimeout(r, 5000)),
+          ]);
         } catch {}
-      })();
+      }
+      try {
+        const account = new AppwriteAccount(appwriteClient);
+        await account.deleteSession("current").catch(() => {});
+      } catch {}
     }
     applySession(null);
     setProfile(null);

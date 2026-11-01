@@ -3,12 +3,15 @@ import { test } from "node:test";
 import {
   PUSH_PENDING_TOKEN_KEY,
   PUSH_TARGET_ID_KEY,
+  PUSH_TARGET_USER_KEY,
   backoffDelays,
   flushPendingPushToken,
+  registerPushOnce,
   removePushTarget,
   upsertPushTarget,
   withBackoff,
   type KeyValueStore,
+  type PushPluginLike,
   type PushTargetApi,
 } from "./push-target-sync.ts";
 
@@ -22,108 +25,269 @@ function memStore(): KeyValueStore & { map: Map<string, string> } {
   };
 }
 
-function fakeApi(opts: { signedIn?: boolean; targets?: Map<string, string> } = {}) {
-  const targets = opts.targets ?? new Map<string, string>();
-  let n = 0;
+const httpErr = (code: number) => Object.assign(new Error(`http ${code}`), { code });
+
+/**
+ * Appwrite-like fake: one target per (user, session); create ignores the
+ * client id when the session already has a target and returns the server $id;
+ * other users' targets are 401/403; ids are server-generated.
+ */
+function fakeAppwrite() {
+  const targets = new Map<string, { owner: string; token: string }>();
+  const sessionTarget = new Map<string, string>();
+  let serverSeq = 0;
+  let clientSeq = 0;
   const calls: string[] = [];
-  const api: PushTargetApi & { signedIn: boolean } = {
-    signedIn: opts.signedIn ?? true,
-    async isSignedIn() {
-      return this.signedIn;
+  const state = { user: "userA" as string | null, session: "s1", forbidCode: 401 };
+  const api: PushTargetApi = {
+    async currentUserId() {
+      return state.user;
     },
-    async create(id, token) {
-      calls.push(`create:${id}`);
-      if (targets.has(id)) throw Object.assign(new Error("exists"), { code: 409 });
-      targets.set(id, token);
+    async create(_clientId, token) {
+      calls.push("create");
+      if (!state.user) throw httpErr(401);
+      const key = `${state.user}:${state.session}`;
+      const existing = sessionTarget.get(key);
+      if (existing && targets.has(existing)) {
+        targets.get(existing)!.token = token;
+        return existing; // Appwrite returns the session's existing target
+      }
+      const id = `srv_${++serverSeq}`;
+      targets.set(id, { owner: state.user, token });
+      sessionTarget.set(key, id);
+      return id;
     },
     async update(id, token) {
       calls.push(`update:${id}`);
-      if (!targets.has(id)) throw Object.assign(new Error("not found"), { code: 404 });
-      targets.set(id, token);
+      const t = targets.get(id);
+      if (!t) throw httpErr(404);
+      if (t.owner !== state.user) throw httpErr(state.forbidCode);
+      t.token = token;
     },
     async remove(id) {
       calls.push(`remove:${id}`);
-      if (!targets.delete(id)) throw Object.assign(new Error("not found"), { code: 404 });
+      const t = targets.get(id);
+      if (!t) throw httpErr(404);
+      if (t.owner !== state.user) throw httpErr(403);
+      targets.delete(id);
     },
-    newId: () => `t${++n}`,
+    newId: () => `client_${++clientSeq}`,
   };
-  return { api, targets, calls };
+  return { api, targets, calls, state };
 }
 
-test("creates a target and stores its id when none exists", async () => {
+test("persists the server-returned target $id, not the client id", async () => {
   const store = memStore();
-  const { api, targets } = fakeApi();
+  const { api, targets } = fakeAppwrite();
   const r = await upsertPushTarget("tok1", api, store);
-  assert.deepEqual(r, { ok: true, targetId: "t1", action: "created" });
-  assert.equal(store.map.get(PUSH_TARGET_ID_KEY), "t1");
-  assert.equal(targets.get("t1"), "tok1");
+  assert.deepEqual(r, { ok: true, targetId: "srv_1", action: "created" });
+  assert.equal(store.map.get(PUSH_TARGET_ID_KEY), "srv_1");
+  assert.equal(store.map.get(PUSH_TARGET_USER_KEY), "userA");
+  assert.equal(targets.get("srv_1")?.token, "tok1");
 });
 
-test("reuses stored target id via update (token rotation)", async () => {
+test("next launch updates the same server target (no zombie creates)", async () => {
   const store = memStore();
-  const { api, targets, calls } = fakeApi();
+  const { api, targets, calls } = fakeAppwrite();
   await upsertPushTarget("tok1", api, store);
   const r = await upsertPushTarget("tok2", api, store);
-  assert.equal(r.ok && r.action, "updated");
-  assert.equal(targets.get("t1"), "tok2");
-  assert.deepEqual(calls, ["create:t1", "update:t1"]);
+  assert.deepEqual(r, { ok: true, targetId: "srv_1", action: "updated" });
+  assert.equal(targets.size, 1);
+  assert.deepEqual(calls, ["create", "update:srv_1"]);
 });
 
-test("recreates when stored target was deleted server-side (404)", async () => {
+test("create returning the session's existing target stores that id", async () => {
   const store = memStore();
-  store.setItem(PUSH_TARGET_ID_KEY, "gone");
-  const { api, targets } = fakeApi();
+  const { api, targets } = fakeAppwrite();
+  await upsertPushTarget("tok1", api, store);
+  store.map.delete(PUSH_TARGET_ID_KEY); // local id lost
+  const r = await upsertPushTarget("tok2", api, store);
+  assert.equal(r.ok && r.targetId, "srv_1");
+  assert.equal(targets.size, 1);
+  assert.equal(targets.get("srv_1")?.token, "tok2");
+});
+
+test("404 on update clears stored id and recreates", async () => {
+  const store = memStore();
+  const { api, targets } = fakeAppwrite();
+  await upsertPushTarget("tok1", api, store);
+  targets.clear(); // deleted server-side
+  const r = await upsertPushTarget("tok2", api, store);
+  assert.equal(r.ok && r.targetId, "srv_2");
+  assert.equal(store.map.get(PUSH_TARGET_ID_KEY), "srv_2");
+});
+
+for (const code of [401, 403]) {
+  test(`${code} on update (same stored owner) clears id and recreates`, async () => {
+    const store = memStore();
+    const { api, targets, state } = fakeAppwrite();
+    await upsertPushTarget("tok1", api, store);
+    // Server-side the target now belongs to someone else (e.g. session reset).
+    targets.get("srv_1")!.owner = "other";
+    state.forbidCode = code;
+    state.session = "s2";
+    const r = await upsertPushTarget("tok2", api, store);
+    assert.equal(r.ok, true);
+    assert.equal(r.ok && r.targetId, "srv_2");
+    assert.equal(store.map.get(PUSH_TARGET_ID_KEY), "srv_2");
+  });
+}
+
+test("account switch purges the previous user's target id without touching it", async () => {
+  const store = memStore();
+  const { api, targets, calls, state } = fakeAppwrite();
+  await upsertPushTarget("tok", api, store);
+  state.user = "userB";
+  state.session = "s2";
+  calls.length = 0;
   const r = await upsertPushTarget("tok", api, store);
-  assert.equal(r.ok && r.action, "created");
-  assert.equal(store.map.get(PUSH_TARGET_ID_KEY), "t1");
-  assert.equal(targets.get("t1"), "tok");
+  assert.equal(r.ok && r.targetId, "srv_2");
+  assert.deepEqual(calls, ["create"], "never updates userA's target");
+  assert.equal(store.map.get(PUSH_TARGET_USER_KEY), "userB");
+  assert.equal(targets.get("srv_1")?.owner, "userA");
 });
 
-test("create collision (409) falls back to update", async () => {
+test("409 on create with no stored id is a pending (transient) error, no bogus update", async () => {
   const store = memStore();
-  const targets = new Map([["t1", "old"]]);
-  const { api } = fakeApi({ targets });
-  const r = await upsertPushTarget("new", api, store);
-  assert.equal(r.ok, true);
-  assert.equal(targets.get("t1"), "new");
+  const { api, calls } = fakeAppwrite();
+  api.create = async () => {
+    calls.push("create");
+    throw httpErr(409);
+  };
+  const r = await upsertPushTarget("tok", api, store);
+  assert.equal(r.ok, false);
+  assert.deepEqual(calls, ["create"]);
+  assert.equal(store.map.get(PUSH_PENDING_TOKEN_KEY), "tok");
+});
+
+test("409 on create after a stored-id 404 updates only the stored id", async () => {
+  const store = memStore();
+  store.setItem(PUSH_TARGET_ID_KEY, "srv_9");
+  store.setItem(PUSH_TARGET_USER_KEY, "userA");
+  const updates: string[] = [];
+  let first = true;
+  const api: PushTargetApi = {
+    currentUserId: async () => "userA",
+    create: async () => {
+      throw httpErr(409);
+    },
+    update: async (id) => {
+      updates.push(id);
+      if (first) {
+        first = false;
+        throw httpErr(404);
+      }
+    },
+    remove: async () => {},
+    newId: () => "client_x",
+  };
+  const r = await upsertPushTarget("tok", api, store);
+  assert.deepEqual(updates, ["srv_9", "srv_9"]);
+  assert.equal(r.ok && r.targetId, "srv_9");
 });
 
 test("signed out: token kept pending, flushed after sign-in", async () => {
   const store = memStore();
-  const { api, targets } = fakeApi({ signedIn: false });
+  const { api, targets, state } = fakeAppwrite();
+  state.user = null;
   const r = await upsertPushTarget("tok", api, store);
   assert.deepEqual(r, { ok: false, pending: true, error: "not_authenticated" });
-  assert.equal(store.map.get(PUSH_PENDING_TOKEN_KEY), "tok");
   assert.equal(targets.size, 0);
-  api.signedIn = true;
+  state.user = "userA";
   const f = await flushPendingPushToken(api, store);
   assert.equal(f?.ok, true);
   assert.equal(store.map.has(PUSH_PENDING_TOKEN_KEY), false);
-  assert.equal(targets.get("t1"), "tok");
   assert.equal(await flushPendingPushToken(api, store), null);
 });
 
 test("transient server error keeps token pending", async () => {
   const store = memStore();
-  const { api } = fakeApi();
+  const { api } = fakeAppwrite();
   api.create = async () => {
-    throw Object.assign(new Error("network"), { code: 0 });
+    throw httpErr(500);
   };
   const r = await upsertPushTarget("tok", api, store);
   assert.equal(r.ok, false);
   assert.equal(store.map.get(PUSH_PENDING_TOKEN_KEY), "tok");
 });
 
-test("sign-out removes target and re-arms token for next sign-in", async () => {
+test("sign-out race: cancellation during create removes the new target and stores nothing", async () => {
   const store = memStore();
-  const { api, targets } = fakeApi();
+  const { api, targets } = fakeAppwrite();
+  let cancelled = false;
+  const realCreate = api.create.bind(api);
+  api.create = async (id, tok) => {
+    const out = await realCreate(id, tok);
+    cancelled = true; // user signed out while create was in flight
+    return out;
+  };
+  const r = await upsertPushTarget("tok", api, store, { isCancelled: () => cancelled });
+  assert.deepEqual(r, { ok: false, pending: true, error: "cancelled" });
+  assert.equal(targets.size, 0, "ghost target removed");
+  assert.equal(store.map.has(PUSH_TARGET_ID_KEY), false);
+});
+
+test("cancelled before any write performs no API writes", async () => {
+  const store = memStore();
+  const { api, calls } = fakeAppwrite();
+  const r = await upsertPushTarget("tok", api, store, { isCancelled: () => true });
+  assert.equal(r.ok, false);
+  assert.deepEqual(calls, []);
+});
+
+test("sign-out removes the real server target and re-arms token", async () => {
+  const store = memStore();
+  const { api, targets } = fakeAppwrite();
   await upsertPushTarget("tok", api, store);
   const r = await removePushTarget(api, store);
   assert.deepEqual(r, { removed: true });
   assert.equal(targets.size, 0);
   assert.equal(store.map.has(PUSH_TARGET_ID_KEY), false);
+  assert.equal(store.map.has(PUSH_TARGET_USER_KEY), false);
   assert.equal(store.map.get(PUSH_PENDING_TOKEN_KEY), "tok");
   assert.deepEqual(await removePushTarget(api, store), { removed: false });
+});
+
+function fakePlugin(behavior: "token" | "reject" | "error" | "silent") {
+  const live = new Set<string>();
+  let n = 0;
+  const listeners: Record<string, (x: any) => void> = {};
+  const plugin: PushPluginLike = {
+    async addListener(event: string, cb: (x: any) => void) {
+      const id = `${event}#${++n}`;
+      live.add(id);
+      listeners[event] = cb;
+      return { remove: async () => void live.delete(id) };
+    },
+    async register() {
+      if (behavior === "reject") throw new Error("native_register_failed");
+      if (behavior === "token") queueMicrotask(() => listeners.registration?.({ value: "fcm-1" }));
+      if (behavior === "error")
+        queueMicrotask(() => listeners.registrationError?.({ error: "boom" }));
+    },
+  } as PushPluginLike;
+  return { plugin, live };
+}
+
+test("registerPushOnce resolves the token and removes its listeners", async () => {
+  const { plugin, live } = fakePlugin("token");
+  assert.equal(await registerPushOnce(plugin, 1000), "fcm-1");
+  assert.equal(live.size, 0);
+});
+
+test("listener cleanup on immediate register() rejection (no leak)", async () => {
+  const { plugin, live } = fakePlugin("reject");
+  await assert.rejects(registerPushOnce(plugin, 1000), /native_register_failed/);
+  assert.equal(live.size, 0);
+});
+
+test("registrationError and timeout both clean up listeners", async () => {
+  const a = fakePlugin("error");
+  await assert.rejects(registerPushOnce(a.plugin, 1000), /boom/);
+  assert.equal(a.live.size, 0);
+  const b = fakePlugin("silent");
+  await assert.rejects(registerPushOnce(b.plugin, 20), /registration_timeout/);
+  assert.equal(b.live.size, 0);
 });
 
 test("backoff delays grow exponentially and are capped", () => {
@@ -146,17 +310,17 @@ test("withBackoff retries timeouts until success instead of dropping", async () 
   assert.deepEqual(slept, [100, 200]);
 });
 
-test("withBackoff gives up after the last attempt", async () => {
+test("withBackoff stops immediately when shouldRetry is false (sign-out)", async () => {
   let tries = 0;
   await assert.rejects(
     withBackoff(
       async () => {
         tries++;
-        throw new Error("registration_timeout");
+        throw new Error("cancelled");
       },
-      { attempts: 3, sleep: async () => {} },
+      { attempts: 4, sleep: async () => {}, shouldRetry: () => false },
     ),
-    /registration_timeout/,
+    /cancelled/,
   );
-  assert.equal(tries, 3);
+  assert.equal(tries, 1);
 });

@@ -32,31 +32,45 @@ const PROVIDER_ID =
       ?.VITE_APPWRITE_MESSAGING_PROVIDER_ID) ||
   undefined;
 
+// Module scope so values survive across storage() calls when localStorage is unavailable.
+const memoryFallback = new Map<string, string>();
+const memoryStore: KeyValueStore = {
+  getItem: (k) => memoryFallback.get(k) ?? null,
+  setItem: (k, v) => void memoryFallback.set(k, v),
+  removeItem: (k) => void memoryFallback.delete(k),
+};
+
 function storage(): KeyValueStore {
   try {
-    if (typeof localStorage !== "undefined") return localStorage;
+    if (typeof localStorage !== "undefined") {
+      const probe = "__msh_push_probe__";
+      localStorage.setItem(probe, "1");
+      localStorage.removeItem(probe);
+      return localStorage;
+    }
   } catch {
     /* fall through */
   }
-  const mem = new Map<string, string>();
-  return {
-    getItem: (k) => mem.get(k) ?? null,
-    setItem: (k, v) => void mem.set(k, v),
-    removeItem: (k) => void mem.delete(k),
-  };
+  return memoryStore;
 }
 
 const pushTargetApi: PushTargetApi = {
-  async isSignedIn() {
+  async currentUserId() {
     try {
-      await account.get();
-      return true;
+      const user = await account.get();
+      return user?.$id || null;
     } catch {
-      return false;
+      return null;
     }
   },
   async create(targetId, token) {
-    await account.createPushTarget(targetId, token, PROVIDER_ID || undefined);
+    // Appwrite may return the session's existing target (different $id).
+    const target = await account.createPushTarget(
+      targetId,
+      token,
+      PROVIDER_ID || undefined,
+    );
+    return target?.$id || targetId;
   },
   async update(targetId, token) {
     await account.updatePushTarget(targetId, token);
@@ -71,14 +85,17 @@ const pushTargetApi: PushTargetApi = {
  * Register / refresh device token with Appwrite Messaging + optional mirror.
  * Not signed in → token is kept pending (flushPendingPushToken after sign-in).
  */
-export async function syncPushTokenToAppwrite(token: string): Promise<{
+export async function syncPushTokenToAppwrite(
+  token: string,
+  opts: { isCancelled?: () => boolean } = {},
+): Promise<{
   ok: boolean;
   targetId?: string;
   mirrored?: boolean;
   pending?: boolean;
   error?: string;
 }> {
-  const result = await upsertPushTarget(token, pushTargetApi, storage());
+  const result = await upsertPushTarget(token, pushTargetApi, storage(), opts);
   if (!result.ok) {
     return { ok: false, pending: result.pending, error: result.error };
   }
@@ -95,8 +112,10 @@ export async function syncPushTokenToAppwrite(token: string): Promise<{
 }
 
 /** Upsert a token that arrived while signed out. No-op when nothing pending. */
-export async function flushPendingPushToken() {
-  const result = await flushPendingPushToken_(pushTargetApi, storage());
+export async function flushPendingPushToken(
+  opts: { isCancelled?: () => boolean } = {},
+) {
+  const result = await flushPendingPushToken_(pushTargetApi, storage(), opts);
   if (result?.ok) {
     const token = storage().getItem(PUSH_LAST_TOKEN_KEY);
     if (token) void mirrorFcmToken(token).catch(() => false);

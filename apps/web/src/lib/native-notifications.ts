@@ -23,7 +23,7 @@ import {
   removeAppwritePushTarget,
   syncPushTokenToAppwrite,
 } from "@/lib/appwrite-push";
-import { withBackoff } from "@/lib/push-target-sync";
+import { registerPushOnce, withBackoff } from "@/lib/push-target-sync";
 
 export type NativePermissionState =
   | "prompt"
@@ -172,33 +172,20 @@ type PushRegisterResult = {
 
 const REGISTER_ATTEMPT_TIMEOUT_MS = 8000;
 
-/** One register() round: resolves with the FCM token or rejects (timeout / error). */
-async function registerOnce(): Promise<string> {
-  const handles: Array<{ remove: () => Promise<void> }> = [];
-  try {
-    return await new Promise<string>((resolve, reject) => {
-      const timer = window.setTimeout(
-        () => reject(new Error("registration_timeout")),
-        REGISTER_ATTEMPT_TIMEOUT_MS,
-      );
-      void PushNotifications.addListener("registration", (token) => {
-        window.clearTimeout(timer);
-        resolve(token.value);
-      }).then((h) => handles.push(h));
-      void PushNotifications.addListener("registrationError", (err) => {
-        window.clearTimeout(timer);
-        reject(new Error(String(err?.error || "registration_error")));
-      }).then((h) => handles.push(h));
-      void PushNotifications.register().catch((cause) => {
-        window.clearTimeout(timer);
-        reject(cause instanceof Error ? cause : new Error(String(cause)));
-      });
-    });
-  } finally {
-    // Remove only our own listeners (removeAllListeners would also drop
-    // pushNotificationReceived / actionPerformed handlers registered elsewhere).
-    for (const h of handles) void h.remove().catch(() => undefined);
+class PushRegistrationCancelled extends Error {
+  constructor() {
+    super("cancelled");
   }
+}
+
+/**
+ * Sequence counter: bumped on sign-out / account switch so any in-flight
+ * registration stops before writing a push target for the old session.
+ */
+let pushEpoch = 0;
+export function cancelNativePushRegistration() {
+  pushEpoch++;
+  inFlight = null;
 }
 
 let inFlight: Promise<PushRegisterResult> | null = null;
@@ -219,17 +206,29 @@ export async function tryRegisterNativePush(): Promise<PushRegisterResult> {
   }
   if (inFlight) return inFlight;
 
-  inFlight = (async (): Promise<PushRegisterResult> => {
+  const epoch = pushEpoch;
+  const isCancelled = () => epoch !== pushEpoch;
+  // eslint-disable-next-line prefer-const
+  let run: Promise<PushRegisterResult> | undefined;
+  run = (async (): Promise<PushRegisterResult> => {
     try {
       const perm = await PushNotifications.checkPermissions();
       if (perm.receive !== "granted") {
         return { registered: false, deferred: true, error: "permission_not_granted" };
       }
-      const token = await withBackoff(() => registerOnce(), {
-        attempts: 4,
-        baseMs: 2000,
-      });
-      const sync = await syncPushTokenToAppwrite(token);
+      const token = await withBackoff(
+        async () => {
+          if (isCancelled()) throw new PushRegistrationCancelled();
+          return registerPushOnce(PushNotifications, REGISTER_ATTEMPT_TIMEOUT_MS);
+        },
+        {
+          attempts: 4,
+          baseMs: 2000,
+          shouldRetry: (e) => !(e instanceof PushRegistrationCancelled) && !isCancelled(),
+        },
+      );
+      if (isCancelled()) throw new PushRegistrationCancelled();
+      const sync = await syncPushTokenToAppwrite(token, { isCancelled });
       return {
         registered: true,
         deferred: false,
@@ -244,10 +243,11 @@ export async function tryRegisterNativePush(): Promise<PushRegisterResult> {
         error: cause instanceof Error ? cause.message : String(cause),
       };
     } finally {
-      inFlight = null;
+      if (inFlight === run) inFlight = null;
     }
   })();
-  return inFlight;
+  inFlight = run;
+  return run!;
 }
 
 /**
@@ -258,8 +258,9 @@ export async function resumeNativePushRegistration(): Promise<PushRegisterResult
   if (!isNativePlatform() || !isRemotePushConfigured()) {
     return { registered: false, deferred: true, error: "skipped" };
   }
+  const epoch = pushEpoch;
   try {
-    await flushPendingPushToken();
+    await flushPendingPushToken({ isCancelled: () => epoch !== pushEpoch });
   } catch {
     /* retried by register below */
   }
@@ -268,6 +269,7 @@ export async function resumeNativePushRegistration(): Promise<PushRegisterResult
 
 /** Sign-out hook: delete this device's push target while the session is valid. */
 export async function unregisterNativePushTarget(): Promise<void> {
+  cancelNativePushRegistration();
   try {
     await removeAppwritePushTarget();
   } catch {
