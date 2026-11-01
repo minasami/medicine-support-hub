@@ -18,3 +18,6 @@ Thumbs.db
 # Local enrichment exports (large)
 scripts/reports/
 
+
+# Firebase config is injected by CI from a secret; never commit it.
+android/app/google-services.json

@@ -45,6 +45,9 @@ jobs:
       - name: Account deletion (function, cross-user, Arabic i18n)
         run: pnpm run test:account-deletion
 
+      - name: Locale detection and storage regressions
+        run: pnpm test:i18n-locale
+
       - name: Typecheck
         run: pnpm run typecheck
 

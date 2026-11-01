@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.webkit.WebView
 import com.getcapacitor.BridgeActivity
 import io.appwrite.Client
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,9 @@ class MainActivity : BridgeActivity() {
         maybeClearWebCachesOnUpgrade()
         registerPlugin(HubAdsPlugin::class.java)
         super.onCreate(savedInstanceState)
+
+        // Remote WebView debugging (chrome://inspect) only in debug builds — never release.
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
         // Keep Android SDK endpoint aligned with the JS client (custom domain).
         val client = Client(applicationContext)

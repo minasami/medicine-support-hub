@@ -2,7 +2,12 @@
  * Lightweight checks for device-locale detection + bilingual display names.
  * Run: npx tsx apps/web/src/lib/i18n-locale.test.ts
  */
-import { detectDeviceLanguage } from "./i18n-locale";
+import {
+  detectDeviceLanguage,
+  migrateLegacyLanguageKey,
+  persistLanguage,
+  readStoredLanguage,
+} from "./i18n-locale";
 import { localeMedicineNames } from "./medicine-display";
 
 function assert(cond: boolean, msg: string) {
@@ -32,6 +37,35 @@ assert(
   detectDeviceLanguage("en", { language: "ar-EG" }) === "en",
   "explicit store beats device",
 );
+
+assert(
+  detectDeviceLanguage(null, { languages: ["en-US", "ar-EG"], language: "en-US" }) === "en",
+  "primary en with secondary ar → en",
+);
+assert(detectDeviceLanguage(null, {}) === "en", "no locale info → en");
+
+{
+  const mem = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => (mem.has(k) ? mem.get(k)! : null),
+    setItem: (k: string, v: string) => void mem.set(k, v),
+    removeItem: (k: string) => void mem.delete(k),
+  };
+  mem.set("app-language", "en"); // legacy auto-persisted value
+  assert(readStoredLanguage() === null, "legacy auto-persisted key ignored");
+  assert(mem.has("app-language"), "read does not mutate storage");
+  migrateLegacyLanguageKey();
+  assert(!mem.has("app-language"), "migration clears legacy key");
+  assert(
+    detectDeviceLanguage(readStoredLanguage(), { language: "ar-EG" }) === "ar",
+    "first run with ar device → ar despite legacy en",
+  );
+  persistLanguage("en");
+  assert(
+    detectDeviceLanguage(readStoredLanguage(), { language: "ar-EG" }) === "en",
+    "explicit in-app choice persists and wins",
+  );
+}
 
 const ar = localeMedicineNames("ar", "Panadol", "بانادول");
 assert(ar.primary === "بانادول", "ar primary is Arabic");
