@@ -76,6 +76,7 @@ env:
   VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
   VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
   VITE_APPWRITE_DATABASE_ID: medicine_support_hub
+  VITE_APPWRITE_MESSAGING_PROVIDER_ID: ${{ vars.VITE_APPWRITE_MESSAGING_PROVIDER_ID }}
 
 jobs:
   build-and-publish:
@@ -203,6 +204,7 @@ jobs:
           VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
           VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
           VITE_APPWRITE_DATABASE_ID: medicine_support_hub
+          VITE_APPWRITE_MESSAGING_PROVIDER_ID: ${{ vars.VITE_APPWRITE_MESSAGING_PROVIDER_ID }}
         run: |
           set -euo pipefail
           if [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] || [ -z "${ANDROID_KEY_ALIAS:-}" ] || [ -z "${ANDROID_KEY_PASSWORD:-}" ]; then
