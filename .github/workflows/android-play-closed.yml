@@ -178,9 +178,19 @@ jobs:
             echo "::warning::Secret GOOGLE_SERVICES_JSON_BASE64 not set — building without Firebase; remote push stays disabled (local reminders still work)."
             exit 0
           fi
-          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
-          python3 -c "import json,sys; d=json.load(open('android/app/google-services.json')); assert any(c['client_info']['android_client_info']['package_name']=='com.medicinesupporthub.app' for c in d['client']), 'package mismatch'" \
-            || { echo "::error::google-services.json invalid or missing client for com.medicinesupporthub.app"; exit 1; }
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+          chmod 600 android/app/google-services.json
+          python3 - <<'PY' || { echo "::error::google-services.json invalid or package mismatch (expected com.medicinesupporthub.app)"; exit 1; }
+          import json, sys
+          with open("android/app/google-services.json") as f:
+              d = json.load(f)
+          pkgs = [
+              c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for c in d.get("client", [])
+          ]
+          if "com.medicinesupporthub.app" not in pkgs:
+              sys.exit("package mismatch: com.medicinesupporthub.app not in google-services.json clients")
+          PY
           echo "VITE_REMOTE_PUSH_ENABLED=true" >> "$GITHUB_ENV"
           echo "google-services.json written; remote push enabled for this build."
 

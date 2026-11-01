@@ -11,7 +11,8 @@ const { t } = useLanguage();
 ```
 
 - `LanguageProvider` sets `dir` / `lang` on `<html>`.
-- **First visit:** if `localStorage.app-language` is unset, language is taken from the device/browser locale (`navigator.language` / `navigator.languages`). Any `ar*` tag selects Arabic + RTL; otherwise English + LTR. Manual toggle still overrides and persists.
+- **First visit:** if `localStorage.app-language-choice` (explicit in-app choice only) is unset, language is taken from the primary device/browser locale (`navigator.languages[0]` / `navigator.language`). An `ar*` primary tag selects Arabic + RTL; otherwise English + LTR. Auto-detected language is never persisted, so the app keeps following the device until the user toggles; the toggle writes `app-language-choice` and wins.
+- **Migration:** the legacy `app-language` key (previously auto-written on every load) is removed once at provider init (`migrateLegacyLanguageKey`). Users who had made a choice are reset once to device language.
 - Prefer **inline** `t(en, ar)` for UI chrome (current project standard).
 - Do **not** translate medicine names, ICD codes, or API field keys.
 

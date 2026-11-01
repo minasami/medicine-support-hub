@@ -25,13 +25,20 @@ export function detectDeviceLanguage(
   return /^ar([_-]|$)/i.test(primary) ? "ar" : "en";
 }
 
+/**
+ * One-time migration, run at provider init: drop the legacy auto-persisted
+ * "app-language" key so it can never be mistaken for an explicit choice.
+ */
+export function migrateLegacyLanguageKey() {
+  try {
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {
+    /* private mode / SSR */
+  }
+}
+
 export function readStoredLanguage(): string | null {
   try {
-    try {
-      localStorage.removeItem(LEGACY_STORAGE_KEY);
-    } catch {
-      /* ignore */
-    }
     return localStorage.getItem(STORAGE_KEY);
   } catch {
     return null;

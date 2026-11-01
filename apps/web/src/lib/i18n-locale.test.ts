@@ -4,6 +4,7 @@
  */
 import {
   detectDeviceLanguage,
+  migrateLegacyLanguageKey,
   persistLanguage,
   readStoredLanguage,
 } from "./i18n-locale";
@@ -52,7 +53,9 @@ assert(detectDeviceLanguage(null, {}) === "en", "no locale info → en");
   };
   mem.set("app-language", "en"); // legacy auto-persisted value
   assert(readStoredLanguage() === null, "legacy auto-persisted key ignored");
-  assert(!mem.has("app-language"), "legacy key cleared");
+  assert(mem.has("app-language"), "read does not mutate storage");
+  migrateLegacyLanguageKey();
+  assert(!mem.has("app-language"), "migration clears legacy key");
   assert(
     detectDeviceLanguage(readStoredLanguage(), { language: "ar-EG" }) === "ar",
     "first run with ar device → ar despite legacy en",

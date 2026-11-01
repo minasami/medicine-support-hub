@@ -3,6 +3,7 @@ import {
   type Language,
   detectDeviceLanguage,
   readStoredLanguage,
+  migrateLegacyLanguageKey,
   persistLanguage,
   applyDocumentLocale,
 } from "./i18n-locale";
@@ -20,6 +21,7 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() => {
+    migrateLegacyLanguageKey();
     const lang = detectDeviceLanguage(readStoredLanguage());
     applyDocumentLocale(lang);
     return lang;
