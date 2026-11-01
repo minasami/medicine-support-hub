@@ -83,7 +83,8 @@
     "test:e2e:cloud-visibility": "node scripts/e2e/cloud-fallback-visibility.mjs",
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
     "bench:catalog-search": "node scripts/bench-catalog-search.mjs",
-    "rx:teams:dry": "node scripts/rx-team-recovery.mjs"
+    "rx:teams:dry": "node scripts/rx-team-recovery.mjs",
+    "test:oauth-callback": "node --experimental-strip-types --test apps/web/src/lib/oauth-callback.test.ts"
   },
   "private": true,
   "devDependencies": {

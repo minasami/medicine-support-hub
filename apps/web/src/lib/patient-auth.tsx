@@ -15,11 +15,13 @@ import {
   isNativePlatform,
   nativeOAuthFailureUrl,
   nativeOAuthSuccessUrl,
+  oauthFailureReason,
   parseOAuthCallbackUrl,
   readOAuthTokenFromLocation,
   rememberOAuthNext,
   stripOAuthParamsFromUrl,
 } from "@/lib/native-oauth";
+import { createSessionReplacingCurrent } from "@/lib/oauth-callback";
 // Local-fallback dataset, loaded on demand by the fallback paths below (all inside tryAppwriteFetch)
 // instead of at startup: the fresher /data copy first (it used to be fetched at module load and replace
 // the bundled one), the bundled copy (own ~350 KB chunk, no longer in the entry bundle) if that fails.
@@ -1067,7 +1069,8 @@ export function PatientAuthProvider({
   async function completeOAuthToken(userId: string, secret: string) {
     if (!appwriteClient) throw new Error("Appwrite client unavailable");
     const account = new AppwriteAccount(appwriteClient);
-    const appwriteSession = await account.createSession(userId, secret);
+    // Replaces a stale session (e.g. another Google account) instead of failing.
+    const appwriteSession = await createSessionReplacingCurrent(account, userId, secret);
     const user = await account.get();
     return applyAppwriteUserSession(user, appwriteSession.$id);
   }
@@ -1394,8 +1397,11 @@ export function PatientAuthProvider({
             } catch {}
             if (parsed.failed || !parsed.userId || !parsed.secret) {
               const next = consumeOAuthNext("/account");
+              const reason = oauthFailureReason(parsed);
+              if (reason) console.warn("Appwrite OAuth failure:", reason, parsed.errorMessage);
               window.location.assign(
-                `/patient-auth?mode=signin&oauth=failed&next=${encodeURIComponent(next)}`,
+                `/patient-auth?mode=signin&oauth=failed&next=${encodeURIComponent(next)}` +
+                  (reason ? `&reason=${encodeURIComponent(reason)}` : ""),
               );
               return;
             }
@@ -1406,8 +1412,10 @@ export function PatientAuthProvider({
             } catch (err) {
               console.warn("Deep-link OAuth session failed:", err);
               const next = consumeOAuthNext("/account");
+              const reason = String((err as any)?.type || (err as any)?.message || "").slice(0, 120);
               window.location.assign(
-                `/patient-auth?mode=signin&oauth=failed&next=${encodeURIComponent(next)}`,
+                `/patient-auth?mode=signin&oauth=failed&next=${encodeURIComponent(next)}` +
+                  (reason ? `&reason=${encodeURIComponent(reason)}` : ""),
               );
             }
           };

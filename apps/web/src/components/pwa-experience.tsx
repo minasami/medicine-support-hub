@@ -583,8 +583,8 @@ export function PwaExperience() {
       {pushDeferred && subscribed && native && (
         <p className="mt-3 text-xs text-muted-foreground">
           {t(
-            "Device permission is on. Remote push delivery is coming soon.",
-            "إذن الجهاز مفعّل. توصيل الإشعارات عن بُعد قادم قريبًا.",
+            "Device permission is on. Sign in and stay online to finish setting up notifications for this device.",
+            "إذن الجهاز مفعّل. سجّل الدخول وابقَ متصلاً بالإنترنت لإكمال تفعيل الإشعارات على هذا الجهاز.",
           )}
         </p>
       )}

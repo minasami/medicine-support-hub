@@ -45,6 +45,18 @@ export default function PatientAuthPage() {
           "تسجيل الدخول عبر Google يحتاج اتصالاً. تحقق من الواي فاي أو بيانات الجوال وحاول مجددًا.",
         ] as const;
       }
+      if (/user_already_exists/i.test(oauthReason)) {
+        return [
+          "This Google account's email is already linked to a different account. Sign in with email, or contact support to link Google.",
+          "البريد الخاص بحساب Google هذا مرتبط بحساب آخر. سجّل الدخول بالبريد أو تواصل مع الدعم لربط Google.",
+        ] as const;
+      }
+      if (/user_blocked/i.test(oauthReason)) {
+        return [
+          "This account is disabled. Please contact support.",
+          "هذا الحساب معطّل. يرجى التواصل مع الدعم.",
+        ] as const;
+      }
       if (/cancel|denied|access_denied/i.test(oauthReason)) {
         return [
           "Google sign-in was cancelled. You can try again or use email instead.",
@@ -52,8 +64,10 @@ export default function PatientAuthPage() {
         ] as const;
       }
       return [
-        "Google sign-in did not finish. Please try again, or continue with email.",
-        "لم يكتمل تسجيل الدخول عبر Google. حاول مجددًا أو تابع بالبريد.",
+        "Google sign-in did not finish. Please try again, or continue with email." +
+          (oauthReason ? ` (${oauthReason})` : ""),
+        "لم يكتمل تسجيل الدخول عبر Google. حاول مجددًا أو تابع بالبريد." +
+          (oauthReason ? ` (${oauthReason})` : ""),
       ] as const;
     }
     return null;
