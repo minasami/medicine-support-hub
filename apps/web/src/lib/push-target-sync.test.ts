@@ -160,7 +160,7 @@ test("409 on create with no stored id is a pending (transient) error, no bogus u
   assert.equal(store.map.get(PUSH_PENDING_TOKEN_KEY), "tok");
 });
 
-test("409 on create after a stored-id 404 updates only the stored id", async () => {
+test("409 on create after a stored-id 404 never retries the dead id (pending)", async () => {
   const store = memStore();
   store.setItem(PUSH_TARGET_ID_KEY, "srv_9");
   store.setItem(PUSH_TARGET_USER_KEY, "userA");
@@ -182,8 +182,9 @@ test("409 on create after a stored-id 404 updates only the stored id", async () 
     newId: () => "client_x",
   };
   const r = await upsertPushTarget("tok", api, store);
-  assert.deepEqual(updates, ["srv_9", "srv_9"]);
-  assert.equal(r.ok && r.targetId, "srv_9");
+  assert.deepEqual(updates, ["srv_9"]);
+  assert.equal(r.ok, false);
+  assert.equal(store.getItem(PUSH_PENDING_TOKEN_KEY), "tok");
 });
 
 test("signed out: token kept pending, flushed after sign-in", async () => {
@@ -323,4 +324,147 @@ test("withBackoff stops immediately when shouldRetry is false (sign-out)", async
     /cancelled/,
   );
   assert.equal(tries, 1);
+});
+
+// ---- Review round 2 fixes ----
+import {
+  PUSH_LAST_TOKEN_KEY,
+  raceWithTimeout,
+  resumePushWithEpoch,
+  toPushRegisterResult,
+} from "./push-target-sync.ts";
+
+test("R2#1 resume: sign-out during flush aborts before re-registering", async () => {
+  let epoch = 0;
+  let registerCalls = 0;
+  let sawCancelled = false;
+  const res = await resumePushWithEpoch(
+    () => epoch,
+    async (isCancelled) => {
+      epoch++; // signOut bumps the epoch mid-flush
+      sawCancelled = isCancelled();
+    },
+    async () => {
+      registerCalls++;
+      return { registered: true, deferred: false };
+    },
+  );
+  assert.equal(sawCancelled, true);
+  assert.equal(registerCalls, 0);
+  assert.deepEqual(res, { registered: false, deferred: true, error: "cancelled" });
+});
+
+test("R2#1 resume: no sign-out → registers (even if flush throws)", async () => {
+  let registerCalls = 0;
+  const res = await resumePushWithEpoch(
+    () => 0,
+    async () => {
+      throw new Error("offline");
+    },
+    async () => {
+      registerCalls++;
+      return { registered: true, deferred: false, token: "t" };
+    },
+  );
+  assert.equal(registerCalls, 1);
+  assert.equal(res.registered, true);
+});
+
+test("R2#2 register result reflects the real sync result", () => {
+  assert.deepEqual(toPushRegisterResult("t", { ok: true, targetId: "x", action: "created" }), {
+    registered: true,
+    deferred: false,
+    token: "t",
+  });
+  const signedOut = toPushRegisterResult("t", { ok: false, pending: true, error: "not_authenticated" });
+  assert.equal(signedOut.registered, false);
+  assert.equal(signedOut.deferred, true);
+  assert.equal(signedOut.pending, true);
+  assert.equal(signedOut.error, "not_authenticated");
+  const cancelled = toPushRegisterResult("t", { ok: false, pending: true, error: "cancelled" });
+  assert.equal(cancelled.registered, false);
+  const empty = toPushRegisterResult("t", { ok: false, pending: false, error: "empty_token" });
+  assert.equal(empty.registered, false);
+  assert.equal(empty.pending, false);
+});
+
+test("R2#3 sign-out during update keeps the pending token and reports cancelled", async () => {
+  const store = memStore();
+  store.setItem(PUSH_TARGET_ID_KEY, "t1");
+  store.setItem(PUSH_TARGET_USER_KEY, "u1");
+  let signedOut = false;
+  const api: PushTargetApi = {
+    currentUserId: async () => "u1",
+    newId: () => "new",
+    create: async () => "srv",
+    update: async () => {
+      // removePushTarget runs during the in-flight update
+      await removePushTarget(api, store);
+      signedOut = true;
+    },
+    remove: async () => {},
+  };
+  const res = await upsertPushTarget("tok", api, store, { isCancelled: () => signedOut });
+  assert.equal(res.ok, false);
+  assert.equal((res as { error?: string }).error, "cancelled");
+  assert.equal(store.getItem(PUSH_PENDING_TOKEN_KEY), "tok");
+  assert.equal(store.getItem(PUSH_LAST_TOKEN_KEY), "tok");
+  assert.equal(store.getItem(PUSH_TARGET_ID_KEY), null);
+});
+
+for (const code of [401, 403, 404]) {
+  test(`R2#4 ${code} on update then 409 on create does not retry the dead id`, async () => {
+    const store = memStore();
+    store.setItem(PUSH_TARGET_ID_KEY, "dead");
+    store.setItem(PUSH_TARGET_USER_KEY, "u1");
+    const updates: string[] = [];
+    const api: PushTargetApi = {
+      currentUserId: async () => "u1",
+      newId: () => "new",
+      create: async () => {
+        throw httpErr(409);
+      },
+      update: async (id) => {
+        updates.push(id);
+        throw httpErr(code);
+      },
+      remove: async () => {},
+    };
+    const res = await upsertPushTarget("tok", api, store);
+    assert.deepEqual(updates, ["dead"]); // exactly once, never retried
+    assert.equal(res.ok, false);
+    assert.equal((res as { pending?: boolean }).pending, true);
+    assert.match(String((res as { error?: string }).error), /409/);
+    assert.equal(store.getItem(PUSH_TARGET_ID_KEY), null);
+    assert.equal(store.getItem(PUSH_PENDING_TOKEN_KEY), "tok");
+  });
+}
+
+test("R2#5 raceWithTimeout clears its timer when the promise settles first", async () => {
+  const realSet = globalThis.setTimeout;
+  const realClear = globalThis.clearTimeout;
+  const live = new Set<unknown>();
+  (globalThis as any).setTimeout = (fn: () => void, ms: number) => {
+    const h = realSet(fn, ms);
+    live.add(h);
+    return h;
+  };
+  (globalThis as any).clearTimeout = (h: any) => {
+    live.delete(h);
+    realClear(h);
+  };
+  try {
+    assert.equal(await raceWithTimeout(Promise.resolve("done"), 5000), "done");
+    assert.equal(live.size, 0);
+    await assert.rejects(raceWithTimeout(Promise.reject(new Error("x")), 5000));
+    assert.equal(live.size, 0);
+  } finally {
+    globalThis.setTimeout = realSet;
+    globalThis.clearTimeout = realClear;
+  }
+});
+
+test("R2#5 raceWithTimeout resolves undefined on timeout", async () => {
+  const never = new Promise<string>(() => {});
+  assert.equal(await raceWithTimeout(never, 10), undefined);
 });

@@ -110,6 +110,11 @@ export async function upsertPushTarget(
     if (stored) {
       try {
         await api.update(stored, value);
+        if (cancelled()) {
+          // Signed out mid-update: keep the token armed for the next sign-in.
+          safeSet(store, PUSH_PENDING_TOKEN_KEY, value);
+          return { ok: false, pending: true, error: "cancelled" };
+        }
         safeRemove(store, PUSH_PENDING_TOKEN_KEY);
         return { ok: true, targetId: stored, action: "updated" };
       } catch (e) {
@@ -118,6 +123,8 @@ export async function upsertPushTarget(
         // Deleted server-side, expired session, or not owned → recreate.
         safeRemove(store, PUSH_TARGET_ID_KEY);
         safeRemove(store, PUSH_TARGET_USER_KEY);
+        // The id is dead: a later 409 on create must not retry it.
+        stored = null;
       }
     }
     if (cancelled()) {
@@ -275,5 +282,59 @@ export async function registerPushOnce(
   } finally {
     if (timer !== undefined) clearTimeout(timer);
     await Promise.all(handles.map((h) => h.remove().catch(() => undefined)));
+  }
+}
+
+/** Result of a native registration attempt, as reported to the UI. */
+export type PushRegisterResult = {
+  registered: boolean;
+  deferred: boolean;
+  token?: string;
+  error?: string;
+  /** true when the token was obtained but upsert waits for sign-in / retry */
+  pending?: boolean;
+};
+
+/** Map a token + Appwrite sync result to the UI result: registered only on success. */
+export function toPushRegisterResult(
+  token: string,
+  sync: { ok: boolean; pending?: boolean; error?: string },
+): PushRegisterResult {
+  if (sync.ok) return { registered: true, deferred: false, token };
+  return { registered: false, deferred: true, token, pending: Boolean(sync.pending), error: sync.error };
+}
+
+/**
+ * Resume flow: flush a pending token, then re-register — unless a sign-out
+ * bumped the epoch meanwhile (never start a fresh, uncancelled registration).
+ */
+export async function resumePushWithEpoch(
+  getEpoch: () => number,
+  flush: (isCancelled: () => boolean) => Promise<unknown>,
+  register: () => Promise<PushRegisterResult>,
+): Promise<PushRegisterResult> {
+  const epoch = getEpoch();
+  const isCancelled = () => epoch !== getEpoch();
+  try {
+    await flush(isCancelled);
+  } catch {
+    /* retried by register below */
+  }
+  if (isCancelled()) return { registered: false, deferred: true, error: "cancelled" };
+  return register();
+}
+
+/** Await `p` for at most `ms`; the timer is always cleared. */
+export async function raceWithTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<undefined>((r) => {
+        timer = setTimeout(() => r(undefined), ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }

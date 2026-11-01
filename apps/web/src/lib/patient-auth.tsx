@@ -1632,10 +1632,8 @@ export function PatientAuthProvider({
       if (isNativePlatform()) {
         try {
           const { unregisterNativePushTarget } = await import("./native-notifications");
-          await Promise.race([
-            unregisterNativePushTarget(),
-            new Promise<void>((r) => setTimeout(r, 5000)),
-          ]);
+          const { raceWithTimeout } = await import("./push-target-sync");
+          await raceWithTimeout(unregisterNativePushTarget(), 5000); // timer cleared in finally
         } catch {}
       }
       try {

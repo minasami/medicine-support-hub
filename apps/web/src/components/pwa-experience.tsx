@@ -174,6 +174,15 @@ export function PwaExperience() {
           if (push.registered) {
             setPushDeferred(false);
             setMessage(t("Notifications are enabled for this device.", "تم تفعيل الإشعارات لهذا الجهاز."));
+          } else if (push.pending) {
+            // Token obtained but not yet synced (signed out / offline): retried later.
+            setPushDeferred(true);
+            setMessage(t(
+              "Notifications will be enabled once you're signed in and online.",
+              "سيتم تفعيل الإشعارات بعد تسجيل الدخول والاتصال بالإنترنت.",
+            ));
+          } else if (push.deferred) {
+            setPushDeferred(true);
           }
         }).catch(() => undefined);
       } else if (status === "denied") {
@@ -377,6 +386,15 @@ export function PwaExperience() {
         if (push.registered) {
           setPushDeferred(false);
           setMessage(t("Notifications are enabled for this device.", "تم تفعيل الإشعارات لهذا الجهاز."));
+        } else if (push.pending) {
+          // Token obtained but not yet synced (signed out / offline): retried later.
+          setPushDeferred(true);
+          setMessage(t(
+            "Notifications will be enabled once you're signed in and online.",
+            "سيتم تفعيل الإشعارات بعد تسجيل الدخول والاتصال بالإنترنت.",
+          ));
+        } else if (push.deferred) {
+          setPushDeferred(true);
         }
       }).catch(() => undefined);
     } catch (cause) {

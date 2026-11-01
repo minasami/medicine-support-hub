@@ -23,7 +23,13 @@ import {
   removeAppwritePushTarget,
   syncPushTokenToAppwrite,
 } from "@/lib/appwrite-push";
-import { registerPushOnce, withBackoff } from "@/lib/push-target-sync";
+import {
+  registerPushOnce,
+  resumePushWithEpoch,
+  toPushRegisterResult,
+  withBackoff,
+  type PushRegisterResult,
+} from "@/lib/push-target-sync";
 
 export type NativePermissionState =
   | "prompt"
@@ -161,14 +167,6 @@ export async function requestNativeNotificationPermission(): Promise<NativePermi
   }
 }
 
-type PushRegisterResult = {
-  registered: boolean;
-  deferred: boolean;
-  token?: string;
-  error?: string;
-  /** true when the token was obtained but upsert waits for sign-in */
-  pending?: boolean;
-};
 
 const REGISTER_ATTEMPT_TIMEOUT_MS = 8000;
 
@@ -229,13 +227,7 @@ export async function tryRegisterNativePush(): Promise<PushRegisterResult> {
       );
       if (isCancelled()) throw new PushRegistrationCancelled();
       const sync = await syncPushTokenToAppwrite(token, { isCancelled });
-      return {
-        registered: true,
-        deferred: false,
-        token,
-        pending: !sync.ok && Boolean(sync.pending),
-        error: sync.ok ? undefined : sync.error,
-      };
+      return toPushRegisterResult(token, sync);
     } catch (cause) {
       return {
         registered: false,
@@ -258,13 +250,11 @@ export async function resumeNativePushRegistration(): Promise<PushRegisterResult
   if (!isNativePlatform() || !isRemotePushConfigured()) {
     return { registered: false, deferred: true, error: "skipped" };
   }
-  const epoch = pushEpoch;
-  try {
-    await flushPendingPushToken({ isCancelled: () => epoch !== pushEpoch });
-  } catch {
-    /* retried by register below */
-  }
-  return tryRegisterNativePush();
+  return resumePushWithEpoch(
+    () => pushEpoch,
+    (isCancelled) => flushPendingPushToken({ isCancelled }),
+    tryRegisterNativePush,
+  );
 }
 
 /** Sign-out hook: delete this device's push target while the session is valid. */
