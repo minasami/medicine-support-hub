@@ -1346,6 +1346,25 @@ export function PatientAuthProvider({
     }
   }
 
+  // Push target registration on launch (existing session) and after sign-in.
+  // Only runs when permission is already granted — never prompts.
+  const signedInUserId = session?.user?.id ?? null;
+  useEffect(() => {
+    if (!signedInUserId || !isNativePlatform()) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { resumeNativePushRegistration } = await import("./native-notifications");
+        if (!cancelled) await resumeNativePushRegistration();
+      } catch (err) {
+        console.warn("Push registration resume notice:", err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [signedInUserId]);
+
   const oauthBootstrapped = useRef(false);
 
   // Complete OAuth token / recover Appwrite cookie session once on mount.
@@ -1602,10 +1621,20 @@ export function PatientAuthProvider({
 
   function signOut() {
     if (appwriteClient) {
-      try {
-        const account = new AppwriteAccount(appwriteClient);
-        account.deleteSession("current").catch(() => {});
-      } catch {}
+      const client = appwriteClient;
+      void (async () => {
+        // Delete this device's push target while the session is still valid.
+        if (isNativePlatform()) {
+          try {
+            const { unregisterNativePushTarget } = await import("./native-notifications");
+            await unregisterNativePushTarget();
+          } catch {}
+        }
+        try {
+          const account = new AppwriteAccount(client);
+          await account.deleteSession("current").catch(() => {});
+        } catch {}
+      })();
     }
     applySession(null);
     setProfile(null);

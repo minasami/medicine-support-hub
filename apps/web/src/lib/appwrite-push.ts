@@ -11,6 +11,14 @@
 import { ID, Permission, Query, Role } from "appwrite";
 import { Capacitor } from "@capacitor/core";
 import { account, databases } from "@/lib/appwrite";
+import {
+  type KeyValueStore,
+  type PushTargetApi,
+  PUSH_LAST_TOKEN_KEY,
+  flushPendingPushToken as flushPendingPushToken_,
+  removePushTarget,
+  upsertPushTarget,
+} from "@/lib/push-target-sync";
 
 const DATABASE_ID =
   (typeof import.meta !== "undefined" &&
@@ -24,63 +32,55 @@ const PROVIDER_ID =
       ?.VITE_APPWRITE_MESSAGING_PROVIDER_ID) ||
   undefined;
 
-const TARGET_STORAGE_KEY = "msh_appwrite_push_target_id";
-
-function readStoredTargetId(): string | null {
+function storage(): KeyValueStore {
   try {
-    return localStorage.getItem(TARGET_STORAGE_KEY);
+    if (typeof localStorage !== "undefined") return localStorage;
   } catch {
-    return null;
+    /* fall through */
   }
+  const mem = new Map<string, string>();
+  return {
+    getItem: (k) => mem.get(k) ?? null,
+    setItem: (k, v) => void mem.set(k, v),
+    removeItem: (k) => void mem.delete(k),
+  };
 }
 
-function storeTargetId(id: string) {
-  try {
-    localStorage.setItem(TARGET_STORAGE_KEY, id);
-  } catch {
-    /* ignore */
-  }
-}
+const pushTargetApi: PushTargetApi = {
+  async isSignedIn() {
+    try {
+      await account.get();
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  async create(targetId, token) {
+    await account.createPushTarget(targetId, token, PROVIDER_ID || undefined);
+  },
+  async update(targetId, token) {
+    await account.updatePushTarget(targetId, token);
+  },
+  async remove(targetId) {
+    await account.deletePushTarget(targetId);
+  },
+  newId: () => ID.unique(),
+};
 
-/** Register / refresh device token with Appwrite Messaging + optional mirror. */
+/**
+ * Register / refresh device token with Appwrite Messaging + optional mirror.
+ * Not signed in → token is kept pending (flushPendingPushToken after sign-in).
+ */
 export async function syncPushTokenToAppwrite(token: string): Promise<{
   ok: boolean;
   targetId?: string;
   mirrored?: boolean;
+  pending?: boolean;
   error?: string;
 }> {
-  if (!token?.trim()) return { ok: false, error: "empty_token" };
-
-  try {
-    await account.get();
-  } catch {
-    return { ok: false, error: "not_authenticated" };
-  }
-
-  let targetId = readStoredTargetId();
-  try {
-    if (targetId) {
-      try {
-        await account.updatePushTarget(targetId, token);
-      } catch {
-        targetId = ID.unique();
-        await account.createPushTarget(
-          targetId,
-          token,
-          PROVIDER_ID || undefined,
-        );
-        storeTargetId(targetId);
-      }
-    } else {
-      targetId = ID.unique();
-      await account.createPushTarget(targetId, token, PROVIDER_ID || undefined);
-      storeTargetId(targetId);
-    }
-  } catch (e) {
-    return {
-      ok: false,
-      error: e instanceof Error ? e.message : String(e),
-    };
+  const result = await upsertPushTarget(token, pushTargetApi, storage());
+  if (!result.ok) {
+    return { ok: false, pending: result.pending, error: result.error };
   }
 
   // Best-effort mirror for sendPush audience fallback / admin visibility
@@ -91,7 +91,22 @@ export async function syncPushTokenToAppwrite(token: string): Promise<{
     mirrored = false;
   }
 
-  return { ok: true, targetId, mirrored };
+  return { ok: true, targetId: result.targetId, mirrored };
+}
+
+/** Upsert a token that arrived while signed out. No-op when nothing pending. */
+export async function flushPendingPushToken() {
+  const result = await flushPendingPushToken_(pushTargetApi, storage());
+  if (result?.ok) {
+    const token = storage().getItem(PUSH_LAST_TOKEN_KEY);
+    if (token) void mirrorFcmToken(token).catch(() => false);
+  }
+  return result;
+}
+
+/** Delete this device's push target. Call while the session is still valid. */
+export async function removeAppwritePushTarget() {
+  return removePushTarget(pushTargetApi, storage());
 }
 
 /** @deprecated use syncPushTokenToAppwrite — kept for call-site compatibility */

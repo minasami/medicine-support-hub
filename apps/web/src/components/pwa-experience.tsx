@@ -372,15 +372,13 @@ export function PwaExperience() {
 
       // Optional remote push — skipped entirely when FCM is not configured;
       // never requests a second permission dialog.
-      try {
-        const push = await tryRegisterNativePush();
+      // Non-blocking: registration retries with backoff and may take a while.
+      void tryRegisterNativePush().then((push) => {
         if (push.registered) {
           setPushDeferred(false);
           setMessage(t("Notifications are enabled for this device.", "تم تفعيل الإشعارات لهذا الجهاز."));
         }
-      } catch {
-        /* cloud push deferred — local permission already succeeded */
-      }
+      }).catch(() => undefined);
     } catch (cause) {
       // If Activity recreated mid-request, resume handler finalizes from flow marker.
       const flow = readNativeEnableFlow();
