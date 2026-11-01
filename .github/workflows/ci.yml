@@ -48,6 +48,9 @@ jobs:
       - name: Locale detection and storage regressions
         run: pnpm test:i18n-locale
 
+      - name: Push target registration regressions
+        run: pnpm test:push-target
+
       - name: Typecheck
         run: pnpm run typecheck
 

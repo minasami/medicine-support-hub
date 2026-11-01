@@ -18,7 +18,18 @@ import {
   IOSSettings,
   NativeSettings,
 } from "capacitor-native-settings";
-import { syncPushTokenToAppwrite } from "@/lib/appwrite-push";
+import {
+  flushPendingPushToken,
+  removeAppwritePushTarget,
+  syncPushTokenToAppwrite,
+} from "@/lib/appwrite-push";
+import {
+  registerPushOnce,
+  resumePushWithEpoch,
+  toPushRegisterResult,
+  withBackoff,
+  type PushRegisterResult,
+} from "@/lib/push-target-sync";
 
 export type NativePermissionState =
   | "prompt"
@@ -156,86 +167,103 @@ export async function requestNativeNotificationPermission(): Promise<NativePermi
   }
 }
 
+
+const REGISTER_ATTEMPT_TIMEOUT_MS = 8000;
+
+class PushRegistrationCancelled extends Error {
+  constructor() {
+    super("cancelled");
+  }
+}
+
+/**
+ * Sequence counter: bumped on sign-out / account switch so any in-flight
+ * registration stops before writing a push target for the old session.
+ */
+let pushEpoch = 0;
+export function cancelNativePushRegistration() {
+  pushEpoch++;
+  inFlight = null;
+}
+
+let inFlight: Promise<PushRegisterResult> | null = null;
+
 /**
  * Optional FCM/APNs registration. Safe when google-services.json is missing:
- * returns deferred without calling register() or requesting a second permission.
+ * returns deferred without calling register() or requesting a permission.
+ * Never requests permission — only proceeds when already granted.
+ * Retries register() with exponential backoff instead of dropping on timeout.
+ * The token is upserted as an Appwrite push target, or kept pending until sign-in.
  */
-export async function tryRegisterNativePush(): Promise<{
-  registered: boolean;
-  deferred: boolean;
-  token?: string;
-  error?: string;
-}> {
+export async function tryRegisterNativePush(): Promise<PushRegisterResult> {
   if (!isNativePlatform()) {
     return { registered: false, deferred: true, error: "not_native" };
   }
   if (!isRemotePushConfigured()) {
     return { registered: false, deferred: true, error: "fcm_not_configured" };
   }
+  if (inFlight) return inFlight;
 
-  try {
-    // Permission already handled by LocalNotifications — never request again.
-    const perm = await PushNotifications.checkPermissions();
-    if (perm.receive !== "granted") {
-      return { registered: false, deferred: true, error: "permission_not_granted" };
-    }
-
-    return await new Promise((resolve) => {
-      let settled = false;
-      const finish = (result: {
-        registered: boolean;
-        deferred: boolean;
-        token?: string;
-        error?: string;
-      }) => {
-        if (settled) return;
-        settled = true;
-        void PushNotifications.removeAllListeners().catch(() => undefined);
-        resolve(result);
+  const epoch = pushEpoch;
+  const isCancelled = () => epoch !== pushEpoch;
+  // eslint-disable-next-line prefer-const
+  let run: Promise<PushRegisterResult> | undefined;
+  run = (async (): Promise<PushRegisterResult> => {
+    try {
+      const perm = await PushNotifications.checkPermissions();
+      if (perm.receive !== "granted") {
+        return { registered: false, deferred: true, error: "permission_not_granted" };
+      }
+      const token = await withBackoff(
+        async () => {
+          if (isCancelled()) throw new PushRegistrationCancelled();
+          return registerPushOnce(PushNotifications, REGISTER_ATTEMPT_TIMEOUT_MS);
+        },
+        {
+          attempts: 4,
+          baseMs: 2000,
+          shouldRetry: (e) => !(e instanceof PushRegistrationCancelled) && !isCancelled(),
+        },
+      );
+      if (isCancelled()) throw new PushRegistrationCancelled();
+      const sync = await syncPushTokenToAppwrite(token, { isCancelled });
+      return toPushRegisterResult(token, sync);
+    } catch (cause) {
+      return {
+        registered: false,
+        deferred: true,
+        error: cause instanceof Error ? cause.message : String(cause),
       };
+    } finally {
+      if (inFlight === run) inFlight = null;
+    }
+  })();
+  inFlight = run;
+  return run!;
+}
 
-      const timer = window.setTimeout(() => {
-        finish({
-          registered: false,
-          deferred: true,
-          error: "registration_timeout",
-        });
-      }, 8000);
+/**
+ * Silent resume on app launch / after sign-in: flush a pending token, then
+ * re-register (tokens rotate) — only if permission is ALREADY granted.
+ */
+export async function resumeNativePushRegistration(): Promise<PushRegisterResult> {
+  if (!isNativePlatform() || !isRemotePushConfigured()) {
+    return { registered: false, deferred: true, error: "skipped" };
+  }
+  return resumePushWithEpoch(
+    () => pushEpoch,
+    (isCancelled) => flushPendingPushToken({ isCancelled }),
+    tryRegisterNativePush,
+  );
+}
 
-      void PushNotifications.addListener("registration", (token) => {
-        window.clearTimeout(timer);
-        void syncPushTokenToAppwrite(token.value);
-        finish({
-          registered: true,
-          deferred: false,
-          token: token.value,
-        });
-      });
-
-      void PushNotifications.addListener("registrationError", (err) => {
-        window.clearTimeout(timer);
-        finish({
-          registered: false,
-          deferred: true,
-          error: String(err?.error || "registration_error"),
-        });
-      });
-
-      void PushNotifications.register().catch((cause) => {
-        window.clearTimeout(timer);
-        finish({
-          registered: false,
-          deferred: true,
-          error: cause instanceof Error ? cause.message : String(cause),
-        });
-      });
-    });
-  } catch (cause) {
-    return {
-      registered: false,
-      deferred: true,
-      error: cause instanceof Error ? cause.message : String(cause),
-    };
+/** Sign-out hook: delete this device's push target while the session is valid. */
+export async function unregisterNativePushTarget(): Promise<void> {
+  cancelNativePushRegistration();
+  try {
+    await removeAppwritePushTarget();
+  } catch {
+    /* best effort */
   }
 }
 
