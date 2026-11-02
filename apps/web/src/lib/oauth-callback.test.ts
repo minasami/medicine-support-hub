@@ -151,3 +151,34 @@ test("classifyOAuthReason maps only to allowlisted codes", () => {
   assert.equal(classifyOAuthReason(""), "unknown");
   assert.equal(classifyOAuthReason(null), "unknown");
 });
+
+test("createOAuthCompletionGuard: concurrent calls with same secret create one session", async () => {
+  const { createOAuthCompletionGuard } = await import("./oauth-callback.ts");
+  const guard = createOAuthCompletionGuard<{ $id: string }>();
+  let creates = 0;
+  const account = {
+    async get() { return { $id: "u1" }; },
+    async deleteSession() { return undefined; },
+    async createSession(_u: string, _s: string) {
+      creates++;
+      await new Promise((r) => setTimeout(r, 10));
+      if (creates > 1) throw new Error("secret already used");
+      return { $id: "sess1" };
+    },
+  };
+  const run = () => guard("sec", () => createSessionReplacingCurrent(account, "u1", "sec"));
+  const [a, b] = await Promise.all([run(), run()]);
+  assert.equal(creates, 1);
+  assert.deepEqual(a, { $id: "sess1" });
+  assert.strictEqual(a, b);
+  // Replay after completion is ignored.
+  assert.equal(await run(), null);
+  assert.equal(creates, 1);
+});
+
+test("createOAuthCompletionGuard: failure is not remembered, allows retry", async () => {
+  const { createOAuthCompletionGuard } = await import("./oauth-callback.ts");
+  const guard = createOAuthCompletionGuard<string>();
+  await assert.rejects(guard("s", async () => { throw new Error("x"); }));
+  assert.equal(await guard("s", async () => "ok"), "ok");
+});

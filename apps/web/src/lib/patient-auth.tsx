@@ -21,7 +21,10 @@ import {
   rememberOAuthNext,
   stripOAuthParamsFromUrl,
 } from "@/lib/native-oauth";
-import { createSessionReplacingCurrent } from "@/lib/oauth-callback";
+import { createOAuthCompletionGuard, createSessionReplacingCurrent } from "@/lib/oauth-callback";
+
+// Module-level so duplicate appUrlOpen / getLaunchUrl deliveries share one exchange.
+const oauthCompletionGuard = createOAuthCompletionGuard<SupabaseSession>();
 // Local-fallback dataset, loaded on demand by the fallback paths below (all inside tryAppwriteFetch)
 // instead of at startup: the fresher /data copy first (it used to be fetched at module load and replace
 // the bundled one), the bundled copy (own ~350 KB chunk, no longer in the entry bundle) if that fails.
@@ -1068,11 +1071,20 @@ export function PatientAuthProvider({
 
   async function completeOAuthToken(userId: string, secret: string) {
     if (!appwriteClient) throw new Error("Appwrite client unavailable");
-    const account = new AppwriteAccount(appwriteClient);
-    // Replaces a stale session (e.g. another Google account) instead of failing.
-    const appwriteSession = await createSessionReplacingCurrent(account, userId, secret);
-    const user = await account.get();
-    return applyAppwriteUserSession(user, appwriteSession.$id);
+    const client = appwriteClient;
+    // The secret is single-use: concurrent/duplicate callbacks share one exchange,
+    // and a replay of an already-completed secret reuses the current session.
+    const result = await oauthCompletionGuard(secret, async () => {
+      const account = new AppwriteAccount(client);
+      // Replaces a stale session (e.g. another Google account) instead of failing.
+      const appwriteSession = await createSessionReplacingCurrent(account, userId, secret);
+      const user = await account.get();
+      return applyAppwriteUserSession(user, appwriteSession.$id);
+    });
+    if (result) return result;
+    const existing = loadSession() ?? (await recoverAppwriteSession());
+    if (!existing) throw new Error("OAuth callback already handled");
+    return existing;
   }
 
   async function recoverAppwriteSession(): Promise<SupabaseSession | null> {

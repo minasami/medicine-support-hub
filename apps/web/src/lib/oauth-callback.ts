@@ -129,3 +129,33 @@ export async function createSessionReplacingCurrent(
     return await account.createSession(userId, secret);
   }
 }
+
+/**
+ * Deduplicates OAuth completion by secret. Concurrent/duplicate calls with the
+ * same (single-use) secret share one in-flight promise; secrets that already
+ * completed successfully are remembered so a replay is ignored (returns null).
+ */
+export function createOAuthCompletionGuard<T>(maxRemembered = 20) {
+  const inFlight = new Map<string, Promise<T>>();
+  const completed = new Set<string>();
+  return function run(secret: string, fn: () => Promise<T>): Promise<T | null> {
+    const pending = inFlight.get(secret);
+    if (pending) return pending;
+    if (completed.has(secret)) return Promise.resolve(null);
+    const p = (async () => {
+      try {
+        const result = await fn();
+        completed.add(secret);
+        if (completed.size > maxRemembered) {
+          const oldest = completed.values().next().value;
+          if (oldest !== undefined) completed.delete(oldest);
+        }
+        return result;
+      } finally {
+        inFlight.delete(secret);
+      }
+    })();
+    inFlight.set(secret, p);
+    return p;
+  };
+}
