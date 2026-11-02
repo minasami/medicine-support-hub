@@ -241,3 +241,31 @@ test("reports go through the server; reporter and admin team can read them", asy
   // admin team can read quotes/messages too
   assert.equal((await fa.asUser("teamadmin").getDocument(DB, srv.C.quotes, q1)).$id, q1);
 });
+
+test("duplicate check: an older declined quote cannot mask an active one", async () => {
+  const { fa, call, reqId, q1 } = await seeded();
+  // Simulate legacy data: a declined quote from p1 created before the active one sorts first.
+  const quotes = fa.raw(srv.C.quotes);
+  const rest = [...quotes.entries()];
+  quotes.clear();
+  quotes.set("a_old_declined", { $id: "a_old_declined", $permissions: [], request_id: reqId, provider_user_id: "p1", buyer_id: "b", status: "declined", valid_until: "2020-01-01T00:00:00Z" });
+  for (const [k, v] of rest) quotes.set(k, v);
+  const firstMatch = [...fa.raw(srv.C.quotes).values()].filter((d) => d.request_id === reqId && d.provider_user_id === "p1");
+  assert.ok(firstMatch.length >= 2);
+  assert.equal(fa.raw(srv.C.quotes).get(q1).status, "pending");
+  assert.equal((await call("p1", { action: "submit_quote", request_id: reqId, price_egp: 99, valid_hours: 5 })).status, 409);
+});
+
+test("query helpers emit the documented Appwrite wire format", () => {
+  assert.deepEqual(JSON.parse(srv.mq.contains("categories", "home_nursing")), { method: "contains", attribute: "categories", values: ["home_nursing"] });
+});
+
+test("provisioning declares an index for every query", async () => {
+  const { MARKETPLACE_COLLECTIONS } = await import("../provision-marketplace-collections.mjs");
+  const idx = Object.fromEntries(MARKETPLACE_COLLECTIONS.map((c) => [c.id, c.indexes.map(([, a]) => a.join(","))]));
+  for (const [col, attrs] of [
+    ["mkt_providers", "owner_id"], ["mkt_providers", "categories"], ["mkt_listings", "provider_id"], ["mkt_listings", "active"],
+    ["mkt_requests", "buyer_id,$createdAt"], ["mkt_requests", "category,status,$createdAt"], ["mkt_quotes", "request_id"],
+    ["mkt_quotes", "request_id,status"], ["mkt_quotes", "request_id,provider_user_id,status"], ["mkt_messages", "quote_id,timestamp"],
+  ]) assert.ok(idx[col].includes(attrs), `${col} index on ${attrs}`);
+});

@@ -19,6 +19,21 @@ const APPLY = process.argv.includes("--apply");
 const s = (key, size = 255, required = false, extra = {}) => ({ key, type: "string", size, required, ...extra });
 const b = (key, def) => ({ key, type: "boolean", required: false, default: def });
 
+/*
+ * Index audit (every listDocuments query in apps/web/src/lib/marketplace/api.ts and
+ * functions/marketplace-service/src/main.js -> index used):
+ *   providers  owner_id=                                   -> owner_id            (api.myProvider, main.providerOf)
+ *   providers  categories contains                          -> categories          (main.createRequest)
+ *   listings   provider_id=                                 -> provider_id         (api.listListings by provider)
+ *   listings   active=                                      -> active              (api.listListings public)
+ *   requests   buyer_id= order $createdAt desc              -> buyer_created       (api.myRequests)
+ *   requests   category in, status in, order $createdAt     -> category_status_created (api.openRequestsFor)
+ *   quotes     request_id=                                  -> request_id          (api.quotesFor, main.respondQuote accept)
+ *   quotes     request_id=, status=                         -> request_status      (main.respondQuote decline)
+ *   quotes     request_id=, provider_user_id=, status in    -> request_provider_status (main.submitQuote duplicate check)
+ *   messages   quote_id= order timestamp asc                -> quote_ts            (api.listMessages)
+ *   reports / demand_signals: not queried by the app yet (status / category_area for the admin views).
+ */
 export const MARKETPLACE_COLLECTIONS = [
   {
     id: "mkt_providers", name: "Marketplace providers", create: [],
@@ -30,19 +45,19 @@ export const MARKETPLACE_COLLECTIONS = [
     id: "mkt_listings", name: "Marketplace service listings", create: [],
     attrs: [s("provider_id", 36, true), s("owner_id", 36, true), s("category", 40, true), s("title", 120, true), s("description", 1000),
       { key: "price_from_egp", type: "double", required: false }, b("active", true)],
-    indexes: [["provider_id", ["provider_id"]], ["category_active", ["category", "active"]]],
+    indexes: [["provider_id", ["provider_id"]], ["category_active", ["category", "active"]], ["active", ["active"]]],
   },
   {
     id: "mkt_requests", name: "Marketplace service requests", create: [],
     attrs: [s("buyer_id", 36, true), s("category", 40, true), s("description", 1000, true), s("city", 64, true), s("area", 64),
       s("preferred_time", 40), s("status", 20, true), s("timeline", 4000), s("accepted_quote_id", 36), s("accepted_provider_user_id", 36)],
-    indexes: [["buyer_id", ["buyer_id"]], ["category_status", ["category", "status"]]],
+    indexes: [["buyer_id", ["buyer_id"]], ["buyer_created", ["buyer_id", "$createdAt"]], ["category_status", ["category", "status"]], ["category_status_created", ["category", "status", "$createdAt"]]],
   },
   {
     id: "mkt_quotes", name: "Marketplace quotes", create: [],
     attrs: [s("request_id", 36, true), s("provider_id", 36, true), s("provider_user_id", 36, true), s("buyer_id", 36, true),
       { key: "price_egp", type: "double", required: true }, s("notes", 1000), { key: "valid_until", type: "datetime", required: true }, s("status", 20, true)],
-    indexes: [["request_id", ["request_id"]], ["request_provider", ["request_id", "provider_user_id"]]],
+    indexes: [["request_id", ["request_id"]], ["request_status", ["request_id", "status"]], ["request_provider", ["request_id", "provider_user_id"]], ["request_provider_status", ["request_id", "provider_user_id", "status"]]],
   },
   {
     id: "mkt_messages", name: "Marketplace per-quote chat", create: [],
@@ -107,7 +122,7 @@ async function main() {
     }
   }
 }
-main().catch((e) => {
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => {
   console.error(e);
   process.exit(1);
 });

@@ -3,9 +3,11 @@
  * Mirrors apps/web/src/lib/marketplace/rules.ts (statuses, transitions, matching,
  * permission strings). scripts/tests/marketplace-service.test.mjs fails if they drift.
  *
- * Model: documentSecurity=true. Clients may only CREATE listings, reports and demand
- * signals. Providers, requests, quotes and chat messages are written ONLY by this
- * function (server key), so clients can never set status, verified or suspended.
+ * Model: documentSecurity=true and ALL writes are server-only. No mkt_* collection grants
+ * clients create/update/delete; providers, listings, requests, quotes, per-quote chat
+ * messages, reports and demand signals are written ONLY by this function (server key).
+ * Document ACLs are read-only, so clients can never set status, verified or suspended,
+ * forge listings/reports/demand signals, or change another user's data.
  */
 export const C = Object.freeze({
   providers: "mkt_providers",
@@ -15,6 +17,15 @@ export const C = Object.freeze({
   messages: "mkt_messages",
   reports: "mkt_reports",
   demand: "mkt_demand_signals",
+});
+/**
+ * Query helpers missing from the shared (byte-identical) rx-access.js `q`. Same wire format as the
+ * official SDK's Query.contains: {"method":"contains","attribute":..,"values":[..]}. Per the Appwrite
+ * docs, `contains` matches documents whose ARRAY attribute contains any of the given elements;
+ * `equal` compares the whole attribute value and is not the documented array-membership query.
+ */
+export const mq = Object.freeze({
+  contains: (attribute, value) => JSON.stringify({ method: "contains", attribute, values: Array.isArray(value) ? value : [value] }),
 });
 export const CATEGORY_IDS = Object.freeze(["home_nursing", "equipment_rental", "delivery_errands", "caregiving", "physio_home", "lab_home_collection"]);
 export const ADMIN_LABELS = Object.freeze(["admin", "platform_admin", "super_admin"]);

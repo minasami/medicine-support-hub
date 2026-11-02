@@ -18,7 +18,7 @@
  */
 import { DB, HttpError, extractJwt, q, restDeps, uniqueId } from "./rx-access.js";
 import {
-  C, CATEGORY_IDS, REPORT_TARGETS, actorFor, buildDemandSignal, demandDocPermissions, listingDocPermissions, reportDocPermissions, appendTimeline, canMessageOnQuote, canTransition, isAdmin, isQuoteValid, messageDocPermissions,
+  C, CATEGORY_IDS, REPORT_TARGETS, mq, actorFor, buildDemandSignal, demandDocPermissions, listingDocPermissions, reportDocPermissions, appendTimeline, canMessageOnQuote, canTransition, isAdmin, isQuoteValid, messageDocPermissions,
   parseTimeline, providerDocPermissions, providerMatches, quoteDocPermissions, requestDocPermissions, validateQuoteInput,
 } from "./market-access.js";
 
@@ -112,7 +112,7 @@ export async function createRequest(deps, caller, body) {
     { buyer_id: caller.$id, category, description, city, area: str(body.area, 64), preferred_time: str(body.preferred_time, 40), status: "requested", timeline: JSON.stringify(timeline) },
     requestDocPermissions(),
   );
-  const providers = (await db.listDocuments(DB, C.providers, [JSON.stringify({ method: "contains", attribute: "categories", values: [category] }), q.limit(100)])).documents || [];
+  const providers = (await db.listDocuments(DB, C.providers, [mq.contains("categories", category), q.limit(100)])).documents || [];
   const matched = providers.filter((p) => p.owner_id !== caller.$id && providerMatches(p, doc));
   await logDemand(db, "request_created", category, city);
   if (!matched.length) await logDemand(db, "no_match", category, city);
@@ -143,8 +143,11 @@ export async function submitQuote(deps, caller, body) {
   const input = { price_egp: Number(body.price_egp), valid_hours: Number(body.valid_hours), notes: str(body.notes, 1000) };
   const bad = validateQuoteInput(input);
   if (bad) throw new HttpError(400, `Invalid ${bad}`);
-  const dup = await db.listDocuments(DB, C.quotes, [q.equal("request_id", req.$id), q.equal("provider_user_id", caller.$id), q.limit(1)]);
-  if ((dup.documents || []).some((d) => d.status === "pending" || d.status === "accepted")) throw new HttpError(409, "You already quoted on this request");
+  // Filter on active statuses in the query itself so older declined quotes can never mask an active one.
+  const dup = await db.listDocuments(DB, C.quotes, [
+    q.equal("request_id", req.$id), q.equal("provider_user_id", caller.$id), q.equal("status", ["pending", "accepted"]), q.limit(25),
+  ]);
+  if ((dup.documents || []).length) throw new HttpError(409, "You already quoted on this request");
   const quote = await db.createDocument(
     DB, C.quotes, uniqueId(),
     {
