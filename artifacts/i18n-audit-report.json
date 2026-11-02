@@ -1,6 +1,6 @@
 {
-  "scanned": 190,
-  "localized": 150,
+  "scanned": 187,
+  "localized": 147,
   "gaps": 40,
   "criticalListed": 63,
   "criticalFailures": 0,
@@ -456,11 +456,11 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 69,
+          "line": 76,
           "sample": "New prescription request"
         },
         {
-          "line": 92,
+          "line": 99,
           "sample": "Nearest"
         }
       ],
@@ -473,11 +473,11 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 131,
+          "line": 136,
           "sample": "Notes to patient (alternatives, stock delays…)"
         },
         {
-          "line": 142,
+          "line": 147,
           "sample": "No quotes yet"
         }
       ],

@@ -47,12 +47,14 @@ export function parseOAuthCallbackUrl(url: string): OAuthCallback | null {
       parsed.searchParams.get("userId") || parsed.searchParams.get("user_id") || "";
     const secret = parsed.searchParams.get("secret") || "";
     if (failed) {
-      const err = parseAppwriteError(
-        parsed.searchParams.get("error") || parsed.searchParams.get("error_description"),
-      );
-      if (userId && secret && !parsed.searchParams.has("error")) {
-        return { userId, secret, failed: false };
-      }
+      // A failure path or any error/error_description param always means failure,
+      // even if userId/secret are present.
+      const errRaw = parseAppwriteError(parsed.searchParams.get("error"));
+      const descRaw = parsed.searchParams.get("error_description") || undefined;
+      const err = {
+        type: errRaw.type || (errRaw.message && /^[a-z0-9_.-]+$/i.test(errRaw.message) ? errRaw.message : undefined),
+        message: descRaw || errRaw.message,
+      };
       return {
         userId: "",
         secret: "",
@@ -71,6 +73,20 @@ export function parseOAuthCallbackUrl(url: string): OAuthCallback | null {
 /** Short reason code carried to /patient-auth?oauth=failed&reason=… */
 export function oauthFailureReason(cb: Pick<OAuthCallback, "errorType" | "errorMessage">): string {
   return (cb.errorType || cb.errorMessage || "").slice(0, 120);
+}
+
+/** Fixed allowlist of failure reason codes the UI knows how to describe. */
+export type OAuthReasonCode = "network" | "user_already_exists" | "user_blocked" | "cancelled" | "unknown";
+
+/** Map a raw (untrusted) reason string to a known code. Never render the raw value. */
+export function classifyOAuthReason(raw: string | null | undefined): OAuthReasonCode {
+  const r = String(raw || "").slice(0, 200);
+  if (!r) return "unknown";
+  if (/network|offline|failed to fetch/i.test(r)) return "network";
+  if (/user_already_exists/i.test(r)) return "user_already_exists";
+  if (/user_blocked/i.test(r)) return "user_blocked";
+  if (/cancel|denied|access_denied/i.test(r)) return "cancelled";
+  return "unknown";
 }
 
 export type SessionAccount = {
@@ -99,7 +115,7 @@ export async function createSessionReplacingCurrent(
 ): Promise<{ $id: string }> {
   try {
     const current = await account.get();
-    if (current?.$id && current.$id !== userId) {
+    if (current?.$id) {
       await account.deleteSession("current").catch(() => undefined);
     }
   } catch {
