@@ -44,6 +44,7 @@ export function fakeAppwrite({ collections = {}, teams = {}, files = {} } = {}) 
     for (const raw of queries) {
       const q = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (q.method === "equal" && !q.values.includes(doc[q.attribute])) return false;
+      if (q.method === "contains" && !(Array.isArray(doc[q.attribute]) ? q.values.some((v) => doc[q.attribute].includes(v)) : q.values.some((v) => String(doc[q.attribute] ?? "").includes(v)))) return false;
       if (q.method === "greaterThan" && !(doc[q.attribute] > q.values[0])) return false;
     }
     return true;
