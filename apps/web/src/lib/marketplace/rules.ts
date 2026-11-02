@@ -99,7 +99,7 @@ export const REQUEST_STATUSES = ["requested", "quoted", "accepted", "in_progress
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export type Actor = "buyer" | "provider" | "admin" | "system";
 
-const TRANSITIONS: Record<RequestStatus, Partial<Record<RequestStatus, Actor[]>>> = {
+export const TRANSITIONS: Record<RequestStatus, Partial<Record<RequestStatus, Actor[]>>> = {
   requested: { quoted: ["system", "provider"], cancelled: ["buyer", "admin"] },
   quoted: { quoted: ["system", "provider"], accepted: ["buyer"], requested: ["buyer", "system"], cancelled: ["buyer", "admin"] },
   accepted: { in_progress: ["provider"], cancelled: ["buyer", "provider", "admin"] },
@@ -141,58 +141,71 @@ export function validateQuoteInput(q: { price_egp: number; valid_hours: number; 
 }
 
 // ---------- document permissions (Appwrite permission strings) ----------
-// Mirrors appwrite's Permission.read(Role.user(id)) → 'read("user:ID")'.
+// Mirrors functions/marketplace-service/src/market-access.js (drift is tested).
+// Providers, requests, quotes and messages are written ONLY by the marketplace-service
+// function, so no client-side update permission exists on them (status/verified/suspended
+// can never be written by a browser).
 const perm = (kind: "read" | "update" | "delete", role: string) => `${kind}("${role}")`;
 const user = (id: string) => {
   if (!/^[A-Za-z0-9._-]{1,36}$/.test(id)) throw new Error("invalid user id");
   return `user:${id}`;
 };
-export const ADMIN_ROLE = "label:admin";
+export const ADMIN_LABELS = ["admin", "platform_admin", "super_admin"] as const;
+const adminRead = () => ADMIN_LABELS.map((l) => perm("read", `label:${l}`));
 
-/** Provider profile & listings: public read (directory), owner edits, admin can update (verified flag). */
-export function providerDocPermissions(ownerId: string): string[] {
-  return [perm("read", "any"), perm("update", user(ownerId)), perm("delete", user(ownerId)), perm("update", ADMIN_ROLE)];
+/** Provider profile: public read only; writes go through marketplace-service. */
+export function providerDocPermissions(): string[] {
+  return [perm("read", "any")];
 }
-/**
- * Request: signed-in users may read (providers need to see open requests; no contact details stored). Buyer edits.
- * Once a quote is accepted the buyer re-shares update rights with that provider only (to mark in_progress/completed).
- */
-export function requestDocPermissions(buyerId: string, acceptedProviderUserId?: string | null): string[] {
-  const p = [perm("read", "users"), perm("update", user(buyerId)), perm("delete", user(buyerId)), perm("update", ADMIN_ROLE)];
-  if (acceptedProviderUserId) p.push(perm("update", user(acceptedProviderUserId)));
-  return p;
+/** Listing: public read; owner edits (no sensitive fields on listings). */
+export function listingDocPermissions(ownerId: string): string[] {
+  return [perm("read", "any"), perm("update", user(ownerId)), perm("delete", user(ownerId))];
 }
-/** Quote: only the buyer and the quoting provider can read; both may update (accept/decline vs withdraw). */
+/** Request: signed-in users may read (providers see open requests; no contact details stored). Server-only writes. */
+export function requestDocPermissions(): string[] {
+  return [perm("read", "users")];
+}
+/** Quote: only the buyer and the quoting provider (and admins) can read. Server-only writes. */
 export function quoteDocPermissions(buyerId: string, providerUserId: string): string[] {
-  return [
-    perm("read", user(buyerId)),
-    perm("read", user(providerUserId)),
-    perm("update", user(buyerId)),
-    perm("update", user(providerUserId)),
-    perm("read", ADMIN_ROLE),
-  ];
+  return [perm("read", user(buyerId)), perm("read", user(providerUserId)), ...adminRead()];
 }
-/** Chat message: visible to the two parties (and admins for moderation); immutable. */
-export function messageDocPermissions(buyerId: string, providerUserId: string): string[] {
-  return [perm("read", user(buyerId)), perm("read", user(providerUserId)), perm("read", ADMIN_ROLE)];
-}
+/** Chat message (per-quote thread): the two parties + admins; immutable. */
+export const messageDocPermissions = quoteDocPermissions;
 /** Report: only admins can read. */
 export function reportDocPermissions(): string[] {
-  return [perm("read", ADMIN_ROLE), perm("update", ADMIN_ROLE)];
+  return adminRead();
+}
+/** Collection-level permissions: clients may create only harmless documents. */
+export const COLLECTION_PERMISSIONS: Record<string, string[]> = {
+  mkt_providers: [],
+  mkt_listings: ['create("users")'],
+  mkt_requests: [],
+  mkt_quotes: [],
+  mkt_messages: [],
+  mkt_reports: ['create("users")'],
+  mkt_demand_signals: ['create("users")'],
+};
+export function isAdminLabels(labels: readonly string[] | undefined): boolean {
+  return (labels ?? []).some((l) => (ADMIN_LABELS as readonly string[]).includes(l));
 }
 
 /** Who is acting on a request, derived from ids (never trust a client-provided role). */
-export function actorFor(userId: string, req: { buyer_id: string }, providerUserId?: string | null, isAdmin = false): Actor | null {
-  if (isAdmin) return "admin";
+export function actorFor(userId: string, req: { buyer_id: string; accepted_provider_user_id?: string | null }, isAdmin = false): Actor | null {
   if (userId && userId === req.buyer_id) return "buyer";
-  if (userId && providerUserId && userId === providerUserId) return "provider";
+  if (userId && req.accepted_provider_user_id && userId === req.accepted_provider_user_id) return "provider";
+  if (isAdmin) return "admin";
   return null;
 }
-export function canChat(userId: string, req: { buyer_id: string; accepted_provider_user_id?: string | null }, quotedProviderUserIds: string[]): boolean {
-  if (!userId) return false;
-  if (userId === req.buyer_id) return true;
-  if (req.accepted_provider_user_id) return userId === req.accepted_provider_user_id;
-  return quotedProviderUserIds.includes(userId);
+/** Chat is per quote: buyer <-> that quote's provider. After acceptance only the accepted quote's thread stays open. */
+export function canMessageOnQuote(
+  userId: string,
+  quote: { $id: string; buyer_id: string; provider_user_id: string },
+  req: { status: RequestStatus; accepted_quote_id?: string | null },
+): boolean {
+  if (!userId || (userId !== quote.buyer_id && userId !== quote.provider_user_id)) return false;
+  if (req.status === "cancelled") return false;
+  if (req.accepted_quote_id && req.accepted_quote_id !== quote.$id) return false;
+  return true;
 }
 
 // ---------- demand signals (no PII) ----------

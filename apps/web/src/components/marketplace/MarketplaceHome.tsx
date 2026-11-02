@@ -44,7 +44,7 @@ export default function MarketplaceHome() {
     setBusy(true);
     setMsg(null);
     try {
-      const { doc, matched } = await createRequest(uid, {
+      const { doc, matched } = await createRequest({
         category: c,
         description: description.trim().slice(0, 1000),
         city: city.trim(),

@@ -130,7 +130,7 @@ describe("rx-access policy", () => {
 
   test("rx-access.js copies are byte-identical in every function", () => {
     const canonical = fs.readFileSync(new URL("../../functions/ocr-prescription-parser/src/rx-access.js", import.meta.url), "utf8");
-    for (const fn of ["pharmacy-update-quote", "submit-annotation", "rx-order-service"]) {
+    for (const fn of ["pharmacy-update-quote", "submit-annotation", "rx-order-service", "marketplace-service"]) {
       const copy = fs.readFileSync(new URL(`../../functions/${fn}/src/rx-access.js`, import.meta.url), "utf8");
       assert.equal(copy, canonical, `functions/${fn}/src/rx-access.js drifted from the canonical copy`);
     }

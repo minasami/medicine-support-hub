@@ -4,19 +4,15 @@
  */
 import { ExecutionMethod, ID, Query } from "appwrite";
 import { account, client, databases, functions } from "@/lib/appwrite";
+import { execRx } from "@/lib/rx-exec";
 import {
   MARKET_COLLECTIONS as C,
   MARKET_DB as DB,
-  appendTimeline,
   buildDemandSignal,
-  canTransition,
+  isAdminLabels,
+  listingDocPermissions,
   matchProviders,
-  messageDocPermissions,
-  providerDocPermissions,
-  quoteDocPermissions,
   reportDocPermissions,
-  requestDocPermissions,
-  type Actor,
   type DemandSignal,
   type QuoteStatus,
   type RequestStatus,
@@ -73,7 +69,14 @@ export type QuoteDoc = {
   valid_until: string;
   status: QuoteStatus;
 };
-export type MessageDoc = { $id: string; request_id: string; sender_id: string; message: string; timestamp: string };
+export type MessageDoc = { $id: string; request_id: string; quote_id: string; sender_id: string; message: string; timestamp: string };
+
+/** All privileged writes (status, quotes, provider profile, chat, admin flags) go through this function. */
+async function svc<T = Record<string, unknown>>(action: string, payload: Record<string, unknown>) {
+  const r = await execRx<T & { notify_user_ids?: string[] }>("marketplace-service", { action, ...payload });
+  if (!r.success) throw new Error(r.error || "Request failed");
+  return r;
+}
 
 export const parseTimeline = (r: Pick<RequestDoc, "timeline">): TimelineEntry[] => {
   try {
@@ -85,7 +88,7 @@ export const parseTimeline = (r: Pick<RequestDoc, "timeline">): TimelineEntry[] 
 
 export async function me() {
   const u = await account.get();
-  return { id: u.$id, isAdmin: (u.labels ?? []).includes("admin") };
+  return { id: u.$id, isAdmin: isAdminLabels(u.labels) };
 }
 
 /** Best-effort push through the existing sendPush function; it only reaches users who opted in (registered tokens). */
@@ -112,9 +115,9 @@ export async function myProvider(uid: string) {
   const r = await databases.listDocuments(DB, C.providers, [Query.equal("owner_id", uid), Query.limit(1)]);
   return (r.documents[0] as unknown as ProviderDoc) ?? null;
 }
-export async function saveProvider(uid: string, data: Omit<ProviderDoc, "$id" | "owner_id" | "verified" | "suspended">, existingId?: string) {
-  if (existingId) return databases.updateDocument(DB, C.providers, existingId, data);
-  return databases.createDocument(DB, C.providers, ID.unique(), { ...data, owner_id: uid, verified: false }, providerDocPermissions(uid));
+/** Server-side upsert: verified/suspended can never be set by the client. */
+export async function saveProvider(data: Omit<ProviderDoc, "$id" | "owner_id" | "verified" | "suspended">) {
+  return svc<{ provider_id: string }>("upsert_provider", data);
 }
 export async function listListings(providerId?: string) {
   const q = [Query.limit(100), ...(providerId ? [Query.equal("provider_id", providerId)] : [Query.equal("active", true)])];
@@ -122,30 +125,23 @@ export async function listListings(providerId?: string) {
 }
 export async function saveListing(uid: string, providerId: string, data: Omit<ListingDoc, "$id" | "provider_id" | "owner_id">, id?: string) {
   if (id) return databases.updateDocument(DB, C.listings, id, data);
-  return databases.createDocument(DB, C.listings, ID.unique(), { ...data, provider_id: providerId, owner_id: uid }, providerDocPermissions(uid));
+  return databases.createDocument(DB, C.listings, ID.unique(), { ...data, provider_id: providerId, owner_id: uid }, listingDocPermissions(uid));
 }
 export const deleteListing = (id: string) => databases.deleteDocument(DB, C.listings, id);
-export async function setProviderVerified(id: string, verified: boolean) {
-  return databases.updateDocument(DB, C.providers, id, { verified });
+/** Admin only (enforced server-side by label/team check). */
+export async function setProviderFlags(providerId: string, flags: { verified?: boolean; suspended?: boolean }) {
+  return svc("set_provider_flags", { provider_id: providerId, ...flags });
 }
 
+const notifyAll = (ids: string[] | undefined, title: string, body: string) => (ids ?? []).forEach((id) => void notify(id, title, body));
+
 // ---- requests ----
-export async function createRequest(uid: string, input: { category: ServiceCategory; description: string; city: string; area?: string; preferred_time?: string }) {
-  const timeline = appendTimeline([], "requested", "buyer");
-  const doc = (await databases.createDocument(
-    DB,
-    C.requests,
-    ID.unique(),
-    { ...input, buyer_id: uid, status: "requested", timeline: JSON.stringify(timeline) },
-    requestDocPermissions(uid),
-  )) as unknown as RequestDoc;
+export async function createRequest(input: { category: ServiceCategory; description: string; city: string; area?: string; preferred_time?: string }) {
+  const r = await svc<{ request_id: string; matched: number }>("create_request", input);
   void logDemand("request_created", input.category, input.city);
-  const providers = (await databases.listDocuments(DB, C.providers, [Query.contains("categories", [input.category]), Query.limit(100)]))
-    .documents as unknown as ProviderDoc[];
-  const matched = matchProviders(providers, input);
-  if (!matched.length) void logDemand("no_match", input.category, input.city);
-  for (const p of matched.slice(0, 20)) void notify(p.owner_id, "New service request", "A new request matches your services");
-  return { doc, matched: matched.length };
+  if (!r.matched) void logDemand("no_match", input.category, input.city);
+  notifyAll(r.notify_user_ids, "New service request", "A new request matches your services");
+  return { doc: await getRequest(r.request_id), matched: r.matched };
 }
 export async function myRequests(uid: string) {
   return (await databases.listDocuments(DB, C.requests, [Query.equal("buyer_id", uid), Query.orderDesc("$createdAt"), Query.limit(50)]))
@@ -165,67 +161,43 @@ export async function openRequestsFor(p: ProviderDoc) {
 }
 export const getRequest = async (id: string) => (await databases.getDocument(DB, C.requests, id)) as unknown as RequestDoc;
 
-export async function transition(req: RequestDoc, to: RequestStatus, by: Actor, extra: Partial<RequestDoc> = {}, permissions?: string[]) {
-  if (!canTransition(req.status, to, by)) throw new Error(`Not allowed: ${req.status} → ${to}`);
-  const timeline = appendTimeline(parseTimeline(req), to, by);
-  const { $id: _id, $createdAt: _c, ...data } = { ...extra, status: to, timeline: JSON.stringify(timeline) } as Partial<RequestDoc>;
-  return databases.updateDocument(DB, C.requests, req.$id, data, permissions);
+/** in_progress / completed / cancelled — actor is derived server-side. */
+export async function transition(req: RequestDoc, to: Extract<RequestStatus, "in_progress" | "completed" | "cancelled">) {
+  const r = await svc("transition", { request_id: req.$id, to });
+  notifyAll(r.notify_user_ids, "Request updated", "A service request status changed");
+  return r;
 }
 
 // ---- quotes ----
 export async function quotesFor(requestId: string) {
   return (await databases.listDocuments(DB, C.quotes, [Query.equal("request_id", requestId), Query.limit(50)])).documents as unknown as QuoteDoc[];
 }
-export async function sendQuote(provider: ProviderDoc, req: RequestDoc, input: { price_egp: number; notes?: string; valid_hours: number }) {
-  const valid_until = new Date(Date.now() + input.valid_hours * 3600_000).toISOString();
-  const q = await databases.createDocument(
-    DB,
-    C.quotes,
-    ID.unique(),
-    { request_id: req.$id, provider_id: provider.$id, provider_user_id: provider.owner_id, buyer_id: req.buyer_id, price_egp: input.price_egp, notes: input.notes ?? "", valid_until, status: "pending" },
-    quoteDocPermissions(req.buyer_id, provider.owner_id),
-  );
-  void notify(req.buyer_id, "New quote", "A provider sent you a quote");
-  return q;
+export async function sendQuote(req: RequestDoc, input: { price_egp: number; notes?: string; valid_hours: number }) {
+  const r = await svc<{ quote_id: string }>("submit_quote", { request_id: req.$id, ...input });
+  notifyAll(r.notify_user_ids, "New quote", "A provider sent you a quote");
+  return r;
 }
-export async function acceptQuote(req: RequestDoc, q: QuoteDoc, all: QuoteDoc[]) {
-  await databases.updateDocument(DB, C.quotes, q.$id, { status: "accepted" });
-  for (const o of all) if (o.$id !== q.$id && o.status === "pending") await databases.updateDocument(DB, C.quotes, o.$id, { status: "declined" }).catch(() => {});
-  // Buyer owns the request doc; quoted state is recorded when the buyer first views quotes.
-  let r = req;
-  if (r.status === "requested") r = (await transition(r, "quoted", "system")) as unknown as RequestDoc;
-  await transition(
-    r,
-    "accepted",
-    "buyer",
-    { accepted_quote_id: q.$id, accepted_provider_user_id: q.provider_user_id },
-    requestDocPermissions(req.buyer_id, q.provider_user_id),
-  );
-  void notify(q.provider_user_id, "Quote accepted", "Your quote was accepted");
+export async function respondQuote(q: QuoteDoc, decision: "accept" | "decline") {
+  const r = await svc("respond_quote", { quote_id: q.$id, decision });
+  notifyAll(r.notify_user_ids, decision === "accept" ? "Quote accepted" : "Quote declined", "A requester responded to your quote");
+  return r;
 }
-export const declineQuote = (q: QuoteDoc) => databases.updateDocument(DB, C.quotes, q.$id, { status: "declined" });
 
-// ---- chat (pattern from components/rx/OrderChat: list + Realtime subscribe) ----
-export async function listMessages(requestId: string) {
-  return (await databases.listDocuments(DB, C.messages, [Query.equal("request_id", requestId), Query.orderAsc("timestamp"), Query.limit(200)]))
+// ---- per-quote chat (pattern from components/rx/OrderChat: list + Realtime subscribe) ----
+export async function listMessages(quoteId: string) {
+  return (await databases.listDocuments(DB, C.messages, [Query.equal("quote_id", quoteId), Query.orderAsc("timestamp"), Query.limit(200)]))
     .documents as unknown as MessageDoc[];
 }
-export function subscribeMessages(requestId: string, onDoc: (m: MessageDoc) => void) {
+export function subscribeMessages(quoteId: string, onDoc: (m: MessageDoc) => void) {
   return client.subscribe(`databases.${DB}.collections.${C.messages}.documents`, (ev) => {
     const doc = ev.payload as MessageDoc;
-    if (doc.request_id === requestId) onDoc(doc);
+    if (doc.quote_id === quoteId) onDoc(doc);
   });
 }
-export async function sendMessage(uid: string, req: RequestDoc, otherUserId: string, message: string) {
-  const doc = await databases.createDocument(
-    DB,
-    C.messages,
-    ID.unique(),
-    { request_id: req.$id, sender_id: uid, message: message.slice(0, 2000), timestamp: new Date().toISOString() },
-    messageDocPermissions(req.buyer_id, req.buyer_id === uid ? otherUserId : uid),
-  );
-  void notify(otherUserId, "New message", "You have a new message about a service request");
-  return doc;
+export async function sendMessage(quoteId: string, message: string) {
+  const r = await svc<{ message_id: string }>("send_message", { quote_id: quoteId, message: message.slice(0, 2000) });
+  notifyAll(r.notify_user_ids, "New message", "You have a new message about a service request");
+  return r;
 }
 
 // ---- reports ----

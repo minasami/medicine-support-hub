@@ -61,9 +61,7 @@ export default function ProviderDashboard() {
     }
     try {
       await saveProvider(
-        uid,
         { display_name: name.trim().slice(0, 120), bio: bio.slice(0, 1000), categories: cats, areas: splitList(areas), licence_number: licence.trim().slice(0, 64), licence_declared: declared, active },
-        prov?.$id,
       );
       await load(uid);
       setMsg(t("Saved", "تم الحفظ"));

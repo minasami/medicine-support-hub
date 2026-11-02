@@ -17,7 +17,8 @@ export type RxFunctionId =
   | "ocr-prescription-parser"
   | "pharmacy-update-quote"
   | "submit-annotation"
-  | "rx-order-service";
+  | "rx-order-service"
+  | "marketplace-service";
 
 const TEAM_HINT =
   "Pharmacy or reviewer team access is not set up for this account yet. Ask an admin to add you to the pharmacy_<id> or verified_pharmacists team.";

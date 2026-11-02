@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  actorFor, aggregateDemand, appendTimeline, buildDemandSignal, canChat, canTransition, categorizeRequest,
+  actorFor, aggregateDemand, appendTimeline, buildDemandSignal, canMessageOnQuote, canTransition, COLLECTION_PERMISSIONS, isAdminLabels, listingDocPermissions, categorizeRequest,
   isQuoteValid, matchProviders, messageDocPermissions, nextStatuses, providerDocPermissions, providerMatches,
   quoteDocPermissions, reportDocPermissions, requestDocPermissions, validateQuoteInput,
 } from "./rules.ts";
@@ -61,22 +61,34 @@ test("quotes: validation + expiry", () => {
   assert.ok(!isQuoteValid({ status: "declined", valid_until: "2026-11-03T00:00:00Z" }, now));
 });
 
-test("permission helpers", () => {
-  assert.deepEqual(providerDocPermissions("u1"), ['read("any")', 'update("user:u1")', 'delete("user:u1")', 'update("label:admin")']);
-  assert.ok(requestDocPermissions("b").includes('read("users")'));
-  assert.ok(!requestDocPermissions("b").includes('read("any")'));
-  assert.ok(requestDocPermissions("b", "p").includes('update("user:p")'));
-  assert.ok(!requestDocPermissions("b").some((x) => x.includes("user:p")));
+test("permission helpers: no client update on server-owned docs", () => {
+  assert.deepEqual(providerDocPermissions(), ['read("any")']);
+  assert.deepEqual(requestDocPermissions(), ['read("users")']);
   const q = quoteDocPermissions("b", "p");
   assert.ok(q.includes('read("user:b")') && q.includes('read("user:p")') && !q.some((x) => x.includes('"any"') || x.includes('"users"')));
-  assert.ok(!messageDocPermissions("b", "p").some((x) => x.startsWith("update") || x.startsWith("delete")));
-  assert.ok(reportDocPermissions().every((x) => x.includes("label:admin")));
-  assert.throws(() => providerDocPermissions('x") , read("any'));
+  for (const set of [providerDocPermissions(), requestDocPermissions(), q, messageDocPermissions("b", "p")])
+    assert.ok(!set.some((x) => x.startsWith("update") || x.startsWith("delete")));
+  assert.ok(listingDocPermissions("u1").includes('update("user:u1")'));
+  assert.ok(reportDocPermissions().every((x) => x.startsWith('read("label:')));
+  assert.deepEqual(COLLECTION_PERMISSIONS.mkt_requests, []);
+  assert.deepEqual(COLLECTION_PERMISSIONS.mkt_providers, []);
+  assert.throws(() => listingDocPermissions('x") , read("any'));
+  assert.ok(isAdminLabels(["platform_admin"]) && !isAdminLabels(["provider"]));
   assert.equal(actorFor("b", { buyer_id: "b" }), "buyer");
-  assert.equal(actorFor("p", { buyer_id: "b" }, "p"), "provider");
-  assert.equal(actorFor("x", { buyer_id: "b" }, "p"), null);
-  assert.ok(canChat("p", { buyer_id: "b" }, ["p"]));
-  assert.ok(!canChat("q", { buyer_id: "b", accepted_provider_user_id: "p" }, ["q", "p"]));
+  assert.equal(actorFor("p", { buyer_id: "b", accepted_provider_user_id: "p" }), "provider");
+  assert.equal(actorFor("x", { buyer_id: "b", accepted_provider_user_id: "p" }), null);
+  assert.equal(actorFor("x", { buyer_id: "b" }, true), "admin");
+});
+
+test("per-quote chat threads", () => {
+  const q1 = { $id: "q1", buyer_id: "b", provider_user_id: "p1" };
+  const q2 = { $id: "q2", buyer_id: "b", provider_user_id: "p2" };
+  const open = { status: "quoted" as const };
+  assert.ok(canMessageOnQuote("b", q1, open) && canMessageOnQuote("b", q2, open));
+  assert.ok(canMessageOnQuote("p1", q1, open) && !canMessageOnQuote("p1", q2, open));
+  const accepted = { status: "accepted" as const, accepted_quote_id: "q1" };
+  assert.ok(canMessageOnQuote("b", q1, accepted) && !canMessageOnQuote("b", q2, accepted) && !canMessageOnQuote("p2", q2, accepted));
+  assert.ok(!canMessageOnQuote("b", q1, { status: "cancelled" }));
 });
 
 test("demand signals carry no PII and aggregate unmet demand", () => {
