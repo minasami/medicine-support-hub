@@ -104,14 +104,16 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "عمل خبير بالساعة أو بالمهمة على مسارات بيانات الذكاء الاصطناعي",
     },
     payNotes: {
-      en: "Referral payout is a fixed amount tied to the role, paid after the referred expert completes 10 hours (or equivalent tasks). No cap on number of referrals.",
-      ar: "مكافأة الإحالة مبلغ ثابت مرتبط بالدور، تُصرف بعد إتمام الخبير المُحال 10 ساعات (أو ما يعادلها من مهام). لا حد لعدد الإحالات.",
+      en: "Pay is set per role. Referral: up to $3,000 per successful placement, paid after the referred candidate is hired and has worked 10 hours. Candidates must apply through the referral link.",
+      ar: "يُحدَّد الأجر لكل دور. الإحالة: حتى 3,000 دولار لكل تعيين ناجح، تُصرف بعد تعيين المرشَّح المُحال وإتمامه 10 ساعات عمل. يجب أن يتقدّم المرشَّح عبر رابط الإحالة.",
     },
     egyptEligibility: "unknown",
     payoutMethods: { en: "Referral payouts via a separate payout partner (not Deel)", ar: "مكافآت الإحالة عبر شريك دفع منفصل (ليس Deel)" },
     officialUrl: "https://www.micro1.ai/",
-    allowedHosts: ["www.micro1.ai", "micro1.ai"],
-    sources: ["https://library.micro1.ai/more/referral-program"],
+    referralUrl:
+      "https://refer.micro1.ai/referral/jobs?referralCode=143ae3d7-243c-4400-b5bd-13a47c68586f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
+    allowedHosts: ["refer.micro1.ai", "www.micro1.ai", "micro1.ai"],
+    sources: ["https://www.micro1.ai/referral-program", "https://library.micro1.ai/more/referral-program"],
     lastVerified: "2026-11-02",
   },
   {
