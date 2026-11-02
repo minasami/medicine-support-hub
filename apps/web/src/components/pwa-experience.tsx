@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, BellRing, Check, Download, Settings2, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +20,14 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { useLanguage } from "@/lib/i18n";
+import {
+  autoOpen,
+  bellTap,
+  dismiss as dismissCenterState,
+  isCardOpen,
+  isDrawerOpen,
+  type CenterState,
+} from "@/lib/notification-center-state";
 import {
   checkNativeNotificationPermission,
   clearNativeEnableFlow,
@@ -116,6 +124,15 @@ export function PwaExperience() {
   const [installed, setInstalled] = useState(false);
   const [showInstall, setShowInstall] = useState(false);
   const [showCenter, setShowCenter] = useState(false);
+  // True when the center was opened automatically (not by the user). On mobile the
+  // auto prompt uses the non-modal card instead of the modal bottom sheet, because a
+  // modal Vaul/Radix drawer locks body scroll and the page behind it cannot be scrolled.
+  const [centerIsAuto, setCenterIsAuto] = useState(false);
+  const centerState: CenterState = { showCenter, centerIsAuto };
+  const applyCenter = useCallback((next: CenterState) => {
+    setShowCenter(next.showCenter);
+    setCenterIsAuto(next.centerIsAuto);
+  }, []);
   const [showTopics, setShowTopics] = useState(false);
   const [showRationale, setShowRationale] = useState(false);
   const [useCompactSheet, setUseCompactSheet] = useState(() =>
@@ -300,13 +317,13 @@ export function PwaExperience() {
   useEffect(() => {
     if (native) {
       if (showInstall || subscribed || !isPrompt(notificationPermission) || dismissedRecently(NOTICE_DISMISS_KEY)) return;
-      const timer = window.setTimeout(() => setShowCenter(true), 3200);
+      const timer = window.setTimeout(() => applyCenter(autoOpen()), 3200);
       return () => window.clearTimeout(timer);
     }
     if (showInstall || subscribed || notificationPermission !== "default" || dismissedRecently(NOTICE_DISMISS_KEY)) return;
-    const timer = window.setTimeout(() => setShowCenter(true), 3200);
+    const timer = window.setTimeout(() => applyCenter(autoOpen()), 3200);
     return () => window.clearTimeout(timer);
-  }, [showInstall, installed, subscribed, notificationPermission, native]);
+  }, [showInstall, installed, subscribed, notificationPermission, native, applyCenter]);
 
   async function install() {
     if (!installEvent) {
@@ -329,12 +346,23 @@ export function PwaExperience() {
     setShowInstall(false);
   }
 
-  function dismissNotificationCenter() {
+  const dismissNotificationCenter = useCallback(() => {
     if (!subscribed && isPrompt(notificationPermission)) {
       localStorage.setItem(NOTICE_DISMISS_KEY, String(Date.now()));
     }
-    setShowCenter(false);
-  }
+    applyCenter(dismissCenterState());
+  }, [subscribed, notificationPermission, applyCenter]);
+
+  const cardOpen = isCardOpen(centerState, useCompactSheet);
+  useEffect(() => {
+    if (!cardOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismissNotificationCenter();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cardOpen, dismissNotificationCenter]);
+
 
   async function enableNativeNotifications() {
     setBusy(true);
@@ -692,7 +720,7 @@ export function PwaExperience() {
 
     {/* Mobile / native: bottom sheet */}
     {useCompactSheet ? (
-      <Drawer open={showCenter} onOpenChange={(open) => (open ? setShowCenter(true) : dismissNotificationCenter())}>
+      <Drawer open={isDrawerOpen(centerState, true)} onOpenChange={(open) => (open ? applyCenter({ showCenter: true, centerIsAuto: false }) : dismissNotificationCenter())}>
         <DrawerContent className="z-[90] max-h-[85vh] pb-[env(safe-area-inset-bottom)]">
           <DrawerHeader className="border-b text-left">
             <div className="flex items-start justify-between gap-4 pr-2">
@@ -717,10 +745,18 @@ export function PwaExperience() {
           <div className="overflow-y-auto p-4">{panelBody}</div>
         </DrawerContent>
       </Drawer>
-    ) : (
-      showCenter && (
-        <div className="fixed bottom-5 left-5 z-[80]">
-          <Card className="w-[calc(100vw-2.5rem)] max-w-md overflow-hidden shadow-2xl">
+    ) : null}
+    {isCardOpen(centerState, useCompactSheet) && (
+        // Non-modal: sits above the floating bell (which sits above the mobile bottom nav
+        // and safe area), so neither overlaps; start-4 follows document dir (RTL-safe).
+        <div
+          id="notification-center-card"
+          role="dialog"
+          aria-modal="false"
+          aria-label={t("Notifications", "الإشعارات")}
+          className="fixed start-4 z-[80] bottom-[calc(9rem+env(safe-area-inset-bottom))] lg:bottom-20"
+        >
+          <Card className="w-[calc(100vw-2rem)] max-w-md overflow-hidden shadow-2xl">
             <CardHeader className="border-b bg-card">
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -739,17 +775,19 @@ export function PwaExperience() {
                 </button>
               </div>
             </CardHeader>
-            <CardContent className="max-h-[70vh] overflow-y-auto p-4">{panelBody}</CardContent>
+            <CardContent className="max-h-[50vh] overflow-y-auto p-4 lg:max-h-[70vh]">{panelBody}</CardContent>
           </Card>
         </div>
-      )
     )}
 
     {/* Floating bell — sit above mobile bottom nav */}
     {!showInstall && (
       <button
-        onClick={() => setShowCenter(!showCenter)}
-        className="fixed left-4 z-[80] flex h-12 w-12 items-center justify-center rounded-full border bg-card text-foreground shadow-xl transition hover:-translate-y-0.5 hover:bg-muted bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5"
+        onClick={() => applyCenter(bellTap(centerState, useCompactSheet))}
+        aria-expanded={showCenter}
+        aria-haspopup="dialog"
+        aria-controls={isCardOpen(centerState, useCompactSheet) ? "notification-center-card" : undefined}
+        className="fixed start-4 z-[80] flex h-12 w-12 items-center justify-center rounded-full border bg-card text-foreground shadow-xl transition hover:-translate-y-0.5 hover:bg-muted bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5"
         aria-label={t("Open notifications", "فتح الإشعارات")}
       >
         <Bell className="h-5 w-5" />
