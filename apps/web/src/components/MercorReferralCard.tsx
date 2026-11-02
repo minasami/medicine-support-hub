@@ -1,13 +1,12 @@
 import { ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
-import { resolveMercorReferralUrl } from "@/lib/mercor-referral";
+import { getMercorReferralUrl } from "@/lib/mercor-referral";
 
-/** Opt-in referral card for pharmacy/pharmacist users. Hidden unless VITE_MERCOR_REFERRAL_URL is a valid Mercor https link. */
+/** Referral card for pharmacy users. Uses VITE_MERCOR_REFERRAL_URL if valid, else the built-in default link. */
 export default function MercorReferralCard() {
   const { t } = useLanguage();
-  const href = resolveMercorReferralUrl(import.meta.env.VITE_MERCOR_REFERRAL_URL as string | undefined);
-  if (!href) return null;
+  const href = getMercorReferralUrl(import.meta.env.VITE_MERCOR_REFERRAL_URL as string | undefined);
   return (
     <Card className="mt-6">
       <CardHeader>
@@ -31,8 +30,8 @@ export default function MercorReferralCard() {
         </a>
         <p className="text-xs text-muted-foreground">
           {t(
-            "MedS Hub may earn a referral reward from Mercor if you join through this link. Not affiliated with or endorsed by Mercor.",
-            "قد تحصل MedS Hub على مكافأة إحالة من Mercor إذا انضممت عبر هذا الرابط. لسنا تابعين لـ Mercor ولا معتمدين منها.",
+            "MedS Hub may earn a referral reward from Mercor if you join and work through this link. Not affiliated with or endorsed by Mercor.",
+            "قد تحصل MedS Hub على مكافأة إحالة من Mercor إذا انضممت وعملت عبر هذا الرابط. لسنا تابعين لـ Mercor ولا معتمدين منها.",
           )}
         </p>
       </CardContent>
