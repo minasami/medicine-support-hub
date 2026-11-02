@@ -52,6 +52,15 @@ test("env override", () => {
   assert.equal(resolveProgramLink(outlier, { VITE_REFERRAL_OUTLIER: "https://t.mercor.com/x" })!.href, "https://outlier.ai/");
 });
 
+test("every program has a static env entry in the page", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../../pages/careers-ai.tsx", import.meta.url), "utf8");
+  for (const p of PROGRAMS) {
+    const key = referralEnvKey(p.id);
+    assert.ok(src.includes(`${key}: import.meta.env.${key}`), key);
+  }
+});
+
 test("allowlist rejects bad urls", () => {
   for (const bad of [
     "http://t.mercor.com/ApSu3",

@@ -37,7 +37,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     category: "ai_training",
     suits: {
       en: "Pharmacists, physicians, nurses and other licensed health professionals",
-      ar: "الصيادلة والأطباء والممرضون وغيرهم من المهنيين الصحيين المرخّصين",
+      ar: "الصيادلة والأطباء والممرضين وغيرهم من المهنيين الصحيين المرخّصين",
     },
     typicalWork: {
       en: "Paid project work evaluating and improving AI model answers in your specialty",
@@ -48,7 +48,10 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "يُحدَّد الأجر لكل إعلان. الإحالة: يحصل المُحيل على 20% من أرباح الخبير المُحال بحد أقصى 4 أضعاف أول أجر بالساعة له (العقود بالساعة).",
     },
     egyptEligibility: "yes",
-    payoutMethods: { en: "Stripe Connect (Egypt is on Mercor's supported list)", ar: "Stripe Connect (مصر ضمن الدول المدعومة لدى Mercor)" },
+    payoutMethods: {
+      en: "Stripe Connect, per Mercor's supported countries list (Egypt is listed; countries marked Wise are paid through Wise instead)",
+      ar: "Stripe Connect، وفقًا لقائمة الدول المدعومة لدى Mercor (مصر مدرجة؛ الدول المعلَّمة بـ Wise يُدفع لها عبر Wise بدلًا من ذلك)",
+    },
     officialUrl: "https://work.mercor.com/",
     referralUrl: "https://t.mercor.com/ApSu3",
     allowedHosts: ["t.mercor.com", "work.mercor.com", "mercor.com"],
@@ -75,7 +78,10 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "يُحدَّد الأجر لكل إعلان. نفس شروط الإحالة أعلاه (20% من الأرباح بحد أقصى 4 أضعاف أول أجر بالساعة).",
     },
     egyptEligibility: "yes",
-    payoutMethods: { en: "Stripe Connect", ar: "عبر Stripe Connect" },
+    payoutMethods: {
+      en: "Stripe Connect, per Mercor's supported countries list (Wise in countries marked Wise)",
+      ar: "Stripe Connect، وفقًا لقائمة الدول المدعومة لدى Mercor (Wise في الدول المعلَّمة بـ Wise)",
+    },
     officialUrl: "https://work.mercor.com/",
     referralUrl: "https://t.mercor.com/WMfx9",
     allowedHosts: ["t.mercor.com", "work.mercor.com", "mercor.com"],
@@ -88,7 +94,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     category: "ai_training",
     suits: {
       en: "Health professionals and other domain experts open to vetted contract roles",
-      ar: "المهنيون الصحيون وغيرهم من الخبراء المنفتحون على أدوار تعاقدية بعد التقييم",
+      ar: "المهنيين الصحيين وغيرهم من الخبراء المنفتحين على أدوار تعاقدية بعد التقييم",
     },
     typicalWork: {
       en: "Hourly or per-task expert work on AI data pipelines",
@@ -111,7 +117,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     category: "ai_training",
     suits: {
       en: "Experts across domains, including health professionals with strong English",
-      ar: "خبراء في مجالات متعددة، منهم المهنيون الصحيون ذوو الإنجليزية القوية",
+      ar: "الخبراء في مجالات متعددة، بمن فيهم المهنيون الصحيون ذوو الإنجليزية القوية",
     },
     typicalWork: {
       en: "Vetted remote contract work, including AI training projects",
@@ -134,7 +140,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     category: "ai_training",
     suits: {
       en: "Graduates (associate degree or higher); some projects need a bachelor's, master's or PhD",
-      ar: "الخريجون (دبلوم مشارك أو أعلى)؛ بعض المشروعات تتطلب بكالوريوس أو ماجستير أو دكتوراه",
+      ar: "الخريجين (الحاصلين على دبلوم مشارك أو أعلى)؛ بعض المشروعات تتطلب بكالوريوس أو ماجستير أو دكتوراه",
     },
     typicalWork: {
       en: "Writing prompts, ranking and improving AI responses as an independent contractor",
@@ -157,21 +163,24 @@ export const PROGRAMS: readonly CareerProgram[] = [
     category: "freelance",
     suits: {
       en: "Medical writers, translators, and health professionals offering freelance services",
-      ar: "كتّاب المحتوى الطبي والمترجمون والمهنيون الصحيون الذين يقدمون خدمات حرة",
+      ar: "كتّاب المحتوى الطبي والمترجمين والمهنيين الصحيين الذين يقدمون خدمات حرة",
     },
     typicalWork: {
       en: "Freelance projects such as medical writing, translation and AI data annotation",
       ar: "مشروعات حرة مثل الكتابة الطبية والترجمة وتوسيم بيانات الذكاء الاصطناعي",
     },
     payNotes: {
-      en: "Freelance rates are set per contract. Upwork's affiliate program pays affiliates a commission on new clients' first contract spend (terms on Upwork's affiliate page).",
-      ar: "تُحدَّد الأجور لكل عقد. يدفع برنامج الشراكة لدى Upwork عمولة للشركاء على أول إنفاق للعملاء الجدد (الشروط في صفحة الشراكة لدى Upwork).",
+      en: "As a freelancer: rates are set per contract; on fixed-price contracts the client funds each milestone in advance into project funds (formerly called escrow). Referral: our Upwork link is an affiliate link that earns a commission only when a new client hires through it, not when freelancers sign up (terms on Upwork's affiliate page).",
+      ar: "كمستقل: تُحدَّد الأجور لكل عقد؛ وفي العقود ثابتة السعر يموّل العميل كل مرحلة مسبقًا في أموال المشروع (كانت تُسمّى سابقًا الضمان/escrow). الإحالة: رابط Upwork لدينا رابط شراكة يحقق عمولة فقط عندما يوظّف عميل جديد عبره، وليس عند تسجيل المستقلين (الشروط في صفحة الشراكة لدى Upwork).",
     },
     egyptEligibility: "unknown",
     payoutMethods: { en: "Set in your Upwork account", ar: "تُحدَّد في حسابك على Upwork" },
     officialUrl: "https://www.upwork.com/",
     allowedHosts: ["www.upwork.com", "upwork.com"],
-    sources: ["https://www.upwork.com/affiliates"],
+    sources: [
+      "https://www.upwork.com/affiliates",
+      "https://support.upwork.com/hc/en-us/articles/211063748-How-escrow-works-for-freelancers",
+    ],
     lastVerified: "2026-11-02",
   },
   {
@@ -180,7 +189,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     category: "medical_writing",
     suits: {
       en: "Pharmacists, doctors and scientists moving into medical writing",
-      ar: "الصيادلة والأطباء والعلماء المتجهون إلى الكتابة الطبية",
+      ar: "الصيادلة والأطباء والعلماء المتجهين إلى الكتابة الطبية",
     },
     typicalWork: {
       en: "Professional association: training workshops, webinars, a journal and a freelance directory for members",
@@ -223,12 +232,15 @@ export function resolveAllowedUrl(raw: string | undefined | null, allowedHosts: 
   return url.toString();
 }
 
+/** Env values keyed by VITE_REFERRAL_<ID>. Build it from static import.meta.env reads (see careers-ai page). */
+export type ReferralEnv = Partial<Record<string, string | undefined>>;
+
 export type ResolvedLink = { href: string; isReferral: boolean } | null;
 
 /** Env override (if valid) → built-in referral (if valid) → official URL (if valid) → null. */
 export function resolveProgramLink(
   program: CareerProgram,
-  env: Record<string, string | boolean | undefined> = {},
+  env: ReferralEnv = {},
 ): ResolvedLink {
   const override = env[referralEnvKey(program.id)];
   const fromEnv = typeof override === "string" ? resolveAllowedUrl(override, program.allowedHosts) : null;

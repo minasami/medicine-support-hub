@@ -7,7 +7,19 @@ import {
   resolveProgramLink,
   type CareerProgram,
   type ProgramCategory,
+  type ReferralEnv,
 } from "@/lib/careers/programs";
+
+/** Static reads so Vite can statically replace each VITE_REFERRAL_* value at build time. */
+const REFERRAL_ENV: ReferralEnv = {
+  VITE_REFERRAL_MERCOR_MEDICAL: import.meta.env.VITE_REFERRAL_MERCOR_MEDICAL as string | undefined,
+  VITE_REFERRAL_MERCOR_GENERAL: import.meta.env.VITE_REFERRAL_MERCOR_GENERAL as string | undefined,
+  VITE_REFERRAL_MICRO1: import.meta.env.VITE_REFERRAL_MICRO1 as string | undefined,
+  VITE_REFERRAL_TURING: import.meta.env.VITE_REFERRAL_TURING as string | undefined,
+  VITE_REFERRAL_OUTLIER: import.meta.env.VITE_REFERRAL_OUTLIER as string | undefined,
+  VITE_REFERRAL_UPWORK: import.meta.env.VITE_REFERRAL_UPWORK as string | undefined,
+  VITE_REFERRAL_EMWA: import.meta.env.VITE_REFERRAL_EMWA as string | undefined,
+};
 
 type Filter = "all" | ProgramCategory;
 
@@ -21,7 +33,6 @@ export default function CareersAiPage() {
   const { t, language } = useLanguage();
   const isAr = language === "ar";
   const [filter, setFilter] = useState<Filter>("all");
-  const env = import.meta.env as unknown as Record<string, string | boolean | undefined>;
 
   const shown = useMemo(
     () => PROGRAMS.filter((p) => filter === "all" || p.category === filter),
@@ -83,8 +94,8 @@ export default function CareersAiPage() {
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>
           {t(
-            "Disclosure: Some links are referral links; we may earn a commission at no cost to you. MedS Hub is not affiliated with or endorsed by these companies.",
-            "إفصاح: بعض الروابط روابط إحالة؛ قد نحصل على عمولة دون أي تكلفة عليك. MedS Hub ليست تابعة لهذه الشركات ولا معتمدة منها.",
+            "Disclosure: Some links are referral links; we may earn a commission at no cost to you. Medicine Support Hub is not affiliated with or endorsed by these companies.",
+            "إفصاح: بعض الروابط روابط إحالة؛ قد نحصل على عمولة دون أي تكلفة عليك. Medicine Support Hub ليست تابعة لهذه الشركات ولا معتمدة منها.",
           )}
         </p>
       </aside>
@@ -117,7 +128,12 @@ export default function CareersAiPage() {
         ))}
       </div>
 
-      <ul className="grid gap-4 md:grid-cols-2" aria-live="polite">
+      <p role="status" className="sr-only">
+        {t(`Showing ${shown.length} of ${PROGRAMS.length} programs`, `عرض ${shown.length} من ${PROGRAMS.length} برامج`)}
+      </p>
+
+      <h2 className="sr-only">{t("Programs", "البرامج")}</h2>
+      <ul className="grid gap-4 md:grid-cols-2">
         {shown.map((p) => (
           renderCard(p)
         ))}
@@ -143,7 +159,7 @@ export default function CareersAiPage() {
   );
 
   function renderCard(p: CareerProgram) {
-    const link = resolveProgramLink(p, env);
+    const link = resolveProgramLink(p, REFERRAL_ENV);
     return (
       <li key={p.id} className="flex flex-col gap-2 rounded-lg border bg-card p-4 text-sm">
         <div className="flex items-start justify-between gap-2">
@@ -162,7 +178,7 @@ export default function CareersAiPage() {
           <a
             href={link.href}
             target="_blank"
-            rel="noopener noreferrer sponsored"
+            rel={link.isReferral ? "noopener noreferrer sponsored" : "noopener noreferrer"}
             className="mt-auto inline-flex items-center gap-1 font-medium text-primary underline"
           >
             {link.isReferral
