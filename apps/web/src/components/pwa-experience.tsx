@@ -164,8 +164,8 @@ export function PwaExperience() {
         setBusy(false);
         if (openCenter) setShowCenter(true);
         setMessage(t(
-          "Device notifications are on. Cloud push arrives in a later update once FCM is configured.",
-          "إشعارات الجهاز مفعّلة. الإشعارات السحابية ستتوفر في تحديث لاحق بعد إعداد FCM.",
+          "Notifications are on. On the Android app, you will receive reminders while signed in with notification permission allowed.",
+          "الإشعارات مفعّلة. على تطبيق أندرويد ستصلك التذكيرات طالما أنك مسجّل الدخول وإذن الإشعارات مسموح.",
         ));
         clearNativeEnableFlow();
         // Soft optional register — never blocks success; no second permission dialog.
@@ -374,8 +374,8 @@ export function PwaExperience() {
       setPushDeferred(true);
       setShowCenter(true);
       setMessage(t(
-        "Device notifications are on. Cloud push arrives in a later update once FCM is configured.",
-        "إشعارات الجهاز مفعّلة. الإشعارات السحابية ستتوفر في تحديث لاحق بعد إعداد FCM.",
+        "Notifications are on. On the Android app, you will receive reminders while signed in with notification permission allowed.",
+        "الإشعارات مفعّلة. على تطبيق أندرويد ستصلك التذكيرات طالما أنك مسجّل الدخول وإذن الإشعارات مسموح.",
       ));
       clearNativeEnableFlow();
 
