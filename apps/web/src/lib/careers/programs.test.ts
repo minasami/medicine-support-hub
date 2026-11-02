@@ -78,3 +78,11 @@ test("allowlist rejects bad urls", () => {
   }
   assert.equal(resolveAllowedUrl("HTTPS://T.MERCOR.COM/ApSu3", mercor.allowedHosts), "https://t.mercor.com/ApSu3");
 });
+
+test("micro1 uses its built-in refer.micro1.ai referral link", () => {
+  const micro1 = PROGRAMS.find((p) => p.id === "micro1")!;
+  const url = "https://refer.micro1.ai/referral/jobs?referralCode=143ae3d7-243c-4400-b5bd-13a47c68586f&utm_source=referral&utm_medium=share&utm_campaign=job_referral";
+  assert.equal(micro1.referralUrl, url);
+  assert.deepEqual(resolveProgramLink(micro1), { href: url, isReferral: true });
+  assert.equal(micro1.egyptEligibility, "unknown");
+});
