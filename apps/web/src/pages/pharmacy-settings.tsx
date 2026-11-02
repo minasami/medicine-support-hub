@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import MercorReferralCard from "@/components/MercorReferralCard";
 
 type Branch = {
   id: string;
@@ -212,6 +213,7 @@ export default function PharmacySettings() {
           </div>
         </CardContent>
       </Card>
+      {isAuthenticated && branches.length > 0 && <MercorReferralCard />}
     </div>
   );
 }

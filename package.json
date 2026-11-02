@@ -42,6 +42,7 @@
     "tariff:enrich": "node scripts/enrich-appwrite-from-moh-tariff.mjs",
     "tariff:enrich:dry": "node scripts/enrich-appwrite-from-moh-tariff.mjs --dry-run",
     "test:push-target": "node --experimental-strip-types --test apps/web/src/lib/push-target-sync.test.ts",
+    "test:mercor-referral": "node --experimental-strip-types --test apps/web/src/lib/mercor-referral.test.ts",
     "test:i18n-locale": "npx --yes tsx apps/web/src/lib/i18n-locale.test.ts",
     "test:tariff": "node scripts/test-moh-tariff.mjs",
     "sync:appwrite-db": "node scripts/sync-supabase-to-appwrite-db.mjs",
