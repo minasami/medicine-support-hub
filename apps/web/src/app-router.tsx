@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { marketplaceEnabled } from "@/lib/marketplace/flags";
 import { Switch, Route } from "wouter";
 
 /** Full route table (from main App.tsx) plus /combinations and /regimens. */
@@ -48,6 +49,11 @@ const OrderTrackingPage = lazy(() => import("@/pages/order-tracking-page"));
 const OrderChatPage = lazy(() => import("@/pages/order-chat-page"));
 const AnnotationDashboardPage = lazy(() => import("@/pages/annotation-dashboard-page"));
 const PharmacyQuotePage = lazy(() => import("@/pages/pharmacy-quote-page"));
+// Services marketplace (Phase 1) — routes only exist when VITE_MARKETPLACE_ENABLED=true.
+const MarketplaceHomePage = lazy(() => import("@/pages/marketplace-home-page"));
+const MarketplaceRequestPage = lazy(() => import("@/pages/marketplace-request-page"));
+const MarketplaceProviderPage = lazy(() => import("@/pages/marketplace-provider-page"));
+const MARKETPLACE_ON = marketplaceEnabled();
 
 const AnnotationReview = lazy(() => import("@/pages/annotation-review"));
 const ItemExportDataSource = lazy(
@@ -217,6 +223,13 @@ export function AppRouter() {
         <Route path="/order/chat/:order_id" component={OrderChatPage} />
         <Route path="/order/:order_id" component={OrderTrackingPage} />
         <Route path="/pharmacy/quote/:order_id" component={PharmacyQuotePage} />
+        {MARKETPLACE_ON
+          ? [
+              <Route key="mkt-home" path="/services" component={MarketplaceHomePage} />,
+              <Route key="mkt-provider" path="/services/provider" component={MarketplaceProviderPage} />,
+              <Route key="mkt-request" path="/services/request/:id" component={MarketplaceRequestPage} />,
+            ]
+          : null}
         <Route path="/pharmacist/annotations" component={AnnotationDashboardPage} />
         <Route path="/rx/:id" component={RequestDetail} />
         <Route path="/invite" component={InvitePage} />

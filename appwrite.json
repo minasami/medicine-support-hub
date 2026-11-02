@@ -239,6 +239,29 @@
       ]
     },
     {
+      "$id": "marketplace-service",
+      "name": "Marketplace Service (requests, quotes, per-quote chat, admin flags)",
+      "runtime": "node-22",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 30,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/marketplace-service",
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "teams.read",
+        "messages.write",
+        "targets.read"
+      ]
+    },
+    {
       "$id": "order-status-webhook",
       "name": "Order Status Webhook (Messaging)",
       "runtime": "node-22",
