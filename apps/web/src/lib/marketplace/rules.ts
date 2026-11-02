@@ -1,0 +1,219 @@
+/**
+ * Pure, dependency-free rules for the services marketplace (Phase 1).
+ * SERVICES ONLY — no medicine or product sales. No clinical advice.
+ * Kept free of "@/..." imports so node --test can run it directly.
+ */
+
+export const MARKET_DB = "medicine_support_hub";
+export const MARKET_COLLECTIONS = {
+  providers: "mkt_providers",
+  listings: "mkt_listings",
+  requests: "mkt_requests",
+  quotes: "mkt_quotes",
+  messages: "mkt_messages",
+  reports: "mkt_reports",
+  demand: "mkt_demand_signals",
+} as const;
+
+export const SERVICE_CATEGORIES = [
+  { id: "home_nursing", en: "Home nursing", ar: "تمريض منزلي" },
+  { id: "equipment_rental", en: "Medical equipment rental", ar: "تأجير أجهزة طبية" },
+  { id: "delivery_errands", en: "Delivery & errands", ar: "توصيل ومشاوير" },
+  { id: "caregiving", en: "Caregiving / companion", ar: "رعاية ومرافقة" },
+  { id: "physio_home", en: "Physiotherapy home visits", ar: "زيارات علاج طبيعي منزلية" },
+  { id: "lab_home_collection", en: "Lab sample home collection", ar: "سحب عينات تحاليل من المنزل" },
+] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number]["id"];
+export const CATEGORY_IDS = SERVICE_CATEGORIES.map((c) => c.id) as ServiceCategory[];
+export function isServiceCategory(x: unknown): x is ServiceCategory {
+  return typeof x === "string" && (CATEGORY_IDS as string[]).includes(x);
+}
+
+// ---------- rule-based categorization (no LLM) ----------
+const KEYWORDS: Record<ServiceCategory, string[]> = {
+  home_nursing: ["nurse", "nursing", "injection", "wound", "dressing", "cannula", "ممرض", "تمريض", "حقن", "غيار", "جرح"],
+  equipment_rental: ["rent", "rental", "wheelchair", "oxygen", "concentrator", "hospital bed", "walker", "تأجير", "ايجار", "إيجار", "كرسي متحرك", "اكسجين", "أكسجين", "سرير طبي"],
+  delivery_errands: ["deliver", "delivery", "pickup", "pick up", "errand", "courier", "توصيل", "مشوار", "استلام", "مندوب"],
+  caregiving: ["caregiver", "companion", "elderly", "sitter", "care for", "مرافق", "جليس", "رعاية", "مسن", "كبار السن"],
+  physio_home: ["physio", "physiotherapy", "rehab", "therapy session", "علاج طبيعي", "تأهيل", "جلسة علاج"],
+  lab_home_collection: ["lab", "blood test", "sample", "analysis", "تحليل", "تحاليل", "عينة", "سحب دم"],
+};
+
+/** Returns the best-scoring category by keyword hits, or null when nothing matches. */
+export function categorizeRequest(text: string): ServiceCategory | null {
+  const s = ` ${String(text || "").toLowerCase()} `;
+  let best: ServiceCategory | null = null;
+  let bestScore = 0;
+  for (const id of CATEGORY_IDS) {
+    const score = KEYWORDS[id].reduce((n, k) => (s.includes(k) ? n + 1 : n), 0);
+    if (score > bestScore) {
+      best = id;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+// ---------- matching ----------
+export function normalizeArea(a: string | null | undefined): string {
+  return String(a ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/\s+/g, " ");
+}
+
+export type MatchableProvider = {
+  $id: string;
+  categories: string[];
+  areas: string[]; // city/area names; "*" = serves everywhere
+  active?: boolean;
+  suspended?: boolean;
+  verified?: boolean;
+};
+export type MatchableRequest = { category: string; city: string; area?: string };
+
+export function providerMatches(p: MatchableProvider, r: MatchableRequest): boolean {
+  if (p.active === false || p.suspended) return false;
+  if (!p.categories.includes(r.category)) return false;
+  const areas = p.areas.map(normalizeArea);
+  if (areas.includes("*")) return true;
+  const city = normalizeArea(r.city);
+  const area = normalizeArea(r.area);
+  return (!!city && areas.includes(city)) || (!!area && areas.includes(area));
+}
+
+/** Matching providers, admin-verified first, then exact-area matches, then stable by id. */
+export function matchProviders<P extends MatchableProvider>(providers: P[], r: MatchableRequest): P[] {
+  const area = normalizeArea(r.area);
+  const rank = (p: P) => (p.verified ? 0 : 2) + (area && p.areas.map(normalizeArea).includes(area) ? 0 : 1);
+  return providers
+    .filter((p) => providerMatches(p, r))
+    .sort((a, b) => rank(a) - rank(b) || a.$id.localeCompare(b.$id));
+}
+
+// ---------- status machine ----------
+export const REQUEST_STATUSES = ["requested", "quoted", "accepted", "in_progress", "completed", "cancelled"] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+export type Actor = "buyer" | "provider" | "admin" | "system";
+
+const TRANSITIONS: Record<RequestStatus, Partial<Record<RequestStatus, Actor[]>>> = {
+  requested: { quoted: ["system", "provider"], cancelled: ["buyer", "admin"] },
+  quoted: { quoted: ["system", "provider"], accepted: ["buyer"], requested: ["buyer", "system"], cancelled: ["buyer", "admin"] },
+  accepted: { in_progress: ["provider"], cancelled: ["buyer", "provider", "admin"] },
+  in_progress: { completed: ["provider", "buyer"], cancelled: ["admin"] },
+  completed: {},
+  cancelled: {},
+};
+
+export function canTransition(from: RequestStatus, to: RequestStatus, actor: Actor): boolean {
+  return (TRANSITIONS[from]?.[to] ?? []).includes(actor);
+}
+export function nextStatuses(from: RequestStatus, actor: Actor): RequestStatus[] {
+  return (Object.keys(TRANSITIONS[from] ?? {}) as RequestStatus[]).filter((to) => canTransition(from, to, actor) && to !== from);
+}
+export function isTerminal(s: RequestStatus): boolean {
+  return s === "completed" || s === "cancelled";
+}
+export type TimelineEntry = { status: RequestStatus; at: string; by: Actor };
+export function appendTimeline(timeline: TimelineEntry[], to: RequestStatus, by: Actor, at = new Date().toISOString()): TimelineEntry[] {
+  const from = timeline.length ? timeline[timeline.length - 1].status : null;
+  if (from === null) {
+    if (to !== "requested") throw new Error("timeline must start with requested");
+  } else if (!canTransition(from, to, by)) {
+    throw new Error(`invalid transition ${from} -> ${to} by ${by}`);
+  }
+  return [...timeline, { status: to, at, by }];
+}
+
+// ---------- quotes ----------
+export type QuoteStatus = "pending" | "accepted" | "declined" | "expired" | "withdrawn";
+export function isQuoteValid(q: { status: QuoteStatus; valid_until: string }, now = new Date()): boolean {
+  return q.status === "pending" && new Date(q.valid_until).getTime() > now.getTime();
+}
+export function validateQuoteInput(q: { price_egp: number; valid_hours: number; notes?: string }): string | null {
+  if (!Number.isFinite(q.price_egp) || q.price_egp <= 0 || q.price_egp > 1_000_000) return "price";
+  if (!Number.isInteger(q.valid_hours) || q.valid_hours < 1 || q.valid_hours > 24 * 14) return "validity";
+  if ((q.notes ?? "").length > 1000) return "notes";
+  return null;
+}
+
+// ---------- document permissions (Appwrite permission strings) ----------
+// Mirrors appwrite's Permission.read(Role.user(id)) → 'read("user:ID")'.
+const perm = (kind: "read" | "update" | "delete", role: string) => `${kind}("${role}")`;
+const user = (id: string) => {
+  if (!/^[A-Za-z0-9._-]{1,36}$/.test(id)) throw new Error("invalid user id");
+  return `user:${id}`;
+};
+export const ADMIN_ROLE = "label:admin";
+
+/** Provider profile & listings: public read (directory), owner edits, admin can update (verified flag). */
+export function providerDocPermissions(ownerId: string): string[] {
+  return [perm("read", "any"), perm("update", user(ownerId)), perm("delete", user(ownerId)), perm("update", ADMIN_ROLE)];
+}
+/**
+ * Request: signed-in users may read (providers need to see open requests; no contact details stored). Buyer edits.
+ * Once a quote is accepted the buyer re-shares update rights with that provider only (to mark in_progress/completed).
+ */
+export function requestDocPermissions(buyerId: string, acceptedProviderUserId?: string | null): string[] {
+  const p = [perm("read", "users"), perm("update", user(buyerId)), perm("delete", user(buyerId)), perm("update", ADMIN_ROLE)];
+  if (acceptedProviderUserId) p.push(perm("update", user(acceptedProviderUserId)));
+  return p;
+}
+/** Quote: only the buyer and the quoting provider can read; both may update (accept/decline vs withdraw). */
+export function quoteDocPermissions(buyerId: string, providerUserId: string): string[] {
+  return [
+    perm("read", user(buyerId)),
+    perm("read", user(providerUserId)),
+    perm("update", user(buyerId)),
+    perm("update", user(providerUserId)),
+    perm("read", ADMIN_ROLE),
+  ];
+}
+/** Chat message: visible to the two parties (and admins for moderation); immutable. */
+export function messageDocPermissions(buyerId: string, providerUserId: string): string[] {
+  return [perm("read", user(buyerId)), perm("read", user(providerUserId)), perm("read", ADMIN_ROLE)];
+}
+/** Report: only admins can read. */
+export function reportDocPermissions(): string[] {
+  return [perm("read", ADMIN_ROLE), perm("update", ADMIN_ROLE)];
+}
+
+/** Who is acting on a request, derived from ids (never trust a client-provided role). */
+export function actorFor(userId: string, req: { buyer_id: string }, providerUserId?: string | null, isAdmin = false): Actor | null {
+  if (isAdmin) return "admin";
+  if (userId && userId === req.buyer_id) return "buyer";
+  if (userId && providerUserId && userId === providerUserId) return "provider";
+  return null;
+}
+export function canChat(userId: string, req: { buyer_id: string; accepted_provider_user_id?: string | null }, quotedProviderUserIds: string[]): boolean {
+  if (!userId) return false;
+  if (userId === req.buyer_id) return true;
+  if (req.accepted_provider_user_id) return userId === req.accepted_provider_user_id;
+  return quotedProviderUserIds.includes(userId);
+}
+
+// ---------- demand signals (no PII) ----------
+export type DemandSignal = { category: ServiceCategory | "uncategorized"; area: string; kind: "request_created" | "no_match" | "unquoted_24h"; day: string };
+/** Builds an anonymous signal: only category, normalized city/area and the UTC day. No ids, no text. */
+export function buildDemandSignal(kind: DemandSignal["kind"], category: string | null, city: string, at = new Date()): DemandSignal {
+  return {
+    kind,
+    category: isServiceCategory(category) ? category : "uncategorized",
+    area: normalizeArea(city).slice(0, 64),
+    day: at.toISOString().slice(0, 10),
+  };
+}
+export function aggregateDemand(signals: DemandSignal[]): Array<{ category: string; area: string; unmet: number; total: number }> {
+  const m = new Map<string, { category: string; area: string; unmet: number; total: number }>();
+  for (const s of signals) {
+    const k = `${s.category}|${s.area}`;
+    const row = m.get(k) ?? { category: s.category, area: s.area, unmet: 0, total: 0 };
+    if (s.kind === "request_created") row.total++;
+    else row.unmet++;
+    m.set(k, row);
+  }
+  return [...m.values()].sort((a, b) => b.unmet - a.unmet || b.total - a.total);
+}

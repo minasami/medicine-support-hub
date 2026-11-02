@@ -1,7 +1,7 @@
 {
-  "scanned": 187,
-  "localized": 147,
-  "gaps": 40,
+  "scanned": 197,
+  "localized": 154,
+  "gaps": 43,
   "criticalListed": 63,
   "criticalFailures": 0,
   "criticalFailureItems": [],
@@ -456,11 +456,11 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 76,
+          "line": 69,
           "sample": "New prescription request"
         },
         {
-          "line": 99,
+          "line": 92,
           "sample": "Nearest"
         }
       ],
@@ -473,11 +473,11 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 136,
+          "line": 131,
           "sample": "Notes to patient (alternatives, stock delays…)"
         },
         {
-          "line": 147,
+          "line": 142,
           "sample": "No quotes yet"
         }
       ],
@@ -584,6 +584,30 @@
     },
     {
       "file": "apps/web/src/pages/annotation-dashboard-page.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/marketplace-home-page.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/marketplace-provider-page.tsx",
+      "hasUseLanguage": false,
+      "tCalls": 0,
+      "hardUiSamples": [],
+      "hardUiCount": 0,
+      "needsWork": true
+    },
+    {
+      "file": "apps/web/src/pages/marketplace-request-page.tsx",
       "hasUseLanguage": false,
       "tCalls": 0,
       "hardUiSamples": [],
