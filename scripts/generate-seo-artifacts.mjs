@@ -29,6 +29,7 @@ const staticRoutes = [
   "/integrations",
   "/data-sources/item-export-20260501",
   "/manifesto",
+  "/careers-ai",
   "/vision",
   "/platform",
   "/solutions",

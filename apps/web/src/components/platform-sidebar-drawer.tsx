@@ -177,6 +177,7 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
                 {t("Pharmaceutical Industry", "قطاع شركات الدواء")}
               </div>
               {navItem("/industry", <Building2 className="h-4 w-4" />, "Industry Contribution Network", "شبكة مساهمات الشركات")}
+              {navItem("/careers-ai", <Briefcase className="h-4 w-4" />, "Medical AI & Freelance Opportunities", "فرص الذكاء الاصطناعي الطبي والعمل الحر")}
               {navItem("/manifesto", <FileText className="h-4 w-4" />, "Platform Manifesto & Security", "بيان وسلامة المنصة")}
             </div>
           </div>

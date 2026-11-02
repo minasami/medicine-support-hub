@@ -1,0 +1,240 @@
+/**
+ * Medical AI & freelance opportunities shown on the public /careers-ai page.
+ * Only facts verified on each program's official pages (see `sources`) belong here.
+ * Never add numbers that are not on an official page.
+ */
+
+export type ProgramCategory = "ai_training" | "freelance" | "medical_writing";
+export type EgyptEligibility = "yes" | "unknown";
+
+export type Bilingual = { en: string; ar: string };
+
+export type CareerProgram = {
+  id: string;
+  name: string;
+  category: ProgramCategory;
+  suits: Bilingual;
+  typicalWork: Bilingual;
+  /** Pay or referral notes. Verified facts only. */
+  payNotes: Bilingual;
+  egyptEligibility: EgyptEligibility;
+  payoutMethods: Bilingual;
+  officialUrl: string;
+  /** Built-in referral link (overridable with VITE_REFERRAL_<ID>). */
+  referralUrl?: string;
+  /** Allowed hostnames for officialUrl/referralUrl/env override (exact match). */
+  allowedHosts: readonly string[];
+  /** Official pages used to verify the facts above. */
+  sources: readonly string[];
+  /** ISO date (YYYY-MM-DD) when facts were last checked. */
+  lastVerified: string;
+};
+
+export const PROGRAMS: readonly CareerProgram[] = [
+  {
+    id: "mercor_medical",
+    name: "Mercor (medical experts)",
+    category: "ai_training",
+    suits: {
+      en: "Pharmacists, physicians, nurses and other licensed health professionals",
+      ar: "الصيادلة والأطباء والممرضون وغيرهم من المهنيين الصحيين المرخّصين",
+    },
+    typicalWork: {
+      en: "Paid project work evaluating and improving AI model answers in your specialty",
+      ar: "عمل مدفوع بالمشروع لتقييم وتحسين إجابات نماذج الذكاء الاصطناعي في تخصصك",
+    },
+    payNotes: {
+      en: "Pay is set per listing. Referral: the referrer earns 20% of the referred expert's earnings, capped at 4× their first hourly rate (hourly contracts).",
+      ar: "يُحدَّد الأجر لكل إعلان. الإحالة: يحصل المُحيل على 20% من أرباح الخبير المُحال بحد أقصى 4 أضعاف أول أجر بالساعة له (العقود بالساعة).",
+    },
+    egyptEligibility: "yes",
+    payoutMethods: { en: "Stripe Connect (Egypt is on Mercor's supported list)", ar: "Stripe Connect (مصر ضمن الدول المدعومة لدى Mercor)" },
+    officialUrl: "https://work.mercor.com/",
+    referralUrl: "https://t.mercor.com/ApSu3",
+    allowedHosts: ["t.mercor.com", "work.mercor.com", "mercor.com"],
+    sources: [
+      "https://talent.docs.mercor.com/policies/referrals",
+      "https://talent.docs.mercor.com/policies/supported-countries",
+    ],
+    lastVerified: "2026-11-02",
+  },
+  {
+    id: "mercor_general",
+    name: "Mercor (all roles)",
+    category: "ai_training",
+    suits: {
+      en: "Medical writers, researchers and other experts browsing all Mercor roles",
+      ar: "كتّاب المحتوى الطبي والباحثون وغيرهم من الخبراء الذين يتصفحون جميع أدوار Mercor",
+    },
+    typicalWork: {
+      en: "Contract AI-training projects across many domains",
+      ar: "مشروعات تعاقدية لتدريب الذكاء الاصطناعي في مجالات متعددة",
+    },
+    payNotes: {
+      en: "Pay is set per listing. Same referral terms as above (20% of earnings, capped at 4× first hourly rate).",
+      ar: "يُحدَّد الأجر لكل إعلان. نفس شروط الإحالة أعلاه (20% من الأرباح بحد أقصى 4 أضعاف أول أجر بالساعة).",
+    },
+    egyptEligibility: "yes",
+    payoutMethods: { en: "Stripe Connect", ar: "عبر Stripe Connect" },
+    officialUrl: "https://work.mercor.com/",
+    referralUrl: "https://t.mercor.com/WMfx9",
+    allowedHosts: ["t.mercor.com", "work.mercor.com", "mercor.com"],
+    sources: ["https://talent.docs.mercor.com/policies/referrals"],
+    lastVerified: "2026-11-02",
+  },
+  {
+    id: "micro1",
+    name: "micro1",
+    category: "ai_training",
+    suits: {
+      en: "Health professionals and other domain experts open to vetted contract roles",
+      ar: "المهنيون الصحيون وغيرهم من الخبراء المنفتحون على أدوار تعاقدية بعد التقييم",
+    },
+    typicalWork: {
+      en: "Hourly or per-task expert work on AI data pipelines",
+      ar: "عمل خبير بالساعة أو بالمهمة على مسارات بيانات الذكاء الاصطناعي",
+    },
+    payNotes: {
+      en: "Referral payout is a fixed amount tied to the role, paid after the referred expert completes 10 hours (or equivalent tasks). No cap on number of referrals.",
+      ar: "مكافأة الإحالة مبلغ ثابت مرتبط بالدور، تُصرف بعد إتمام الخبير المُحال 10 ساعات (أو ما يعادلها من مهام). لا حد لعدد الإحالات.",
+    },
+    egyptEligibility: "unknown",
+    payoutMethods: { en: "Referral payouts via a separate payout partner (not Deel)", ar: "مكافآت الإحالة عبر شريك دفع منفصل (ليس Deel)" },
+    officialUrl: "https://www.micro1.ai/",
+    allowedHosts: ["www.micro1.ai", "micro1.ai"],
+    sources: ["https://library.micro1.ai/more/referral-program"],
+    lastVerified: "2026-11-02",
+  },
+  {
+    id: "turing",
+    name: "Turing",
+    category: "ai_training",
+    suits: {
+      en: "Experts across domains, including health professionals with strong English",
+      ar: "خبراء في مجالات متعددة، منهم المهنيون الصحيون ذوو الإنجليزية القوية",
+    },
+    typicalWork: {
+      en: "Vetted remote contract work, including AI training projects",
+      ar: "عمل تعاقدي عن بُعد بعد التقييم، منه مشروعات تدريب الذكاء الاصطناعي",
+    },
+    payNotes: {
+      en: "Referral reward is shown per job; it requires the referral to be hired and complete 10 working hours. ID, tax and payment setup are required.",
+      ar: "تظهر مكافأة الإحالة لكل وظيفة، وتتطلب توظيف المُحال وإتمامه 10 ساعات عمل. يلزم التحقق من الهوية وبيانات الضرائب وطريقة الدفع.",
+    },
+    egyptEligibility: "unknown",
+    payoutMethods: { en: "Payment method connected in the Turing portal", ar: "طريقة دفع تُربط في بوابة Turing" },
+    officialUrl: "https://www.turing.com/",
+    allowedHosts: ["www.turing.com", "turing.com", "work.turing.com"],
+    sources: ["https://help.turing.com/articles/4517961572-how-do-i-refer-someone"],
+    lastVerified: "2026-11-02",
+  },
+  {
+    id: "outlier",
+    name: "Outlier",
+    category: "ai_training",
+    suits: {
+      en: "Graduates (associate degree or higher); some projects need a bachelor's, master's or PhD",
+      ar: "الخريجون (دبلوم مشارك أو أعلى)؛ بعض المشروعات تتطلب بكالوريوس أو ماجستير أو دكتوراه",
+    },
+    typicalWork: {
+      en: "Writing prompts, ranking and improving AI responses as an independent contractor",
+      ar: "كتابة المُطالبات وترتيب وتحسين إجابات الذكاء الاصطناعي كمتعاقد مستقل",
+    },
+    payNotes: {
+      en: "Paid hourly or per task; rates vary by expertise, project and location and are shown before you start. Paid weekly on Tuesdays.",
+      ar: "الدفع بالساعة أو بالمهمة؛ تختلف الأجور حسب الخبرة والمشروع والموقع وتظهر قبل البدء. الدفع أسبوعيًا يوم الثلاثاء.",
+    },
+    egyptEligibility: "unknown",
+    payoutMethods: { en: "PayPal, Airtm or ACH bank transfer", ar: "PayPal أو Airtm أو تحويل بنكي ACH" },
+    officialUrl: "https://outlier.ai/",
+    allowedHosts: ["outlier.ai", "www.outlier.ai"],
+    sources: ["https://outlier.ai/faq"],
+    lastVerified: "2026-11-02",
+  },
+  {
+    id: "upwork",
+    name: "Upwork",
+    category: "freelance",
+    suits: {
+      en: "Medical writers, translators, and health professionals offering freelance services",
+      ar: "كتّاب المحتوى الطبي والمترجمون والمهنيون الصحيون الذين يقدمون خدمات حرة",
+    },
+    typicalWork: {
+      en: "Freelance projects such as medical writing, translation and AI data annotation",
+      ar: "مشروعات حرة مثل الكتابة الطبية والترجمة وتوسيم بيانات الذكاء الاصطناعي",
+    },
+    payNotes: {
+      en: "Freelance rates are set per contract. Upwork's affiliate program pays affiliates a commission on new clients' first contract spend (terms on Upwork's affiliate page).",
+      ar: "تُحدَّد الأجور لكل عقد. يدفع برنامج الشراكة لدى Upwork عمولة للشركاء على أول إنفاق للعملاء الجدد (الشروط في صفحة الشراكة لدى Upwork).",
+    },
+    egyptEligibility: "unknown",
+    payoutMethods: { en: "Set in your Upwork account", ar: "تُحدَّد في حسابك على Upwork" },
+    officialUrl: "https://www.upwork.com/",
+    allowedHosts: ["www.upwork.com", "upwork.com"],
+    sources: ["https://www.upwork.com/affiliates"],
+    lastVerified: "2026-11-02",
+  },
+  {
+    id: "emwa",
+    name: "EMWA (European Medical Writers Association)",
+    category: "medical_writing",
+    suits: {
+      en: "Pharmacists, doctors and scientists moving into medical writing",
+      ar: "الصيادلة والأطباء والعلماء المتجهون إلى الكتابة الطبية",
+    },
+    typicalWork: {
+      en: "Professional association: training workshops, webinars, a journal and a freelance directory for members",
+      ar: "جمعية مهنية: ورش تدريب وندوات عبر الإنترنت ومجلة ودليل للمستقلين للأعضاء",
+    },
+    payNotes: {
+      en: "Not a job platform and no referral program. Membership is required for member benefits.",
+      ar: "ليست منصة وظائف ولا يوجد برنامج إحالة. تتطلب مزايا الأعضاء العضوية.",
+    },
+    egyptEligibility: "unknown",
+    payoutMethods: { en: "Not applicable", ar: "لا ينطبق" },
+    officialUrl: "https://www.emwa.org/",
+    allowedHosts: ["www.emwa.org", "emwa.org"],
+    sources: ["https://www.emwa.org/"],
+    lastVerified: "2026-11-02",
+  },
+];
+
+export const CATEGORIES: readonly ProgramCategory[] = ["ai_training", "freelance", "medical_writing"];
+
+/** Env var name for a program's referral override, e.g. VITE_REFERRAL_MERCOR_MEDICAL. */
+export function referralEnvKey(id: string): string {
+  return `VITE_REFERRAL_${id.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
+}
+
+/** Returns a normalized https URL whose host is exactly in `allowedHosts`, else null. */
+export function resolveAllowedUrl(raw: string | undefined | null, allowedHosts: readonly string[]): string | null {
+  const value = (raw ?? "").trim();
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  if (url.username || url.password) return null;
+  const host = url.hostname.toLowerCase();
+  if (!allowedHosts.some((h) => h.toLowerCase() === host)) return null;
+  return url.toString();
+}
+
+export type ResolvedLink = { href: string; isReferral: boolean } | null;
+
+/** Env override (if valid) → built-in referral (if valid) → official URL (if valid) → null. */
+export function resolveProgramLink(
+  program: CareerProgram,
+  env: Record<string, string | boolean | undefined> = {},
+): ResolvedLink {
+  const override = env[referralEnvKey(program.id)];
+  const fromEnv = typeof override === "string" ? resolveAllowedUrl(override, program.allowedHosts) : null;
+  if (fromEnv) return { href: fromEnv, isReferral: true };
+  const builtIn = resolveAllowedUrl(program.referralUrl, program.allowedHosts);
+  if (builtIn) return { href: builtIn, isReferral: true };
+  const official = resolveAllowedUrl(program.officialUrl, program.allowedHosts);
+  return official ? { href: official, isReferral: false } : null;
+}

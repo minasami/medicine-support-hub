@@ -6,6 +6,7 @@ import { Switch, Route } from "wouter";
 // Eager home: Capacitor must not depend on a failed lazy chunk for "/".
 import Landing from "@/pages/landing";
 const Manifesto = lazy(() => import("@/pages/manifesto"));
+const CareersAiPage = lazy(() => import("@/pages/careers-ai"));
 const PublicInfoPage = lazy(() => import("@/pages/public-info"));
 const BrandPage = lazy(() => import("@/pages/brand"));
 const LearningCenter = lazy(() => import("@/pages/learning-center"));
@@ -201,6 +202,7 @@ export function AppRouter() {
       <Switch>
         <Route path="/" component={Landing} />
         <Route path="/manifesto" component={Manifesto} />
+        <Route path="/careers-ai" component={CareersAiPage} />
         <Route path="/about" component={PublicInfoPage} />
         <Route path="/ai" component={AiMcpPage} />
         <Route path="/mcp" component={AiMcpPage} />

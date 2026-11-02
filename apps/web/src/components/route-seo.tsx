@@ -33,6 +33,13 @@ const seoByPath: Record<string, SeoDefinition> = {
       "healthcare platform manifesto, connected healthcare, medicine support",
     type: "article",
   },
+  "/careers-ai": {
+    title: "Medical AI & Freelance Opportunities | Medicine Support Hub",
+    description:
+      "Remote AI-training, freelance and medical-writing opportunities for pharmacists, doctors, nurses and medical writers in Egypt and MENA, with verified pay and payout notes.",
+    keywords:
+      "medical AI jobs, pharmacist remote work Egypt, AI training medical experts, medical writing freelance, Mercor, Outlier",
+  },
   "/account-deletion": {
     title: "Delete Your Account | Medicine Support Hub",
     description:
