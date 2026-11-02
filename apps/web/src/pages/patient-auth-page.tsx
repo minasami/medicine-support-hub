@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Lock, Mail, Phone, User, WifiOff } from "lucide-react";
 import { isBrowserOnline } from "@/lib/network-status";
 import { isNativePlatform } from "@/lib/native-mlkit-barcode";
+import { classifyOAuthReason } from "@/lib/oauth-callback";
 
 export default function PatientAuthPage() {
   const { t } = useLanguage();
@@ -22,7 +23,10 @@ export default function PatientAuthPage() {
   const nextPath = queryParams.get("next") || "/account";
   const initialTab = queryParams.get("mode") === "signup" ? "signup" : "signin";
   const oauthFlag = queryParams.get("oauth");
-  const oauthReason = queryParams.get("reason") || queryParams.get("error_description") || queryParams.get("error") || "";
+  // Raw reason is untrusted URL input: only ever mapped to a fixed code, never rendered.
+  const oauthReasonCode = classifyOAuthReason(
+    queryParams.get("reason") || queryParams.get("error") || queryParams.get("error_description"),
+  );
 
   const [activeTab, setActiveTab] = useState(initialTab);
   
@@ -39,13 +43,25 @@ export default function PatientAuthPage() {
       ] as const;
     }
     if (oauthFlag === "failed") {
-      if (/network|offline|failed to fetch/i.test(oauthReason)) {
+      if (oauthReasonCode === "network") {
         return [
           "Google sign-in needs a network connection. Check Wi‑Fi or mobile data and try again.",
           "تسجيل الدخول عبر Google يحتاج اتصالاً. تحقق من الواي فاي أو بيانات الجوال وحاول مجددًا.",
         ] as const;
       }
-      if (/cancel|denied|access_denied/i.test(oauthReason)) {
+      if (oauthReasonCode === "user_already_exists") {
+        return [
+          "This Google account's email is already linked to a different account. Sign in with email, or contact support to link Google.",
+          "البريد الخاص بحساب Google هذا مرتبط بحساب آخر. سجّل الدخول بالبريد أو تواصل مع الدعم لربط Google.",
+        ] as const;
+      }
+      if (oauthReasonCode === "user_blocked") {
+        return [
+          "This account is disabled. Please contact support.",
+          "هذا الحساب معطّل. يرجى التواصل مع الدعم.",
+        ] as const;
+      }
+      if (oauthReasonCode === "cancelled") {
         return [
           "Google sign-in was cancelled. You can try again or use email instead.",
           "تم إلغاء تسجيل الدخول عبر Google. يمكنك المحاولة مجددًا أو استخدام البريد.",

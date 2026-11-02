@@ -70,38 +70,8 @@ export function nativeOAuthFailureUrl(): string {
   return `${APPWRITE_OAUTH_SCHEME}://auth/failure`;
 }
 
-/**
- * Parse userId + secret from an OAuth success redirect
- * (https URL or appwrite-callback-…:// deep link).
- */
-export function parseOAuthCallbackUrl(
-  url: string,
-): { userId: string; secret: string; failed: boolean } | null {
-  try {
-    let parsed: URL;
-    if (/^[a-z][a-z0-9+.-]*:/i.test(url)) {
-      // Custom scheme: ensure URL parser accepts host/query
-      parsed = new URL(url.replace(/^([^:]+:)\/\//, "https://"));
-    } else {
-      parsed = new URL(url, "https://localhost");
-    }
-    const failed =
-      /failure|failed|error/i.test(parsed.pathname) ||
-      parsed.searchParams.has("error") ||
-      parsed.searchParams.has("error_description");
-    const userId =
-      parsed.searchParams.get("userId") ||
-      parsed.searchParams.get("user_id") ||
-      "";
-    const secret = parsed.searchParams.get("secret") || "";
-    if (failed && !userId) return { userId: "", secret: "", failed: true };
-    if (userId && secret) return { userId, secret, failed: false };
-    if (failed) return { userId: "", secret: "", failed: true };
-    return null;
-  } catch {
-    return null;
-  }
-}
+export { parseOAuthCallbackUrl, oauthFailureReason } from "./oauth-callback";
+import { parseOAuthCallbackUrl } from "./oauth-callback";
 
 /** Read OAuth token params from the current window location (WebView return). */
 export function readOAuthTokenFromLocation(): {

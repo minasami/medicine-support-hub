@@ -2,6 +2,9 @@
   "name": "workspace",
   "version": "0.0.0",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.6"
+  },
   "scripts": {
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "dev": "pnpm --filter @workspace/web dev",
@@ -83,7 +86,8 @@
     "test:e2e:cloud-visibility": "node scripts/e2e/cloud-fallback-visibility.mjs",
     "test:e2e:detail-failures": "node scripts/e2e/detail-cloud-failures.mjs",
     "bench:catalog-search": "node scripts/bench-catalog-search.mjs",
-    "rx:teams:dry": "node scripts/rx-team-recovery.mjs"
+    "rx:teams:dry": "node scripts/rx-team-recovery.mjs",
+    "test:oauth-callback": "node --experimental-strip-types --test apps/web/src/lib/oauth-callback.test.ts"
   },
   "private": true,
   "devDependencies": {
