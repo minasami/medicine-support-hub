@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CATEGORIES, PROGRAMS, referralEnvKey, resolveAllowedUrl, resolveProgramLink } from "./programs.ts";
+
+const mercor = PROGRAMS.find((p) => p.id === "mercor_medical")!;
+const outlier = PROGRAMS.find((p) => p.id === "outlier")!;
+
+test("data is valid", () => {
+  const ids = new Set<string>();
+  for (const p of PROGRAMS) {
+    assert.match(p.id, /^[a-z0-9_]+$/, p.id);
+    assert.ok(!ids.has(p.id), `duplicate ${p.id}`);
+    ids.add(p.id);
+    assert.ok(CATEGORIES.includes(p.category), p.id);
+    assert.ok(p.egyptEligibility === "yes" || p.egyptEligibility === "unknown", p.id);
+    assert.match(p.lastVerified, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(!Number.isNaN(Date.parse(p.lastVerified)));
+    assert.ok(Date.parse(p.lastVerified) <= Date.now());
+    for (const b of [p.suits, p.typicalWork, p.payNotes, p.payoutMethods]) {
+      assert.ok(b.en.trim() && b.ar.trim(), p.id);
+      assert.match(b.ar, /[\u0600-\u06FF]/, `${p.id} ar text`);
+    }
+    assert.ok(p.allowedHosts.length > 0);
+    assert.ok(resolveAllowedUrl(p.officialUrl, p.allowedHosts), `${p.id} official url not allowlisted`);
+    if (p.referralUrl) assert.ok(resolveAllowedUrl(p.referralUrl, p.allowedHosts), `${p.id} referral url`);
+    assert.ok(p.sources.length > 0);
+    for (const s of p.sources) assert.ok(s.startsWith("https://"), s);
+    assert.ok(resolveProgramLink(p), p.id);
+  }
+  for (const c of CATEGORIES) assert.ok(PROGRAMS.some((p) => p.category === c), c);
+});
+
+test("seeded Mercor links", () => {
+  assert.equal(mercor.referralUrl, "https://t.mercor.com/ApSu3");
+  assert.equal(PROGRAMS.find((p) => p.id === "mercor_general")!.referralUrl, "https://t.mercor.com/WMfx9");
+});
+
+test("referral used, else official", () => {
+  assert.deepEqual(resolveProgramLink(mercor), { href: "https://t.mercor.com/ApSu3", isReferral: true });
+  assert.deepEqual(resolveProgramLink(outlier), { href: "https://outlier.ai/", isReferral: false });
+});
+
+test("env override", () => {
+  assert.equal(referralEnvKey("mercor_medical"), "VITE_REFERRAL_MERCOR_MEDICAL");
+  assert.deepEqual(resolveProgramLink(outlier, { VITE_REFERRAL_OUTLIER: "https://outlier.ai/r/abc" }), {
+    href: "https://outlier.ai/r/abc",
+    isReferral: true,
+  });
+  // invalid override falls back
+  assert.equal(resolveProgramLink(mercor, { VITE_REFERRAL_MERCOR_MEDICAL: "https://evil.com/" })!.href, "https://t.mercor.com/ApSu3");
+  // another program's host is not allowed
+  assert.equal(resolveProgramLink(outlier, { VITE_REFERRAL_OUTLIER: "https://t.mercor.com/x" })!.href, "https://outlier.ai/");
+});
+
+test("every program has a static env entry in the page", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../../pages/careers-ai.tsx", import.meta.url), "utf8");
+  for (const p of PROGRAMS) {
+    const key = referralEnvKey(p.id);
+    assert.ok(src.includes(`${key}: import.meta.env.${key}`), key);
+  }
+});
+
+test("allowlist rejects bad urls", () => {
+  for (const bad of [
+    "http://t.mercor.com/ApSu3",
+    "javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "https://t.mercor.com.evil.com/",
+    "https://evilmercor.com/",
+    "https://evil.com/?u=t.mercor.com",
+    "https://user:pw@t.mercor.com/",
+    "//t.mercor.com/x",
+    "not a url",
+    "",
+  ]) {
+    assert.equal(resolveAllowedUrl(bad, mercor.allowedHosts), null, bad);
+  }
+  assert.equal(resolveAllowedUrl("HTTPS://T.MERCOR.COM/ApSu3", mercor.allowedHosts), "https://t.mercor.com/ApSu3");
+});
