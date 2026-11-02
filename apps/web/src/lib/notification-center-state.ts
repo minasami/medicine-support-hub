@@ -12,9 +12,13 @@ export function autoOpen(): CenterState {
   return { showCenter: true, centerIsAuto: true };
 }
 
-/** Bell tap: promote an auto-opened card to the full center; otherwise toggle. */
-export function bellTap(s: CenterState): CenterState {
-  if (s.showCenter && s.centerIsAuto) return { showCenter: true, centerIsAuto: false };
+/**
+ * Bell tap. On compact screens an auto-opened card is promoted to the full sheet on
+ * the first tap; on desktop (card UI either way) the bell simply toggles, so a click
+ * while the auto-card is open closes it.
+ */
+export function bellTap(s: CenterState, compact: boolean): CenterState {
+  if (compact && s.showCenter && s.centerIsAuto) return { showCenter: true, centerIsAuto: false };
   return { showCenter: !s.showCenter, centerIsAuto: false };
 }
 

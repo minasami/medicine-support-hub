@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, BellRing, Check, Download, Settings2, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -129,10 +129,10 @@ export function PwaExperience() {
   // modal Vaul/Radix drawer locks body scroll and the page behind it cannot be scrolled.
   const [centerIsAuto, setCenterIsAuto] = useState(false);
   const centerState: CenterState = { showCenter, centerIsAuto };
-  const applyCenter = (next: CenterState) => {
+  const applyCenter = useCallback((next: CenterState) => {
     setShowCenter(next.showCenter);
     setCenterIsAuto(next.centerIsAuto);
-  };
+  }, []);
   const [showTopics, setShowTopics] = useState(false);
   const [showRationale, setShowRationale] = useState(false);
   const [useCompactSheet, setUseCompactSheet] = useState(() =>
@@ -323,7 +323,7 @@ export function PwaExperience() {
     if (showInstall || subscribed || notificationPermission !== "default" || dismissedRecently(NOTICE_DISMISS_KEY)) return;
     const timer = window.setTimeout(() => applyCenter(autoOpen()), 3200);
     return () => window.clearTimeout(timer);
-  }, [showInstall, installed, subscribed, notificationPermission, native]);
+  }, [showInstall, installed, subscribed, notificationPermission, native, applyCenter]);
 
   async function install() {
     if (!installEvent) {
@@ -346,6 +346,13 @@ export function PwaExperience() {
     setShowInstall(false);
   }
 
+  const dismissNotificationCenter = useCallback(() => {
+    if (!subscribed && isPrompt(notificationPermission)) {
+      localStorage.setItem(NOTICE_DISMISS_KEY, String(Date.now()));
+    }
+    applyCenter(dismissCenterState());
+  }, [subscribed, notificationPermission, applyCenter]);
+
   const cardOpen = isCardOpen(centerState, useCompactSheet);
   useEffect(() => {
     if (!cardOpen) return;
@@ -354,14 +361,8 @@ export function PwaExperience() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [cardOpen, dismissNotificationCenter]);
 
-  function dismissNotificationCenter() {
-    if (!subscribed && isPrompt(notificationPermission)) {
-      localStorage.setItem(NOTICE_DISMISS_KEY, String(Date.now()));
-    }
-    applyCenter(dismissCenterState());
-  }
 
   async function enableNativeNotifications() {
     setBusy(true);
@@ -719,7 +720,7 @@ export function PwaExperience() {
 
     {/* Mobile / native: bottom sheet */}
     {useCompactSheet ? (
-      <Drawer open={isDrawerOpen(centerState, true)} onOpenChange={(open) => (open ? setShowCenter(true) : dismissNotificationCenter())}>
+      <Drawer open={isDrawerOpen(centerState, true)} onOpenChange={(open) => (open ? applyCenter({ showCenter: true, centerIsAuto: false }) : dismissNotificationCenter())}>
         <DrawerContent className="z-[90] max-h-[85vh] pb-[env(safe-area-inset-bottom)]">
           <DrawerHeader className="border-b text-left">
             <div className="flex items-start justify-between gap-4 pr-2">
@@ -782,7 +783,7 @@ export function PwaExperience() {
     {/* Floating bell — sit above mobile bottom nav */}
     {!showInstall && (
       <button
-        onClick={() => applyCenter(bellTap(centerState))}
+        onClick={() => applyCenter(bellTap(centerState, useCompactSheet))}
         aria-expanded={showCenter}
         aria-haspopup="dialog"
         aria-controls={isCardOpen(centerState, useCompactSheet) ? "notification-center-card" : undefined}
