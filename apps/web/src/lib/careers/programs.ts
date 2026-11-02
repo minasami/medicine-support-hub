@@ -67,7 +67,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     category: "ai_training",
     suits: {
       en: "Medical writers, researchers and other experts browsing all Mercor roles",
-      ar: "كتّاب المحتوى الطبي والباحثون وغيرهم من الخبراء الذين يتصفحون جميع أدوار Mercor",
+      ar: "كتّاب المحتوى الطبي والباحثين وغيرهم من الخبراء الذين يتصفحون جميع أدوار Mercor",
     },
     typicalWork: {
       en: "Contract AI-training projects across many domains",
@@ -85,7 +85,10 @@ export const PROGRAMS: readonly CareerProgram[] = [
     officialUrl: "https://work.mercor.com/",
     referralUrl: "https://t.mercor.com/WMfx9",
     allowedHosts: ["t.mercor.com", "work.mercor.com", "mercor.com"],
-    sources: ["https://talent.docs.mercor.com/policies/referrals"],
+    sources: [
+      "https://talent.docs.mercor.com/policies/referrals",
+      "https://talent.docs.mercor.com/policies/supported-countries",
+    ],
     lastVerified: "2026-11-02",
   },
   {
@@ -170,12 +173,15 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "مشروعات حرة مثل الكتابة الطبية والترجمة وتوسيم بيانات الذكاء الاصطناعي",
     },
     payNotes: {
-      en: "As a freelancer: rates are set per contract; on fixed-price contracts the client funds each milestone in advance into project funds (formerly called escrow). Referral: our Upwork link is an affiliate link that earns a commission only when a new client hires through it, not when freelancers sign up (terms on Upwork's affiliate page).",
-      ar: "كمستقل: تُحدَّد الأجور لكل عقد؛ وفي العقود ثابتة السعر يموّل العميل كل مرحلة مسبقًا في أموال المشروع (كانت تُسمّى سابقًا الضمان/escrow). الإحالة: رابط Upwork لدينا رابط شراكة يحقق عمولة فقط عندما يوظّف عميل جديد عبره، وليس عند تسجيل المستقلين (الشروط في صفحة الشراكة لدى Upwork).",
+      en: "Freelancer side: rates are set per contract, and fixed-price milestones are funded in advance into project funds (formerly escrow). Referral side: Upwork's affiliate program pays a commission only when a new client hires through an affiliate link (terms on Upwork's affiliate page).",
+      ar: "من جهة المستقل: تُحدَّد الأجور في كل عقد، وتُموَّل مراحل العقود ذات السعر الثابت مسبقًا في أموال المشروع (التي كانت تُعرف سابقًا بحساب الضمان). ومن جهة الإحالة: لا يدفع برنامج الشركاء التابعين لدى Upwork عمولةً إلا عندما يوظّف عميلٌ جديد عبر رابط إحالة (راجع الشروط في صفحة برنامج الشركاء لدى Upwork).",
     },
     egyptEligibility: "unknown",
     payoutMethods: { en: "Set in your Upwork account", ar: "تُحدَّد في حسابك على Upwork" },
     officialUrl: "https://www.upwork.com/",
+    // Upwork's affiliate program runs on Impact, but neither Upwork's affiliate page nor an
+    // official Impact page names the tracking host, so it is intentionally not allowlisted.
+    // Add it only after verifying it from an official Upwork/Impact source.
     allowedHosts: ["www.upwork.com", "upwork.com"],
     sources: [
       "https://www.upwork.com/affiliates",
