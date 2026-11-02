@@ -51,6 +51,9 @@ jobs:
       - name: Push target registration regressions
         run: pnpm test:push-target
 
+      - name: Notification center (non-modal auto prompt) regressions
+        run: pnpm run test:pwa
+
       - name: Typecheck
         run: pnpm run typecheck
 
