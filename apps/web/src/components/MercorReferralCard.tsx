@@ -26,7 +26,8 @@ export default function MercorReferralCard() {
           className="inline-flex items-center gap-1 font-medium text-primary underline"
         >
           {t("Learn more on Mercor", "اعرف المزيد على Mercor")}
-          <ExternalLink className="h-4 w-4" />
+          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          <span className="sr-only">{t(" (opens in a new tab)", " (يفتح في علامة تبويب جديدة)")}</span>
         </a>
         <p className="text-xs text-muted-foreground">
           {t(
