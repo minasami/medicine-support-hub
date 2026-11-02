@@ -66,28 +66,36 @@ export function validateQuoteInput(q) {
 }
 export const isQuoteValid = (q, now = new Date()) => q.status === "pending" && new Date(q.valid_until).getTime() > now.getTime();
 
+// ---- demand signals: category + normalized city + UTC day only (no ids, no text) ----
+export function buildDemandSignal(kind, category, city, at = new Date()) {
+  return { kind, category: CATEGORY_IDS.includes(category) ? category : "uncategorized", area: normalizeArea(city).slice(0, 64), day: at.toISOString().slice(0, 10) };
+}
+export const REPORT_TARGETS = Object.freeze(["request", "provider", "listing", "message", "quote"]);
+
 // ---- permissions (node-appwrite wire format) ----
 const perm = (kind, r) => `${kind}("${r}")`;
 const user = (id) => {
   if (!/^[A-Za-z0-9._-]{1,36}$/.test(String(id))) throw new Error("invalid user id");
   return `user:${id}`;
 };
-const adminRead = () => ADMIN_LABELS.map((l) => perm("read", `label:${l}`));
+const adminRead = () => [...ADMIN_LABELS.map((l) => perm("read", `label:${l}`)), perm("read", `team:${ADMIN_TEAM_ID}`)];
 export const providerDocPermissions = () => [perm("read", "any")];
-export const listingDocPermissions = (ownerId) => [perm("read", "any"), perm("update", user(ownerId)), perm("delete", user(ownerId))];
+export const listingDocPermissions = () => [perm("read", "any")];
 export const requestDocPermissions = () => [perm("read", "users")];
 export const quoteDocPermissions = (buyerId, providerUserId) => [perm("read", user(buyerId)), perm("read", user(providerUserId)), ...adminRead()];
 export const messageDocPermissions = quoteDocPermissions;
-export const reportDocPermissions = () => adminRead();
+/** Report: the reporter can read their own report; admins (labels + team) can read all. */
+export const reportDocPermissions = (reporterId) => [perm("read", user(reporterId)), ...adminRead()];
+export const demandDocPermissions = () => adminRead();
 /** Collection-level permissions: only harmless collections allow client create. */
 export const COLLECTION_PERMISSIONS = Object.freeze({
   [C.providers]: [],
-  [C.listings]: ['create("users")'],
+  [C.listings]: [],
   [C.requests]: [],
   [C.quotes]: [],
   [C.messages]: [],
-  [C.reports]: ['create("users")'],
-  [C.demand]: ['create("users")'],
+  [C.reports]: [],
+  [C.demand]: [],
 });
 
 // ---- identity ----
@@ -111,6 +119,7 @@ export function actorFor(callerId, req, admin) {
 export function canMessageOnQuote(callerId, quote, req) {
   if (!callerId || (callerId !== quote.buyer_id && callerId !== quote.provider_user_id)) return false;
   if (req.status === "cancelled") return false;
+  if (quote.status === "declined") return false;
   if (req.accepted_quote_id && req.accepted_quote_id !== quote.$id) return false;
   return true;
 }

@@ -55,7 +55,8 @@ export default function RequestDetail() {
   const actions = actor
     ? nextStatuses(req.status, actor).filter((s): s is "in_progress" | "completed" | "cancelled" => s === "in_progress" || s === "completed" || s === "cancelled")
     : [];
-  const iQuoted = quotes.some((q) => q.provider_user_id === uid);
+  // Only an active (pending/accepted) quote blocks re-quoting; a declined provider may send an updated quote (server allows it).
+  const iQuoted = quotes.some((q) => q.provider_user_id === uid && (q.status === "pending" || q.status === "accepted"));
   const canQuote = !!provider && !iQuoted && uid !== req.buyer_id && (req.status === "requested" || req.status === "quoted");
 
   async function run(fn: () => Promise<unknown>) {

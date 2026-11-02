@@ -19,7 +19,7 @@ function setup() {
     const a = await fa.fetchAccount(jwt);
     return { ...a, labels: LABELS[a.$id] || [] };
   };
-  const handler = createHandler(() => ({ db: fa.server, teams: fa.teams, fetchAccount }));
+  const handler = createHandler(() => ({ db: fa.server, teams: fa.teams, messaging: fa.messaging, fetchAccount }));
   const call = (uid, body) => invoke(handler, { headers: uid ? { "x-appwrite-user-jwt": fa.jwtFor(uid) } : {}, body });
   return { fa, call };
 }
@@ -33,7 +33,8 @@ async function seeded() {
   const r = await s.call("b", { action: "create_request", category: "home_nursing", description: "Need a nurse for dressing changes", city: "Giza" });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.matched, 2);
-  assert.deepEqual([...r.body.notify_user_ids].sort(), ["p1", "p2"]);
+  assert.ok(!("notify_user_ids" in r.body), "recipient ids must not reach the client");
+  assert.deepEqual([...s.fa.pushes.at(-1).users].sort(), ["p1", "p2"]);
   const reqId = r.body.request_id;
   const q1 = await s.call("p1", { action: "submit_quote", request_id: reqId, price_egp: 300, valid_hours: 24 });
   const q2 = await s.call("p2", { action: "submit_quote", request_id: reqId, price_egp: 250, valid_hours: 24 });
@@ -124,10 +125,8 @@ test("clients cannot write status / verified / suspended or create server-owned 
   await assert.rejects(b.updateDocument(DB, srv.C.requests, reqId, { status: "completed" }));
   await assert.rejects(p1.updateDocument(DB, srv.C.requests, reqId, { status: "in_progress" }));
   await assert.rejects(b.updateDocument(DB, srv.C.quotes, q1, { status: "accepted" }));
-  for (const col of [srv.C.providers, srv.C.requests, srv.C.quotes, srv.C.messages])
-    await assert.rejects(b.createDocument(DB, col, "unique()", { x: 1 }, [`read("user:b")`]));
-  // harmless collections remain client-creatable
-  await b.createDocument(DB, srv.C.listings, "unique()", { title: "x" }, srv.listingDocPermissions("b"));
+  for (const col of Object.values(srv.C))
+    await assert.rejects(b.createDocument(DB, col, "unique()", { x: 1 }, [`read("user:b")`]), `client create on ${col}`);
 });
 
 test("per-quote chat: buyer talks to each quoting provider; threads isolated", async () => {
@@ -155,8 +154,90 @@ test("server and client rules stay in sync", () => {
   assert.deepEqual(srv.quoteDocPermissions("b", "p"), cli.quoteDocPermissions("b", "p"));
   assert.deepEqual(srv.requestDocPermissions(), cli.requestDocPermissions());
   assert.deepEqual(srv.providerDocPermissions(), cli.providerDocPermissions());
+  assert.deepEqual(srv.listingDocPermissions(), cli.listingDocPermissions());
+  assert.deepEqual(srv.reportDocPermissions("r"), cli.reportDocPermissions("r"));
+  assert.deepEqual(srv.demandDocPermissions(), cli.demandDocPermissions());
+  assert.equal(srv.ADMIN_TEAM_ID, cli.ADMIN_TEAM_ID);
+  const qd = { $id: "q", buyer_id: "b", provider_user_id: "p", status: "declined" };
+  assert.equal(srv.canMessageOnQuote("p", qd, { status: "quoted" }), cli.canMessageOnQuote("p", qd, { status: "quoted" }));
   assert.equal(
     readFileSync("functions/marketplace-service/src/rx-access.js", "utf8"),
     readFileSync("functions/rx-order-service/src/rx-access.js", "utf8"),
   );
+});
+
+test("pushes are sent server-side and no response leaks recipient ids", async () => {
+  const { fa, call, reqId, q1, q2 } = await seeded();
+  const last = () => fa.pushes.at(-1);
+  assert.deepEqual(last().users, ["b"]); // quote -> buyer
+  const m = await call("b", { action: "send_message", quote_id: q1, message: "hi" });
+  assert.ok(!("notify_user_ids" in m.body));
+  assert.deepEqual(last().users, ["p1"]);
+  const before = fa.pushes.length;
+  const a = await call("b", { action: "respond_quote", quote_id: q1, decision: "accept" });
+  assert.ok(!("notify_user_ids" in a.body));
+  assert.deepEqual(fa.pushes.slice(before).map((p) => p.users), [["p1"], ["p2"]]);
+  const t = await call("p1", { action: "transition", request_id: reqId, to: "in_progress" });
+  assert.ok(!("notify_user_ids" in t.body));
+  assert.deepEqual(last().users, ["b"]);
+  void q2;
+});
+
+test("demand signals are logged server-side without PII", async () => {
+  const { fa, call } = setup();
+  await call("b", { action: "create_request", category: "caregiving", description: "Need help for my father at home", city: "  Alexandria " });
+  const sigs = [...fa.raw(srv.C.demand).values()];
+  assert.deepEqual(sigs.map((x) => x.kind).sort(), ["no_match", "request_created"]);
+  for (const x of sigs) {
+    assert.deepEqual(Object.keys(x).filter((k) => !k.startsWith("$")).sort(), ["area", "category", "day", "kind"]);
+    assert.equal(x.area, "alexandria");
+    assert.ok(!x.$permissions.some((p) => p.includes("user:")));
+  }
+});
+
+test("declined providers cannot chat on the declined quote but may re-quote", async () => {
+  const { fa, call, reqId, q1 } = await seeded();
+  await call("b", { action: "respond_quote", quote_id: q1, decision: "decline" });
+  assert.equal((await call("p1", { action: "send_message", quote_id: q1, message: "please" })).status, 403);
+  assert.equal((await call("b", { action: "send_message", quote_id: q1, message: "sorry" })).status, 403);
+  const again = await call("p1", { action: "submit_quote", request_id: reqId, price_egp: 200, valid_hours: 12 });
+  assert.equal(again.status, 200);
+  assert.equal((await call("p1", { action: "send_message", quote_id: again.body.quote_id, message: "new offer" })).status, 200);
+  void fa;
+});
+
+test("listings: owner only, active and not suspended", async () => {
+  const { fa, call } = await seeded();
+  const L = { action: "save_listing", category: "home_nursing", title: "Wound care visit", price_from_egp: 200 };
+  assert.equal((await call("nobody", L)).status, 403);
+  const r = await call("p1", L);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.listing_id;
+  assert.deepEqual(fa.raw(srv.C.listings).get(id).$permissions, ['read("any")']);
+  assert.equal(fa.raw(srv.C.listings).get(id).owner_id, "p1");
+  assert.equal((await call("p2", { ...L, listing_id: id, title: "hijack" })).status, 403);
+  assert.equal((await call("p2", { action: "delete_listing", listing_id: id })).status, 403);
+  assert.equal((await call("p1", { ...L, category: "medicine_sales" })).status, 400);
+  const prov = [...fa.raw(srv.C.providers).values()].find((p) => p.owner_id === "p1");
+  assert.equal((await call("admin1", { action: "set_provider_flags", provider_id: prov.$id, suspended: true })).status, 200);
+  assert.equal((await call("p1", L)).status, 403);
+  assert.equal((await call("p1", { ...L, listing_id: id })).status, 403);
+  await call("admin1", { action: "set_provider_flags", provider_id: prov.$id, suspended: false });
+  await call("p1", { action: "upsert_provider", display_name: "p1", categories: ["home_nursing"], areas: ["Giza"], active: false });
+  assert.equal((await call("p1", L)).status, 403);
+  assert.equal((await call("p1", { action: "delete_listing", listing_id: id })).status, 200);
+  await assert.rejects(fa.asUser("p1").updateDocument(DB, srv.C.listings, id, { title: "x" }));
+});
+
+test("reports go through the server; reporter and admin team can read them", async () => {
+  const { fa, call, q1 } = await seeded();
+  assert.equal((await call("b", { action: "create_report", target_type: "bogus", target_id: q1, reason: "x" })).status, 400);
+  const r = await call("b", { action: "create_report", target_type: "quote", target_id: q1, reason: "Spam" });
+  assert.equal(r.status, 200);
+  const id = r.body.report_id;
+  assert.equal((await fa.asUser("b").getDocument(DB, srv.C.reports, id)).reporter_id, "b");
+  assert.equal((await fa.asUser("teamadmin").getDocument(DB, srv.C.reports, id)).target_id, q1);
+  await assert.rejects(fa.asUser("p1").getDocument(DB, srv.C.reports, id));
+  // admin team can read quotes/messages too
+  assert.equal((await fa.asUser("teamadmin").getDocument(DB, srv.C.quotes, q1)).$id, q1);
 });

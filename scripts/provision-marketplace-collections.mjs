@@ -8,10 +8,10 @@
  *
  * documentSecurity=true. Collection-level permissions (mirrors COLLECTION_PERMISSIONS in
  * functions/marketplace-service/src/market-access.js and apps/web/src/lib/marketplace/rules.ts):
- *   - mkt_providers / mkt_requests / mkt_quotes / mkt_messages: NO client create/update. Written only by
- *     the `marketplace-service` function (API key), so clients can never write status, verified or suspended.
- *   - mkt_listings / mkt_reports / mkt_demand_signals: create("users") (no sensitive fields).
- * Document ACLs never grant client `update` on server-owned collections.
+ *   - ALL mkt_* collections: NO client create/update/delete. Every write (providers, listings, requests,
+ *     quotes, per-quote messages, reports, demand signals) goes through the `marketplace-service` function
+ *     (API key), so clients can never write status, verified or suspended, or forge listings/reports/signals.
+ * Document ACLs are read-only (admins via labels + team:marketplace_admins).
  */
 const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const APPLY = process.argv.includes("--apply");
@@ -27,7 +27,7 @@ export const MARKETPLACE_COLLECTIONS = [
     indexes: [["owner_id", ["owner_id"]], ["categories", ["categories"]]],
   },
   {
-    id: "mkt_listings", name: "Marketplace service listings", create: ["users"],
+    id: "mkt_listings", name: "Marketplace service listings", create: [],
     attrs: [s("provider_id", 36, true), s("owner_id", 36, true), s("category", 40, true), s("title", 120, true), s("description", 1000),
       { key: "price_from_egp", type: "double", required: false }, b("active", true)],
     indexes: [["provider_id", ["provider_id"]], ["category_active", ["category", "active"]]],
@@ -50,13 +50,13 @@ export const MARKETPLACE_COLLECTIONS = [
     indexes: [["request_ts", ["request_id", "timestamp"]], ["quote_ts", ["quote_id", "timestamp"]]],
   },
   {
-    id: "mkt_reports", name: "Marketplace reports", create: ["users"],
+    id: "mkt_reports", name: "Marketplace reports", create: [],
     attrs: [s("reporter_id", 36, true), s("target_type", 20, true), s("target_id", 36, true), s("reason", 500, true), s("status", 20, true)],
     indexes: [["status", ["status"]]],
   },
   {
     // Anonymous demand signals: category + normalized city + UTC day only. No user ids, no text.
-    id: "mkt_demand_signals", name: "Marketplace demand signals", create: ["users"],
+    id: "mkt_demand_signals", name: "Marketplace demand signals", create: [],
     attrs: [s("kind", 20, true), s("category", 40, true), s("area", 64, true), s("day", 10, true)],
     indexes: [["category_area", ["category", "area"]]],
   },

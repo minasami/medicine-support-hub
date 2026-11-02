@@ -68,11 +68,14 @@ test("permission helpers: no client update on server-owned docs", () => {
   assert.ok(q.includes('read("user:b")') && q.includes('read("user:p")') && !q.some((x) => x.includes('"any"') || x.includes('"users"')));
   for (const set of [providerDocPermissions(), requestDocPermissions(), q, messageDocPermissions("b", "p")])
     assert.ok(!set.some((x) => x.startsWith("update") || x.startsWith("delete")));
-  assert.ok(listingDocPermissions("u1").includes('update("user:u1")'));
-  assert.ok(reportDocPermissions().every((x) => x.startsWith('read("label:')));
+  assert.deepEqual(listingDocPermissions(), ['read("any")']);
+  assert.ok(reportDocPermissions("r").includes('read("user:r")'));
+  assert.ok(reportDocPermissions("r").includes('read("team:marketplace_admins")'));
+  assert.ok(q.includes('read("team:marketplace_admins")'));
+  assert.ok(Object.values(COLLECTION_PERMISSIONS).every((p) => p.length === 0));
   assert.deepEqual(COLLECTION_PERMISSIONS.mkt_requests, []);
   assert.deepEqual(COLLECTION_PERMISSIONS.mkt_providers, []);
-  assert.throws(() => listingDocPermissions('x") , read("any'));
+  assert.throws(() => reportDocPermissions('x") , read("any'));
   assert.ok(isAdminLabels(["platform_admin"]) && !isAdminLabels(["provider"]));
   assert.equal(actorFor("b", { buyer_id: "b" }), "buyer");
   assert.equal(actorFor("p", { buyer_id: "b", accepted_provider_user_id: "p" }), "provider");
@@ -89,6 +92,8 @@ test("per-quote chat threads", () => {
   const accepted = { status: "accepted" as const, accepted_quote_id: "q1" };
   assert.ok(canMessageOnQuote("b", q1, accepted) && !canMessageOnQuote("b", q2, accepted) && !canMessageOnQuote("p2", q2, accepted));
   assert.ok(!canMessageOnQuote("b", q1, { status: "cancelled" }));
+  assert.ok(!canMessageOnQuote("p1", { ...q1, status: "declined" }, open));
+  assert.ok(!canMessageOnQuote("b", { ...q1, status: "declined" }, open));
 });
 
 test("demand signals carry no PII and aggregate unmet demand", () => {

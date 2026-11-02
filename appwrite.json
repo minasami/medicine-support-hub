@@ -256,7 +256,9 @@
       "scopes": [
         "documents.read",
         "documents.write",
-        "teams.read"
+        "teams.read",
+        "messages.write",
+        "targets.read"
       ]
     },
     {

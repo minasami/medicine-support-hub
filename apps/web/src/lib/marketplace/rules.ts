@@ -151,15 +151,17 @@ const user = (id: string) => {
   return `user:${id}`;
 };
 export const ADMIN_LABELS = ["admin", "platform_admin", "super_admin"] as const;
-const adminRead = () => ADMIN_LABELS.map((l) => perm("read", `label:${l}`));
+/** Default must match MARKETPLACE_ADMIN_TEAM_ID in functions/marketplace-service. */
+export const ADMIN_TEAM_ID = "marketplace_admins";
+const adminRead = () => [...ADMIN_LABELS.map((l) => perm("read", `label:${l}`)), perm("read", `team:${ADMIN_TEAM_ID}`)];
 
 /** Provider profile: public read only; writes go through marketplace-service. */
 export function providerDocPermissions(): string[] {
   return [perm("read", "any")];
 }
-/** Listing: public read; owner edits (no sensitive fields on listings). */
-export function listingDocPermissions(ownerId: string): string[] {
-  return [perm("read", "any"), perm("update", user(ownerId)), perm("delete", user(ownerId))];
+/** Listing: public read; owner edits go through marketplace-service (owner + active + not suspended). */
+export function listingDocPermissions(): string[] {
+  return [perm("read", "any")];
 }
 /** Request: signed-in users may read (providers see open requests; no contact details stored). Server-only writes. */
 export function requestDocPermissions(): string[] {
@@ -171,19 +173,23 @@ export function quoteDocPermissions(buyerId: string, providerUserId: string): st
 }
 /** Chat message (per-quote thread): the two parties + admins; immutable. */
 export const messageDocPermissions = quoteDocPermissions;
-/** Report: only admins can read. */
-export function reportDocPermissions(): string[] {
+/** Report: the reporter and admins can read. Created by marketplace-service. */
+export function reportDocPermissions(reporterId: string): string[] {
+  return [perm("read", user(reporterId)), ...adminRead()];
+}
+/** Demand signal: admins only. Created by marketplace-service. */
+export function demandDocPermissions(): string[] {
   return adminRead();
 }
-/** Collection-level permissions: clients may create only harmless documents. */
+/** Collection-level permissions: no client creates at all; every write goes through marketplace-service. */
 export const COLLECTION_PERMISSIONS: Record<string, string[]> = {
   mkt_providers: [],
-  mkt_listings: ['create("users")'],
+  mkt_listings: [],
   mkt_requests: [],
   mkt_quotes: [],
   mkt_messages: [],
-  mkt_reports: ['create("users")'],
-  mkt_demand_signals: ['create("users")'],
+  mkt_reports: [],
+  mkt_demand_signals: [],
 };
 export function isAdminLabels(labels: readonly string[] | undefined): boolean {
   return (labels ?? []).some((l) => (ADMIN_LABELS as readonly string[]).includes(l));
@@ -199,11 +205,12 @@ export function actorFor(userId: string, req: { buyer_id: string; accepted_provi
 /** Chat is per quote: buyer <-> that quote's provider. After acceptance only the accepted quote's thread stays open. */
 export function canMessageOnQuote(
   userId: string,
-  quote: { $id: string; buyer_id: string; provider_user_id: string },
+  quote: { $id: string; buyer_id: string; provider_user_id: string; status?: string },
   req: { status: RequestStatus; accepted_quote_id?: string | null },
 ): boolean {
   if (!userId || (userId !== quote.buyer_id && userId !== quote.provider_user_id)) return false;
   if (req.status === "cancelled") return false;
+  if (quote.status === "declined") return false;
   if (req.accepted_quote_id && req.accepted_quote_id !== quote.$id) return false;
   return true;
 }

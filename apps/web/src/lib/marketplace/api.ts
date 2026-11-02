@@ -2,18 +2,14 @@
  * Appwrite data access for the services marketplace (Phase 1, behind VITE_MARKETPLACE_ENABLED).
  * Collections are defined in scripts/provision-marketplace-collections.mjs — NOT created live yet.
  */
-import { ExecutionMethod, ID, Query } from "appwrite";
-import { account, client, databases, functions } from "@/lib/appwrite";
+import { Query } from "appwrite";
+import { account, client, databases } from "@/lib/appwrite";
 import { execRx } from "@/lib/rx-exec";
 import {
   MARKET_COLLECTIONS as C,
   MARKET_DB as DB,
-  buildDemandSignal,
   isAdminLabels,
-  listingDocPermissions,
   matchProviders,
-  reportDocPermissions,
-  type DemandSignal,
   type QuoteStatus,
   type RequestStatus,
   type ServiceCategory,
@@ -71,9 +67,9 @@ export type QuoteDoc = {
 };
 export type MessageDoc = { $id: string; request_id: string; quote_id: string; sender_id: string; message: string; timestamp: string };
 
-/** All privileged writes (status, quotes, provider profile, chat, admin flags) go through this function. */
+/** Every marketplace write goes through this function (it also sends pushes and logs demand server-side). */
 async function svc<T = Record<string, unknown>>(action: string, payload: Record<string, unknown>) {
-  const r = await execRx<T & { notify_user_ids?: string[] }>("marketplace-service", { action, ...payload });
+  const r = await execRx<T>("marketplace-service", { action, ...payload });
   if (!r.success) throw new Error(r.error || "Request failed");
   return r;
 }
@@ -91,25 +87,6 @@ export async function me() {
   return { id: u.$id, isAdmin: isAdminLabels(u.labels) };
 }
 
-/** Best-effort push through the existing sendPush function; it only reaches users who opted in (registered tokens). */
-export async function notify(userId: string, title: string, body: string) {
-  try {
-    await functions.createExecution("sendPush", JSON.stringify({ user_id: userId, title, body }), true, "/", ExecutionMethod.POST);
-  } catch {
-    /* optional */
-  }
-}
-
-/** Anonymous demand signal (category, normalized city, day). Never includes ids or free text. */
-export async function logDemand(kind: DemandSignal["kind"], category: string | null, city: string) {
-  const s = buildDemandSignal(kind, category, city);
-  try {
-    await databases.createDocument(DB, C.demand, ID.unique(), s, []);
-  } catch {
-    /* best effort */
-  }
-}
-
 // ---- providers & listings ----
 export async function myProvider(uid: string) {
   const r = await databases.listDocuments(DB, C.providers, [Query.equal("owner_id", uid), Query.limit(1)]);
@@ -123,24 +100,18 @@ export async function listListings(providerId?: string) {
   const q = [Query.limit(100), ...(providerId ? [Query.equal("provider_id", providerId)] : [Query.equal("active", true)])];
   return (await databases.listDocuments(DB, C.listings, q)).documents as unknown as ListingDoc[];
 }
-export async function saveListing(uid: string, providerId: string, data: Omit<ListingDoc, "$id" | "provider_id" | "owner_id">, id?: string) {
-  if (id) return databases.updateDocument(DB, C.listings, id, data);
-  return databases.createDocument(DB, C.listings, ID.unique(), { ...data, provider_id: providerId, owner_id: uid }, listingDocPermissions(uid));
+export async function saveListing(data: Omit<ListingDoc, "$id" | "provider_id" | "owner_id">, id?: string) {
+  return svc<{ listing_id: string }>("save_listing", { ...data, ...(id ? { listing_id: id } : {}) });
 }
-export const deleteListing = (id: string) => databases.deleteDocument(DB, C.listings, id);
+export const deleteListing = (id: string) => svc("delete_listing", { listing_id: id });
 /** Admin only (enforced server-side by label/team check). */
 export async function setProviderFlags(providerId: string, flags: { verified?: boolean; suspended?: boolean }) {
   return svc("set_provider_flags", { provider_id: providerId, ...flags });
 }
 
-const notifyAll = (ids: string[] | undefined, title: string, body: string) => (ids ?? []).forEach((id) => void notify(id, title, body));
-
 // ---- requests ----
 export async function createRequest(input: { category: ServiceCategory; description: string; city: string; area?: string; preferred_time?: string }) {
   const r = await svc<{ request_id: string; matched: number }>("create_request", input);
-  void logDemand("request_created", input.category, input.city);
-  if (!r.matched) void logDemand("no_match", input.category, input.city);
-  notifyAll(r.notify_user_ids, "New service request", "A new request matches your services");
   return { doc: await getRequest(r.request_id), matched: r.matched };
 }
 export async function myRequests(uid: string) {
@@ -164,7 +135,6 @@ export const getRequest = async (id: string) => (await databases.getDocument(DB,
 /** in_progress / completed / cancelled — actor is derived server-side. */
 export async function transition(req: RequestDoc, to: Extract<RequestStatus, "in_progress" | "completed" | "cancelled">) {
   const r = await svc("transition", { request_id: req.$id, to });
-  notifyAll(r.notify_user_ids, "Request updated", "A service request status changed");
   return r;
 }
 
@@ -174,12 +144,10 @@ export async function quotesFor(requestId: string) {
 }
 export async function sendQuote(req: RequestDoc, input: { price_egp: number; notes?: string; valid_hours: number }) {
   const r = await svc<{ quote_id: string }>("submit_quote", { request_id: req.$id, ...input });
-  notifyAll(r.notify_user_ids, "New quote", "A provider sent you a quote");
   return r;
 }
 export async function respondQuote(q: QuoteDoc, decision: "accept" | "decline") {
   const r = await svc("respond_quote", { quote_id: q.$id, decision });
-  notifyAll(r.notify_user_ids, decision === "accept" ? "Quote accepted" : "Quote declined", "A requester responded to your quote");
   return r;
 }
 
@@ -196,17 +164,10 @@ export function subscribeMessages(quoteId: string, onDoc: (m: MessageDoc) => voi
 }
 export async function sendMessage(quoteId: string, message: string) {
   const r = await svc<{ message_id: string }>("send_message", { quote_id: quoteId, message: message.slice(0, 2000) });
-  notifyAll(r.notify_user_ids, "New message", "You have a new message about a service request");
   return r;
 }
 
 // ---- reports ----
-export async function report(uid: string, target: { type: "request" | "provider" | "listing" | "message" | "quote"; id: string }, reason: string) {
-  return databases.createDocument(
-    DB,
-    C.reports,
-    ID.unique(),
-    { reporter_id: uid, target_type: target.type, target_id: target.id, reason: reason.slice(0, 500), status: "open" },
-    reportDocPermissions(),
-  );
+export async function report(target: { type: "request" | "provider" | "listing" | "message" | "quote"; id: string }, reason: string) {
+  return svc<{ report_id: string }>("create_report", { target_type: target.type, target_id: target.id, reason: reason.slice(0, 500) });
 }

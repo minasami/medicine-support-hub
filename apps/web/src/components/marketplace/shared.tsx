@@ -64,8 +64,8 @@ export function ReportButton({ type, id }: { type: "request" | "provider" | "lis
         const reason = window.prompt(t("Why are you reporting this?", "لماذا تبلّغ عن هذا؟"));
         if (!reason) return;
         try {
-          const u = await me();
-          await report(u.id, { type, id }, reason);
+          await me(); // must be signed in
+          await report({ type, id }, reason);
           setDone(true);
         } catch (e) {
           window.alert(String((e as Error).message || e));

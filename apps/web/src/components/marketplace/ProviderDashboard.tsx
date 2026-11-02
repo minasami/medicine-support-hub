@@ -74,8 +74,6 @@ export default function ProviderDashboard() {
     if (!prov || !edit?.title || !edit.category) return;
     try {
       await saveListing(
-        uid,
-        prov.$id,
         { title: edit.title.slice(0, 120), category: edit.category, description: (edit.description ?? "").slice(0, 1000), price_from_egp: edit.price_from_egp || undefined, active: edit.active ?? true },
         edit.$id,
       );
