@@ -23,7 +23,7 @@ Status: code only. Nothing is provisioned, no function is deployed and no messag
   sent to the company's active recruiters. At most one of each kind per job (deterministic key in `pl_notification_state`).
 - **New-job alerts**: jobs published in the last 24h are batched into one daily digest: a push to the
   `careers_updates` topic, and email (100 users per message) to `careers_alert_optins` that carry the optional
-  `interests: ["jobs"]`. 24h throttle as in `scripts/careers-alerts`. Links are allowlisted to
+  `interests: ["jobs"]`. At most one per UTC calendar day (claimed key `stableId("pd", day)`); each digest covers every job published (`published_at`, else `$createdAt`) since the last successful digest, so a skipped day loses nothing. Links are allowlisted to
   `https://medicinesupport.app/careers*` and `/pharmalink*`. No affiliate links are used, so no affiliate disclosure is added.
 
 ## Not done (needs owner approval / later work)

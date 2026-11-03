@@ -67,12 +67,14 @@ function bilingualPush(messageId, title, line, url, target) {
     ...target,
   };
 }
-function bilingualEmail(messageId, title, lines, url, users, footer) {
+const DETAILS_LINK = { en: "View details", ar: "عرض التفاصيل" };
+const JOBS_LINK = { en: "View job posts", ar: "عرض إعلانات التوظيف" };
+function bilingualEmail(messageId, title, lines, url, users, footer, linkText = DETAILS_LINK) {
   const href = escapeHtml(assertAllowedLink(url));
   const li = (t) => `<li>${escapeHtml(t)}</li>`;
   const content = [
-    `<div lang="en" dir="ltr"><h1>${escapeHtml(title.en)}</h1><ul>${lines.map((l) => li(l.en)).join("")}</ul><p><a href="${href}">Open</a></p><p><small>${escapeHtml(footer.en)}<br>${escapeHtml(SENDER_IDENTITY)}</small></p></div>`,
-    `<div lang="ar" dir="rtl"><h1>${escapeHtml(title.ar)}</h1><ul>${lines.map((l) => li(l.ar)).join("")}</ul><p><a href="${href}">فتح</a></p><p><small>${escapeHtml(footer.ar)}<br><span dir="ltr">${escapeHtml(SENDER_IDENTITY)}</span></small></p></div>`,
+    `<div lang="en" dir="ltr"><h1>${escapeHtml(title.en)}</h1><ul>${lines.map((l) => li(l.en)).join("")}</ul><p><a href="${href}">${escapeHtml(linkText.en)}</a></p><p><small>${escapeHtml(footer.en)}<br>${escapeHtml(SENDER_IDENTITY)}</small></p></div>`,
+    `<div lang="ar" dir="rtl"><h1>${escapeHtml(title.ar)}</h1><ul>${lines.map((l) => li(l.ar)).join("")}</ul><p><a href="${href}">${escapeHtml(linkText.ar)}</a></p><p><small>${escapeHtml(footer.ar)}<br><span dir="ltr">${escapeHtml(SENDER_IDENTITY)}</span></small></p></div>`,
   ].join("\n");
   return { messageId, subject: `${title.en} | ${title.ar}`, content, html: true, users };
 }
@@ -93,7 +95,7 @@ export function statusMessages(applicationId, status, userId) {
 export function jobDigest(jobs, dayKey) {
   if (!jobs.length) return null;
   const shown = jobs.slice(0, 5).map((j) => ({ en: `${plain(j.title, 60)} — ${plain(j.company_name, 40)}${j.city ? `, ${plain(j.city, 30)}` : ""}`, ar: `${plain(j.title, 60)} — ${plain(j.company_name, 40)}${j.city ? `، ${plain(j.city, 30)}` : ""}` }));
-  const more = jobs.length > 5 ? [{ en: `+${jobs.length - 5} more`, ar: `و${jobs.length - 5} وظائف أخرى` }] : [];
+  const more = jobs.length > 5 ? [{ en: `+${jobs.length - 5} more`, ar: `+${jobs.length - 5} أخرى` }] : [];
   const title = { en: `${jobs.length} new pharma job${jobs.length === 1 ? "" : "s"}`, ar: `${jobs.length} وظيفة جديدة في قطاع الدواء` };
   const id = stableId("pd", dayKey);
   const summary = { en: shown.map((s) => s.en).join(" · "), ar: shown.map((s) => s.ar).join(" · ") };
@@ -101,7 +103,7 @@ export function jobDigest(jobs, dayKey) {
   return {
     key: id,
     push: bilingualPush(`${id.slice(0, 34)}-p`, title, summary, JOBS_URL, { topics: [CAREERS_TOPIC_ID] }),
-    emails: (users) => chunk(users, EMAIL_BATCH).map((b, i) => bilingualEmail(`${id.slice(0, 31)}-e${i}`, title, [...shown, ...more], JOBS_URL, b, footer)),
+    emails: (users) => chunk(users, EMAIL_BATCH).map((b, i) => bilingualEmail(`${id.slice(0, 31)}-e${i}`, title, [...shown, ...more], JOBS_URL, b, footer, JOBS_LINK)),
   };
 }
 

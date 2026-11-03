@@ -2,13 +2,15 @@
  * Pharmalink P2 daily jobs (run by the `pharmalink-cron` Appwrite function, schedule "0 6 * * *" = 08:00 Cairo).
  *  1. expire: published jobs past closes_at -> "expired" (+ audit). Idempotent.
  *  2. remind: recruiter reminder 3 days before closes_at, and once a job has been open > 30 days. At most one of each per job.
- *  3. digest: one daily new-jobs alert: push to careers_updates + email to opt-ins with the "jobs" interest. 24h throttle.
+ *  3. digest: one daily new-jobs alert: push to careers_updates + email to opt-ins with the "jobs" interest.
+ *     At most one per calendar day (UTC) via the claimed key stableId("pd", day); covers every job published
+ *     since the last successful digest, so a skipped or failed day loses nothing.
  * Dry run is the default (PHARMALINK_CRON_DRY_RUN !== "false"): nothing is written or sent; the plan is returned.
  * Messages are only sent when PHARMALINK_NOTIFICATIONS_ENABLED === "true" (default off). Expiry still runs when not dry-run.
  */
 import { DB, q as baseQ, uniqueId } from "./rx-access.js";
 import { C } from "./pl-access.js";
-import { CAREERS_OPTIN_COLLECTION_ID, JOBS_INTEREST, claim, jobDigest, reminderMessages, throttled } from "./notify.js";
+import { CAREERS_OPTIN_COLLECTION_ID, JOBS_INTEREST, claim, jobDigest, reminderMessages } from "./notify.js";
 
 export const CLOSING_SOON_DAYS = 3;
 export const STALE_OPEN_DAYS = 30;
@@ -59,7 +61,7 @@ export async function runCron({ db, notifier }, { now = new Date(), dryRun = tru
     const opened = Date.parse(job.published_at || job.$createdAt || "");
     if (Number.isFinite(opened) && now.getTime() - opened > STALE_OPEN_DAYS * DAY) kinds.push("open_30_days");
     if (!kinds.length) continue;
-    const recruiters = (await listAll(db, C.recruiters, [q.equal("company_id", job.company_id), q.equal("status", "active")])).map((r) => r.user_id);
+    const recruiters = [...new Set((await listAll(db, C.recruiters, [q.equal("company_id", job.company_id), q.equal("status", "active")])).map((r) => r.user_id).filter(Boolean))];
     if (!recruiters.length) continue;
     for (const kind of kinds) {
       const m = reminderMessages(kind, job.$id, recruiters);
@@ -71,9 +73,11 @@ export async function runCron({ db, notifier }, { now = new Date(), dryRun = tru
     }
   }
 
-  // 3) daily digest of jobs published in the last 24h
-  const since = new Date(now.getTime() - DAY).toISOString();
-  const fresh = live.filter((j) => (j.published_at || "") > since).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
+  // 3) daily digest of jobs published since the last successful digest (first run: last 24h)
+  const state = await db.getDocument(DB, C.notifications, "digest_last").catch(() => null);
+  const since = state?.claimed_at || new Date(now.getTime() - DAY).toISOString();
+  const pubAt = (j) => j.published_at || j.$createdAt || "";
+  const fresh = live.filter((j) => pubAt(j) > since && pubAt(j) <= now.toISOString()).sort((a, b) => String(pubAt(b)).localeCompare(String(pubAt(a))));
   const dayKey = now.toISOString().slice(0, 10);
   const digest = jobDigest(fresh, dayKey);
   if (digest) {
@@ -83,9 +87,7 @@ export async function runCron({ db, notifier }, { now = new Date(), dryRun = tru
     const emails = digest.emails(users);
     report.digest = { jobs: fresh.length, recipients: users.length, emailBatches: emails.length, status: "planned" };
     if (send) {
-      const state = await db.getDocument(DB, C.notifications, "digest_last").catch(() => null);
-      if (throttled(state?.claimed_at, now)) report.digest.status = "throttled";
-      else if (!(await claim(db, DB, C.notifications, digest.key, { kind: "digest", ref_id: dayKey, detail: String(fresh.length) }))) report.digest.status = "duplicate";
+      if (!(await claim(db, DB, C.notifications, digest.key, { kind: "digest", ref_id: dayKey, detail: String(fresh.length) }))) report.digest.status = "duplicate";
       else {
         await notifier.push(digest.push);
         for (const e of emails) await notifier.email(e);

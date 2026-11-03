@@ -297,7 +297,8 @@
       "path": "functions/pharmalink-service",
       "scopes": [
         "documents.read",
-        "documents.write"
+        "documents.write",
+        "messages.write"
       ]
     },
     {

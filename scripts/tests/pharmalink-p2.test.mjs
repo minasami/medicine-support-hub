@@ -150,6 +150,35 @@ test("no reminders for a fresh job far from closing; flag off sends nothing", as
   assert.equal(n.sent.push.length, before);
 });
 
+test("reminders: duplicate recruiter grant rows produce each user once", async () => {
+  const w = await world();
+  const n = recorder();
+  const rec = w.raw(pl.C.recruiters).find((r) => r.user_id === "rec1");
+  w.fa.raw(pl.C.recruiters).set("dup1", { ...rec, $id: "dup1" });
+  setJob(w, { closes_at: new Date(Date.now() + DAY).toISOString() });
+  await runCron({ db: w.fa.server, notifier: n }, { dryRun: false, notify: true });
+  const rem = n.sent.email.find((e) => e.content.includes("closes in 3 days"));
+  assert.deepEqual(rem.users, ["rec1"]);
+  assert.deepEqual(n.sent.push.find((p) => p.users).users, ["rec1"]);
+});
+
+test("email link text is descriptive and Arabic count wording uses +N أخرى", () => {
+  assert.match(nt.statusMessages("a", "reviewing", "u").email.content, />View details<\/a>.*/s);
+  assert.match(nt.statusMessages("a", "reviewing", "u").email.content, />عرض التفاصيل<\/a>/);
+  const jobs = Array.from({ length: 7 }, (_, i) => ({ title: `T${i}`, company_name: "C" }));
+  const [e] = nt.jobDigest(jobs, "d").emails(["u"]);
+  assert.match(e.content, />View job posts<\/a>/);
+  assert.match(e.content, />عرض إعلانات التوظيف<\/a>/);
+  assert.match(e.content, /\+2 أخرى/);
+});
+
+test("pharmalink-cron has the messaging write scope", async () => {
+  const { readFileSync } = await import("node:fs");
+  const f = JSON.parse(readFileSync(new URL("../../appwrite.json", import.meta.url))).functions.find((x) => x.$id === "pharmalink-cron");
+  assert.ok(f.scopes.includes("messages.write"));
+  assert.equal(f.execute.length, 0);
+});
+
 // ---- daily new-jobs digest ----
 function optin(w, id, interests) {
   w.fa.raw(nt.CAREERS_OPTIN_COLLECTION_ID).set(id, { $id: id, user_id: id, channel: "account", locale: "en", platform: "web", source: "t", ...(interests ? { interests } : {}) });
@@ -170,9 +199,32 @@ test("digest: one push to careers_updates + email only to opt-ins with the jobs 
   // opt-out: deleting the opt-in removes the user from later digests
   w.fa.raw(nt.CAREERS_OPTIN_COLLECTION_ID).delete("u_jobs");
   const r2 = await runCron({ db: w.fa.server, notifier: n }, { dryRun: false, notify: true, now: new Date(Date.now() + 60_000) });
-  assert.equal(r2.digest.recipients, 0);
-  assert.equal(r2.digest.status, "throttled");
+  assert.equal(r2.digest, null, "nothing new since the last successful digest");
   assert.equal(n.sent.push.length, 1);
+});
+
+test("digest: same calendar day sends once; next day sends even <24h later; skipped days are not lost", async () => {
+  const w = await world();
+  const n = recorder();
+  optin(w, "u_jobs", ["jobs"]);
+  const d0 = new Date("2026-11-03T06:05:00Z");
+  setJob(w, { published_at: "2026-11-03T05:00:00Z", closes_at: "2026-12-30T00:00:00Z" });
+  assert.equal((await runCron({ db: w.fa.server, notifier: n }, { dryRun: false, notify: true, now: d0 })).digest.status, "sent");
+  // a second job later the same day: same-day re-run is a duplicate, not a second alert
+  const j2 = "job_two";
+  w.fa.raw(pl.C.jobs).set(j2, { ...w.fa.raw(pl.C.jobs).get(w.job), $id: j2, title: "Pharmacist", published_at: "2026-11-03T09:00:00Z" });
+  assert.equal((await runCron({ db: w.fa.server, notifier: n }, { dryRun: false, notify: true, now: new Date("2026-11-03T10:00:00Z") })).digest.status, "duplicate");
+  // jitter: next day's run starts 23h58m after the last success — still sends
+  w.fa.raw(pl.C.notifications).get("digest_last").claimed_at = "2026-11-03T06:05:00Z";
+  const day1 = await runCron({ db: w.fa.server, notifier: n }, { dryRun: false, notify: true, now: new Date("2026-11-04T06:03:00Z") });
+  assert.equal(day1.digest.status, "sent");
+  assert.equal(day1.digest.jobs, 1, "job_two (published after the last success) is included");
+  // skipped cycle: no run on Nov 5; Nov 6 covers everything since the Nov 4 success
+  w.fa.raw(pl.C.jobs).set("job_three", { ...w.fa.raw(pl.C.jobs).get(w.job), $id: "job_three", published_at: undefined, $createdAt: "2026-11-05T12:00:00Z" });
+  const day3 = await runCron({ db: w.fa.server, notifier: n }, { dryRun: false, notify: true, now: new Date("2026-11-06T06:00:00Z") });
+  assert.equal(day3.digest.status, "sent");
+  assert.equal(day3.digest.jobs, 1, "job_three via $createdAt fallback, from the skipped day");
+  assert.equal(n.sent.push.length, 3);
 });
 
 test("digest escapes job fields and batches email at 100 users", () => {
