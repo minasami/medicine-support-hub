@@ -22,7 +22,16 @@ import {
   stripOAuthParamsFromUrl,
 } from "@/lib/native-oauth";
 import { createOAuthCompletionGuard, createSessionReplacingCurrent } from "@/lib/oauth-callback";
-import { clearSessionBeforeOAuthSignIn, linkGoogleUrls, recoveryRedirectUrl } from "@/lib/oauth-link";
+import { clearSessionBeforeOAuthSignIn, linkGoogleUrls, recoveryRedirectUrl, resolveSiteOrigin } from "@/lib/oauth-link";
+
+function siteOrigin(): string {
+  return resolveSiteOrigin({
+    native: isNativePlatform(),
+    configured: PUBLIC_SITE_URL,
+    current: typeof window !== "undefined" ? window.location.origin : null,
+    allowLocalhost: Boolean(import.meta.env.DEV),
+  });
+}
 
 // Module-level so duplicate appUrlOpen / getLaunchUrl deliveries share one exchange.
 const oauthCompletionGuard = createOAuthCompletionGuard<SupabaseSession>();
@@ -1655,15 +1664,10 @@ export function PatientAuthProvider({
 
   async function linkGoogle() {
     if (!appwriteClient || !session?.access_token) throw new Error("Not authenticated");
-    const origin = PUBLIC_SITE_URL || window.location.origin;
-    if (isNativePlatform()) {
-      // Custom Tabs does not carry the app's session, so a token flow there would
-      // sign in instead of link. Link on the website, where the session cookie applies.
-      const { Browser } = await import("@capacitor/browser");
-      await Browser.open({ url: `${origin}/account?link=start`, presentationStyle: "popover" });
-      return;
-    }
-    const { success, failure } = linkGoogleUrls(origin);
+    // Native: Custom Tabs can't carry the app session, so linking there would sign in
+    // instead. The Account card shows NATIVE_LINK_GOOGLE_COPY rather than calling this.
+    if (isNativePlatform()) throw new Error("link_google_web_only");
+    const { success, failure } = linkGoogleUrls(siteOrigin(), { allowLocalhost: Boolean(import.meta.env.DEV) });
     // With an active session, Appwrite links the Google identity to this user.
     new AppwriteAccount(appwriteClient).createOAuth2Session(OAuthProvider.Google, success, failure);
   }
@@ -1676,8 +1680,10 @@ export function PatientAuthProvider({
 
   async function requestPasswordReset(email: string) {
     if (!appwriteClient) throw new Error("unavailable");
-    const origin = PUBLIC_SITE_URL || window.location.origin;
-    await new AppwriteAccount(appwriteClient).createRecovery(email.trim(), recoveryRedirectUrl(origin));
+    await new AppwriteAccount(appwriteClient).createRecovery(
+      email.trim(),
+      recoveryRedirectUrl(siteOrigin(), { allowLocalhost: Boolean(import.meta.env.DEV) }),
+    );
   }
 
   async function completePasswordReset(userId: string, secret: string, password: string) {

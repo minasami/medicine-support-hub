@@ -20,6 +20,7 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
   async function onRequest(e: FormEvent) {
     e.preventDefault();
@@ -46,6 +47,9 @@ export default function ResetPasswordPage() {
     setBusy(true);
     try {
       await completePasswordReset(recovery!.userId, recovery!.secret, password);
+      setPassword("");
+      setConfirm("");
+      setDone(true);
       setMsg(t(
         "Password set. Sign in with your email and password, then tap Link Google in Account.",
         "تم تعيين كلمة المرور. سجّل الدخول ببريدك وكلمة المرور، ثم اضغط «ربط Google» في صفحة الحساب.",
@@ -77,7 +81,11 @@ export default function ResetPasswordPage() {
               <AlertDescription>{err}</AlertDescription>
             </Alert>
           ) : null}
-          {recovery ? (
+          {done ? (
+            <Button asChild className="w-full min-h-11">
+              <a href="/patient-auth?mode=signin">{t("Sign in", "تسجيل الدخول")}</a>
+            </Button>
+          ) : recovery ? (
             <form onSubmit={onComplete} className="space-y-3" noValidate>
               <div>
                 <Label htmlFor="rp-new">{t("New password", "كلمة المرور الجديدة")}</Label>
@@ -102,9 +110,9 @@ export default function ResetPasswordPage() {
               </Button>
             </form>
           )}
-          <p className="text-sm">
+          {done ? null : <p className="text-sm">
             <a href="/patient-auth?mode=signin" className="underline underline-offset-2">{t("Back to sign in", "العودة إلى تسجيل الدخول")}</a>
-          </p>
+          </p>}
         </CardContent>
       </Card>
     </main>

@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
-import { hasGoogleIdentity, readLinkStatus } from "@/lib/oauth-link";
+import { hasGoogleIdentity, NATIVE_LINK_GOOGLE_COPY, readLinkStatus } from "@/lib/oauth-link";
+import { isNativePlatform } from "@/lib/native-oauth";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle2, Link2 } from "lucide-react";
+import { CheckCircle2, Link2, Loader2 } from "lucide-react";
 
 /** Account > Sign-in methods: link Google to the signed-in (email/password) account. */
 export function LinkGoogleCard() {
   const { t } = useLanguage();
   const { linkGoogle, listIdentityProviders } = usePatientAuth();
-  const [linked, setLinked] = useState<boolean | null>(null);
+  // null = still loading; "unknown" = lookup failed (offer the button).
+  const [linked, setLinked] = useState<boolean | "unknown" | null>(null);
+  const native = isNativePlatform();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const status = typeof window !== "undefined" ? readLinkStatus(window.location.search) : null;
@@ -21,7 +24,7 @@ export function LinkGoogleCard() {
     let cancelled = false;
     listIdentityProviders()
       .then((providers) => !cancelled && setLinked(hasGoogleIdentity(providers.map((provider) => ({ provider })))))
-      .catch(() => !cancelled && setLinked(null));
+      .catch(() => !cancelled && setLinked("unknown"));
     return () => {
       cancelled = true;
     };
@@ -80,11 +83,18 @@ export function LinkGoogleCard() {
             </Alert>
           ) : null}
         </div>
-        {linked ? (
+        {linked === null ? (
+          <p className="text-sm text-muted-foreground flex items-center gap-2" role="status" aria-live="polite">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            {t("Checking sign-in methods…", "جارٍ التحقق من طرق تسجيل الدخول…")}
+          </p>
+        ) : linked === true ? (
           <p className="text-sm flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden />
             {t("Google is linked.", "Google مرتبط.")}
           </p>
+        ) : native ? (
+          <p className="text-sm">{t(NATIVE_LINK_GOOGLE_COPY[0], NATIVE_LINK_GOOGLE_COPY[1])}</p>
         ) : (
           <Button type="button" variant="outline" className="min-h-11" onClick={onLink} disabled={busy} aria-busy={busy}>
             {t("Link Google", "ربط Google")}

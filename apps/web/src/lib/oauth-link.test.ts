@@ -67,3 +67,38 @@ test("recovery params are validated", () => {
   assert.equal(readRecoveryParams("?userId=x&secret=short"), null);
   assert.equal(readRecoveryParams("?userId=../x&secret=abcdef0123456789abcd"), null);
 });
+
+import { isAllowedSiteOrigin, resolveSiteOrigin, PRODUCTION_ORIGIN } from "./oauth-link.ts";
+
+test("origin allowlist is exact-match", () => {
+  assert.ok(isAllowedSiteOrigin("https://medicinesupport.app"));
+  assert.ok(isAllowedSiteOrigin("https://ms.appwrite.network/"));
+  for (const bad of [
+    "https://evil.example",
+    "https://medicinesupport.app.evil.example",
+    "https://evilmedicinesupport.app",
+    "http://medicinesupport.app",
+    "https://medicinesupport.app/account",
+    "https://user@medicinesupport.app",
+    "capacitor://localhost",
+    "http://localhost:5173",
+    "not a url",
+  ]) assert.equal(isAllowedSiteOrigin(bad), false, bad);
+  assert.ok(isAllowedSiteOrigin("http://localhost:5173", { allowLocalhost: true }));
+  assert.equal(isAllowedSiteOrigin("https://localhost", { allowLocalhost: true }), false);
+  assert.throws(() => linkGoogleUrls("https://medicinesupport.app.evil.example"));
+  assert.throws(() => linkGoogleUrls("http://localhost:5173"));
+  assert.equal(linkGoogleUrls("http://localhost:5173", { allowLocalhost: true }).success, "http://localhost:5173/account?link=google-ok");
+});
+
+test("recovery URL uses new URL and the allowlist", () => {
+  assert.equal(recoveryRedirectUrl("https://ms.appwrite.network/"), "https://ms.appwrite.network/reset-password");
+  assert.throws(() => recoveryRedirectUrl("https://evil.example"));
+});
+
+test("native always resolves to production origin", () => {
+  assert.equal(resolveSiteOrigin({ native: true, configured: "http://localhost", current: "capacitor://localhost", allowLocalhost: true }), PRODUCTION_ORIGIN);
+  assert.equal(resolveSiteOrigin({ native: false, configured: "", current: "https://ms.appwrite.network" }), "https://ms.appwrite.network");
+  assert.equal(resolveSiteOrigin({ native: false, configured: "https://evil.example", current: "https://evil.example" }), PRODUCTION_ORIGIN);
+  assert.equal(resolveSiteOrigin({ native: false, current: "http://localhost:5173" }), PRODUCTION_ORIGIN);
+});
