@@ -71,6 +71,8 @@
                 <data android:scheme="https" android:host="medicinesupport.app" android:pathPrefix="/rx" />
                 <data android:scheme="https" android:host="medicinesupport.app" android:pathPrefix="/invite" />
                 <data android:scheme="https" android:host="medicinesupport.app" android:pathPrefix="/medicines" />
+                <data android:scheme="https" android:host="medicinesupport.app" android:path="/careers-ai" />
+                <data android:scheme="https" android:host="medicinesupport.app" android:pathPrefix="/careers-ai/" />
             </intent-filter>
 
         </activity>

@@ -209,6 +209,7 @@ export function AppRouter() {
         <Route path="/" component={Landing} />
         <Route path="/manifesto" component={Manifesto} />
         <Route path="/careers-ai" component={CareersAiPage} />
+        <Route path="/careers-ai/*" component={CareersAiPage} />
         <Route path="/about" component={PublicInfoPage} />
         <Route path="/ai" component={AiMcpPage} />
         <Route path="/mcp" component={AiMcpPage} />

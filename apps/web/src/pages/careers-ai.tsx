@@ -9,6 +9,8 @@ import {
   type ProgramCategory,
   type ReferralEnv,
 } from "@/lib/careers/programs";
+import { arCountTotal, arOpportunityCount } from "@/lib/careers/app-links";
+import { CareersAlertsToggle, CareersAppBanner } from "@/components/careers-app-and-alerts";
 
 /** Static reads so Vite can statically replace each VITE_REFERRAL_* value at build time. */
 const REFERRAL_ENV: ReferralEnv = {
@@ -112,6 +114,9 @@ export default function CareersAiPage() {
         </p>
       </header>
 
+      <CareersAppBanner />
+      <CareersAlertsToggle />
+
       <div role="group" aria-label={t("Filter by category", "التصفية حسب الفئة")} className="flex flex-wrap gap-2">
         {chips.map((c) => (
           <button
@@ -129,10 +134,22 @@ export default function CareersAiPage() {
       </div>
 
       <p role="status" className="sr-only">
-        {t(`Showing ${shown.length} of ${PROGRAMS.length} programs`, `عرض ${shown.length} من ${PROGRAMS.length} برامج`)}
+        {t(`Showing ${shown.length} of ${PROGRAMS.length} opportunities`, `عرض ${arOpportunityCount(shown.length)} من أصل ${arCountTotal(PROGRAMS.length)}`)}
       </p>
 
-      <h2 className="sr-only">{t("Programs", "البرامج")}</h2>
+      <h2 className="sr-only">{t("Opportunities", "الفرص")}</h2>
+      <p
+        id="careers-referral-note"
+        className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+      >
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          {t(
+            "Links marked \"referral link\" are referral links: if you sign up through them we may earn a commission, at no extra cost to you. Each link goes to the company's official site.",
+            "الروابط المميزة بـ \"رابط إحالة\" هي روابط إحالة: إذا سجلت من خلالها قد نحصل على عمولة دون أي تكلفة إضافية عليك. كل رابط يؤدي إلى الموقع الرسمي للشركة.",
+          )}
+        </span>
+      </p>
       <ul className="grid gap-4 md:grid-cols-2">
         {shown.map((p) => (
           renderCard(p)
@@ -179,6 +196,7 @@ export default function CareersAiPage() {
             href={link.href}
             target="_blank"
             rel={link.isReferral ? "noopener noreferrer sponsored" : "noopener noreferrer"}
+            aria-describedby={link.isReferral ? "careers-referral-note" : undefined}
             className="mt-auto inline-flex items-center gap-1 font-medium text-primary underline"
           >
             {link.isReferral

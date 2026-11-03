@@ -9,6 +9,7 @@
  */
 import { Capacitor } from "@capacitor/core";
 import { App as CapApp } from "@capacitor/app";
+import { mapCareersPath, referrerTargetsCareers } from "@/lib/careers/app-links";
 
 const SITE =
   (typeof import.meta !== "undefined" &&
@@ -48,12 +49,14 @@ export function mapDeepLinkToPath(url: string): string | null {
       u.hostname.endsWith(".local");
     if (!hostOk && Capacitor.isNativePlatform()) {
       // Still allow path-shaped app links if scheme is https and path matches
-      if (!/^\/(drug|rx|invite|medicines|medicine|catalog)\b/.test(u.pathname)) {
+      if (!/^\/(drug|rx|invite|medicines|medicine|catalog|careers-ai)\b/.test(u.pathname)) {
         return null;
       }
     }
 
     const path = u.pathname.replace(/\/+$/, "") || "/";
+    const careers = mapCareersPath(path, u.search);
+    if (careers) return careers;
     const drug = path.match(/^\/drug\/([^/]+)$/i);
     if (drug) return `/medicines/${decodeURIComponent(drug[1])}`;
 
@@ -108,6 +111,7 @@ export function startDeepLinkListener(navigate: NavigateFn): () => void {
     try {
       const launch = await CapApp.getLaunchUrl();
       if (!removed && launch?.url) handle(launch.url);
+      else if (!removed) await maybeDeferredCareersOpen(navigate);
     } catch {
       /* ignore */
     }
@@ -124,4 +128,25 @@ export function startDeepLinkListener(navigate: NavigateFn): () => void {
     removed = true;
     void sub?.remove?.();
   };
+}
+
+const DEFERRED_KEY = "msh_install_referrer_checked";
+
+/**
+ * Deferred deep link after a Play install from the careers campaign.
+ * Reads the Play Install Referrer through an optional native plugin named
+ * "InstallReferrer" ({ referrer: string }). Until that plugin ships in a Play
+ * release this is a no-op, so first launch simply opens the home screen.
+ */
+async function maybeDeferredCareersOpen(navigate: NavigateFn): Promise<void> {
+  try {
+    if (localStorage.getItem(DEFERRED_KEY)) return;
+    localStorage.setItem(DEFERRED_KEY, "1");
+    if (!Capacitor.isPluginAvailable("InstallReferrer")) return;
+    const plugin = (Capacitor as unknown as { Plugins?: Record<string, { getReferrer?: () => Promise<{ referrer?: string }> }> }).Plugins?.InstallReferrer;
+    const res = await plugin?.getReferrer?.();
+    if (referrerTargetsCareers(res?.referrer)) navigate("/careers-ai?utm_source=play_install&utm_campaign=careers-ai");
+  } catch {
+    /* ignore */
+  }
 }
