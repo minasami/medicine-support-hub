@@ -12,6 +12,7 @@ import { DB, q as baseQ, uniqueId } from "./rx-access.js";
 import { C } from "./pl-access.js";
 import { CAREERS_OPTIN_COLLECTION_ID, JOBS_INTEREST, claim, jobDigest, profileReminderMessages, reminderMessages } from "./notify.js";
 import { PROFILE_REMINDER_MAX, profileCompleteness } from "./p3.js";
+import { runP4Cron } from "./p4.js";
 
 export const CLOSING_SOON_DAYS = 3;
 export const STALE_OPEN_DAYS = 30;
@@ -37,8 +38,8 @@ async function listAll(db, col, queries) {
 const audit = (db, action, job) =>
   db.createDocument(DB, C.audit, uniqueId(), { actor_id: "system:pharmalink-cron", action, target_type: "job", target_id: job.$id, company_id: job.company_id, detail: JSON.stringify({ closes_at: job.closes_at }), at: new Date().toISOString() }, []);
 
-export async function runCron({ db, notifier }, { now = new Date(), dryRun = true, notify = false, p3 = false } = {}) {
-  const report = { dryRun, notify, expired: [], reminders: [], digest: null, profileReminders: [] };
+export async function runCron({ db, notifier }, { now = new Date(), dryRun = true, notify = false, p3 = false, p4 = false } = {}) {
+  const report = { dryRun, notify, expired: [], reminders: [], digest: null, profileReminders: [], p4: null };
   // Held jobs (P3 spam/duplicate flags) are skipped until an admin releases them.
   const published = (await listAll(db, C.jobs, [q.equal("status", "published")])).filter((j) => !j.held);
 
@@ -115,5 +116,7 @@ export async function runCron({ db, notifier }, { now = new Date(), dryRun = tru
       report.profileReminders.push({ user_id: p.user_id, status: "sent" });
     }
   }
+  // 5) P4 (PHARMALINK_P4_ENABLED): saved-search alerts, SLA nudges, weekly digests. Same dry-run/notify gates.
+  if (p4) report.p4 = await runP4Cron({ db, notifier, listAll }, { now, dryRun, send });
   return report;
 }

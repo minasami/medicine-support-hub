@@ -29,8 +29,9 @@ import {
   C, DEFAULT_COMMISSION_TERMS, EMPLOYMENT_TYPES, PROFESSIONAL_TYPES, WORKPLACE_TYPES,
   applicationDocPermissions, auditDocPermissions, canRecruiterMove, canWithdraw, companyDocPermissions, isAdmin,
   jobDocPermissions, normalizeCommissionTerms, POINT_ACTIONS, DAILY_POINTS_CAP, MUTUAL_CONFIRMATION_WINDOW_DAYS, pointsDocPermissions, confirmationDocPermissions, onboardingDocPermissions, profileDocPermissions, recruiterDocPermissions,
-  heldDocPermissions, FINAL_STATUSES,
+  heldDocPermissions, FINAL_STATUSES, savedSearchDocPermissions,
 } from "./pl-access.js";
+import { MAX_SAVED_SEARCHES, normalizeSavedSearch, p4Enabled } from "./p4.js";
 import { isValidDomain, normalizeDomain, runOnboardingChecks } from "./onboarding-checks.js";
 import { claim, notificationsEnabled, restNotifier, statusMessages, suggestionMessages } from "./notify.js";
 import {
@@ -94,6 +95,9 @@ async function requireRecruiter(db, uid, companyId) {
   return { grant, company };
 }
 /** P3 features are OFF unless the function env sets PHARMALINK_P3_ENABLED=true (deps.p3). */
+function requireP4(deps) {
+  if (!deps.p4) throw new HttpError(404, "Not enabled");
+}
 function requireP3(deps) {
   if (!deps.p3) throw new HttpError(404, "Not enabled");
 }
@@ -390,7 +394,7 @@ export async function setApplicationStatus(deps, caller, body) {
   const to = str(body.to, 20);
   if (!canRecruiterMove(a.status, to)) throw new HttpError(409, `Not allowed: ${a.status} -> ${to}`);
   // `hired` records a date only: it never changes any role, grant or charge.
-  await db.updateDocument(DB, C.applications, a.$id, { status: to, reviewed_by: caller.$id, ...(to === "hired" ? { hired_at: nowIso() } : {}) });
+  await db.updateDocument(DB, C.applications, a.$id, { status: to, reviewed_by: caller.$id, ...(to === "hired" ? { hired_at: nowIso() } : {}), ...(deps.p4 ? { status_changed_at: nowIso() } : {}) });
   await audit(db, caller.$id, `application.${to}`, "application", a.$id, a.company_id, { from: a.status });
   // P3: timely first update (within the placeholder SLA) earns the recruiter a PENDING entry; an admin accepts it.
   if (deps.p3 && a.status === "submitted" && a.applied_at && Date.now() - Date.parse(a.applied_at) <= SLA_FIRST_UPDATE_DAYS * DAY_MS) {
@@ -586,7 +590,7 @@ export async function publicBadges(deps, caller, body) {
 export async function listReviewQueue(deps, caller, body) {
   requireP3(deps);
   await requireAdmin(deps, caller);
-  const kind = ["licence", "strength", "dispute", "flag"].includes(body.kind) ? [q.equal("kind", body.kind)] : [];
+  const kind = ["licence", "strength", "dispute", "flag", "sla"].includes(body.kind) ? [q.equal("kind", body.kind)] : [];
   const r = await deps.db.listDocuments(DB, C.reviewItems, [q.equal("status", "pending"), ...kind, q.orderAsc("created_at"), q.limit(100)]);
   return { items: (r.documents || []).map((d) => ({ id: d.$id, kind: d.kind, subject_id: d.subject_id, ref_id: d.ref_id, result: d.result || "", payload: JSON.parse(d.payload || "{}"), created_at: d.created_at })) };
 }
@@ -657,7 +661,46 @@ const ACTIONS = {
   public_badges: publicBadges,
   list_review_queue: listReviewQueue,
   review_queue_item: reviewQueueItem,
+  // P4 (all return 404 unless PHARMALINK_P4_ENABLED=true)
+  save_search: saveSearch,
+  list_saved_searches: listSavedSearches,
+  set_saved_search_alerts: setSavedSearchAlerts,
+  delete_saved_search: deleteSavedSearch,
 };
+// ---- P4: saved searches (owner-only; public job filters only; no ranking) ----
+const savedView = (d) => ({ id: d.$id, name: d.name, keywords: d.keywords || [], city: d.city || "", employment_type: d.employment_type || "", workplace_type: d.workplace_type || "", alerts: !!d.alerts, created_at: d.created_at });
+async function ownSaved(db, caller, body) {
+  const d = await getOr404(db, C.savedSearches, str(body.search_id, 36), "Saved search");
+  if (d.user_id !== caller.$id || d.status !== "active") throw new HttpError(404, "Saved search not found");
+  return d;
+}
+export async function saveSearch(deps, caller, body) {
+  requireP4(deps);
+  const f = normalizeSavedSearch(body);
+  if (!f) throw new HttpError(400, "Add at least one filter");
+  const mine = await deps.db.listDocuments(DB, C.savedSearches, [q.equal("user_id", caller.$id), q.equal("status", "active"), q.limit(MAX_SAVED_SEARCHES + 1)]);
+  if ((mine.documents || []).length >= MAX_SAVED_SEARCHES) throw new HttpError(409, `At most ${MAX_SAVED_SEARCHES} saved searches`);
+  const d = await deps.db.createDocument(DB, C.savedSearches, uniqueId(), { user_id: caller.$id, ...f, status: "active", created_at: nowIso() }, savedSearchDocPermissions(caller.$id));
+  return { search: savedView(d) };
+}
+export async function listSavedSearches(deps, caller) {
+  requireP4(deps);
+  const r = await deps.db.listDocuments(DB, C.savedSearches, [q.equal("user_id", caller.$id), q.equal("status", "active"), q.orderAsc("created_at"), q.limit(MAX_SAVED_SEARCHES)]);
+  return { searches: (r.documents || []).map(savedView) };
+}
+export async function setSavedSearchAlerts(deps, caller, body) {
+  requireP4(deps);
+  const d = await ownSaved(deps.db, caller, body);
+  await deps.db.updateDocument(DB, C.savedSearches, d.$id, { alerts: body.alerts === true });
+  return { search_id: d.$id, alerts: body.alerts === true };
+}
+/** Soft delete: status "deleted" + alerts off. Nothing is hard-deleted. */
+export async function deleteSavedSearch(deps, caller, body) {
+  requireP4(deps);
+  const d = await ownSaved(deps.db, caller, body);
+  await deps.db.updateDocument(DB, C.savedSearches, d.$id, { status: "deleted", alerts: false });
+  return { search_id: d.$id, deleted: true };
+}
 export const ACTION_NAMES = Object.freeze(Object.keys(ACTIONS));
 
 async function requireAccount(fetchAccount, headers, body) {
@@ -700,5 +743,5 @@ export default createHandler((req) => {
   const d = restDeps(process.env, req.headers || {});
   if (!d) return null;
   const notify = notificationsEnabled(process.env);
-  return { ...d, resolveMx: (domain) => dnsPromises.resolveMx(domain), notify, notifier: notify ? restNotifier(process.env) : null, p3: p3Enabled(process.env) };
+  return { ...d, resolveMx: (domain) => dnsPromises.resolveMx(domain), notify, notifier: notify ? restNotifier(process.env) : null, p3: p3Enabled(process.env), p4: p4Enabled(process.env) };
 });

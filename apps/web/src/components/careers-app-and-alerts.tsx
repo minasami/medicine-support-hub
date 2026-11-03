@@ -6,6 +6,7 @@ import { client, databases } from "@/lib/appwrite";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { PUSH_TARGET_ID_KEY } from "@/lib/push-target-sync";
+import { pharmalinkP4Enabled } from "@/lib/pharmalink/appwrite-flags";
 import { androidIntentLink, detectPlatform, playStoreLink } from "@/lib/careers/app-links";
 import {
   CAREERS_OPTIN_COLLECTION_ID,
@@ -13,8 +14,10 @@ import {
   type KV,
   availableChannel,
   optIn,
+  jobsInterestView,
   optOut,
   retryPending,
+  setJobsInterest,
   stateForSession,
   switchView,
 } from "@/lib/careers/careers-alerts";
@@ -51,10 +54,13 @@ const api: CareersAlertsApi = {
   },
   async getOptIn(userId) {
     const d = await databases.getDocument(DATABASE_ID, CAREERS_OPTIN_COLLECTION_ID, userId);
-    return { documentId: d.$id };
+    return { documentId: d.$id, interests: Array.isArray(d.interests) ? (d.interests as string[]) : [] };
   },
   async deleteOptIn(documentId) {
     await databases.deleteDocument(DATABASE_ID, CAREERS_OPTIN_COLLECTION_ID, documentId);
+  },
+  async updateOptIn(documentId, patch) {
+    await databases.updateDocument(DATABASE_ID, CAREERS_OPTIN_COLLECTION_ID, documentId, patch);
   },
 };
 
@@ -113,6 +119,8 @@ export function CareersAlertsToggle() {
   const view = switchView(state, userId);
   // Switch semantics: off (incl. pending) → click turns on (retries); on → click turns off.
   const enabled = view.checked;
+  const jobsView = jobsInterestView(state, userId);
+  const showJobs = pharmalinkP4Enabled() && jobsView.available;
 
   // New user / sign-out: never carry the previous user's status message over.
   const firstUser = useRef(userId);
@@ -213,6 +221,24 @@ export function CareersAlertsToggle() {
     }
   }
 
+  async function toggleJobs() {
+    setBusy(true);
+    setMsg(null);
+    const on = !jobsView.checked;
+    try {
+      setState(await setJobsInterest(api, kv(), userId, on));
+      setMsg(
+        on
+          ? t("You'll also get a daily email when new pharma jobs are posted.", "ستصلك أيضًا رسالة بريد يومية عند نشر وظائف جديدة في قطاع الدواء.")
+          : t("You will no longer get new-job emails.", "لن تصلك رسائل الوظائف الجديدة بعد الآن."),
+      );
+    } catch {
+      setMsg(t("Could not update your preference. Try again.", "تعذر تحديث تفضيلك. حاول مرة أخرى."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section aria-labelledby="careers-alerts" className="space-y-2 rounded-lg border bg-card p-4 text-sm">
       <h2 id="careers-alerts" className="text-lg font-semibold">
@@ -242,6 +268,22 @@ export function CareersAlertsToggle() {
             className={`rounded-full px-2 py-0.5 text-xs ${view.checked ? "bg-primary text-primary-foreground" : view.pending ? "border border-dashed" : "bg-muted"}`}
           >
             {view.checked ? t("On", "مفعّلة") : view.pending ? t("Off · pending", "متوقفة · قيد الانتظار") : t("Off", "متوقفة")}
+          </span>
+        </button>
+      )}
+      {showJobs && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={jobsView.checked}
+          aria-describedby={statusId}
+          disabled={busy}
+          onClick={() => void toggleJobs()}
+          className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+        >
+          <span>{t("Also email me new pharma jobs (daily)", "أرسل لي أيضًا الوظائف الجديدة في قطاع الدواء بالبريد (يوميًا)")}</span>
+          <span aria-hidden="true" className={`rounded-full px-2 py-0.5 text-xs ${jobsView.checked ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+            {jobsView.checked ? t("On", "مفعّلة") : t("Off", "متوقفة")}
           </span>
         </button>
       )}

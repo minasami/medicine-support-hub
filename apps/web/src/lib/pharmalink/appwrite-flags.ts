@@ -7,3 +7,7 @@ const env = () => ((import.meta as any).env ?? {}) as Record<string, string | bo
 export function pharmalinkAdminQueueEnabled(): boolean {
   return String(env().VITE_PHARMALINK_ADMIN_QUEUE_ENABLED ?? "") === "true";
 }
+/** P4 UI (careers "new jobs" interest toggle, saved searches). DEFAULT OFF: VITE_PHARMALINK_P4_ENABLED=true. */
+export function pharmalinkP4Enabled(): boolean {
+  return String(env().VITE_PHARMALINK_P4_ENABLED ?? "") === "true";
+}

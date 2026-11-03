@@ -68,8 +68,12 @@ export const PHARMALINK_COLLECTIONS = [
       // placement data (P1: data only, no charging)
       dt("hired_at"), b("hire_confirmed_by_candidate", false), dt("hire_confirmed_at"), s("commission_terms_ref", 500),
       // P3: factual fit signals (JSON), application time (list order), referral, spam hold
-      s("fit", 2000), dt("applied_at"), s("referred_by", 36), b("held", false), s("flag_reasons", 40, false, { array: true })],
-    indexes: [["job_applicant", ["job_id", "applicant_id"], "unique"], ["job_company", ["job_id", "company_id"]], ["applicant_id", ["applicant_id"]], ["job_applied", ["job_id", "applied_at"]], ["applicant_applied", ["applicant_id", "applied_at"]], ["job_company_applied", ["job_id", "company_id", "applied_at"]]],
+      s("fit", 2000), dt("applied_at"), s("referred_by", 36), b("held", false), s("flag_reasons", 40, false, { array: true }),
+      // P4: time of the last recruiter status change (SLA nudges + weekly digests). Optional; written only when P4 is on.
+      dt("status_changed_at")],
+    indexes: [["job_applicant", ["job_id", "applicant_id"], "unique"], ["job_company", ["job_id", "company_id"]], ["applicant_id", ["applicant_id"]], ["job_applied", ["job_id", "applied_at"]], ["applicant_applied", ["applicant_id", "applied_at"]], ["job_company_applied", ["job_id", "company_id", "applied_at"]],
+      // P4
+      ["status_changed", ["status", "status_changed_at"]], ["status_changed_at", ["status_changed_at"]], ["applied_at", ["applied_at"]]],
   },
   {
     id: "pl_profiles", name: "Pharmalink candidate profiles", create: [],
@@ -107,6 +111,13 @@ export const PHARMALINK_COLLECTIONS = [
     id: "pl_review_items", name: "Pharmalink admin review items", create: [],
     attrs: [s("kind", 20, true), s("subject_id", 36, true), s("ref_id", 36, true), s("payload", 4000), s("result", 20), s("status", 20, true), s("reviewed_by", 36), dt("created_at", true)],
     indexes: [["status_kind_created", ["status", "kind", "created_at"]], ["ref_id", ["ref_id"]], ["status_created", ["status", "created_at"]]],
+  },
+  {
+    // P4: candidate saved searches. Public job fields only; owner-only document permissions; soft delete.
+    id: "pl_saved_searches", name: "Pharmalink saved searches", create: [],
+    attrs: [s("user_id", 36, true), s("name", 80, true), s("keywords", 48, false, { array: true }), s("city", 64), s("employment_type", 20), s("workplace_type", 20),
+      b("alerts", false), s("status", 20, true), dt("created_at", true)],
+    indexes: [["user_status", ["user_id", "status"]], ["alerts_status", ["alerts", "status"]], ["user_created", ["user_id", "created_at"]]],
   },
 ];
 

@@ -14,6 +14,7 @@ export const C = Object.freeze({
   confirmations: "pl_experience_confirmations",
   notifications: "pl_notification_state",
   reviewItems: "pl_review_items",
+  savedSearches: "pl_saved_searches",
 });
 export const ADMIN_LABELS = Object.freeze(["admin", "platform_admin", "super_admin"]);
 export const ADMIN_TEAM_ID = process.env.PHARMALINK_ADMIN_TEAM_ID || "marketplace_admins";
@@ -107,3 +108,6 @@ export const DAILY_POINTS_CAP = 50;
 export const MUTUAL_CONFIRMATION_WINDOW_DAYS = 30;
 export const pointsDocPermissions = (uid) => [perm("read", user(uid)), ...adminRead()];
 export const confirmationDocPermissions = (confirmerId, subjectId) => [perm("read", user(confirmerId)), perm("read", user(subjectId)), ...adminRead()];
+
+/** P4: a saved search is readable by its owner (and admins) only. */
+export const savedSearchDocPermissions = (uid) => [perm("read", user(uid)), ...adminRead()];
