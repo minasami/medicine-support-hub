@@ -1669,7 +1669,7 @@ export function PatientAuthProvider({
     if (isNativePlatform()) throw new Error("link_google_web_only");
     const { success, failure } = linkGoogleUrls(siteOrigin(), { allowLocalhost: Boolean(import.meta.env.DEV) });
     // With an active session, Appwrite links the Google identity to this user.
-    new AppwriteAccount(appwriteClient).createOAuth2Session(OAuthProvider.Google, success, failure);
+    await new AppwriteAccount(appwriteClient).createOAuth2Session(OAuthProvider.Google, success, failure);
   }
 
   async function listIdentityProviders(): Promise<string[]> {

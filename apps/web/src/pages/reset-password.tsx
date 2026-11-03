@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 import { readRecoveryParams } from "@/lib/oauth-link";
@@ -13,7 +13,7 @@ export default function ResetPasswordPage() {
   const { t } = useLanguage();
   const { requestPasswordReset, completePasswordReset } = usePatientAuth();
   const search = typeof window !== "undefined" ? window.location.search : "";
-  const recovery = readRecoveryParams(search);
+  const [recovery, setRecovery] = useState(() => readRecoveryParams(search));
   const [email, setEmail] = useState(() => new URLSearchParams(search).get("email") || "");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -21,6 +21,24 @@ export default function ResetPasswordPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [linkExpired, setLinkExpired] = useState(false);
+  const [invalid, setInvalid] = useState<"new" | "confirm" | null>(null);
+  const newRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
+  const errRef = useRef<HTMLDivElement>(null);
+
+  /** Drop the recovery secret (state and URL) and show the email request form again. */
+  function requestNewLink() {
+    setRecovery(null);
+    setLinkExpired(false);
+    setErr(null);
+    setMsg(null);
+    setPassword("");
+    setConfirm("");
+    setInvalid(null);
+    if (typeof window !== "undefined") window.history.replaceState(null, "", "/reset-password");
+    setTimeout(() => document.getElementById("rp-email")?.focus(), 0);
+  }
 
   async function onRequest(e: FormEvent) {
     e.preventDefault();
@@ -42,8 +60,20 @@ export default function ResetPasswordPage() {
   async function onComplete(e: FormEvent) {
     e.preventDefault();
     setErr(null);
-    if (password.length < 8) return setErr(t("Use at least 8 characters.", "استخدم 8 أحرف على الأقل."));
-    if (password !== confirm) return setErr(t("Passwords do not match.", "كلمتا المرور غير متطابقتين."));
+    setLinkExpired(false);
+    if (password.length < 8) {
+      setInvalid("new");
+      setErr(t("Use at least 8 characters.", "استخدم 8 أحرف على الأقل."));
+      newRef.current?.focus();
+      return;
+    }
+    if (password !== confirm) {
+      setInvalid("confirm");
+      setErr(t("Passwords do not match.", "كلمتا المرور غير متطابقتين."));
+      confirmRef.current?.focus();
+      return;
+    }
+    setInvalid(null);
     setBusy(true);
     try {
       await completePasswordReset(recovery!.userId, recovery!.secret, password);
@@ -51,11 +81,13 @@ export default function ResetPasswordPage() {
       setConfirm("");
       setDone(true);
       setMsg(t(
-        "Password set. Sign in with your email and password, then tap Link Google in Account.",
-        "تم تعيين كلمة المرور. سجّل الدخول ببريدك وكلمة المرور، ثم اضغط «ربط Google» في صفحة الحساب.",
+        "Password set. You can now sign in with your email and new password. If you were linking a Google account, sign in and link it from Account.",
+        "تم تعيين كلمة المرور. يمكنك الآن تسجيل الدخول ببريدك وكلمة المرور الجديدة. إذا كنت تربط حساب Google، فسجّل الدخول واربطه من صفحة الحساب.",
       ));
     } catch {
-      setErr(t("This link is invalid or expired. Request a new one.", "هذا الرابط غير صالح أو منتهي. اطلب رابطًا جديدًا."));
+      setLinkExpired(true);
+      setErr(t("This reset link is invalid or has expired.", "رابط إعادة التعيين هذا غير صالح أو انتهت صلاحيته."));
+      setTimeout(() => errRef.current?.focus(), 0);
     } finally {
       setBusy(false);
     }
@@ -66,20 +98,32 @@ export default function ResetPasswordPage() {
       <Card>
         <CardHeader>
           <h1 className="text-xl font-bold">{t("Reset password", "إعادة تعيين كلمة المرور")}</h1>
-          <CardDescription>
-            {recovery
-              ? t("Choose a new password.", "اختر كلمة مرور جديدة.")
-              : t("Accounts created with Google can set a password here too.", "يمكن للحسابات التي أُنشئت عبر Google تعيين كلمة مرور هنا أيضًا.")}
-          </CardDescription>
+          {done ? null : (
+            <CardDescription>
+              {recovery
+                ? t("Choose a new password.", "اختر كلمة مرور جديدة.")
+                : t(
+                    "Enter your email to receive a password reset link. Accounts created with Google can also set a password here.",
+                    "أدخل بريدك الإلكتروني لتصلك رسالة برابط إعادة تعيين كلمة المرور. يمكن للحسابات التي أُنشئت عبر Google أيضًا تعيين كلمة مرور هنا.",
+                  )}
+            </CardDescription>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           <div role="status" aria-live="polite">
             {msg ? <Alert><AlertDescription>{msg}</AlertDescription></Alert> : null}
           </div>
           {err ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{err}</AlertDescription>
-            </Alert>
+            <div ref={errRef} tabIndex={-1} id="rp-error" className="outline-none">
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{err}</AlertDescription>
+              </Alert>
+              {linkExpired ? (
+                <Button type="button" variant="outline" className="mt-2 w-full min-h-11" onClick={requestNewLink}>
+                  {t("Request a new reset link", "طلب رابط جديد لإعادة التعيين")}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
           {done ? (
             <Button asChild className="w-full min-h-11">
@@ -89,11 +133,11 @@ export default function ResetPasswordPage() {
             <form onSubmit={onComplete} className="space-y-3" noValidate>
               <div>
                 <Label htmlFor="rp-new">{t("New password", "كلمة المرور الجديدة")}</Label>
-                <Input id="rp-new" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+                <Input ref={newRef} id="rp-new" type="password" dir="ltr" aria-invalid={invalid === "new"} aria-describedby={invalid === "new" ? "rp-error" : undefined} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
               </div>
               <div>
                 <Label htmlFor="rp-confirm">{t("Confirm password", "تأكيد كلمة المرور")}</Label>
-                <Input id="rp-confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} />
+                <Input ref={confirmRef} id="rp-confirm" type="password" dir="ltr" aria-invalid={invalid === "confirm"} aria-describedby={invalid === "confirm" ? "rp-error" : undefined} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} />
               </div>
               <Button type="submit" className="w-full min-h-11" disabled={busy} aria-busy={busy}>
                 {t("Set password", "تعيين كلمة المرور")}
