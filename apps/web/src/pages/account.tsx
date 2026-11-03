@@ -26,6 +26,7 @@ import { CompanyStockCsvImport } from "@/components/company-stock-csv-import";
 import { CompanyMedicineAdditionForm } from "@/components/company-medicine-addition-form";
 import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { DeleteAccountCard } from "@/components/delete-account-card";
+import { LinkGoogleCard } from "@/components/link-google-card";
 import { WithdrawConsentCard } from "@/components/withdraw-consent-card";
 
 export default function AccountPage() {
@@ -453,6 +454,8 @@ export default function AccountPage() {
           </Button>
         </CardContent>
       </Card>
+
+      <LinkGoogleCard />
 
       <Card className="border-emerald-500/20">
         <CardHeader>

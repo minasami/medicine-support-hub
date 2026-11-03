@@ -22,6 +22,16 @@ import {
   stripOAuthParamsFromUrl,
 } from "@/lib/native-oauth";
 import { createOAuthCompletionGuard, createSessionReplacingCurrent } from "@/lib/oauth-callback";
+import { clearSessionBeforeOAuthSignIn, linkGoogleUrls, recoveryRedirectUrl, resolveSiteOrigin } from "@/lib/oauth-link";
+
+function siteOrigin(): string {
+  return resolveSiteOrigin({
+    native: isNativePlatform(),
+    configured: PUBLIC_SITE_URL,
+    current: typeof window !== "undefined" ? window.location.origin : null,
+    allowLocalhost: Boolean(import.meta.env.DEV),
+  });
+}
 
 // Module-level so duplicate appUrlOpen / getLaunchUrl deliveries share one exchange.
 const oauthCompletionGuard = createOAuthCompletionGuard<SupabaseSession>();
@@ -920,6 +930,11 @@ export type PatientAuthContextValue = {
     redirectTo?: string,
   ) => Promise<{ requiresEmailConfirmation: boolean }>;
   signInWithGoogle: (nextPath?: string) => void | Promise<void>;
+  /** Link Google to the signed-in account (web). On native, opens the website's Account page. */
+  linkGoogle: () => Promise<void>;
+  listIdentityProviders: () => Promise<string[]>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  completePasswordReset: (userId: string, secret: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (profile: Partial<PatientProfile>) => Promise<void>;
@@ -1615,6 +1630,9 @@ export function PatientAuthProvider({
     });
 
     try {
+      // A live session turns the OAuth redirect into "link to current user",
+      // which fails with user_already_exists when Google belongs to another user.
+      await clearSessionBeforeOAuthSignIn(new AppwriteAccount(appwriteClient));
       if (isNativePlatform()) {
         // Capacitor: Custom Tabs + appwrite-callback deep link.
         // Session is completed by the provider's appUrlOpen / getLaunchUrl handler
@@ -1642,6 +1660,35 @@ export function PatientAuthProvider({
       failureParams.set("reason", msg);
       window.location.assign(`/patient-auth?${failureParams.toString()}`);
     }
+  }
+
+  async function linkGoogle() {
+    if (!appwriteClient || !session?.access_token) throw new Error("Not authenticated");
+    // Native: Custom Tabs can't carry the app session, so linking there would sign in
+    // instead. The Account card shows NATIVE_LINK_GOOGLE_COPY rather than calling this.
+    if (isNativePlatform()) throw new Error("link_google_web_only");
+    const { success, failure } = linkGoogleUrls(siteOrigin(), { allowLocalhost: Boolean(import.meta.env.DEV) });
+    // With an active session, Appwrite links the Google identity to this user.
+    await new AppwriteAccount(appwriteClient).createOAuth2Session(OAuthProvider.Google, success, failure);
+  }
+
+  async function listIdentityProviders(): Promise<string[]> {
+    if (!appwriteClient) return [];
+    const r = await new AppwriteAccount(appwriteClient).listIdentities();
+    return (r.identities || []).map((i: { provider: string }) => i.provider);
+  }
+
+  async function requestPasswordReset(email: string) {
+    if (!appwriteClient) throw new Error("unavailable");
+    await new AppwriteAccount(appwriteClient).createRecovery(
+      email.trim(),
+      recoveryRedirectUrl(siteOrigin(), { allowLocalhost: Boolean(import.meta.env.DEV) }),
+    );
+  }
+
+  async function completePasswordReset(userId: string, secret: string, password: string) {
+    if (!appwriteClient) throw new Error("unavailable");
+    await new AppwriteAccount(appwriteClient).updateRecovery(userId, secret, password);
   }
 
   async function signOut() {
@@ -1717,6 +1764,10 @@ export function PatientAuthProvider({
       signIn,
       signUp,
       signInWithGoogle,
+      linkGoogle,
+      listIdentityProviders,
+      requestPasswordReset,
+      completePasswordReset,
       signOut,
       refreshProfile,
       updateProfile,
