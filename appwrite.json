@@ -283,6 +283,25 @@
       ]
     },
     {
+      "$id": "pharmalink-cron",
+      "name": "Pharmalink cron (job expiry, recruiter reminders, daily job alerts; dry run by default)",
+      "runtime": "node-22",
+      "execute": [],
+      "events": [],
+      "schedule": "0 6 * * *",
+      "timeout": 120,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/cron-main.js",
+      "commands": "npm install",
+      "path": "functions/pharmalink-service",
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "messages.write"
+      ]
+    },
+    {
       "$id": "order-status-webhook",
       "name": "Order Status Webhook (Messaging)",
       "runtime": "node-22",

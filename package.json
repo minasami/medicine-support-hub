@@ -28,7 +28,7 @@
     "test:careers-alerts": "node --experimental-strip-types --test scripts/careers-alerts/lib.test.ts",
     "test:careers": "node --experimental-strip-types --test apps/web/src/lib/careers/programs.test.ts apps/web/src/lib/careers/app-links.test.ts apps/web/src/lib/careers/careers-alerts.test.ts",
     "test:marketplace": "node --experimental-strip-types --test apps/web/src/lib/marketplace/rules.test.ts scripts/tests/marketplace-service.test.mjs",
-    "test:pharmalink": "node --experimental-strip-types --test apps/web/src/lib/appwrite-unsupported.test.ts scripts/tests/pharmalink-service.test.mjs",
+    "test:pharmalink": "node --experimental-strip-types --test apps/web/src/lib/appwrite-unsupported.test.ts scripts/tests/pharmalink-service.test.mjs scripts/tests/pharmalink-p2.test.mjs",
     "test:recent-searches": "node --experimental-strip-types --test apps/web/src/lib/recent-searches.test.ts && pnpm run test:search-quality",
     "test:mapping-accuracy": "node scripts/test-mapping-accuracy.mjs",
     "validate:map": "node scripts/check-map-data.mjs",

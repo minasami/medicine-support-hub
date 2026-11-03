@@ -31,6 +31,7 @@ import {
   jobDocPermissions, normalizeCommissionTerms, POINT_ACTIONS, DAILY_POINTS_CAP, MUTUAL_CONFIRMATION_WINDOW_DAYS, pointsDocPermissions, confirmationDocPermissions, onboardingDocPermissions, profileDocPermissions, recruiterDocPermissions,
 } from "./pl-access.js";
 import { isValidDomain, normalizeDomain, runOnboardingChecks } from "./onboarding-checks.js";
+import { claim, notificationsEnabled, restNotifier, statusMessages } from "./notify.js";
 
 function json(res, status, body) {
   return res.json(body, status, {
@@ -193,6 +194,8 @@ export async function upsertProfile({ db }, caller, body) {
   const data = {
     full_name, headline: str(body.headline, 160), professional_type, summary: str(body.summary, 2000), city: str(body.city, 64), country: str(body.country, 64),
     years_experience: years, skills: strList(body.skills, 30, 48), open_to_work: body.open_to_work === true, visibility,
+    // P2: candidate can opt out of application status messages (default on).
+    status_alerts: body.status_alerts !== false,
   };
   const existing = await first(db, C.profiles, [q.equal("user_id", caller.$id)]);
   const perms = profileDocPermissions(caller.$id, visibility);
@@ -235,7 +238,16 @@ async function setJobStatus({ db }, caller, body, to) {
   const job = await getOr404(db, C.jobs, str(body.job_id, 36), "Job");
   await requireRecruiter(db, caller.$id, job.company_id);
   if (job.status === to) throw new HttpError(409, `Job already ${to}`);
-  await db.updateDocument(DB, C.jobs, job.$id, { status: to });
+  const patch = { status: to };
+  if (to === "closed" && job.status !== "published") throw new HttpError(409, `Not allowed: ${job.status} -> closed`);
+  if (to === "published") {
+    // P2: an expired (or closed) job can be reopened; a past closing date must be replaced by a future one.
+    const next = body.closes_at ? new Date(body.closes_at) : null;
+    if (next && (Number.isNaN(next.getTime()) || next.getTime() <= Date.now())) throw new HttpError(400, "closes_at must be in the future");
+    if (!next && job.closes_at && Date.parse(job.closes_at) <= Date.now()) throw new HttpError(400, "closes_at is in the past; send a new closes_at to reopen");
+    if (next) patch.closes_at = next.toISOString();
+  }
+  await db.updateDocument(DB, C.jobs, job.$id, patch);
   await audit(db, caller.$id, to === "closed" ? "job.close" : "job.reopen", "job", job.$id, job.company_id);
   return { job_id: job.$id, status: to };
 }
@@ -280,7 +292,8 @@ export async function listApplications({ db }, caller, body) {
   const r = await db.listDocuments(DB, C.applications, [q.equal("job_id", job.$id), q.equal("company_id", job.company_id), q.limit(100)]);
   return { applications: (r.documents || []).map((a) => ({ id: a.$id, profile_id: a.profile_id, status: a.status, cover_note: a.cover_note || "", hired_at: a.hired_at || null, hire_confirmed_by_candidate: !!a.hire_confirmed_by_candidate })) };
 }
-export async function setApplicationStatus({ db }, caller, body) {
+export async function setApplicationStatus(deps, caller, body) {
+  const { db } = deps;
   const a = await getOr404(db, C.applications, str(body.application_id, 36), "Application");
   await requireRecruiter(db, caller.$id, a.company_id);
   const to = str(body.to, 20);
@@ -288,7 +301,25 @@ export async function setApplicationStatus({ db }, caller, body) {
   // `hired` records a date only: it never changes any role, grant or charge.
   await db.updateDocument(DB, C.applications, a.$id, { status: to, reviewed_by: caller.$id, ...(to === "hired" ? { hired_at: nowIso() } : {}) });
   await audit(db, caller.$id, `application.${to}`, "application", a.$id, a.company_id, { from: a.status });
-  return { application_id: a.$id, status: to };
+  // Only the status is used: body.message / body.note / any other recruiter text is ignored on purpose.
+  const notified = await notifyStatus(deps, a, to);
+  return { application_id: a.$id, status: to, notified };
+}
+/** One fixed EN/AR push + email per status change. Never fails the status change itself. */
+async function notifyStatus({ db, notifier, notify }, application, to) {
+  if (!notify || !notifier) return "disabled";
+  try {
+    const profile = await first(db, C.profiles, [q.equal("user_id", application.applicant_id)]);
+    if (profile && profile.status_alerts === false) return "opted_out";
+    const m = statusMessages(application.$id, to, application.applicant_id);
+    if (!m) return "no_template";
+    if (!(await claim(db, DB, C.notifications, m.key, { kind: "status", ref_id: application.$id, detail: to }))) return "duplicate";
+    await notifier.push(m.push);
+    await notifier.email(m.email);
+    return "sent";
+  } catch (err) {
+    return "failed";
+  }
 }
 /** Candidate confirms the hire. P1 stores a snapshot reference of the company's terms only; no invoice, no charge. */
 export async function confirmHire({ db }, caller, body) {
@@ -420,5 +451,7 @@ export function createHandler(depsFactory) {
 
 export default createHandler((req) => {
   const d = restDeps(process.env, req.headers || {});
-  return d ? { ...d, resolveMx: (domain) => dnsPromises.resolveMx(domain) } : null;
+  if (!d) return null;
+  const notify = notificationsEnabled(process.env);
+  return { ...d, resolveMx: (domain) => dnsPromises.resolveMx(domain), notify, notifier: notify ? restNotifier(process.env) : null };
 });
