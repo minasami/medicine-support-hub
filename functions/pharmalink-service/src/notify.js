@@ -145,3 +145,19 @@ export function restNotifier(env = process.env) {
   };
   return { push: (m) => post("/messaging/messages/push", m), email: (m) => post("/messaging/messages/email", m) };
 }
+
+// ---- P3: job suggestions and incomplete-profile reminders (fixed EN/AR text only) ----
+const SUGGEST = { title: { en: "A new job may suit you", ar: "وظيفة جديدة قد تناسبك" }, line: { en: "A new job matches some of your profile details. Have a look and decide whether to apply.", ar: "وظيفة جديدة تتوافق مع بعض بيانات ملفك. اطّلع عليها وقرّر إن كنت تريد التقديم." } };
+const PROFILE = { title: { en: "Complete your profile", ar: "أكمل ملفك الشخصي" }, line: { en: "Your Pharmalink profile is missing some details. Completing it helps employers understand your experience.", ar: "ينقص ملفك على فارمالينك بعض البيانات. إكماله يساعد أصحاب العمل على فهم خبرتك." } };
+export const PROFILE_URL = "https://medicinesupport.app/pharmalink/profile";
+/** At most one suggestion per candidate per day: the key does not include the job. */
+export function suggestionMessages(userId, dayKey) {
+  const id = stableId("pj", userId, dayKey);
+  const footer = { en: "You get this because you are open to work on Pharmalink. Turn suggestions off in your profile.", ar: "تصلك هذه الرسالة لأنك متاح للعمل على فارمالينك. يمكنك إيقاف الاقتراحات من ملفك." };
+  return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, SUGGEST.title, SUGGEST.line, JOBS_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, SUGGEST.title, [SUGGEST.line], JOBS_URL, [userId], footer, JOBS_LINK) };
+}
+export function profileReminderMessages(userId, weekKey) {
+  const id = stableId("pi", userId, weekKey);
+  const footer = { en: "You get this because you have a Pharmalink profile. We send at most 3 of these reminders.", ar: "تصلك هذه الرسالة لأن لديك ملفًا على فارمالينك. نرسل 3 تذكيرات كحد أقصى." };
+  return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, PROFILE.title, PROFILE.line, PROFILE_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, PROFILE.title, [PROFILE.line], PROFILE_URL, [userId], footer) };
+}
