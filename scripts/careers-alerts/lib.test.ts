@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-import { assertAllowedLink, CAREERS_EMAIL_URL, chooseBase, isoLtr, isoRtl, SENDER_IDENTITY, buildSummary, CAREERS_ALERT_URL, chunk, diffPrograms, emailPayload, hasVisibleChanges, optinPageQueries, plain, pushPayload, throttled } from "./lib.ts";
+import { assertAllowedLink, CAREERS_EMAIL_URL, chooseBase, isoLtr, isoRtl, SENDER_IDENTITY, buildSummary, CAREERS_ALERT_URL, chunk, diffPrograms, emailPayload, hasVisibleChanges, optinPageQueries, plain, pushPayload, throttled, authCheck } from "./lib.ts";
 
 const bi = (en: string, ar = en) => ({ en, ar });
 const base = { category: "ai_training", suits: bi("a"), typicalWork: bi("b"), payNotes: bi("p"), egyptEligibility: "yes", payoutMethods: bi("m"), officialUrl: "https://x.com/", sources: ["s"], lastVerified: "2026-01-01" };
@@ -135,4 +135,37 @@ test("dry run loads programs in-tree and leaves no temp files", () => {
   const out = execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "scripts/careers-alerts/send.ts", "--before", "HEAD", "--after", "HEAD", "--dry-run"], { encoding: "utf8" });
   assert.match(out, /diff: added=0 removed=0 changed=0/);
   assert.deepEqual(readdirSync(dir).filter((f) => f.includes(".tmp.ts")), []);
+});
+
+const AUTH_CFG = { endpoint: "https://fra.cloud.appwrite.io/v1/", projectId: "p1", apiKey: "SECRET-KEY-123", db: "medicine_support_hub", collection: "careers_alert_optins" };
+
+test("auth check reads one page (limit 1) of the opt-in collection only, GET", async () => {
+  const calls: { url: string; method: string }[] = [];
+  const r = await authCheck(AUTH_CFG, async (url, init) => {
+    calls.push({ url, method: init.method });
+    return { ok: true, status: 200, json: async () => ({ total: 3, documents: [{ $id: "doc-secret-id", user_id: "u-secret" }] }) };
+  });
+  assert.deepEqual(r, { anyOptins: true });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "GET");
+  const u = new URL(calls[0].url);
+  assert.equal(u.pathname, "/v1/databases/medicine_support_hub/collections/careers_alert_optins/documents");
+  assert.deepEqual(u.searchParams.getAll("queries[]").map((q) => JSON.parse(q)), [{ method: "limit", values: [1] }, { method: "select", values: ["$id"] }]);
+  assert.ok(!JSON.stringify(r).includes("secret"));
+});
+
+test("auth check reports no opt-ins as false", async () => {
+  const r = await authCheck(AUTH_CFG, async () => ({ ok: true, status: 200, json: async () => ({ total: 0, documents: [] }) }));
+  assert.deepEqual(r, { anyOptins: false });
+});
+
+test("auth check failure carries the HTTP status only, nothing secret", async () => {
+  await assert.rejects(
+    authCheck(AUTH_CFG, async () => ({ ok: false, status: 401, json: async () => ({ message: "key SECRET-KEY-123 invalid" }) })),
+    (e: Error) => e.message === "auth check failed: HTTP 401" && !e.message.includes("SECRET"),
+  );
+  await assert.rejects(
+    authCheck(AUTH_CFG, async () => { throw new Error("connect to SECRET-KEY-123 failed"); }),
+    (e: Error) => e.message === "auth check failed: network error",
+  );
 });
