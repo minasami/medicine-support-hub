@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+/**
+ * Pharmalink (P1) — Appwrite collection schema as code.
+ * NOT RUN YET: creating these live needs owner approval. Dry-run by default.
+ *
+ *   node scripts/provision-pharmalink-collections.mjs            # prints the plan only
+ *   APPWRITE_API_KEY=... node scripts/provision-pharmalink-collections.mjs --apply
+ *
+ * documentSecurity=true. Collection-level permissions mirror COLLECTION_PERMISSIONS in
+ * functions/pharmalink-service/src/pl-access.js: NO client create/update/delete on any pl_* collection.
+ * `pharmalink-service` (API key) is the only writer. Field sets follow the live Supabase /jobs schema
+ * (supabase/migrations/20260716190000_pharma_professional_network.sql) and the #298 AWS model.
+ * Placement data (hired_at, hire_confirmed_by_candidate, commission_terms_ref) lives on pl_applications.
+ * P1 stores commission terms only; nothing is invoiced or charged.
+ */
+const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
+const APPLY = process.argv.includes("--apply");
+
+const s = (key, size = 255, required = false, extra = {}) => ({ key, type: "string", size, required, ...extra });
+const b = (key, def) => ({ key, type: "boolean", required: false, default: def });
+const dt = (key, required = false) => ({ key, type: "datetime", required });
+const int = (key, min, max) => ({ key, type: "integer", required: false, min, max });
+
+/** Owner default (3 Nov 2026): 15% of the first month's salary. Flat fee only via admin. */
+export const DEFAULT_COMMISSION_TERMS_JSON = JSON.stringify({ type: "percent_first_month", rate: 15 });
+
+/*
+ * Index audit (listDocuments queries in functions/pharmalink-service/src/main.js):
+ *   onboarding  requester_id=, status=      -> requester_status
+ *   onboarding  status= order $createdAt    -> status_created
+ *   companies   domain=                      -> domain (unique)
+ *   recruiters  user_id=, company_id=, status= -> user_company_status
+ *   profiles    user_id=                     -> user_id (unique)
+ *   applications job_id=, company_id=        -> job_company ; uniqueness enforced by deterministic id + job_applicant unique index
+ */
+export const PHARMALINK_COLLECTIONS = [
+  {
+    id: "pl_companies", name: "Pharmalink companies", create: [],
+    attrs: [s("name", 160, true), s("domain", 253, true), s("status", 20, true), s("commission_terms", 200, false, { default: DEFAULT_COMMISSION_TERMS_JSON }),
+      b("posting_paused", false), s("onboarding_request_id", 36), s("approved_by", 36)],
+    indexes: [["domain", ["domain"], "unique"]],
+  },
+  {
+    id: "pl_recruiters", name: "Pharmalink recruiter grants", create: [],
+    attrs: [s("user_id", 36, true), s("company_id", 36, true), s("role", 20, true), s("status", 20, true), s("granted_by", 36)],
+    indexes: [["user_company_status", ["user_id", "company_id", "status"]], ["company_id", ["company_id"]]],
+  },
+  {
+    id: "pl_onboarding_requests", name: "Pharmalink employer onboarding requests", create: [],
+    attrs: [s("requester_id", 36, true), s("contact_email", 254, true), s("company_name", 160, true), s("company_domain", 253, true),
+      s("documents", 64, false, { array: true }), s("notes", 1000), s("status", 20, true), s("checks", 4000), b("checks_passed", false),
+      s("decided_by", 36), s("decision_reason", 500), s("company_id", 36)],
+    indexes: [["requester_status", ["requester_id", "status"]], ["status_created", ["status", "$createdAt"]]],
+  },
+  {
+    id: "pl_jobs", name: "Pharmalink jobs", create: [],
+    attrs: [s("company_id", 36, true), s("company_name", 160, true), s("posted_by", 36, true), s("title", 200, true), s("description", 20000, true),
+      s("requirements", 5000), s("employment_type", 20, true), s("workplace_type", 20, true), s("city", 64), s("country", 64),
+      s("skills", 48, false, { array: true }), s("status", 20, true), dt("published_at"), dt("closes_at")],
+    indexes: [["company_status", ["company_id", "status"]], ["status_published", ["status", "published_at"]]],
+  },
+  {
+    id: "pl_applications", name: "Pharmalink applications", create: [],
+    attrs: [s("job_id", 36, true), s("company_id", 36, true), s("applicant_id", 36, true), s("profile_id", 36, true), s("cover_note", 5000),
+      s("status", 20, true), s("reviewed_by", 36),
+      // placement data (P1: data only, no charging)
+      dt("hired_at"), b("hire_confirmed_by_candidate", false), dt("hire_confirmed_at"), s("commission_terms_ref", 500)],
+    indexes: [["job_applicant", ["job_id", "applicant_id"], "unique"], ["job_company", ["job_id", "company_id"]], ["applicant_id", ["applicant_id"]]],
+  },
+  {
+    id: "pl_profiles", name: "Pharmalink candidate profiles", create: [],
+    attrs: [s("user_id", 36, true), s("full_name", 120, true), s("headline", 160), s("professional_type", 40, true), s("summary", 2000),
+      s("city", 64), s("country", 64), int("years_experience", 0, 70), s("skills", 48, false, { array: true }), b("open_to_work", false),
+      s("visibility", 10, true), s("verification_status", 20, true)],
+    indexes: [["user_id", ["user_id"], "unique"]],
+  },
+  {
+    id: "pl_audit", name: "Pharmalink audit log", create: [],
+    attrs: [s("actor_id", 36, true), s("action", 64, true), s("target_type", 32, true), s("target_id", 36, true), s("company_id", 36), s("detail", 4000), dt("at", true)],
+    indexes: [["target", ["target_type", "target_id"]], ["company_at", ["company_id", "at"]]],
+  },
+  {
+    // Contribution points (P1 data model). Never negative; never sorted on in any list; never read for roles.
+    id: "pl_points_ledger", name: "Pharmalink contribution points ledger", create: [],
+    attrs: [s("user_id", 36, true), s("action", 64, true), s("ref_id", 36, true), int("points", 0, 1000), s("status", 20, true), s("reason", 1000, true), s("granted_by", 36), dt("created_at", true)],
+    indexes: [["user_created", ["user_id", "created_at"]]],
+  },
+  {
+    id: "pl_experience_confirmations", name: "Pharmalink colleague experience confirmations", create: [],
+    attrs: [s("confirmer_id", 36, true), s("subject_id", 36, true), s("company_name", 160), s("role_title", 120), s("period", 64), s("status", 20, true), b("mutual", false), s("reviewed_by", 36), dt("created_at", true)],
+    indexes: [["pair_created", ["confirmer_id", "subject_id", "created_at"]], ["status", ["status"]]],
+  },
+];
+
+async function main() {
+  if (!APPLY) {
+    console.log(JSON.stringify({ database: DB, dryRun: true, collections: PHARMALINK_COLLECTIONS }, null, 2));
+    return;
+  }
+  const KEY = process.env.APPWRITE_API_KEY;
+  if (!KEY) throw new Error("APPWRITE_API_KEY required for --apply");
+  const { Client, Databases, Query } = await import("node-appwrite");
+  const db = new Databases(
+    new Client()
+      .setEndpoint(process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1")
+      .setProject(process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0")
+      .setKey(KEY),
+  );
+  for (const c of PHARMALINK_COLLECTIONS) {
+    const perms = [];
+    try {
+      await db.getCollection(DB, c.id);
+      await db.updateCollection(DB, c.id, c.name, perms, true, true);
+      console.log("exists (permissions synced)", c.id, perms);
+    } catch {
+      await db.createCollection(DB, c.id, c.name, perms, true, true);
+      console.log("created", c.id, perms);
+    }
+    const have = new Set((await db.listAttributes(DB, c.id, [Query.limit(100)])).attributes.map((a) => a.key));
+    for (const a of c.attrs) {
+      if (have.has(a.key)) continue;
+      if (a.type === "string") await db.createStringAttribute(DB, c.id, a.key, a.size, !!a.required, a.required ? undefined : a.default, !!a.array);
+      else if (a.type === "integer") await db.createIntegerAttribute(DB, c.id, a.key, !!a.required, a.min, a.max);
+      else if (a.type === "datetime") await db.createDatetimeAttribute(DB, c.id, a.key, !!a.required);
+      else if (a.type === "boolean") await db.createBooleanAttribute(DB, c.id, a.key, !!a.required, a.default);
+      console.log("+attr", c.id, a.key);
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+    for (const [key, attrs, type = "key"] of c.indexes) {
+      try {
+        await db.createIndex(DB, c.id, key, type, attrs);
+        console.log("+index", c.id, key);
+      } catch (e) {
+        if (!/already exists/i.test(e.message || "")) console.warn("!index", c.id, key, e.message);
+      }
+    }
+  }
+}
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

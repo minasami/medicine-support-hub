@@ -262,6 +262,27 @@
       ]
     },
     {
+      "$id": "pharmalink-service",
+      "name": "Pharmalink Service (employer onboarding, jobs, applications, audit)",
+      "runtime": "node-22",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 30,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/pharmalink-service",
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "teams.read"
+      ]
+    },
+    {
       "$id": "order-status-webhook",
       "name": "Order Status Webhook (Messaging)",
       "runtime": "node-22",

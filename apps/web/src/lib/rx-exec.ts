@@ -18,7 +18,8 @@ export type RxFunctionId =
   | "pharmacy-update-quote"
   | "submit-annotation"
   | "rx-order-service"
-  | "marketplace-service";
+  | "marketplace-service"
+  | "pharmalink-service";
 
 const TEAM_HINT =
   "Pharmacy or reviewer team access is not set up for this account yet. Ask an admin to add you to the pharmacy_<id> or verified_pharmacists team.";
