@@ -117,7 +117,7 @@ export const PHARMALINK_COLLECTIONS = [
     id: "pl_saved_searches", name: "Pharmalink saved searches", create: [],
     attrs: [s("user_id", 36, true), s("name", 80, true), s("keywords", 48, false, { array: true }), s("city", 64), s("employment_type", 20), s("workplace_type", 20),
       b("alerts", false), s("status", 20, true), dt("created_at", true)],
-    indexes: [["user_status", ["user_id", "status"]], ["alerts_status", ["alerts", "status"]], ["user_created", ["user_id", "created_at"]]],
+    indexes: [["user_status", ["user_id", "status"]], ["alerts_status", ["alerts", "status"]], ["user_created", ["user_id", "created_at"]], ["user_status_created", ["user_id", "status", "created_at"]]],
   },
 ];
 

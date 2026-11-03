@@ -52,14 +52,20 @@ export function planMigration(rows, companies, existingIds = new Set()) {
   return { counts, report: { counts }, docs };
 }
 
-async function fetchSupabaseJobs(url, key) {
+export const PAGE_SIZE = 1000;
+export const normalizeBaseUrl = (url) => String(url || "").trim().replace(/\/+$/, "");
+/** PostgREST pagination via limit/offset query params (stable order by created_at, id). */
+export function pageUrl(url, offset, limit = PAGE_SIZE) {
+  return `${normalizeBaseUrl(url)}/rest/v1/professional_job_posts?select=*&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`;
+}
+export async function fetchSupabaseJobs(url, key, fetchImpl = fetch) {
   const rows = [];
-  for (let from = 0; from < 100_000; from += 1000) {
-    const res = await fetch(`${url}/rest/v1/professional_job_posts?select=*&order=created_at.asc`, { headers: { apikey: key, Authorization: `Bearer ${key}`, Range: `${from}-${from + 999}` } });
+  for (let from = 0; from < 100_000; from += PAGE_SIZE) {
+    const res = await fetchImpl(pageUrl(url, from), { headers: { apikey: key, Authorization: `Bearer ${key}` } });
     if (!res.ok) throw new Error(`Supabase read failed: HTTP ${res.status}`);
     const page = await res.json();
     rows.push(...page);
-    if (page.length < 1000) break;
+    if (page.length < PAGE_SIZE) break;
   }
   return rows;
 }

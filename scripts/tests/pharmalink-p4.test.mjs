@@ -9,7 +9,7 @@ import * as chk from "../../functions/pharmalink-service/src/onboarding-checks.j
 import * as p4 from "../../functions/pharmalink-service/src/p4.js";
 import { runCron } from "../../functions/pharmalink-service/src/cron.js";
 import { PHARMALINK_COLLECTIONS } from "../provision-pharmalink-collections.mjs";
-import { mapSupabaseJob, planMigration } from "../migrate-supabase-jobs-to-pharmalink.mjs";
+import { fetchSupabaseJobs, mapSupabaseJob, normalizeBaseUrl, pageUrl, planMigration } from "../migrate-supabase-jobs-to-pharmalink.mjs";
 
 const ACCOUNTS = { admin1: { labels: ["admin"], email: "admin@example.org" }, rec1: { email: "hr@acme-pharma.com" } };
 const resolveMx = async () => [{ exchange: "mx", priority: 10 }];
@@ -210,4 +210,32 @@ test("Supabase jobs migration: maps published/closed jobs, reports conflicts, ne
   const plan = planMigration([row, { ...row, id: "2", status: "draft" }, { ...row, id: "3", company_name: "Nope" }], companies, new Set([m.id]));
   assert.deepEqual(plan.counts, { source: 3, mappable: 0, already_imported: 1, skipped: { draft: 1 }, conflicts: { no_matching_company: 1 } });
   assert.ok(!("docs" in plan.report));
+});
+
+test("r2: pl_saved_searches has the user_status_created index", () => {
+  const ss = PHARMALINK_COLLECTIONS.find((c) => c.id === "pl_saved_searches");
+  assert.deepEqual(ss.indexes.find(([k]) => k === "user_status_created")?.[1], ["user_id", "status", "created_at"]);
+});
+
+test("r2: migration strips trailing slashes and paginates with limit/offset", async () => {
+  assert.equal(normalizeBaseUrl("https://x.supabase.co///"), "https://x.supabase.co");
+  assert.equal(pageUrl("https://x.supabase.co/", 2000), "https://x.supabase.co/rest/v1/professional_job_posts?select=*&order=created_at.asc,id.asc&limit=1000&offset=2000");
+  const calls = [];
+  const fake = async (u, init) => {
+    calls.push(u);
+    assert.equal(init.headers.Range, undefined);
+    const offset = Number(new URL(u).searchParams.get("offset"));
+    return { ok: true, json: async () => Array.from({ length: offset === 0 ? 1000 : 3 }, (_, i) => ({ id: `${offset + i}` })) };
+  };
+  const rows = await fetchSupabaseJobs("https://x.supabase.co/", "k", fake);
+  assert.equal(rows.length, 1003);
+  assert.deepEqual(calls.map((u) => new URL(u).searchParams.get("offset")), ["0", "1000"]);
+  assert.ok(calls.every((u) => !u.includes("co//rest")));
+  await assert.rejects(fetchSupabaseJobs("https://x.supabase.co", "k", async () => ({ ok: false, status: 401 })), /HTTP 401/);
+});
+
+test("r2: careers status region is permanently mounted for aria-describedby", () => {
+  const src = readFileSync(new URL("../../apps/web/src/components/careers-app-and-alerts.tsx", import.meta.url), "utf8");
+  assert.match(src, /<p id=\{statusId\} role="status" aria-live="polite"/);
+  assert.ok(!/\{msg && <p id=\{statusId\}/.test(src));
 });

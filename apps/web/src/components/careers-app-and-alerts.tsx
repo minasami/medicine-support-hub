@@ -298,7 +298,8 @@ export function CareersAlertsToggle() {
           "نستخدم هذا فقط لإبلاغك عند إضافة فرص جديدة أو تحديثها في هذه الصفحة. يمكنك إيقافه في أي وقت.",
         )}
       </p>
-      <p id={statusId} role="status" aria-live="polite" className="text-xs">{msg}</p>
+      {/* Permanently mounted live region: every aria-describedby={statusId} above always points at an existing element. */}
+      <p id={statusId} role="status" aria-live="polite" aria-atomic="true" className="text-xs">{msg ?? ""}</p>
     </section>
   );
 }
