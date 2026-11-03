@@ -12,6 +12,7 @@ export const C = Object.freeze({
   audit: "pl_audit",
   points: "pl_points_ledger",
   confirmations: "pl_experience_confirmations",
+  notifications: "pl_notification_state",
 });
 export const ADMIN_LABELS = Object.freeze(["admin", "platform_admin", "super_admin"]);
 export const ADMIN_TEAM_ID = process.env.PHARMALINK_ADMIN_TEAM_ID || "marketplace_admins";
@@ -23,7 +24,7 @@ export const PROFESSIONAL_TYPES = Object.freeze([
   "medical_representative", "sales_representative", "pharmacist", "pharmacy_assistant",
   "product_manager", "medical_scientific_liaison", "specialist", "other",
 ]);
-export const JOB_STATUSES = Object.freeze(["published", "closed"]);
+export const JOB_STATUSES = Object.freeze(["published", "closed", "expired"]);
 export const APPLICATION_STATUSES = Object.freeze(["submitted", "reviewing", "shortlisted", "interview", "accepted", "declined", "hired", "withdrawn"]);
 
 /** Recruiter-driven status machine. `withdrawn` is applicant-only; `hired`/`declined`/`withdrawn` are final. */

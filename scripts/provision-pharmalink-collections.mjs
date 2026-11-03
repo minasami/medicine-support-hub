@@ -71,7 +71,7 @@ export const PHARMALINK_COLLECTIONS = [
     id: "pl_profiles", name: "Pharmalink candidate profiles", create: [],
     attrs: [s("user_id", 36, true), s("full_name", 120, true), s("headline", 160), s("professional_type", 40, true), s("summary", 2000),
       s("city", 64), s("country", 64), int("years_experience", 0, 70), s("skills", 48, false, { array: true }), b("open_to_work", false),
-      s("visibility", 10, true), s("verification_status", 20, true)],
+      s("visibility", 10, true), s("verification_status", 20, true), b("status_alerts", true)],
     indexes: [["user_id", ["user_id"], "unique"]],
   },
   {
@@ -90,11 +90,26 @@ export const PHARMALINK_COLLECTIONS = [
     attrs: [s("confirmer_id", 36, true), s("subject_id", 36, true), s("company_name", 160), s("role_title", 120), s("period", 64), s("status", 20, true), b("mutual", false), s("reviewed_by", 36), dt("created_at", true)],
     indexes: [["pair_created", ["confirmer_id", "subject_id", "created_at"]], ["status", ["status"]]],
   },
+  {
+    // P2: dedupe state for notifications (deterministic document ids). Server key only.
+    id: "pl_notification_state", name: "Pharmalink notification dedupe state", create: [],
+    attrs: [s("kind", 40, true), s("ref_id", 36, true), s("detail", 64), dt("claimed_at", true)],
+    indexes: [["kind_ref", ["kind", "ref_id"]]],
+  },
+];
+
+/**
+ * P2: attributes added to collections this script does NOT own. Attributes only: the collection's
+ * permissions are never changed, and nothing is created if the collection is missing.
+ */
+export const PHARMALINK_EXTRA_ATTRS = [
+  // Optional "jobs" interest on careers alert opt-ins (new-job digest). Absent = careers updates only.
+  { collection: "careers_alert_optins", attrs: [s("interests", 16, false, { array: true })] },
 ];
 
 async function main() {
   if (!APPLY) {
-    console.log(JSON.stringify({ database: DB, dryRun: true, collections: PHARMALINK_COLLECTIONS }, null, 2));
+    console.log(JSON.stringify({ database: DB, dryRun: true, collections: PHARMALINK_COLLECTIONS, extraAttrs: PHARMALINK_EXTRA_ATTRS }, null, 2));
     return;
   }
   const KEY = process.env.APPWRITE_API_KEY;
@@ -133,6 +148,20 @@ async function main() {
       } catch (e) {
         if (!/already exists/i.test(e.message || "")) console.warn("!index", c.id, key, e.message);
       }
+    }
+  }
+  for (const x of PHARMALINK_EXTRA_ATTRS) {
+    let have;
+    try {
+      have = new Set((await db.listAttributes(DB, x.collection, [Query.limit(100)])).attributes.map((a) => a.key));
+    } catch {
+      console.warn("skip (collection missing)", x.collection);
+      continue;
+    }
+    for (const a of x.attrs) {
+      if (have.has(a.key)) continue;
+      await db.createStringAttribute(DB, x.collection, a.key, a.size, false, undefined, !!a.array);
+      console.log("+attr", x.collection, a.key);
     }
   }
 }
