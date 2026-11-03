@@ -13,6 +13,7 @@ export const C = Object.freeze({
   points: "pl_points_ledger",
   confirmations: "pl_experience_confirmations",
   notifications: "pl_notification_state",
+  reviewItems: "pl_review_items",
 });
 export const ADMIN_LABELS = Object.freeze(["admin", "platform_admin", "super_admin"]);
 export const ADMIN_TEAM_ID = process.env.PHARMALINK_ADMIN_TEAM_ID || "marketplace_admins";
@@ -74,6 +75,8 @@ export const onboardingDocPermissions = (uid) => [perm("read", user(uid)), ...ad
 export const applicationDocPermissions = (applicantId) => [perm("read", user(applicantId)), ...adminRead()];
 export const profileDocPermissions = (uid, visibility) => (visibility === "public" ? [perm("read", "users")] : [perm("read", user(uid)), ...adminRead()]);
 export const auditDocPermissions = () => adminRead();
+/** P3: a job held for admin review is not publicly readable until released. */
+export const heldDocPermissions = () => adminRead();
 /** No pl_* collection grants any client create/update/delete: pharmalink-service is the only writer. */
 export const COLLECTION_PERMISSIONS = Object.freeze(Object.fromEntries(Object.values(C).map((c) => [c, []])));
 

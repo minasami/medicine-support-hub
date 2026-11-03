@@ -10,7 +10,8 @@
  */
 import { DB, q as baseQ, uniqueId } from "./rx-access.js";
 import { C } from "./pl-access.js";
-import { CAREERS_OPTIN_COLLECTION_ID, JOBS_INTEREST, claim, jobDigest, reminderMessages } from "./notify.js";
+import { CAREERS_OPTIN_COLLECTION_ID, JOBS_INTEREST, claim, jobDigest, profileReminderMessages, reminderMessages } from "./notify.js";
+import { PROFILE_REMINDER_MAX, profileCompleteness } from "./p3.js";
 
 export const CLOSING_SOON_DAYS = 3;
 export const STALE_OPEN_DAYS = 30;
@@ -36,9 +37,10 @@ async function listAll(db, col, queries) {
 const audit = (db, action, job) =>
   db.createDocument(DB, C.audit, uniqueId(), { actor_id: "system:pharmalink-cron", action, target_type: "job", target_id: job.$id, company_id: job.company_id, detail: JSON.stringify({ closes_at: job.closes_at }), at: new Date().toISOString() }, []);
 
-export async function runCron({ db, notifier }, { now = new Date(), dryRun = true, notify = false } = {}) {
-  const report = { dryRun, notify, expired: [], reminders: [], digest: null };
-  const published = await listAll(db, C.jobs, [q.equal("status", "published")]);
+export async function runCron({ db, notifier }, { now = new Date(), dryRun = true, notify = false, p3 = false } = {}) {
+  const report = { dryRun, notify, expired: [], reminders: [], digest: null, profileReminders: [] };
+  // Held jobs (P3 spam/duplicate flags) are skipped until an admin releases them.
+  const published = (await listAll(db, C.jobs, [q.equal("status", "published")])).filter((j) => !j.held);
 
   // 1) expiry — re-reads status, so a second run finds nothing to do.
   const live = [];
@@ -96,6 +98,21 @@ export async function runCron({ db, notifier }, { now = new Date(), dryRun = tru
         else await db.createDocument(DB, C.notifications, "digest_last", stamp, []);
         report.digest.status = "sent";
       }
+    }
+  }
+  // 4) P3: incomplete-profile reminders, at most one per ISO-ish week (7-day bucket) and at most 3 ever.
+  if (p3) {
+    const week = `w${Math.floor(now.getTime() / (7 * DAY))}`;
+    for (const p of await listAll(db, C.profiles, [])) {
+      if (profileCompleteness(p).complete) continue;
+      const sentBefore = (await listAll(db, C.notifications, [q.equal("kind", "profile_reminder"), q.equal("ref_id", p.user_id)])).length;
+      if (sentBefore >= PROFILE_REMINDER_MAX) { report.profileReminders.push({ user_id: p.user_id, status: "max_reached" }); continue; }
+      const m = profileReminderMessages(p.user_id, week);
+      if (!send) { report.profileReminders.push({ user_id: p.user_id, status: "planned" }); continue; }
+      if (!(await claim(db, DB, C.notifications, m.key, { kind: "profile_reminder", ref_id: p.user_id, detail: week }))) { report.profileReminders.push({ user_id: p.user_id, status: "duplicate" }); continue; }
+      await notifier.push(m.push);
+      await notifier.email(m.email);
+      report.profileReminders.push({ user_id: p.user_id, status: "sent" });
     }
   }
   return report;
