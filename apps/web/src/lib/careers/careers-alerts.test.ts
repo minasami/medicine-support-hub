@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CAREERS_TOPIC_ID, type CareersAlertsApi, type KV, availableChannel, optIn, optOut, readOptIn, retryPending, stateForSession } from "./careers-alerts.ts";
+import { CAREERS_TOPIC_ID, type CareersAlertsApi, type KV, availableChannel, optIn, optOut, readOptIn, retryPending, stateForSession, switchView } from "./careers-alerts.ts";
 
 function memKV(): KV {
   const m = new Map<string, string>();
@@ -129,6 +129,7 @@ test("account state is cleared on logout or account switch; push state is kept",
   assert.equal(readOptIn(kv).enabled, false);
   await optIn(api, kv, { ...base, userId: "u1" });
   assert.equal(stateForSession(kv, null).enabled, false);
+  kv.removeItem("msh_careers_alerts_optin");
   const p = fakeApi({ pushTargetId: () => "t" }).api;
   await optIn(p, kv, { ...base, isNative: true, userId: null });
   assert.equal(stateForSession(kv, null).enabled, true);
@@ -141,4 +142,37 @@ test("pending account retry does not run for a different user", async () => {
   calls.length = 0;
   await retryPending({ ...api, saveOptIn: async () => (calls.push("save"), { documentId: "x" }) }, kv, { ...base, userId: "u2" });
   assert.deepEqual(calls, []);
+});
+
+test("signed-out (or auth loading) hides account state without deleting storage", async () => {
+  const kv = memKV();
+  const { api } = fakeApi();
+  await optIn(api, kv, { ...base, userId: "u1" });
+  assert.equal(stateForSession(kv, null).enabled, false);
+  assert.equal(readOptIn(kv).enabled, true, "storage kept");
+  assert.equal(stateForSession(kv, "u1").enabled, true, "same user sees it again");
+  assert.equal(stateForSession(kv, "u2").enabled, false);
+  assert.equal(readOptIn(kv).enabled, false, "removed only on a real switch");
+});
+
+test("opt-out of a pending account request deletes by userId; 404 counts as done", async () => {
+  const kv = memKV();
+  const calls: string[] = [];
+  const { api } = fakeApi({ saveOptIn: async () => { throw conflict; }, getOptIn: async () => { throw new Error("down"); } });
+  await optIn(api, kv, { ...base, userId: "u1" });
+  assert.equal(readOptIn(kv).documentId, undefined);
+  await optOut({ ...api, deleteOptIn: async (id) => void calls.push(`del:${id}`) }, kv);
+  assert.deepEqual(calls, ["del:u1"]);
+  await optIn(api, kv, { ...base, userId: "u1" });
+  const notFound = Object.assign(new Error("not found"), { code: 404 });
+  assert.equal((await optOut({ ...api, deleteOptIn: async () => { throw notFound; } }, kv)).enabled, false);
+  assert.equal(readOptIn(kv).enabled, false);
+});
+
+test("pending opt-in is never shown as on", () => {
+  assert.deepEqual(switchView({ enabled: true, channel: "account", userId: "u1", pending: true, pendingReason: "auth" }, "u1"), { checked: false, pending: true });
+  assert.deepEqual(switchView({ enabled: true, channel: "push_topic", pending: true }, null), { checked: false, pending: true });
+  assert.deepEqual(switchView({ enabled: true, channel: "account", userId: "u1", documentId: "u1" }, "u1"), { checked: true, pending: false });
+  assert.deepEqual(switchView({ enabled: true, channel: "account", userId: "u1", documentId: "u1" }, "u2"), { checked: false, pending: false });
+  assert.deepEqual(switchView({ enabled: false }, "u1"), { checked: false, pending: false });
 });

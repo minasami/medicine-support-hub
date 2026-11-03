@@ -79,3 +79,12 @@ export function arOpportunityNoun(n: number): string {
   if (k >= 3 && r >= 3 && r <= 10) return "فرص";
   return "فرصة";
 }
+
+/**
+ * Arabic "N opportunities" phrase. The dual is a word on its own with no
+ * numeral: فرصتان (nominative) / فرصتين (accusative/genitive, e.g. after من).
+ */
+export function arOpportunityCount(n: number, grammaticalCase: "nom" | "gen" = "gen"): string {
+  if (Math.abs(Math.trunc(n)) === 2) return grammaticalCase === "nom" ? "فرصتان" : "فرصتين";
+  return `${n} ${arOpportunityNoun(n)}`;
+}

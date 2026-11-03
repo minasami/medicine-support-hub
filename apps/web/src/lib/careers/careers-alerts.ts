@@ -155,7 +155,16 @@ export async function retryPending(api: CareersAlertsApi, kv: KV, input: OptInIn
 export async function optOut(api: CareersAlertsApi, kv: KV): Promise<OptInState> {
   const cur = readOptIn(kv);
   if (cur.subscriberId) await api.unsubscribeTopic(CAREERS_TOPIC_ID, cur.subscriberId);
-  if (cur.documentId) await api.deleteOptIn(cur.documentId);
+  // A pending account opt-in may still have a server record (documentId = userId).
+  const documentId = cur.documentId || (cur.channel === "account" ? cur.userId : undefined);
+  if (documentId) {
+    try {
+      await api.deleteOptIn(documentId);
+    } catch (e) {
+      // 404 = nothing to delete (e.g. a pending request that never reached the server).
+      if (errorCode(e) !== 404) throw e;
+    }
+  }
   kv.removeItem(CAREERS_OPTIN_STORAGE_KEY);
   return { enabled: false };
 }
@@ -166,9 +175,25 @@ export async function optOut(api: CareersAlertsApi, kv: KV): Promise<OptInState>
  */
 export function stateForSession(kv: KV, userId: string | null): OptInState {
   const cur = readOptIn(kv);
-  if (cur.enabled && cur.channel === "account" && (!userId || cur.userId !== userId)) {
-    kv.removeItem(CAREERS_OPTIN_STORAGE_KEY);
-    return { enabled: false };
+  if (cur.enabled && cur.channel === "account") {
+    // Signed out (or auth still loading): hide it, but keep storage so the
+    // same user sees it again after signing back in.
+    if (!userId) return { enabled: false };
+    if (cur.userId && cur.userId !== userId) {
+      kv.removeItem(CAREERS_OPTIN_STORAGE_KEY);
+      return { enabled: false };
+    }
   }
   return cur;
+}
+
+/**
+ * What the role=switch shows. A pending request is NOT on: aria-checked is
+ * false and the UI shows a separate "Pending" indicator plus status text.
+ */
+export function switchView(state: OptInState, userId: string | null): { checked: boolean; pending: boolean } {
+  const mismatch = state.channel === "account" && (!userId || state.userId !== userId);
+  if (!state.enabled || mismatch) return { checked: false, pending: false };
+  if (state.pending) return { checked: false, pending: true };
+  return { checked: true, pending: false };
 }

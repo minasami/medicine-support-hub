@@ -15,7 +15,9 @@ import {
   optIn,
   optOut,
   retryPending,
+  readOptIn,
   stateForSession,
+  switchView,
 } from "@/lib/careers/careers-alerts";
 
 const DATABASE_ID =
@@ -103,11 +105,15 @@ export function CareersAlertsToggle() {
   const platform = native ? Capacitor.getPlatform() : "web";
   const [state, setState] = useState(() => stateForSession(kv(), userId));
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(() => {
+    const s0 = stateForSession(kv(), userId);
+    return s0.enabled && s0.pending ? pendingMessage(s0.pendingReason) : null;
+  });
   const channel = availableChannel(api, userId, native);
   // Account opt-ins only count for the user who made them.
-  const accountMismatch = state.channel === "account" && (!userId || state.userId !== userId);
-  const enabled = state.enabled && !accountMismatch;
+  const view = switchView(state, userId);
+  // Switch semantics: off (incl. pending) → click turns on (retries); on → click turns off.
+  const enabled = view.checked;
 
   useEffect(() => {
     setState(stateForSession(kv(), userId));
@@ -115,7 +121,15 @@ export function CareersAlertsToggle() {
   const statusId = "careers-alerts-status";
 
   const retry = useCallback(() => {
-    void retryPending(api, kv(), { userId, isNative: native, locale: language, platform }).then(setState);
+    const before = readOptIn(kv());
+    void retryPending(api, kv(), { userId, isNative: native, locale: language, platform }).then((next) => {
+      setState(next);
+      if (!before.pending) return;
+      if (next.enabled && !next.pending)
+        setMsg(t("You're subscribed to updates about new opportunities.", "تم اشتراكك في تحديثات الفرص الجديدة."));
+      else if (next.pending) setMsg(pendingMessage(next.pendingReason));
+      else setMsg(null);
+    });
   }, [userId, native, language, platform]);
 
   useEffect(() => {
@@ -151,6 +165,18 @@ export function CareersAlertsToggle() {
       "Your request is saved and will be submitted when careers alerts go live on this device.",
       "تم حفظ طلبك وسيتم إرساله عند تفعيل تنبيهات الفرص على هذا الجهاز.",
     );
+  }
+
+  async function cancelPending() {
+    setBusy(true);
+    try {
+      setState(await optOut(api, kv()));
+      setMsg(t("Your pending request was cancelled.", "تم إلغاء طلبك المعلّق."));
+    } catch {
+      setMsg(t("Could not cancel your request. Check your connection and try again.", "تعذر إلغاء طلبك. تحقق من اتصالك وحاول مرة أخرى."));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function toggle() {
@@ -198,17 +224,25 @@ export function CareersAlertsToggle() {
         <button
           type="button"
           role="switch"
-          aria-checked={enabled}
+          aria-checked={view.checked}
           aria-describedby={statusId}
           disabled={busy}
           onClick={() => void toggle()}
           className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
         >
-          {enabled ? <Bell className="h-4 w-4" aria-hidden="true" /> : <BellOff className="h-4 w-4" aria-hidden="true" />}
+          {view.checked ? <Bell className="h-4 w-4" aria-hidden="true" /> : <BellOff className="h-4 w-4" aria-hidden="true" />}
           <span>{t("Careers updates alerts", "تنبيهات تحديثات الفرص")}</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs ${enabled ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-            {enabled ? t("On", "مفعّلة") : t("Off", "متوقفة")}
+          <span
+            aria-hidden="true"
+            className={`rounded-full px-2 py-0.5 text-xs ${view.checked ? "bg-primary text-primary-foreground" : view.pending ? "border border-dashed" : "bg-muted"}`}
+          >
+            {view.checked ? t("On", "مفعّلة") : view.pending ? t("Off · pending", "متوقفة · قيد الانتظار") : t("Off", "متوقفة")}
           </span>
+        </button>
+      )}
+      {view.pending && channel !== null && (
+        <button type="button" onClick={() => void cancelPending()} disabled={busy} className="text-xs text-primary underline disabled:opacity-60">
+          {t("Cancel pending request", "إلغاء الطلب المعلّق")}
         </button>
       )}
       <p className="text-xs text-muted-foreground">

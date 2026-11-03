@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arOpportunityNoun, androidIntentLink, careersShareLink, detectPlatform, mapCareersPath, playStoreLink, referrerTargetsCareers } from "./app-links.ts";
+import { arOpportunityCount, arOpportunityNoun, androidIntentLink, careersShareLink, detectPlatform, mapCareersPath, playStoreLink, referrerTargetsCareers } from "./app-links.ts";
 
 test("share link is the canonical careers URL with LinkedIn UTM", () => {
   assert.equal(careersShareLink(), "https://medicinesupport.app/careers-ai?utm_source=linkedin&utm_campaign=careers-ai");
@@ -48,4 +48,12 @@ test("Arabic opportunity noun agrees with the count", () => {
   assert.equal(arOpportunityNoun(2), "فرصتين");
   for (const n of [3, 7, 10, 103, 110]) assert.equal(arOpportunityNoun(n), "فرص", String(n));
   for (const n of [11, 15, 99, 100, 111, 0]) assert.equal(arOpportunityNoun(n), "فرصة", String(n));
+});
+
+test("Arabic dual has no numeral", () => {
+  assert.equal(arOpportunityCount(2), "فرصتين");
+  assert.equal(arOpportunityCount(2, "nom"), "فرصتان");
+  assert.ok(!/2|٢/.test(arOpportunityCount(2)));
+  assert.equal(arOpportunityCount(5), "5 فرص");
+  assert.equal(arOpportunityCount(12), "12 فرصة");
 });
