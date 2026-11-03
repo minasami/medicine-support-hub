@@ -186,3 +186,28 @@ export function chooseBase(markerAfter: string | undefined, fallback: string | u
   if (markerAfter && /^[0-9a-f]{7,40}$/.test(markerAfter) && isAncestor(markerAfter)) return markerAfter;
   return fallback;
 }
+
+export type FetchLike = (url: string, init: { method: string; headers: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+
+/**
+ * Read-only auth check: one page (limit 1) of the opt-in collection.
+ * Returns only whether any opt-ins exist. Errors carry the HTTP status only (no body, no headers, no IDs).
+ */
+export async function authCheck(
+  cfg: { endpoint: string; projectId: string; apiKey: string; db: string; collection: string },
+  fetchFn: FetchLike,
+): Promise<{ anyOptins: boolean }> {
+  const url = new URL(`${cfg.endpoint.replace(/\/+$/, "")}/databases/${cfg.db}/collections/${cfg.collection}/documents`);
+  url.searchParams.append("queries[]", JSON.stringify({ method: "limit", values: [1] }));
+  url.searchParams.append("queries[]", JSON.stringify({ method: "select", values: ["$id"] }));
+  let res;
+  try {
+    res = await fetchFn(url.toString(), { method: "GET", headers: { "x-appwrite-project": cfg.projectId, "x-appwrite-key": cfg.apiKey } });
+  } catch {
+    throw new Error("auth check failed: network error");
+  }
+  if (!res.ok) throw new Error(`auth check failed: HTTP ${res.status}`);
+  const body = (await res.json()) as { total?: number; documents?: unknown[] };
+  const anyOptins = typeof body.total === "number" ? body.total > 0 : (body.documents?.length ?? 0) > 0;
+  return { anyOptins };
+}

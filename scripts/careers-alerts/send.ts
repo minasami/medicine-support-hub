@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildSummary, chooseBase, chunk, diffPrograms, emailPayload, optinPageQueries, pushPayload, throttled, type ProgramLike } from "./lib.ts";
+import { buildSummary, chooseBase, chunk, diffPrograms, emailPayload, optinPageQueries, pushPayload, authCheck, throttled, type ProgramLike } from "./lib.ts";
 
 const PROGRAMS_PATH = "apps/web/src/lib/careers/programs.ts";
 const MARKER = ".github/careers-alerts/last-sent.json";
@@ -88,7 +88,19 @@ async function accountOptinUserIds(): Promise<string[]> {
   return [...ids];
 }
 
+async function dryRunAuthCheck() {
+  const endpoint = env("APPWRITE_ENDPOINT"), projectId = env("APPWRITE_PROJECT_ID"), apiKey = env("APPWRITE_API_KEY_MESSAGING");
+  if (!endpoint || !projectId || !apiKey) {
+    console.log("::warning::auth check skipped: Appwrite secrets not all set");
+    return;
+  }
+  const { anyOptins } = await authCheck({ endpoint, projectId, apiKey, db: DB, collection: COLLECTION }, fetch);
+  console.log("auth ok");
+  console.log(`opt-ins exist: ${anyOptins}`);
+}
+
 async function main() {
+  if (dryRun) await dryRunAuthCheck();
   const marker = existsSync(MARKER) ? (JSON.parse(readFileSync(MARKER, "utf8")) as { lastSentAt?: string; after?: string }) : {};
   const headSha = resolveSha(arg("--after") || "HEAD");
   const isAncestor = (sha: string) => {
