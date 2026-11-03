@@ -9,6 +9,7 @@ import {
   type ProgramCategory,
   type ReferralEnv,
 } from "@/lib/careers/programs";
+import { CareersAlertsToggle, CareersAppBanner } from "@/components/careers-app-and-alerts";
 
 /** Static reads so Vite can statically replace each VITE_REFERRAL_* value at build time. */
 const REFERRAL_ENV: ReferralEnv = {
@@ -111,6 +112,9 @@ export default function CareersAiPage() {
           )}
         </p>
       </header>
+
+      <CareersAppBanner />
+      <CareersAlertsToggle />
 
       <div role="group" aria-label={t("Filter by category", "التصفية حسب الفئة")} className="flex flex-wrap gap-2">
         {chips.map((c) => (
