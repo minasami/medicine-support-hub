@@ -25,6 +25,8 @@ export type OptInState = {
   userId?: string;
   locale?: string;
   updatedAt?: string;
+  /** P4: account opt-ins only. ["jobs"] = also email the daily new-jobs digest. */
+  interests?: OptInInterest[];
 };
 
 export type PendingReason = "unavailable" | "auth" | "conflict" | "awaiting_push";
@@ -63,8 +65,10 @@ export interface CareersAlertsApi {
    */
   saveOptIn(doc: OptInDoc): Promise<{ documentId: string }>;
   /** Read the user's existing record (documentId = userId). */
-  getOptIn(userId: string): Promise<{ documentId: string }>;
+  getOptIn(userId: string): Promise<{ documentId: string; interests?: string[] }>;
   deleteOptIn(documentId: string): Promise<void>;
+  /** P4: update the interests on the user's own record. */
+  updateOptIn?(documentId: string, patch: { interests: OptInInterest[] }): Promise<void>;
 }
 
 export function readOptIn(kv: KV): OptInState {
@@ -131,8 +135,9 @@ export async function optIn(api: CareersAlertsApi, kv: KV, input: OptInInput): P
     if (errorCode(e) === 409) {
       // Returning user: the record already exists (documentId = userId).
       try {
-        const { documentId } = await api.getOptIn(input.userId);
-        return write(kv, { ...base, channel: "account", documentId, userId: input.userId });
+        const { documentId, interests } = await api.getOptIn(input.userId);
+        const keep = (interests ?? []).filter((i): i is OptInInterest => i === CAREERS_JOBS_INTEREST);
+        return write(kv, { ...base, channel: "account", documentId, userId: input.userId, ...(keep.length ? { interests: keep } : {}) });
       } catch (e2) {
         return write(kv, { ...base, channel: "account", pending: true, pendingReason: pendingReasonFor(e2), userId: input.userId });
       }
@@ -199,4 +204,20 @@ export function switchView(state: OptInState, userId: string | null): { checked:
   if (!state.enabled || mismatch) return { checked: false, pending: false };
   if (state.pending) return { checked: false, pending: true };
   return { checked: true, pending: false };
+}
+
+/** P4: the "new jobs" interest switch is only usable on a synced account opt-in of this user. */
+export function jobsInterestView(state: OptInState, userId: string | null): { available: boolean; checked: boolean } {
+  const base = switchView(state, userId);
+  const available = base.checked && state.channel === "account" && !!state.documentId;
+  return { available, checked: available && (state.interests ?? []).includes(CAREERS_JOBS_INTEREST) };
+}
+
+/** P4: turn the "jobs" interest on/off. Throws (keeping local state) if the server update fails. */
+export async function setJobsInterest(api: CareersAlertsApi, kv: KV, userId: string | null, on: boolean): Promise<OptInState> {
+  const cur = readOptIn(kv);
+  if (!jobsInterestView(cur, userId).available || !cur.documentId || !api.updateOptIn) throw new Error("not_available");
+  const interests: OptInInterest[] = on ? [CAREERS_JOBS_INTEREST] : [];
+  await api.updateOptIn(cur.documentId, { interests });
+  return write(kv, { ...cur, interests });
 }

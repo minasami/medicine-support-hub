@@ -162,3 +162,45 @@ export function profileReminderMessages(userId, weekKey) {
   const footer = { en: "You get this because you have a Pharmalink profile. We send at most 3 of these reminders.", ar: "تصلك هذه الرسالة لأن لديك ملفًا على فارمالينك. نرسل 3 تذكيرات كحد أقصى." };
   return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, PROFILE.title, PROFILE.line, PROFILE_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, PROFILE.title, [PROFILE.line], PROFILE_URL, [userId], footer, PROFILE_LINK) };
 }
+
+// ---- P4 (PHARMALINK_P4_ENABLED): fixed EN/AR templates. Only counts are interpolated; no user-entered text. ----
+const RECRUITER_FOOTER = { en: "You get this because you are a recruiter on Pharmalink.", ar: "تصلك هذه الرسالة لأنك مسؤول توظيف على فارمالينك." };
+const SAVED = { title: { en: "New jobs match your saved search", ar: "وظائف جديدة تطابق بحثك المحفوظ" } };
+const savedLine = (n) => ({ en: `${n} new job post${n === 1 ? "" : "s"} match${n === 1 ? "es" : ""} a search you saved. Have a look and decide whether to apply.`, ar: `${n} من إعلانات الوظائف الجديدة تطابق بحثًا حفظته. اطّلع عليها وقرّر إن كنت تريد التقديم.` });
+/** At most one saved-search alert per candidate per day (the key has no search or job id). */
+export function savedSearchMessages(userId, count, dayKey) {
+  const id = stableId("pa", userId, dayKey);
+  const footer = { en: "You get this because you turned on alerts for a saved search. Turn them off on the jobs page.", ar: "تصلك هذه الرسالة لأنك فعّلت التنبيهات لبحث محفوظ. يمكنك إيقافها من صفحة الوظائف." };
+  const line = savedLine(count);
+  return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, SAVED.title, line, JOBS_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, SAVED.title, [line], JOBS_URL, [userId], footer, JOBS_LINK) };
+}
+const NUDGE = { title: { en: "Applicants are waiting for an update", ar: "متقدمون في انتظار تحديث" } };
+const nudgeLine = (n, days) => ({ en: `${n} application${n === 1 ? " has" : "s have"} had no status update for ${days} days or more. Please review and update ${n === 1 ? "it" : "them"}.`, ar: `${n} من الطلبات لم يتم تحديث حالتها منذ ${days} أيام أو أكثر. يرجى مراجعتها وتحديثها.` });
+/** SLA nudge: at most one per company per 7-day bucket. */
+export function slaNudgeMessages(companyId, users, count, days, weekKey) {
+  const id = stableId("pn", companyId, weekKey);
+  const line = nudgeLine(count, days);
+  return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, NUDGE.title, line, RECRUITER_URL, { users }), email: bilingualEmail(`${id.slice(0, 34)}-e`, NUDGE.title, [line], RECRUITER_URL, users, RECRUITER_FOOTER) };
+}
+const WEEK_E = { title: { en: "Your weekly applications summary", ar: "ملخص الطلبات الأسبوعي" } };
+const WEEK_C = { title: { en: "Your weekly applications update", ar: "تحديث طلباتك الأسبوعي" } };
+/** Employer digest: counts only (new this week, waiting for a first update, in progress). */
+export function employerDigestMessages(companyId, users, { received, awaiting, inProgress }, weekKey) {
+  const id = stableId("pw", "e", companyId, weekKey);
+  const lines = [
+    { en: `New applications this week: ${received}`, ar: `طلبات جديدة هذا الأسبوع: ${received}` },
+    { en: `Waiting for a first update: ${awaiting}`, ar: `في انتظار أول تحديث: ${awaiting}` },
+    { en: `In progress: ${inProgress}`, ar: `قيد المتابعة: ${inProgress}` },
+  ];
+  return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, WEEK_E.title, { en: lines.map((l) => l.en).join(" · "), ar: lines.map((l) => l.ar).join(" · ") }, RECRUITER_URL, { users }), email: bilingualEmail(`${id.slice(0, 34)}-e`, WEEK_E.title, lines, RECRUITER_URL, users, RECRUITER_FOOTER) };
+}
+/** Candidate digest: counts only (updated this week, still open). */
+export function candidateDigestMessages(userId, { updated, open }, weekKey) {
+  const id = stableId("pw", "c", userId, weekKey);
+  const lines = [
+    { en: `Applications with a status update this week: ${updated}`, ar: `طلبات تم تحديث حالتها هذا الأسبوع: ${updated}` },
+    { en: `Applications still open: ${open}`, ar: `طلبات ما زالت مفتوحة: ${open}` },
+  ];
+  const footer = { en: "You get this because you applied for jobs on Pharmalink. Turn status alerts off in your profile.", ar: "تصلك هذه الرسالة لأنك تقدمت لوظائف على فارمالينك. يمكنك إيقاف تنبيهات الحالة من ملفك." };
+  return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, WEEK_C.title, { en: lines.map((l) => l.en).join(" · "), ar: lines.map((l) => l.ar).join(" · ") }, APPLICATIONS_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, WEEK_C.title, lines, APPLICATIONS_URL, [userId], footer) };
+}

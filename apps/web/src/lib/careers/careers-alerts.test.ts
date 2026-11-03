@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CAREERS_TOPIC_ID, type CareersAlertsApi, type KV, availableChannel, optIn, optOut, readOptIn, retryPending, stateForSession, switchView } from "./careers-alerts.ts";
+import { CAREERS_TOPIC_ID, type CareersAlertsApi, type KV, availableChannel, jobsInterestView, optIn, optOut, readOptIn, retryPending, setJobsInterest, stateForSession, switchView } from "./careers-alerts.ts";
 
 function memKV(): KV {
   const m = new Map<string, string>();
@@ -175,4 +175,37 @@ test("pending opt-in is never shown as on", () => {
   assert.deepEqual(switchView({ enabled: true, channel: "account", userId: "u1", documentId: "u1" }, "u1"), { checked: true, pending: false });
   assert.deepEqual(switchView({ enabled: true, channel: "account", userId: "u1", documentId: "u1" }, "u2"), { checked: false, pending: false });
   assert.deepEqual(switchView({ enabled: false }, "u1"), { checked: false, pending: false });
+});
+
+// ---- P4: "jobs" interest toggle ----
+test("jobs interest: only on a synced account opt-in of the same user; on/off updates the record", async () => {
+  const kv = memKV();
+  const patches: string[] = [];
+  const { api } = fakeApi({ updateOptIn: async (id, p) => void patches.push(`${id}:${p.interests.join(",")}`) });
+  assert.equal(jobsInterestView(readOptIn(kv), "u1").available, false);
+  await assert.rejects(setJobsInterest(api, kv, "u1", true), /not_available/);
+  await optIn(api, kv, { ...base, userId: "u1" });
+  assert.deepEqual(jobsInterestView(readOptIn(kv), "u1"), { available: true, checked: false });
+  assert.equal(jobsInterestView(readOptIn(kv), "u2").available, false);
+  await setJobsInterest(api, kv, "u1", true);
+  assert.deepEqual(jobsInterestView(readOptIn(kv), "u1"), { available: true, checked: true });
+  await setJobsInterest(api, kv, "u1", false);
+  assert.deepEqual(patches, ["d1:jobs", "d1:"]);
+  assert.equal(jobsInterestView(readOptIn(kv), "u1").checked, false);
+});
+
+test("jobs interest: push-topic opt-ins cannot use it; failed update keeps local state; returning user keeps interest", async () => {
+  const push = fakeApi({ pushTargetId: () => "t1", updateOptIn: async () => {} });
+  const kv = memKV();
+  await optIn(push.api, kv, { ...base, isNative: true, userId: null });
+  assert.equal(jobsInterestView(readOptIn(kv), null).available, false);
+  const failing = fakeApi({ updateOptIn: async () => { throw Object.assign(new Error("x"), { code: 500 }); } });
+  const kv2 = memKV();
+  await optIn(failing.api, kv2, { ...base, userId: "u1" });
+  await assert.rejects(setJobsInterest(failing.api, kv2, "u1", true));
+  assert.equal(jobsInterestView(readOptIn(kv2), "u1").checked, false);
+  const back = fakeApi({ saveOptIn: async () => { throw Object.assign(new Error("dup"), { code: 409 }); }, getOptIn: async (uid) => ({ documentId: uid, interests: ["jobs", "<script>"] }) });
+  const kv3 = memKV();
+  await optIn(back.api, kv3, { ...base, userId: "u1" });
+  assert.deepEqual(readOptIn(kv3).interests, ["jobs"]);
 });
