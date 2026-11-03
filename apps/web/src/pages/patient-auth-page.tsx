@@ -13,6 +13,7 @@ import { Lock, Mail, Phone, User, WifiOff } from "lucide-react";
 import { isBrowserOnline } from "@/lib/network-status";
 import { isNativePlatform } from "@/lib/native-mlkit-barcode";
 import { classifyOAuthReason } from "@/lib/oauth-callback";
+import { OAUTH_CONFLICT_MESSAGE, OAUTH_CONFLICT_RESET_HINT, resetPasswordHref } from "@/lib/oauth-link";
 
 export default function PatientAuthPage() {
   const { t } = useLanguage();
@@ -50,10 +51,7 @@ export default function PatientAuthPage() {
         ] as const;
       }
       if (oauthReasonCode === "user_already_exists") {
-        return [
-          "This Google account's email is already linked to a different account. Sign in with email, or contact support to link Google.",
-          "البريد الخاص بحساب Google هذا مرتبط بحساب آخر. سجّل الدخول بالبريد أو تواصل مع الدعم لربط Google.",
-        ] as const;
+        return OAUTH_CONFLICT_MESSAGE;
       }
       if (oauthReasonCode === "user_blocked") {
         return [
@@ -173,6 +171,17 @@ export default function PatientAuthPage() {
                       {oauthBanner
                         ? t(oauthBanner[0], oauthBanner[1])
                         : signInError}
+                      {oauthReasonCode === "user_already_exists" && oauthBanner ? (
+                        <>
+                          {" "}
+                          <a
+                            href={resetPasswordHref(signInEmail)}
+                            className="font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          >
+                            {t(OAUTH_CONFLICT_RESET_HINT[0], OAUTH_CONFLICT_RESET_HINT[1])}
+                          </a>
+                        </>
+                      ) : null}
                     </span>
                   </AlertDescription>
                 </Alert>
