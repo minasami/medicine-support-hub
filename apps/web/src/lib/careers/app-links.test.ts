@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { androidIntentLink, careersShareLink, detectPlatform, mapCareersPath, playStoreLink, referrerTargetsCareers } from "./app-links.ts";
+import { arOpportunityNoun, androidIntentLink, careersShareLink, detectPlatform, mapCareersPath, playStoreLink, referrerTargetsCareers } from "./app-links.ts";
 
 test("share link is the canonical careers URL with LinkedIn UTM", () => {
   assert.equal(careersShareLink(), "https://medicinesupport.app/careers-ai?utm_source=linkedin&utm_campaign=careers-ai");
@@ -41,4 +41,11 @@ test("careers path mapping keeps query", () => {
   assert.equal(mapCareersPath("/careers-ai/a/b/c"), null);
   assert.equal(mapCareersPath("/careers-ai/..%2Fadmin"), null);
   assert.equal(mapCareersPath("/careers-ai/Evil<script>"), null);
+});
+
+test("Arabic opportunity noun agrees with the count", () => {
+  assert.equal(arOpportunityNoun(1), "فرصة");
+  assert.equal(arOpportunityNoun(2), "فرصتين");
+  for (const n of [3, 7, 10, 103, 110]) assert.equal(arOpportunityNoun(n), "فرص", String(n));
+  for (const n of [11, 15, 99, 100, 111, 0]) assert.equal(arOpportunityNoun(n), "فرصة", String(n));
 });

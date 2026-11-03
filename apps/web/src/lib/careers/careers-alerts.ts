@@ -18,12 +18,29 @@ export type OptInState = {
   enabled: boolean;
   channel?: OptInChannel;
   pending?: boolean;
+  /** why a pending request has not synced yet (for accurate copy) */
+  pendingReason?: PendingReason;
   subscriberId?: string;
   documentId?: string;
   userId?: string;
   locale?: string;
   updatedAt?: string;
 };
+
+export type PendingReason = "unavailable" | "auth" | "conflict" | "awaiting_push";
+
+/** Appwrite errors carry a numeric `code` (HTTP status). */
+export function errorCode(e: unknown): number | undefined {
+  const c = (e as { code?: unknown } | null)?.code;
+  return typeof c === "number" ? c : undefined;
+}
+
+export function pendingReasonFor(e: unknown): PendingReason {
+  const c = errorCode(e);
+  if (c === 401 || c === 403) return "auth";
+  if (c === 409) return "conflict";
+  return "unavailable";
+}
 
 export interface KV {
   getItem(k: string): string | null;
@@ -37,8 +54,13 @@ export interface CareersAlertsApi {
   pushTargetId(): string | null;
   subscribeTopic(topicId: string, targetId: string): Promise<{ subscriberId: string }>;
   unsubscribeTopic(topicId: string, subscriberId: string): Promise<void>;
-  /** Must create with read/update/delete for Role.user(user_id) only. */
+  /**
+   * Create with documentId = doc.user_id and read/update/delete for
+   * Role.user(user_id) only. Throws the Appwrite error (code 409 on conflict).
+   */
   saveOptIn(doc: OptInDoc): Promise<{ documentId: string }>;
+  /** Read the user's existing record (documentId = userId). */
+  getOptIn(userId: string): Promise<{ documentId: string }>;
   deleteOptIn(documentId: string): Promise<void>;
 }
 
@@ -60,6 +82,7 @@ function write(kv: KV, s: OptInState): OptInState {
 
 export type OptInInput = {
   userId: string | null;
+  isNative: boolean;
   locale: string;
   platform: string;
   source?: string;
@@ -67,8 +90,8 @@ export type OptInInput = {
 };
 
 /** Which channel is available right now, or null (guest on web → show sign-in prompt). */
-export function availableChannel(api: CareersAlertsApi, userId: string | null): OptInChannel | null {
-  if (api.pushTargetId()) return "push_topic";
+export function availableChannel(api: CareersAlertsApi, userId: string | null, isNative: boolean): OptInChannel | null {
+  if (isNative || api.pushTargetId()) return "push_topic";
   if (userId) return "account";
   return null;
 }
@@ -83,8 +106,12 @@ export async function optIn(api: CareersAlertsApi, kv: KV, input: OptInInput): P
       const { subscriberId } = await api.subscribeTopic(CAREERS_TOPIC_ID, targetId);
       return write(kv, { ...base, channel: "push_topic", subscriberId });
     } catch {
-      return write(kv, { ...base, channel: "push_topic", pending: true });
+      return write(kv, { ...base, channel: "push_topic", pending: true, pendingReason: "unavailable" });
     }
+  }
+  if (input.isNative) {
+    // Push target not registered yet: record intent, never ask native users to sign in.
+    return write(kv, { ...base, channel: "push_topic", pending: true, pendingReason: "awaiting_push" });
   }
 
   if (!input.userId) throw new Error("sign_in_required");
@@ -97,8 +124,17 @@ export async function optIn(api: CareersAlertsApi, kv: KV, input: OptInInput): P
       source: input.source ?? "careers-ai",
     });
     return write(kv, { ...base, channel: "account", documentId, userId: input.userId });
-  } catch {
-    return write(kv, { ...base, channel: "account", pending: true, userId: input.userId });
+  } catch (e) {
+    if (errorCode(e) === 409) {
+      // Returning user: the record already exists (documentId = userId).
+      try {
+        const { documentId } = await api.getOptIn(input.userId);
+        return write(kv, { ...base, channel: "account", documentId, userId: input.userId });
+      } catch (e2) {
+        return write(kv, { ...base, channel: "account", pending: true, pendingReason: pendingReasonFor(e2), userId: input.userId });
+      }
+    }
+    return write(kv, { ...base, channel: "account", pending: true, pendingReason: pendingReasonFor(e), userId: input.userId });
   }
 }
 
@@ -107,7 +143,7 @@ export async function retryPending(api: CareersAlertsApi, kv: KV, input: OptInIn
   const cur = readOptIn(kv);
   if (!cur.enabled || !cur.pending) return cur;
   if (cur.channel === "push_topic" && !api.pushTargetId()) return cur;
-  if (cur.channel === "account" && !input.userId) return cur;
+  if (cur.channel === "account" && (!input.userId || input.userId !== cur.userId)) return cur;
   try {
     return await optIn(api, kv, input);
   } catch {
@@ -122,4 +158,17 @@ export async function optOut(api: CareersAlertsApi, kv: KV): Promise<OptInState>
   if (cur.documentId) await api.deleteOptIn(cur.documentId);
   kv.removeItem(CAREERS_OPTIN_STORAGE_KEY);
   return { enabled: false };
+}
+
+/**
+ * Account opt-ins belong to one user. Returns the state to show for the
+ * current session, clearing local state on logout / account switch.
+ */
+export function stateForSession(kv: KV, userId: string | null): OptInState {
+  const cur = readOptIn(kv);
+  if (cur.enabled && cur.channel === "account" && (!userId || cur.userId !== userId)) {
+    kv.removeItem(CAREERS_OPTIN_STORAGE_KEY);
+    return { enabled: false };
+  }
+  return cur;
 }

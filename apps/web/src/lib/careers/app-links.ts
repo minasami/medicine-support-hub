@@ -66,3 +66,16 @@ export function mapCareersPath(pathname: string, search = ""): string | null {
   const q = search && !search.startsWith("?") ? `?${search}` : search;
   return `${path}${q}`;
 }
+
+/**
+ * Arabic counted noun for "opportunity" after a numeral:
+ * 1 فرصة، 2 فرصتين، 3–10 فرص (genitive plural), 11–99 فرصة (singular accusative),
+ * 100+ follows the last two digits (n%100 in 3–10 → فرص، else فرصة).
+ */
+export function arOpportunityNoun(n: number): string {
+  const k = Math.abs(Math.trunc(n));
+  if (k === 2) return "فرصتين";
+  const r = k % 100;
+  if (k >= 3 && r >= 3 && r <= 10) return "فرص";
+  return "فرصة";
+}

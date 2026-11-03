@@ -9,6 +9,7 @@ import {
   type ProgramCategory,
   type ReferralEnv,
 } from "@/lib/careers/programs";
+import { arOpportunityNoun } from "@/lib/careers/app-links";
 import { CareersAlertsToggle, CareersAppBanner } from "@/components/careers-app-and-alerts";
 
 /** Static reads so Vite can statically replace each VITE_REFERRAL_* value at build time. */
@@ -133,7 +134,7 @@ export default function CareersAiPage() {
       </div>
 
       <p role="status" className="sr-only">
-        {t(`Showing ${shown.length} of ${PROGRAMS.length} opportunities`, `عرض ${shown.length} من ${PROGRAMS.length} فرص`)}
+        {t(`Showing ${shown.length} of ${PROGRAMS.length} opportunities`, `عرض ${shown.length} من ${PROGRAMS.length} ${arOpportunityNoun(PROGRAMS.length)}`)}
       </p>
 
       <h2 className="sr-only">{t("Opportunities", "الفرص")}</h2>

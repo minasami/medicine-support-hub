@@ -14,8 +14,8 @@ import {
   availableChannel,
   optIn,
   optOut,
-  readOptIn,
   retryPending,
+  stateForSession,
 } from "@/lib/careers/careers-alerts";
 
 const DATABASE_ID =
@@ -44,7 +44,12 @@ const api: CareersAlertsApi = {
   async saveOptIn(doc) {
     const owner = Role.user(doc.user_id);
     const perms = [Permission.read(owner), Permission.update(owner), Permission.delete(owner)];
-    const d = await databases.createDocument(DATABASE_ID, CAREERS_OPTIN_COLLECTION_ID, ID.unique(), doc, perms);
+    // documentId = user_id: one record per user (also satisfies the unique index).
+    const d = await databases.createDocument(DATABASE_ID, CAREERS_OPTIN_COLLECTION_ID, doc.user_id, doc, perms);
+    return { documentId: d.$id };
+  },
+  async getOptIn(userId) {
+    const d = await databases.getDocument(DATABASE_ID, CAREERS_OPTIN_COLLECTION_ID, userId);
     return { documentId: d.$id };
   },
   async deleteOptIn(documentId) {
@@ -67,7 +72,9 @@ export function CareersAppBanner() {
     >
       <Smartphone className="h-5 w-5 shrink-0" aria-hidden="true" />
       <p className="flex-1">
-        {t("Open the careers page in the Android app.", "افتح صفحة الفرص في تطبيق أندرويد.")}
+        {platform === "android-web"
+          ? t("Open the careers page in the Android app.", "افتح صفحة الفرص في تطبيق أندرويد.")
+          : t("Get the Medicine Support Hub app for Android", "احصل على تطبيق Medicine Support Hub لأندرويد")}
       </p>
       {platform === "android-web" && (
         <a href={androidIntentLink()} className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -94,16 +101,22 @@ export function CareersAlertsToggle() {
   const userId = session?.user?.id ?? null;
   const native = Capacitor.isNativePlatform();
   const platform = native ? Capacitor.getPlatform() : "web";
-  const [state, setState] = useState(() => readOptIn(kv()));
+  const [state, setState] = useState(() => stateForSession(kv(), userId));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const channel = availableChannel(api, userId);
-  const labelId = "careers-alerts-label";
+  const channel = availableChannel(api, userId, native);
+  // Account opt-ins only count for the user who made them.
+  const accountMismatch = state.channel === "account" && (!userId || state.userId !== userId);
+  const enabled = state.enabled && !accountMismatch;
+
+  useEffect(() => {
+    setState(stateForSession(kv(), userId));
+  }, [userId]);
   const statusId = "careers-alerts-status";
 
   const retry = useCallback(() => {
-    void retryPending(api, kv(), { userId, locale: language, platform }).then(setState);
-  }, [userId, language, platform]);
+    void retryPending(api, kv(), { userId, isNative: native, locale: language, platform }).then(setState);
+  }, [userId, native, language, platform]);
 
   useEffect(() => {
     retry();
@@ -118,28 +131,48 @@ export function CareersAlertsToggle() {
     };
   }, [retry]);
 
+  function pendingMessage(reason: string | undefined): string {
+    if (reason === "auth")
+      return t(
+        "Your request is saved on this device. Your session has expired; sign in again to finish subscribing.",
+        "تم حفظ طلبك على هذا الجهاز. انتهت جلستك؛ سجّل الدخول مرة أخرى لإكمال الاشتراك.",
+      );
+    if (reason === "conflict")
+      return t(
+        "Your request is saved on this device. We couldn't confirm your existing subscription yet; we'll retry automatically.",
+        "تم حفظ طلبك على هذا الجهاز. تعذر تأكيد اشتراكك الحالي بعد؛ سنعيد المحاولة تلقائيًا.",
+      );
+    if (reason === "awaiting_push")
+      return t(
+        "Your request is saved and will be submitted once notifications are set up on this device.",
+        "تم حفظ طلبك وسيتم إرساله بمجرد إعداد الإشعارات على هذا الجهاز.",
+      );
+    return t(
+      "Your request is saved and will be submitted when careers alerts go live on this device.",
+      "تم حفظ طلبك وسيتم إرساله عند تفعيل تنبيهات الفرص على هذا الجهاز.",
+    );
+  }
+
   async function toggle() {
+    if (!enabled && channel === null) return;
     setBusy(true);
     setMsg(null);
     try {
-      if (state.enabled) {
+      if (enabled) {
         setState(await optOut(api, kv()));
         setMsg(t("You will no longer get careers updates.", "لن تصلك تحديثات الفرص بعد الآن."));
       } else {
-        const next = await optIn(api, kv(), { userId, locale: language, platform });
+        const next = await optIn(api, kv(), { userId, isNative: native, locale: language, platform });
         setState(next);
         setMsg(
           next.pending
-            ? t(
-                "Your request is saved and will be submitted when careers alerts go live on this device.",
-                "تم حفظ طلبك وسيتم إرساله عند تفعيل تنبيهات الفرص على هذا الجهاز.",
-              )
+            ? pendingMessage(next.pendingReason)
             : t("You're subscribed to updates about new opportunities.", "تم اشتراكك في تحديثات الفرص الجديدة."),
         );
       }
     } catch (e) {
       setMsg(
-        state.enabled
+        enabled
           ? t("Could not turn off careers updates. Check your connection and try again.", "تعذر إيقاف تحديثات الفرص. تحقق من اتصالك وحاول مرة أخرى.")
           : t("Could not update your preference. Try again.", "تعذر تحديث تفضيلك. حاول مرة أخرى."),
       );
@@ -154,7 +187,7 @@ export function CareersAlertsToggle() {
       <h2 id="careers-alerts" className="text-lg font-semibold">
         {t("Careers updates", "تحديثات الفرص")}
       </h2>
-      {channel === null && !state.enabled ? (
+      {channel === null ? (
         <p>
           <a href={`/login?next=${encodeURIComponent("/careers-ai")}`} className="font-medium text-primary underline">
             {t("Sign in to get updates", "سجّل الدخول لتلقي التحديثات")}
@@ -162,26 +195,21 @@ export function CareersAlertsToggle() {
           {t("about new opportunities on this page.", "عن الفرص الجديدة في هذه الصفحة.")}
         </p>
       ) : (
-        <div className="flex items-center gap-3">
-          <span id={labelId} className="font-medium">
-            {t("Careers updates alerts", "تنبيهات تحديثات الفرص")}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-describedby={statusId}
+          disabled={busy}
+          onClick={() => void toggle()}
+          className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+        >
+          {enabled ? <Bell className="h-4 w-4" aria-hidden="true" /> : <BellOff className="h-4 w-4" aria-hidden="true" />}
+          <span>{t("Careers updates alerts", "تنبيهات تحديثات الفرص")}</span>
+          <span className={`rounded-full px-2 py-0.5 text-xs ${enabled ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+            {enabled ? t("On", "مفعّلة") : t("Off", "متوقفة")}
           </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={state.enabled}
-            aria-labelledby={labelId}
-            aria-describedby={statusId}
-            disabled={busy}
-            onClick={() => void toggle()}
-            className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
-          >
-            {state.enabled ? <BellOff className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}
-            <span aria-hidden="true">
-              {state.enabled ? t("On", "مفعّل") : t("Notify me about new opportunities", "أبلغني بالفرص الجديدة")}
-            </span>
-          </button>
-        </div>
+        </button>
       )}
       <p className="text-xs text-muted-foreground">
         {t(
