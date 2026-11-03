@@ -30,7 +30,7 @@ import {
   applicationDocPermissions, auditDocPermissions, canRecruiterMove, canWithdraw, companyDocPermissions, isAdmin,
   jobDocPermissions, normalizeCommissionTerms, POINT_ACTIONS, DAILY_POINTS_CAP, MUTUAL_CONFIRMATION_WINDOW_DAYS, pointsDocPermissions, confirmationDocPermissions, onboardingDocPermissions, profileDocPermissions, recruiterDocPermissions,
 } from "./pl-access.js";
-import { normalizeDomain, runOnboardingChecks } from "./onboarding-checks.js";
+import { isValidDomain, normalizeDomain, runOnboardingChecks } from "./onboarding-checks.js";
 
 function json(res, status, body) {
   return res.json(body, status, {
@@ -96,6 +96,7 @@ export async function submitOnboardingRequest(deps, caller, body) {
   const company_name = str(body.company_name, 160);
   const company_domain = normalizeDomain(str(body.company_domain, 253));
   if (company_name.length < 2 || !company_domain) throw new HttpError(400, "Company name and domain are required");
+  if (!isValidDomain(company_domain)) throw new HttpError(400, "Invalid company domain");
   const contact_email = str(caller.email, 254); // verified account email, never the body
   if (!contact_email) throw new HttpError(400, "Your account needs an email address");
   if (caller.emailVerification === false) throw new HttpError(400, "Verify your email address first");
@@ -411,7 +412,7 @@ export function createHandler(depsFactory) {
       return json(res, 200, { success: true, ...(await fn({ ...deps, log: typeof log === "function" ? log : undefined }, caller, body)) });
     } catch (err) {
       if (err instanceof HttpError) return json(res, err.status, { success: false, error: err.message });
-      error(`pharmalink-service: ${err.message || err}`);
+      if (typeof error === "function") error(`pharmalink-service: ${err.message || err}`);
       return json(res, 500, { success: false, error: "Request failed" });
     }
   };

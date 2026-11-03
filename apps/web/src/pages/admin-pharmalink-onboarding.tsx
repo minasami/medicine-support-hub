@@ -25,22 +25,34 @@ export default function AdminPharmalinkOnboarding() {
   const { t } = useLanguage();
   const [reqs, setReqs] = useState<Req[]>([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setError("");
-    const r = await execRx<{ requests?: Req[] }>("pharmalink-service", { action: "list_onboarding_queue" });
-    if (!r.success) setError(r.error || t("Could not load the queue.", "تعذر تحميل القائمة."));
-    else setReqs(r.requests || []);
+    setLoading(true);
+    try {
+      const r = await execRx<{ requests?: Req[] }>("pharmalink-service", { action: "list_onboarding_queue" });
+      if (!r.success) setError(r.error || t("Could not load the queue.", "تعذر تحميل القائمة."));
+      else setReqs(r.requests || []);
+    } finally {
+      setLoading(false);
+    }
   }, [t]);
   useEffect(() => void load(), [load]);
 
   async function decide(id: string, decision: "approve" | "reject") {
     setBusy(id);
-    const r = await execRx("pharmalink-service", { action: "review_onboarding", request_id: id, decision, reason: reasons[id] || "" });
-    setBusy("");
-    if (!r.success) setError(r.error || t("Action failed.", "فشل الإجراء."));
+    setError("");
+    let failed = "";
+    try {
+      const r = await execRx("pharmalink-service", { action: "review_onboarding", request_id: id, decision, reason: reasons[id] || "" });
+      if (!r.success) failed = r.error || t("Action failed.", "فشل الإجراء.");
+    } finally {
+      setBusy("");
+    }
+    if (failed) setError(failed);
     else await load();
   }
 
@@ -48,14 +60,15 @@ export default function AdminPharmalinkOnboarding() {
     <main className="container mx-auto max-w-3xl px-4 py-8" aria-labelledby="pl-queue-title">
       <div className="mb-4 flex items-center justify-between gap-2">
         <h1 id="pl-queue-title" className="text-2xl font-semibold">{t("Pharmalink employer onboarding", "تسجيل أصحاب العمل في فارمالينك")}</h1>
-        <Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw className="me-1 h-4 w-4" aria-hidden />{t("Refresh", "تحديث")}</Button>
+        <Button variant="outline" size="sm" disabled={loading || busy !== ""} onClick={() => void load()}><RefreshCw className="me-1 h-4 w-4" aria-hidden />{t("Refresh", "تحديث")}</Button>
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
         {t("Automatic checks are shown to help you decide. They never approve a request. New companies get the default commission: 15% of the first month's salary.",
           "الفحوص التلقائية للمساعدة فقط ولا توافق على أي طلب. الشركات الجديدة تحصل على العمولة الافتراضية: 15% من راتب الشهر الأول.")}
       </p>
       {error && <Alert variant="destructive" className="mb-4"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
-      {reqs.length === 0 && !error && <p>{t("No pending requests.", "لا توجد طلبات معلقة.")}</p>}
+      {loading && <p role="status" aria-live="polite">{t("Loading requests…", "جارٍ تحميل الطلبات…")}</p>}
+      {!loading && reqs.length === 0 && !error && <p>{t("No pending requests.", "لا توجد طلبات معلقة.")}</p>}
       <ul className="space-y-4">
         {reqs.map((r) => (
           <li key={r.id}>
@@ -80,8 +93,8 @@ export default function AdminPharmalinkOnboarding() {
                   <Textarea id={`reason-${r.id}`} maxLength={500} value={reasons[r.id] || ""} onChange={(e) => setReasons((m) => ({ ...m, [r.id]: e.target.value }))} />
                 </div>
                 <div className="flex gap-2">
-                  <Button disabled={busy === r.id} onClick={() => void decide(r.id, "approve")}><Check className="me-1 h-4 w-4" aria-hidden />{t("Approve", "موافقة")}</Button>
-                  <Button disabled={busy === r.id} variant="outline" onClick={() => void decide(r.id, "reject")}><X className="me-1 h-4 w-4" aria-hidden />{t("Reject", "رفض")}</Button>
+                  <Button disabled={busy !== ""} aria-label={t(`Approve ${r.company_name}`, `الموافقة على ${r.company_name}`)} onClick={() => void decide(r.id, "approve")}><Check className="me-1 h-4 w-4" aria-hidden />{t("Approve", "موافقة")}</Button>
+                  <Button disabled={busy !== ""} variant="outline" aria-label={t(`Reject ${r.company_name}`, `رفض ${r.company_name}`)} onClick={() => void decide(r.id, "reject")}><X className="me-1 h-4 w-4" aria-hidden />{t("Reject", "رفض")}</Button>
                 </div>
               </CardContent>
             </Card>

@@ -329,3 +329,21 @@ test("payment never grants points", async () => {
   assert.equal(s.raw(pl.C.points).length, 0);
   assert.ok(!ACTION_NAMES.some((n) => /buy|purchase|redeem|exchange/i.test(n)));
 });
+
+test("invalid company domain is rejected with 400", async () => {
+  const s = setup();
+  for (const d of ["not a domain", "localhost", "acme", "-bad-.com", "a..com", "acme.c"]) {
+    const r = await s.call("rec1", { action: "submit_onboarding_request", company_name: "Acme", company_domain: d, documents: DOCS });
+    assert.equal(r.status, 400, d);
+    assert.equal(r.body.error, "Invalid company domain");
+  }
+  assert.equal(s.raw(pl.C.onboarding).length, 0);
+});
+
+test("unexpected errors do not crash when error logger is missing", async () => {
+  const handler = createHandler(() => ({ db: { listDocuments: async () => { throw new Error("boom"); } }, teams: {}, fetchAccount: async () => ({ $id: "u1", email: "a@acme-pharma.com" }) }));
+  let out;
+  const res = { json: (body, status) => (out = { body, status }) };
+  await handler({ req: { method: "POST", headers: { "x-appwrite-user-jwt": "jwt.u1.xxxxxxxxxxxxxxxxxxxxxxxx" }, body: { action: "my_points_ledger" } }, res });
+  assert.equal(out.status, 500);
+});
