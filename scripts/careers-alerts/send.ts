@@ -5,11 +5,11 @@
  * Writes the throttle marker to .github/careers-alerts/last-sent.json after a live send.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildSummary, chunk, diffPrograms, emailPayload, optinPageQueries, pushPayload, throttled, type ProgramLike } from "./lib.ts";
+import { buildSummary, chooseBase, chunk, diffPrograms, emailPayload, optinPageQueries, pushPayload, throttled, type ProgramLike } from "./lib.ts";
 
 const PROGRAMS_PATH = "apps/web/src/lib/careers/programs.ts";
 const MARKER = ".github/careers-alerts/last-sent.json";
@@ -36,11 +36,15 @@ async function programsAt(sha: string): Promise<ProgramLike[] | null> {
   } catch {
     return null; // file did not exist at that commit
   }
-  const dir = mkdtempSync(join(tmpdir(), "careers-"));
-  const file = join(dir, "programs.ts");
+  // Next to the real file so relative imports resolve in-tree; removed right after.
+  const file = join(dirname(PROGRAMS_PATH), `.programs-${sha.slice(0, 12)}-${randomBytes(4).toString("hex")}.tmp.ts`);
   writeFileSync(file, src);
-  const mod = await import(pathToFileURL(file).href);
-  return [...(mod.PROGRAMS as ProgramLike[])];
+  try {
+    const mod = await import(pathToFileURL(join(process.cwd(), file)).href);
+    return [...(mod.PROGRAMS as ProgramLike[])];
+  } finally {
+    rmSync(file, { force: true });
+  }
 }
 
 function env(name: string): string | undefined {
@@ -85,13 +89,24 @@ async function accountOptinUserIds(): Promise<string[]> {
 }
 
 async function main() {
-  const beforeArg = arg("--before");
+  const marker = existsSync(MARKER) ? (JSON.parse(readFileSync(MARKER, "utf8")) as { lastSentAt?: string; after?: string }) : {};
+  const headSha = resolveSha(arg("--after") || "HEAD");
+  const isAncestor = (sha: string) => {
+    try {
+      execFileSync("git", ["merge-base", "--is-ancestor", sha, headSha], { stdio: "ignore" });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const beforeArg = chooseBase(marker.after, arg("--before"), isAncestor);
+  if (beforeArg && beforeArg === marker.after) console.log(`base: last send ${beforeArg.slice(0, 12)}`);
   if (!beforeArg || /^0+$/.test(beforeArg)) {
     console.log("skip: no base commit");
     return;
   }
   const before = resolveSha(beforeArg);
-  const after = resolveSha(arg("--after") || "HEAD");
+  const after = headSha;
   const [oldList, newList] = [await programsAt(before), await programsAt(after)];
   if (!oldList || !newList) {
     // First introduction (or removal) of the file: never blast the whole catalog.
@@ -105,7 +120,6 @@ async function main() {
     console.log("skip: no user-visible change worth sending");
     return;
   }
-  const marker = existsSync(MARKER) ? (JSON.parse(readFileSync(MARKER, "utf8")) as { lastSentAt?: string }) : {};
   const now = new Date();
   const isThrottled = throttled(marker.lastSentAt, now);
   const id = `careers-${after.slice(0, 12)}-${now.getTime()}`.slice(0, 36);
@@ -129,9 +143,10 @@ async function main() {
     console.log("::warning::skip: APPWRITE_ENDPOINT / APPWRITE_PROJECT_ID / APPWRITE_API_KEY_MESSAGING not all set");
     return;
   }
+  // Read recipients first: if the opt-in query fails, abort before anything is sent.
+  const users = await accountOptinUserIds();
   await appwrite("/messaging/messages/push", { method: "POST", body: push });
   console.log("sent push to topic careers_updates");
-  const users = await accountOptinUserIds();
   let n = 0;
   for (const [i, batch] of chunk(users, 100).entries()) {
     await appwrite("/messaging/messages/email", { method: "POST", body: emailPayload(summary, `${id}`.slice(0, 31) + `-e${i}`, batch) });

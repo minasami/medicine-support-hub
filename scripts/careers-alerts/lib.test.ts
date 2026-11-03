@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assertAllowedLink, buildSummary, CAREERS_ALERT_URL, chunk, diffPrograms, emailPayload, hasVisibleChanges, optinPageQueries, plain, pushPayload, throttled } from "./lib.ts";
+import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { assertAllowedLink, CAREERS_EMAIL_URL, chooseBase, isoLtr, isoRtl, SENDER_IDENTITY, buildSummary, CAREERS_ALERT_URL, chunk, diffPrograms, emailPayload, hasVisibleChanges, optinPageQueries, plain, pushPayload, throttled } from "./lib.ts";
 
 const bi = (en: string, ar = en) => ({ en, ar });
 const base = { category: "ai_training", suits: bi("a"), typicalWork: bi("b"), payNotes: bi("p"), egyptEligibility: "yes", payoutMethods: bi("m"), officialUrl: "https://x.com/", sources: ["s"], lastVerified: "2026-01-01" };
@@ -49,6 +52,11 @@ test("push payload targets the topic and deep link only", () => {
   assert.deepEqual(p.topics, ["careers_updates"]);
   assert.equal(p.data.url, "https://medicinesupport.app/careers-ai?utm_source=push&utm_campaign=careers-updates");
   assert.ok(p.body.length <= 230);
+  const [en, ar] = p.body.split("\n");
+  assert.equal(p.body.split("\n").length, 2, "EN and AR on separate lines");
+  assert.ok(en.startsWith("\u2066") && en.endsWith("\u2069"), "EN isolated LTR");
+  assert.ok(ar.startsWith("\u2067") && ar.endsWith("\u2069"), "AR isolated RTL");
+  assert.equal(p.title, `${isoLtr(s.title.en)} | ${isoRtl(s.title.ar)}`);
 });
 
 test("email escapes program names (no HTML injection) and includes disclosure", () => {
@@ -61,6 +69,11 @@ test("email escapes program names (no HTML injection) and includes disclosure", 
   assert.match(e.content, /إحالة/);
   assert.match(e.content, /lang="ar" dir="rtl"/);
   assert.deepEqual(e.users, ["u1"]);
+  assert.ok(!e.content.includes("utm_source=push"), "email links use utm_source=email");
+  assert.match(e.content, /<a href="https:\/\/medicinesupport\.app\/careers-ai\?utm_source=email&amp;utm_campaign=careers-updates">the careers page<\/a>/);
+  assert.match(e.content, /<a href="[^"]+utm_source=email[^"]+">صفحة الفرص<\/a>/);
+  assert.equal(e.content.split(SENDER_IDENTITY).length - 1, 2, "sender identity in both footers");
+  assert.equal(CAREERS_EMAIL_URL, "https://medicinesupport.app/careers-ai?utm_source=email&utm_campaign=careers-updates");
 });
 
 test("link allowlist rejects other hosts, http and other paths", () => {
@@ -68,6 +81,9 @@ test("link allowlist rejects other hosts, http and other paths", () => {
   assert.throws(() => assertAllowedLink("http://medicinesupport.app/careers-ai"));
   assert.throws(() => assertAllowedLink("https://medicinesupport.app.evil.example/careers-ai"));
   assert.throws(() => assertAllowedLink("https://medicinesupport.app/login"));
+  assert.throws(() => assertAllowedLink("https://medicinesupport.app/careers-ai-evil"));
+  assert.throws(() => assertAllowedLink("https://medicinesupport.app/careers-aix/y"));
+  assert.equal(assertAllowedLink("https://medicinesupport.app/careers-ai/mercor"), "https://medicinesupport.app/careers-ai/mercor");
   assert.equal(assertAllowedLink(CAREERS_ALERT_URL), CAREERS_ALERT_URL);
 });
 
@@ -89,4 +105,34 @@ test("opt-in queries paginate the collection with a cursor", () => {
 
 test("plain strips control chars and brackets", () => {
   assert.equal(plain("a<b>\n c"), "a b c");
+});
+
+test("title wording", () => {
+  const s = buildSummary(diffPrograms([A], [{ ...A, payNotes: bi("x") }]))!;
+  assert.equal(s.title.en, "Career opportunities updated");
+});
+
+test("diff base continues from the last send when it is an ancestor", () => {
+  const anc = (x: string) => x === "aaaaaaa";
+  assert.equal(chooseBase("aaaaaaa", "bbbbbbb", anc), "aaaaaaa");
+  assert.equal(chooseBase("ccccccc", "bbbbbbb", anc), "bbbbbbb", "not an ancestor (e.g. rewritten) -> fallback");
+  assert.equal(chooseBase(undefined, "bbbbbbb", anc), "bbbbbbb");
+  assert.equal(chooseBase("not-a-sha;rm", "bbbbbbb", () => true), "bbbbbbb");
+});
+
+test("query strings match node-appwrite Query output", (t) => {
+  let Query: any;
+  try {
+    Query = createRequire(import.meta.url)("node-appwrite").Query;
+  } catch {
+    return t.skip("node-appwrite not installed");
+  }
+  assert.deepEqual(optinPageQueries("d1"), [Query.limit(100), Query.select(["$id", "user_id", "channel"]), Query.cursorAfter("d1")]);
+});
+
+test("dry run loads programs in-tree and leaves no temp files", () => {
+  const dir = "apps/web/src/lib/careers";
+  const out = execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "scripts/careers-alerts/send.ts", "--before", "HEAD", "--after", "HEAD", "--dry-run"], { encoding: "utf8" });
+  assert.match(out, /diff: added=0 removed=0 changed=0/);
+  assert.deepEqual(readdirSync(dir).filter((f) => f.includes(".tmp.ts")), []);
 });

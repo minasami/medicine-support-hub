@@ -21,3 +21,4 @@ scripts/reports/
 
 # Firebase config is injected by CI from a secret; never commit it.
 android/app/google-services.json
+apps/web/src/lib/careers/.programs-*.tmp.ts

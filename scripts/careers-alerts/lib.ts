@@ -75,18 +75,20 @@ export function escapeHtml(s: string): string {
 }
 
 export const CAREERS_ALERT_URL = "https://medicinesupport.app/careers-ai?utm_source=push&utm_campaign=careers-updates";
+export const CAREERS_EMAIL_URL = "https://medicinesupport.app/careers-ai?utm_source=email&utm_campaign=careers-updates";
+export const SENDER_IDENTITY = "Medicine Support Hub (MedS Hub), Cairo, Egypt";
 const ALLOWED_LINK_HOSTS = new Set(["medicinesupport.app"]);
 
 /** Only https links to our own site may go into a push or email. */
 export function assertAllowedLink(url: string): string {
   const u = new URL(url);
-  if (u.protocol !== "https:" || !ALLOWED_LINK_HOSTS.has(u.hostname) || !u.pathname.startsWith("/careers-ai")) {
+  if (u.protocol !== "https:" || !ALLOWED_LINK_HOSTS.has(u.hostname) || !(u.pathname === "/careers-ai" || u.pathname.startsWith("/careers-ai/"))) {
     throw new Error(`link not allowed: ${u.origin}${u.pathname}`);
   }
   return u.toString();
 }
 
-export type Summary = { title: Bilingual; lines: Bilingual[]; url: string };
+export type Summary = { title: Bilingual; lines: Bilingual[]; url: string; emailUrl: string };
 
 const MAX_NAMES = 3;
 function names(list: ProgramLike[]): string {
@@ -118,20 +120,25 @@ export function buildSummary(d: ProgramsDiff): Summary | null {
   return {
     title: d.added.length
       ? { en: "New medical AI & freelance opportunities", ar: "فرص جديدة في الذكاء الاصطناعي الطبي والعمل الحر" }
-      : { en: "Careers opportunities updated", ar: "تحديث فرص العمل" },
+      : { en: "Career opportunities updated", ar: "تحديث فرص العمل" },
     lines,
     url: assertAllowedLink(CAREERS_ALERT_URL),
+    emailUrl: assertAllowedLink(CAREERS_EMAIL_URL),
   };
 }
 
-/** Push body: EN line(s), then AR, kept short for the notification shade. */
+/** Unicode BiDi isolates: LRI…PDI for English, RLI…PDI for Arabic. */
+export const isoLtr = (t: string) => `\u2066${t}\u2069`;
+export const isoRtl = (t: string) => `\u2067${t}\u2069`;
+
+/** Push body: EN on line 1, AR on line 2, each isolated, kept short for the notification shade. */
 export function pushPayload(s: Summary, messageId: string) {
-  const en = s.lines.map((l) => l.en).join(" · ");
-  const ar = s.lines.map((l) => l.ar).join(" · ");
+  const en = plain(s.lines.map((l) => l.en).join(" · "), 110);
+  const ar = plain(s.lines.map((l) => l.ar).join(" · "), 110);
   return {
     messageId,
-    title: `${s.title.en} | ${s.title.ar}`,
-    body: plain(`${en}\n${ar}`, 230),
+    title: `${isoLtr(s.title.en)} | ${isoRtl(s.title.ar)}`,
+    body: `${isoLtr(en)}\n${isoRtl(ar)}`,
     topics: ["careers_updates"],
     data: { url: s.url },
     action: s.url,
@@ -141,14 +148,15 @@ export function pushPayload(s: Summary, messageId: string) {
 /** Email: escaped HTML with lang/dir per section, plus a disclosure line. */
 export function emailPayload(s: Summary, messageId: string, users: string[]) {
   const li = (t: string) => `<li>${escapeHtml(t)}</li>`;
-  const href = escapeHtml(s.url);
+  const href = escapeHtml(s.emailUrl);
+  const link = (t: string) => `<a href="${href}">${escapeHtml(t)}</a>`;
   const content = [
     `<div lang="en" dir="ltr"><h1>${escapeHtml(s.title.en)}</h1><ul>${s.lines.map((l) => li(l.en)).join("")}</ul>`,
     `<p><a href="${href}">See all opportunities</a></p>`,
-    `<p><small>Some listings use referral links; we may earn a referral reward. You get this because you turned on careers updates. Turn it off on the careers page.</small></p></div>`,
+    `<p><small>Some listings use referral links; we may earn a referral reward. You get this because you turned on careers updates. Turn it off on ${link("the careers page")}.<br>${escapeHtml(SENDER_IDENTITY)}</small></p></div>`,
     `<div lang="ar" dir="rtl"><h1>${escapeHtml(s.title.ar)}</h1><ul>${s.lines.map((l) => li(l.ar)).join("")}</ul>`,
     `<p><a href="${href}">عرض كل الفرص</a></p>`,
-    `<p><small>بعض الروابط روابط إحالة وقد نحصل على مكافأة إحالة. تصلك هذه الرسالة لأنك فعّلت تحديثات الفرص، ويمكنك إيقافها من صفحة الفرص.</small></p></div>`,
+    `<p><small>بعض الروابط روابط إحالة وقد نحصل على مكافأة إحالة. تصلك هذه الرسالة لأنك فعّلت تحديثات الفرص، ويمكنك إيقافها من ${link("صفحة الفرص")}.<br><span dir="ltr">${escapeHtml(SENDER_IDENTITY)}</span></small></p></div>`,
   ].join("\n");
   return { messageId, subject: `${s.title.en} | ${s.title.ar}`, content, html: true, users };
 }
@@ -160,9 +168,9 @@ export function throttled(lastSentAt: string | null | undefined, now: Date): boo
   return Number.isFinite(t) && now.getTime() - t < THROTTLE_MS;
 }
 
-/** Appwrite JSON query strings (1.5+). */
+/** Appwrite JSON query strings; identical to node-appwrite 30 Query.limit/select/cursorAfter output. */
 export function optinPageQueries(cursor: string | null, limit = 100): string[] {
-  const q = [JSON.stringify({ method: "limit", values: [limit] }), JSON.stringify({ method: "select", values: ["user_id", "channel"] })];
+  const q = [JSON.stringify({ method: "limit", values: [limit] }), JSON.stringify({ method: "select", values: ["$id", "user_id", "channel"] })];
   if (cursor) q.push(JSON.stringify({ method: "cursorAfter", values: [cursor] }));
   return q;
 }
@@ -171,4 +179,10 @@ export function chunk<T>(xs: T[], n: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
   return out;
+}
+
+/** Diff base: continue from the last successful send so throttled/skipped changes are not lost. */
+export function chooseBase(markerAfter: string | undefined, fallback: string | undefined, isAncestor: (sha: string) => boolean): string | undefined {
+  if (markerAfter && /^[0-9a-f]{7,40}$/.test(markerAfter) && isAncestor(markerAfter)) return markerAfter;
+  return fallback;
 }
