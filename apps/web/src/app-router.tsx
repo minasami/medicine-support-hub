@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { marketplaceEnabled } from "@/lib/marketplace/flags";
+import { pharmalinkAdminQueueEnabled } from "@/lib/pharmalink/appwrite-flags";
 import { Switch, Route } from "wouter";
 
 /** Full route table (from main App.tsx) plus /combinations and /regimens. */
@@ -136,6 +137,9 @@ const AdminIndustryContributions = lazy(
   () => import("@/pages/admin-industry-contributions"),
 );
 const AdminMarketplace = lazy(() => import("@/pages/admin-marketplace"));
+// Pharmalink admin onboarding queue — only registered when VITE_PHARMALINK_ADMIN_QUEUE_ENABLED=true.
+const AdminPharmalinkOnboarding = lazy(() => import("@/pages/admin-pharmalink-onboarding"));
+const PHARMALINK_ADMIN_QUEUE_ON = pharmalinkAdminQueueEnabled();
 const AdminNotifications = lazy(() => import("@/pages/admin-notifications"));
 const AdminCommunity = lazy(() => import("@/pages/admin-community"));
 const MappingAccuracyDashboard = lazy(
@@ -304,6 +308,7 @@ export function AppRouter() {
         <Route path="/admin/packshot-queue" component={AdminPackshotQueue} />
         <Route path="/admin/industry" component={AdminIndustryContributions} />
         <Route path="/admin/marketplace" component={AdminMarketplace} />
+        {PHARMALINK_ADMIN_QUEUE_ON ? <Route path="/admin/pharmalink/onboarding" component={AdminPharmalinkOnboarding} /> : null}
         <Route
           path="/admin/healthcare-network"
           component={AdminHealthcareNetwork}

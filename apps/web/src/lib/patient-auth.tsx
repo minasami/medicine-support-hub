@@ -1,3 +1,4 @@
+import { APPWRITE_UNSUPPORTED, resolveUnsupported } from "./appwrite-unsupported";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
@@ -888,7 +889,8 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     return EGYPTIAN_MEDICINES.length > 0 ? EGYPTIAN_MEDICINES : FALLBACK_MEDICINES;
   }
 
-  return [];
+  // Not handled here: let the caller decide (see appwrite-unsupported.ts). Never a fake success.
+  return APPWRITE_UNSUPPORTED;
 }
 
 export interface SupabaseSession {
@@ -1243,11 +1245,17 @@ export function PatientAuthProvider({
 
 
     if (APPWRITE_PROJECT_ID) {
+      let appwriteRes: unknown;
       try {
-        const appwriteRes = await tryAppwriteFetch(path, init);
-        if (appwriteRes) return appwriteRes as T;
+        appwriteRes = await tryAppwriteFetch(path, init);
+        if (appwriteRes && appwriteRes !== APPWRITE_UNSUPPORTED) return appwriteRes as T;
       } catch (err) {
         console.warn("Appwrite Interceptor fallback notice:", err);
+      }
+      if (appwriteRes === APPWRITE_UNSUPPORTED) {
+        const decision = resolveUnsupported(path, init.method);
+        if (!decision.ok) throw decision.error;
+        return decision.value as T;
       }
     }
 
