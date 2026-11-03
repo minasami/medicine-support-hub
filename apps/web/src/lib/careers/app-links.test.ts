@@ -25,14 +25,20 @@ test("intent link opens app at /careers-ai with Play fallback", () => {
 });
 
 test("platform detection", () => {
-  assert.equal(detectPlatform("Mozilla/5.0 (Linux; Android 14)", true), "android-app");
-  assert.equal(detectPlatform("Mozilla/5.0 (Linux; Android 14; Pixel 8)", false), "android-web");
-  assert.equal(detectPlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)", false), "ios");
-  assert.equal(detectPlatform("Mozilla/5.0 (Windows NT 10.0)", false), "desktop");
+  assert.equal(detectPlatform("Mozilla/5.0 (Linux; Android 14)", "android"), "android-app");
+  assert.equal(detectPlatform("Mozilla/5.0 (iPhone)", "ios"), "ios-app");
+  assert.equal(detectPlatform("Mozilla/5.0 (Linux; Android 14; Pixel 8)", "web"), "android-web");
+  assert.equal(detectPlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)", "web"), "ios");
+  assert.equal(detectPlatform("Mozilla/5.0 (Windows NT 10.0)", "web"), "desktop");
 });
 
 test("careers path mapping keeps query", () => {
   assert.equal(mapCareersPath("/careers-ai/", "?utm_source=linkedin"), "/careers-ai?utm_source=linkedin");
   assert.equal(mapCareersPath("/careers-ai"), "/careers-ai");
   assert.equal(mapCareersPath("/careers-aix"), null);
+  assert.equal(mapCareersPath("/careers-ai/mercor_medical", "?utm_source=linkedin"), "/careers-ai/mercor_medical?utm_source=linkedin");
+  assert.equal(mapCareersPath("/careers-ai/ai-training/micro1/"), "/careers-ai/ai-training/micro1");
+  assert.equal(mapCareersPath("/careers-ai/a/b/c"), null);
+  assert.equal(mapCareersPath("/careers-ai/..%2Fadmin"), null);
+  assert.equal(mapCareersPath("/careers-ai/Evil<script>"), null);
 });

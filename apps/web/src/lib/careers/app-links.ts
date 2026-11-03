@@ -31,10 +31,15 @@ export function androidIntentLink(path = CAREERS_PATH): string {
   return `intent://${host}${path}#Intent;scheme=https;package=${ANDROID_PACKAGE_ID};S.browser_fallback_url=${fallback};end`;
 }
 
-export type ClientPlatform = "android-app" | "android-web" | "ios" | "desktop";
+export type ClientPlatform = "android-app" | "ios-app" | "android-web" | "ios" | "desktop";
 
-export function detectPlatform(userAgent: string, isNativeApp: boolean): ClientPlatform {
-  if (isNativeApp) return "android-app";
+/**
+ * @param capPlatform Capacitor.getPlatform(): "android" | "ios" | "web".
+ * Native platform comes from Capacitor; only the web case sniffs the UA.
+ */
+export function detectPlatform(userAgent: string, capPlatform: string): ClientPlatform {
+  if (capPlatform === "android") return "android-app";
+  if (capPlatform === "ios") return "ios-app";
   if (/android/i.test(userAgent)) return "android-web";
   if (/iphone|ipad|ipod/i.test(userAgent) || (/macintosh/i.test(userAgent) && /mobile/i.test(userAgent))) return "ios";
   return "desktop";
@@ -51,9 +56,13 @@ export function referrerTargetsCareers(referrer: string | null | undefined): boo
   }
 }
 
-/** Map a careers deep link (any allowed host) to an in-app path, else null. */
+/** Allowlisted subpath segment: lowercase slug, e.g. /careers-ai/mercor_medical. */
+const CAREERS_SUBPATH = /^\/careers-ai(?:\/[a-z0-9][a-z0-9_-]{0,63}){0,2}$/;
+
+/** Map a careers deep link to an in-app path (keeps query), else null. */
 export function mapCareersPath(pathname: string, search = ""): string | null {
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (path === CAREERS_PATH) return `${CAREERS_PATH}${search}`;
-  return null;
+  if (!CAREERS_SUBPATH.test(path)) return null;
+  const q = search && !search.startsWith("?") ? `?${search}` : search;
+  return `${path}${q}`;
 }

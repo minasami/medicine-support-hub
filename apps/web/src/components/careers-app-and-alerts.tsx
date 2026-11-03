@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, BellOff, Smartphone } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { ID, Messaging, Permission, Role } from "appwrite";
@@ -11,9 +11,11 @@ import {
   CAREERS_OPTIN_COLLECTION_ID,
   type CareersAlertsApi,
   type KV,
+  availableChannel,
   optIn,
   optOut,
   readOptIn,
+  retryPending,
 } from "@/lib/careers/careers-alerts";
 
 const DATABASE_ID =
@@ -40,9 +42,8 @@ const api: CareersAlertsApi = {
     await messaging.deleteSubscriber(topicId, subscriberId);
   },
   async saveOptIn(doc) {
-    const perms = doc.user_id
-      ? [Permission.read(Role.user(doc.user_id)), Permission.delete(Role.user(doc.user_id))]
-      : [];
+    const owner = Role.user(doc.user_id);
+    const perms = [Permission.read(owner), Permission.update(owner), Permission.delete(owner)];
     const d = await databases.createDocument(DATABASE_ID, CAREERS_OPTIN_COLLECTION_ID, ID.unique(), doc, perms);
     return { documentId: d.$id };
   },
@@ -51,14 +52,14 @@ const api: CareersAlertsApi = {
   },
 };
 
-/** "Open in app / Get the app" banner. Android web only (desktop gets a Play link, iOS nothing). */
+/** "Open the careers page in the Android app" banner. Android web + desktop only. */
 export function CareersAppBanner() {
   const { t } = useLanguage();
   const platform = useMemo(
-    () => detectPlatform(typeof navigator !== "undefined" ? navigator.userAgent : "", Capacitor.isNativePlatform()),
+    () => detectPlatform(typeof navigator !== "undefined" ? navigator.userAgent : "", Capacitor.getPlatform()),
     [],
   );
-  if (platform === "android-app" || platform === "ios") return null;
+  if (platform !== "android-web" && platform !== "desktop") return null;
   return (
     <aside
       aria-label={t("Medicine Support Hub Android app", "تطبيق Medicine Support Hub لأندرويد")}
@@ -66,10 +67,7 @@ export function CareersAppBanner() {
     >
       <Smartphone className="h-5 w-5 shrink-0" aria-hidden="true" />
       <p className="flex-1">
-        {t(
-          "Get alerts about new opportunities in the Android app.",
-          "احصل على تنبيهات بالفرص الجديدة في تطبيق أندرويد.",
-        )}
+        {t("Open the careers page in the Android app.", "افتح صفحة الفرص في تطبيق أندرويد.")}
       </p>
       {platform === "android-web" && (
         <a href={androidIntentLink()} className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -89,26 +87,36 @@ export function CareersAppBanner() {
   );
 }
 
-/** "Notify me about new opportunities" toggle. */
+/** Careers updates opt-in: native push topic, or signed-in account record. No guest emails. */
 export function CareersAlertsToggle() {
   const { t, language } = useLanguage();
   const { session } = usePatientAuth();
   const userId = session?.user?.id ?? null;
+  const native = Capacitor.isNativePlatform();
+  const platform = native ? Capacitor.getPlatform() : "web";
   const [state, setState] = useState(() => readOptIn(kv()));
-  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const emailId = useId();
-  const native = Capacitor.isNativePlatform();
-  const needsEmail = !userId && !(native && kv().getItem(PUSH_TARGET_ID_KEY));
+  const channel = availableChannel(api, userId);
+  const labelId = "careers-alerts-label";
+  const statusId = "careers-alerts-status";
+
+  const retry = useCallback(() => {
+    void retryPending(api, kv(), { userId, locale: language, platform }).then(setState);
+  }, [userId, language, platform]);
 
   useEffect(() => {
-    // Retry a pending opt-in once the backend is provisioned.
-    if (state.enabled && state.pending && (userId || state.email)) {
-      void optIn(api, kv(), { userId, email: state.email, locale: language, platform: native ? "android" : "web" }).then(setState);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+    retry();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") retry();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", retry);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", retry);
+    };
+  }, [retry]);
 
   async function toggle() {
     setBusy(true);
@@ -118,23 +126,24 @@ export function CareersAlertsToggle() {
         setState(await optOut(api, kv()));
         setMsg(t("You will no longer get careers updates.", "لن تصلك تحديثات الفرص بعد الآن."));
       } else {
-        const next = await optIn(api, kv(), { userId, email, locale: language, platform: native ? "android" : "web" });
+        const next = await optIn(api, kv(), { userId, locale: language, platform });
         setState(next);
         setMsg(
           next.pending
-            ? t("Saved on this device. We'll confirm your subscription as soon as alerts go live.", "تم الحفظ على هذا الجهاز. سنؤكد اشتراكك فور تفعيل التنبيهات.")
-            : t("You're subscribed to careers updates.", "تم اشتراكك في تحديثات الفرص."),
+            ? t(
+                "Your request is saved and will be submitted when careers alerts go live on this device.",
+                "تم حفظ طلبك وسيتم إرساله عند تفعيل تنبيهات الفرص على هذا الجهاز.",
+              )
+            : t("You're subscribed to updates about new opportunities.", "تم اشتراكك في تحديثات الفرص الجديدة."),
         );
       }
     } catch (e) {
-      const code = e instanceof Error ? e.message : "";
       setMsg(
-        code === "invalid_email"
-          ? t("Please enter a valid email address.", "يرجى إدخال بريد إلكتروني صحيح.")
-          : code === "email_required"
-            ? t("Sign in or enter your email to get updates.", "سجّل الدخول أو أدخل بريدك الإلكتروني لتلقي التحديثات.")
-            : t("Could not update your preference. Try again.", "تعذر تحديث تفضيلك. حاول مرة أخرى."),
+        state.enabled
+          ? t("Could not turn off careers updates. Check your connection and try again.", "تعذر إيقاف تحديثات الفرص. تحقق من اتصالك وحاول مرة أخرى.")
+          : t("Could not update your preference. Try again.", "تعذر تحديث تفضيلك. حاول مرة أخرى."),
       );
+      if (import.meta.env.DEV) console.warn("careers alerts", e);
     } finally {
       setBusy(false);
     }
@@ -145,39 +154,42 @@ export function CareersAlertsToggle() {
       <h2 id="careers-alerts" className="text-lg font-semibold">
         {t("Careers updates", "تحديثات الفرص")}
       </h2>
-      {!state.enabled && needsEmail && (
-        <div className="space-y-1">
-          <label htmlFor={emailId} className="font-medium">{t("Email", "البريد الإلكتروني")}</label>
-          <input
-            id={emailId}
-            type="email"
-            autoComplete="email"
-            inputMode="email"
-            dir="ltr"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="block h-10 w-full max-w-sm rounded-md border bg-background px-3"
-          />
+      {channel === null && !state.enabled ? (
+        <p>
+          <a href={`/login?next=${encodeURIComponent("/careers-ai")}`} className="font-medium text-primary underline">
+            {t("Sign in to get updates", "سجّل الدخول لتلقي التحديثات")}
+          </a>{" "}
+          {t("about new opportunities on this page.", "عن الفرص الجديدة في هذه الصفحة.")}
+        </p>
+      ) : (
+        <div className="flex items-center gap-3">
+          <span id={labelId} className="font-medium">
+            {t("Careers updates alerts", "تنبيهات تحديثات الفرص")}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={state.enabled}
+            aria-labelledby={labelId}
+            aria-describedby={statusId}
+            disabled={busy}
+            onClick={() => void toggle()}
+            className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+          >
+            {state.enabled ? <BellOff className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}
+            <span aria-hidden="true">
+              {state.enabled ? t("On", "مفعّل") : t("Notify me about new opportunities", "أبلغني بالفرص الجديدة")}
+            </span>
+          </button>
         </div>
       )}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={state.enabled}
-        disabled={busy}
-        onClick={() => void toggle()}
-        className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
-      >
-        {state.enabled ? <BellOff className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}
-        {t("Notify me about new opportunities", "أبلغني بالفرص الجديدة")}
-      </button>
       <p className="text-xs text-muted-foreground">
         {t(
-          "We only use this to tell you when this page gets new or updated programs. Turn it off anytime.",
-          "نستخدم هذا فقط لإبلاغك عند إضافة برامج جديدة أو تحديثها في هذه الصفحة. يمكنك إيقافه في أي وقت.",
+          "We only use this to tell you when this page adds or updates opportunities. Turn it off anytime.",
+          "نستخدم هذا فقط لإبلاغك عند إضافة فرص جديدة أو تحديثها في هذه الصفحة. يمكنك إيقافه في أي وقت.",
         )}
       </p>
-      <p role="status" aria-live="polite" className="text-xs">{msg}</p>
+      <p id={statusId} role="status" aria-live="polite" className="text-xs">{msg}</p>
     </section>
   );
 }
