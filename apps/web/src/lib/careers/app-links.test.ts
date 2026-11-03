@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arOpportunityCount, arOpportunityNoun, androidIntentLink, careersShareLink, detectPlatform, mapCareersPath, playStoreLink, referrerTargetsCareers } from "./app-links.ts";
+import { arCountTotal, WEB_BANNER_CAMPAIGN, arOpportunityCount, arOpportunityNoun, androidIntentLink, careersShareLink, detectPlatform, mapCareersPath, playStoreLink, referrerTargetsCareers } from "./app-links.ts";
 
 test("share link is the canonical careers URL with LinkedIn UTM", () => {
   assert.equal(careersShareLink(), "https://medicinesupport.app/careers-ai?utm_source=linkedin&utm_campaign=careers-ai");
@@ -20,7 +20,7 @@ test("intent link opens app at /careers-ai with Play fallback", () => {
   const l = androidIntentLink();
   assert.ok(l.startsWith("intent://medicinesupport.app/careers-ai#Intent;scheme=https;package=com.medicinesupporthub.app;"));
   const fb = decodeURIComponent(l.match(/S\.browser_fallback_url=([^;]+)/)![1]);
-  assert.equal(fb, playStoreLink());
+  assert.equal(fb, playStoreLink(WEB_BANNER_CAMPAIGN));
   assert.ok(l.endsWith(";end"));
 });
 
@@ -56,4 +56,22 @@ test("Arabic dual has no numeral", () => {
   assert.ok(!/2|٢/.test(arOpportunityCount(2)));
   assert.equal(arOpportunityCount(5), "5 فرص");
   assert.equal(arOpportunityCount(12), "12 فرصة");
+});
+
+test("banner and intent fallback attribute to web_banner, not linkedin", () => {
+  const banner = playStoreLink(WEB_BANNER_CAMPAIGN);
+  const ref = new URL(banner).searchParams.get("referrer")!;
+  assert.equal(new URLSearchParams(ref).get("utm_source"), "web_banner");
+  assert.equal(new URLSearchParams(ref).get("utm_campaign"), "careers-ai");
+  const intent = decodeURIComponent(androidIntentLink());
+  assert.ok(intent.includes("web_banner") && !intent.includes("linkedin"));
+});
+
+test("Arabic shown/total counter has no numeral before a dual", () => {
+  const phrase = (shown: number, total: number) => `عرض ${arOpportunityCount(shown)} من أصل ${arCountTotal(total)}`;
+  assert.equal(phrase(2, 12), "عرض فرصتين من أصل 12");
+  assert.equal(phrase(2, 2), "عرض فرصتين من أصل اثنتين");
+  assert.equal(phrase(5, 12), "عرض 5 فرص من أصل 12");
+  assert.equal(phrase(11, 12), "عرض 11 فرصة من أصل 12");
+  assert.ok(!/(^|\s)[0-9٠-٩]+\s+فرصت/.test(phrase(2, 2)));
 });

@@ -6,6 +6,8 @@ export const ANDROID_PACKAGE_ID = "com.medicinesupporthub.app";
 export const SITE_ORIGIN = "https://medicinesupport.app";
 export const CAREERS_PATH = "/careers-ai";
 export const CAREERS_CAMPAIGN = { utm_source: "linkedin", utm_campaign: "careers-ai" } as const;
+/** Attribution for installs that start from the on-site banner (not LinkedIn). */
+export const WEB_BANNER_CAMPAIGN = { utm_source: "web_banner", utm_campaign: "careers-ai" } as const;
 
 /** The single link to share on LinkedIn. */
 export function careersShareLink(origin = SITE_ORIGIN): string {
@@ -25,8 +27,8 @@ export function playStoreLink(campaign: Record<string, string> = CAREERS_CAMPAIG
  * falls back to the Play listing (with referrer) when it is not installed.
  * Needed because a same-site tap inside a browser never triggers App Links.
  */
-export function androidIntentLink(path = CAREERS_PATH): string {
-  const fallback = encodeURIComponent(playStoreLink());
+export function androidIntentLink(path = CAREERS_PATH, campaign: Record<string, string> = WEB_BANNER_CAMPAIGN): string {
+  const fallback = encodeURIComponent(playStoreLink(campaign));
   const host = new URL(SITE_ORIGIN).host;
   return `intent://${host}${path}#Intent;scheme=https;package=${ANDROID_PACKAGE_ID};S.browser_fallback_url=${fallback};end`;
 }
@@ -87,4 +89,9 @@ export function arOpportunityNoun(n: number): string {
 export function arOpportunityCount(n: number, grammaticalCase: "nom" | "gen" = "gen"): string {
   if (Math.abs(Math.trunc(n)) === 2) return grammaticalCase === "nom" ? "فرصتان" : "فرصتين";
   return `${n} ${arOpportunityNoun(n)}`;
+}
+
+/** Arabic total after "من أصل": a bare numeral, except the dual which is a word. */
+export function arCountTotal(n: number): string {
+  return Math.abs(Math.trunc(n)) === 2 ? "اثنتين" : String(n);
 }

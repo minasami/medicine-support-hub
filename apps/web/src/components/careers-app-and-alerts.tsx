@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useRef, useEffect, useMemo, useState } from "react";
 import { Bell, BellOff, Smartphone } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { ID, Messaging, Permission, Role } from "appwrite";
@@ -15,7 +15,6 @@ import {
   optIn,
   optOut,
   retryPending,
-  readOptIn,
   stateForSession,
   switchView,
 } from "@/lib/careers/careers-alerts";
@@ -84,7 +83,7 @@ export function CareersAppBanner() {
         </a>
       )}
       <a
-        href={playStoreLink()}
+        href={playStoreLink({ utm_source: "web_banner", utm_campaign: "careers-ai" })}
         target="_blank"
         rel="noopener noreferrer"
         className="rounded-md border px-3 py-1.5 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -115,16 +114,22 @@ export function CareersAlertsToggle() {
   // Switch semantics: off (incl. pending) → click turns on (retries); on → click turns off.
   const enabled = view.checked;
 
+  // New user / sign-out: never carry the previous user's status message over.
+  const firstUser = useRef(userId);
   useEffect(() => {
     setState(stateForSession(kv(), userId));
+    if (firstUser.current !== userId) setMsg(null);
+    firstUser.current = userId;
   }, [userId]);
   const statusId = "careers-alerts-status";
 
   const retry = useCallback(() => {
-    const before = readOptIn(kv());
+    const before = stateForSession(kv(), userId);
     void retryPending(api, kv(), { userId, isNative: native, locale: language, platform }).then((next) => {
+      // Re-scope to this session: a guest never sees another user's result.
+      next = stateForSession(kv(), userId);
       setState(next);
-      if (!before.pending) return;
+      if (!before.enabled || !before.pending) return;
       if (next.enabled && !next.pending)
         setMsg(t("You're subscribed to updates about new opportunities.", "تم اشتراكك في تحديثات الفرص الجديدة."));
       else if (next.pending) setMsg(pendingMessage(next.pendingReason));
