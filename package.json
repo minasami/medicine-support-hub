@@ -24,6 +24,7 @@
     "test:rx-isolation": "for f in ocr-prescription-parser pharmacy-update-quote submit-annotation; do npm install --prefix functions/$f --no-package-lock --no-audit --no-fund --omit=dev --silent || exit 1; done && node --test scripts/tests/rx-data-isolation.test.mjs scripts/tests/rx-team-recovery.test.mjs",
     "rx:isolation:dry": "node scripts/rx-data-isolation-migration.mjs",
     "test:pwa": "node --experimental-strip-types --test apps/web/src/lib/notification-center-state.test.ts",
+    "test:careers-alerts": "node --experimental-strip-types --test scripts/careers-alerts/lib.test.ts",
     "test:careers": "node --experimental-strip-types --test apps/web/src/lib/careers/programs.test.ts apps/web/src/lib/careers/app-links.test.ts apps/web/src/lib/careers/careers-alerts.test.ts",
     "test:marketplace": "node --experimental-strip-types --test apps/web/src/lib/marketplace/rules.test.ts scripts/tests/marketplace-service.test.mjs",
     "test:recent-searches": "node --experimental-strip-types --test apps/web/src/lib/recent-searches.test.ts && pnpm run test:search-quality",

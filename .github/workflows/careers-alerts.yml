@@ -1,0 +1,69 @@
+# Careers update alerts: one push to topic careers_updates + one email to
+# account opt-ins when the /careers-ai programs list changes in a user-visible way.
+# Throttle: at most one live send per 24h (git-tracked marker
+# .github/careers-alerts/last-sent.json, committed with [skip ci] [skip play]).
+name: Careers update alerts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/web/src/lib/careers/programs.ts
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the payloads only; send nothing
+        type: boolean
+        default: true
+      before_sha:
+        description: Base commit to diff from (default HEAD~1)
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: careers-alerts
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: node --experimental-strip-types --test scripts/careers-alerts/lib.test.ts
+      - name: Diff and send
+        env:
+          APPWRITE_ENDPOINT: ${{ secrets.APPWRITE_ENDPOINT }}
+          APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
+          APPWRITE_API_KEY_MESSAGING: ${{ secrets.APPWRITE_API_KEY_MESSAGING }}
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || inputs.before_sha }}
+          AFTER: ${{ github.sha }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}
+        run: |
+          set -euo pipefail
+          before="${BEFORE:-}"
+          if [ -z "$before" ]; then before="$(git rev-parse "$AFTER~1")"; fi
+          flags=()
+          if [ -n "$DRY" ]; then flags+=(--dry-run); fi
+          node --experimental-strip-types scripts/careers-alerts/send.ts --before "$before" --after "$AFTER" "${flags[@]}"
+      - name: Commit throttle marker
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        run: |
+          if git diff --quiet -- .github/careers-alerts/last-sent.json 2>/dev/null && ! git ls-files --others --exclude-standard | grep -q careers-alerts/last-sent.json; then
+            echo "no marker change"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/careers-alerts/last-sent.json
+          git commit -m "chore(careers-alerts): record send [skip ci] [skip play]"
+          git pull --rebase origin main
+          git push origin HEAD:main
