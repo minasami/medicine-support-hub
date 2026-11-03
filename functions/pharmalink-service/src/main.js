@@ -97,8 +97,14 @@ async function requireRecruiter(db, uid, companyId) {
 function requireP3(deps) {
   if (!deps.p3) throw new HttpError(404, "Not enabled");
 }
+/** Bounds every payload field before serialising, so the stored JSON is always valid and under 4000 chars. */
+export function boundPayload(payload) {
+  const cap = (v) => (typeof v === "string" ? v.slice(0, 500) : Array.isArray(v) ? v.slice(0, 20).map(cap) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).slice(0, 20).map(([k, x]) => [k.slice(0, 40), cap(x)])) : v);
+  const out = cap(payload);
+  return JSON.stringify(out).length <= 4000 ? out : { truncated: true, keys: Object.keys(out || {}).slice(0, 20) };
+}
 async function addReviewItem(db, kind, subject_id, ref_id, payload, result = "") {
-  return db.createDocument(DB, C.reviewItems, uniqueId(), { kind, subject_id, ref_id, payload: JSON.stringify(payload).slice(0, 4000), result, status: "pending", reviewed_by: "", created_at: nowIso() }, auditDocPermissions());
+  return db.createDocument(DB, C.reviewItems, uniqueId(), { kind, subject_id, ref_id, payload: JSON.stringify(boundPayload(payload)), result, status: "pending", reviewed_by: "", created_at: nowIso() }, auditDocPermissions());
 }
 const DAY_MS = 864e5;
 const applicationId = (jobId, uid) => `a${createHash("sha256").update(`${jobId}:${uid}`).digest("hex").slice(0, 35)}`;
@@ -555,7 +561,7 @@ export async function reviewPointsEntry(deps, caller, body) {
   if (e.status !== "pending") throw new HttpError(409, "Only pending entries can be reviewed");
   if (e.user_id === caller.$id) throw new HttpError(403, "Admins cannot review their own entries");
   const to = body.decision === "accept" ? "granted" : "reversed";
-  await deps.db.updateDocument(DB, C.points, e.$id, { status: to, granted_by: caller.$id, ...(to === "reversed" ? { reason: `${e.reason} | not accepted: ${str(body.reason, 300)}` } : {}) });
+  await deps.db.updateDocument(DB, C.points, e.$id, { status: to, granted_by: caller.$id, ...(to === "reversed" ? { reason: `${e.reason} | not accepted: ${str(body.reason, 300)}`.slice(0, 300) } : {}) });
   await audit(deps.db, caller.$id, `points.${to === "granted" ? "accept" : "reject"}`, "points_entry", e.$id, "", { reason: str(body.reason, 300) });
   return { entry_id: e.$id, status: to };
 }
@@ -602,6 +608,9 @@ export async function reviewQueueItem(deps, caller, body) {
       if (e) await db.updateDocument(DB, C.points, e.$id, { status: "granted", granted_by: caller.$id });
       out.points_entry_id = e?.$id || null;
     }
+  } else if (item.kind === "licence") {
+    // Rejected by an admin: recorded on the profile; the candidate can submit again.
+    await db.updateDocument(DB, C.profiles, item.ref_id, { licence_status: "rejected" });
   } else if (item.kind === "strength") {
     const e = await first(db, C.points, [q.equal("ref_id", item.$id), q.equal("status", "pending")]);
     if (e) await db.updateDocument(DB, C.points, e.$id, { status: accept ? "granted" : "reversed", granted_by: caller.$id });

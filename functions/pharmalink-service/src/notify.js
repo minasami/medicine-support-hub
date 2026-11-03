@@ -156,8 +156,9 @@ export function suggestionMessages(userId, dayKey) {
   const footer = { en: "You get this because you are open to work on Pharmalink. Turn suggestions off in your profile.", ar: "تصلك هذه الرسالة لأنك متاح للعمل على فارمالينك. يمكنك إيقاف الاقتراحات من ملفك." };
   return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, SUGGEST.title, SUGGEST.line, JOBS_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, SUGGEST.title, [SUGGEST.line], JOBS_URL, [userId], footer, JOBS_LINK) };
 }
+const PROFILE_LINK = { en: "Complete profile", ar: "أكمل ملفك" };
 export function profileReminderMessages(userId, weekKey) {
   const id = stableId("pi", userId, weekKey);
   const footer = { en: "You get this because you have a Pharmalink profile. We send at most 3 of these reminders.", ar: "تصلك هذه الرسالة لأن لديك ملفًا على فارمالينك. نرسل 3 تذكيرات كحد أقصى." };
-  return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, PROFILE.title, PROFILE.line, PROFILE_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, PROFILE.title, [PROFILE.line], PROFILE_URL, [userId], footer) };
+  return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, PROFILE.title, PROFILE.line, PROFILE_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, PROFILE.title, [PROFILE.line], PROFILE_URL, [userId], footer, PROFILE_LINK) };
 }

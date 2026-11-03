@@ -290,3 +290,35 @@ test("provisioning declares P3 fields and the review queue", () => {
   for (const [c, k] of [["pl_jobs", "held"], ["pl_applications", "fit"], ["pl_applications", "applied_at"], ["pl_onboarding_requests", "flag_reasons"], ["pl_profiles", "licence_status"], ["pl_experience_confirmations", "by_employer"]]) assert.ok(col(c).attrs.find((a) => a.key === k), `${c}.${k}`);
   assert.ok(!PHARMALINK_COLLECTIONS.some((c) => c.create.length), "no client create");
 });
+
+test("r2: required indexes are declared", () => {
+  const idx = (id) => PHARMALINK_COLLECTIONS.find((c) => c.id === id).indexes.map((i) => i[1].join(","));
+  assert.ok(idx("pl_profiles").includes("open_to_work"));
+  assert.ok(idx("pl_jobs").includes("company_id,published_at"));
+  assert.ok(idx("pl_applications").includes("applicant_id,applied_at"));
+  assert.ok(idx("pl_applications").includes("job_id,company_id,applied_at"));
+  assert.ok(idx(pl.C.points).includes("user_id,status"));
+  assert.ok(idx("pl_review_items").includes("status,created_at"));
+});
+
+test("r2: rejected licence is recorded; reject reason clamped; payload bounded; reminder link text", async () => {
+  const w = await world();
+  w.ok(await profile(w, "cand"));
+  const sub = w.ok(await w.call("cand", { action: "submit_licence", licence_number: "123456" }));
+  w.ok(await w.call("admin1", { action: "review_queue_item", item_id: sub.review_item_id, decision: "reject" }));
+  assert.equal(w.raw(pl.C.profiles)[0].licence_status, "rejected");
+  assert.ok(w.ok(await w.call("cand", { action: "profile_check" })).missing.includes("licence"));
+  const s = w.ok(await w.call("cand", { action: "add_strength", text: "A".repeat(300), evidence_url: "https://example.org/" + "x".repeat(450) }));
+  w.ok(await w.call("admin1", { action: "review_points_entry", entry_id: s.points_entry_id, decision: "reject", reason: "r".repeat(300) }));
+  const e = w.raw(pl.C.points).find((x) => x.$id === s.points_entry_id);
+  assert.ok(e.reason.length <= 300);
+  for (const it of w.raw(pl.C.reviewItems)) { assert.ok(it.payload.length <= 4000); JSON.parse(it.payload); }
+  const { boundPayload } = await import("../../functions/pharmalink-service/src/main.js");
+  const big = JSON.stringify(boundPayload({ a: "x".repeat(9000), list: Array(50).fill("y".repeat(900)) }));
+  assert.ok(big.length <= 4000);
+  JSON.parse(big);
+  const nt = await import("../../functions/pharmalink-service/src/notify.js");
+  const m = nt.profileReminderMessages("u1", "w1");
+  assert.ok(m.email.content.includes("Complete profile") && m.email.content.includes("أكمل ملفك"));
+  assert.ok(!m.email.content.includes("View details"));
+});

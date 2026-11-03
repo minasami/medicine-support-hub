@@ -59,7 +59,7 @@ export const PHARMALINK_COLLECTIONS = [
       s("skills", 48, false, { array: true }), s("status", 20, true), dt("published_at"), dt("closes_at"),
       // P3
       int("min_years_experience", 0, 50), b("held", false), s("flag_reasons", 40, false, { array: true })],
-    indexes: [["company_status", ["company_id", "status"]], ["status_published", ["status", "published_at"]]],
+    indexes: [["company_status", ["company_id", "status"]], ["status_published", ["status", "published_at"]], ["company_published", ["company_id", "published_at"]]],
   },
   {
     id: "pl_applications", name: "Pharmalink applications", create: [],
@@ -69,16 +69,16 @@ export const PHARMALINK_COLLECTIONS = [
       dt("hired_at"), b("hire_confirmed_by_candidate", false), dt("hire_confirmed_at"), s("commission_terms_ref", 500),
       // P3: factual fit signals (JSON), application time (list order), referral, spam hold
       s("fit", 2000), dt("applied_at"), s("referred_by", 36), b("held", false), s("flag_reasons", 40, false, { array: true })],
-    indexes: [["job_applicant", ["job_id", "applicant_id"], "unique"], ["job_company", ["job_id", "company_id"]], ["applicant_id", ["applicant_id"]], ["job_applied", ["job_id", "applied_at"]]],
+    indexes: [["job_applicant", ["job_id", "applicant_id"], "unique"], ["job_company", ["job_id", "company_id"]], ["applicant_id", ["applicant_id"]], ["job_applied", ["job_id", "applied_at"]], ["applicant_applied", ["applicant_id", "applied_at"]], ["job_company_applied", ["job_id", "company_id", "applied_at"]]],
   },
   {
     id: "pl_profiles", name: "Pharmalink candidate profiles", create: [],
     attrs: [s("user_id", 36, true), s("full_name", 120, true), s("headline", 160), s("professional_type", 40, true), s("summary", 2000),
       s("city", 64), s("country", 64), int("years_experience", 0, 70), s("skills", 48, false, { array: true }), b("open_to_work", false),
       s("visibility", 10, true), s("verification_status", 20, true), b("status_alerts", true),
-      // P3: licence_status none|submitted|confirmed_by_admin (never "verified")
+      // P3: licence_status none|submitted|confirmed_by_admin|rejected (never "verified")
       b("job_suggestions", true), s("licence_status", 20, false, { default: "none" })],
-    indexes: [["user_id", ["user_id"], "unique"]],
+    indexes: [["user_id", ["user_id"], "unique"], ["open_to_work", ["open_to_work"]]],
   },
   {
     id: "pl_audit", name: "Pharmalink audit log", create: [],
@@ -89,7 +89,7 @@ export const PHARMALINK_COLLECTIONS = [
     // Contribution points (P1 data model). Never negative; never sorted on in any list; never read for roles.
     id: "pl_points_ledger", name: "Pharmalink contribution points ledger", create: [],
     attrs: [s("user_id", 36, true), s("action", 64, true), s("ref_id", 36, true), int("points", 0, 1000), s("status", 20, true), s("reason", 1000, true), s("granted_by", 36), dt("created_at", true)],
-    indexes: [["user_created", ["user_id", "created_at"]]],
+    indexes: [["user_created", ["user_id", "created_at"]], ["user_status", ["user_id", "status"]]],
   },
   {
     id: "pl_experience_confirmations", name: "Pharmalink colleague experience confirmations", create: [],
@@ -106,7 +106,7 @@ export const PHARMALINK_COLLECTIONS = [
     // P3: admin review queue — licences, evidence-backed strengths, point disputes, spam/duplicate flags.
     id: "pl_review_items", name: "Pharmalink admin review items", create: [],
     attrs: [s("kind", 20, true), s("subject_id", 36, true), s("ref_id", 36, true), s("payload", 4000), s("result", 20), s("status", 20, true), s("reviewed_by", 36), dt("created_at", true)],
-    indexes: [["status_kind_created", ["status", "kind", "created_at"]], ["ref_id", ["ref_id"]]],
+    indexes: [["status_kind_created", ["status", "kind", "created_at"]], ["ref_id", ["ref_id"]], ["status_created", ["status", "created_at"]]],
   },
 ];
 

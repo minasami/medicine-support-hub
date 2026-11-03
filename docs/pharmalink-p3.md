@@ -17,7 +17,7 @@ most, via the P2 notify path. The candidate decides whether to apply.
 ## Licence and profile checks
 `submit_licence` checks the number against a placeholder pattern (`PHARMALINK_LICENCE_PATTERN`, TODO owner) and the
 file type (PDF/JPEG/PNG) and size (5 MB). The result is `format_ok` or `needs_review` — never "verified". An admin
-confirms through `review_queue_item`, which sets `licence_status=confirmed_by_admin`.
+confirms through `review_queue_item`, which sets `licence_status=confirmed_by_admin` (accept) or `rejected` (reject; the candidate can submit again).
 Incomplete-profile reminders: weekly, at most 3 per person (cron, P3 option).
 
 ## Points
@@ -28,4 +28,5 @@ Levels and the 7-day SLA are placeholders (TODO owner).
 
 ## Spam/duplicate flags
 Jobs, applications and onboarding requests that trip simple checks (links, phone numbers, duplicates, volume) are
-held for an admin (hidden, status unchanged) and appear in `list_review_queue`. Nothing is ever deleted.
+held for an admin (hidden, status unchanged). Held onboarding requests appear in `list_onboarding_queue` (with
+`held` and `flag_reasons`); held jobs and applications appear in `list_review_queue` (kind `flag`). Nothing is ever deleted.

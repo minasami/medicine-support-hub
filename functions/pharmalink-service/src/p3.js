@@ -66,7 +66,7 @@ export function checkLicence({ number, file }, pattern = licencePattern()) {
 export const PROFILE_REQUIRED = Object.freeze(["full_name", "headline", "summary", "city", "skills", "years_experience"]);
 export function profileCompleteness(p) {
   const missing = PROFILE_REQUIRED.filter((k) => (k === "skills" ? !(p?.skills || []).length : k === "years_experience" ? !Number.isInteger(p?.years_experience) : !String(p?.[k] ?? "").trim()));
-  if ((p?.licence_status || "none") === "none") missing.push("licence");
+  if (!["submitted", "confirmed_by_admin"].includes(p?.licence_status)) missing.push("licence");
   return { complete: missing.length === 0, missing, result: missing.length === 0 ? "format_ok" : "needs_review" };
 }
 export const PROFILE_REMINDER_MAX = 3;
