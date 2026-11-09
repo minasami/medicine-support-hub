@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { assertAppwritePermissions } from "./appwrite-permission-rules.mjs";
 import { fakeAppwrite, invoke } from "./rx-fake-appwrite.mjs";
 import { createHandler, ACTION_NAMES } from "../../functions/pharmalink-service/src/main.js";
 import * as pl from "../../functions/pharmalink-service/src/pl-access.js";
@@ -255,9 +256,43 @@ test("admin document grants use only alphanumeric labels", () => {
   ]) {
     assert.ok(set.includes('read("label:admin")'));
     assert.equal(set.some((permission) => /label:(platform_admin|super_admin)/.test(permission)), false);
+    assertAppwritePermissions(set);
   }
   assert.ok(pl.ADMIN_LABELS.includes("platform_admin"));
   assert.ok(pl.ADMIN_LABELS.includes("super_admin"));
+});
+
+test("every Pharmalink ACL builder emits valid Appwrite permissions", () => {
+  const owner = "user1";
+  const other = "user2";
+  const sets = [
+    pl.companyDocPermissions(),
+    pl.jobDocPermissions(),
+    pl.onboardingDocPermissions(owner),
+    pl.applicationDocPermissions(owner),
+    pl.profileDocPermissions(owner, "public"),
+    pl.profileDocPermissions(owner, "private"),
+    pl.pointsDocPermissions(owner),
+    pl.confirmationDocPermissions(owner, other),
+    pl.savedSearchDocPermissions(owner),
+    pl.adminRead(),
+    pl.auditDocPermissions(),
+    pl.heldDocPermissions(),
+    pl.recruiterDocPermissions(owner),
+    ...Object.values(pl.COLLECTION_PERMISSIONS),
+  ];
+  for (const set of sets) assertAppwritePermissions(set);
+  assert.deepEqual(pl.companyDocPermissions(), ['read("any")']);
+  assert.deepEqual(pl.jobDocPermissions(), ['read("any")']);
+  assert.deepEqual(pl.profileDocPermissions(owner, "public"), ['read("users")']);
+  assert.ok(pl.onboardingDocPermissions(owner).includes(`read("user:${owner}")`));
+  assert.ok(pl.applicationDocPermissions(owner).includes(`read("user:${owner}")`));
+  assert.ok(pl.profileDocPermissions(owner, "private").includes(`read("user:${owner}")`));
+  assert.ok(pl.pointsDocPermissions(owner).includes(`read("user:${owner}")`));
+  assert.ok(pl.confirmationDocPermissions(owner, other).includes(`read("user:${owner}")`));
+  assert.ok(pl.confirmationDocPermissions(owner, other).includes(`read("user:${other}")`));
+  assert.ok(pl.savedSearchDocPermissions(owner).includes(`read("user:${owner}")`));
+  assert.ok(Object.values(pl.COLLECTION_PERMISSIONS).every((perms) => perms.length === 0));
 });
 
 test("no client can write pl_* collections; audit + applications are not public", async () => {

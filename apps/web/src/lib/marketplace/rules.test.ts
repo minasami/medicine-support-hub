@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { assertAppwritePermissions } from "../../../../../scripts/tests/appwrite-permission-rules.mjs";
 import {
   actorFor, aggregateDemand, appendTimeline, buildDemandSignal, canMessageOnQuote, canTransition, COLLECTION_PERMISSIONS, isAdminLabels, listingDocPermissions, categorizeRequest,
   isQuoteValid, matchProviders, messageDocPermissions, nextStatuses, providerDocPermissions, providerMatches,
@@ -73,8 +74,19 @@ test("permission helpers: no client update on server-owned docs", () => {
   assert.ok(reportDocPermissions("r").includes('read("team:marketplace_admins")'));
   assert.ok(q.includes('read("team:marketplace_admins")'));
   assert.ok(q.includes('read("label:admin")'));
-  for (const set of [q, reportDocPermissions("r"), demandDocPermissions()]) {
+  const permissionSets = [
+    providerDocPermissions(),
+    listingDocPermissions(),
+    requestDocPermissions(),
+    q,
+    messageDocPermissions("b", "p"),
+    reportDocPermissions("r"),
+    demandDocPermissions(),
+    ...Object.values(COLLECTION_PERMISSIONS),
+  ];
+  for (const set of permissionSets) {
     assert.equal(set.some((permission) => /label:(platform_admin|super_admin)/.test(permission)), false);
+    assertAppwritePermissions(set);
   }
   assert.ok(Object.values(COLLECTION_PERMISSIONS).every((p) => p.length === 0));
   assert.deepEqual(COLLECTION_PERMISSIONS.mkt_requests, []);
