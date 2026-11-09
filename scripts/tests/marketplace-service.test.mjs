@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { assertAppwritePermissions } from "./appwrite-permission-rules.mjs";
 import { fakeAppwrite, invoke } from "./rx-fake-appwrite.mjs";
 import { createHandler } from "../../functions/marketplace-service/src/main.js";
 import * as srv from "../../functions/marketplace-service/src/market-access.js";
@@ -157,6 +158,19 @@ test("server and client rules stay in sync", () => {
   assert.deepEqual(srv.listingDocPermissions(), cli.listingDocPermissions());
   assert.deepEqual(srv.reportDocPermissions("r"), cli.reportDocPermissions("r"));
   assert.deepEqual(srv.demandDocPermissions(), cli.demandDocPermissions());
+  assert.deepEqual(srv.messageDocPermissions("b", "p"), cli.messageDocPermissions("b", "p"));
+  for (const mod of [srv, cli]) {
+    for (const set of [
+      mod.providerDocPermissions(),
+      mod.listingDocPermissions(),
+      mod.requestDocPermissions(),
+      mod.quoteDocPermissions("b", "p"),
+      mod.messageDocPermissions("b", "p"),
+      mod.reportDocPermissions("r"),
+      mod.demandDocPermissions(),
+      ...Object.values(mod.COLLECTION_PERMISSIONS),
+    ]) assertAppwritePermissions(set);
+  }
   assert.equal(srv.ADMIN_TEAM_ID, cli.ADMIN_TEAM_ID);
   const qd = { $id: "q", buyer_id: "b", provider_user_id: "p", status: "declined" };
   assert.equal(srv.canMessageOnQuote("p", qd, { status: "quoted" }), cli.canMessageOnQuote("p", qd, { status: "quoted" }));
