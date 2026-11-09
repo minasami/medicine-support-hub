@@ -1,11 +1,17 @@
 /**
- * Document permissions for company claims and pending catalog contributions.
+ * Document permissions for company claims and catalog contributions.
  *
  * Appwrite ORs collection permissions with document permissions when document
  * security is on, so a collection-level read("any") or read("users") still
  * exposes every row. These strings are the document ACL set at create time:
  * the signed-in claimant can read their own row, and reviewers can read
- * (and, for claims, update) it. Guests and other users are not granted read.
+ * (and, for claims, update) it. Guests are not granted read on a pending row.
+ *
+ * Approved and applied drug_contributions also get read("any"). The public
+ * catalog reads medicines, not this collection; the document grant exists so
+ * collection-level read("any") can be removed without hiding approved rows.
+ * processContribution is the copy that runs on status changes
+ * (functions/processContribution/src/contribution-permissions.js).
  */
 
 export const CLAIM_REVIEWER_LABELS = [
@@ -73,15 +79,35 @@ export function pendingClaimPermissions(userId: string): string[] {
   return [...new Set(perms)];
 }
 
+export function contributionIsPublicStatus(status: string | null | undefined): boolean {
+  const value = String(status || "").trim().toLowerCase();
+  return value === "approved" || value === "applied";
+}
+
 /**
- * Contributor can read and edit their own pending wiki row.
- * Reviewers can read it. Nobody else, including guests, is granted read.
+ * Owner read/update/delete plus reviewer read.
+ * read("any") is included only for approved and applied rows.
+ * An empty or invalid user id (anonymized approved row) keeps reviewer read
+ * and, when approved, public read — it does not invent an owner.
  */
-export function contributionDocumentPermissions(userId: string): string[] {
-  const owner = `user:${assertAppwriteUserId(userId)}`;
-  const perms = [read(owner), update(owner), del(owner)];
+export function contributionPermissionsForStatus(
+  userId: string | null | undefined,
+  status: string | null | undefined,
+): string[] {
+  const perms: string[] = [];
+  const id = String(userId || "").trim();
+  if (USER_ID.test(id)) {
+    const owner = `user:${id}`;
+    perms.push(read(owner), update(owner), del(owner));
+  }
   for (const role of claimReviewerRoles()) perms.push(read(role));
+  if (contributionIsPublicStatus(status)) perms.push(read("any"));
   return [...new Set(perms)];
+}
+
+/** Pending wiki row created by the signed-in contributor. Not world-readable. */
+export function contributionDocumentPermissions(userId: string): string[] {
+  return contributionPermissionsForStatus(assertAppwriteUserId(userId), "pending");
 }
 
 export function grantsPublicRead(permissions: readonly string[]): boolean {

@@ -130,6 +130,8 @@ export async function createDrugContribution(
       name_en: input.name_en?.trim() || undefined,
       name_ar: input.name_ar?.trim() || undefined,
     },
+    // Pending create: owner + reviewers only. processContribution adds
+    // read("any") when the row becomes approved, and removes it if rejected.
     contributionDocumentPermissions(userId),
   );
 
