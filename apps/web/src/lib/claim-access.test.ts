@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { assertAppwritePermissions } from "../../../../scripts/tests/appwrite-permission-rules.mjs";
 import {
+  CLAIM_REVIEWER_LABELS,
+  CLAIM_REVIEWER_TEAM_ID,
   contributionDocumentPermissions,
   contributionPermissionsForStatus,
   grantsPublicRead,
@@ -9,26 +12,44 @@ import {
 } from "./claim-access.ts";
 
 const CONTRIBUTOR = "contributor1";
+const TEAM_READ = `read("team:${CLAIM_REVIEWER_TEAM_ID}")`;
+
+function rejectsUnderscoreLabels(permissions: readonly string[]) {
+  assert.equal(
+    permissions.some((permission) => /platform_admin|super_admin/.test(permission)),
+    false,
+  );
+}
 
 test("pending claim ACL lets the claimant and reviewers read, and not the public", () => {
   const perms = pendingClaimPermissions(CONTRIBUTOR);
+  assert.deepEqual([...CLAIM_REVIEWER_LABELS], ["admin", "reviewer"]);
+  assert.equal(CLAIM_REVIEWER_TEAM_ID, "6a69695400002dade84d");
   assert.ok(perms.includes(`read("user:${CONTRIBUTOR}")`));
   assert.equal(perms.includes(`update("user:${CONTRIBUTOR}")`), false);
   assert.ok(perms.includes('read("label:admin")'));
-  assert.ok(perms.includes('read("label:platform_admin")'));
   assert.ok(perms.includes('read("label:reviewer")'));
-  assert.ok(perms.includes('update("label:platform_admin")'));
+  assert.ok(perms.includes('update("label:admin")'));
+  assert.ok(perms.includes('update("label:reviewer")'));
+  assert.ok(perms.includes(TEAM_READ));
+  assert.ok(perms.includes(`update("team:${CLAIM_REVIEWER_TEAM_ID}")`));
   assert.ok(perms.includes('read("user:6a6c9bf7001a0db7fa4e")'));
   assert.equal(grantsPublicRead(perms), false);
+  rejectsUnderscoreLabels(perms);
+  assertAppwritePermissions(perms);
 });
 
 test("pending contributions are not world-readable", () => {
   const perms = contributionDocumentPermissions(CONTRIBUTOR);
   assert.ok(perms.includes(`read("user:${CONTRIBUTOR}")`));
   assert.ok(perms.includes(`update("user:${CONTRIBUTOR}")`));
-  assert.ok(perms.includes('read("label:super_admin")'));
+  assert.ok(perms.includes('read("label:reviewer")'));
+  assert.ok(perms.includes(TEAM_READ));
+  assert.equal(perms.includes(`update("team:${CLAIM_REVIEWER_TEAM_ID}")`), false);
   assert.equal(grantsPublicRead(perms), false);
   assert.equal(perms.some((p) => p.includes('read("any")')), false);
+  rejectsUnderscoreLabels(perms);
+  assertAppwritePermissions(perms);
 });
 
 test("approved contributions are publicly readable and rejected ones are not", () => {
@@ -40,12 +61,24 @@ test("approved contributions are publicly readable and rejected ones are not", (
   assert.ok(approved.includes('read("any")'));
   assert.ok(approved.includes(`read("user:${CONTRIBUTOR}")`));
   assert.ok(approved.includes('read("label:reviewer")'));
+  assert.ok(approved.includes(TEAM_READ));
   assert.equal(grantsPublicRead(applied), true);
+  assert.ok(applied.includes('read("any")'));
+  assert.ok(applied.includes(TEAM_READ));
   assert.equal(grantsPublicRead(rejected), false);
+  assert.equal(rejected.some((permission) => permission.includes('read("any")')), false);
+  assert.ok(rejected.includes(TEAM_READ));
   assert.equal(grantsPublicRead(pending), false);
+  assert.equal(pending.some((permission) => permission.includes('read("any")')), false);
+  for (const set of [approved, applied, rejected, pending]) {
+    rejectsUnderscoreLabels(set);
+    assertAppwritePermissions(set);
+  }
   const anonymized = contributionPermissionsForStatus("", "approved");
   assert.ok(anonymized.includes('read("any")'));
+  assert.ok(anonymized.includes(TEAM_READ));
   assert.equal(anonymized.some((permission) => permission.includes('read("user:")')), false);
+  assertAppwritePermissions(anonymized);
 });
 
 test("a missing session does not invent permissions", () => {

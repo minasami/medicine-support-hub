@@ -30,6 +30,9 @@ export const mq = Object.freeze({
 export const CATEGORY_IDS = Object.freeze(["home_nursing", "equipment_rental", "delivery_errands", "caregiving", "physio_home", "lab_home_collection"]);
 export const ADMIN_LABELS = Object.freeze(["admin", "platform_admin", "super_admin"]);
 export const ADMIN_TEAM_ID = process.env.MARKETPLACE_ADMIN_TEAM_ID || "marketplace_admins";
+/** Role.label is alphanumeric. Underscore names in ADMIN_LABELS stay on isAdmin checks only. */
+const LABEL_ID = /^[A-Za-z0-9]+$/;
+const permissionLabels = (labels) => labels.filter((label) => LABEL_ID.test(label));
 
 // ---- status machine (same table as rules.ts) ----
 export const TRANSITIONS = Object.freeze({
@@ -89,7 +92,10 @@ const user = (id) => {
   if (!/^[A-Za-z0-9._-]{1,36}$/.test(String(id))) throw new Error("invalid user id");
   return `user:${id}`;
 };
-const adminRead = () => [...ADMIN_LABELS.map((l) => perm("read", `label:${l}`)), perm("read", `team:${ADMIN_TEAM_ID}`)];
+const adminRead = () => [
+  ...permissionLabels(ADMIN_LABELS).map((l) => perm("read", `label:${l}`)),
+  perm("read", `team:${ADMIN_TEAM_ID}`),
+];
 export const providerDocPermissions = () => [perm("read", "any")];
 export const listingDocPermissions = () => [perm("read", "any")];
 export const requestDocPermissions = () => [perm("read", "users")];

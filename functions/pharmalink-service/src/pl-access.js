@@ -18,6 +18,9 @@ export const C = Object.freeze({
 });
 export const ADMIN_LABELS = Object.freeze(["admin", "platform_admin", "super_admin"]);
 export const ADMIN_TEAM_ID = process.env.PHARMALINK_ADMIN_TEAM_ID || "marketplace_admins";
+/** Role.label is alphanumeric. Underscore names in ADMIN_LABELS stay on isAdmin checks only. */
+const LABEL_ID = /^[A-Za-z0-9]+$/;
+const permissionLabels = (labels) => labels.filter((label) => LABEL_ID.test(label));
 
 // Fields taken from the live Supabase /jobs schema (supabase/migrations/20260716190000_pharma_professional_network.sql).
 export const EMPLOYMENT_TYPES = Object.freeze(["full_time", "part_time", "contract", "internship", "temporary"]);
@@ -67,7 +70,10 @@ const user = (id) => {
   if (!/^[A-Za-z0-9._-]{1,36}$/.test(String(id))) throw new Error("invalid user id");
   return `user:${id}`;
 };
-export const adminRead = () => [...ADMIN_LABELS.map((l) => perm("read", `label:${l}`)), perm("read", `team:${ADMIN_TEAM_ID}`)];
+export const adminRead = () => [
+  ...permissionLabels(ADMIN_LABELS).map((l) => perm("read", `label:${l}`)),
+  perm("read", `team:${ADMIN_TEAM_ID}`),
+];
 export const companyDocPermissions = () => [perm("read", "any")];
 export const jobDocPermissions = () => [perm("read", "any")];
 export const recruiterDocPermissions = (uid) => [perm("read", user(uid)), ...adminRead()];

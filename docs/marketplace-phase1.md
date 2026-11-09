@@ -20,7 +20,7 @@ No medicines or products are sold. No clinical advice copy. Providers self-decla
   - `set_provider_flags` (`verified` / `suspended`) — admins only: account label `admin` / `platform_admin` / `super_admin` or member of team `MARKETPLACE_ADMIN_TEAM_ID` (default `marketplace_admins`)
 - Permissions: **no** `mkt_*` collection grants client create, and documents carry read-only ACLs
   (providers/listings `read(any)`, requests `read(users)`, quotes/messages buyer + provider + admins, reports reporter + admins,
-  demand signals admins). Admins = labels `admin`/`platform_admin`/`super_admin` **or** `team:marketplace_admins`.
+  demand signals admins). Who counts as an admin is still labels `admin`/`platform_admin`/`super_admin` **or** `team:marketplace_admins`. Document ACLs grant only `label:admin` plus that team; underscore labels are not permission roles.
   Clients therefore cannot write `status`, `verified`, `suspended`, listings, reports or demand signals.
 - Client: `apps/web/src/lib/marketplace/api.ts` calls the function via `execRx("marketplace-service", …)` for every write; chat uses list + Realtime filtered by `quote_id`. The client never calls `sendPush` or writes demand signals.
 - Schema: `scripts/provision-marketplace-collections.mjs` (dry-run by default; `--apply` creates `mkt_*` collections). **Not applied live.**

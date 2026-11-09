@@ -12,14 +12,18 @@
  * collection-level read("any") can be removed without hiding approved rows.
  * processContribution is the copy that runs on status changes
  * (functions/processContribution/src/contribution-permissions.js).
+ *
+ * Appwrite Role.label identifiers are alphanumeric only. `platform_admin` and
+ * `super_admin` are not permission roles (checks that read a user's labels may
+ * still look for them). Reviewer access also includes the Medicine Support Hub
+ * Management team, the same team on company_profile_claims.
  */
 
-export const CLAIM_REVIEWER_LABELS = [
-  "admin",
-  "platform_admin",
-  "super_admin",
-  "reviewer",
-] as const;
+/** Permission labels. Must match /^[A-Za-z0-9]+$/. */
+export const CLAIM_REVIEWER_LABELS = ["admin", "reviewer"] as const;
+
+/** Medicine Support Hub Management. */
+export const CLAIM_REVIEWER_TEAM_ID = "6a69695400002dade84d";
 
 /**
  * Founder accounts already listed in scripts/provision-upgrade-collections.mjs.
@@ -32,6 +36,7 @@ export const DEFAULT_CLAIM_REVIEWER_USER_IDS = [
 ] as const;
 
 const USER_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/;
+const LABEL_ID = /^[A-Za-z0-9]+$/;
 
 const read = (role: string) => `read("${role}")`;
 const update = (role: string) => `update("${role}")`;
@@ -63,7 +68,10 @@ function configuredReviewerIds(): string[] {
 
 export function claimReviewerRoles(): string[] {
   const roles = new Set<string>();
-  for (const label of CLAIM_REVIEWER_LABELS) roles.add(`label:${label}`);
+  for (const label of CLAIM_REVIEWER_LABELS) {
+    if (LABEL_ID.test(label)) roles.add(`label:${label}`);
+  }
+  if (USER_ID.test(CLAIM_REVIEWER_TEAM_ID)) roles.add(`team:${CLAIM_REVIEWER_TEAM_ID}`);
   for (const id of DEFAULT_CLAIM_REVIEWER_USER_IDS) roles.add(`user:${id}`);
   for (const id of configuredReviewerIds()) roles.add(`user:${id}`);
   return [...roles];

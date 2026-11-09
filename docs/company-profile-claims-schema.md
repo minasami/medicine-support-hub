@@ -41,7 +41,7 @@ Collection permission: `create("users")` only. Document security: on.
 
 Do not add collection `read("any")` or `read("users")`. With document security, Appwrite grants access when either the collection or the document allows it, so a collection read makes every pending claim (work email, phone, notes) public.
 
-The web client sets document permissions when it creates a claim: the signed-in claimant can read it, and reviewers (labels `admin`, `platform_admin`, `super_admin`, `reviewer`, plus the founder user ids in `apps/web/src/lib/claim-access.ts`) can read and update it.
+The web client sets document permissions when it creates a claim: the signed-in claimant can read it, and reviewers can read and update it. Reviewer roles are labels `admin` and `reviewer`, the Medicine Support Hub Management team `6a69695400002dade84d`, and the founder user ids in `apps/web/src/lib/claim-access.ts`. Appwrite label identifiers are alphanumeric, so `platform_admin` and `super_admin` are not permission roles.
 
 ## Document id convention
 
