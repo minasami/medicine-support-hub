@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   contributionDocumentPermissions,
+  contributionPermissionsForStatus,
   grantsPublicRead,
   pendingClaimPermissions,
 } from "./claim-access.ts";
@@ -28,6 +29,23 @@ test("pending contributions are not world-readable", () => {
   assert.ok(perms.includes('read("label:super_admin")'));
   assert.equal(grantsPublicRead(perms), false);
   assert.equal(perms.some((p) => p.includes('read("any")')), false);
+});
+
+test("approved contributions are publicly readable and rejected ones are not", () => {
+  const approved = contributionPermissionsForStatus(CONTRIBUTOR, "approved");
+  const applied = contributionPermissionsForStatus(CONTRIBUTOR, "Applied");
+  const rejected = contributionPermissionsForStatus(CONTRIBUTOR, "rejected");
+  const pending = contributionPermissionsForStatus(CONTRIBUTOR, "pending");
+  assert.equal(grantsPublicRead(approved), true);
+  assert.ok(approved.includes('read("any")'));
+  assert.ok(approved.includes(`read("user:${CONTRIBUTOR}")`));
+  assert.ok(approved.includes('read("label:reviewer")'));
+  assert.equal(grantsPublicRead(applied), true);
+  assert.equal(grantsPublicRead(rejected), false);
+  assert.equal(grantsPublicRead(pending), false);
+  const anonymized = contributionPermissionsForStatus("", "approved");
+  assert.ok(anonymized.includes('read("any")'));
+  assert.equal(anonymized.some((permission) => permission.includes('read("user:")')), false);
 });
 
 test("a missing session does not invent permissions", () => {

@@ -16,6 +16,10 @@
  *   - create_product: creates a medicines row with lifecycle_status=pending_review
  *     (not published). Public catalog treats missing lifecycle as legacy-visible.
  *   - Never overwrites a different existing barcode without admin.
+ *   - Document permissions follow status: approved/applied include read("any");
+ *     pending/rejected stay owner + reviewers. The 5th updateDocument argument
+ *     replaces $permissions (node-appwrite 14). Omitted permissions would leave
+ *     the previous ACL in place.
  *
  * Env:
  *   APPWRITE_ENDPOINT / APPWRITE_FUNCTION_API_ENDPOINT
@@ -25,6 +29,10 @@
  */
 
 import { Client, Databases, ID, Query, Users } from "node-appwrite";
+import {
+  contributionPermissionPatch,
+  contributionUpdate,
+} from "./contribution-permissions.js";
 
 const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const COL_CONTRIB = process.env.DRUG_CONTRIBUTIONS_COLLECTION_ID || "drug_contributions";
@@ -33,6 +41,26 @@ const COL_MED = process.env.MEDICINES_COLLECTION_ID || "medicines";
 const COL_ANN = process.env.ANNOTATIONS_COLLECTION_ID || "annotations";
 const THRESHOLD = Number(process.env.TRUST_AUTO_APPROVE_THRESHOLD || 50);
 const HIGH_TRUST_VOTERS = Number(process.env.RLAIF_HIGH_TRUST_VOTERS || 3);
+
+async function updateContribution(db, contrib, data, status, log) {
+  const patch = contributionUpdate(contrib, data, status);
+  try {
+    await db.updateDocument(DB, COL_CONTRIB, contrib.$id, patch.data, patch.permissions);
+  } catch (e) {
+    log?.(`contrib update: ${e.message || e}`);
+  }
+}
+
+async function ensureContributionPermissions(db, contrib, status, log) {
+  const patch = contributionPermissionPatch(contrib, status);
+  if (!patch) return false;
+  try {
+    await db.updateDocument(DB, COL_CONTRIB, contrib.$id, patch.data, patch.permissions);
+  } catch (e) {
+    log?.(`contrib permissions: ${e.message || e}`);
+  }
+  return true;
+}
 
 function json(res, status, body) {
   return res.json(body, status, {
@@ -322,9 +350,11 @@ async function processOne(db, users, contrib, log) {
   const kind = String(contrib.kind || contrib.action || "create_product");
 
   if (status === "rejected") {
+    await ensureContributionPermissions(db, contrib, "rejected", log);
     return { id: contrib.$id, status: "rejected", skipped: true };
   }
   if (status === "approved" && contrib.applied_at) {
+    await ensureContributionPermissions(db, contrib, "approved", log);
     return { id: contrib.$id, status: "approved", skipped: true };
   }
 
@@ -337,14 +367,17 @@ async function processOne(db, users, contrib, log) {
 
   const adminForce = status === "approved";
   if (!highTrust && !adminForce) {
-    if (contrib.trust_score_at_submit == null || contrib.trust_score_at_submit !== score) {
-      try {
-        await db.updateDocument(DB, COL_CONTRIB, contrib.$id, {
-          trust_score_at_submit: score,
-        });
-      } catch {
-        /* optional attr */
-      }
+    const scoreStale =
+      contrib.trust_score_at_submit == null || contrib.trust_score_at_submit !== score;
+    const permissionsStale = contributionPermissionPatch(contrib, "pending") != null;
+    if (scoreStale || permissionsStale) {
+      await updateContribution(
+        db,
+        contrib,
+        { trust_score_at_submit: score },
+        "pending",
+        log,
+      );
     }
     return {
       id: contrib.$id,
@@ -384,11 +417,7 @@ async function processOne(db, users, contrib, log) {
   }
   if (apply.reason) update.notes = String(apply.reason).slice(0, 512);
 
-  try {
-    await db.updateDocument(DB, COL_CONTRIB, contrib.$id, update);
-  } catch (e) {
-    log?.(`contrib update: ${e.message || e}`);
-  }
+  await updateContribution(db, contrib, update, nextStatus, log);
 
   if (nextStatus === "approved" && userId && status !== "approved") {
     await upsertTrust(db, userId, hints, { approved: 1 }, log);
@@ -464,6 +493,12 @@ export default async ({ req, res, log, error }) => {
         String(latest.status || "").toLowerCase() !== "approved" &&
         latest.applied_at
       ) {
+        await ensureContributionPermissions(
+          db,
+          latest,
+          String(latest.status || "pending").toLowerCase(),
+          log,
+        );
         return json(res, 200, { success: true, skipped: true, reason: "already_applied" });
       }
       if (
@@ -472,6 +507,7 @@ export default async ({ req, res, log, error }) => {
         latest.trust_score_at_submit != null &&
         latest.notes
       ) {
+        await ensureContributionPermissions(db, latest, "pending", log);
         return json(res, 200, { success: true, skipped: true, reason: "pending_already_scored" });
       }
       const result = await processOne(db, users, latest, log);
