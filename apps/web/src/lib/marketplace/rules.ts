@@ -153,7 +153,13 @@ const user = (id: string) => {
 export const ADMIN_LABELS = ["admin", "platform_admin", "super_admin"] as const;
 /** Default must match MARKETPLACE_ADMIN_TEAM_ID in functions/marketplace-service. */
 export const ADMIN_TEAM_ID = "marketplace_admins";
-const adminRead = () => [...ADMIN_LABELS.map((l) => perm("read", `label:${l}`)), perm("read", `team:${ADMIN_TEAM_ID}`)];
+/** Role.label is alphanumeric. Underscore names in ADMIN_LABELS stay on isAdmin checks only. */
+const LABEL_ID = /^[A-Za-z0-9]+$/;
+const permissionLabels = (labels: readonly string[]) => labels.filter((label) => LABEL_ID.test(label));
+const adminRead = () => [
+  ...permissionLabels(ADMIN_LABELS).map((l) => perm("read", `label:${l}`)),
+  perm("read", `team:${ADMIN_TEAM_ID}`),
+];
 
 /** Provider profile: public read only; writes go through marketplace-service. */
 export function providerDocPermissions(): string[] {

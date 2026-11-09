@@ -1,9 +1,11 @@
 /**
  * Document ACL for drug_contributions.
  *
- * Pending and rejected rows stay owner + reviewers.
- * Approved and applied rows also get read("any"), so collection-level
- * read("any") can be removed without hiding those documents.
+ * Pending and rejected rows stay owner + reviewers (labels admin and
+ * reviewer, the management team, and founder user ids). Role.label
+ * identifiers must be alphanumeric; platform_admin and super_admin are
+ * never written. Approved and applied rows also get read("any"), so
+ * collection-level read("any") can be removed without hiding those documents.
  * Rejecting or reverting a row drops that public grant.
  *
  * From-scratch results (no current permissions, no extra reviewer env)
@@ -15,8 +17,14 @@ export const PUBLIC_READ = 'read("any")';
 
 const PUBLIC_READ_GRANT = /^read\("(any|users|guests)"\)$/;
 const USER_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/;
+const LABEL_ID = /^[A-Za-z0-9]+$/;
+const LABEL_GRANT = /^(?:read|update|delete|create)\("label:([^"]*)"\)$/;
 
-export const REVIEWER_LABELS = ["admin", "platform_admin", "super_admin", "reviewer"];
+/** Permission labels. Must match /^[A-Za-z0-9]+$/ and apps/web claim-access.ts. */
+export const REVIEWER_LABELS = ["admin", "reviewer"];
+
+/** Medicine Support Hub Management. Same id as CLAIM_REVIEWER_TEAM_ID. */
+export const REVIEWER_TEAM_ID = "6a69695400002dade84d";
 
 export const DEFAULT_REVIEWER_USER_IDS = [
   "6a6c9bf7001a0db7fa4e",
@@ -44,10 +52,21 @@ function extraReviewerIds() {
 
 export function contributionReviewerRoles() {
   const roles = new Set();
-  for (const label of REVIEWER_LABELS) roles.add(`label:${label}`);
+  for (const label of REVIEWER_LABELS) {
+    if (LABEL_ID.test(label)) roles.add(`label:${label}`);
+  }
+  if (USER_ID.test(REVIEWER_TEAM_ID)) roles.add(`team:${REVIEWER_TEAM_ID}`);
   for (const id of DEFAULT_REVIEWER_USER_IDS) roles.add(`user:${id}`);
   for (const id of extraReviewerIds()) roles.add(`user:${id}`);
   return [...roles];
+}
+
+function keepStoredGrant(permission) {
+  const text = String(permission);
+  if (PUBLIC_READ_GRANT.test(text)) return false;
+  const label = text.match(LABEL_GRANT);
+  if (label && !LABEL_ID.test(label[1])) return false;
+  return true;
 }
 
 export function samePermissionSet(current, desired) {
@@ -61,16 +80,17 @@ export function samePermissionSet(current, desired) {
 /**
  * Document ACL for `status`.
  * Non-public grants already on the document are kept, so a reviewer id
- * written at create time is not dropped. Public grants are removed, then
- * read("any") is added only for approved and applied rows.
+ * written at create time is not dropped. Label roles Appwrite rejects
+ * (identifiers other than [A-Za-z0-9]+) are dropped so a later write does
+ * not resend them. Public grants are removed, then read("any") is added
+ * only for approved and applied rows.
  */
 export function contributionPermissionsForStatus(userId, status, currentPermissions = []) {
   const perms = [];
   const current = Array.isArray(currentPermissions) ? currentPermissions : [];
   for (const permission of current) {
-    const text = String(permission);
-    if (PUBLIC_READ_GRANT.test(text)) continue;
-    perms.push(text);
+    if (!keepStoredGrant(permission)) continue;
+    perms.push(String(permission));
   }
   const id = String(userId || "").trim();
   if (USER_ID.test(id)) {

@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { contributionPermissionsForStatus as webPermissions } from "../../apps/web/src/lib/claim-access.ts";
+import { assertAppwritePermissions, permissionRoleError } from "./appwrite-permission-rules.mjs";
+import {
+  CLAIM_REVIEWER_LABELS,
+  CLAIM_REVIEWER_TEAM_ID,
+  contributionPermissionsForStatus as webPermissions,
+} from "../../apps/web/src/lib/claim-access.ts";
 import {
   contributionPermissionPatch,
   contributionPermissionsForStatus,
+  contributionReviewerRoles,
   contributionUpdate,
   planContributionPublicRead,
   PUBLIC_READ,
+  REVIEWER_LABELS,
+  REVIEWER_TEAM_ID,
+  samePermissionSet,
 } from "../../functions/processContribution/src/contribution-permissions.js";
 import {
   applyPublicReadPlan,
@@ -16,23 +25,46 @@ import {
   writesEnabled,
 } from "../backfill-contribution-public-read.mjs";
 
+delete process.env.CLAIM_REVIEWER_USER_IDS;
+delete process.env.VITE_CLAIM_REVIEWER_USER_IDS;
+
 const OWNER = "contributor1";
 const OWNER_READ = `read("user:${OWNER}")`;
+
+test("permission identifiers follow Appwrite label and id rules", () => {
+  assert.equal(permissionRoleError('read("label:admin")'), null);
+  assert.equal(permissionRoleError('read("label:reviewer")'), null);
+  assert.match(permissionRoleError('read("label:platform_admin")') || "", /label/);
+  assert.match(permissionRoleError('read("label:super_admin")') || "", /label/);
+  assert.equal(permissionRoleError('read("team:6a69695400002dade84d")'), null);
+  assert.equal(permissionRoleError('read("user:6a6c9bf7001a0db7fa4e")'), null);
+  assert.equal(permissionRoleError('read("any")'), null);
+  assert.notEqual(permissionRoleError('read("user:bad id")'), null);
+  assert.notEqual(permissionRoleError('read("team:_nope")'), null);
+});
 
 test("function ACL matches the web helper for a real contributor", () => {
   delete process.env.CLAIM_REVIEWER_USER_IDS;
   delete process.env.VITE_CLAIM_REVIEWER_USER_IDS;
-  for (const status of ["pending", "rejected", "approved", "applied", "Approved", ""]) {
-    assert.deepEqual(
-      contributionPermissionsForStatus(OWNER, status),
-      webPermissions(OWNER, status),
-      status,
-    );
-  }
-  assert.deepEqual(
-    contributionPermissionsForStatus("", "approved"),
-    webPermissions("", "approved"),
+  assert.deepEqual(REVIEWER_LABELS, [...CLAIM_REVIEWER_LABELS]);
+  assert.equal(REVIEWER_TEAM_ID, CLAIM_REVIEWER_TEAM_ID);
+  assert.equal(REVIEWER_TEAM_ID, "6a69695400002dade84d");
+  assert.ok(contributionReviewerRoles().includes(`team:${REVIEWER_TEAM_ID}`));
+  assert.equal(
+    contributionReviewerRoles().some((role) => /platform_admin|super_admin/.test(role)),
+    false,
   );
+  for (const status of ["pending", "rejected", "approved", "applied", "Approved", ""]) {
+    const permissions = contributionPermissionsForStatus(OWNER, status);
+    assert.deepEqual(permissions, webPermissions(OWNER, status), status);
+    assertAppwritePermissions(permissions);
+    const pub = status.toLowerCase() === "approved" || status.toLowerCase() === "applied";
+    assert.equal(permissions.includes(PUBLIC_READ), pub, status);
+  }
+  const anonymized = contributionPermissionsForStatus("", "approved");
+  assert.deepEqual(anonymized, webPermissions("", "approved"));
+  assertAppwritePermissions(anonymized);
+  assert.equal(anonymized.includes(PUBLIC_READ), true);
 });
 
 test("approval grants public read and rejection removes it without dropping other grants", () => {
@@ -53,6 +85,18 @@ test("approval grants public read and rejection removes it without dropping othe
   assert.ok(rejected.includes('read("label:reviewer")'));
 });
 
+test("samePermissionSet ignores order and duplicates", () => {
+  assert.equal(
+    samePermissionSet(
+      ['read("user:a")', 'read("label:admin")', 'read("user:a")'],
+      ['read("label:admin")', 'read("user:a")'],
+    ),
+    true,
+  );
+  assert.equal(samePermissionSet(['read("user:a")'], ['read("user:b")']), false);
+  assert.equal(samePermissionSet(null, []), true);
+});
+
 test("an already-correct ACL does not ask for another write", () => {
   const permissions = contributionPermissionsForStatus(OWNER, "approved");
   const contrib = { $id: "c1", contributor_id: OWNER, status: "approved", $permissions: permissions };
@@ -65,6 +109,58 @@ test("an already-correct ACL does not ask for another write", () => {
     ),
     null,
   );
+});
+
+test("a permission patch drops underscore labels and then stays idempotent", () => {
+  const current = [
+    OWNER_READ,
+    'read("label:platform_admin")',
+    'update("label:super_admin")',
+    'read("label:admin")',
+    'read("user:extraReviewer1")',
+  ];
+  const patch = contributionPermissionPatch(
+    { contributor_id: OWNER, status: "pending", $permissions: current },
+    "pending",
+  );
+  assert.ok(patch);
+  assert.equal(patch.data.status, "pending");
+  assert.equal(
+    patch.permissions.some((permission) => /platform_admin|super_admin/.test(permission)),
+    false,
+  );
+  assert.equal(patch.permissions.includes(PUBLIC_READ), false);
+  assert.ok(patch.permissions.includes(OWNER_READ));
+  assert.ok(patch.permissions.includes('read("label:admin")'));
+  assert.ok(patch.permissions.includes('read("label:reviewer")'));
+  assert.ok(patch.permissions.includes(`read("team:${REVIEWER_TEAM_ID}")`));
+  assert.ok(patch.permissions.includes('read("user:extraReviewer1")'));
+  assertAppwritePermissions(patch.permissions);
+  assert.equal(samePermissionSet(patch.permissions, patch.permissions), true);
+  assert.equal(
+    contributionPermissionPatch(
+      { contributor_id: OWNER, status: "pending", $permissions: patch.permissions },
+      "pending",
+    ),
+    null,
+  );
+
+  for (const status of ["approved", "applied", "rejected"]) {
+    const next = contributionPermissionPatch(
+      { contributor_id: OWNER, status, $permissions: current },
+      status,
+    );
+    assert.ok(next);
+    assertAppwritePermissions(next.permissions);
+    assert.equal(next.permissions.includes(PUBLIC_READ), status === "approved" || status === "applied");
+    assert.equal(
+      contributionPermissionPatch(
+        { contributor_id: OWNER, status, $permissions: next.permissions },
+        status,
+      ),
+      null,
+    );
+  }
 });
 
 test("a status write carries the ACL for that status", () => {

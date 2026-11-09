@@ -58,7 +58,7 @@ There is **no completed migration** of industry claims to Appwrite. The product 
 
 **Indexes:** `idx_work_email` (key), `idx_status` (key), `idx_company_slug` (key)
 
-**Permissions:** collection `create("users")` only, with document security on. Do not grant collection `read("any")` or `read("users")`. The client sets per-document read for the claimant and read/update for reviewer labels and founder user ids (`apps/web/src/lib/claim-access.ts`).
+**Permissions:** collection `create("users")` only, with document security on. Do not grant collection `read("any")` or `read("users")`. The client sets per-document read for the claimant and read/update for reviewer labels `admin` and `reviewer`, team `6a69695400002dade84d`, and founder user ids (`apps/web/src/lib/claim-access.ts`). Label identifiers must be alphanumeric.
 
 ## Verify after provision
 

@@ -246,6 +246,20 @@ test("recruiters get no CRM access: no team/label grants, no CRM collections or 
 });
 
 // ---- permissions / audit ----
+test("admin document grants use only alphanumeric labels", () => {
+  for (const set of [
+    pl.adminRead(),
+    pl.auditDocPermissions(),
+    pl.heldDocPermissions(),
+    pl.recruiterDocPermissions("rec1"),
+  ]) {
+    assert.ok(set.includes('read("label:admin")'));
+    assert.equal(set.some((permission) => /label:(platform_admin|super_admin)/.test(permission)), false);
+  }
+  assert.ok(pl.ADMIN_LABELS.includes("platform_admin"));
+  assert.ok(pl.ADMIN_LABELS.includes("super_admin"));
+});
+
 test("no client can write pl_* collections; audit + applications are not public", async () => {
   for (const perms of Object.values(pl.COLLECTION_PERMISSIONS)) assert.deepEqual(perms, []);
   const w = await world();
