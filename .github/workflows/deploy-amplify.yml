@@ -98,7 +98,10 @@ jobs:
         run: |
           set -euo pipefail
           base="https://${AMPLIFY_BRANCH}.${AMPLIFY_APP_ID}.amplifyapp.com"
-          curl -fsS "$base/" | grep -q '<div id="root"'
+          # Capture the body before grepping. `grep -q` exits on the first match and
+          # SIGPIPEs curl (exit 23); with pipefail that fails the step after a good deploy.
+          body=$(curl -fsSL --retry 3 "$base/")
+          grep -q '<div id="root"' <<<"$body"
           curl -fsS -o /dev/null "$base/data/catalog/manifest.json"
           curl -fsS -o /dev/null "$base/medicines"
           curl -fsS -H "Origin: https://medicinesupport.app" "https://t8s0eaytq4.execute-api.us-east-1.amazonaws.com/health"
