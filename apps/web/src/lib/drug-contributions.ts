@@ -1,8 +1,9 @@
 /**
  * Client helpers for barcode-wiki contributions → drug_contributions + processContribution.
  */
-import { ID, ExecutionMethod, Permission, Role } from "appwrite";
+import { ID, ExecutionMethod } from "appwrite";
 import { account, databases, functions } from "@/lib/appwrite";
+import { contributionDocumentPermissions } from "@/lib/claim-access";
 import { fetchMedicinesPage, type MedicineListItem } from "@/lib/medicines-appwrite-page";
 import { computeTrustScore, shouldAutoApprove, accountAgeDaysFrom } from "@/lib/trust-score";
 
@@ -129,12 +130,7 @@ export async function createDrugContribution(
       name_en: input.name_en?.trim() || undefined,
       name_ar: input.name_ar?.trim() || undefined,
     },
-    [
-      Permission.read(Role.user(userId)),
-      Permission.update(Role.user(userId)),
-      Permission.delete(Role.user(userId)),
-      Permission.read(Role.any()),
-    ],
+    contributionDocumentPermissions(userId),
   );
 
   let processed: { status?: string; auto_approved?: boolean; trust_score?: number } | null =

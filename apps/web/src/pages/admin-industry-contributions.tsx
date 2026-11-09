@@ -201,7 +201,7 @@ export default function AdminIndustryContributions() {
 
       const [claimsRes, nextContributions, nextMedicineContributions] =
         await Promise.all([
-          listCompanyClaims({ limit: 100 }).catch(() => ({ claims: [] })),
+          listCompanyClaims({ limit: 100 }),
           supabaseFetch<Contribution[]>(
             "/rest/v1/company_contributions?select=*&order=submitted_at.desc&limit=100",
           ).catch(() => []),
