@@ -42,6 +42,9 @@ jobs:
       - name: Ad placement regressions
         run: node --experimental-strip-types --test apps/web/src/lib/ad-placement.test.ts
 
+      - name: Company claims and Apple universal links
+        run: node --experimental-strip-types --test apps/web/src/lib/claim-access.test.ts apps/web/src/lib/company-claim-model.test.ts && node --test scripts/tests/apple-app-site-association.test.mjs
+
       - name: Account deletion (function, cross-user, Arabic i18n)
         run: pnpm run test:account-deletion
 

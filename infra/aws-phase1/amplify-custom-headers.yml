@@ -7,3 +7,7 @@ customHeaders:
     headers:
       - key: Cache-Control
         value: 'public, max-age=31536000, immutable'
+  - pattern: '/.well-known/apple-app-site-association'
+    headers:
+      - key: Content-Type
+        value: application/json

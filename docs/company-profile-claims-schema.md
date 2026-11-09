@@ -35,6 +35,14 @@ Use **Create Table** → columns below (Classic SDK still uses collection/docume
 - `idx_status` — key on `status`
 - `idx_company_slug` — key on `company_slug`
 
+## Permissions
+
+Collection permission: `create("users")` only. Document security: on.
+
+Do not add collection `read("any")` or `read("users")`. With document security, Appwrite grants access when either the collection or the document allows it, so a collection read makes every pending claim (work email, phone, notes) public.
+
+The web client sets document permissions when it creates a claim: the signed-in claimant can read it, and reviewers (labels `admin`, `platform_admin`, `super_admin`, `reviewer`, plus the founder user ids in `apps/web/src/lib/claim-access.ts`) can read and update it.
+
 ## Document id convention
 
 Client may pass `$id` as `claim_<timestamp>` or let Appwrite generate unique id.

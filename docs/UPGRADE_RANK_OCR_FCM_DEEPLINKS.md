@@ -81,7 +81,7 @@ Cold start (no logs / no CF): still ranks by completeness + popularity + quality
 4. **Client:** Capacitor `PushNotifications.register()` → `account.createPushTarget(token)` (`apps/web/src/lib/appwrite-push.ts`); optional mirror to `fcm_tokens`.
 5. **Function `sendPush`:** `Messaging.createPush(...)` with `users` / `targets` / `topics`. Needs API key scopes `messaging.write`, `users.read`.
 6. **Web:** keep existing VAPID / PushManager in `pwa-experience.tsx`; prefer Appwrite Messaging web push when a web provider is configured in Console.
-7. iOS: APNs provider in Console + Associated Domains; replace `TEAMID` in `apple-app-site-association`.
+7. iOS: APNs provider in Console + Associated Domains. Set build env `APPLE_TEAM_ID` to the 10-character Apple Team ID. Do not commit a `TEAMID` placeholder; the file is omitted until that env var is real, and it must be served as `Content-Type: application/json`.
 
 **Without Messaging provider / google-services.json:** local notifications still work; `tryRegisterNativePush` defers; `sendPush` fails with a clear Console hint (no Firebase Admin fallback).
 
