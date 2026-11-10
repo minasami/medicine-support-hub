@@ -116,7 +116,7 @@
     "appwrite": "^28.3.0",
     "capacitor-native-settings": "^6.0.6",
     "node-appwrite": "^30.0.0",
-    "stripe": "^23.0.0",
+    "stripe": "^23.1.0",
     "xlsx": "npm:@e965/xlsx@^0.20.3"
   },
   "packageManager": "pnpm@11.20.0"
