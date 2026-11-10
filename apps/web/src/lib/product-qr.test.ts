@@ -18,6 +18,7 @@ const card = readFileSync(new URL("../components/product-qr-card.tsx", import.me
 const panel = readFileSync(new URL("../components/company-product-qr-panel.tsx", import.meta.url), "utf8");
 const detail = readFileSync(new URL("../pages/medicine-detail-page.tsx", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("../pages/company-workspace.tsx", import.meta.url), "utf8");
+const scan = readFileSync(new URL("../pages/barcode-scan.tsx", import.meta.url), "utf8");
 
 test("product QR payload is the canonical drug deep link", () => {
   assert.equal(productQrPayload("42"), drugDeepLink("42"));
@@ -103,11 +104,13 @@ test("disclaimer says the code opens the Meds Hub page and is not an official ED
   assert.match(PRODUCT_QR_DISCLAIMER.ar, /[\u0600-\u06FF]/);
   assert.match(PRODUCT_QR_DISCLAIMER.ar, /Meds Hub/);
   assert.match(PRODUCT_QR_DISCLAIMER.ar, /هيئة الدواء/);
-  for (const src of [card, panel, detail, workspace]) {
+  for (const src of [card, panel, detail, workspace, scan]) {
     assert.doesNotMatch(src, /anti-counterfeit|proves authenticity|official e-label QR/i);
   }
   assert.match(card, /PRODUCT_QR_DISCLAIMER/);
   assert.match(panel, /PRODUCT_QR_DISCLAIMER/);
+  assert.match(scan, /PRODUCT_QR_DISCLAIMER/);
+  assert.match(scan, /text-start[\s\S]{0,160}PRODUCT_QR_DISCLAIMER/);
   assert.match(detail, /ProductQrCard/);
   assert.match(workspace, /CompanyProductQrPanel/);
 });
