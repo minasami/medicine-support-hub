@@ -57,6 +57,9 @@ jobs:
       - name: Notification center (non-modal auto prompt) regressions
         run: pnpm run test:pwa
 
+      - name: Product QR and scan payload regressions
+        run: pnpm test:product-qr
+
       - name: Typecheck
         run: pnpm run typecheck
 
