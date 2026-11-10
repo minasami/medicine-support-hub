@@ -26,28 +26,55 @@ function extractGtinFromGs1(raw: string): string | null {
   return null;
 }
 
-function extractFromUrl(raw: string): ParsedScan | null {
+/**
+ * Id segment of a Meds Hub monograph path.
+ * Accepts /drug/:id (product QR / App Link), /medicines/:id, /medicine/:id, and /catalog/:id.
+ */
+export function catalogIdFromMedsPath(pathname: string): string | null {
+  const match = String(pathname || "").match(
+    /\/(?:catalog|medicines|medicine|drug)\/([^/?#]+)/i,
+  );
+  if (!match?.[1]) return null;
+  let id = match[1];
   try {
-    const url = new URL(raw);
-    const path = url.pathname;
-    const catalog = path.match(/\/(?:catalog|medicines|medicine)\/([^/?#]+)/i);
-    if (catalog?.[1]) {
-      return { kind: "url", raw, catalogId: decodeURIComponent(catalog[1]) };
+    id = decodeURIComponent(id);
+  } catch {
+    /* keep the raw segment when it is not valid percent-encoding */
+  }
+  id = id.trim();
+  if (!id || id === "." || id === "..") return null;
+  return id;
+}
+
+function readScanUrl(raw: string): URL | null {
+  try {
+    if (/^https?:\/\//i.test(raw)) return new URL(raw);
+    if (/^\/(?:catalog|medicines|medicine|drug)\b/i.test(raw)) {
+      return new URL(raw, "https://medicinesupport.app");
     }
-    const gtin =
-      url.searchParams.get("gtin") ||
-      url.searchParams.get("barcode") ||
-      url.searchParams.get("ean") ||
-      url.searchParams.get("code");
-    if (gtin && digitsOnly(gtin).length >= 8) {
-      return { kind: "barcode", raw, barcode: digitsOnly(gtin) };
-    }
-    const q = url.searchParams.get("q") || url.searchParams.get("query");
-    if (q && q.trim().length >= 2) {
-      return { kind: "name", raw, name: q.trim() };
-    }
+    if (/^(?:www\.)?medicinesupport\.app\//i.test(raw)) return new URL(`https://${raw}`);
   } catch {
     return null;
+  }
+  return null;
+}
+
+function extractFromUrl(raw: string): ParsedScan | null {
+  const url = readScanUrl(raw);
+  if (!url) return null;
+  const catalogId = catalogIdFromMedsPath(url.pathname);
+  if (catalogId) return { kind: "url", raw, catalogId };
+  const gtin =
+    url.searchParams.get("gtin") ||
+    url.searchParams.get("barcode") ||
+    url.searchParams.get("ean") ||
+    url.searchParams.get("code");
+  if (gtin && digitsOnly(gtin).length >= 8) {
+    return { kind: "barcode", raw, barcode: digitsOnly(gtin) };
+  }
+  const q = url.searchParams.get("q") || url.searchParams.get("query");
+  if (q && q.trim().length >= 2) {
+    return { kind: "name", raw, name: q.trim() };
   }
   return null;
 }
@@ -56,7 +83,7 @@ export function parseScanPayload(rawValue: string): ParsedScan {
   const raw = String(rawValue || "").trim();
   if (!raw) return { kind: "unknown", raw };
 
-  if (/^https?:\/\//i.test(raw)) {
+  if (readScanUrl(raw)) {
     return extractFromUrl(raw) || { kind: "url", raw, name: raw };
   }
 

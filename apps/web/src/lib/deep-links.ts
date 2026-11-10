@@ -10,29 +10,14 @@
 import { Capacitor } from "@capacitor/core";
 import { App as CapApp } from "@capacitor/app";
 import { mapCareersPath, referrerTargetsCareers } from "@/lib/careers/app-links";
+import { publicSiteOrigin } from "./public-site";
 
-const SITE =
-  (typeof import.meta !== "undefined" &&
-    (import.meta as ImportMeta & { env?: Record<string, string> }).env
-      ?.VITE_PUBLIC_SITE_URL) ||
-  "https://medicinesupport.app";
-
-export function publicSiteOrigin(): string {
-  return String(SITE).replace(/\/$/, "");
-}
-
-export function drugDeepLink(canonicalId: string | number): string {
-  return `${publicSiteOrigin()}/drug/${encodeURIComponent(String(canonicalId))}`;
-}
-
-export function rxDeepLink(prescriptionId: string): string {
-  return `${publicSiteOrigin()}/rx/${encodeURIComponent(prescriptionId)}`;
-}
-
-export function inviteDeepLink(ref: string): string {
-  const q = new URLSearchParams({ ref });
-  return `${publicSiteOrigin()}/invite?${q.toString()}`;
-}
+export {
+  publicSiteOrigin,
+  drugDeepLink,
+  rxDeepLink,
+  inviteDeepLink,
+} from "./public-site";
 
 /**
  * Map an absolute or path URL to an in-app wouter path.

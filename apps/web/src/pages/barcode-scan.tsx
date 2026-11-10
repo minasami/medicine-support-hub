@@ -4,6 +4,7 @@ import { ScanLine, Sparkles, Loader2, Keyboard } from "lucide-react";
 import { BarcodeScanner, BarcodeLookupBusy } from "@/components/barcode-scanner";
 import { ProductActionCard } from "@/components/product-action-card";
 import { lookupBarcode, type BarcodeHit } from "@/lib/barcode-lookup";
+import { parseScanPayload } from "@/lib/scan-payload";
 import { gemmaProductBrief, isGemmaConfigured } from "@/lib/gemma-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -70,18 +71,40 @@ export default function BarcodeScanPage() {
     setGemmaText(null);
     setGemmaError(null);
     try {
+      const parsed = parseScanPayload(raw);
       const { barcode, hits: found, catalogId } = await lookupBarcode(raw);
       setCode(barcode);
-      if (catalogId) { navigate(`/catalog/${catalogId}`); return; }
+      if (catalogId) {
+        setWikiOpen(false);
+        navigate(`/catalog/${encodeURIComponent(catalogId)}`);
+        return;
+      }
       setHits(found);
       if (!found.length) {
         setWikiNote(null);
-        setError(t("No encyclopedia product matched this barcode or QR yet.", "لا يوجد منتج مطابق لهذا الباركود بعد."));
-        setWikiMode("choose");
-        setWikiOpen(true);
+        const unrecognized = parsed.kind === "url" || parsed.kind === "unknown";
+        setError(
+          unrecognized
+            ? t(
+                "This code is not a Meds Hub product link, and no medicine matched it.",
+                "هذا الرمز ليس رابط منتج على Meds Hub، ولم يطابق أي دواء.",
+              )
+            : t(
+                "No encyclopedia product matched this barcode or QR yet.",
+                "لا يوجد منتج مطابق لهذا الباركود أو رمز QR بعد.",
+              ),
+        );
+        if (!unrecognized) {
+          setWikiMode("choose");
+          setWikiOpen(true);
+        }
       }
-    } catch (e: any) {
-      setError(e?.message || "Lookup failed");
+    } catch (e: unknown) {
+      setError(
+        e instanceof Error && e.message
+          ? e.message
+          : t("Lookup failed.", "فشل البحث."),
+      );
     } finally { setBusy(false); }
   }
 
@@ -140,8 +163,18 @@ export default function BarcodeScanPage() {
   }
 
   const steps = language === "ar"
-    ? ["ابحث عن الباركود على العلبة.", "من الهاتف ابدأ الكاميرا.", "البحث يفتح بطاقة المنتج."]
-    : ["Find the barcode or QR on the medicine box.", "On a phone, start the camera.", "Look up opens the product card."];
+    ? [
+        "ابحث عن الباركود أو رمز QR على العلبة.",
+        "من الهاتف ابدأ الكاميرا.",
+        "رمز QR لصفحة منتج Meds Hub يفتح صفحة ذلك المنتج.",
+        "البحث يفتح بطاقة المنتج.",
+      ]
+    : [
+        "Find the barcode or QR on the medicine box.",
+        "On a phone, start the camera.",
+        "A Meds Hub product QR opens that product page.",
+        "Look up opens the product card.",
+      ];
 
   return (
     <main className="page-shell mx-auto w-full max-w-3xl space-y-6 px-3 py-6 sm:px-4 sm:py-8 lg:max-w-4xl">
