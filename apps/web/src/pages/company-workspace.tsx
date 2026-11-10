@@ -29,6 +29,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { CompanyProfileUpdateForm } from "@/components/company-profile-update-form";
 import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { MedicineDataContributionHub } from "@/components/medicine-data-contribution-hub";
+import { CompanyProductQrPanel } from "@/components/company-product-qr-panel";
 import { CompanyDistributionManager } from "@/components/company-distribution-manager";
 import type { CompanyOrgRole } from "@/lib/company-role-hierarchy";
 import {
@@ -372,7 +373,14 @@ export default function CompanyWorkspace() {
         )}
 
         {tab === "medicines" && (
-          <MedicineDataContributionHub companies={managedForHub} />
+          <>
+            <CompanyProductQrPanel
+              key={selectedCompany.company_slug}
+              companySlug={selectedCompany.company_slug}
+              companyName={selectedCompany.display_name}
+            />
+            <MedicineDataContributionHub companies={managedForHub} />
+          </>
         )}
 
         {tab === "distribution" && (

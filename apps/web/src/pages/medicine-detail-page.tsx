@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { MedicineWebEnrichmentPanel } from "@/components/medicine-web-enrichment-panel";
 import { ProductActionCard } from "@/components/product-action-card";
+import { ProductQrCard } from "@/components/product-qr-card";
 import { useLanguage } from "@/lib/i18n";
 import { shareDrugLink } from "@/lib/share-links";
 import { PackshotFrame } from "@/components/packshot-frame";
@@ -589,6 +590,8 @@ export default function MedicineDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {id ? <ProductQrCard canonicalId={id} productName={title} /> : null}
 
       <ProductActionCard
         showMonograph={false}
