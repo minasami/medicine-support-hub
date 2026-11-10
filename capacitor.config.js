@@ -1,5 +1,3 @@
-import type { CapacitorConfig } from "@capacitor/cli";
-
 /**
  * Capacitor shell for Medicine Support Hub.
  * Web build output: apps/web/dist/public (after `pnpm run build`).
@@ -11,13 +9,18 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * a PWA SW on https://localhost; Play updates keep that SW/cache and poison the
  * WebView (blank white screen). A stable custom hostname orphans the old SW.
  *
+ * JavaScript (not TypeScript) so @capacitor/cli 6 can load this file with
+ * require(). TypeScript 7 no longer exposes transpileModule, which the CLI 6
+ * loader needs for capacitor.config.ts. CLI stays on 6 to match @capacitor/core
+ * and the Android platform.
+ *
  * Commands:
  *   pnpm mobile:sync
  *   pnpm mobile:add:android
  *   pnpm mobile:add:ios
  *   pnpm mobile:build:android
  */
-const config: CapacitorConfig = {
+const config = {
   appId: "com.medicinesupporthub.app",
   appName: "Medicine Support Hub",
   webDir: "apps/web/dist/public",
@@ -53,4 +56,4 @@ const config: CapacitorConfig = {
   },
 };
 
-export default config;
+module.exports = config;
