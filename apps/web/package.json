@@ -19,7 +19,7 @@
     "@capacitor/push-notifications": "^6.0.5",
     "@capacitor/share": "^6.0.4",
     "@noble/ed25519": "^3.2.0",
-    "barcode-detector": "^3.2.2",
+    "barcode-detector": "^3.2.3",
     "brotli-dec-wasm": "2.3.2",
     "capacitor-native-settings": "^6.0.6",
     "leaflet": "1.9.4",
