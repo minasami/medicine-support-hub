@@ -4,6 +4,7 @@ import { ScanLine, Sparkles, Loader2, Keyboard } from "lucide-react";
 import { BarcodeScanner, BarcodeLookupBusy } from "@/components/barcode-scanner";
 import { ProductActionCard } from "@/components/product-action-card";
 import { lookupBarcode, type BarcodeHit } from "@/lib/barcode-lookup";
+import { PRODUCT_QR_DISCLAIMER } from "@/lib/product-qr";
 import { parseScanPayload } from "@/lib/scan-payload";
 import { gemmaProductBrief, isGemmaConfigured } from "@/lib/gemma-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -211,6 +212,9 @@ export default function BarcodeScanPage() {
                   </li>
                 ))}
               </ol>
+              <p className="text-start text-sm text-muted-foreground">
+                {t(PRODUCT_QR_DISCLAIMER.en, PRODUCT_QR_DISCLAIMER.ar)}
+              </p>
             </CardContent>
           </Card>
           <BarcodeScanner active={mode === "pack"} onDetected={(c) => void handleDetected(c)} />
