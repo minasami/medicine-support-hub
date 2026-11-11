@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
 import {
-  AlertCircle,
+  CircleExclamationPoint,
   ArrowLeft,
   ClipboardCheck,
   Clock3,
@@ -239,7 +239,7 @@ export default function SupportRequestDetailPage() {
 
       {error && (
         <Alert variant="destructive" className="mb-6">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}

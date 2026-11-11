@@ -1,4 +1,4 @@
-import { CheckCircle2, GraduationCap, PlayCircle, ShieldCheck } from "lucide-react";
+import { CircleCheck, GraduationCap, CirclePlay, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
@@ -232,7 +232,7 @@ export default function PharmacyTraining() {
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <Card>
           <CardContent className="p-4">
-            <PlayCircle className="mb-2 h-6 w-6" />
+            <CirclePlay className="mb-2 h-6 w-6" />
             <div className="font-semibold">{t("Video-ready", "جاهز للفيديو")}</div>
             <p className="text-sm text-muted-foreground">
               {t(
@@ -258,7 +258,7 @@ export default function PharmacyTraining() {
         </Card>
         <Card>
           <CardContent className="p-4">
-            <CheckCircle2 className="mb-2 h-6 w-6" />
+            <CircleCheck className="mb-2 h-6 w-6" />
             <div className="font-semibold">{t("Daily checklist", "قائمة يومية")}</div>
             <p className="text-sm text-muted-foreground">
               {t(
@@ -318,7 +318,7 @@ export default function PharmacyTraining() {
               <ul className="space-y-2 text-sm">
                 {checklist.map((item) => (
                   <li key={item} className="flex gap-2">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" />
                     {item}
                   </li>
                 ))}

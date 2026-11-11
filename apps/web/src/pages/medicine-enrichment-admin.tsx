@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, ExternalLink, FlaskConical, RefreshCw, Search, XCircle } from "lucide-react";
+import { CircleExclamationPoint, CircleCheck, ExternalLink, FlaskConical, RefreshCw, Search, CircleX } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -231,7 +231,7 @@ export default function MedicineEnrichmentAdmin() {
     }
   }
 
-  if (!session?.access_token) return <main className="container mx-auto max-w-3xl px-4 py-8"><Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{t("Please sign in first from the staff portal.", "برجاء تسجيل الدخول أولًا من بوابة الفريق.")}</AlertDescription></Alert></main>;
+  if (!session?.access_token) return <main className="container mx-auto max-w-3xl px-4 py-8"><Alert variant="destructive"><CircleExclamationPoint className="h-4 w-4" /><AlertDescription>{t("Please sign in first from the staff portal.", "برجاء تسجيل الدخول أولًا من بوابة الفريق.")}</AlertDescription></Alert></main>;
 
   return <main className="container mx-auto max-w-6xl px-4 py-8">
     <section className="rounded-2xl border bg-card p-6 shadow-sm">
@@ -266,7 +266,7 @@ export default function MedicineEnrichmentAdmin() {
       </div>
       <p className="mt-3 text-xs text-muted-foreground">{t("openFDA is useful for label/manufacturer/NDC data. RxNorm is useful for normalized ingredients and drug concepts. The CSV was verified by you; exact matches can publish, while ambiguous rows need a medicine ID before accepting.", "openFDA مفيد لبيانات النشرة والشركة وNDC. وRxNorm مفيد لتوحيد المادة الفعالة ومفاهيم الأدوية. ملف CSV موثق منك؛ التطابقات الدقيقة يمكن نشرها، أما الصفوف الغامضة فتحتاج رقم الدواء قبل القبول.")}</p>
       {message && <Alert className="mt-4"><AlertDescription>{message}</AlertDescription></Alert>}
-      {error && <Alert variant="destructive" className="mt-4"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
+      {error && <Alert variant="destructive" className="mt-4"><CircleExclamationPoint className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
     </section>
 
     {result && <section className="mt-6 space-y-4">
@@ -299,7 +299,7 @@ export default function MedicineEnrichmentAdmin() {
           <p className="text-sm text-muted-foreground">{t("Exact CSV matches can be bulk accepted. Ambiguous rows need the correct medicine ID before publishing.", "تطابقات CSV الدقيقة يمكن قبولها دفعة واحدة. الصفوف الغامضة تحتاج رقم الدواء الصحيح قبل النشر.")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => void bulkAcceptExactMatches()} disabled={bulkAccepting || queueLoading}><CheckCircle2 className="mr-2 h-4 w-4" />{bulkAccepting ? t("Publishing...", "جاري النشر...") : t("Bulk accept exact matches", "قبول التطابقات الدقيقة")}</Button>
+          <Button variant="outline" onClick={() => void bulkAcceptExactMatches()} disabled={bulkAccepting || queueLoading}><CircleCheck className="mr-2 h-4 w-4" />{bulkAccepting ? t("Publishing...", "جاري النشر...") : t("Bulk accept exact matches", "قبول التطابقات الدقيقة")}</Button>
           <Button variant="outline" onClick={() => void loadQueue()} disabled={queueLoading}><RefreshCw className="mr-2 h-4 w-4" />{t("Refresh", "تحديث")}</Button>
         </div>
       </div>
@@ -316,8 +316,8 @@ export default function MedicineEnrichmentAdmin() {
             {row.review_notes && <p className="text-xs text-muted-foreground">{row.review_notes}</p>}
             <div className="grid gap-2 pt-2 md:grid-cols-[1fr_auto_auto]">
               <Input value={importMedicineIds[row.id] || ""} onChange={event => updateImportMedicineId(row.id, event.target.value)} placeholder={t("Correct medicine ID", "رقم الدواء الصحيح")} />
-              <Button size="sm" onClick={() => void acceptImportRow(row)} disabled={importActionId === row.id}><CheckCircle2 className="mr-2 h-4 w-4" />{t("Accept", "قبول")}</Button>
-              <Button size="sm" variant="outline" onClick={() => void rejectImportRow(row)} disabled={importActionId === row.id}><XCircle className="mr-2 h-4 w-4" />{t("Reject", "رفض")}</Button>
+              <Button size="sm" onClick={() => void acceptImportRow(row)} disabled={importActionId === row.id}><CircleCheck className="mr-2 h-4 w-4" />{t("Accept", "قبول")}</Button>
+              <Button size="sm" variant="outline" onClick={() => void rejectImportRow(row)} disabled={importActionId === row.id}><CircleX className="mr-2 h-4 w-4" />{t("Reject", "رفض")}</Button>
             </div>
           </CardContent>
         </Card>)}
@@ -349,8 +349,8 @@ export default function MedicineEnrichmentAdmin() {
             <a href={row.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center font-semibold text-primary">{row.source_name}<ExternalLink className="ml-2 h-4 w-4" /></a>
             {row.notes && <p className="text-xs text-muted-foreground">{row.notes}</p>}
             <div className="flex flex-wrap gap-2 pt-2">
-              <Button size="sm" onClick={() => void review(row, "verified")}><CheckCircle2 className="mr-2 h-4 w-4" />{t("Verify", "توثيق")}</Button>
-              <Button size="sm" variant="outline" onClick={() => void review(row, "rejected")}><XCircle className="mr-2 h-4 w-4" />{t("Reject", "رفض")}</Button>
+              <Button size="sm" onClick={() => void review(row, "verified")}><CircleCheck className="mr-2 h-4 w-4" />{t("Verify", "توثيق")}</Button>
+              <Button size="sm" variant="outline" onClick={() => void review(row, "rejected")}><CircleX className="mr-2 h-4 w-4" />{t("Reject", "رفض")}</Button>
             </div>
           </CardContent>
         </Card>)}

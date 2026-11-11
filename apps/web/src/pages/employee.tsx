@@ -5,22 +5,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Clock, CheckCircle, XCircle, Truck, Package, FlaskConical } from "lucide-react";
+import { Plus, Clock, CircleCheckBig, CircleX, Truck, Package, FlaskConical } from "lucide-react";
 
 const STATUS_CONFIG: Record<string, { label: string; labelAr: string; color: string; icon: React.ElementType }> = {
   pending:      { label: "Pending Review", labelAr: "قيد المراجعة", color: "bg-yellow-100 text-yellow-800", icon: Clock },
-  approved:     { label: "Approved", labelAr: "موافق عليه", color: "bg-blue-100 text-blue-800", icon: CheckCircle },
-  rejected:     { label: "Rejected", labelAr: "مرفوض", color: "bg-red-100 text-red-800", icon: XCircle },
+  approved:     { label: "Approved", labelAr: "موافق عليه", color: "bg-blue-100 text-blue-800", icon: CircleCheckBig },
+  rejected:     { label: "Rejected", labelAr: "مرفوض", color: "bg-red-100 text-red-800", icon: CircleX },
   dispensing:   { label: "Dispensing", labelAr: "جاري الصرف", color: "bg-amber-100 text-amber-800", icon: FlaskConical },
   dispensed:    { label: "Dispensed", labelAr: "تم الصرف", color: "bg-amber-200 text-amber-900", icon: FlaskConical },
   packaging:    { label: "Packaging", labelAr: "جاري التعبئة", color: "bg-emerald-100 text-emerald-800", icon: Package },
   packaged:     { label: "Packaged", labelAr: "تمت التعبئة", color: "bg-emerald-200 text-emerald-900", icon: Package },
   in_transit:   { label: "In Transit", labelAr: "في الطريق", color: "bg-sky-100 text-sky-800", icon: Truck },
-  delivered:    { label: "Delivered", labelAr: "تم التوصيل", color: "bg-green-100 text-green-800", icon: CheckCircle },
-  completed:    { label: "Completed", labelAr: "مكتمل", color: "bg-green-200 text-green-900", icon: CheckCircle },
+  delivered:    { label: "Delivered", labelAr: "تم التوصيل", color: "bg-green-100 text-green-800", icon: CircleCheckBig },
+  completed:    { label: "Completed", labelAr: "مكتمل", color: "bg-green-200 text-green-900", icon: CircleCheckBig },
   preparing:    { label: "Preparing", labelAr: "قيد التحضير", color: "bg-amber-100 text-amber-800", icon: FlaskConical },
-  ready:        { label: "Ready", labelAr: "جاهز", color: "bg-blue-100 text-blue-800", icon: CheckCircle },
-  closed:       { label: "Closed", labelAr: "مغلق", color: "bg-slate-100 text-slate-700", icon: CheckCircle },
+  ready:        { label: "Ready", labelAr: "جاهز", color: "bg-blue-100 text-blue-800", icon: CircleCheckBig },
+  closed:       { label: "Closed", labelAr: "مغلق", color: "bg-slate-100 text-slate-700", icon: CircleCheckBig },
 };
 
 const PIPELINE = [

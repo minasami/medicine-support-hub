@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bot, AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { Bot, TriangleExclamationPoint, CircleCheck, LoaderCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -91,9 +91,9 @@ export function AdminAutomatePanel({ actorEmail, onCompleted }: Props) {
               <div className="text-left space-y-0.5">
                 <div className="flex items-center gap-1.5 font-semibold text-sm">
                   {busy === a.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                   ) : a.safety === "caution" ? (
-                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <TriangleExclamationPoint className="h-3.5 w-3.5" />
                   ) : null}
                   {a.label}
                 </div>
@@ -118,7 +118,7 @@ export function AdminAutomatePanel({ actorEmail, onCompleted }: Props) {
                 : "border-amber-500/40"
             }
           >
-            <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+            <CircleCheck className="h-4 w-4 text-emerald-700" />
             <AlertDescription>
               <div className="font-medium">{last.message}</div>
               {last.details.length > 0 && (

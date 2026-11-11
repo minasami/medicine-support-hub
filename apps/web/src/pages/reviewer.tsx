@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle, XCircle, Clock, AlertTriangle, FileText, LogIn, ShieldCheck } from "lucide-react";
+import { CircleCheckBig, CircleX, Clock, TriangleExclamationPoint, FileText, LogIn, ShieldCheck } from "lucide-react";
 
 type RequestRow = {
   id: number;
@@ -126,7 +126,7 @@ export default function ReviewerPortal() {
                 </span>
                 {isUrgent && (
                   <span className="flex items-center gap-1 rounded border border-red-200 bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
-                    <AlertTriangle className="h-3 w-3" />
+                    <TriangleExclamationPoint className="h-3 w-3" />
                     {t("CRITICAL CARE", "رعاية حرجة")}
                   </span>
                 )}
@@ -198,7 +198,7 @@ export default function ReviewerPortal() {
                 onClick={() => handleDecision(req.id, "approved", null)}
                 disabled={saving[req.id]}
               >
-                <CheckCircle className="h-3.5 w-3.5" />
+                <CircleCheckBig className="h-3.5 w-3.5" />
                 {t("Approve", "موافقة")}
               </Button>
               <Button
@@ -211,7 +211,7 @@ export default function ReviewerPortal() {
                 }}
                 disabled={saving[req.id]}
               >
-                <XCircle className="h-3.5 w-3.5" />
+                <CircleX className="h-3.5 w-3.5" />
                 {t("Reject", "رفض")}
               </Button>
             </div>
@@ -286,7 +286,7 @@ export default function ReviewerPortal() {
               <div className="text-2xl font-bold text-red-600">{metrics.criticalCount}</div>
             </div>
             <div className="rounded-xl bg-red-100/50 p-3 text-red-600">
-              <AlertTriangle className="h-5 w-5 animate-pulse" />
+              <TriangleExclamationPoint className="h-5 w-5 animate-pulse" />
             </div>
           </CardContent>
         </Card>
@@ -301,7 +301,7 @@ export default function ReviewerPortal() {
               </div>
             </div>
             <div className="rounded-xl bg-emerald-100/50 p-3 text-emerald-800">
-              <CheckCircle className="h-5 w-5" />
+              <CircleCheckBig className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
@@ -335,7 +335,7 @@ export default function ReviewerPortal() {
             [1, 2].map((i) => <Skeleton key={i} className="h-48 w-full" />)
           ) : !pending.length ? (
             <div className="py-12 text-center text-muted-foreground">
-              <CheckCircle className="mx-auto mb-2 h-10 w-10 text-emerald-400" />
+              <CircleCheckBig className="mx-auto mb-2 h-10 w-10 text-emerald-400" />
               <div className="font-medium">
                 {t("All clear — no pending requests", "لا توجد طلبات معلّقة")}
               </div>
@@ -414,7 +414,7 @@ export default function ReviewerPortal() {
                 }
                 disabled={saving[rejectionTarget.id] || !rejectionNote.trim()}
               >
-                <XCircle className="mr-2 h-4 w-4" />
+                <CircleX className="mr-2 h-4 w-4" />
                 {saving[rejectionTarget.id]
                   ? t("Rejecting...", "جاري الرفض...")
                   : t("Confirm rejection", "تأكيد الرفض")}

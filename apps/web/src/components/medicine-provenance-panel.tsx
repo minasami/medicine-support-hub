@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck, Building2, Clock3, History } from "lucide-react";
+import { BadgeCheck, BuildingComplex, Clock3, RotateCcwClock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -62,7 +62,7 @@ export function MedicineProvenancePanel({
           {t("Data provenance", "أصل البيانات")}
           {showVerified && (
             <Badge className="bg-emerald-600 text-white">
-              <Building2 className="mr-1 h-3 w-3" />
+              <BuildingComplex className="mr-1 h-3 w-3" />
               {t("Manufacturer verified", "موثق من الشركة")}
             </Badge>
           )}
@@ -86,7 +86,7 @@ export function MedicineProvenancePanel({
         {events.length > 0 && (
           <div>
             <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              <History className="h-3.5 w-3.5" />
+              <RotateCcwClock className="h-3.5 w-3.5" />
               {t("Recent verification events", "أحداث التحقق الأخيرة")}
             </div>
             <ul className="space-y-2">

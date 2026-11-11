@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
+import { LoaderCircle, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
@@ -81,7 +81,7 @@ export default function AnnotationReviewPage() {
       )}
 
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {loading && <Loader2 className="h-5 w-5 animate-spin" />}
+      {loading && <LoaderCircle className="h-5 w-5 animate-spin" />}
 
       {!loading && rows.length === 0 && (
         <p className="text-sm text-muted-foreground">

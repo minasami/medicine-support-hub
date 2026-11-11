@@ -2,8 +2,8 @@ import { FormEvent, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   ArrowRight,
-  Building2,
-  CheckCircle2,
+  BuildingComplex,
+  CircleCheck,
   HeartHandshake,
   Pill,
   Scan,
@@ -209,7 +209,7 @@ export default function Landing() {
                 cta: t("Scan or search", "امسح أو ابحث"),
               },
               {
-                icon: Building2,
+                icon: BuildingComplex,
                 title: t("Pharma companies", "شركات الأدوية"),
                 copy: t(
                   "Claim your profile, publish portfolio updates, and keep public data accurate.",
@@ -323,7 +323,7 @@ export default function Landing() {
                 ),
               ].map((line) => (
                 <li key={line} className="flex gap-2">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <span>{line}</span>
                 </li>
               ))}
@@ -352,7 +352,7 @@ export default function Landing() {
               </Button>
               <Button variant="ghost" className="justify-between h-11" onClick={() => navigate("/industry")}>
                 {t("Contribute as industry", "ساهم كقطاع صناعي")}
-                <Building2 className="h-4 w-4" />
+                <BuildingComplex className="h-4 w-4" />
               </Button>
             </div>
           </div>

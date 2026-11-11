@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
-import { ExternalLink, Globe2, Loader2, Search, ShieldCheck } from "lucide-react";
+import { ExternalLink, Earth, LoaderCircle, Search, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -111,7 +111,7 @@ export default function MedicineWorldSearchPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 pb-16" dir={ar ? "rtl" : "ltr"}>
       <div className="flex items-center gap-2">
-        <Globe2 className="h-6 w-6 text-sky-600" />
+        <Earth className="h-6 w-6 text-sky-600" />
         <h1 className="text-xl font-semibold">
           {t("World drug search", "بحث عالمي عن الدواء")}
         </h1>
@@ -136,7 +136,7 @@ export default function MedicineWorldSearchPage() {
         />
         <Button onClick={() => void run()} disabled={loading || !q.trim()}>
           {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <LoaderCircle className="h-4 w-4 animate-spin" />
           ) : (
             <Search className="h-4 w-4" />
           )}

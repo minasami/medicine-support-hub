@@ -4,15 +4,15 @@ import { useTrackRequest } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Clock, CheckCircle, Package, Truck, AlertTriangle } from "lucide-react";
+import { Search, Clock, CircleCheckBig, Package, Truck, TriangleExclamationPoint } from "lucide-react";
 
 const STATUS_STEPS = [
   { key: "pending",    en: "Submitted",          ar: "مُقدَّم",            icon: Clock },
-  { key: "approved",   en: "Clinically Approved", ar: "موافق عليه سريرياً", icon: CheckCircle },
+  { key: "approved",   en: "Clinically Approved", ar: "موافق عليه سريرياً", icon: CircleCheckBig },
   { key: "dispensed",  en: "Dispensed",           ar: "تم الصرف",           icon: Package },
   { key: "packaged",   en: "Packaged",            ar: "معبأ",               icon: Package },
   { key: "in_transit", en: "Out for Delivery",    ar: "في الطريق",          icon: Truck },
-  { key: "delivered",  en: "Delivered",           ar: "تم التوصيل",         icon: CheckCircle },
+  { key: "delivered",  en: "Delivered",           ar: "تم التوصيل",         icon: CircleCheckBig },
 ];
 
 const ORDER_MAP: Record<string, number> = {
@@ -117,7 +117,7 @@ export default function TrackOrder() {
             {isRejected ? (
               <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                 <div className="flex items-center gap-2 text-red-700 font-semibold mb-1">
-                  <AlertTriangle className="w-4 h-4" />
+                  <TriangleExclamationPoint className="w-4 h-4" />
                   {t("Request Not Approved", "الطلب غير موافق عليه")}
                 </div>
                 <p className="text-red-600 text-sm">

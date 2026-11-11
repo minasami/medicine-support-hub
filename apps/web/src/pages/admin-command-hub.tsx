@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
-  AlertCircle,
+  CircleExclamationPoint,
   ArrowRight,
-  Building2,
+  BuildingComplex,
   Check,
-  CheckCircle2,
+  CircleCheck,
   ClipboardList,
   Database,
   RefreshCw,
@@ -242,7 +242,7 @@ export default function AdminCommandHub() {
     return (
       <div className="container mx-auto max-w-lg px-4 py-16 space-y-4">
         <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>
             {t(
               "Your account does not have platform admin role. Contact a super admin if you need access.",
@@ -286,13 +286,13 @@ export default function AdminCommandHub() {
     >
       {error && (
         <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
       {message && (
         <Alert className="border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30">
-          <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+          <CircleCheck className="h-4 w-4 text-emerald-700" />
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       )}
@@ -317,7 +317,7 @@ export default function AdminCommandHub() {
                     <Badge className="bg-amber-600 text-white text-[10px]">Action</Badge>
                   )}
                   {q.tone === "ok" && q.count === 0 && (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <CircleCheck className="h-4 w-4 text-emerald-600" />
                   )}
                 </div>
                 <div className="text-3xl font-bold tracking-tight">
@@ -351,7 +351,7 @@ export default function AdminCommandHub() {
       <Card className="border-amber-500/20">
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-amber-700" />
+            <BuildingComplex className="h-4 w-4 text-amber-700" />
             {t("One-click claim approval", "اعتماد الطلبات بنقرة واحدة")}
             <Badge variant="outline" className="ml-auto text-[10px]">
               {pendingClaims.length} pending
@@ -363,7 +363,7 @@ export default function AdminCommandHub() {
             <p className="text-sm text-muted-foreground">{t("Loading claims…", "جاري التحميل…")}</p>
           ) : pendingClaims.length === 0 ? (
             <p className="text-sm text-muted-foreground flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CircleCheck className="h-4 w-4 text-emerald-600" />
               {t("No pending company representative claims.", "لا توجد طلبات معلقة لممثلي الشركات.")}
             </p>
           ) : (
@@ -479,7 +479,7 @@ export default function AdminCommandHub() {
             <div className="flex flex-wrap gap-2 pt-2">
               <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700">
                 <Link href="/admin/industry">
-                  <Building2 className="mr-1.5 h-3.5 w-3.5" />
+                  <BuildingComplex className="mr-1.5 h-3.5 w-3.5" />
                   {t("Full claims queue", "طابور الطلبات الكامل")}
                 </Link>
               </Button>

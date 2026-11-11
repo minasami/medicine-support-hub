@@ -11,7 +11,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Clock, Package, CheckCircle, Truck, XCircle } from "lucide-react";
+import { Clock, Package, CircleCheckBig, Truck, CircleX } from "lucide-react";
 
 type RequestRow = {
   id: number;
@@ -40,11 +40,11 @@ const STATUS_LABELS: Record<string, [string, string]> = {
 
 const STATUS_STEPS = [
   { key: "pending", en: "Submitted", ar: "مُقدَّم", icon: Clock },
-  { key: "approved", en: "Approved", ar: "موافق عليه", icon: CheckCircle },
+  { key: "approved", en: "Approved", ar: "موافق عليه", icon: CircleCheckBig },
   { key: "dispensed", en: "Dispensed", ar: "تم الصرف", icon: Package },
   { key: "packaged", en: "Packaged", ar: "معبأ", icon: Package },
   { key: "in_transit", en: "Out for Delivery", ar: "في الطريق", icon: Truck },
-  { key: "delivered", en: "Delivered", ar: "تم التوصيل", icon: CheckCircle },
+  { key: "delivered", en: "Delivered", ar: "تم التوصيل", icon: CircleCheckBig },
 ];
 
 const ORDER_MAP: Record<string, number> = {
@@ -62,11 +62,11 @@ const ORDER_MAP: Record<string, number> = {
 };
 
 function iconFor(status: string) {
-  if (["delivered", "completed"].includes(status)) return CheckCircle;
+  if (["delivered", "completed"].includes(status)) return CircleCheckBig;
   if (["in_transit"].includes(status)) return Truck;
   if (["dispensing", "dispensed", "packaging", "packaged"].includes(status))
     return Package;
-  if (["rejected", "cancelled"].includes(status)) return XCircle;
+  if (["rejected", "cancelled"].includes(status)) return CircleX;
   return Clock;
 }
 

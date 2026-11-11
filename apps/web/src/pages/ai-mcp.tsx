@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Bot, ExternalLink, ShieldAlert } from "lucide-react";
+import { Bot, ExternalLink, ShieldExclamationPoint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
 
@@ -68,7 +68,7 @@ export default function AiMcpPage() {
 
           <article className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
             <div className="flex items-start gap-3">
-              <ShieldAlert className="mt-0.5 h-5 w-5 text-amber-700" />
+              <ShieldExclamationPoint className="mt-0.5 h-5 w-5 text-amber-700" />
               <p className="text-sm leading-6 text-amber-950">
                 {t(
                   "Do not send national IDs, policy numbers, or card numbers to this server. Prices are catalog snapshots.",

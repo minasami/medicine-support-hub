@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, ChevronsUpDown, PlusCircle, X } from "lucide-react";
+import { Check, ChevronsUpDown, CirclePlus, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -239,7 +239,7 @@ export function SearchableMultiCombobox({
                       className="w-full justify-start text-xs font-medium"
                       onClick={() => commitCustom(searchQuery)}
                     >
-                      <PlusCircle className="mr-2 h-4 w-4 text-primary" />
+                      <CirclePlus className="mr-2 h-4 w-4 text-primary" />
                       {t("Add", "إضافة")} "{searchQuery.trim()}"
                     </Button>
                   )}
@@ -258,7 +258,7 @@ export function SearchableMultiCombobox({
                       }}
                       className="text-primary font-medium border-b mb-1 pb-2 cursor-pointer"
                     >
-                      <PlusCircle className="mr-2 h-4 w-4 shrink-0" />
+                      <CirclePlus className="mr-2 h-4 w-4 shrink-0" />
                       <span className="flex-1 truncate">
                         {searchQuery.trim() ? (
                           <>

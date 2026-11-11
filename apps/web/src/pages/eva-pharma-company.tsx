@@ -6,10 +6,10 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
-  Building2,
+  BuildingComplex,
   Database,
   ExternalLink,
-  Globe2,
+  Earth,
   Search,
 } from "lucide-react";
 import { EntitySocialPanel } from "@/components/entity-social-panel";
@@ -142,7 +142,7 @@ export default function EvaPharmaCompanyPage() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-              <Building2 className="h-4 w-4" />
+              <BuildingComplex className="h-4 w-4" />
               {t(
                 "Healthcare company and medicine portfolio",
                 "شركة رعاية صحية ومحفظة أدوية",
@@ -171,7 +171,7 @@ export default function EvaPharmaCompanyPage() {
                 rel="noreferrer"
                 className="mt-4 inline-flex items-center font-semibold text-primary"
               >
-                <Globe2 className="mr-2 h-4 w-4" />
+                <Earth className="mr-2 h-4 w-4" />
                 {t("Company website", "موقع الشركة")}
                 <ExternalLink className="ml-1 h-3.5 w-3.5" />
               </a>
@@ -235,7 +235,7 @@ export default function EvaPharmaCompanyPage() {
           </div>
           <Button asChild variant="outline" size="sm" className="shrink-0 rounded-xl">
             <a href={companyProductsFilterUrl(official.display_name || "EVA Pharma")}>
-              <Building2 className="mr-1.5 h-4 w-4" />
+              <BuildingComplex className="mr-1.5 h-4 w-4" />
               {t("Filter catalog", "تصفية الكتالوج")}
             </a>
           </Button>

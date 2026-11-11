@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ScanLine, Sparkles, Loader2, Keyboard } from "lucide-react";
+import { ScanLine, Sparkles, LoaderCircle, Keyboard } from "lucide-react";
 import { BarcodeScanner, BarcodeLookupBusy } from "@/components/barcode-scanner";
 import { ProductActionCard } from "@/components/product-action-card";
 import { lookupBarcode, type BarcodeHit } from "@/lib/barcode-lookup";
@@ -395,7 +395,7 @@ export default function BarcodeScanPage() {
                   onClick={() => void runGemma(hit)}
                 >
                   {gemmaBusy ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
                   ) : (
                     <Sparkles className="mr-2 h-4 w-4 text-violet-600" />
                   )}

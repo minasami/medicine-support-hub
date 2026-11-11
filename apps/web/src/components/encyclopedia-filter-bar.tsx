@@ -1,4 +1,4 @@
-import { Filter, X } from "lucide-react";
+import { Funnel, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
@@ -66,7 +66,7 @@ export function EncyclopediaFilterBar({
               : "border-border bg-background text-muted-foreground"
           }`}
         >
-          <Filter className="h-3.5 w-3.5" />
+          <Funnel className="h-3.5 w-3.5" />
           {t("Filters", "تصفية")}
           {active ? <span className="rounded-full bg-teal-700 px-1.5 text-[10px] text-white">{active}</span> : null}
         </button>

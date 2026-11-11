@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { ImageIcon, Loader2, Search } from "lucide-react";
+import { Image, LoaderCircle, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -115,7 +115,7 @@ export default function AdminPackshotQueuePage() {
     <div className="container mx-auto max-w-4xl space-y-4 px-4 py-8" dir={ar ? "rtl" : "ltr"}>
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
-          <ImageIcon className="h-6 w-6" />
+          <Image className="h-6 w-6" />
           {t("Packshot review queue", "قائمة مراجعة صور العبوات")}
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
@@ -134,7 +134,7 @@ export default function AdminPackshotQueuePage() {
           className="rounded-xl"
         />
         <Button type="submit" disabled={loading} className="rounded-xl gap-2">
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+          {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           {t("Scan", "فحص")}
         </Button>
       </form>

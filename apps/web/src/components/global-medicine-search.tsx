@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
-import { Clock3, Search, Trash2, X } from "lucide-react";
+import { Clock3, Search, Trash, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
@@ -436,7 +436,7 @@ export function GlobalMedicineSearch({
                   onClick={clearRecentSearches}
                   className="h-8 gap-1 px-2 text-xs"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash className="h-3.5 w-3.5" />
                   {t("Clear", "مسح")}
                 </Button>
               </div>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
 import {
   ArrowLeft,
-  BarChart3,
+  ChartColumn,
   ClipboardCheck,
   FileText,
   Gavel,
@@ -88,7 +88,7 @@ export default function PilotCommandCenterPage() {
           "نظرة على المستوى القيادي للتغطية والتسليم والميزانية والجدول والأداء.",
         ),
         href: `/workspace/pilot-executive/${id}`,
-        icon: BarChart3,
+        icon: ChartColumn,
       },
       {
         title: t("Governance", "الحوكمة"),

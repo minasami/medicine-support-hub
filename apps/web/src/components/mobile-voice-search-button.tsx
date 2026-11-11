@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Loader2 } from "lucide-react";
+import { Mic, MicOff, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -165,7 +165,7 @@ export function MobileVoiceSearchButton({
         onClick={() => (listening ? stop() : start())}
       >
         {listening ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <LoaderCircle className="h-4 w-4 animate-spin" />
         ) : error ? (
           <MicOff className="h-4 w-4" />
         ) : (

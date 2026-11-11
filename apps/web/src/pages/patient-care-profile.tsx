@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
 import {
   Activity,
-  AlertCircle,
+  CircleExclamationPoint,
   CalendarDays,
   FileHeart,
   FlaskConical,
@@ -208,7 +208,7 @@ export default function PatientCareProfile() {
     return (
       <main className="container mx-auto max-w-2xl px-4 py-10">
         <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>
             {error || t("Patient profile unavailable.", "ملف المريض غير متاح.")}
           </AlertDescription>

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Check, CheckCircle2, ExternalLink, Image, Search, XCircle } from "lucide-react";
+import { Check, CircleCheck, ExternalLink, Image, Search, CircleX } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

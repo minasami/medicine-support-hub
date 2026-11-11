@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import {
-  AlertCircle,
-  Building2,
-  CheckCircle2,
+  CircleExclamationPoint,
+  BuildingComplex,
+  CircleCheck,
   Globe,
   KeyRound,
   LogOut,
@@ -166,7 +166,7 @@ export default function AccountPage() {
           <CardContent className="p-6 space-y-3">
             {oauthFailed ? (
               <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
+                <CircleExclamationPoint className="h-4 w-4" />
                 <AlertDescription>
                   {t(
                     "Google sign-in did not finish. Please try again, or continue with email.",
@@ -334,7 +334,7 @@ export default function AccountPage() {
                     {t("Official Corporate Portal", "البوابة الرسمية للمصنعين")}
                   </Badge>
                   <CardTitle className="text-2xl font-bold flex items-center gap-2">
-                    <Building2 className="h-6 w-6 text-emerald-200" />
+                    <BuildingComplex className="h-6 w-6 text-emerald-200" />
                     {t(
                       `Verified Company Representative Portal (${repMembership.roleLabel})`,
                       `بوابة ممثل الشركة المعتمد (${repMembership.roleLabel})`,
@@ -382,7 +382,7 @@ export default function AccountPage() {
             <div className="space-y-6">
               <div className="rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 p-6 text-white shadow-xl space-y-3">
                 <div className="flex items-center gap-2.5 font-bold text-xl">
-                  <AlertCircle className="h-6 w-6 text-amber-200" />
+                  <CircleExclamationPoint className="h-6 w-6 text-amber-200" />
                   {t("Pending Representative Verification", "في انتظار توثيق ممثل الشركة")}
                 </div>
                 <p className="text-sm text-amber-50 leading-relaxed">
@@ -414,7 +414,7 @@ export default function AccountPage() {
           <CardContent className="p-6 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
             <div className="space-y-1">
               <h3 className="font-bold text-lg text-emerald-900 dark:text-emerald-100 flex items-center gap-2 justify-center md:justify-start">
-                <Building2 className="h-5 w-5 text-emerald-600" />
+                <BuildingComplex className="h-5 w-5 text-emerald-600" />
                 {t(
                   "Are you a Pharmaceutical Manufacturer or Brand Owner?",
                   "هل أنت ممثل لشركة أدوية أو مالك علامة تجارية؟",
@@ -470,14 +470,14 @@ export default function AccountPage() {
         <CardContent className="space-y-4">
           {passwordMsg && (
             <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CircleCheck className="h-4 w-4 text-emerald-600" />
               <AlertDescription>{passwordMsg}</AlertDescription>
             </Alert>
           )}
 
           {passwordErr && (
             <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
+              <CircleExclamationPoint className="h-4 w-4" />
               <AlertDescription>{passwordErr}</AlertDescription>
             </Alert>
           )}

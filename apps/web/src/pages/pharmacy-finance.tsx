@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Download, PlusCircle, RefreshCw, Store } from "lucide-react";
+import { CircleExclamationPoint, Download, CirclePlus, RefreshCw, Store } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -284,7 +284,7 @@ export default function PharmacyFinance() {
 
       {error && (
         <Alert variant="destructive" className="mb-4">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -316,7 +316,7 @@ export default function PharmacyFinance() {
               onClick={() => void createBranch()}
               disabled={saving || !branchName.trim()}
             >
-              <PlusCircle className="mr-2 h-4 w-4" />
+              <CirclePlus className="mr-2 h-4 w-4" />
               {t("Create branch", "إنشاء فرع")}
             </Button>
           </CardContent>

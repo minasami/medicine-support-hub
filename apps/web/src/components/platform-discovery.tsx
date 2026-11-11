@@ -5,14 +5,14 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Briefcase,
-  Building2,
+  BuildingComplex,
   Dna,
   FlaskConical,
   GraduationCap,
   Handshake,
   HeartPulse,
   Hospital,
-  Layers3,
+  Layers,
   LayoutDashboard,
   LifeBuoy,
   Network,
@@ -107,7 +107,7 @@ export const DISCOVERY_TILES: DiscoveryTile[] = [
     descAr: "إفصاحات المخزون للشركات، بلاغات النقص ومراكز الاتصال المباشر.",
     badgeEn: "Industry Ops",
     badgeAr: "قطاع الأدوية",
-    icon: Building2,
+    icon: BuildingComplex,
     accent: "indigo",
     metricEn: "1,850+ Entities",
     metricAr: "أكثر من 1850 شركة",
@@ -206,7 +206,7 @@ export function PlatformDiscovery({ currentHref }: { currentHref?: string }) {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b pb-4 md:pb-6">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              <Layers3 className="h-4 w-4" />
+              <Layers className="h-4 w-4" />
               <span>{t("Explore more", "استكشف المزيد")}</span>
             </div>
             <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">

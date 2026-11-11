@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { ArrowRight, CheckCircle2, Network, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, CircleCheck, Network, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
 import { platformLogoUrl, publicAssetUrl } from "@/lib/brand-assets";
@@ -171,7 +171,7 @@ export default function BrandPage() {
             </p>
           </article>
           <article className="rounded-2xl border p-6">
-            <CheckCircle2 className="h-7 w-7 text-emerald-600" />
+            <CircleCheck className="h-7 w-7 text-emerald-600" />
             <h3 className="mt-4 text-xl font-bold">
               {t("Medicine access", "الوصول إلى الدواء")}
             </h3>

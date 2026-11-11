@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { FileUp, Globe2, ScanLine, Search, WifiOff } from "lucide-react";
+import { FileUp, Earth, ScanLine, Search, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
 import { WorldMissPreview } from "@/components/world-miss-preview";
@@ -81,7 +81,7 @@ export function CatalogEmptyState({
       <div className="mt-5 flex flex-col items-center gap-3">
         <Link href={q ? `/world-search?q=${encodeURIComponent(q)}` : "/world-search"}>
           <Button className="min-h-11 rounded-xl gap-2 bg-emerald-600 px-6 hover:bg-emerald-700">
-            <Globe2 className="h-4 w-4" />
+            <Earth className="h-4 w-4" />
             {t("World search", "بحث عالمي")}
           </Button>
         </Link>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Upload, FileSpreadsheet, CircleExclamationPoint, CircleCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -390,19 +390,19 @@ export function CompanyStockCsvImport({
 
         {error && (
           <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
+            <CircleExclamationPoint className="h-4 w-4" />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         {warning && (
           <Alert className="border-amber-500/40 bg-amber-50 dark:bg-amber-950/30">
-            <AlertCircle className="h-4 w-4 text-amber-700" />
+            <CircleExclamationPoint className="h-4 w-4 text-amber-700" />
             <AlertDescription>{warning}</AlertDescription>
           </Alert>
         )}
         {message && (
           <Alert className="border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30">
-            <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+            <CircleCheck className="h-4 w-4 text-emerald-700" />
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         )}

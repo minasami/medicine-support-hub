@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { TriangleExclamationPoint, RefreshCw } from "lucide-react";
 import {
   getCanonicalIdMapError,
   getCanonicalIdMapStatus,
@@ -96,7 +96,7 @@ export function CanonicalMapStatusBanner({
       }`}
     >
       <div className="flex min-w-0 items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 opacity-80" />
+        <TriangleExclamationPoint className="mt-0.5 h-4 w-4 shrink-0 opacity-80" />
         <div className="min-w-0">
           <p className="font-semibold">{title}</p>
           {!compact && <p className="mt-0.5 text-xs opacity-90">{body}</p>}

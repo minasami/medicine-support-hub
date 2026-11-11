@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
-  AlertCircle,
-  Building2,
-  CheckCircle2,
+  CircleExclamationPoint,
+  BuildingComplex,
+  CircleCheck,
   ChevronDown,
-  FileCheck2,
+  FileCheckCorner,
   FileSpreadsheet,
-  Globe2,
+  Earth,
   Layers,
   Mail,
   Paperclip,
@@ -15,7 +15,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
-  UploadCloud,
+  CloudUpload,
   User,
   UserCheck,
   X,
@@ -296,7 +296,7 @@ export default function IndustryContributionNetwork() {
       <Card className="border-emerald-500/20 shadow-xl overflow-hidden">
         <CardHeader className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 text-white p-6">
           <CardTitle className="text-xl flex items-center gap-2">
-            <Building2 className="h-6 w-6 text-emerald-200" />
+            <BuildingComplex className="h-6 w-6 text-emerald-200" />
             {t("Representative Authorization Application", "طلب توثيق وملاءمة ممثل شركة")}
           </CardTitle>
           <CardDescription className="text-emerald-100 text-xs mt-1">
@@ -310,14 +310,14 @@ export default function IndustryContributionNetwork() {
         <CardContent className="p-6 space-y-6">
           {error && (
             <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
+              <CircleExclamationPoint className="h-4 w-4" />
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
           {message && (
             <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CircleCheck className="h-4 w-4 text-emerald-600" />
               <AlertDescription>{message}</AlertDescription>
             </Alert>
           )}
@@ -326,7 +326,7 @@ export default function IndustryContributionNetwork() {
             {/* 1. SEARCHABLE COMPANY PICKER WITH ADD NEW OPTION */}
             <div className="space-y-2">
               <Label className="text-sm font-bold flex items-center gap-2 text-foreground">
-                <Building2 className="h-4 w-4 text-emerald-600" />
+                <BuildingComplex className="h-4 w-4 text-emerald-600" />
                 {t("Pharmaceutical Company", "الشركة الدوائية / المنشأة المصنعة")} *
               </Label>
 
@@ -379,7 +379,7 @@ export default function IndustryContributionNetwork() {
                         >
                           <span>{comp.company_name}</span>
                           {claimDraft.companyName === comp.company_name && (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                            <CircleCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                           )}
                         </button>
                       ))}
@@ -475,7 +475,7 @@ export default function IndustryContributionNetwork() {
             {/* 3. DOCUMENT UPLOAD (PROOF OF RELATION TO COMPANY) */}
             <div className="space-y-2 border-t pt-4">
               <Label className="text-xs font-bold flex items-center gap-2">
-                <UploadCloud className="h-4 w-4 text-emerald-600" />
+                <CloudUpload className="h-4 w-4 text-emerald-600" />
                 {t("Upload Proof of Authorization Document", "تحميل وثيقة إثبات التفويض أو الصفة بالشركة")} *
               </Label>
               <p className="text-[11px] text-muted-foreground">
@@ -507,7 +507,7 @@ export default function IndustryContributionNetwork() {
                   </div>
                 ) : (
                   <label className="cursor-pointer flex flex-col items-center justify-center space-y-2">
-                    <UploadCloud className="h-8 w-8 text-emerald-600 animate-bounce" />
+                    <CloudUpload className="h-8 w-8 text-emerald-600 animate-bounce" />
                     <span className="text-xs font-bold text-foreground">
                       {t("Click to choose document file or drag & drop here", "اضغط لاختيار ملف الوثيقة أو اسحبه هنا")}
                     </span>

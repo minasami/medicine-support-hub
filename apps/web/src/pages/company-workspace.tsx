@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BriefcaseBusiness,
-  Building2,
+  BuildingComplex,
   Database,
   MapPin,
   Users,
@@ -50,7 +50,7 @@ type Company = {
 type TabId = "profile" | "team" | "medicines" | "distribution" | "jobs";
 
 const TABS: { id: TabId; labelEn: string; labelAr: string; icon: React.ElementType }[] = [
-  { id: "profile", labelEn: "Profile", labelAr: "الملف", icon: Building2 },
+  { id: "profile", labelEn: "Profile", labelAr: "الملف", icon: BuildingComplex },
   { id: "team", labelEn: "Team", labelAr: "الفريق", icon: Users },
   { id: "medicines", labelEn: "Medicines", labelAr: "الأدوية", icon: Database },
   { id: "distribution", labelEn: "Distribution", labelAr: "التوزيع", icon: MapPin },

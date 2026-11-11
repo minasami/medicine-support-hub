@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { CheckCircle2, Mail, ShieldCheck, Smartphone, Trash2, Archive, Clock } from "lucide-react";
+import { CircleCheck, Mail, ShieldCheck, Smartphone, Trash, Archive, Clock } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ export default function AccountDeletionPage() {
 
       {justDeleted && (
         <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <CircleCheck className="h-4 w-4 text-emerald-600" />
           <AlertDescription>
             {t("Your account and its data were deleted. You have been signed out.", "تم حذف حسابك وبياناته، وتم تسجيل خروجك.")}
           </AlertDescription>
@@ -121,7 +121,7 @@ export default function AccountDeletionPage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-          <Trash2 className="h-5 w-5 text-red-600" />
+          <Trash className="h-5 w-5 text-red-600" />
           {t("Data that is deleted", "البيانات التي تُحذف")}
         </h2>
         <ul className="list-disc ps-5 space-y-1.5 text-sm text-muted-foreground">

@@ -6,7 +6,7 @@ import { isNativePlatform } from "@/lib/native-oauth";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle2, Link2, Loader2 } from "lucide-react";
+import { CircleCheck, Link2, LoaderCircle } from "lucide-react";
 
 /** Account > Sign-in methods: link Google to the signed-in (email/password) account. */
 export function LinkGoogleCard() {
@@ -64,7 +64,7 @@ export function LinkGoogleCard() {
         <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
           {status === "ok" ? (
             <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden />
+              <CircleCheck className="h-4 w-4 text-emerald-600" aria-hidden />
               <AlertDescription>{t("Google is now linked to your account.", "تم ربط Google بحسابك.")}</AlertDescription>
             </Alert>
           ) : status === "failed" ? (
@@ -85,12 +85,12 @@ export function LinkGoogleCard() {
         </div>
         {linked === null ? (
           <p className="text-sm text-muted-foreground flex items-center gap-2" role="status" aria-live="polite">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
             {t("Checking sign-in methods…", "جارٍ التحقق من طرق تسجيل الدخول…")}
           </p>
         ) : linked === true ? (
           <p className="text-sm flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden />
+            <CircleCheck className="h-4 w-4 text-emerald-600" aria-hidden />
             {t("Google is linked.", "Google مرتبط.")}
           </p>
         ) : native ? (

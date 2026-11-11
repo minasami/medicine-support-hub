@@ -7,14 +7,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 import {
-  BarChart3,
+  ChartColumn,
   ClipboardList,
   Handshake,
   Pill,
   ShoppingCart,
   Users,
   Wallet,
-  AlertCircle,
+  CircleExclamationPoint,
   RefreshCw,
 } from "lucide-react";
 
@@ -141,7 +141,7 @@ export default function NgoDashboard() {
       {
         label: t("Impact", "الأثر"),
         href: "/ngo/impact",
-        icon: BarChart3,
+        icon: ChartColumn,
         description: t(
           "Treatment months, disease mix, cost indicators, and donor reports.",
           "أشهر العلاج ومزيج الأمراض ومؤشرات التكلفة وتقارير المانحين.",
@@ -336,7 +336,7 @@ export default function NgoDashboard() {
       )}
       {error && (
         <Alert variant="destructive" className="mb-6">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}

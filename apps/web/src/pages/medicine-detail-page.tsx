@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { Link, useLocation, useRoute } from "wouter";
-import { AlertCircle, ArrowLeft, Share2, ShieldCheck } from "lucide-react";
+import { CircleExclamationPoint, ArrowLeft, Share2, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -348,7 +348,7 @@ export default function MedicineDetailPage() {
         data-testid={unavailable ? "medicine-unavailable" : "medicine-load-error"}
       >
         <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>
             {unavailable
               ? t(

@@ -1,10 +1,10 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
-  AlertCircle,
-  Building2,
+  CircleExclamationPoint,
+  BuildingComplex,
   Check,
-  FileCheck2,
+  FileCheckCorner,
   Handshake,
   RefreshCw,
   ShieldCheck,
@@ -277,7 +277,7 @@ export default function AdminHealthcareNetwork() {
       </section>
       {error && (
         <Alert variant="destructive" className="mt-5">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -305,7 +305,7 @@ export default function AdminHealthcareNetwork() {
 
       <section className="mt-9">
         <h2 className="flex items-center gap-2 text-2xl font-bold">
-          <FileCheck2 className="h-5 w-5" />
+          <FileCheckCorner className="h-5 w-5" />
           Entity claims and creations
         </h2>
         <div className="mt-4 grid gap-4 xl:grid-cols-2">

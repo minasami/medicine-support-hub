@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck, Building2, Database, Loader2, Network, RefreshCw, Search } from "lucide-react";
+import { BadgeCheck, BuildingComplex, Database, LoaderCircle, Network, RefreshCw, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -110,7 +110,7 @@ export default function CompanyProfiles() {
             <p className="mt-3 max-w-4xl text-muted-foreground">{t("Explore separate company profiles generated from the live medicine encyclopedia. Toll manufacturers, direct manufacturers, and trademark owners are modeled as distinct entities, with every relationship linked back to canonical medicine pages. Official company statements remain separately verified and attributed.", "استكشف ملفات شركات منفصلة مولدة من موسوعة الأدوية الحية. يتم تمثيل المصنعين المباشرين والمصنعين لحساب الغير ومالكي العلامات التجارية ككيانات مستقلة، مع ربط كل علاقة بصفحات الأدوية الموحدة. تظل بيانات الشركات الرسمية موثقة ومنسوبة بشكل منفصل.")}</p>
           </div>
           <a href="/industry" className="inline-flex items-center justify-center rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground">
-            <Building2 className="mr-2 h-4 w-4" />
+            <BuildingComplex className="mr-2 h-4 w-4" />
             {t("Create or claim a profile", "إنشاء أو المطالبة بملف")}
           </a>
         </div>
@@ -312,7 +312,7 @@ export default function CompanyProfiles() {
       {companies.length < total && (
         <div className="mt-6 flex justify-center">
           <Button variant="outline" disabled={loading} onClick={() => void load(appliedQuery, companies.length, true)}>
-            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {loading && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
             {t("Load more companies", "تحميل المزيد من الشركات")}
           </Button>
         </div>

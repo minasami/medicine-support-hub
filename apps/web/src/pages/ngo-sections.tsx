@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  BarChart3,
+  ChartColumn,
   Handshake,
   Pill,
   ShoppingCart,
@@ -253,7 +253,7 @@ export function NgoImpactPage() {
       {...chrome}
       title={t("Impact Reporting", "تقارير الأثر")}
       badge={t("NGO Public Health", "الصحة العامة للجمعية")}
-      icon={BarChart3}
+      icon={ChartColumn}
       description={t(
         "Review treatment months funded, disease categories, budget use, and transparent health-impact assumptions.",
         "مراجعة أشهر العلاج الممولة وفئات الأمراض واستخدام الميزانية وافتراضات الأثر الصحي الشفافة.",

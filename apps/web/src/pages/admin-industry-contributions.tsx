@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Component, ReactNode, useEffect, useMemo, useState } from "react";
 import {
-  AlertCircle,
-  Building2,
+  CircleExclamationPoint,
+  BuildingComplex,
   Check,
-  FileCheck2,
+  FileCheckCorner,
   FileDown,
   MapPin,
   Phone,
@@ -383,7 +383,7 @@ export default function AdminIndustryContributions() {
 
       {error && (
         <Alert variant="destructive" className="mt-6">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -452,7 +452,7 @@ export default function AdminIndustryContributions() {
           </SafeBoundary>
 
           <QueueSection
-            icon={Building2}
+            icon={BuildingComplex}
             title="Company profile claims"
             empty="No company claims need review."
           >
@@ -539,7 +539,7 @@ export default function AdminIndustryContributions() {
                               </a>
                             ) : (
                               <Button size="sm" variant="outline" onClick={() => void prepareDocument(path)} disabled={saving === `document:${path}`}>
-                                <FileCheck2 className="mr-1 h-3.5 w-3.5" />
+                                <FileCheckCorner className="mr-1 h-3.5 w-3.5" />
                                 Sign Document URL ({path.split("/").pop()})
                               </Button>
                             )}
@@ -612,7 +612,7 @@ function QueueSection({
   empty,
   children,
 }: {
-  icon: typeof Building2;
+  icon: typeof BuildingComplex;
   title: string;
   empty: string;
   children: React.ReactNode;

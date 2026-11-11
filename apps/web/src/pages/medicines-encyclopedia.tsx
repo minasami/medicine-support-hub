@@ -1,12 +1,12 @@
 import { rememberRecentSearch } from "@/lib/recent-searches";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle,
-  Building2,
-  Globe2,
+  CircleExclamationPoint,
+  BuildingComplex,
+  Earth,
   LayoutGrid,
   LayoutList,
-  Loader2,
+  LoaderCircle,
   Rows3,
   Scan,
   Search,
@@ -302,7 +302,7 @@ export default function MedicinesEncyclopediaPage() {
           </div>
           <Link href={query.trim() ? `/world-search?q=${encodeURIComponent(query.trim())}` : "/world-search"}>
             <Button variant="ghost" size="sm" className="gap-1.5 text-teal-700 h-11 min-h-11 shrink-0 sm:h-8 sm:min-h-8">
-              <Globe2 className="h-4 w-4" />
+              <Earth className="h-4 w-4" />
               {t("World", "عالمي")}
             </Button>
           </Link>
@@ -322,7 +322,7 @@ export default function MedicinesEncyclopediaPage() {
               className="absolute start-2.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:text-emerald-700"
               aria-label={t("Search", "بحث")}
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             </button>
             <Input
               ref={inputRef}
@@ -416,7 +416,7 @@ export default function MedicinesEncyclopediaPage() {
 
       {error && !offline ? (
         <Alert className="mb-3 border-amber-500/30 bg-amber-50/80 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>
             {t(
               "The catalog is taking longer than usual. Check your connection and try again — or scan a barcode.",
@@ -430,7 +430,7 @@ export default function MedicinesEncyclopediaPage() {
         <section className="mb-4">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold flex items-center gap-1.5">
-              <Building2 className="h-4 w-4 text-emerald-700" />
+              <BuildingComplex className="h-4 w-4 text-emerald-700" />
               {t("Companies", "الشركات")}
             </h2>
             <Badge variant="secondary" className="text-[11px]">
@@ -663,7 +663,7 @@ export default function MedicinesEncyclopediaPage() {
           </div>
           <div ref={sentinelRef} className="h-6" />
           <div className="flex justify-center pt-2 pb-8">
-            {loadingMore ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}
+            {loadingMore ? <LoaderCircle className="h-4 w-4 animate-spin text-muted-foreground" /> : null}
             {!loadingMore && hasMore ? (
               <Button variant="ghost" size="sm" className="rounded-full text-xs" onClick={loadMore}>
                 {t("Show more", "عرض المزيد")}
