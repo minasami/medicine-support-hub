@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { AlertCircle, ArrowLeft, CheckCircle2, RefreshCw } from "lucide-react";
+import { CircleExclamationPoint, ArrowLeft, CircleCheck, RefreshCw } from "lucide-react";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -141,7 +141,7 @@ export default function PilotReadinessPage() {
       </div>
       {error && (
         <Alert variant="destructive" className="mb-6">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -177,7 +177,7 @@ export default function PilotReadinessPage() {
                   key={label}
                   className="flex items-center gap-3 rounded-lg border p-3"
                 >
-                  <CheckCircle2
+                  <CircleCheck
                     className={
                       done ? "h-5 w-5 text-emerald-600" : "h-5 w-5 text-slate-300"
                     }

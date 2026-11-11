@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import {
   Activity,
   CalendarDays,
-  CheckCircle2,
+  CircleCheck,
   ClipboardList,
   FileHeart,
   FlaskConical,
@@ -661,7 +661,7 @@ export default function CareWorkspace() {
       )}
       {notice && (
         <Alert className="mt-5">
-          <CheckCircle2 className="h-4 w-4" />
+          <CircleCheck className="h-4 w-4" />
           <AlertDescription>{notice}</AlertDescription>
         </Alert>
       )}

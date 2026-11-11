@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowRight, BookOpen, CheckCircle2, GraduationCap, LockKeyhole, Network, ShieldCheck, Stethoscope } from "lucide-react";
+import { Activity, ArrowRight, BookOpen, CircleCheck, GraduationCap, LockKeyhole, Network, ShieldCheck, Stethoscope } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -189,7 +189,7 @@ export default function HealthcareJourney() {
                 <ul className="grid gap-2 text-sm sm:grid-cols-2">
                   {stage.required_capabilities.slice(0, 4).map((capability) => (
                     <li key={capability} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                      <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                       <span>{capability}</span>
                     </li>
                   ))}

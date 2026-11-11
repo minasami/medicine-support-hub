@@ -1,5 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle } from "lucide-react";
+import { CircleExclamationPoint } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import PartnershipLeadsPage from "@/pages/partnership-leads";
 import PilotWorkspacePage from "@/pages/pilot-workspace";
@@ -20,7 +20,7 @@ export default function NotFound() {
       <Card className="w-full max-w-md mx-4">
         <CardContent className="pt-6">
           <div className="flex mb-4 gap-2">
-            <AlertCircle className="h-8 w-8 text-red-500" />
+            <CircleExclamationPoint className="h-8 w-8 text-red-500" />
             <h1 className="text-2xl font-bold text-gray-900">
               {t("404 Page Not Found", "404 الصفحة غير موجودة")}
             </h1>

@@ -3,12 +3,12 @@ import {
   Check,
   CloudUpload,
   ExternalLink,
-  Globe2,
-  Loader2,
+  Earth,
+  LoaderCircle,
   Sparkles,
   BookOpen,
   ShieldCheck,
-  ImageIcon,
+  Image,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -318,7 +318,7 @@ export function MedicineWebEnrichmentPanel({ product, onApplied }: Props) {
 
         {loading && (
           <div className="flex items-center gap-2 text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <LoaderCircle className="h-4 w-4 animate-spin" />
             {t("Searching…", "جاري البحث…")}
           </div>
         )}
@@ -339,7 +339,7 @@ export function MedicineWebEnrichmentPanel({ product, onApplied }: Props) {
             />
             <div className="min-w-0 flex-1 space-y-1 text-xs">
               <p className="flex items-center gap-1 font-medium">
-                <ImageIcon className="h-3.5 w-3.5" />
+                <Image className="h-3.5 w-3.5" />
                 {displayImageKind === "structure"
                   ? t("Chemical structure (PubChem)", "التركيب الكيميائي (PubChem)")
                   : displayImageKind === "packshot"
@@ -412,7 +412,7 @@ export function MedicineWebEnrichmentPanel({ product, onApplied }: Props) {
               disabled={applied || persisting}
             >
               {persisting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
               ) : isAdmin ? (
                 <CloudUpload className="h-3.5 w-3.5" />
               ) : (
@@ -521,7 +521,7 @@ export function MedicineWebEnrichmentPanel({ product, onApplied }: Props) {
         )}
 
         <div className="flex flex-wrap gap-2 pt-1">
-          <Globe2 className="h-3.5 w-3.5 text-muted-foreground" />
+          <Earth className="h-3.5 w-3.5 text-muted-foreground" />
           {links.map((l) => (
             <a
               key={l.source + l.url}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Activity, AlertCircle, Building2, Database, FolderKanban, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { Activity, CircleExclamationPoint, BuildingComplex, Database, FolderKanban, RefreshCw, ShieldCheck, Users } from "lucide-react";
 import { AdminFounderCrm } from "@/components/admin-founder-crm";
 import { AdminMedicineImages } from "@/components/admin-medicine-images";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -141,7 +141,7 @@ export default function AdminPortal() {
 
   useEffect(() => { void load(); }, []);
 
-  if (!session?.access_token) return <div className="container mx-auto max-w-xl px-4 py-10"><Alert variant="destructive" className="mb-4"><AlertCircle className="h-4 w-4" /><AlertDescription>{t("Please sign in first.", "يرجى تسجيل الدخول أولًا.")}</AlertDescription></Alert><Button asChild><Link href="/portal">{t("Go to staff portal", "الذهاب لبوابة الموظفين")}</Link></Button></div>;
+  if (!session?.access_token) return <div className="container mx-auto max-w-xl px-4 py-10"><Alert variant="destructive" className="mb-4"><CircleExclamationPoint className="h-4 w-4" /><AlertDescription>{t("Please sign in first.", "يرجى تسجيل الدخول أولًا.")}</AlertDescription></Alert><Button asChild><Link href="/portal">{t("Go to staff portal", "الذهاب لبوابة الموظفين")}</Link></Button></div>;
 
   return (
     <main className="container mx-auto max-w-7xl px-4 py-8">
@@ -156,7 +156,7 @@ export default function AdminPortal() {
       </header>
 
       {loading && <p className="mb-4 text-muted-foreground">{t("Loading…", "جاري التحميل…")}</p>}
-      {error && <Alert variant="destructive" className="mb-4"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
+      {error && <Alert variant="destructive" className="mb-4"><CircleExclamationPoint className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
       {message && <Alert className="mb-4"><AlertDescription>{message}</AlertDescription></Alert>}
 
       {!loading && isAdmin && (
@@ -184,13 +184,13 @@ export default function AdminPortal() {
               <DataList title={t("Programs", "البرامج")} icon={FolderKanban} empty={t("No programs yet.", "لا توجد برامج بعد.")}>{programs.map(program => <Link key={program.id} href={`/workspace/programs/${program.id}`} className="block rounded-lg border p-3 transition hover:bg-muted/40"><div className="flex justify-between gap-3"><div><div className="font-semibold">{program.name}</div><div className="text-xs text-muted-foreground">{program.organizations?.name || t("Unknown organization", "منظمة غير معروفة")} • {Number(program.budget_amount || 0).toLocaleString()} {program.currency}</div></div><Badge>{program.status}</Badge></div></Link>)}</DataList>
               <DataList title={t("Beneficiaries", "المستفيدون")} icon={Users} empty={t("No beneficiaries yet.", "لا يوجد مستفيدون بعد.")}>{beneficiaries.map(beneficiary => <Link key={beneficiary.id} href={`/workspace/beneficiaries/${beneficiary.id}`} className="block rounded-lg border p-3 transition hover:bg-muted/40"><div className="flex justify-between gap-3"><div><div className="font-semibold">{beneficiary.full_name}</div><div className="text-xs text-muted-foreground">{beneficiary.organizations?.name || t("Unknown organization", "منظمة غير معروفة")} • {beneficiary.programs?.name || t("Unassigned", "غير معيّن")}</div><div className="text-xs text-muted-foreground">{[beneficiary.primary_condition, beneficiary.city].filter(Boolean).join(" • ") || t("No details", "بدون تفاصيل")}</div></div><Badge variant="secondary">{beneficiary.risk_level}</Badge></div></Link>)}</DataList>
               <DataList title={t("Recent timeline events", "أحدث أحداث الجدول")} icon={Activity} empty={t("No events yet.", "لا توجد أحداث بعد.")}>{events.map(event => <div key={event.id} className="rounded-lg border p-3"><div className="flex justify-between gap-3"><div><div className="font-semibold">{event.title}</div><div className="text-xs text-muted-foreground">{event.beneficiaries?.full_name || event.beneficiary_id} • {new Date(event.event_date).toLocaleString()}</div></div><Badge variant="outline">{event.event_type.replaceAll("_", " ")}</Badge></div></div>)}</DataList>
-              <DataList title={t("Organization members", "أعضاء المنظمات")} icon={Building2} empty={t("No organization members yet.", "لا يوجد أعضاء منظمات بعد.")}>{members.map(member => <div key={member.id} className="rounded-lg border p-3"><div className="flex justify-between gap-3"><div><div className="font-semibold">{member.profiles?.full_name || t("Unnamed user", "مستخدم بدون اسم")}</div><div className="text-xs text-muted-foreground">{member.organizations?.name || t("Unknown organization", "منظمة غير معروفة")}</div></div><Badge variant={member.is_active ? "default" : "outline"}>{member.role}</Badge></div></div>)}</DataList>
+              <DataList title={t("Organization members", "أعضاء المنظمات")} icon={BuildingComplex} empty={t("No organization members yet.", "لا يوجد أعضاء منظمات بعد.")}>{members.map(member => <div key={member.id} className="rounded-lg border p-3"><div className="flex justify-between gap-3"><div><div className="font-semibold">{member.profiles?.full_name || t("Unnamed user", "مستخدم بدون اسم")}</div><div className="text-xs text-muted-foreground">{member.organizations?.name || t("Unknown organization", "منظمة غير معروفة")}</div></div><Badge variant={member.is_active ? "default" : "outline"}>{member.role}</Badge></div></div>)}</DataList>
             </CardContent>
           </Card>
 
           <section className="grid gap-6 xl:grid-cols-2">
             <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><Building2 className="h-5 w-5" />{t("Organizations", "المنظمات")}</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="flex items-center gap-2"><BuildingComplex className="h-5 w-5" />{t("Organizations", "المنظمات")}</CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 <form onSubmit={createOrg} className="space-y-3 rounded-lg border bg-muted/20 p-4">
                   <div className="grid gap-2 md:grid-cols-2">

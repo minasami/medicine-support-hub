@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
 import {
-  AlertCircle,
+  CircleExclamationPoint,
   ArrowLeft,
   BriefcaseBusiness,
   CircleDollarSign,
-  FileCheck2,
+  FileCheckCorner,
   Flag,
   RefreshCw,
   Target,
@@ -138,7 +138,7 @@ export default function PilotExecutiveSummaryPage() {
       </div>
       {error && (
         <Alert variant="destructive" className="mb-6">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -163,7 +163,7 @@ export default function PilotExecutiveSummaryPage() {
               sub={`${data.milestones_completed}/${data.milestones_total}`}
             />
             <Metric
-              icon={FileCheck2}
+              icon={FileCheckCorner}
               label={t("Deliverables", "المخرجات")}
               value={`${metrics.deliverables}%`}
               sub={`${data.deliverables_approved}/${data.deliverables_total}`}

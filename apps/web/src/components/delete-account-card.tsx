@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, Trash2 } from "lucide-react";
+import { CircleExclamationPoint, Trash } from "lucide-react";
 import { ExecutionMethod } from "appwrite";
 import { account, functions } from "@/lib/appwrite";
 import { useLanguage } from "@/lib/i18n";
@@ -63,7 +63,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
     <Card className="border-red-500/30" data-function-id={DELETE_ACCOUNT_FUNCTION_ID}>
       <CardHeader>
         <CardTitle className="text-lg flex items-center gap-2 text-red-700 dark:text-red-300">
-          <Trash2 className="h-5 w-5" />
+          <Trash className="h-5 w-5" />
           {t("Delete my account", "حذف حسابي")}
         </CardTitle>
         <CardDescription className="text-xs">
@@ -79,14 +79,14 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
       <CardContent className="space-y-3">
         {error && (
           <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
+            <CircleExclamationPoint className="h-4 w-4" />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         <AlertDialog open={open} onOpenChange={(next) => { if (!busy) { setOpen(next); setConfirm(""); } }}>
           <AlertDialogTrigger asChild>
             <Button variant="destructive" className="rounded-xl">
-              <Trash2 className="h-4 w-4 me-2" />
+              <Trash className="h-4 w-4 me-2" />
               {t("Delete my account", "حذف حسابي")}
             </Button>
           </AlertDialogTrigger>

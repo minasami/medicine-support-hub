@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Loader2, PlusCircle, Link2, ShieldAlert } from "lucide-react";
+import { LoaderCircle, CirclePlus, Link2, ShieldExclamationPoint } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -135,7 +135,7 @@ export function BarcodeWikiModal({ open, barcode, initialMode = "choose", onOpen
         </DialogHeader>
 
         <div className="rounded-lg border border-amber-500/30 bg-amber-50/70 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950/30 dark:text-amber-50 flex gap-2">
-          <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+          <ShieldExclamationPoint className="h-4 w-4 shrink-0 mt-0.5" />
           <p>
             {t(
               "Community contributions start as pending. They do not publish to the public catalog until review. High-trust pharmacists/reps (TrustScore > 50) may be auto-approved; new products still enter draft → pending_review → published governance.",
@@ -181,7 +181,7 @@ export function BarcodeWikiModal({ open, barcode, initialMode = "choose", onOpen
               disabled={!userId}
               onClick={() => setMode("create")}
             >
-              <PlusCircle className="mr-2 h-4 w-4" />
+              <CirclePlus className="mr-2 h-4 w-4" />
               <span className="text-left">
                 <span className="block font-semibold">
                   {t("Create new product", "إنشاء منتج جديد")}
@@ -229,7 +229,7 @@ export function BarcodeWikiModal({ open, barcode, initialMode = "choose", onOpen
                 {t("Back", "رجوع")}
               </Button>
               <Button type="button" disabled={!picked || busy || !userId} onClick={() => void submitLink()}>
-                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {busy ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : null}
                 {t("Submit link", "إرسال الربط")}
               </Button>
             </DialogFooter>
@@ -259,7 +259,7 @@ export function BarcodeWikiModal({ open, barcode, initialMode = "choose", onOpen
                 {t("Back", "رجوع")}
               </Button>
               <Button type="button" disabled={busy || !userId} onClick={() => void submitCreate()}>
-                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {busy ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : null}
                 {t("Submit new product", "إرسال منتج جديد")}
               </Button>
             </DialogFooter>

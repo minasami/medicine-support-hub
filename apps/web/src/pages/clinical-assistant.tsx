@@ -4,7 +4,7 @@ import { useGetClinicalSupport } from "@workspace/api-client-react";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertTriangle, Send, Loader2, Bot, User, Sparkles } from "lucide-react";
+import { TriangleExclamationPoint, Send, LoaderCircle, Bot, User, Sparkles } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -124,7 +124,7 @@ export default function ClinicalAssistant() {
       </div>
 
       <Alert variant="destructive" className="mb-6 bg-amber-500/10 text-amber-900 border-amber-500/50 [&>svg]:text-amber-600 rounded-lg">
-        <AlertTriangle className="h-5 w-5" />
+        <TriangleExclamationPoint className="h-5 w-5" />
         <AlertTitle className="font-bold text-amber-900">
           FOR DECISION SUPPORT ONLY / للدعم في اتخاذ القرار فقط
         </AlertTitle>
@@ -199,7 +199,7 @@ export default function ClinicalAssistant() {
                   <Bot className="w-4 h-4" />
                 </div>
                 <div className="bg-muted/50 border rounded-2xl rounded-tl-sm p-4 flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                  <LoaderCircle className="w-4 h-4 animate-spin text-muted-foreground" />
                   <span className="text-sm text-muted-foreground">{t("Analyzing...", "جاري التحليل...")}</span>
                 </div>
               </div>
@@ -229,7 +229,7 @@ export default function ClinicalAssistant() {
               data-testid="button-send-chat"
             >
               {getClinicalSupport.isPending ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <LoaderCircle className="w-5 h-5 animate-spin" />
               ) : (
                 <Send className="w-5 h-5 rtl:-scale-x-100" />
               )}

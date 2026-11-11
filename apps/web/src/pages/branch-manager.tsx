@@ -2,7 +2,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useGetDashboardSummary, useGetRecentActivity, useListRequests } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Briefcase, TrendingUp, Users, CheckCircle, AlertTriangle, Activity, Package, AlertCircle } from "lucide-react";
+import { Briefcase, TrendingUp, Users, CircleCheckBig, TriangleExclamationPoint, Activity, Package, CircleExclamationPoint } from "lucide-react";
 
 const STAFF_MOCK = [
   { name: "Dr. Sarah Al-Mansouri", role: "Reviewer", status: "active", requests: 12 },
@@ -77,13 +77,13 @@ export default function BranchManagerPortal() {
           <div className="flex flex-col gap-2">
             {criticalCount > 0 && (
               <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-sm font-semibold text-red-700">
-                <AlertTriangle className="w-4 h-4" />
+                <TriangleExclamationPoint className="w-4 h-4" />
                 {criticalCount} {t("Critical Requests", "طلبات حرجة")}
               </div>
             )}
             {criticalInventory > 0 && (
               <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 text-sm font-semibold text-orange-700">
-                <AlertCircle className="w-4 h-4" />
+                <CircleExclamationPoint className="w-4 h-4" />
                 {criticalInventory} {t("Items Out of Stock", "عناصر نفدت من المخزون")}
               </div>
             )}
@@ -245,7 +245,7 @@ export default function BranchManagerPortal() {
               ))}
               {!activity?.length && (
                 <div className="text-center py-6 text-muted-foreground text-sm">
-                  <CheckCircle className="w-8 h-8 mx-auto mb-1 text-emerald-400" />
+                  <CircleCheckBig className="w-8 h-8 mx-auto mb-1 text-emerald-400" />
                   {t("No activity yet", "لا نشاط بعد")}
                 </div>
               )}

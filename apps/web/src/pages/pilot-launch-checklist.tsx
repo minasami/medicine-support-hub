@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { ArrowLeft, CheckCircle2, Circle, Rocket } from "lucide-react";
+import { ArrowLeft, CircleCheck, Circle, Rocket } from "lucide-react";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
@@ -160,7 +160,7 @@ export default function PilotLaunchChecklistPage() {
                 >
                   <div className="flex items-center gap-3">
                     {passed ? (
-                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                      <CircleCheck className="h-5 w-5 text-emerald-600" />
                     ) : (
                       <Circle className="h-5 w-5 text-muted-foreground" />
                     )}

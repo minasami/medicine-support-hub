@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { AlertCircle, Building2, RefreshCw } from "lucide-react";
+import { CircleExclamationPoint, BuildingComplex, RefreshCw } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -167,7 +167,7 @@ export default function PlatformAdmin() {
       )}
       {error && (
         <Alert variant="destructive" className="mb-4">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -180,7 +180,7 @@ export default function PlatformAdmin() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5" />
+              <BuildingComplex className="h-5 w-5" />
               {t("Add organization", "إضافة منظمة")}
             </CardTitle>
           </CardHeader>

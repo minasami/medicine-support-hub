@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
-import { Loader2 } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 
 /**
@@ -34,7 +34,7 @@ export default function PlatformSearchRedirect() {
 
   return (
     <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-muted-foreground">
-      <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
+      <LoaderCircle className="h-4 w-4 animate-spin text-emerald-700" />
       {t("Opening Medicines…", "جاري فتح الأدوية…")}
     </div>
   );

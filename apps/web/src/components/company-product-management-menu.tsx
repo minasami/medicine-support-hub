@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Building2,
+  BuildingComplex,
   Camera,
   EllipsisVertical,
   Link2Off,
@@ -296,7 +296,7 @@ export function CompanyProductManagementMenu({
           variant="outline"
           onClick={() => setOpen(true)}
         >
-          <Building2 className="mr-2 h-4 w-4" />
+          <BuildingComplex className="mr-2 h-4 w-4" />
           {t("Manage this company product", "إدارة منتج الشركة هذا")}
         </Button>
       )}

@@ -1,6 +1,6 @@
 import { Component, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { AlertCircle, AlertTriangle, CheckCircle, Clock, Flag, ShieldCheck, UserCog } from "lucide-react";
+import { CircleExclamationPoint, TriangleExclamationPoint, CircleCheckBig, Clock, Flag, ShieldCheck, UserCog } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ class PhysicianBoundary extends Component<{ children: ReactNode }, { failed: boo
   componentDidCatch(error: unknown) { console.error("physician-page-render", error); }
   render() {
     if (this.state.failed) {
-      return <main className="container mx-auto max-w-xl px-4 py-10"><Alert variant="destructive"><AlertCircle className="h-4 w-4"/><AlertDescription>The physician workspace could not render safely. Refresh the page; if the issue continues, open the healthcare journey or staff portal.</AlertDescription></Alert><div className="mt-4 flex gap-2"><Button asChild><Link href="/portal">Staff portal</Link></Button><Button asChild variant="outline"><Link href="/journey">Healthcare journey</Link></Button></div></main>;
+      return <main className="container mx-auto max-w-xl px-4 py-10"><Alert variant="destructive"><CircleExclamationPoint className="h-4 w-4"/><AlertDescription>The physician workspace could not render safely. Refresh the page; if the issue continues, open the healthcare journey or staff portal.</AlertDescription></Alert><div className="mt-4 flex gap-2"><Button asChild><Link href="/portal">Staff portal</Link></Button><Button asChild variant="outline"><Link href="/journey">Healthcare journey</Link></Button></div></main>;
     }
     return this.props.children;
   }
@@ -136,7 +136,7 @@ function PhysicianPortalContent() {
   return <main className="container mx-auto max-w-5xl px-4 py-8">
     <section className="rounded-3xl border bg-card p-6 shadow-sm md:p-8"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("Physician and reviewer workspace", "مساحة الطبيب والمراجع")}</p><h1 className="mt-2 flex items-center gap-2 text-3xl font-bold"><UserCog className="h-7 w-7 text-blue-600"/>{t("Medicine request clinical review", "المراجعة السريرية لطلبات الدواء")}</h1><p className="mt-3 max-w-3xl text-muted-foreground">{t("Review medicine-support requests within the permissions granted to your account. Approval here is an operational request decision, not an electronic prescription, diagnosis, or regulatory authorization.", "راجع طلبات دعم الدواء ضمن الصلاحيات الممنوحة لحسابك. الموافقة هنا قرار تشغيلي للطلب وليست وصفة إلكترونية أو تشخيصًا أو اعتمادًا تنظيميًا.")}</p></section>
     {loading && <div className="mt-6 space-y-3"><Skeleton className="h-24 w-full"/><Skeleton className="h-48 w-full"/></div>}
-    {error && <Alert variant="destructive" className="mt-5"><AlertCircle className="h-4 w-4"/><AlertDescription>{error}</AlertDescription></Alert>}
+    {error && <Alert variant="destructive" className="mt-5"><CircleExclamationPoint className="h-4 w-4"/><AlertDescription>{error}</AlertDescription></Alert>}
     {!loading && canReview && <>
       <section className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3"><Metric label={t("Pending", "قيد الانتظار")} value={grouped.pending.length}/><Metric label={t("Approved", "تمت الموافقة")} value={grouped.approved.length}/><Metric label={t("Rejected", "مرفوض")} value={grouped.rejected.length}/></section>
       <Tabs defaultValue="pending" className="mt-6"><TabsList><TabsTrigger value="pending">{t("Pending", "قيد الانتظار")} ({grouped.pending.length})</TabsTrigger><TabsTrigger value="approved">{t("Approved", "تمت الموافقة")} ({grouped.approved.length})</TabsTrigger><TabsTrigger value="rejected">{t("Rejected", "مرفوض")} ({grouped.rejected.length})</TabsTrigger></TabsList>
@@ -149,7 +149,7 @@ function PhysicianPortalContent() {
 }
 
 function RequestTab({ value = "pending", rows, empty, render }: { value?: string; rows: MedicineRequest[]; empty: string; render: (row: MedicineRequest) => ReactNode }) {
-  return <TabsContent value={value} className="space-y-3">{rows.length ? rows.map(render) : <Card><CardContent className="p-10 text-center text-sm text-muted-foreground"><CheckCircle className="mx-auto mb-2 h-9 w-9 text-emerald-500"/>{empty}</CardContent></Card>}</TabsContent>;
+  return <TabsContent value={value} className="space-y-3">{rows.length ? rows.map(render) : <Card><CardContent className="p-10 text-center text-sm text-muted-foreground"><CircleCheckBig className="mx-auto mb-2 h-9 w-9 text-emerald-500"/>{empty}</CardContent></Card>}</TabsContent>;
 }
 
 function RequestCard({ request, language, note = "", setNote, saving = false, onApprove, onReject, canAct = false }: { request: MedicineRequest; language: string; note?: string; setNote?: (value: string) => void; saving?: boolean; onApprove?: () => void; onReject?: () => void; canAct?: boolean }) {
@@ -159,8 +159,8 @@ function RequestCard({ request, language, note = "", setNote, saving = false, on
   return <Card className={`border-l-4 ${urgent ? "border-l-red-500" : "border-l-blue-500"}`}><CardContent className="space-y-4 p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><span className="font-bold">{t("Request", "طلب")} {request.id.slice(0, 8)}</span><Badge variant={urgent ? "destructive" : "secondary"}>{request.priority || "normal"}</Badge></div><div className="mt-1 font-medium">{request.patient_name || t("Patient", "المريض")}</div><div className="text-xs text-muted-foreground">{request.phone || t("No phone recorded", "لا يوجد هاتف مسجّل")}</div></div><div className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5"/>{safeDate(request.created_at)}</div></div>
     <div><div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Requested medicines", "الأدوية المطلوبة")}</div>{medicines.length ? <div className="space-y-2">{medicines.map((medicine, index) => { const name = language === "ar" ? medicine.name_ar || medicine.name_en : medicine.name_en || medicine.name_ar; return <div key={`${medicine.catalog_product_id || medicine.medicine_id || index}`} className="flex items-start justify-between gap-3 rounded-lg bg-blue-50 px-3 py-2 text-sm"><div><a href={medicine.catalog_product_id ? `/catalog/${medicine.catalog_product_id}` : "/medicines"} className="font-semibold text-primary hover:underline">{name || `Medicine ${index + 1}`}</a>{medicine.notes && <div className="mt-1 text-xs text-muted-foreground">{medicine.notes}</div>}</div><span className="text-xs text-muted-foreground">×{medicine.quantity ?? 1}</span></div>;})}</div> : <div className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t("No structured medicine lines were stored for this request.", "لم تُخزَّن بنود أدوية منظمة لهذا الطلب.")}</div>}</div>
     {request.notes && <div className="rounded-lg bg-muted/40 p-3 text-sm whitespace-pre-wrap">{request.notes}</div>}
-    {canAct && <><Textarea value={note} onChange={event => setNote?.(event.target.value)} placeholder={t("Add an accountable review note. A note is required for rejection.", "أضف ملاحظة مراجعة مسؤولة. الملاحظة مطلوبة عند الرفض.")}/><div className="flex flex-wrap gap-2"><Button onClick={onApprove} disabled={saving}><CheckCircle className="mr-2 h-4 w-4"/>{t("Approve request", "الموافقة على الطلب")}</Button><Button variant="destructive" onClick={onReject} disabled={saving || !note.trim()}><Flag className="mr-2 h-4 w-4"/>{t("Reject with note", "رفض مع ملاحظة")}</Button></div></>}
-    {urgent && <div className="flex items-center gap-2 text-xs font-medium text-red-700"><AlertTriangle className="h-4 w-4"/>{t("Priority requires timely human review.", "الأولوية تتطلب مراجعة بشرية في الوقت المناسب.")}</div>}
+    {canAct && <><Textarea value={note} onChange={event => setNote?.(event.target.value)} placeholder={t("Add an accountable review note. A note is required for rejection.", "أضف ملاحظة مراجعة مسؤولة. الملاحظة مطلوبة عند الرفض.")}/><div className="flex flex-wrap gap-2"><Button onClick={onApprove} disabled={saving}><CircleCheckBig className="mr-2 h-4 w-4"/>{t("Approve request", "الموافقة على الطلب")}</Button><Button variant="destructive" onClick={onReject} disabled={saving || !note.trim()}><Flag className="mr-2 h-4 w-4"/>{t("Reject with note", "رفض مع ملاحظة")}</Button></div></>}
+    {urgent && <div className="flex items-center gap-2 text-xs font-medium text-red-700"><TriangleExclamationPoint className="h-4 w-4"/>{t("Priority requires timely human review.", "الأولوية تتطلب مراجعة بشرية في الوقت المناسب.")}</div>}
   </CardContent></Card>;
 }
 

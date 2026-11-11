@@ -3,12 +3,12 @@ import {
   Activity,
   ArrowLeft,
   BadgeCheck,
-  Building2,
+  BuildingComplex,
   Database,
   ExternalLink,
   FlaskConical,
-  Globe2,
-  Loader2,
+  Earth,
+  LoaderCircle,
   Search,
   ShieldCheck,
 } from "lucide-react";
@@ -772,7 +772,7 @@ export default function EntityDetail() {
 
       {loading ? (
         <div className="py-16 text-center">
-          <Loader2 className="inline-block h-8 w-8 animate-spin text-emerald-600" />
+          <LoaderCircle className="inline-block h-8 w-8 animate-spin text-emerald-600" />
           <p className="mt-3 text-xs text-muted-foreground">{t("Loading company profile intelligence...", "جاري تحميل تفاصيل ملف الشركة...")}</p>
         </div>
       ) : error || !entity ? (
@@ -810,7 +810,7 @@ export default function EntityDetail() {
                     asChild
                   >
                     <a href={officialProfile.website_url} target="_blank" rel="noreferrer">
-                      <Globe2 className="h-4 w-4 mr-1.5" />
+                      <Earth className="h-4 w-4 mr-1.5" />
                       {t("Official Website", "الموقع الرسمي")}
                       <ExternalLink className="h-3 w-3 ml-1" />
                     </a>
@@ -880,7 +880,7 @@ export default function EntityDetail() {
 
             {loadingProducts && products.length === 0 ? (
               <div className="py-12 text-center">
-                <Loader2 className="inline-block h-6 w-6 animate-spin text-emerald-600" />
+                <LoaderCircle className="inline-block h-6 w-6 animate-spin text-emerald-600" />
                 <p className="mt-2 text-xs text-muted-foreground">{t("Filtering products...", "جاري تصفية الأدوية...")}</p>
               </div>
             ) : products.length === 0 ? (

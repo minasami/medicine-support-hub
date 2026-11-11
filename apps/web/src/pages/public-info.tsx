@@ -1,8 +1,8 @@
 import { Link, useLocation } from "wouter";
 import {
   ArrowRight,
-  Building2,
-  Globe2,
+  BuildingComplex,
+  Earth,
   HeartHandshake,
   LockKeyhole,
   Network,
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
 import { useMemo } from "react";
 
-const icons = [Building2, Network, ShieldCheck];
+const icons = [BuildingComplex, Network, ShieldCheck];
 
 export default function PublicInfoPage() {
   const { t, language } = useLanguage();
@@ -234,7 +234,7 @@ export default function PublicInfoPage() {
       <section className="border-b bg-gradient-to-br from-blue-50 via-white to-emerald-50 px-4 py-24">
         <div className="mx-auto max-w-5xl text-center">
           <div className="mx-auto inline-flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-sm font-semibold text-blue-700">
-            <Globe2 className="h-4 w-4" />
+            <Earth className="h-4 w-4" />
             {page.eyebrow}
           </div>
           <h1 className="mt-6 text-4xl font-bold tracking-tight md:text-6xl">

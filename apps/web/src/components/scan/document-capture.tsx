@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Camera, ImageIcon, Loader2 } from "lucide-react";
+import { Camera, Image, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
 import { isNativePlatform } from "@/lib/native-mlkit-barcode";
@@ -41,7 +41,7 @@ export function DocumentCapture({ title, hint, busy, accept = "image/*", onFile 
         )}
         {busy ? (
           <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
-            <Loader2 className="h-7 w-7 animate-spin" />
+            <LoaderCircle className="h-7 w-7 animate-spin" />
           </div>
         ) : null}
       </div>
@@ -56,7 +56,7 @@ export function DocumentCapture({ title, hint, busy, accept = "image/*", onFile 
         </Button>
         <Button asChild variant="outline" className="min-h-11 rounded-xl" disabled={busy}>
           <label>
-            <ImageIcon className="mr-2 h-4 w-4" />
+            <Image className="mr-2 h-4 w-4" />
             {t("Choose file", "اختر ملفًا")}
             <input type="file" accept={accept} className="hidden" disabled={busy}
               onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />

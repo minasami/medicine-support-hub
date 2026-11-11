@@ -18,7 +18,7 @@ import {
   Baby,
   HeartHandshake,
   ShieldCheck,
-  Building2,
+  BuildingComplex,
   FileText,
   User,
   Settings,
@@ -27,7 +27,7 @@ import {
   ChevronRight,
   Globe,
   Menu,
-  HelpCircle,
+  CircleQuestionMark,
   FolderHeart,
   Briefcase,
   Upload,
@@ -176,7 +176,7 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
               <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 {t("Pharmaceutical Industry", "قطاع شركات الدواء")}
               </div>
-              {navItem("/industry", <Building2 className="h-4 w-4" />, "Industry Contribution Network", "شبكة مساهمات الشركات")}
+              {navItem("/industry", <BuildingComplex className="h-4 w-4" />, "Industry Contribution Network", "شبكة مساهمات الشركات")}
               {navItem("/careers-ai", <Briefcase className="h-4 w-4" />, "Medical AI & Freelance Opportunities", "فرص الذكاء الاصطناعي الطبي والعمل الحر")}
               {navItem("/manifesto", <FileText className="h-4 w-4" />, "Platform Manifesto & Security", "بيان وسلامة المنصة")}
             </div>

@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import {
   ArrowRight,
-  CheckCircle2,
+  CircleCheck,
   HeartHandshake,
   Scale,
   ShieldCheck,
@@ -238,7 +238,7 @@ export default function Manifesto() {
                 key={belief}
                 className="flex gap-3 rounded-2xl border bg-white p-5 shadow-sm"
               >
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                 <p className="leading-7 text-slate-700">{belief}</p>
               </div>
             ))}

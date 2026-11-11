@@ -2,7 +2,7 @@ import { useLocation } from "wouter";
 import { useRole, type UserRole, ROLE_LABELS } from "@/lib/role";
 import { useLanguage } from "@/lib/i18n";
 import {
-  UserCircle,
+  CircleUser,
   Stethoscope,
   FlaskConical,
   Package,
@@ -26,7 +26,7 @@ const ROLES: Array<{
 }> = [
   {
     role: "REVIEWER",
-    icon: UserCircle,
+    icon: CircleUser,
     title: "Clinical Reviewer",
     titleAr: "المراجع السريري",
     description: "Medical triage queue for benefit approval and audit",

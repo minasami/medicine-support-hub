@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { 
-  Building2, Heart, PlusCircle, Search, ShieldCheck, Stethoscope, 
-  Pill, Users, FileText, CheckCircle2, Award, Sparkles, Filter
+  BuildingComplex, Heart, CirclePlus, Search, ShieldCheck, Stethoscope, 
+  Pill, Users, FileText, CircleCheck, Award, Sparkles, Funnel
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -227,7 +227,7 @@ export default function PspDirectoryPage() {
 
             <div className="pt-4 flex flex-wrap gap-4">
               <Button onClick={() => setIsSubmitPspOpen(true)} className="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl px-6 py-6 shadow-lg shadow-blue-900/40">
-                <PlusCircle className="mr-2 h-5 w-5" />
+                <CirclePlus className="mr-2 h-5 w-5" />
                 {t("Publish New PSP Program", "نشر برنامج PSP جديد")}
               </Button>
             </div>
@@ -259,7 +259,7 @@ export default function PspDirectoryPage() {
               onClick={() => setSponsorFilter("pharma_company")}
               className="rounded-xl text-xs font-semibold"
             >
-              <Building2 className="mr-1 h-3.5 w-3.5 text-blue-500" />
+              <BuildingComplex className="mr-1 h-3.5 w-3.5 text-blue-500" />
               {t("Pharma Companies", "شركات الأدوية")}
             </Button>
             <Button
@@ -287,7 +287,7 @@ export default function PspDirectoryPage() {
                       {psp.title}
                     </CardTitle>
                     <CardDescription className="text-xs font-semibold text-blue-700 mt-1 flex items-center gap-1">
-                      <Building2 className="h-3.5 w-3.5" />
+                      <BuildingComplex className="h-3.5 w-3.5" />
                       {psp.sponsorName}
                     </CardDescription>
                   </div>
@@ -411,7 +411,7 @@ export default function PspDirectoryPage() {
 
           {submitSuccess ? (
             <Alert className="bg-blue-50 text-blue-900 border-blue-200 my-4">
-              <CheckCircle2 className="h-5 w-5 text-blue-600 mr-2" />
+              <CircleCheck className="h-5 w-5 text-blue-600 mr-2" />
               <AlertDescription className="font-bold">
                 {t("PSP Application submitted successfully! Directly logged to Platform Admin & Sponsor Management Dashboard.", "تم تقديم طلب الانضمام لبرنامج PSP بنجاح وتسجيله في لوحة الإدارة المركزية.")}
               </AlertDescription>

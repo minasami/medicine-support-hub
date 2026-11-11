@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Download, Loader2, Printer, QrCode } from "lucide-react";
+import { Copy, Download, LoaderCircle, Printer, QrCode } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -329,11 +329,11 @@ export function CompanyProductQrPanel({
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={() => void downloadZip()} disabled={!visible.length || busy != null}>
-            {busy === "zip" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {busy === "zip" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             {t("Download ZIP of PNGs", "تنزيل ZIP لصور PNG")}
           </Button>
           <Button type="button" variant="outline" onClick={() => void printSheet()} disabled={!visible.length || busy != null}>
-            {busy === "print" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
+            {busy === "print" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
             {t("Print sheet", "طباعة ورقة")}
           </Button>
         </div>
@@ -345,7 +345,7 @@ export function CompanyProductQrPanel({
         ) : null}
         {loading ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <LoaderCircle className="h-4 w-4 animate-spin" />
             {t("Loading linked medicines…", "جارٍ تحميل الأدوية المرتبطة…")}
           </p>
         ) : visible.length === 0 ? (
@@ -389,7 +389,7 @@ export function CompanyProductQrPanel({
         )}
         {hasMore ? (
           <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={loadingMore || busy != null}>
-            {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {loadingMore ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
             {t("Load more linked medicines", "تحميل المزيد من الأدوية المرتبطة")}
           </Button>
         ) : null}

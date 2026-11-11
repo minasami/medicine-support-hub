@@ -34,7 +34,7 @@ import {
   unclaimPortfolioProduct,
   type PortfolioOwnershipState,
 } from "@/lib/company-portfolio-actions";
-import { ShieldCheck, Plus, Trash2, Search, Package } from "lucide-react";
+import { ShieldCheck, Plus, Trash, Search, Package } from "lucide-react";
 
 type MedicineProduct = {
   canonical_id: number;
@@ -1188,7 +1188,7 @@ export function CompanyMedicineAdditionForm({
                         "إزالة من محفظتكم فقط (لا يحذف الكتالوج)",
                       )}
                     >
-                      <Trash2 className="mr-1.5 h-4 w-4 shrink-0" />
+                      <Trash className="mr-1.5 h-4 w-4 shrink-0" />
                       {t("Remove", "إزالة")}
                     </Button>
                   </div>

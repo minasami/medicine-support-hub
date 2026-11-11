@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { AlertCircle, ArrowRight, CalendarClock, Mail, MessageCircle, RefreshCw, Save } from "lucide-react";
+import { CircleExclamationPoint, ArrowRight, CalendarClock, Mail, MessageCircle, RefreshCw, Save } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -144,7 +144,7 @@ export function AdminFounderCrm() {
         </div>
       </CardHeader>
       <CardContent className="pt-5">
-        {error && <Alert variant="destructive" className="mb-4"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
+        {error && <Alert variant="destructive" className="mb-4"><CircleExclamationPoint className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
         {message && <Alert className="mb-4"><AlertDescription>{message}</AlertDescription></Alert>}
         <div className="mb-5 grid gap-3 sm:grid-cols-4">
           <Metric label="Visible leads" value={stats.total} />

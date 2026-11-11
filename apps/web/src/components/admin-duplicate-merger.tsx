@@ -2,14 +2,14 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
-  Building2,
+  BuildingComplex,
   Check,
-  CheckCircle2,
+  CircleCheck,
   Combine,
   Copy,
   Database,
-  FileCheck2,
-  Filter,
+  FileCheckCorner,
+  Funnel,
   Layers,
   Merge,
   Package,
@@ -18,8 +18,8 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
-  Trash2,
-  Wand2,
+  Trash,
+  WandSparkles,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -534,7 +534,7 @@ export function AdminDuplicateMerger() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-md px-3 py-1 font-bold text-xs mb-2">
-              <Wand2 className="mr-1.5 h-3.5 w-3.5 text-emerald-200" /> Auto-Detection &amp; Multi-Merge Engine
+              <WandSparkles className="mr-1.5 h-3.5 w-3.5 text-emerald-200" /> Auto-Detection &amp; Multi-Merge Engine
             </Badge>
             <CardTitle className="text-2xl font-extrabold flex items-center gap-2 md:text-3xl">
               <Combine className="h-7 w-7 text-emerald-200" />
@@ -572,7 +572,7 @@ export function AdminDuplicateMerger() {
 
         {message && (
           <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CircleCheck className="h-4 w-4 text-emerald-600" />
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         )}
@@ -584,7 +584,7 @@ export function AdminDuplicateMerger() {
               1. Merge Duplicate Products ({selectedProductIds.size} selected)
             </TabsTrigger>
             <TabsTrigger value="companies" className="font-bold text-xs rounded-xl flex items-center justify-center gap-2 py-2.5">
-              <Building2 className="h-4 w-4 text-cyan-600" />
+              <BuildingComplex className="h-4 w-4 text-cyan-600" />
               2. Merge Companies &amp; Hierarchy (ORGANIX &gt; SOUL PHARMA) ({selectedCompanySlugs.size} selected)
             </TabsTrigger>
           </TabsList>
@@ -883,7 +883,7 @@ export function AdminDuplicateMerger() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                    <Building2 className="h-4 w-4 text-cyan-600" />
+                    <BuildingComplex className="h-4 w-4 text-cyan-600" />
                     Auto-Detected Similar Company Profiles ({detectedCompanyGroups.length})
                   </Label>
                   <span className="text-xs text-muted-foreground">Select multiple to merge or establish hierarchy</span>
@@ -946,7 +946,7 @@ export function AdminDuplicateMerger() {
               <div className="border-t pt-6 space-y-6">
                 <div className="space-y-2">
                   <h3 className="text-base font-bold flex items-center gap-2">
-                    <Building2 className="h-5 w-5 text-cyan-600" />
+                    <BuildingComplex className="h-5 w-5 text-cyan-600" />
                     Propose Action for Checked Companies ({selectedCompanySlugs.size} Selected)
                   </h3>
                 </div>

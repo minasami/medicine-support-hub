@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   BadgeCheck,
-  BarChart3,
-  Building2,
-  CheckCircle2,
+  ChartColumn,
+  BuildingComplex,
+  CircleCheck,
   Circle,
   CircleCheckBig,
   GraduationCap,
@@ -254,7 +254,7 @@ export default function IndustryOpportunityMarketplace() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
           <ValueCard icon={BadgeCheck} title={t("Verified market presence", "حضور سوقي موثق")} text={t("Official identity, capabilities, products, programs, and evidence in one connected profile.", "هوية رسمية وقدرات ومنتجات وبرامج وأدلة في ملف مترابط واحد.")} />
           <ValueCard icon={Network} title={t("Stakeholder connections", "روابط أصحاب المصلحة")} text={t("Private attributable responses connect companies with NGOs, pharmacies, hospitals, clinicians, research, and procurement.", "استجابات خاصة ومنسوبة تربط الشركات بالمؤسسات والصيدليات والمستشفيات والأطباء والبحث والمشتريات.")} />
-          <ValueCard icon={BarChart3} title={t("Measurable readiness", "جاهزية قابلة للقياس")} text={t("Profile completeness and published contributions become a practical growth plan.", "اكتمال الملف والمساهمات المنشورة يتحولان إلى خطة نمو عملية.")} />
+          <ValueCard icon={ChartColumn} title={t("Measurable readiness", "جاهزية قابلة للقياس")} text={t("Profile completeness and published contributions become a practical growth plan.", "اكتمال الملف والمساهمات المنشورة يتحولان إلى خطة نمو عملية.")} />
         </div>
       </div>
     </section>
@@ -311,7 +311,7 @@ function MiniMetric({ label, value }: { label: string; value: number }) {
   return <div className="rounded-xl border bg-muted/20 p-3"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-lg font-bold">{value.toLocaleString()}</div></div>;
 }
 
-function ValueCard({ icon: Icon, title, text }: { icon: typeof Building2; title: string; text: string }) {
+function ValueCard({ icon: Icon, title, text }: { icon: typeof BuildingComplex; title: string; text: string }) {
   return <Card className="border-primary/15"><CardContent className="flex gap-3 p-4"><div className="rounded-xl bg-primary/10 p-2 text-primary"><Icon className="h-5 w-5" /></div><div><div className="font-semibold">{title}</div><p className="mt-1 text-sm text-muted-foreground">{text}</p></div></CardContent></Card>;
 }
 
@@ -323,7 +323,7 @@ function ReadinessChecklist({ profile, source, t }: { profile: IndustryProfile; 
     { done: profile.support_programs.length > 0, label: t("Connect patient-support or access programs", "اربط برامج دعم المرضى أو الإتاحة") },
     { done: Number(source?.active_product_count || 0) > 0, label: t("Connect the official profile to source-backed products", "اربط الملف الرسمي بمنتجات مدعومة بالمصدر") },
   ];
-  return <div className="space-y-2">{items.map((item) => <div key={item.label} className="flex items-start gap-2 text-sm">{item.done ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}<span className={item.done ? "" : "text-muted-foreground"}>{item.label}</span></div>)}</div>;
+  return <div className="space-y-2">{items.map((item) => <div key={item.label} className="flex items-start gap-2 text-sm">{item.done ? <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}<span className={item.done ? "" : "text-muted-foreground"}>{item.label}</span></div>)}</div>;
 }
 
 function Field({ label, value, onChange, type = "text", required = false }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean }) {

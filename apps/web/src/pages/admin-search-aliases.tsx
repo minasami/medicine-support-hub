@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { AlertCircle, ArrowLeft, Check, Download, Loader2, RefreshCw, ShieldAlert, X } from "lucide-react";
+import { CircleExclamationPoint, ArrowLeft, Check, Download, LoaderCircle, RefreshCw, ShieldExclamationPoint, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,7 +84,7 @@ export default function AdminSearchAliasesPage() {
     return (
       <main className="container mx-auto max-w-xl px-4 py-10">
         <Alert variant="destructive">
-          <ShieldAlert className="h-4 w-4" />
+          <ShieldExclamationPoint className="h-4 w-4" />
           <AlertDescription>{t("Only pharmacists and admins can review search aliases.", "مراجعة الأسماء البديلة للبحث متاحة للصيادلة والمشرفين فقط.")}</AlertDescription>
         </Alert>
       </main>
@@ -99,7 +99,7 @@ export default function AdminSearchAliasesPage() {
       </div>
       {!live ? (
         <Alert className="mb-4">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>
             {t(
               "Collaborative aliases are OFF. You are viewing the bundled seed list (read-only). Nothing here affects search until the feature is enabled and you approve entries.",
@@ -123,7 +123,7 @@ export default function AdminSearchAliasesPage() {
           <Button size="sm" variant="outline" onClick={exportApproved}><Download className="me-1 h-4 w-4" />{t("Export approved", "تصدير المقبول")}</Button>
         ) : null}
       </div>
-      {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
+      {loading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : null}
       <div className="grid gap-3">
         {entries.map(e => (
           <Card key={e.id}>

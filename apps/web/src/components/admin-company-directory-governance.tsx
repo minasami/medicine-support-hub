@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRightLeft, Building2, Check, EyeOff, GitMerge, ListChecks, PencilLine, RefreshCw, RotateCcw, Search, ShieldAlert, Split } from "lucide-react";
+import { ArrowRightLeft, BuildingComplex, Check, EyeOff, GitMerge, ListChecks, PencilLine, RefreshCw, RotateCcw, Search, ShieldExclamationPoint, Split } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -417,7 +417,7 @@ export function AdminCompanyDirectoryGovernance() {
         </div>
       </div>
 
-      {error && <Alert variant="destructive"><ShieldAlert className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
+      {error && <Alert variant="destructive"><ShieldExclamationPoint className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
       {message && <Alert><Check className="h-4 w-4" /><AlertDescription>{message}</AlertDescription></Alert>}
 
       <div className="sticky top-20 z-30 rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/85 md:p-4">
@@ -521,7 +521,7 @@ export function AdminCompanyDirectoryGovernance() {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><PencilLine className="h-5 w-5" />Edit governed company data</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            {!editEntry ? <div className="rounded-xl border border-dashed p-8 text-center"><Building2 className="mx-auto h-9 w-9 text-muted-foreground" /><p className="mt-3 text-sm text-muted-foreground">Search above, then click a third result—or use the Edit button on a selected record—to open the profile editor.</p>{source && <Button className="mt-4" variant="outline" onClick={() => { setEditEntry(source); setEditDraft(draftFromEntry(source)); }}>Edit source record</Button>}{target && <Button className="ml-2 mt-4" variant="outline" onClick={() => { setEditEntry(target); setEditDraft(draftFromEntry(target)); }}>Edit target record</Button>}</div> : <>
+            {!editEntry ? <div className="rounded-xl border border-dashed p-8 text-center"><BuildingComplex className="mx-auto h-9 w-9 text-muted-foreground" /><p className="mt-3 text-sm text-muted-foreground">Search above, then click a third result—or use the Edit button on a selected record—to open the profile editor.</p>{source && <Button className="mt-4" variant="outline" onClick={() => { setEditEntry(source); setEditDraft(draftFromEntry(source)); }}>Edit source record</Button>}{target && <Button className="ml-2 mt-4" variant="outline" onClick={() => { setEditEntry(target); setEditDraft(draftFromEntry(target)); }}>Edit target record</Button>}</div> : <>
               <div className="rounded-xl bg-muted/40 p-3 text-sm"><strong>{editDraft.company_slug}</strong>{editEntry.is_alias && <span className="ml-2 text-muted-foreground">resolves to {editEntry.canonical_company_slug}</span>}</div>
               <div className="grid gap-4 md:grid-cols-2"><EditField label="Display name" value={editDraft.display_name} onChange={(display_name) => setEditDraft({ ...editDraft, display_name })} /><div><Label>Company type</Label><select className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-sm" value={editDraft.company_type} onChange={(event) => setEditDraft({ ...editDraft, company_type: event.target.value })}>{companyTypes.map((type) => <option key={type} value={type}>{humanize(type)}</option>)}</select></div></div>
               <div><Label>Description</Label><Textarea className="mt-1 min-h-24" value={editDraft.description} onChange={(event) => setEditDraft({ ...editDraft, description: event.target.value })} /></div>

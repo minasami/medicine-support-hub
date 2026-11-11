@@ -2,13 +2,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Award,
-  Building2,
+  BuildingComplex,
   Check,
   ChevronRight,
   GitBranch,
   GraduationCap,
   KeyRound,
-  Loader2,
+  LoaderCircle,
   Save,
   ShieldCheck,
   SlidersHorizontal,
@@ -268,7 +268,7 @@ export function AdminGovernanceConsole({ session: propSession }: { session?: Ses
     return (
       <Card className="mb-6">
         <CardContent className="flex items-center justify-center p-8 text-muted-foreground">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
           Loading governance control plane...
         </CardContent>
       </Card>

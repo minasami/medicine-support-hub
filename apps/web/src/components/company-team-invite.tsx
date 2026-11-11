@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Users, UserPlus, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Users, UserPlus, CircleExclamationPoint, CircleCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -136,13 +136,13 @@ export function CompanyTeamInvite({
       <CardContent className="space-y-4">
         {error && (
           <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
+            <CircleExclamationPoint className="h-4 w-4" />
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         {message && (
           <Alert className="border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30">
-            <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+            <CircleCheck className="h-4 w-4 text-emerald-700" />
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         )}

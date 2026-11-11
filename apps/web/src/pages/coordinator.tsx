@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Truck, CheckCircle, PackageCheck, MapPin, PenLine } from "lucide-react";
+import { Truck, CircleCheckBig, PackageCheck, MapPin, PenLine } from "lucide-react";
 
 export default function CoordinatorPortal() {
   const { t, language } = useLanguage();
@@ -117,7 +117,7 @@ export default function CoordinatorPortal() {
               >
                 {status === "in_transit" && <Truck className="w-3.5 h-3.5" />}
                 {status === "delivered" && <PackageCheck className="w-3.5 h-3.5" />}
-                {status === "completed" && <CheckCircle className="w-3.5 h-3.5" />}
+                {status === "completed" && <CircleCheckBig className="w-3.5 h-3.5" />}
                 {language === "en" ? label : labelAr}
               </Button>
             ))}

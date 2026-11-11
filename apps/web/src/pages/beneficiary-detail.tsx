@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
 import {
   Activity,
-  AlertCircle,
+  CircleExclamationPoint,
   ArrowLeft,
   CalendarDays,
   ClipboardCheck,
@@ -345,7 +345,7 @@ export default function BeneficiaryDetailPage() {
 
       {error && (
         <Alert variant="destructive" className="mb-6">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}

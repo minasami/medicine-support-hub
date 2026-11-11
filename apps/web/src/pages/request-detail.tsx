@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, FileText, Loader2, Save, User, Phone, Calendar, ShieldCheck, AlertCircle } from "lucide-react";
+import { ArrowLeft, FileText, LoaderCircle, Save, User, Phone, Calendar, ShieldCheck, CircleExclamationPoint } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
@@ -262,7 +262,7 @@ export default function RequestDetail() {
             <CardContent className="pt-4">
               {getClinicalSupport.isPending ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
-                  <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                  <LoaderCircle className="w-4 h-4 animate-spin text-blue-600" />
                   <span>{t("Running automated clinical safety audit...", "جاري تشغيل تدقيق السلامة السريرية الآلي...")}</span>
                 </div>
               ) : clinicalAuditResult ? (
@@ -436,7 +436,7 @@ export default function RequestDetail() {
                 data-testid="button-save-status"
               >
                 {updateRequest.isPending ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <LoaderCircle className="w-5 h-5 animate-spin" />
                 ) : (
                   <Save className="w-5 h-5" />
                 )}

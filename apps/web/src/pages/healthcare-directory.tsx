@@ -1,9 +1,9 @@
 import { FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
-  Building2,
+  BuildingComplex,
   CalendarDays,
-  CheckCircle2,
+  CircleCheck,
   FlaskConical,
   Hospital,
   MapPin,
@@ -94,7 +94,7 @@ const CONFIGS: Record<string, DirectoryConfig> = {
     types: ["pharmacy"],
     workspace: "/pharmacies/pms",
     workspaceLabel: "Open pharmacy management",
-    icon: Building2,
+    icon: BuildingComplex,
     appointmentType: "pharmacy_consultation",
   },
   labs: {
@@ -414,7 +414,7 @@ export default function HealthcareDirectory() {
               </Link>
             </Button>
             <Button onClick={() => openAction(null, "create")}>
-              <Building2 className="mr-2 h-4 w-4" />
+              <BuildingComplex className="mr-2 h-4 w-4" />
               {t("Create approved profile", "إنشاء ملف معتمد")}
             </Button>
           </div>
@@ -451,7 +451,7 @@ export default function HealthcareDirectory() {
       )}
       {notice && (
         <Alert className="mt-5">
-          <CheckCircle2 className="h-4 w-4" />
+          <CircleCheck className="h-4 w-4" />
           <AlertDescription>{notice}</AlertDescription>
         </Alert>
       )}

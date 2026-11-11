@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Check, RefreshCw, X } from "lucide-react";
+import { CircleExclamationPoint, Check, RefreshCw, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -66,7 +66,7 @@ export default function AdminPharmalinkOnboarding() {
         {t("Automatic checks are shown to help you decide. They never approve a request. New companies get the default commission: 15% of the first month's salary.",
           "الفحوص التلقائية للمساعدة فقط ولا توافق على أي طلب. الشركات الجديدة تحصل على العمولة الافتراضية: 15% من راتب الشهر الأول.")}
       </p>
-      {error && <Alert variant="destructive" className="mb-4"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
+      {error && <Alert variant="destructive" className="mb-4"><CircleExclamationPoint className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
       {loading && <p role="status" aria-live="polite">{t("Loading requests…", "جارٍ تحميل الطلبات…")}</p>}
       {!loading && reqs.length === 0 && !error && <p>{t("No pending requests.", "لا توجد طلبات معلقة.")}</p>}
       <ul className="space-y-4">

@@ -25,15 +25,15 @@ import {
 } from "@workspace/api-client-react";
 import {
   Plus,
-  Trash2,
+  Trash,
   Upload,
-  Loader2,
+  LoaderCircle,
   Sparkles,
   Search,
   X,
   Check,
   ChevronDown,
-  AlertTriangle,
+  TriangleExclamationPoint,
   PenLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -211,13 +211,13 @@ export default function RequestForm() {
                       </FormItem>
                     )} />
                     <Button type="button" size="icon" variant="ghost" disabled={fields.length <= 1} onClick={() => remove(index)}>
-                      <Trash2 className="h-4 w-4" />
+                      <Trash className="h-4 w-4" />
                     </Button>
                   </div>
                 ))}
               </div>
               <Button type="submit" disabled={createRequest.isPending}>
-                {createRequest.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                {createRequest.isPending ? <LoaderCircle className="h-4 w-4 animate-spin mr-2" /> : null}
                 {t("Submit request", "إرسال الطلب")}
               </Button>
             </form>

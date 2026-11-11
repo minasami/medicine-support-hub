@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Globe2, Loader2, ShieldCheck } from "lucide-react";
+import { ExternalLink, Earth, LoaderCircle, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -63,7 +63,7 @@ export function WorldMissPreview({ query }: Props) {
     <div className="mt-6 space-y-3 text-left" dir={ar ? "rtl" : "ltr"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="flex items-center gap-2 text-sm font-semibold text-sky-800 dark:text-sky-200">
-          <Globe2 className="h-4 w-4" />
+          <Earth className="h-4 w-4" />
           {t("Found on the open web", "نتائج من الشبكة المفتوحة")}
         </h4>
         {result?.who_essential && (
@@ -76,7 +76,7 @@ export function WorldMissPreview({ query }: Props) {
 
       {loading && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
           {t(
             "Querying OpenFDA, RxNorm, PubChem, WHO…",
             "جاري الاستعلام من OpenFDA و RxNorm و PubChem و WHO…",
@@ -137,7 +137,7 @@ export function WorldMissPreview({ query }: Props) {
       <div className="flex flex-wrap gap-2 pt-1">
         <a href={`/world-search?q=${encodeURIComponent(query.trim())}`}>
           <Button size="sm" className="gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white">
-            <Globe2 className="h-3.5 w-3.5" />
+            <Earth className="h-3.5 w-3.5" />
             {t("Full world search", "بحث عالمي كامل")}
           </Button>
         </a>

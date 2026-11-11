@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { useLanguage } from "@/lib/i18n";
-import { Shield, Lock, FileText, CheckCircle2 } from "lucide-react";
+import { Shield, Lock, FileText, CircleCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
 export default function PrivacyPolicyPage() {

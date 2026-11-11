@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, CheckCircle, Clock, Search, Heart, Wind, Pill, Palette } from "lucide-react";
+import { Sparkles, CircleCheckBig, Clock, Search, Heart, Wind, Pill, Palette } from "lucide-react";
 
 type ProductStatus = "pending" | "dispensed" | "flagged";
 type ProductCategory = "all" | "skin_care" | "hair" | "otc" | "cosmetics";
@@ -132,7 +132,7 @@ export default function CosmeticianPortal() {
             <div className="flex gap-2">
               <Button size="sm" className="flex-1 gap-1.5 bg-pink-600 hover:bg-pink-700"
                 onClick={() => handleDispense(p.id)} disabled={loading[p.id]}>
-                <CheckCircle className="w-3.5 h-3.5" />
+                <CircleCheckBig className="w-3.5 h-3.5" />
                 {t("Mark Dispensed", "تم الصرف")}
               </Button>
               <Button size="sm" variant="outline" className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50"
@@ -232,7 +232,7 @@ export default function CosmeticianPortal() {
           {pending.map(p => <ProductCard key={p.id} p={p} canAct />)}
           {!pending.length && (
             <div className="col-span-full text-center py-12 text-muted-foreground">
-              <CheckCircle className="w-10 h-10 mx-auto mb-2 text-emerald-400" />
+              <CircleCheckBig className="w-10 h-10 mx-auto mb-2 text-emerald-400" />
               <div className="font-medium">{t("All products dispensed!", "تم صرف جميع المنتجات!")}</div>
             </div>
           )}

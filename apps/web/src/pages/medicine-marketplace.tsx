@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRoute } from "wouter";
 import {
-  AlertCircle,
+  CircleExclamationPoint,
   BadgeCheck,
-  Building2,
-  CheckCircle2,
-  Filter,
+  BuildingComplex,
+  CircleCheck,
+  Funnel,
   Handshake,
   PackageSearch,
-  PlusCircle,
+  CirclePlus,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -609,19 +609,19 @@ export default function MedicineMarketplace() {
 
       {error && (
         <Alert variant="destructive" className="mt-5">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
       {managementError && isAuthenticated && (
         <Alert variant="destructive" className="mt-5">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{managementError}</AlertDescription>
         </Alert>
       )}
       {message && (
         <Alert className="mt-5">
-          <CheckCircle2 className="h-4 w-4" />
+          <CircleCheck className="h-4 w-4" />
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       )}
@@ -679,7 +679,7 @@ export default function MedicineMarketplace() {
             </Button>
           </div>
           <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-            <Filter className="h-4 w-4" />
+            <Funnel className="h-4 w-4" />
             {visibleOffers.length.toLocaleString()} {t("approved offers", "عرض معتمد")}
           </div>
         </section>
@@ -849,7 +849,7 @@ export default function MedicineMarketplace() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Building2 className="h-5 w-5" />
+                <BuildingComplex className="h-5 w-5" />
                 {t("Create a verified seller shop", "أنشئ متجر بائع موثق")}
               </CardTitle>
             </CardHeader>
@@ -908,7 +908,7 @@ export default function MedicineMarketplace() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <PlusCircle className="h-5 w-5" />
+                <CirclePlus className="h-5 w-5" />
                 {t("Publish a medicine offer", "انشر عرض دواء")}
               </CardTitle>
             </CardHeader>

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, ShieldAlert, UploadCloud } from "lucide-react";
+import { TriangleExclamationPoint, CircleCheck, Download, FileSpreadsheet, ShieldExclamationPoint, CloudUpload } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import {
   buildTemplateCsv,
@@ -62,7 +62,7 @@ export default function IndustryEpttsWorkshopPage() {
       </div>
 
       <Alert className="border-amber-500/40 bg-amber-50 dark:bg-amber-950/30">
-        <ShieldAlert className="h-4 w-4" />
+        <ShieldExclamationPoint className="h-4 w-4" />
         <AlertTitle>{t("Not an EDA gateway", "ليست بوابة لهيئة الدواء")}</AlertTitle>
         <AlertDescription>
           {t(
@@ -110,7 +110,7 @@ export default function IndustryEpttsWorkshopPage() {
       <Card className="border-emerald-500/20">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <UploadCloud className="h-5 w-5 text-emerald-600" />
+            <CloudUpload className="h-5 w-5 text-emerald-600" />
             {t("Validate a file before EPTTS upload", "تحقق من الملف قبل الرفع على المنظومة")}
           </CardTitle>
           <CardDescription>
@@ -122,7 +122,7 @@ export default function IndustryEpttsWorkshopPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-emerald-500/40 bg-emerald-50/40 px-4 py-8 text-center dark:bg-emerald-950/20">
-            <UploadCloud className="mb-2 h-8 w-8 text-emerald-700" />
+            <CloudUpload className="mb-2 h-8 w-8 text-emerald-700" />
             <span className="text-sm font-semibold">
               {t("Choose a CSV file (up to 10 MB)", "اختر ملف CSV (حتى ١٠ ميجابايت)")}
             </span>
@@ -164,7 +164,7 @@ export default function IndustryEpttsWorkshopPage() {
           {result && (
             <div className="space-y-3">
               <Alert className={result.ok ? "border-emerald-500/40 bg-emerald-50" : "border-red-500/40 bg-red-50"}>
-                {result.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4" />}
+                {result.ok ? <CircleCheck className="h-4 w-4 text-emerald-600" /> : <TriangleExclamationPoint className="h-4 w-4" />}
                 <AlertTitle>
                   {result.ok
                     ? result.rowCount === 0

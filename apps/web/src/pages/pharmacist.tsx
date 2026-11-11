@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Pill, CheckCircle, Package, ShieldAlert, QrCode } from "lucide-react";
+import { Pill, CircleCheckBig, Package, ShieldExclamationPoint, QrCode } from "lucide-react";
 
 const DRUG_INTERACTIONS: Record<string, string[]> = {
   "Warfarin":    ["Aspirin", "Ibuprofen", "Metronidazole"],
@@ -107,7 +107,7 @@ export default function PharmacistPortal() {
           {warnings.length > 0 && (
             <div className="bg-red-50 border border-red-200 rounded-lg p-2 mb-3">
               <div className="flex items-center gap-1.5 text-xs font-bold text-red-700 mb-1">
-                <ShieldAlert className="w-3.5 h-3.5" />
+                <ShieldExclamationPoint className="w-3.5 h-3.5" />
                 {t("Drug Interaction Alert", "تحذير تفاعل الأدوية")}
               </div>
               {warnings.map(w => <div key={w} className="text-xs text-red-600">⚠ {w}</div>)}
@@ -157,7 +157,7 @@ export default function PharmacistPortal() {
             onClick={() => handleAction(req.id, "dispensed")}
             disabled={loading[req.id]}
           >
-            <CheckCircle className="w-3.5 h-3.5" />
+            <CircleCheckBig className="w-3.5 h-3.5" />
             {t("Clinical Sign-Off & Dispense", "تأكيد الصرف السريري")}
           </Button>
         </CardContent>
@@ -278,7 +278,7 @@ export default function PharmacistPortal() {
             [1, 2].map(i => <Skeleton key={i} className="h-48 w-full rounded-lg" />)
           ) : !dispensing?.length ? (
             <div className="text-center py-12 text-muted-foreground">
-              <CheckCircle className="w-10 h-10 mx-auto mb-2 text-orange-300" />
+              <CircleCheckBig className="w-10 h-10 mx-auto mb-2 text-orange-300" />
               <div className="font-medium text-sm">{t("No prescriptions awaiting clinical review", "لا وصفات بانتظار المراجعة السريرية")}</div>
             </div>
           ) : dispensing.map(req => <RxCard key={req.id} req={req} />)}

@@ -1,8 +1,8 @@
 import { useState, useMemo, useEffect } from "react";
 import { 
-  Building2, Heart, PlusCircle, Search, ShieldCheck, Stethoscope, 
-  Pill, Users, Briefcase, GraduationCap, CheckCircle2, ChevronRight,
-  FileText, Sparkles, Filter, X
+  BuildingComplex, Heart, CirclePlus, Search, ShieldCheck, Stethoscope, 
+  Pill, Users, Briefcase, GraduationCap, CircleCheck, ChevronRight,
+  FileText, Sparkles, Funnel, X
 } from "lucide-react";
 import { useRoute, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -356,11 +356,11 @@ export default function NgoDirectoryPage() {
             </p>
             <div className="pt-4 flex flex-wrap gap-4">
               <Button onClick={() => setIsNgoModalOpen(true)} className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl px-6 py-6 shadow-lg shadow-emerald-900/40">
-                <Building2 className="mr-2 h-5 w-5" />
+                <BuildingComplex className="mr-2 h-5 w-5" />
                 {t("Create NGO Public Profile", "إنشاء ملف جمعية أهلية")}
               </Button>
               <Button onClick={() => setIsProgramModalOpen(true)} variant="outline" className="border-white/30 text-white hover:bg-white/10 font-bold rounded-xl px-6 py-6">
-                <PlusCircle className="mr-2 h-5 w-5" />
+                <CirclePlus className="mr-2 h-5 w-5" />
                 {t("Publish New Support Program", "نشر برنامج دعم جديد")}
               </Button>
             </div>
@@ -421,7 +421,7 @@ export default function NgoDirectoryPage() {
                         {program.title}
                       </CardTitle>
                       <CardDescription className="text-xs font-semibold text-emerald-700 mt-1 flex items-center gap-1">
-                        <Building2 className="h-3.5 w-3.5" />
+                        <BuildingComplex className="h-3.5 w-3.5" />
                         {program.ngoName}
                       </CardDescription>
                     </div>
@@ -613,7 +613,7 @@ export default function NgoDirectoryPage() {
 
           {submitSuccess ? (
             <Alert className="bg-emerald-50 text-emerald-900 border-emerald-200 my-4">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 mr-2" />
+              <CircleCheck className="h-5 w-5 text-emerald-600 mr-2" />
               <AlertDescription className="font-bold">
                 {t("Application submitted successfully! Sent to NGO review dashboard & Central Platform Admin.", "تم تقديم الطلب بنجاح! تم الإرسال إلى الجمعية ولوحة التحكم المركزية.")}
               </AlertDescription>

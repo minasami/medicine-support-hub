@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Search, Baby, RefreshCw, CheckCircle2, AlertCircle, HeartHandshake, ShieldCheck, Sparkles, Filter, ArrowRight } from "lucide-react";
+import { Search, Baby, RefreshCw, CircleCheck, CircleExclamationPoint, HeartHandshake, ShieldCheck, Sparkles, Funnel, ArrowRight } from "lucide-react";
 import { FormulaTinCard } from "@/components/formula-tin-card";
 
 export default function BabyFormulasPage() {
@@ -319,7 +319,7 @@ export default function BabyFormulasPage() {
               {/* Substitutes List */}
               <div className="space-y-3">
                 <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  <CircleCheck className="h-4 w-4 text-emerald-600" />
                   {t("Recommended Equivalent Substitutes", "البدائل والبدائل المطابقة الموصى بها")}:
                 </h4>
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Download, FilePlus2, RefreshCw } from "lucide-react";
+import { CircleExclamationPoint, Download, FilePlusCorner, RefreshCw } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -317,7 +317,7 @@ export default function PharmacyPurchases() {
             {t("Pharmacy purchases", "مشتريات الصيدلية")}
           </div>
           <h1 className="mt-2 flex items-center gap-2 text-3xl font-bold">
-            <FilePlus2 className="h-7 w-7" />
+            <FilePlusCorner className="h-7 w-7" />
             {t("Supplier purchase invoices", "فواتير شراء الموردين")}
           </h1>
           <p className="text-muted-foreground">
@@ -349,7 +349,7 @@ export default function PharmacyPurchases() {
 
       {error && (
         <Alert variant="destructive" className="mb-4">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}

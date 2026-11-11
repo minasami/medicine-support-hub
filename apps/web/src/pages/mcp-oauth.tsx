@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Bot, Loader2, ShieldCheck } from "lucide-react";
+import { Bot, LoaderCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { account } from "@/lib/appwrite";
 import { usePatientAuth } from "@/lib/patient-auth";
@@ -126,7 +126,7 @@ export default function McpOAuthPage() {
 
           {done || busy ? (
             <div className="mt-6 flex items-center gap-2 text-sm text-slate-700">
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <LoaderCircle className="h-4 w-4 animate-spin" />
               {t("Returning to the MCP connector…", "جارٍ العودة إلى وصلة MCP…")}
             </div>
           ) : (

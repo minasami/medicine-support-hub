@@ -34,7 +34,7 @@ import type {
 } from "@/lib/donation-types";
 import { daysToExpiry, quantityRequestable } from "@/lib/donation-types";
 import {
-  AlertCircle,
+  CircleExclamationPoint,
   ArrowLeft,
   Check,
   Gift,
@@ -295,7 +295,7 @@ export default function NgoDonationsPage() {
 
       {error && (
         <Alert variant="destructive" className="mb-4">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}

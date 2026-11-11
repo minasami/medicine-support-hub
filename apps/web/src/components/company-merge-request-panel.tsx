@@ -1,9 +1,9 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowRightLeft,
-  Building2,
+  BuildingComplex,
   Check,
-  CheckCircle2,
+  CircleCheck,
   ChevronsUpDown,
   ShieldCheck,
   X,
@@ -191,7 +191,7 @@ export function CompanyMergeRequestPanel() {
           )}
           {message && (
             <Alert>
-              <CheckCircle2 className="h-4 w-4" />
+              <CircleCheck className="h-4 w-4" />
               <AlertDescription>{message}</AlertDescription>
             </Alert>
           )}
@@ -273,7 +273,7 @@ export function CompanyMergeRequestPanel() {
                               setPickerOpen(false);
                             }}
                           >
-                            <Building2 className="mr-3 h-5 w-5 text-muted-foreground" />
+                            <BuildingComplex className="mr-3 h-5 w-5 text-muted-foreground" />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-semibold">{company.name}</span>
                               <span className="block truncate text-xs text-muted-foreground">

@@ -10,8 +10,8 @@ import {
   ClipboardCheck,
   Wallet,
   ShoppingCart,
-  BarChart3,
-  Building2,
+  ChartColumn,
+  BuildingComplex,
   Pill,
   ArrowRight,
 } from "lucide-react";
@@ -69,7 +69,7 @@ export default function NgoPortal() {
           "Track treatment months funded, disease categories, donor reports, and public-health impact assumptions.",
           "تتبع أشهر العلاج الممولة وفئات الأمراض وتقارير المانحين وافتراضات الأثر الصحي العام.",
         ),
-        icon: BarChart3,
+        icon: ChartColumn,
       },
     ],
     [t],
@@ -134,7 +134,7 @@ export default function NgoPortal() {
             <Card className="border-white/20 bg-white/10 text-white shadow-2xl backdrop-blur">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5" />{" "}
+                  <BuildingComplex className="h-5 w-5" />{" "}
                   {t("Program Snapshot", "لمحة البرنامج")}
                 </CardTitle>
               </CardHeader>

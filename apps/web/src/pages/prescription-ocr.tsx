@@ -3,7 +3,7 @@
  */
 import { FormEvent, useState } from "react";
 import { Link } from "wouter";
-import { Loader2, ScanLine } from "lucide-react";
+import { LoaderCircle, ScanLine } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -90,7 +90,7 @@ export default function PrescriptionOcrPage() {
           className="rounded-2xl"
         />
         <Button type="submit" disabled={loading || !text.trim()} className="rounded-full">
-          {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {loading ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : null}
           {t("Parse prescription", "تحليل الروشتة")}
         </Button>
       </form>

@@ -2,16 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck,
   BriefcaseBusiness,
-  Building2,
-  CheckCircle2,
-  FileCheck2,
+  BuildingComplex,
+  CircleCheck,
+  FileCheckCorner,
   MapPin,
   Search,
   Send,
   ShieldCheck,
   Sparkles,
   UserRound,
-  XCircle,
+  CircleX,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -677,7 +677,7 @@ export default function ProfessionalJobs() {
               )}
             />
             <Value
-              icon={FileCheck2}
+              icon={FileCheckCorner}
               title={t("Factual verification", "توثيق واقعي")}
               text={t(
                 "Companies verify employer, title, and dates only.",
@@ -725,7 +725,7 @@ export default function ProfessionalJobs() {
       )}
       {message && (
         <Alert className="mt-6">
-          <CheckCircle2 className="h-4 w-4" />
+          <CircleCheck className="h-4 w-4" />
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       )}
@@ -1073,7 +1073,7 @@ export default function ProfessionalJobs() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <FileCheck2 className="h-5 w-5 text-primary" />
+                  <FileCheckCorner className="h-5 w-5 text-primary" />
                   {t("Employment and verification", "الخبرات والتوثيق")}
                 </CardTitle>
               </CardHeader>
@@ -1349,7 +1349,7 @@ export default function ProfessionalJobs() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-primary" />
+                  <BuildingComplex className="h-5 w-5 text-primary" />
                   {t("Publish a vacancy", "نشر وظيفة")}
                 </CardTitle>
               </CardHeader>
@@ -1507,7 +1507,7 @@ export default function ProfessionalJobs() {
                           }
                           disabled={saving}
                         >
-                          <CheckCircle2 className="mr-2 h-4 w-4" />
+                          <CircleCheck className="mr-2 h-4 w-4" />
                           {t("Verify", "توثيق")}
                         </Button>
                         <Button
@@ -1518,7 +1518,7 @@ export default function ProfessionalJobs() {
                           }
                           disabled={saving}
                         >
-                          <XCircle className="mr-2 h-4 w-4" />
+                          <CircleX className="mr-2 h-4 w-4" />
                           {t("Decline privately", "رفض خاص")}
                         </Button>
                       </div>

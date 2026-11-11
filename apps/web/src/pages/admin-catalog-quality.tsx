@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import {
-  AlertCircle,
+  CircleExclamationPoint,
   ArrowLeft,
   Combine,
-  Loader2,
+  LoaderCircle,
   RefreshCw,
-  ShieldAlert,
+  ShieldExclamationPoint,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -106,7 +106,7 @@ export default function AdminCatalogQualityPage() {
     return (
       <div className="container mx-auto max-w-3xl px-4 py-10">
         <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>
             {t(
               "Platform admin access required.",
@@ -132,7 +132,7 @@ export default function AdminCatalogQualityPage() {
             {t("Catalog quality", "جودة الكتالوج")}
           </Badge>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <ShieldAlert className="h-6 w-6 text-amber-700" />
+            <ShieldExclamationPoint className="h-6 w-6 text-amber-700" />
             {t("Duplicate & misinformation flags", "علامات التكرار والمعلومات الخاطئة")}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground max-w-2xl">
@@ -149,7 +149,7 @@ export default function AdminCatalogQualityPage() {
           </Button>
           <Button onClick={() => void runDetector()} disabled={busy === "detect"}>
             {busy === "detect" ? (
-              <Loader2 className="me-2 h-4 w-4 animate-spin" />
+              <LoaderCircle className="me-2 h-4 w-4 animate-spin" />
             ) : null}
             {t("Run detector", "تشغيل الكاشف")}
           </Button>
@@ -169,7 +169,7 @@ export default function AdminCatalogQualityPage() {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <LoaderCircle className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : flags.length === 0 ? (
         <Card>

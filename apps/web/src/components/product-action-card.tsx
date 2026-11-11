@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Building2, ExternalLink, FlaskConical, Layers } from "lucide-react";
+import { BuildingComplex, ExternalLink, FlaskConical, Layers } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -127,7 +127,7 @@ export function ProductActionCard({
         {company ? (
           <Button asChild variant="ghost" size="sm" className="w-full">
             <Link href={companyProductsFilterUrl(company)}>
-              <Building2 className="mr-1 h-4 w-4" />
+              <BuildingComplex className="mr-1 h-4 w-4" />
               {t("Filter company products", "تصفية منتجات الشركة")}
             </Link>
           </Button>

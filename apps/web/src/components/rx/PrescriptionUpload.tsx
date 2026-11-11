@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Camera, Loader2, Upload } from "lucide-react";
+import { Camera, LoaderCircle, Upload } from "lucide-react";
 import { ID } from "appwrite";
 import { storage } from "@/lib/appwrite";
 import { requireRxConsentAccount, RxConsentNoSessionError } from "@/lib/rx-consent-session";
@@ -124,7 +124,7 @@ export default function PrescriptionUpload() {
         </label>
       </div>
       <label aria-disabled={locked} className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border border-dashed border-teal-300 bg-teal-50/40 p-8 text-center">
-        {busy ? <Loader2 className="h-8 w-8 animate-spin text-teal-700" /> : <Camera className="h-8 w-8 text-teal-700" />}
+        {busy ? <LoaderCircle className="h-8 w-8 animate-spin text-teal-700" /> : <Camera className="h-8 w-8 text-teal-700" />}
         <span className="text-sm font-medium">
           {busy ? t("Reading the prescription…", "قراءة الروشتة…") : t("Take photo or choose file", "التقط صورة أو اختر ملفًا")}
         </span>

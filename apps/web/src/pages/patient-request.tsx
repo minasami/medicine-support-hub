@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Search, Plus, Trash2 } from "lucide-react";
+import { Search, Plus, Trash } from "lucide-react";
 
 type Medicine = {
   id: number;
@@ -379,7 +379,7 @@ export default function PatientRequestPage() {
                     size="icon"
                     onClick={() => removeLine(index)}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash className="h-4 w-4" />
                   </Button>
                 </div>
               ))}

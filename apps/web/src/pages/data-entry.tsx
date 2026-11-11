@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { ClipboardList, Download, Upload, Plus, CheckCircle } from "lucide-react";
+import { ClipboardList, Download, Upload, Plus, CircleCheckBig } from "lucide-react";
 
 const CSV_TEMPLATE = `requester_name,requester_phone,medicine_en,quantity,notes,urgency
 John Doe,+966500000000,Metformin 500mg,60,30-day supply,normal

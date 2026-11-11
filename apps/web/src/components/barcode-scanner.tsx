@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
-  ImageIcon,
+  Image,
   Keyboard,
-  Loader2,
+  LoaderCircle,
   ScanLine,
   Smartphone,
   X,
@@ -226,7 +226,7 @@ export function BarcodeScanner({ onDetected, active = true }: Props) {
               >
                 {nativeBusy || polyfillBusy ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
                     Preparing…
                   </>
                 ) : (
@@ -242,7 +242,7 @@ export function BarcodeScanner({ onDetected, active = true }: Props) {
                 disabled={polyfillBusy}
                 onClick={() => fileRef.current?.click()}
               >
-                <ImageIcon className="mr-2 h-4 w-4" />
+                <Image className="mr-2 h-4 w-4" />
                 Upload photo
               </Button>
             </div>
@@ -329,7 +329,7 @@ export function BarcodeScanner({ onDetected, active = true }: Props) {
 export function BarcodeLookupBusy() {
   return (
     <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-      <Loader2 className="h-4 w-4 animate-spin" />
+      <LoaderCircle className="h-4 w-4 animate-spin" />
       Searching encyclopedia…
     </div>
   );

@@ -4,7 +4,7 @@ import {
   EllipsisVertical,
   Eye,
   EyeOff,
-  Loader2,
+  LoaderCircle,
   PencilLine,
   Search,
 } from "lucide-react";
@@ -348,7 +348,7 @@ export function PlatformAdminProductMenu({
               disabled={busy === "edit"}
             >
               {busy === "edit" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
               ) : null}
               {t("Save", "حفظ")}
             </Button>
@@ -432,7 +432,7 @@ export function PlatformAdminProductMenu({
               onClick={() => void runMerge()}
             >
               {busy === "merge" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <Combine className="mr-2 h-4 w-4" />
               )}

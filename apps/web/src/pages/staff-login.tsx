@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
-import { ShieldCheck, AlertCircle } from "lucide-react";
+import { ShieldCheck, CircleExclamationPoint } from "lucide-react";
 
 function GoogleGlyph({ className }: { className?: string }) {
   return (
@@ -114,7 +114,7 @@ export default function StaffLogin() {
               variant="destructive"
               className="bg-rose-950/50 border-rose-500/30 text-rose-300"
             >
-              <AlertCircle className="h-4 w-4" />
+              <CircleExclamationPoint className="h-4 w-4" />
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}

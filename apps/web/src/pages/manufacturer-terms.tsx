@@ -1,5 +1,5 @@
 import { useLanguage } from "@/lib/i18n";
-import { Building2, CheckCircle2, ShieldCheck, FileCheck } from "lucide-react";
+import { BuildingComplex, CircleCheck, ShieldCheck, FileCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
 export default function ManufacturerTermsPage() {
@@ -9,7 +9,7 @@ export default function ManufacturerTermsPage() {
     <div className="container mx-auto max-w-4xl px-4 py-12 space-y-8">
       <div className="border-b pb-6 space-y-2">
         <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold text-sm">
-          <Building2 className="h-4 w-4" />
+          <BuildingComplex className="h-4 w-4" />
           <span>{t("Manufacturer Governance", "حوكمة الشركات المصنعة")}</span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, RefreshCw, Settings, Trash2 } from "lucide-react";
+import { CircleExclamationPoint, RefreshCw, Settings, Trash } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -133,7 +133,7 @@ export default function PharmacySettings() {
 
       {error && (
         <Alert variant="destructive" className="mb-4">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -193,7 +193,7 @@ export default function PharmacySettings() {
                     onClick={() => void deactivateBranch(branch)}
                     disabled={saving || !isOwner}
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Trash className="mr-2 h-4 w-4" />
                     {t("Deactivate", "تعطيل")}
                   </Button>
                 </div>

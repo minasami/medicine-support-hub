@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { AlertCircle, Building2, Plus, RefreshCw, Users, Wallet } from "lucide-react";
+import { CircleExclamationPoint, BuildingComplex, Plus, RefreshCw, Users, Wallet } from "lucide-react";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -215,7 +215,7 @@ export default function WorkspacePage() {
             {t("Enterprise Workspace v1", "مساحة العمل المؤسسية v1")}
           </Badge>
           <h1 className="flex items-center gap-3 text-3xl font-bold">
-            <Building2 className="h-8 w-8 text-blue-700" />
+            <BuildingComplex className="h-8 w-8 text-blue-700" />
             {organization?.name ??
               t("Organization Workspace", "مساحة عمل المنظمة")}
           </h1>
@@ -241,7 +241,7 @@ export default function WorkspacePage() {
 
       {error && (
         <Alert variant="destructive" className="mb-6">
-          <AlertCircle className="h-4 w-4" />
+          <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -260,7 +260,7 @@ export default function WorkspacePage() {
                 {t("Programs", "البرامج")}
               </div>
             </div>
-            <Building2 className="h-6 w-6 text-blue-700" />
+            <BuildingComplex className="h-6 w-6 text-blue-700" />
           </CardContent>
         </Card>
         <Card>
