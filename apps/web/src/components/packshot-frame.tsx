@@ -44,16 +44,16 @@ const FRAME: Record<
     emoji: "text-3xl",
   },
   hero: {
-    wrap: "relative flex aspect-[16/10] max-h-48 w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-gradient-to-br from-emerald-50/90 to-teal-50/50",
-    imgPad: "absolute inset-0 h-full w-full object-contain p-3",
+    wrap: "relative flex min-h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-slate-50 p-3 dark:bg-slate-900",
+    imgPad: "h-auto max-h-80 w-auto max-w-full object-contain",
     showCaption: true,
     emoji: "text-4xl opacity-50",
   },
 };
 
 /**
- * Fixed-size packshot frame: rounded, consistent aspect, calm empty state,
- * and onError fallback so broken URLs never show the browser broken-image icon.
+ * Packshot frame: rounded, calm empty state, object-contain so the pack is
+ * shown whole, and onError fallback so broken URLs never show the broken-image icon.
  */
 export function PackshotFrame({
   url,

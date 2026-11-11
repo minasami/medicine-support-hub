@@ -1,6 +1,10 @@
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body, #root { min-height: 100dvh; max-width: 100vw; overflow-x: clip; }
-img, video, canvas, svg { max-width: 100%; height: auto; }
+/* Base layer so Tailwind utilities (h-full, max-h-*, w-auto) win.
+   Unlayered, height:auto overrode those utilities and cropped packshots. */
+@layer base {
+  img, video, canvas, svg { max-width: 100%; height: auto; }
+}
 iframe, embed, object { max-width: 100%; }
 table { max-width: 100%; }
 button, a, input, select, textarea { max-width: 100%; }
