@@ -26,7 +26,7 @@ catalog:
   '@types/node': ^26.6.6
   '@types/react': ^19.3.0
   '@types/react-dom': ^19.3.0
-  '@vitejs/plugin-react': ^5.0.4
+  '@vitejs/plugin-react': ^6.3.0
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
   drizzle-orm: ^0.45.2
@@ -37,7 +37,7 @@ catalog:
   tailwind-merge: ^3.7.0
   tailwindcss: ^4.3.5
   tsx: ^4.21.0
-  vite: ^7.3.5
+  vite: ^8.3.7
   wouter: ^3.13.0
   zod: 4.6.7
 
@@ -84,7 +84,9 @@ overrides:
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-arm64-msvc': '-'
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc': '-'
   esbuild: 0.27.3
-  postcss: ^8.5.26
+  # Vite 8 depends on postcss ^8.5.32. Keep the floor at that range so the
+  # override cannot resolve an older 8.5 release than the bundler requires.
+  postcss: ^8.5.32
   nanoid: ^3.3.17
   esbuild>@esbuild/aix-ppc64: '-'
   esbuild>@esbuild/android-arm: '-'
