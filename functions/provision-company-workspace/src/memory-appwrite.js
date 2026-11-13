@@ -5,7 +5,7 @@ const UNIQUE = {
   organization_members: [["organization_id", "external_user_id"]],
   company_workspace_products: [["identity_slot"]],
   company_verified_medicine_products: [["contribution_id"]],
-  medicine_product_company_relationships: [["canonical_id", "company_slug", "relationship_role"]],
+  medicine_company_relationships: [["canonical_id", "company_slug", "relationship_role"]],
   medicines: [],
 };
 
