@@ -36,6 +36,7 @@ import {
   findTeamMembershipForEmail,
   listCompanyTeamMembers,
 } from "@/lib/company-team-data";
+import { loadProvisionedCompanyWorkspace } from "@/lib/company-claim-server";
 
 type Membership = { organization_id: string; role: string };
 type Company = {
@@ -101,20 +102,27 @@ export default function CompanyWorkspace() {
         const userId = session.user.id;
         const email = (session.user.email || "").toLowerCase();
 
-        const [memberRows, publicCompanies] = await Promise.all([
-          supabaseFetch<Membership[]>(
-            `/rest/v1/organization_members?select=organization_id,role&user_id=eq.${userId}&is_active=eq.true&limit=50`,
-          ),
-          supabaseFetch<Company[]>(
-            "/rest/v1/industry_company_profiles?select=id,organization_id,company_slug,display_name,verification_status,is_public&verification_status=eq.verified&is_public=eq.true&order=display_name.asc&limit=200",
-          ),
-        ]);
+        const provisioned = await loadProvisionedCompanyWorkspace();
+        let memberRows: Membership[];
+        let managed: Company[];
+        if (provisioned.available) {
+          memberRows = provisioned.memberships;
+          managed = provisioned.companies;
+        } else {
+          const [fetchedMembers, publicCompanies] = await Promise.all([
+            supabaseFetch<Membership[]>(
+              `/rest/v1/organization_members?select=organization_id,role&user_id=eq.${userId}&is_active=eq.true&limit=50`,
+            ),
+            supabaseFetch<Company[]>(
+              "/rest/v1/industry_company_profiles?select=id,organization_id,company_slug,display_name,verification_status,is_public&verification_status=eq.verified&is_public=eq.true&order=display_name.asc&limit=200",
+            ),
+          ]);
+          memberRows = fetchedMembers;
+          const memberOrgIds = new Set(memberRows.map((m) => m.organization_id));
+          managed = publicCompanies.filter((c) => memberOrgIds.has(c.organization_id));
+        }
 
         setMemberships(memberRows);
-        const memberOrgIds = new Set(memberRows.map((m) => m.organization_id));
-        const managed = publicCompanies.filter((c) =>
-          memberOrgIds.has(c.organization_id),
-        );
         setCompanies(managed);
 
         const first = managed[0];

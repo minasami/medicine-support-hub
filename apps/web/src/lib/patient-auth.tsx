@@ -728,7 +728,13 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
 
   // 4. Organization Memberships Persistence & Query Interceptor
   if (path.includes("organization_memberships") || path.includes("organization_members") || path.includes("company_area_representatives")) {
-    if ((method === "POST" || method === "PATCH") && init.body) {
+    const isOrgMembership = path.includes("organization_members") || path.includes("organization_memberships");
+    // Role rows are granted only by the server provision function. A browser write
+    // must not look like an organization_members grant succeeded.
+    if (isOrgMembership && method !== "GET" && method !== "HEAD") {
+      return APPWRITE_UNSUPPORTED;
+    }
+    if (!isOrgMembership && (method === "POST" || method === "PATCH") && init.body) {
       try {
         const payload = JSON.parse(String(init.body));
         const memObj = {
@@ -773,13 +779,12 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     }
 
     if (userId) {
-      const filtered = list.filter((m) =>
+      return list.filter((m) =>
         m.is_active !== false &&
         (String(m.user_id) === String(userId) ||
          String(m.user_email || "").toLowerCase() === String(userId).toLowerCase() ||
          String(m.id) === String(userId))
       );
-      if (filtered.length > 0) return filtered;
     }
 
     return list;

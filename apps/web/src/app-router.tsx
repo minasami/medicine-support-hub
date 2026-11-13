@@ -216,6 +216,7 @@ export function AppRouter() {
         <Route path="/careers-ai" component={CareersAiPage} />
         <Route path="/careers-ai/*" component={CareersAiPage} />
         <Route path="/about" component={PublicInfoPage} />
+        <Route path="/contact" component={PublicInfoPage} />
         <Route path="/ai" component={AiMcpPage} />
         <Route path="/mcp" component={AiMcpPage} />
         <Route path="/mcp-oauth" component={McpOAuthPage} />
