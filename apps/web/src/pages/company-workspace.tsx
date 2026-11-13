@@ -29,6 +29,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { CompanyProfileUpdateForm } from "@/components/company-profile-update-form";
 import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { MedicineDataContributionHub } from "@/components/medicine-data-contribution-hub";
+import { CompanyProductListing } from "@/components/company-product-listing";
 import { CompanyProductQrPanel } from "@/components/company-product-qr-panel";
 import { CompanyDistributionManager } from "@/components/company-distribution-manager";
 import type { CompanyOrgRole } from "@/lib/company-role-hierarchy";
@@ -382,10 +383,18 @@ export default function CompanyWorkspace() {
 
         {tab === "medicines" && (
           <>
-            <CompanyProductQrPanel
-              key={selectedCompany.company_slug}
+            <CompanyProductListing
+              key={selectedCompany.id}
+              profileId={selectedCompany.id}
               companySlug={selectedCompany.company_slug}
               companyName={selectedCompany.display_name}
+              canAdd={actorRole !== "viewer"}
+            />
+            <CompanyProductQrPanel
+              key={`${selectedCompany.company_slug}-qr`}
+              companySlug={selectedCompany.company_slug}
+              companyName={selectedCompany.display_name}
+              profileId={selectedCompany.id}
             />
             <MedicineDataContributionHub companies={managedForHub} />
           </>
@@ -437,8 +446,8 @@ export default function CompanyWorkspace() {
 
       <footer className="mt-10 rounded-2xl border bg-muted/30 p-5 text-sm text-muted-foreground">
         {t(
-          "Integrity note: this page only composes existing components and tables (industry_company_profiles, organization_members, company team hierarchy, medicine_catalog_submissions, distribution availability, professional_job_posts). No parallel recruitment or hierarchy model is introduced.",
-          "ملاحظة سلامة: تجمع هذه الصفحة المكوّنات والجداول القائمة فقط دون إدخال نموذج موازٍ للتوظيف أو الهيكل.",
+          "Product listings use company_workspace_products. New products stay in review until an administrator approves them, then the existing product page and QR codes apply. The starter cap is 50 products per company unless that company's product limit is raised.",
+          "تستخدم قوائم المنتجات جدول company_workspace_products. تبقى المنتجات الجديدة قيد المراجعة حتى يوافق المسؤول، ثم تُستخدم صفحة المنتج ورموز QR الحالية. الحد الابتدائي 50 منتجًا لكل شركة ما لم يُرفع حد هذه الشركة.",
         )}
       </footer>
     </main>

@@ -9,6 +9,8 @@
  * Email failure is logged and does not undo an approval.
  */
 
+import { handleCompanyProductAction } from "./company-products.js";
+
 export const COMPANY_ADMIN_ROLE = "company_admin";
 export const FUNCTION_ID = "provision-company-workspace";
 
@@ -205,6 +207,9 @@ export async function handleCompanyClaimRequest(request, deps) {
   const jwt = String(body.jwt || request.headers?.["x-appwrite-user-jwt"] || "");
   const account = await deps.fetchAccount(jwt);
   if (!account?.$id) return result(401, { error: "Authentication required" });
+
+  const productResult = await handleCompanyProductAction(body, account, deps);
+  if (productResult) return productResult;
 
   if (body.action === "workspace") {
     try {

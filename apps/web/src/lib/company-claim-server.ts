@@ -5,6 +5,7 @@
  */
 import { ExecutionMethod } from "appwrite";
 import { account, functions } from "@/lib/appwrite";
+import type { CompanyProductDraft } from "@/lib/company-product-import";
 
 export const PROVISION_COMPANY_FUNCTION_ID =
   import.meta.env.VITE_APPWRITE_FUNCTION_PROVISION_COMPANY || "provision-company-workspace";
@@ -123,4 +124,123 @@ export async function loadProvisionedCompanyWorkspace(): Promise<
   } catch {
     return { available: false };
   }
+}
+
+export type WorkspaceProduct = {
+  id: string;
+  brand_name_en: string;
+  brand_name_ar: string | null;
+  scientific_name: string;
+  strength: string;
+  dosage_form: string;
+  pack_size: string;
+  eda_registration_number: string | null;
+  image_url: string | null;
+  identity_key: string;
+  status: string;
+  canonical_id: number | null;
+  created_at?: string;
+};
+
+export type WorkspaceProductSummary = {
+  profile_id: string;
+  company_slug: string;
+  display_name: string;
+  used: number;
+  product_limit: number;
+  products: WorkspaceProduct[];
+};
+
+export type PendingWorkspaceProduct = WorkspaceProduct & {
+  company_slug: string;
+  company_name: string;
+  profile_id: string;
+};
+
+function asSummary(value: unknown): WorkspaceProductSummary {
+  const summary = (value && typeof value === "object" ? value : {}) as Partial<WorkspaceProductSummary>;
+  const products = Array.isArray(summary.products) ? summary.products : [];
+  return {
+    profile_id: String(summary.profile_id || ""),
+    company_slug: String(summary.company_slug || ""),
+    display_name: String(summary.display_name || ""),
+    used: Number(summary.used) || 0,
+    product_limit: Number(summary.product_limit) || 0,
+    products: products.map((row) => ({
+      id: String(row.id || ""),
+      brand_name_en: String(row.brand_name_en || ""),
+      brand_name_ar: row.brand_name_ar ? String(row.brand_name_ar) : null,
+      scientific_name: String(row.scientific_name || ""),
+      strength: String(row.strength || ""),
+      dosage_form: String(row.dosage_form || ""),
+      pack_size: String(row.pack_size || ""),
+      eda_registration_number: row.eda_registration_number ? String(row.eda_registration_number) : null,
+      image_url: row.image_url ? String(row.image_url) : null,
+      identity_key: String(row.identity_key || ""),
+      status: String(row.status || "pending"),
+      canonical_id: row.canonical_id == null ? null : Number(row.canonical_id),
+      created_at: row.created_at ? String(row.created_at) : undefined,
+    })),
+  };
+}
+
+function workspaceError(body: Record<string, unknown>, fallback: string): Error {
+  return new Error(typeof body.error === "string" && body.error ? body.error : fallback);
+}
+
+export async function loadCompanyWorkspaceProducts(profileId: string): Promise<WorkspaceProductSummary> {
+  const result = await execute({ action: "products", profileId });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not load company products.");
+  }
+  return asSummary(result.body.summary);
+}
+
+export async function submitCompanyWorkspaceProducts(
+  profileId: string,
+  products: CompanyProductDraft[],
+): Promise<WorkspaceProductSummary> {
+  const result = await execute({ action: "submit_products", profileId, products });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not add products.");
+  }
+  return asSummary(result.body.summary);
+}
+
+export async function loadCompanyProductReviewQueue(): Promise<PendingWorkspaceProduct[]> {
+  const result = await execute({ action: "review_queue" });
+  if (result.status !== 200 || result.body.ok !== true || !Array.isArray(result.body.products)) {
+    throw workspaceError(result.body, "Could not load products waiting for review.");
+  }
+  return result.body.products.map((row) => {
+    const product = row as Partial<PendingWorkspaceProduct>;
+    return {
+      ...asSummary({ products: [product] }).products[0],
+      company_slug: String(product.company_slug || ""),
+      company_name: String(product.company_name || ""),
+      profile_id: String(product.profile_id || ""),
+    };
+  });
+}
+
+export async function reviewCompanyWorkspaceProduct(
+  productId: string,
+  decision: "approved" | "rejected",
+  reviewerNotes?: string,
+): Promise<{ status: string; canonical_id: number | null; drug_url?: string }> {
+  const result = await execute({
+    action: "review_product",
+    productId,
+    decision,
+    reviewerNotes: reviewerNotes || "",
+  });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not review this product.");
+  }
+  const product = (result.body.product || {}) as { status?: string; canonical_id?: number | null; drug_url?: string };
+  return {
+    status: String(product.status || decision),
+    canonical_id: product.canonical_id == null ? null : Number(product.canonical_id),
+    drug_url: product.drug_url,
+  };
 }
