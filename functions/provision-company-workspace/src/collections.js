@@ -6,7 +6,7 @@ export const COLLECTIONS = {
   members: "organization_members",
   products: "company_workspace_products",
   verified: "company_verified_medicine_products",
-  relationships: "medicine_product_company_relationships",
+  relationships: "medicine_company_relationships",
   medicines: process.env.APPWRITE_MEDICINES_COLLECTION_ID || "medicines",
   claims: process.env.APPWRITE_CLAIMS_COLLECTION_ID || "company_profile_claims",
 };

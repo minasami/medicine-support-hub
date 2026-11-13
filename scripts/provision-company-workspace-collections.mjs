@@ -159,7 +159,9 @@ export const COMPANY_WORKSPACE_COLLECTIONS = [
     ],
   },
   {
-    id: "medicine_product_company_relationships",
+    // Appwrite collection ids are at most 36 characters. The previous id
+    // medicine_product_company_relationships is 38 characters and cannot be created.
+    id: "medicine_company_relationships",
     name: "Medicine product company links",
     permissions: ['read("any")'],
     attrs: [

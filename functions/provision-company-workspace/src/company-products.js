@@ -61,17 +61,16 @@ export function productIdentityKey(draft) {
   ].join("|");
 }
 
-/** Unique index value: company + brand + ingredient + strength + dosage form + pack size. */
+/** Unique index value: a 64-character sha256 hex of company + identity.
+ * Appwrite unique string indexes are capped at 767 bytes, so a raw slot
+ * longer than that cannot be indexed in full. The hex always fits.
+ */
 export function openIdentitySlot(companySlug, identityKey) {
-  const raw = `${companySlug}|${identityKey}`;
-  if (raw.length <= 512) return raw;
-  return `${companySlug}|${createHash("sha256").update(String(identityKey)).digest("hex")}`;
+  return createHash("sha256").update(`${companySlug}|${identityKey}`).digest("hex");
 }
 
 export function closedIdentitySlot(slot, status, id) {
-  const raw = `${slot}|${status}|${id}`;
-  if (raw.length <= 700) return raw;
-  return createHash("sha256").update(raw).digest("hex");
+  return createHash("sha256").update(`${slot}|${status}|${id}`).digest("hex");
 }
 
 export function listingCanonicalId(key) {

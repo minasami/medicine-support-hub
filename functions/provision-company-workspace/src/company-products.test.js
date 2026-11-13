@@ -6,6 +6,8 @@ import {
   createProductStore,
   handleCompanyProductAction,
   listCompanyProducts,
+  openIdentitySlot,
+  closedIdentitySlot,
   reviewCompanyProduct,
   submitCompanyProducts,
 } from "./company-products.js";
@@ -225,4 +227,20 @@ test("a non-admin cannot open the review queue", async () => {
   assert.equal(result.status, 403);
   const adminResult = await handleCompanyProductAction({ action: "review_product", productId: "missing", decision: "approved" }, admin, depsFor(store));
   assert.equal(adminResult.status, 404);
+});
+
+test("identity slots are a fixed-length sha256 hex so uniqueness covers the full key", () => {
+  const first = openIdentitySlot("eva-pharma", "brand|ingredient|10mg|tablet|20");
+  const same = openIdentitySlot("eva-pharma", "brand|ingredient|10mg|tablet|20");
+  const otherProduct = openIdentitySlot("eva-pharma", "brand|ingredient|10mg|tablet|30");
+  const otherCompany = openIdentitySlot("other-co", "brand|ingredient|10mg|tablet|20");
+  assert.match(first, /^[a-f0-9]{64}$/);
+  assert.equal(first, same);
+  assert.notEqual(first, otherProduct);
+  assert.notEqual(first, otherCompany);
+  const closed = closedIdentitySlot(first, "rejected", "doc-1");
+  assert.match(closed, /^[a-f0-9]{64}$/);
+  assert.notEqual(closed, first);
+  assert.equal(closed, closedIdentitySlot(first, "rejected", "doc-1"));
+  assert.notEqual(closed, closedIdentitySlot(first, "withdrawn", "doc-1"));
 });

@@ -10,7 +10,7 @@ const DATABASE_ID = import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_suppo
 export const WORKSPACE_COLLECTIONS = {
   profiles: "industry_company_profiles",
   verified: "company_verified_medicine_products",
-  relationships: "medicine_product_company_relationships",
+  relationships: "medicine_company_relationships",
   medicines: "medicines",
 } as const;
 
