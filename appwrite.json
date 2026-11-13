@@ -356,6 +356,22 @@
       "path": "functions/record-pair-interest"
     },
     {
+      "$id": "provision-company-workspace",
+      "name": "Provision company workspace on claim approval",
+      "runtime": "node-22",
+      "execute": ["users"],
+      "events": [],
+      "schedule": "",
+      "timeout": 60,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "",
+      "path": "functions/provision-company-workspace",
+      "scopes": ["documents.read", "documents.write"],
+      "autoDeploy": false
+    },
+    {
       "$id": "delete-account",
       "name": "delete-account",
       "runtime": "node-22",

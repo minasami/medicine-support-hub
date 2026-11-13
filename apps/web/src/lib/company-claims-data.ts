@@ -13,6 +13,7 @@ import {
   type CompanyClaimRecord,
   type CreatedClaimDocument,
 } from "./company-claim-model.ts";
+import { requestCompanyClaimReview } from "./company-claim-server.ts";
 
 const DATABASE_ID =
   import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_support_hub";
@@ -44,6 +45,15 @@ function mapDocument(d: Record<string, unknown>): CompanyClaimRecord {
     reviewed_at: d.reviewed_at ? String(d.reviewed_at) : null,
     automated_recommendation: String(d.automated_recommendation || ""),
     created_at: d.$createdAt ? String(d.$createdAt) : undefined,
+    proof_file_id: d.proof_file_id ? String(d.proof_file_id) : undefined,
+    proof_file_name: d.proof_file_name ? String(d.proof_file_name) : undefined,
+    workspace_organization_id: d.workspace_organization_id
+      ? String(d.workspace_organization_id)
+      : undefined,
+    workspace_profile_id: d.workspace_profile_id ? String(d.workspace_profile_id) : undefined,
+    workspace_company_slug: d.workspace_company_slug
+      ? String(d.workspace_company_slug)
+      : undefined,
   };
 }
 
@@ -109,9 +119,25 @@ export async function reviewCompanyClaim(
   decision: "approved" | "rejected",
   reviewerNotes?: string | null,
 ): Promise<CompanyClaimRecord> {
+  if (decision === "approved") {
+    const saved = await requestCompanyClaimReview(claimId, reviewerNotes);
+    return {
+      id: saved.id || claimId,
+      company_slug: saved.company_slug || "",
+      company_name: saved.company_name || saved.company_slug || "",
+      work_email: saved.work_email || "",
+      status: "approved",
+      is_approved: true,
+      reviewer_notes: reviewerNotes || null,
+      reviewed_at: saved.reviewed_at || new Date().toISOString(),
+      workspace_organization_id: saved.workspace_organization_id,
+      workspace_profile_id: saved.workspace_profile_id,
+      workspace_company_slug: saved.workspace_company_slug || saved.company_slug,
+    };
+  }
   const patch = {
-    status: decision,
-    is_approved: decision === "approved",
+    status: "rejected" as const,
+    is_approved: false,
     reviewer_notes: reviewerNotes || "",
     reviewed_at: new Date().toISOString(),
   };
