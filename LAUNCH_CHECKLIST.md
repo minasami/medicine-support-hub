@@ -45,7 +45,7 @@
 | # | Item | Status |
 |---|------|--------|
 | 20 | Industry claim | `/industry` live |
-| 21 | Company claim → publish | Approve provisions the Supabase workspace (apply migration `20261113100000_provision_approved_company_workspace.sql` and deploy function `provision-company-workspace` before the first approval) |
+| 21 | Company claim → publish | Approve provisions the Appwrite workspace (run `scripts/provision-company-workspace-collections.mjs --apply`, then deploy function `provision-company-workspace` with teams scopes, before the first approval) |
 | 22 | Cross-company isolation | Manual |
 
 ## Go / No-go

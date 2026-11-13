@@ -229,18 +229,29 @@ test("the rpc body has no role field", () => {
   assert.equal(body.p_company_type, "pharmaceutical_manufacturer");
 });
 
-test("the migration rejects non-admins and hardcodes company_admin", () => {
-  const sql = readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), "../../../supabase/migrations/20261113100000_provision_approved_company_workspace.sql"),
-    "utf8",
+test("a failed approval email does not throw", async () => {
+  let called = 0;
+  const result = await notifyViaEdge(
+    { RESEND_API_KEY: "re_test_key_1234567890", COMPANY_APPROVAL_FROM_EMAIL: "Meds Hub <claims@example.com>" },
+    "approved",
+    claim,
+    async () => {
+      called += 1;
+      return { ok: false, json: async () => ({ message: "no" }) };
+    },
   );
-  assert.match(sql, /errcode = '42501'/);
-  assert.match(sql, /Only platform administrators can provision a company workspace/);
-  assert.match(sql, /role = 'company_admin'/);
-  assert.match(sql, /'company_admin', true/);
-  assert.match(sql, /revoke all on function public.provision_approved_company_workspace/);
-  assert.match(sql, /from public, anon/);
-  assert.doesNotMatch(sql, /p_role/);
-  assert.match(sql, /service_role/);
-  assert.match(sql, /external_user_id/);
+  assert.equal(called, 1);
+  assert.equal(result.sent, false);
+  assert.equal(result.reason, "email_failed");
+});
+
+test("the workspace function hardcodes company_admin and does not call Supabase", () => {
+  const root = dirname(fileURLToPath(import.meta.url));
+  const source = ["provision.js", "main.js", "workspace-actions.js"].map((name) => readFileSync(join(root, name), "utf8")).join("\n");
+  assert.match(source, /Only platform administrators can provision a company workspace/);
+  assert.match(source, /COMPANY_ADMIN_ROLE = "company_admin"/);
+  assert.match(source, /role: COMPANY_ADMIN_ROLE/);
+  assert.doesNotMatch(source, /supabase/i);
+  assert.doesNotMatch(source, /p_role/);
+  assert.match(source, /external_user_id|external/);
 });

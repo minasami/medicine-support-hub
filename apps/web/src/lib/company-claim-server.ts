@@ -1,7 +1,7 @@
 /**
  * Server-side company workspace calls.
  * The browser sends only a claim id and the signed-in session JWT.
- * Role grants happen in the Appwrite function, which calls the Supabase RPC.
+ * Role grants and product writes happen in the Appwrite function.
  */
 import { ExecutionMethod } from "appwrite";
 import { account, functions } from "@/lib/appwrite";
@@ -222,6 +222,22 @@ export async function loadCompanyProductReviewQueue(): Promise<PendingWorkspaceP
       profile_id: String(product.profile_id || ""),
     };
   });
+}
+
+export async function updateCompanyWorkspaceProfile(
+  profileId: string,
+  companySlug: string,
+  profile: Record<string, unknown>,
+): Promise<void> {
+  const result = await execute({
+    action: "update_profile",
+    profileId,
+    companySlug,
+    profile,
+  });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not update the company profile.");
+  }
 }
 
 export async function reviewCompanyWorkspaceProduct(

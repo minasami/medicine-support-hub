@@ -5,8 +5,7 @@
  * - Reuses CompanyProfileUpdateForm, CompanyTeamInvite, MedicineDataContributionHub,
  *   CompanyDistributionManager, and the live /jobs network.
  * - Does not invent new tables or dual publish paths for vacancies.
- * - Membership gate mirrors professional-jobs.tsx (organization_members +
- *   verified industry_company_profiles).
+ * - Membership comes from the Appwrite company team created with companyBillingTeamId.
  * - Hierarchy uses company-role-hierarchy + company-team-data as already defined.
  */
 import { useEffect, useMemo, useState } from "react";
@@ -73,7 +72,7 @@ function mapOrgRoleToCompanyRole(role: string | undefined): CompanyOrgRole {
 
 export default function CompanyWorkspace() {
   const { t } = useLanguage();
-  const { session, isAuthenticated, supabaseFetch } = usePatientAuth();
+  const { session, isAuthenticated } = usePatientAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
@@ -82,7 +81,7 @@ export default function CompanyWorkspace() {
   const [tab, setTab] = useState<TabId>("profile");
   const [actorRole, setActorRole] = useState<CompanyOrgRole>("company_rep");
   const [teamCount, setTeamCount] = useState(0);
-  const [openJobsCount, setOpenJobsCount] = useState(0);
+  const openJobsCount = 0;
 
   usePageSeo({
     title: "Company Workspace | Medicine Support Hub",
@@ -103,27 +102,13 @@ export default function CompanyWorkspace() {
           setCompanies([]);
           return;
         }
-        const userId = session.user.id;
         const email = (session.user.email || "").toLowerCase();
 
         const provisioned = await loadProvisionedCompanyWorkspace();
-        let memberRows: Membership[];
-        let managed: Company[];
-        if (provisioned.available) {
-          memberRows = provisioned.memberships;
-          managed = provisioned.companies;
-        } else {
-          const [fetchedMembers, publicCompanies] = await Promise.all([
-            supabaseFetch<Membership[]>(
-              `/rest/v1/organization_members?select=organization_id,role&user_id=eq.${userId}&is_active=eq.true&limit=50`,
-            ),
-            supabaseFetch<Company[]>(
-              "/rest/v1/industry_company_profiles?select=id,organization_id,company_slug,display_name,verification_status,is_public&verification_status=eq.verified&is_public=eq.true&order=display_name.asc&limit=200",
-            ),
-          ]);
-          memberRows = fetchedMembers;
-          const memberOrgIds = new Set(memberRows.map((m) => m.organization_id));
-          managed = publicCompanies.filter((c) => memberOrgIds.has(c.organization_id));
+        const memberRows: Membership[] = provisioned.available ? provisioned.memberships : [];
+        const managed: Company[] = provisioned.available ? provisioned.companies : [];
+        if (!provisioned.available) {
+          setError(t("Company workspace is not available yet.", "مساحة عمل الشركة غير متاحة بعد."));
         }
 
         setMemberships(memberRows);
@@ -158,15 +143,6 @@ export default function CompanyWorkspace() {
             limit: 100,
           });
           setTeamCount(members.filter((m) => m.status === "active").length);
-
-          try {
-            const jobs = await supabaseFetch<{ id: string }[]>(
-              `/rest/v1/professional_job_posts?select=id&organization_id=eq.${activeCompany.organization_id}&status=eq.published&limit=100`,
-            );
-            setOpenJobsCount(jobs.length);
-          } catch {
-            setOpenJobsCount(0);
-          }
         }
       } catch (cause) {
         setError(

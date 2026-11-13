@@ -3,6 +3,7 @@ import { BookOpen, ExternalLink, Mail, MapPin, MessageCircle, Phone } from "luci
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { fetchPublicCompanyProfile } from "@/lib/company-workspace-catalog";
 
 type Knowledge = {
   title: string;
@@ -78,12 +79,20 @@ export function PublicKnowledgePanel({
           `/rest/v1/company_directory_resolutions_v1?select=canonical_company_slug&source_company_slug=eq.${encodeURIComponent(sourceSlug)}&limit=1`,
         );
         const canonicalSlug = resolutionRows?.[0]?.canonical_company_slug || sourceSlug;
-        const select =
-          "display_name,country,city,full_address,contact_email,mobile_phone,whatsapp_same_as_mobile,whatsapp_phone,website_url";
-        const rows = await supabaseFetch<CompanyContact[]>(
-          `/rest/v1/industry_company_profiles?select=${select}&company_slug=eq.${encodeURIComponent(canonicalSlug)}&verification_status=eq.verified&is_public=eq.true&limit=1`,
-        );
-        if (!cancelled) setCompanyContact(Array.isArray(rows) ? rows[0] || null : null);
+        const profile = await fetchPublicCompanyProfile(canonicalSlug);
+        if (!cancelled) {
+          setCompanyContact(profile ? {
+            display_name: profile.display_name,
+            country: profile.country || null,
+            city: profile.city || null,
+            full_address: profile.full_address || null,
+            contact_email: profile.contact_email || null,
+            mobile_phone: profile.mobile_phone || null,
+            whatsapp_same_as_mobile: profile.whatsapp_same_as_mobile,
+            whatsapp_phone: profile.whatsapp_phone || null,
+            website_url: profile.website_url || null,
+          } : null);
+        }
       } catch {
         if (!cancelled) setCompanyContact(null);
       }

@@ -30,8 +30,8 @@ Use **Create Table** → columns below (Classic SDK still uses collection/docume
 | risk_flags | string | 1000 | no | JSON array as string |
 | proof_file_id | string | 36 | no | Appwrite Storage file id in bucket `company_claim_proofs` |
 | proof_file_name | string | 256 | no | Original filename |
-| workspace_organization_id | string | 64 | no | Set when the Supabase workspace is provisioned |
-| workspace_profile_id | string | 64 | no | `industry_company_profiles.id` |
+| workspace_organization_id | string | 64 | no | Appwrite team id from `companyBillingTeamId()` (`c` + slug + hash), shared with company billing |
+| workspace_profile_id | string | 64 | no | `industry_company_profiles` document id |
 | workspace_company_slug | string | 128 | no | Slug of the official profile |
 | approval_email_sent_at | string | 64 | no | ISO time; optional |
 

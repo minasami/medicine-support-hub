@@ -1,12 +1,14 @@
 /**
- * Company product listing gate.
+ * Company product listing rules.
  *
- * Production writes go through Supabase (service role), which forces status
- * pending, refuses overwrites, and enforces product_limit. This module is the
- * in-memory twin used by tests and the request checks that run before that RPC.
- * A role, status, or limit in the request body is ignored.
+ * Production writes go through product-actions.js on Appwrite. New rows are
+ * forced to pending. Duplicates are refused. product_limit counts pending,
+ * needs_review, and approved rows. Rejected and withdrawn rows do not count.
+ * A role, status, or limit in the request body is ignored. Approval does not
+ * look up a Supabase user; approving the same product again is a no-op.
  */
 
+import { createHash } from "node:crypto";
 import { callerMayProvision } from "./provision.js";
 
 export const STARTER_PRODUCT_LIMIT = 50;
@@ -57,6 +59,25 @@ export function productIdentityKey(draft) {
     normalizeProductToken(draft.dosage_form),
     normalizeProductToken(draft.pack_size),
   ].join("|");
+}
+
+/** Unique index value: company + brand + ingredient + strength + dosage form + pack size. */
+export function openIdentitySlot(companySlug, identityKey) {
+  const raw = `${companySlug}|${identityKey}`;
+  if (raw.length <= 512) return raw;
+  return `${companySlug}|${createHash("sha256").update(String(identityKey)).digest("hex")}`;
+}
+
+export function closedIdentitySlot(slot, status, id) {
+  const raw = `${slot}|${status}|${id}`;
+  if (raw.length <= 700) return raw;
+  return createHash("sha256").update(raw).digest("hex");
+}
+
+export function listingCanonicalId(key) {
+  const hex = createHash("md5").update(String(key || "")).digest("hex").slice(0, 13);
+  const value = Number.parseInt(hex, 16);
+  return value > 0 ? value : 1;
 }
 
 function clean(value, max) {
@@ -204,11 +225,14 @@ export function listCompanyProducts(store, input) {
   return productSummary(store, profile);
 }
 
-function canonicalId(product) {
-  const text = `${product.identity_key}|${product.company_slug}|${product.id}`;
-  let hash = 0;
-  for (let i = 0; i < text.length; i += 1) hash = (hash * 33 + text.charCodeAt(i)) >>> 0;
-  return hash + 1;
+function publishedBody(product) {
+  return {
+    id: product.id,
+    status: "approved",
+    canonical_id: product.canonical_id,
+    product_url: `/catalog/${product.canonical_id}`,
+    drug_url: `/drug/${product.canonical_id}`,
+  };
 }
 
 export function reviewCompanyProduct(store, input) {
@@ -216,6 +240,16 @@ export function reviewCompanyProduct(store, input) {
   if (!decision) throw new ProductError(400, "Decision must be approved or rejected.");
   const product = store.products.find((row) => row.id === input.productId);
   if (!product) throw new ProductError(404, "Product not found.");
+  if (product.status === "approved" && decision === "approved") {
+    if (!product.canonical_id) {
+      product.canonical_id = listingCanonicalId(`listing|${product.identity_key}|${product.company_slug}`);
+    }
+    product.published = true;
+    return publishedBody(product);
+  }
+  if (product.status === "rejected" && decision === "rejected") {
+    return { id: product.id, status: "rejected", canonical_id: null };
+  }
   if (!["pending", "needs_review"].includes(product.status)) {
     throw new ProductError(400, "This product has already been reviewed.");
   }
@@ -224,19 +258,10 @@ export function reviewCompanyProduct(store, input) {
     product.canonical_id = null;
     return { id: product.id, status: "rejected", canonical_id: null };
   }
-  if (!String(input.reviewerEmail || "").includes("@")) {
-    throw new ProductError(403, "Reviewer account was not found in Supabase Auth. Nothing was published.");
-  }
   product.status = "approved";
-  product.canonical_id = canonicalId(product);
+  product.canonical_id = listingCanonicalId(`listing|${product.identity_key}|${product.company_slug}|${product.id}`);
   product.published = true;
-  return {
-    id: product.id,
-    status: "approved",
-    canonical_id: product.canonical_id,
-    product_url: `/catalog/${product.canonical_id}`,
-    drug_url: `/drug/${product.canonical_id}`,
-  };
+  return publishedBody(product);
 }
 
 export function approvedProductPage(store, canonicalIdValue) {
@@ -308,6 +333,7 @@ export async function handleCompanyProductAction(body, account, deps) {
       productId,
       decision,
       reviewerNotes: String(body.reviewerNotes || body.reviewer_notes || ""),
+      reviewerId: String(account.$id || ""),
       reviewerEmail: String(account.email || "").toLowerCase(),
     });
     return result(200, { ok: true, product: reviewed });

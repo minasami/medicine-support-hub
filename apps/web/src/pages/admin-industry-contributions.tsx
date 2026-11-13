@@ -32,6 +32,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { fetchMedicinesByCanonicalIds } from "@/lib/company-workspace-catalog";
 
 class SafeBoundary extends Component<
   { children: ReactNode; title: string },
@@ -242,13 +243,9 @@ export default function AdminIndustryContributions() {
         ),
       ];
       if (ids.length) {
-        const rows = await supabaseFetch<Medicine[]>(
-          `/rest/v1/medicine_canonical_products_v1?select=canonical_id,name_en,name_ar,manufacturer,current_price_egp&canonical_id=in.(${ids.join(",")})`,
-        ).catch(() => []);
+        const rows = await fetchMedicinesByCanonicalIds(ids.slice(0, 100));
         setMedicines(
-          Object.fromEntries(
-            arrayOf<Medicine>(rows).map((row) => [row.canonical_id, row]),
-          ),
+          Object.fromEntries(rows.map((row) => [row.canonical_id, row])),
         );
       } else {
         setMedicines({});

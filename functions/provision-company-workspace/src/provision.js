@@ -1,16 +1,18 @@
 /**
- * Company-claim review, workspace provision, and approval email trigger.
+ * Company-claim review and workspace request routing.
  *
  * The signed-in caller is identified only from a verified Appwrite JWT.
  * A user id, role, or payment flag in the body is ignored. Membership role
- * is always company_admin, written by the Supabase RPC (service role) or by
- * the in-memory store used in tests. Non-admins never reach that write.
+ * is always company_admin. Production writes are in workspace-actions.js.
+ * Product writes are in product-actions.js. Email is in notify-email.js.
+ * Billing actions stay in company-billing.js and use the same company team id.
  *
  * Email failure is logged and does not undo an approval.
  */
 
 import { handleCompanyBillingAction } from "./company-billing.js";
 import { handleCompanyProductAction } from "./company-products.js";
+import { sendCompanyClaimEmail } from "./notify-email.js";
 
 export const COMPANY_ADMIN_ROLE = "company_admin";
 export const FUNCTION_ID = "provision-company-workspace";
@@ -79,15 +81,8 @@ function nextId(store, prefix) {
   return id;
 }
 
-/**
- * In-memory twin of private.provision_approved_company_workspace.
- * Used by tests. Production writes go through the SQL function.
- * `input.role` and `input.role_title` are ignored.
- */
-export function provisionApprovedCompanyWorkspace(store, input, actor) {
-  if (!callerMayProvision(actor)) {
-    throw new ProvisionError(403, "Only platform administrators can provision a company workspace.");
-  }
+/** Shared field check for the in-memory store and the Appwrite writer. Role is ignored. */
+export function prepareProvisionInput(input) {
   const email = String(input.work_email || input.claimant_email || "").trim().toLowerCase();
   if (!email.includes("@")) {
     throw new ProvisionError(400, "A work email is required to provision a company workspace.");
@@ -97,7 +92,33 @@ export function provisionApprovedCompanyWorkspace(store, input, actor) {
   const slug = industryCompanySlug(input.company_slug || name);
   if (!slug) throw new ProvisionError(400, "Company slug is required.");
   const external = String(input.claimant_user_id || "").trim() || email;
-  const companyType = mapCompanyType(input.company_type);
+  const phoneRaw = String(input.mobile_phone || "").trim();
+  const digits = phoneRaw.replace(/\D/g, "");
+  const phone = digits.length >= 7 && digits.length <= 16 ? phoneRaw.slice(0, 32) : "";
+  return {
+    email,
+    name,
+    slug,
+    external,
+    companyType: mapCompanyType(input.company_type),
+    website: String(input.website || "").trim().slice(0, 512),
+    phone,
+    country: String(input.country || "").trim().slice(0, 80),
+    city: String(input.city || "").trim().slice(0, 80),
+  };
+}
+
+/**
+ * In-memory twin of Appwrite workspace provisioning.
+ * Used by tests. Production writes go through workspace-actions.js.
+ * `input.role` and `input.role_title` are ignored.
+ */
+export function provisionApprovedCompanyWorkspace(store, input, actor) {
+  if (!callerMayProvision(actor)) {
+    throw new ProvisionError(403, "Only platform administrators can provision a company workspace.");
+  }
+  const prepared = prepareProvisionInput(input);
+  const { email, name, slug, external, companyType } = prepared;
 
   let profile = store.profiles.find((row) => row.company_slug === slug);
   let org = profile ? store.orgs.find((row) => row.id === profile.organization_id) : null;
@@ -215,6 +236,20 @@ export async function handleCompanyClaimRequest(request, deps) {
   const billingResult = await handleCompanyBillingAction(body, account, deps);
   if (billingResult) return billingResult;
 
+  if (body.action === "update_profile") {
+    if (typeof deps.updateProfile !== "function") {
+      return result(503, { error: "Company profile updates are not configured yet." });
+    }
+    try {
+      const profile = await deps.updateProfile(account, body);
+      return result(200, { ok: true, profile });
+    } catch (err) {
+      return result(Number(err?.status) || 500, {
+        error: err instanceof Error ? err.message : "Profile update failed.",
+      });
+    }
+  }
+
   if (body.action === "workspace") {
     try {
       const companies = await deps.listWorkspace(account);
@@ -329,41 +364,12 @@ export async function handleCompanyClaimRequest(request, deps) {
   return result(400, { error: "Unknown action" });
 }
 
-/** Server-to-server call. Missing email config returns sent:false and does not throw. */
+/** Resend via Appwrite function variables. Missing config returns sent:false and does not throw. */
 export async function notifyViaEdge(env, event, claim, fetchImpl = globalThis.fetch) {
-  const base = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const url = env.COMPANY_NOTIFY_URL || (base ? `${base}/functions/v1/notify-company-approval` : "");
-  const secret = String(env.COMPANY_NOTIFY_SECRET || "");
-  if (!url || secret.length < 16) return { sent: false, reason: "email_not_configured" };
-  try {
-    const response = await fetchImpl(url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-company-notify-secret": secret,
-      },
-      body: JSON.stringify({
-        event,
-        claim: {
-          id: claim.id || claim.$id || "",
-          proposed_company_name: claim.proposed_company_name || claim.company_name || "",
-          work_email: claim.work_email || "",
-          company_slug: claim.company_slug || "",
-          status: event === "approved" ? "approved" : claim.status || "pending",
-        },
-      }),
-    });
-    let payload = {};
-    try {
-      payload = await response.json();
-    } catch {
-      payload = {};
-    }
-    if (!response.ok) return { sent: false, reason: "email_failed" };
-    return { sent: payload.sent === true, reason: payload.reason || null };
-  } catch {
-    return { sent: false, reason: "email_failed" };
-  }
+  return sendCompanyClaimEmail(env, event, {
+    ...claim,
+    status: event === "approved" ? "approved" : claim?.status || "pending",
+  }, fetchImpl);
 }
 
 export function rpcBody(fields) {
