@@ -52,6 +52,7 @@
     "test:i18n-locale": "npx --yes tsx apps/web/src/lib/i18n-locale.test.ts",
     "test:product-qr": "node --experimental-strip-types --test apps/web/src/lib/product-qr.test.ts apps/web/src/lib/scan-payload.test.ts",
     "test:company-products": "node --experimental-strip-types --test apps/web/src/lib/company-product-import.test.ts functions/provision-company-workspace/src/company-products.test.js",
+    "test:company-billing": "node --experimental-strip-types --test apps/web/src/lib/company-listing-billing.test.ts functions/provision-company-workspace/src/company-billing.test.js functions/provision-company-workspace/src/provision.test.js",
     "test:tariff": "node scripts/test-moh-tariff.mjs",
     "sync:appwrite-db": "node scripts/sync-supabase-to-appwrite-db.mjs",
     "create:appwrite-indexes": "node --env-file=.env scripts/create-appwrite-indexes.mjs",

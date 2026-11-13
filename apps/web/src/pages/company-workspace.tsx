@@ -15,6 +15,7 @@ import {
   BuildingComplex,
   Database,
   MapPin,
+  Receipt,
   Users,
   ShieldCheck,
   ArrowRight,
@@ -29,6 +30,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { CompanyProfileUpdateForm } from "@/components/company-profile-update-form";
 import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { MedicineDataContributionHub } from "@/components/medicine-data-contribution-hub";
+import { CompanyBillingPanel } from "@/components/company-billing-panel";
 import { CompanyProductListing } from "@/components/company-product-listing";
 import { CompanyProductQrPanel } from "@/components/company-product-qr-panel";
 import { CompanyDistributionManager } from "@/components/company-distribution-manager";
@@ -49,7 +51,7 @@ type Company = {
   is_public: boolean;
 };
 
-type TabId = "profile" | "team" | "medicines" | "distribution" | "jobs";
+type TabId = "profile" | "team" | "medicines" | "distribution" | "jobs" | "billing";
 
 const TABS: { id: TabId; labelEn: string; labelAr: string; icon: React.ElementType }[] = [
   { id: "profile", labelEn: "Profile", labelAr: "الملف", icon: BuildingComplex },
@@ -57,6 +59,7 @@ const TABS: { id: TabId; labelEn: string; labelAr: string; icon: React.ElementTy
   { id: "medicines", labelEn: "Medicines", labelAr: "الأدوية", icon: Database },
   { id: "distribution", labelEn: "Distribution", labelAr: "التوزيع", icon: MapPin },
   { id: "jobs", labelEn: "Jobs", labelAr: "الوظائف", icon: BriefcaseBusiness },
+  { id: "billing", labelEn: "Billing", labelAr: "الفواتير", icon: Receipt },
 ];
 
 function mapOrgRoleToCompanyRole(role: string | undefined): CompanyOrgRole {
@@ -402,6 +405,14 @@ export default function CompanyWorkspace() {
 
         {tab === "distribution" && (
           <CompanyDistributionManager companies={managedForHub} />
+        )}
+
+        {tab === "billing" && (
+          <CompanyBillingPanel
+            key={selectedCompany.company_slug}
+            companySlug={selectedCompany.company_slug}
+            companyName={selectedCompany.display_name}
+          />
         )}
 
         {tab === "jobs" && (

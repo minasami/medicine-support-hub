@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
+import { COMPANY_LISTING_STARTER_PLAN, formatListingMoney } from "@/lib/company-listing-pricing";
 
 const baseUrl = "https://medicinesupport.app";
 const publicRobots =
@@ -161,6 +162,12 @@ const seoByPath: Record<string, SeoDefinition> = {
   "/industry/eptts": {
     title: "EPTTS CSV Workshop | Medicine Support Hub",
     description: "Prepare and check commissioning and packing CSV files locally in your browser.",
+  },
+  "/industry/pricing": {
+    title: "Company Listing Pricing | Medicine Support Hub",
+    description: `Starter company listing: ${formatListingMoney(COMPANY_LISTING_STARTER_PLAN.setupFeeEgp)} one-time setup and ${formatListingMoney(COMPANY_LISTING_STARTER_PLAN.monthlyFeeEgp)} per month for up to ${COMPANY_LISTING_STARTER_PLAN.productLimit} products. Prices exclude VAT and stay locked for ${COMPANY_LISTING_STARTER_PLAN.priceLockMonths} months.`,
+    keywords:
+      "company listing pricing, pharmaceutical company page, product QR codes, Egypt",
   },
   "/industry/opportunities": {
     title:

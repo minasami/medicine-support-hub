@@ -326,10 +326,15 @@ export default function IndustryContributionNetwork() {
         </p>
       </div>
 
-      <Button asChild variant="outline" className="mb-4">
-        <a href="/industry/eptts">{t("EPTTS CSV workshop", "ورشة ملفات التتبع الدوائي CSV")}</a>
-      </Button>
-      <Card className="border-emerald-500/20 shadow-xl overflow-hidden">
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <a href="/industry/pricing">{t("Company listing pricing", "أسعار إدراج الشركات")}</a>
+        </Button>
+        <Button asChild variant="outline">
+          <a href="/industry/eptts">{t("EPTTS CSV workshop", "ورشة ملفات التتبع الدوائي CSV")}</a>
+        </Button>
+      </div>
+      <Card id="participate" className="border-emerald-500/20 shadow-xl overflow-hidden">
         <CardHeader className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 text-white p-6">
           <CardTitle className="text-xl flex items-center gap-2">
             <BuildingComplex className="h-6 w-6 text-emerald-200" />
