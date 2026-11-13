@@ -1,3 +1,4 @@
+import { createAppwriteBilling } from "./company-billing-appwrite.js";
 import {
   handleCompanyClaimRequest,
   notifyViaEdge,
@@ -273,6 +274,17 @@ export default async ({ req, res, log, error }) => {
           p_reviewer_notes: reviewerNotes || "",
           p_reviewer_email: reviewerEmail || "",
         }),
+      ...createAppwriteBilling({
+        databaseId: DB,
+        request: (method, path, data) => {
+          if (!key) {
+            const error = new Error("Company billing is not configured. The function API key is missing.");
+            error.status = 503;
+            throw error;
+          }
+          return appwrite(path, { key, method, data });
+        },
+      }),
     },
   );
   if (result.status >= 500) error?.(`company workspace failed (${result.status})`);

@@ -368,7 +368,7 @@
       "entrypoint": "src/main.js",
       "commands": "",
       "path": "functions/provision-company-workspace",
-      "scopes": ["documents.read", "documents.write"],
+      "scopes": ["documents.read", "documents.write", "teams.read", "teams.write"],
       "autoDeploy": false
     },
     {

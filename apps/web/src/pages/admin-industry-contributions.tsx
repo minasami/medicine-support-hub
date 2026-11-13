@@ -17,6 +17,7 @@ import {
 import { AdminCompanyDirectoryGovernance } from "@/components/admin-company-directory-governance";
 import { AdminCompanyMergeRequests } from "@/components/admin-company-merge-requests";
 import { AdminDuplicateMerger } from "@/components/admin-duplicate-merger";
+import { AdminCompanyBilling } from "@/components/admin-company-billing";
 import { AdminCompanyProductReview } from "@/components/admin-company-product-review";
 import { AdminMedicineDataIntake } from "@/components/admin-medicine-data-intake";
 import { AdminMedicineMappingReview } from "@/components/admin-medicine-mapping-review";
@@ -495,6 +496,9 @@ export default function AdminIndustryContributions() {
           </SafeBoundary>
           <SafeBoundary title="Company Product Review">
             <AdminCompanyProductReview />
+          </SafeBoundary>
+          <SafeBoundary title="Company Billing">
+            <AdminCompanyBilling />
           </SafeBoundary>
           <SafeBoundary title="Medicine Data Intake">
             <AdminMedicineDataIntake />

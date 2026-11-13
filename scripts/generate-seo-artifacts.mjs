@@ -26,6 +26,7 @@ const staticRoutes = [
   "/industry",
   "/industry/eptts",
   "/industry/opportunities",
+  "/industry/pricing",
   "/integrations",
   "/data-sources/item-export-20260501",
   "/manifesto",

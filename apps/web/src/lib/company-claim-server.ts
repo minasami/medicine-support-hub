@@ -5,6 +5,7 @@
  */
 import { ExecutionMethod } from "appwrite";
 import { account, functions } from "@/lib/appwrite";
+import { COMPANY_LISTING_STARTER_PLAN } from "@/lib/company-listing-pricing";
 import type { CompanyProductDraft } from "@/lib/company-product-import";
 
 export const PROVISION_COMPANY_FUNCTION_ID =
@@ -243,4 +244,220 @@ export async function reviewCompanyWorkspaceProduct(
     canonical_id: product.canonical_id == null ? null : Number(product.canonical_id),
     drug_url: product.drug_url,
   };
+}
+
+export type CompanySubscriptionRecord = {
+  id: string;
+  claim_id: string;
+  company_slug: string;
+  company_name: string;
+  company_team_id: string;
+  plan_code: string;
+  setup_fee: number;
+  monthly_fee: number;
+  currency: string;
+  vat_excluded: boolean;
+  price_locked_until: string;
+  product_limit: number;
+  status: "active" | "paused" | "cancelled";
+  started_at: string;
+};
+
+export type CompanyInvoiceRecord = {
+  id: string;
+  subscription_id: string;
+  claim_id: string;
+  company_slug: string;
+  company_name: string;
+  invoice_number: string;
+  kind: "setup" | "monthly";
+  period_start: string | null;
+  period_end: string | null;
+  amount: number;
+  currency: string;
+  status: "draft" | "issued" | "paid" | "void";
+  issued_at: string | null;
+  due_at: string | null;
+  paid_at: string | null;
+  payment_reference: string | null;
+  notes: string | null;
+  vat_excluded: boolean;
+};
+
+export type CompanyBillingView = {
+  claim_id: string | null;
+  company_slug: string;
+  display_name: string;
+  used: number | null;
+  product_limit: number | null;
+  subscription: CompanySubscriptionRecord | null;
+  invoices: CompanyInvoiceRecord[];
+};
+
+export type BillableCompany = {
+  id: string;
+  company_slug: string;
+  display_name: string;
+  status: string;
+};
+
+export type CompanyBillingOverview = {
+  companies: BillableCompany[];
+  subscriptions: CompanySubscriptionRecord[];
+  invoices: CompanyInvoiceRecord[];
+  overdue: CompanyInvoiceRecord[];
+};
+
+function asMoney(value: unknown): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function asCount(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function asSubscription(value: unknown): CompanySubscriptionRecord | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Partial<CompanySubscriptionRecord>;
+  if (!row.id) return null;
+  const status = row.status === "paused" || row.status === "cancelled" ? row.status : "active";
+  return {
+    id: String(row.id),
+    claim_id: String(row.claim_id || ""),
+    company_slug: String(row.company_slug || ""),
+    company_name: String(row.company_name || ""),
+    company_team_id: String(row.company_team_id || ""),
+    plan_code: String(row.plan_code || ""),
+    setup_fee: asMoney(row.setup_fee),
+    monthly_fee: asMoney(row.monthly_fee),
+    currency: String(row.currency || "EGP"),
+    vat_excluded: row.vat_excluded !== false,
+    price_locked_until: String(row.price_locked_until || ""),
+    product_limit: asMoney(row.product_limit),
+    status,
+    started_at: String(row.started_at || ""),
+  };
+}
+
+function asInvoice(value: unknown): CompanyInvoiceRecord | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Partial<CompanyInvoiceRecord>;
+  if (!row.id || !row.invoice_number) return null;
+  const status = row.status === "issued" || row.status === "paid" || row.status === "void" ? row.status : "draft";
+  return {
+    id: String(row.id),
+    subscription_id: String(row.subscription_id || ""),
+    claim_id: String(row.claim_id || ""),
+    company_slug: String(row.company_slug || ""),
+    company_name: String(row.company_name || ""),
+    invoice_number: String(row.invoice_number),
+    kind: row.kind === "monthly" ? "monthly" : "setup",
+    period_start: row.period_start ? String(row.period_start) : null,
+    period_end: row.period_end ? String(row.period_end) : null,
+    amount: asMoney(row.amount),
+    currency: String(row.currency || "EGP"),
+    status,
+    issued_at: row.issued_at ? String(row.issued_at) : null,
+    due_at: row.due_at ? String(row.due_at) : null,
+    paid_at: row.paid_at ? String(row.paid_at) : null,
+    payment_reference: row.payment_reference ? String(row.payment_reference) : null,
+    notes: row.notes ? String(row.notes) : null,
+    vat_excluded: row.vat_excluded !== false,
+  };
+}
+
+export async function loadCompanyBilling(companySlug: string): Promise<CompanyBillingView> {
+  const result = await execute({ action: "billing", companySlug });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not load company billing.");
+  }
+  const billing = (result.body.billing || {}) as Partial<CompanyBillingView>;
+  return {
+    claim_id: billing.claim_id ? String(billing.claim_id) : null,
+    company_slug: String(billing.company_slug || companySlug),
+    display_name: String(billing.display_name || ""),
+    used: asCount(billing.used),
+    product_limit: asCount(billing.product_limit),
+    subscription: asSubscription(billing.subscription),
+    invoices: Array.isArray(billing.invoices)
+      ? billing.invoices.map(asInvoice).filter((row): row is CompanyInvoiceRecord => row !== null)
+      : [],
+  };
+}
+
+export async function loadCompanyBillingAdmin(): Promise<CompanyBillingOverview> {
+  const result = await execute({ action: "billing_admin" });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not load company billing.");
+  }
+  const overview = (result.body.overview || {}) as Partial<CompanyBillingOverview>;
+  const companies = Array.isArray(overview.companies) ? overview.companies : [];
+  return {
+    companies: companies.map((row) => {
+      const company = row as Partial<BillableCompany>;
+      return {
+        id: String(company.id || ""),
+        company_slug: String(company.company_slug || ""),
+        display_name: String(company.display_name || ""),
+        status: String(company.status || "approved"),
+      };
+    }).filter((company) => company.id && company.company_slug),
+    subscriptions: Array.isArray(overview.subscriptions)
+      ? overview.subscriptions.map(asSubscription).filter((row): row is CompanySubscriptionRecord => row !== null)
+      : [],
+    invoices: Array.isArray(overview.invoices)
+      ? overview.invoices.map(asInvoice).filter((row): row is CompanyInvoiceRecord => row !== null)
+      : [],
+    overdue: Array.isArray(overview.overdue)
+      ? overview.overdue.map(asInvoice).filter((row): row is CompanyInvoiceRecord => row !== null)
+      : [],
+  };
+}
+
+export async function createCompanyListingSubscription(claimId: string): Promise<CompanySubscriptionRecord> {
+  const result = await execute({ action: "billing_create", claimId, planCode: COMPANY_LISTING_STARTER_PLAN.code });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not record the subscription.");
+  }
+  const subscription = asSubscription(result.body.subscription);
+  if (!subscription) throw new Error("Could not record the subscription.");
+  return subscription;
+}
+
+export async function generateCompanyListingInvoices(subscriptionId: string): Promise<void> {
+  const result = await execute({ action: "billing_generate", subscriptionId });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not generate invoices.");
+  }
+}
+
+export async function markCompanyInvoice(
+  invoiceId: string,
+  status: "issued" | "paid" | "void",
+  paymentReference?: string,
+  notes?: string,
+): Promise<void> {
+  const result = await execute({
+    action: "billing_mark",
+    invoiceId,
+    status,
+    paymentReference: paymentReference || "",
+    notes: notes || "",
+  });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not update the invoice.");
+  }
+}
+
+export async function setCompanySubscriptionStatus(
+  subscriptionId: string,
+  status: "active" | "paused" | "cancelled",
+): Promise<void> {
+  const result = await execute({ action: "billing_status", subscriptionId, status });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw workspaceError(result.body, "Could not update the subscription.");
+  }
 }

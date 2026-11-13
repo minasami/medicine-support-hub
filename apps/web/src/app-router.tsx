@@ -74,6 +74,7 @@ const IndustryContributionNetwork = lazy(
 const IndustryOpportunityMarketplace = lazy(
   () => import("@/pages/industry-opportunity-marketplace"),
 );
+const IndustryPricing = lazy(() => import("@/pages/industry-pricing"));
 const ProfessionalJobs = lazy(() => import("@/pages/professional-jobs"));
 const CompanyWorkspace = lazy(() => import("@/pages/company-workspace"));
 const PlatformNetwork = lazy(() => import("@/pages/platform-network"));
@@ -270,6 +271,7 @@ export function AppRouter() {
         <Route path="/categories" component={TherapeuticCategories} />
         <Route path="/verified-database" component={VerifiedProductDatabase} />
         <Route path="/industry/eptts" component={IndustryEpttsWorkshop} />
+        <Route path="/industry/pricing" component={IndustryPricing} />
         <Route path="/industry" component={IndustryContributionNetwork} />
         <Route
           path="/industry/opportunities"

@@ -9,6 +9,7 @@
  * Email failure is logged and does not undo an approval.
  */
 
+import { handleCompanyBillingAction } from "./company-billing.js";
 import { handleCompanyProductAction } from "./company-products.js";
 
 export const COMPANY_ADMIN_ROLE = "company_admin";
@@ -210,6 +211,9 @@ export async function handleCompanyClaimRequest(request, deps) {
 
   const productResult = await handleCompanyProductAction(body, account, deps);
   if (productResult) return productResult;
+
+  const billingResult = await handleCompanyBillingAction(body, account, deps);
+  if (billingResult) return billingResult;
 
   if (body.action === "workspace") {
     try {
