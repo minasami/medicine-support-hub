@@ -17,6 +17,7 @@ import {
   zipStored,
 } from "@/lib/product-qr";
 import { isSafeQrSvg, renderProductQr } from "@/lib/product-qr-image";
+import { loadCompanyWorkspaceProducts } from "@/lib/company-claim-server";
 
 type PortfolioRow = {
   canonical_id?: string | number | null;
@@ -64,9 +65,11 @@ function toProduct(row: PortfolioRow): QrProduct | null {
 export function CompanyProductQrPanel({
   companySlug,
   companyName,
+  profileId,
 }: {
   companySlug: string;
   companyName: string;
+  profileId?: string;
 }) {
   const { t, language } = useLanguage();
   const { toast } = useToast();
@@ -100,7 +103,28 @@ export function CompanyProductQrPanel({
       try {
         const page = await loadPage(companySlug, submittedQuery, 0);
         if (cancelled) return;
-        setProducts(page.products);
+        const merged = [...page.products];
+        if (profileId) {
+          try {
+            const summary = await loadCompanyWorkspaceProducts(profileId);
+            const seen = new Set(merged.map((item) => item.canonicalId));
+            for (const row of summary.products) {
+              if (row.status !== "approved" || row.canonical_id == null) continue;
+              const canonicalId = String(row.canonical_id);
+              if (!canonicalId || seen.has(canonicalId)) continue;
+              seen.add(canonicalId);
+              merged.push({
+                canonicalId,
+                nameEn: row.brand_name_en,
+                nameAr: row.brand_name_ar || "",
+                manufacturer: companyName,
+              });
+            }
+          } catch {
+            // The portfolio QR list still works when product listing is not deployed yet.
+          }
+        }
+        setProducts(merged);
         setNextOffset(page.fetched);
         setHasMore(page.hasMore);
       } catch (cause) {
@@ -121,7 +145,7 @@ export function CompanyProductQrPanel({
     };
     // supabaseFetch is kept on a ref; it is recreated every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companySlug, submittedQuery]);
+  }, [companySlug, companyName, profileId, submittedQuery]);
 
   async function loadPage(slug: string, search: string, offset: number) {
     const path =

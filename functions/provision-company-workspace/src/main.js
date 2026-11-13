@@ -135,6 +135,53 @@ async function provisionWithServiceRole(fields) {
   return payload;
 }
 
+function supabaseConfig() {
+  const url = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (!url || !key) {
+    const error = new Error("Company product listing is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on the function.");
+    error.status = 503;
+    throw error;
+  }
+  return { url, key };
+}
+
+function productErrorStatus(payload, response) {
+  const code = String(payload.code || "");
+  if (code === "23505" || code === "P0001") return 409;
+  if (code === "42501") return 403;
+  if (code === "P0002") return 404;
+  if (code === "22023") return 400;
+  if (response.status === 401 || response.status === 403) return 403;
+  return response.status >= 500 ? 502 : 400;
+}
+
+async function supabaseRpc(name, args) {
+  const { url, key } = supabaseConfig();
+  const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(args),
+  });
+  const text = await response.text();
+  let payload = {};
+  try {
+    payload = text ? JSON.parse(text) : {};
+  } catch {
+    payload = {};
+  }
+  if (!response.ok) {
+    const error = new Error(payload.message || payload.error || "Company product request failed.");
+    error.status = productErrorStatus(payload, response);
+    throw error;
+  }
+  return payload;
+}
+
 async function listWorkspace(account) {
   const url = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -205,6 +252,27 @@ export default async ({ req, res, log, error }) => {
       provision: (fields) => provisionWithServiceRole(fields),
       listWorkspace,
       notify: (event, claim) => notifyViaEdge(env, event, claim),
+      listProducts: ({ profileId, actorExternal, actorEmail }) =>
+        supabaseRpc("list_company_workspace_products", {
+          p_profile_id: profileId,
+          p_actor_external: actorExternal,
+          p_actor_email: actorEmail,
+        }),
+      submitProducts: ({ profileId, actorExternal, actorEmail, products }) =>
+        supabaseRpc("submit_company_workspace_products", {
+          p_profile_id: profileId,
+          p_actor_external: actorExternal,
+          p_actor_email: actorEmail,
+          p_products: products,
+        }),
+      listReviewQueue: () => supabaseRpc("list_pending_company_workspace_products", {}),
+      reviewProduct: ({ productId, decision, reviewerNotes, reviewerEmail }) =>
+        supabaseRpc("review_company_workspace_product", {
+          p_product_id: productId,
+          p_decision: decision,
+          p_reviewer_notes: reviewerNotes || "",
+          p_reviewer_email: reviewerEmail || "",
+        }),
     },
   );
   if (result.status >= 500) error?.(`company workspace failed (${result.status})`);

@@ -30,6 +30,7 @@ import {
   CatalogVerificationError,
   type MedicineListItem,
 } from "@/lib/medicines-appwrite-page";
+import { fetchApprovedCompanyProduct } from "@/lib/approved-company-product";
 import { mergeProductWithSession } from "@/lib/session-medicine-enrichment";
 import { PlatformAdminProductMenu } from "@/components/platform-admin-product-menu";
 import { usePatientAuth } from "@/lib/patient-auth";
@@ -117,6 +118,8 @@ async function resolveCatalogProduct(
       const p = fromAppwriteItem(byId);
       if (!isPlaceholderCatalogProduct(p)) return p;
     }
+    const approved = await fetchApprovedCompanyProduct(Number(searchKey));
+    if (approved && !isPlaceholderCatalogProduct(approved)) return approved;
     // A canonical id lookup is authoritative (signed catalog or live collection): no name/API guessing that
     // could surface an unverified row for this id.
     return null;
@@ -555,6 +558,24 @@ export default function MedicineDetailPage() {
               </Link>
             </p>
           )}
+          {product.strength ? (
+            <p>
+              <span className="text-muted-foreground">{t("Strength", "التركيز")}: </span>
+              {String(product.strength)}
+            </p>
+          ) : null}
+          {product.pack_size ? (
+            <p>
+              <span className="text-muted-foreground">{t("Pack size", "حجم العبوة")}: </span>
+              {String(product.pack_size)}
+            </p>
+          ) : null}
+          {product.eda_registration_number ? (
+            <p>
+              <span className="text-muted-foreground">{t("EDA registration", "تسجيل هيئة الدواء")}: </span>
+              {String(product.eda_registration_number)}
+            </p>
+          ) : null}
           {product.dosage_form ? (
             <p>
               <span className="text-muted-foreground">{t("Dosage form", "الشكل الصيدلاني")}: </span>
