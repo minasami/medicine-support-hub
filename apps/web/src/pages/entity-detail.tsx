@@ -40,6 +40,7 @@ import {
   type SeoEntityType,
 } from "@/lib/seo-entities";
 import { isSoulPharmaSlug } from "@/lib/company-profile-fallbacks";
+import { fetchPublicCompanyProfile, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
 import {
   medicineCompanyRoleLabel,
   type MedicineCompanyRole,
@@ -86,6 +87,29 @@ interface OfficialProfile {
   differentiators: string | null;
   support_programs: string[];
   verification_status: string;
+}
+
+function officialFromWorkspace(profile: PublicCompanyProfile | null): OfficialProfile | null {
+  if (!profile) return null;
+  return {
+    id: profile.id,
+    company_slug: profile.company_slug,
+    display_name: profile.display_name,
+    company_type: profile.company_type,
+    description: profile.description || null,
+    website_url: profile.website_url || null,
+    logo_url: profile.logo_url || null,
+    country: profile.country || null,
+    city: profile.city || null,
+    contact_email: profile.contact_email || null,
+    therapeutic_areas: profile.therapeutic_areas,
+    product_categories: profile.product_categories,
+    capabilities: profile.capabilities,
+    services: profile.services,
+    differentiators: profile.differentiators || null,
+    support_programs: profile.support_programs,
+    verification_status: profile.verification_status,
+  };
 }
 
 interface CompanyContribution {
@@ -219,12 +243,39 @@ export default function EntityDetail() {
   ) {
     setLoadingProducts(true);
     try {
-      const rows = await supabaseFetch<Product[]>(
-        `/rest/v1/rpc/company_medicine_portfolio_page?p_company_slug=${encode(companySlug)}&p_query=${encode(search.trim())}&p_limit=${PAGE_SIZE}&p_offset=${offset}`,
-      );
-      let safeRows = Array.isArray(rows) ? rows : [];
+      let safeRows: Product[] = [];
+      let relationshipCount = 0;
+      try {
+        const page = await loadCompanyRelationshipPage(companySlug, offset, PAGE_SIZE);
+        relationshipCount = page.fetched;
+        const needle = search.trim().toLowerCase();
+        safeRows = page.products.filter((row) => {
+          if (!needle) return true;
+          const haystack = [row.name_en, row.name_ar, row.product_name, row.manufacturer].join(" ").toLowerCase();
+          return haystack.includes(needle);
+        }).map((row) => ({
+          id: String(row.canonical_id || row.product_name),
+          product_name: row.product_name || row.name_en,
+          product_url: encyclopediaProductUrl({
+            nameEn: row.name_en || row.product_name,
+            nameAr: row.name_ar,
+            canonicalId: row.canonical_id,
+          }),
+          disease_name: null,
+          final_price: null,
+          price_currency: "EGP",
+          prescription_required: null,
+          drug_variant: null,
+          company_name: row.manufacturer || humanizeCompanySlug(companySlug),
+          company_slug: companySlug,
+          generic_name: null,
+          total_count: page.fetched,
+        }));
+      } catch {
+        safeRows = [];
+      }
 
-      if (safeRows.length === 0) {
+      if (relationshipCount === 0 && offset === 0) {
         try {
           const res = await fetch("/data/egyptian-medicines-dataset.json");
           const dataset = await res.json();
@@ -485,21 +536,17 @@ export default function EntityDetail() {
         if (type === "company") {
           const sourceSelect =
             "id,company_name,company_slug,origin,source_name,source_currency,product_count,active_product_count,archived_product_count,prescription_product_count,disease_area_count,generic_count,min_price,max_price,therapeutic_areas,leading_generics,portfolio_sample,dataset_metadata,latest_source_update";
-          const officialSelect =
-            "id,company_slug,display_name,company_type,description,website_url,logo_url,country,city,contact_email,therapeutic_areas,product_categories,capabilities,services,differentiators,support_programs,verification_status";
-          const [sourceRows, officialRows, contributionRows] = await Promise.all([
+          const [sourceRows, contributionRows, workspaceProfile] = await Promise.all([
             supabaseFetch<CompanyProfile[]>(
               `/rest/v1/medicine_company_profiles?select=${sourceSelect}&company_slug=eq.${encode(resolvedSlug)}&limit=1`,
-            ),
-            supabaseFetch<OfficialProfile[]>(
-              `/rest/v1/industry_company_profiles?select=${officialSelect}&company_slug=eq.${encode(resolvedSlug)}&verification_status=eq.verified&is_public=eq.true&limit=1`,
             ),
             supabaseFetch<CompanyContribution[]>(
               `/rest/v1/industry_company_contributions?select=id,contribution_type,title,summary,evidence_urls,published_at&company_slug=eq.${encode(resolvedSlug)}&status=eq.approved&published_at=not.is.null&order=published_at.desc&limit=50`,
             ),
+            fetchPublicCompanyProfile(resolvedSlug),
           ]);
           let source = sourceRows[0] ?? null;
-          let official = officialRows[0] ?? null;
+          let official = officialFromWorkspace(workspaceProfile);
           if (!source && isSoulPharmaSlug(resolvedSlug)) {
             source = {
               id: "soulpharma_source_profile",

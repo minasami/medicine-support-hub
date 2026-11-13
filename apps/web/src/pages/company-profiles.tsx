@@ -9,6 +9,7 @@ import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { cleanCompanyOrigin, seoEntityPath } from "@/lib/seo-entities";
 import { medicineCompanyRoleLabel, type MedicineCompanyRole } from "@/lib/medicine-companies";
+import { fetchVerifiedCompaniesBySlugs } from "@/lib/company-workspace-catalog";
 
 interface CompanyRow {
   id: string;
@@ -79,7 +80,26 @@ export default function CompanyProfiles() {
         }),
       });
       const safeRows = Array.isArray(rows) ? rows : [];
-      setCompanies((current) => (append ? [...current, ...safeRows] : safeRows));
+      const official = await fetchVerifiedCompaniesBySlugs(safeRows.map((row) => row.company_slug));
+      const officialBySlug = new Map(official.map((profile) => [profile.company_slug, profile]));
+      const merged = safeRows.map((row) => {
+        const profile = officialBySlug.get(row.company_slug);
+        if (!profile) return row;
+        return {
+          ...row,
+          official_display_name: profile.display_name,
+          official_company_type: profile.company_type,
+          official_description: profile.description,
+          official_logo_url: profile.logo_url,
+          official_country: profile.country,
+          official_city: profile.city,
+          official_therapeutic_areas: profile.therapeutic_areas,
+          official_product_categories: profile.product_categories,
+          official_capabilities: profile.capabilities,
+          official_verified: true,
+        };
+      });
+      setCompanies((current) => (append ? [...current, ...merged] : merged));
       setTotal(Number(safeRows[0]?.total_count || (append ? offset + safeRows.length : safeRows.length)));
       setAppliedQuery(search.trim());
     } catch (cause) {

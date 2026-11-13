@@ -14,7 +14,11 @@ import {
 } from "./company-product-import.ts";
 
 const migration = readFileSync(
-  new URL("../../../../supabase/migrations/20261113143000_company_workspace_product_listings.sql", import.meta.url),
+  new URL("../../../../scripts/provision-company-workspace-collections.mjs", import.meta.url),
+  "utf8",
+);
+const productRules = readFileSync(
+  new URL("../../../../functions/provision-company-workspace/src/company-products.js", import.meta.url),
   "utf8",
 );
 const opportunities = readFileSync(
@@ -42,14 +46,14 @@ test("starter cap label and default match the database config", () => {
   assert.equal(productCounterLabel(3, 50), "3 of 50 products");
   assert.equal(isProductLimitReached(50, 50), true);
   assert.equal(isProductLimitReached(49, 50), false);
-  assert.match(migration, /function public\.company_starter_product_limit\(\)/);
-  assert.match(migration, /select 50/);
+  assert.match(migration, /STARTER_PRODUCT_LIMIT = 50/);
   assert.match(migration, /product_limit/);
-  assert.match(migration, /new\.status := 'pending'/);
-  assert.match(migration, /was not overwritten/);
+  assert.match(migration, /product_identity/);
+  assert.match(productRules, /status: "pending"/);
+  assert.match(productRules, /was not overwritten/);
   assert.doesNotMatch(migration, /stripe|checkout|billing_price/i);
-  assert.match(migration, /grant select on public\.company_workspace_products to authenticated/);
-  assert.doesNotMatch(migration, /grant insert on public\.company_workspace_products to anon/);
+  assert.match(migration, /permissions: \[\]/);
+  assert.doesNotMatch(migration, /create\("any"\)|update\("users"\)/);
 });
 
 test("the opportunities founding CTA uses the industry claim route", () => {

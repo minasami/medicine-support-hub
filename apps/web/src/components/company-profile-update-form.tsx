@@ -1,5 +1,7 @@
 import { useState, FormEvent, useEffect } from "react";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { fetchPublicCompanyProfile } from "@/lib/company-workspace-catalog";
+import { updateCompanyWorkspaceProfile } from "@/lib/company-claim-server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +26,7 @@ type CompanyProfile = {
 
 export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string } = {}) {
   const { t } = useLanguage();
-  const { session, supabaseFetch } = usePatientAuth();
+  const { session } = usePatientAuth();
   
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -63,12 +65,9 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
       try {
         // Query user company membership or claim
         const targetSlug = companySlug || "soulpharma";
-        const profiles = await supabaseFetch<any[]>(
-          `/rest/v1/industry_company_profiles?company_slug=eq.${targetSlug}&limit=1`
-        );
+        const p = await fetchPublicCompanyProfile(targetSlug);
 
-        if (profiles && profiles.length > 0) {
-          const p = profiles[0];
+        if (p) {
           setProfileId(p.id);
           setDisplayName(p.display_name || "");
           setCompanyType(p.company_type || "pharma_company");
@@ -78,13 +77,12 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
           setCountry(p.country || "Egypt");
           setCity(p.city || "Cairo");
           setLogoUrl(p.logo_url || "");
-          
-          if (Array.isArray(p.therapeutic_areas)) setTherapeuticAreas(p.therapeutic_areas.join(", "));
-          if (Array.isArray(p.product_categories)) setProductCategories(p.product_categories.join(", "));
-          if (Array.isArray(p.capabilities)) setCapabilities(p.capabilities.join(", "));
-          if (Array.isArray(p.services)) setServices(p.services.join(", "));
-          if (Array.isArray(p.differentiators)) setDifferentiators(p.differentiators.join(", "));
-          if (Array.isArray(p.support_programs)) setSupportPrograms(p.support_programs.join(", "));
+          setTherapeuticAreas(p.therapeutic_areas.join(", "));
+          setProductCategories(p.product_categories.join(", "));
+          setCapabilities(p.capabilities.join(", "));
+          setServices(p.services.join(", "));
+          setDifferentiators(p.differentiators || "");
+          setSupportPrograms(p.support_programs.join(", "));
         }
       } catch (err) {
         console.error("Error loading company profile:", err);
@@ -94,7 +92,7 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
     }
 
     void loadCompanyProfile();
-  }, [session?.user?.id, supabaseFetch, companySlug]);
+  }, [session?.user?.id, session?.user?.email, companySlug]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -126,24 +124,13 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
 
     try {
       const targetSlug = companySlug || "soulpharma";
-      if (profileId) {
-        await supabaseFetch(`/rest/v1/industry_company_profiles?id=eq.${profileId}`, {
-          method: "PATCH",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify(payload),
-        });
-      } else {
-        await supabaseFetch("/rest/v1/industry_company_profiles", {
-          method: "POST",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({
-            ...payload,
-            company_slug: targetSlug,
-            verification_status: "verified",
-            is_public: true,
-          }),
-        });
+      if (!profileId) {
+        throw new Error(t(
+          "This company profile is provisioned when a claim is approved.",
+          "يتم إنشاء الملف التعريفي للشركة عند اعتماد الطلب.",
+        ));
       }
+      await updateCompanyWorkspaceProfile(profileId, targetSlug, payload);
 
       setMessage(t("Company profile updated successfully!", "تم تحديث الملف التعريفي للشركة بنجاح!"));
     } catch (err) {

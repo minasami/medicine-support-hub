@@ -116,7 +116,8 @@ async function resolveCatalogProduct(
     const byId = await fetchMedicineByCanonicalId(Number(searchKey), { fresh });
     if (byId) {
       const p = fromAppwriteItem(byId);
-      if (!isPlaceholderCatalogProduct(p)) return p;
+      const blockedWorkspace = p.source_kind === "company_workspace" && Boolean(publicationBlock(p));
+      if (!isPlaceholderCatalogProduct(p) && !blockedWorkspace) return p;
     }
     const approved = await fetchApprovedCompanyProduct(Number(searchKey));
     if (approved && !isPlaceholderCatalogProduct(approved)) return approved;

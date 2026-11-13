@@ -178,7 +178,7 @@ test("a per-company limit overrides the starter default", () => {
   );
 });
 
-test("only an admin review publishes a product page id", () => {
+test("approval publishes without a supabase auth user and a second approval is idempotent", () => {
   const store = storeWithMember();
   submitCompanyProducts(store, {
     profileId: "profile-1",
@@ -186,16 +186,10 @@ test("only an admin review publishes a product page id", () => {
     products: [product(7)],
   });
   const id = store.products[0].id;
-  assert.throws(
-    () => reviewCompanyProduct(store, { productId: id, decision: "approved", reviewerEmail: "" }),
-    /Nothing was published/,
-  );
-  assert.equal(store.products[0].status, "pending");
-
   const rejected = reviewCompanyProduct(store, {
     productId: id,
     decision: "rejected",
-    reviewerEmail: "admin@example.com",
+    reviewerEmail: "",
   });
   assert.equal(rejected.status, "rejected");
   assert.equal(rejected.canonical_id, null);
@@ -210,11 +204,17 @@ test("only an admin review publishes a product page id", () => {
   const approved = reviewCompanyProduct(store, {
     productId: second.id,
     decision: "approved",
-    reviewerEmail: "admin@example.com",
+    reviewerEmail: "",
+  });
+  const again = reviewCompanyProduct(store, {
+    productId: second.id,
+    decision: "approved",
   });
   assert.equal(approved.status, "approved");
   assert.equal(typeof approved.canonical_id, "number");
+  assert.equal(again.canonical_id, approved.canonical_id);
   assert.match(approved.drug_url, /^\/drug\//);
+  assert.equal(store.products.filter((row) => row.status === "approved").length, 1);
   assert.equal(approvedProductPage(store, approved.canonical_id).brand_name_en, "Brand 8");
   assert.equal(approvedProductPage(store, approved.canonical_id).status, "approved");
 });
