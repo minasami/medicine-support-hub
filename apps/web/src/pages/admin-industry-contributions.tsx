@@ -17,9 +17,14 @@ import {
 import { AdminCompanyDirectoryGovernance } from "@/components/admin-company-directory-governance";
 import { AdminCompanyMergeRequests } from "@/components/admin-company-merge-requests";
 import { AdminDuplicateMerger } from "@/components/admin-duplicate-merger";
+import { AdminCompanyBilling } from "@/components/admin-company-billing";
+import { AdminCompanyProductReview } from "@/components/admin-company-product-review";
 import { AdminMedicineDataIntake } from "@/components/admin-medicine-data-intake";
 import { AdminMedicineMappingReview } from "@/components/admin-medicine-mapping-review";
 import { listCompanyClaims, reviewCompanyClaim } from "@/lib/company-claims-data";
+import { applicantNotes, proofFileIdFromClaim } from "@/lib/company-claim-model";
+import { openClaimProof } from "@/lib/company-claim-proof";
+import { useLanguage } from "@/lib/i18n";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +32,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { fetchMedicinesByCanonicalIds } from "@/lib/company-workspace-catalog";
 
 class SafeBoundary extends Component<
   { children: ReactNode; title: string },
@@ -83,6 +89,9 @@ type ProfileClaim = {
   email_domain: string | null;
   website_domain: string | null;
   evidence_file_paths: string[];
+  proof_file_id?: string | null;
+  proof_file_name?: string | null;
+  workspace_organization_id?: string | null;
 };
 
 type Contribution = {
@@ -141,6 +150,7 @@ const scoreClass = (score: number) =>
       : "bg-red-100 text-red-800";
 
 export default function AdminIndustryContributions() {
+  const { t } = useLanguage();
   const { session, supabaseFetch } = usePatientAuth();
   const [me, setMe] = useState<Profile | null>(null);
   const [claims, setClaims] = useState<ProfileClaim[]>([]);
@@ -165,6 +175,14 @@ export default function AdminIndustryContributions() {
   }, [session?.user?.email, me?.role]);
 
   const isAdmin = Boolean(isPlatformAdmin || canReview || (me ? me.is_active !== false : true));
+
+  const approvedWithoutWorkspace = useMemo(
+    () =>
+      claims
+        .filter((row) => row.status === "approved" && !row.workspace_organization_id)
+        .slice(0, 8),
+    [claims],
+  );
 
   const pendingClaims = useMemo(
     () =>
@@ -225,13 +243,9 @@ export default function AdminIndustryContributions() {
         ),
       ];
       if (ids.length) {
-        const rows = await supabaseFetch<Medicine[]>(
-          `/rest/v1/medicine_canonical_products_v1?select=canonical_id,name_en,name_ar,manufacturer,current_price_egp&canonical_id=in.(${ids.join(",")})`,
-        ).catch(() => []);
+        const rows = await fetchMedicinesByCanonicalIds(ids.slice(0, 100));
         setMedicines(
-          Object.fromEntries(
-            arrayOf<Medicine>(rows).map((row) => [row.canonical_id, row]),
-          ),
+          Object.fromEntries(rows.map((row) => [row.canonical_id, row])),
         );
       } else {
         setMedicines({});
@@ -250,6 +264,34 @@ export default function AdminIndustryContributions() {
   useEffect(() => {
     void load();
   }, [session?.user?.id]);
+
+  async function reprovision(claim: ProfileClaim) {
+    setSaving(claim.id);
+    setError(null);
+    setMessage(null);
+    try {
+      await reviewCompanyClaim(
+        claim.id,
+        "approved",
+        notes[claim.id]?.trim() || "Provision workspace for an approved claim",
+      );
+      setMessage(
+        t(
+          `${claim.proposed_company_name} workspace provisioned.`,
+          `تم تجهيز مساحة عمل ${claim.proposed_company_name}.`,
+        ),
+      );
+      await load();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t("Could not provision the company workspace.", "تعذر تجهيز مساحة عمل الشركة."),
+      );
+    } finally {
+      setSaving(null);
+    }
+  }
 
   async function reviewClaim(
     claim: ProfileClaim,
@@ -274,7 +316,12 @@ export default function AdminIndustryContributions() {
     try {
       await reviewCompanyClaim(claim.id, decision, note);
       setMessage(
-        `${claim.proposed_company_name} claim ${decision}.`
+        decision === "approved"
+          ? t(
+              `${claim.proposed_company_name} claim approved and the company workspace was provisioned.`,
+              `تم اعتماد طلب ${claim.proposed_company_name} وتجهيز مساحة عمل الشركة.`,
+            )
+          : `${claim.proposed_company_name} claim ${decision}.`,
       );
       await load();
     } catch (cause) {
@@ -444,6 +491,12 @@ export default function AdminIndustryContributions() {
           <SafeBoundary title="Company Directory Governance">
             <AdminCompanyDirectoryGovernance />
           </SafeBoundary>
+          <SafeBoundary title="Company Product Review">
+            <AdminCompanyProductReview />
+          </SafeBoundary>
+          <SafeBoundary title="Company Billing">
+            <AdminCompanyBilling />
+          </SafeBoundary>
           <SafeBoundary title="Medicine Data Intake">
             <AdminMedicineDataIntake />
           </SafeBoundary>
@@ -526,6 +579,29 @@ export default function AdminIndustryContributions() {
                     </div>
                   )}
 
+                  {proofFileIdFromClaim(claim) && (
+                    <div className="space-y-2 rounded-xl bg-muted/40 p-3">
+                      <span className="text-xs font-semibold">
+                        {t("Proof of authorization (admins only)", "إثبات التفويض (للمسؤولين فقط)")}
+                      </span>
+                      <div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            void openClaimProof(proofFileIdFromClaim(claim)).catch(() =>
+                              setError(t("Could not open the proof document.", "تعذر فتح وثيقة الإثبات.")),
+                            )
+                          }
+                        >
+                          <FileDown className="mr-1 h-3.5 w-3.5" />
+                          {t("Open proof document", "فتح وثيقة الإثبات")}
+                          {claim.proof_file_name ? ` (${claim.proof_file_name})` : ""}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
                   {claim.evidence_file_paths && claim.evidence_file_paths.length > 0 && (
                     <div className="space-y-2 rounded-xl bg-muted/40 p-3">
                       <span className="text-xs font-semibold">Attached verification evidence documents:</span>
@@ -549,10 +625,10 @@ export default function AdminIndustryContributions() {
                     </div>
                   )}
 
-                  {claim.notes && (
+                  {applicantNotes(claim.notes) && (
                     <p className="rounded-xl border bg-card p-3 text-xs text-muted-foreground">
                       <span className="font-semibold text-foreground">Applicant notes: </span>
-                      {claim.notes}
+                      {applicantNotes(claim.notes)}
                     </p>
                   )}
 
@@ -589,6 +665,32 @@ export default function AdminIndustryContributions() {
               </Card>
             ))}
           </QueueSection>
+
+          {approvedWithoutWorkspace.length > 0 && (
+            <QueueSection
+              icon={BuildingComplex}
+              title={t("Approved claims without a recorded workspace", "طلبات معتمدة دون مساحة عمل مسجلة")}
+              empty=""
+            >
+              {approvedWithoutWorkspace.map((claim) => (
+                <Card key={`workspace-${claim.id}`}>
+                  <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div>
+                      <div className="font-semibold">{claim.proposed_company_name}</div>
+                      <p className="text-xs text-muted-foreground">{claim.work_email}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => void reprovision(claim)}
+                      disabled={saving === claim.id}
+                    >
+                      {t("Provision workspace", "تجهيز مساحة العمل")}
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </QueueSection>
+          )}
         </>
       )}
     </main>

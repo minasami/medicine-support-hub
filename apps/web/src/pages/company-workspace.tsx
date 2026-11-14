@@ -5,8 +5,7 @@
  * - Reuses CompanyProfileUpdateForm, CompanyTeamInvite, MedicineDataContributionHub,
  *   CompanyDistributionManager, and the live /jobs network.
  * - Does not invent new tables or dual publish paths for vacancies.
- * - Membership gate mirrors professional-jobs.tsx (organization_members +
- *   verified industry_company_profiles).
+ * - Membership comes from the Appwrite company team created with companyBillingTeamId.
  * - Hierarchy uses company-role-hierarchy + company-team-data as already defined.
  */
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +14,7 @@ import {
   BuildingComplex,
   Database,
   MapPin,
+  Receipt,
   Users,
   ShieldCheck,
   ArrowRight,
@@ -29,6 +29,8 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { CompanyProfileUpdateForm } from "@/components/company-profile-update-form";
 import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { MedicineDataContributionHub } from "@/components/medicine-data-contribution-hub";
+import { CompanyBillingPanel } from "@/components/company-billing-panel";
+import { CompanyProductListing } from "@/components/company-product-listing";
 import { CompanyProductQrPanel } from "@/components/company-product-qr-panel";
 import { CompanyDistributionManager } from "@/components/company-distribution-manager";
 import type { CompanyOrgRole } from "@/lib/company-role-hierarchy";
@@ -36,6 +38,7 @@ import {
   findTeamMembershipForEmail,
   listCompanyTeamMembers,
 } from "@/lib/company-team-data";
+import { loadProvisionedCompanyWorkspace } from "@/lib/company-claim-server";
 
 type Membership = { organization_id: string; role: string };
 type Company = {
@@ -47,7 +50,7 @@ type Company = {
   is_public: boolean;
 };
 
-type TabId = "profile" | "team" | "medicines" | "distribution" | "jobs";
+type TabId = "profile" | "team" | "medicines" | "distribution" | "jobs" | "billing";
 
 const TABS: { id: TabId; labelEn: string; labelAr: string; icon: React.ElementType }[] = [
   { id: "profile", labelEn: "Profile", labelAr: "الملف", icon: BuildingComplex },
@@ -55,6 +58,7 @@ const TABS: { id: TabId; labelEn: string; labelAr: string; icon: React.ElementTy
   { id: "medicines", labelEn: "Medicines", labelAr: "الأدوية", icon: Database },
   { id: "distribution", labelEn: "Distribution", labelAr: "التوزيع", icon: MapPin },
   { id: "jobs", labelEn: "Jobs", labelAr: "الوظائف", icon: BriefcaseBusiness },
+  { id: "billing", labelEn: "Billing", labelAr: "الفواتير", icon: Receipt },
 ];
 
 function mapOrgRoleToCompanyRole(role: string | undefined): CompanyOrgRole {
@@ -68,7 +72,7 @@ function mapOrgRoleToCompanyRole(role: string | undefined): CompanyOrgRole {
 
 export default function CompanyWorkspace() {
   const { t } = useLanguage();
-  const { session, isAuthenticated, supabaseFetch } = usePatientAuth();
+  const { session, isAuthenticated } = usePatientAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
@@ -77,7 +81,7 @@ export default function CompanyWorkspace() {
   const [tab, setTab] = useState<TabId>("profile");
   const [actorRole, setActorRole] = useState<CompanyOrgRole>("company_rep");
   const [teamCount, setTeamCount] = useState(0);
-  const [openJobsCount, setOpenJobsCount] = useState(0);
+  const openJobsCount = 0;
 
   usePageSeo({
     title: "Company Workspace | Medicine Support Hub",
@@ -98,23 +102,16 @@ export default function CompanyWorkspace() {
           setCompanies([]);
           return;
         }
-        const userId = session.user.id;
         const email = (session.user.email || "").toLowerCase();
 
-        const [memberRows, publicCompanies] = await Promise.all([
-          supabaseFetch<Membership[]>(
-            `/rest/v1/organization_members?select=organization_id,role&user_id=eq.${userId}&is_active=eq.true&limit=50`,
-          ),
-          supabaseFetch<Company[]>(
-            "/rest/v1/industry_company_profiles?select=id,organization_id,company_slug,display_name,verification_status,is_public&verification_status=eq.verified&is_public=eq.true&order=display_name.asc&limit=200",
-          ),
-        ]);
+        const provisioned = await loadProvisionedCompanyWorkspace();
+        const memberRows: Membership[] = provisioned.available ? provisioned.memberships : [];
+        const managed: Company[] = provisioned.available ? provisioned.companies : [];
+        if (!provisioned.available) {
+          setError(t("Company workspace is not available yet.", "مساحة عمل الشركة غير متاحة بعد."));
+        }
 
         setMemberships(memberRows);
-        const memberOrgIds = new Set(memberRows.map((m) => m.organization_id));
-        const managed = publicCompanies.filter((c) =>
-          memberOrgIds.has(c.organization_id),
-        );
         setCompanies(managed);
 
         const first = managed[0];
@@ -146,15 +143,6 @@ export default function CompanyWorkspace() {
             limit: 100,
           });
           setTeamCount(members.filter((m) => m.status === "active").length);
-
-          try {
-            const jobs = await supabaseFetch<{ id: string }[]>(
-              `/rest/v1/professional_job_posts?select=id&organization_id=eq.${activeCompany.organization_id}&status=eq.published&limit=100`,
-            );
-            setOpenJobsCount(jobs.length);
-          } catch {
-            setOpenJobsCount(0);
-          }
         }
       } catch (cause) {
         setError(
@@ -374,10 +362,18 @@ export default function CompanyWorkspace() {
 
         {tab === "medicines" && (
           <>
-            <CompanyProductQrPanel
-              key={selectedCompany.company_slug}
+            <CompanyProductListing
+              key={selectedCompany.id}
+              profileId={selectedCompany.id}
               companySlug={selectedCompany.company_slug}
               companyName={selectedCompany.display_name}
+              canAdd={actorRole !== "viewer"}
+            />
+            <CompanyProductQrPanel
+              key={`${selectedCompany.company_slug}-qr`}
+              companySlug={selectedCompany.company_slug}
+              companyName={selectedCompany.display_name}
+              profileId={selectedCompany.id}
             />
             <MedicineDataContributionHub companies={managedForHub} />
           </>
@@ -385,6 +381,14 @@ export default function CompanyWorkspace() {
 
         {tab === "distribution" && (
           <CompanyDistributionManager companies={managedForHub} />
+        )}
+
+        {tab === "billing" && (
+          <CompanyBillingPanel
+            key={selectedCompany.company_slug}
+            companySlug={selectedCompany.company_slug}
+            companyName={selectedCompany.display_name}
+          />
         )}
 
         {tab === "jobs" && (
@@ -429,8 +433,8 @@ export default function CompanyWorkspace() {
 
       <footer className="mt-10 rounded-2xl border bg-muted/30 p-5 text-sm text-muted-foreground">
         {t(
-          "Integrity note: this page only composes existing components and tables (industry_company_profiles, organization_members, company team hierarchy, medicine_catalog_submissions, distribution availability, professional_job_posts). No parallel recruitment or hierarchy model is introduced.",
-          "ملاحظة سلامة: تجمع هذه الصفحة المكوّنات والجداول القائمة فقط دون إدخال نموذج موازٍ للتوظيف أو الهيكل.",
+          "Product listings use company_workspace_products. New products stay in review until an administrator approves them, then the existing product page and QR codes apply. The starter cap is 50 products per company unless that company's product limit is raised.",
+          "تستخدم قوائم المنتجات جدول company_workspace_products. تبقى المنتجات الجديدة قيد المراجعة حتى يوافق المسؤول، ثم تُستخدم صفحة المنتج ورموز QR الحالية. الحد الابتدائي 50 منتجًا لكل شركة ما لم يُرفع حد هذه الشركة.",
         )}
       </footer>
     </main>

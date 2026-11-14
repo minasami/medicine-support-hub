@@ -2,7 +2,7 @@
  * Pure company-claim write path. Persistence is Appwrite or an error.
  * A browser localStorage copy is never treated as a submitted claim.
  */
-import { pendingClaimPermissions } from "./claim-access.ts";
+import { assertAppwriteUserId, claimReviewerRoles, pendingClaimPermissions } from "./claim-access.ts";
 
 export type CompanyClaimRecord = {
   id?: string;
@@ -25,6 +25,11 @@ export type CompanyClaimRecord = {
   reviewed_at?: string | null;
   automated_recommendation?: string;
   created_at?: string;
+  proof_file_id?: string;
+  proof_file_name?: string;
+  workspace_organization_id?: string;
+  workspace_profile_id?: string;
+  workspace_company_slug?: string;
 };
 
 export type ClaimWriteData = {
@@ -46,6 +51,8 @@ export type ClaimWriteData = {
   reviewer_notes: string;
   reviewed_at: string;
   automated_recommendation: string;
+  proof_file_id?: string;
+  proof_file_name?: string;
 };
 
 export type CreatedClaimDocument = {
@@ -90,7 +97,7 @@ export function normalizeClaimDraft(
 }
 
 export function claimWriteData(claim: CompanyClaimRecord): ClaimWriteData {
-  return {
+  const data: ClaimWriteData = {
     company_slug: claim.company_slug,
     company_name: claim.company_name,
     proposed_company_name: claim.proposed_company_name || claim.company_name,
@@ -111,6 +118,66 @@ export function claimWriteData(claim: CompanyClaimRecord): ClaimWriteData {
     automated_recommendation:
       claim.automated_recommendation || "ready_for_admin_review",
   };
+  const proofId = String(claim.proof_file_id || "").trim();
+  const proofName = String(claim.proof_file_name || "").trim();
+  if (proofId) data.proof_file_id = proofId;
+  if (proofName) data.proof_file_name = proofName;
+  return data;
+}
+
+function withoutProofAttributes(data: ClaimWriteData): ClaimWriteData {
+  const next: ClaimWriteData = { ...data };
+  delete next.proof_file_id;
+  delete next.proof_file_name;
+  if (data.proof_file_id) {
+    const marker = `proof_file_id=${data.proof_file_id}`;
+    next.notes = next.notes ? `${next.notes}\n${marker}` : marker;
+  }
+  return next;
+}
+
+const PROOF_EXTENSIONS = new Set(["pdf", "png", "jpg", "jpeg", "docx"]);
+const PROOF_MIME = new Set([
+  "",
+  "application/octet-stream",
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+]);
+export const PROOF_MAX_BYTES = 10 * 1024 * 1024;
+
+/** Proof files stay readable by the claimant and claim reviewers only. */
+export function proofFilePermissions(userId: string): string[] {
+  const owner = `read("user:${assertAppwriteUserId(userId)}")`;
+  const perms = [owner];
+  for (const role of claimReviewerRoles()) perms.push(`read("${role}")`);
+  return [...new Set(perms)];
+}
+
+export function proofFileAccepted(file: { name: string; type?: string; size: number }): boolean {
+  const ext = String(file.name || "").split(".").pop()?.toLowerCase() || "";
+  if (!PROOF_EXTENSIONS.has(ext)) return false;
+  if (!Number.isFinite(file.size) || file.size <= 0 || file.size > PROOF_MAX_BYTES) return false;
+  return PROOF_MIME.has(String(file.type || "").toLowerCase());
+}
+
+export function proofFileIdFromClaim(claim: {
+  proof_file_id?: string | null;
+  notes?: string | null;
+}): string {
+  const direct = String(claim.proof_file_id || "").trim();
+  if (direct) return direct;
+  const match = String(claim.notes || "").match(/(?:^|\n)proof_file_id=([A-Za-z0-9][A-Za-z0-9._-]{0,35})/);
+  return match?.[1] || "";
+}
+
+export function applicantNotes(notes?: string | null): string {
+  return String(notes || "")
+    .split("\n")
+    .filter((line) => !line.startsWith("proof_file_id="))
+    .join("\n")
+    .trim();
 }
 
 export function claimDocumentId(requested: string | undefined, unique: () => string): string {
@@ -145,9 +212,20 @@ export async function saveCompanyClaim(args: {
     doc = await args.createDocument(id, data, permissions);
   } catch (err) {
     const detail = err instanceof Error ? err.message : "Appwrite rejected the write.";
-    throw new Error(
-      `Company claim was not saved on the server, so reviewers cannot see it. ${detail}`,
-    );
+    if (/unknown attribute/i.test(detail) && (data.proof_file_id || data.proof_file_name)) {
+      try {
+        doc = await args.createDocument(id, withoutProofAttributes(data), permissions);
+      } catch (retryErr) {
+        const retryDetail = retryErr instanceof Error ? retryErr.message : "Appwrite rejected the write.";
+        throw new Error(
+          `Company claim was not saved on the server, so reviewers cannot see it. ${retryDetail}`,
+        );
+      }
+    } else {
+      throw new Error(
+        `Company claim was not saved on the server, so reviewers cannot see it. ${detail}`,
+      );
+    }
   }
   if (!doc?.$id) {
     throw new Error(

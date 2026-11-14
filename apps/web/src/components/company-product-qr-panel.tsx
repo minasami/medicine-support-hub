@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Copy, Download, LoaderCircle, Printer, QrCode } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/lib/i18n";
-import { usePatientAuth } from "@/lib/patient-auth";
+import { loadCompanyRelationshipPage } from "@/lib/company-workspace-catalog";
 import {
   PRODUCT_QR_DISCLAIMER,
   canonicalIdFromPortfolioRow,
@@ -17,6 +17,7 @@ import {
   zipStored,
 } from "@/lib/product-qr";
 import { isSafeQrSvg, renderProductQr } from "@/lib/product-qr-image";
+import { loadCompanyWorkspaceProducts } from "@/lib/company-claim-server";
 
 type PortfolioRow = {
   canonical_id?: string | number | null;
@@ -64,15 +65,14 @@ function toProduct(row: PortfolioRow): QrProduct | null {
 export function CompanyProductQrPanel({
   companySlug,
   companyName,
+  profileId,
 }: {
   companySlug: string;
   companyName: string;
+  profileId?: string;
 }) {
   const { t, language } = useLanguage();
   const { toast } = useToast();
-  const { supabaseFetch } = usePatientAuth();
-  const fetchRef = useRef(supabaseFetch);
-  fetchRef.current = supabaseFetch;
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [products, setProducts] = useState<QrProduct[]>([]);
@@ -100,7 +100,28 @@ export function CompanyProductQrPanel({
       try {
         const page = await loadPage(companySlug, submittedQuery, 0);
         if (cancelled) return;
-        setProducts(page.products);
+        const merged = [...page.products];
+        if (profileId) {
+          try {
+            const summary = await loadCompanyWorkspaceProducts(profileId);
+            const seen = new Set(merged.map((item) => item.canonicalId));
+            for (const row of summary.products) {
+              if (row.status !== "approved" || row.canonical_id == null) continue;
+              const canonicalId = String(row.canonical_id);
+              if (!canonicalId || seen.has(canonicalId)) continue;
+              seen.add(canonicalId);
+              merged.push({
+                canonicalId,
+                nameEn: row.brand_name_en,
+                nameAr: row.brand_name_ar || "",
+                manufacturer: companyName,
+              });
+            }
+          } catch {
+            // The portfolio QR list still works when product listing is not deployed yet.
+          }
+        }
+        setProducts(merged);
         setNextOffset(page.fetched);
         setHasMore(page.hasMore);
       } catch (cause) {
@@ -119,19 +140,13 @@ export function CompanyProductQrPanel({
     return () => {
       cancelled = true;
     };
-    // supabaseFetch is kept on a ref; it is recreated every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companySlug, submittedQuery]);
+  }, [companySlug, companyName, profileId, submittedQuery]);
 
-  async function loadPage(slug: string, search: string, offset: number) {
-    const path =
-      `/rest/v1/rpc/company_medicine_portfolio_page?p_company_slug=${encodeURIComponent(slug)}` +
-      `&p_query=${encodeURIComponent(search)}&p_limit=${PAGE_SIZE}&p_offset=${offset}`;
-    const rows = await fetchRef.current<PortfolioRow[]>(path);
-    const list = Array.isArray(rows) ? rows : [];
+  async function loadPage(slug: string, _search: string, offset: number) {
+    const page = await loadCompanyRelationshipPage(slug, offset, PAGE_SIZE);
     const seen = new Set<string>();
     const products: QrProduct[] = [];
-    for (const row of list) {
+    for (const row of page.products) {
       const item = toProduct(row);
       if (!item || seen.has(item.canonicalId)) continue;
       seen.add(item.canonicalId);
@@ -139,8 +154,8 @@ export function CompanyProductQrPanel({
     }
     return {
       products,
-      fetched: list.length,
-      hasMore: list.length >= PAGE_SIZE && offset / PAGE_SIZE + 1 < MAX_PAGES,
+      fetched: page.fetched,
+      hasMore: page.fetched >= PAGE_SIZE && offset / PAGE_SIZE + 1 < MAX_PAGES,
     };
   }
 

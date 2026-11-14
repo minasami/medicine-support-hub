@@ -22,7 +22,10 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { account } from "@/lib/appwrite";
 import { claimSubmitSucceeded, submitCompanyClaim } from "@/lib/company-claims-data";
+import { uploadClaimProof } from "@/lib/company-claim-proof";
+import { notifyCompanyClaimSubmitted } from "@/lib/company-claim-server";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,6 +72,7 @@ export default function IndustryContributionNetwork() {
   const { t } = useLanguage();
   const { session, isAuthenticated, signUp, supabaseFetch } = usePatientAuth();
   const [claimDraft, setClaimDraft] = useState<ClaimDraft>(DEFAULT_DRAFT);
+  const [proofFile, setProofFile] = useState<File | null>(null);
   const [accountPassword, setAccountPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -141,6 +145,7 @@ export default function IndustryContributionNetwork() {
     const file = e.target.files?.[0];
     if (file) {
       const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+      setProofFile(file);
       setClaimDraft((prev) => ({
         ...prev,
         proofDocumentName: file.name,
@@ -148,6 +153,28 @@ export default function IndustryContributionNetwork() {
       }));
     }
   };
+
+  function clearProof() {
+    setProofFile(null);
+    setClaimDraft((prev) => ({ ...prev, proofDocumentName: "", proofDocumentSize: "" }));
+  }
+
+  function claimErrorMessage(err: unknown): string {
+    const code = err instanceof Error ? err.message : "";
+    if (code.includes("PROOF_REQUIRED")) {
+      return t(
+        "Upload a proof document before submitting. Nothing was saved.",
+        "ارفع وثيقة الإثبات قبل الإرسال. لم يُحفظ شيء.",
+      );
+    }
+    if (code.includes("PROOF_NOT_STORED")) {
+      return t(
+        "The proof document was not stored, so the claim was not submitted.",
+        "لم تُحفظ وثيقة الإثبات، لذلك لم يُرسل الطلب.",
+      );
+    }
+    return err instanceof Error ? err.message : t("Failed to submit claim.", "تعذر إرسال الطلب.");
+  }
 
   const handleClaimSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -198,7 +225,14 @@ export default function IndustryContributionNetwork() {
     };
 
     const persistClaim = async () => {
-      const saved = await submitCompanyClaim(claimRecord);
+      if (!proofFile) throw new Error("PROOF_REQUIRED");
+      const user = await account.get();
+      const uploaded = await uploadClaimProof(proofFile, user.$id);
+      const saved = await submitCompanyClaim({
+        ...claimRecord,
+        proof_file_id: uploaded.fileId,
+        proof_file_name: uploaded.filename,
+      });
       if (!claimSubmitSucceeded(saved)) {
         throw new Error(
           t(
@@ -207,6 +241,8 @@ export default function IndustryContributionNetwork() {
           ),
         );
       }
+      void notifyCompanyClaimSubmitted(saved.claim.id || "");
+      setProofFile(null);
     };
 
     if (!isAuthenticated) {
@@ -245,8 +281,8 @@ export default function IndustryContributionNetwork() {
           );
           setClaimDraft(DEFAULT_DRAFT);
         }
-      } catch (err: any) {
-        setError(err?.message || "Failed to initialize company representative account.");
+      } catch (err: unknown) {
+        setError(claimErrorMessage(err) || "Failed to initialize company representative account.");
       } finally {
         setSaving(false);
       }
@@ -266,8 +302,8 @@ export default function IndustryContributionNetwork() {
         )
       );
       setClaimDraft(DEFAULT_DRAFT);
-    } catch (err: any) {
-      setError(err?.message || "Failed to submit claim.");
+    } catch (err: unknown) {
+      setError(claimErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -290,10 +326,15 @@ export default function IndustryContributionNetwork() {
         </p>
       </div>
 
-      <Button asChild variant="outline" className="mb-4">
-        <a href="/industry/eptts">{t("EPTTS CSV workshop", "ورشة ملفات التتبع الدوائي CSV")}</a>
-      </Button>
-      <Card className="border-emerald-500/20 shadow-xl overflow-hidden">
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <a href="/industry/pricing">{t("Company listing pricing", "أسعار إدراج الشركات")}</a>
+        </Button>
+        <Button asChild variant="outline">
+          <a href="/industry/eptts">{t("EPTTS CSV workshop", "ورشة ملفات التتبع الدوائي CSV")}</a>
+        </Button>
+      </div>
+      <Card id="participate" className="border-emerald-500/20 shadow-xl overflow-hidden">
         <CardHeader className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 text-white p-6">
           <CardTitle className="text-xl flex items-center gap-2">
             <BuildingComplex className="h-6 w-6 text-emerald-200" />
@@ -499,7 +540,7 @@ export default function IndustryContributionNetwork() {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => setClaimDraft({ ...claimDraft, proofDocumentName: "", proofDocumentSize: "" })}
+                      onClick={clearProof}
                       className="text-destructive h-7 w-7 p-0"
                     >
                       <X className="h-4 w-4" />
