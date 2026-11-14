@@ -7,8 +7,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const webDir = path.join(root, 'apps/web');
-const requireFromVite = createRequire(createRequire(path.join(webDir, 'package.json')).resolve('vite'));
-const esbuild = requireFromVite('esbuild');
+// Vite 8 no longer depends on esbuild. The web package declares it directly
+// (minify: "esbuild" and these Node bundles).
+const esbuild = createRequire(path.join(webDir, 'package.json'))('esbuild');
 
 export async function importWebModule(relativePath) {
   const outfile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'msh-web-')), 'bundle.mjs');

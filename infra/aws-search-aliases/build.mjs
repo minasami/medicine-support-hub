@@ -3,7 +3,8 @@
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)); const root = path.resolve(here, '../..');
-const esbuild = createRequire(createRequire(path.join(root, 'apps/web/package.json')).resolve('vite'))('esbuild');
+// Vite 8 no longer depends on esbuild; resolve the copy declared by apps/web.
+const esbuild = createRequire(path.join(root, 'apps/web/package.json'))('esbuild');
 const dist = path.join(here, 'dist'); fs.rmSync(dist, { recursive: true, force: true }); fs.mkdirSync(dist);
 const nodePaths = [path.join(here, 'node_modules'), path.join(root, 'infra/aws-phase1/api/node_modules')];
 for (const fn of ['api', 'authorizer', 'nightly']) {

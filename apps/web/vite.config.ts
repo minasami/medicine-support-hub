@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
-import { appleAppSiteAssociationPlugin } from "./aasa-plugin";
+import { appleAppSiteAssociationPlugin } from "./aasa-plugin.ts";
 
 const rawPort = process.env.PORT ?? "5173";
 const port = Number(rawPort);
@@ -89,6 +89,7 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "src"),
       "@assets": path.resolve(import.meta.dirname, "..", "..", "attached_assets"),
     },
+    // @vitejs/plugin-react 6 no longer adds these to resolve.dedupe.
     dedupe: ["react", "react-dom"],
   },
   root: path.resolve(import.meta.dirname),
@@ -97,9 +98,16 @@ export default defineConfig({
     emptyOutDir: true,
     // esnext emits syntax many Android System WebViews cannot parse, so
     // type=module never evaluates and the teal boot UI stays forever.
+    // Vite 8's default target is Chrome 111 / Safari 16.4; keep the explicit
+    // es2020 + chrome80 floor so Oxc does not emit newer syntax.
     target: ["es2020", "chrome80"],
+    // Vite 8 minifies with Oxc and no longer depends on esbuild. Keep esbuild
+    // (a direct devDependency; peer of Vite 8) so the WebView bundle stays on
+    // the minifier this target was shipped with.
     minify: "esbuild",
-    cssMinify: true,
+    // Vite 8 minifies CSS with Lightning CSS. @tailwindcss/vite@4 already
+    // emits Lightning CSS, and cssTarget follows build.target above.
+    cssMinify: "lightningcss",
     chunkSizeWarningLimit: 2000,
   },
   // The catalog search worker (src/lib/catalog-worker.ts) is bundled as an ES module worker with the
