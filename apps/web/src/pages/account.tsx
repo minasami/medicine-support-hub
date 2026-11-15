@@ -32,7 +32,7 @@ import { WithdrawConsentCard } from "@/components/withdraw-consent-card";
 export default function AccountPage() {
   const { t } = useLanguage();
   const [, setLocation] = useLocation();
-  const { session, profile, isAuthenticated, loading, signOut, updatePassword, supabaseFetch } = usePatientAuth();
+  const { session, profile, isAuthenticated, loading, signOut, updatePassword } = usePatientAuth();
 
   const [repMembership, setRepMembership] = useState<CompanyRepMembership | null>(null);
   const [userAccess, setUserAccess] = useState<AppwriteUserAccess | null>(null);
@@ -53,7 +53,6 @@ export default function AccountPage() {
           userId: session?.user?.id,
           userEmail: session?.user?.email,
           profileRole: profile?.role,
-          supabaseFetch,
         });
         setUserAccess(access);
         setRepMembership(access.companyRep);
@@ -67,7 +66,7 @@ export default function AccountPage() {
     }
 
     void checkCompanyRepStatus();
-  }, [session?.user?.id, session?.user?.email, profile?.role, supabaseFetch]);
+  }, [session?.user?.id, session?.user?.email, profile?.role]);
 
   const queryParams = new URLSearchParams(window.location.search);
   const nextPath = queryParams.get("next");

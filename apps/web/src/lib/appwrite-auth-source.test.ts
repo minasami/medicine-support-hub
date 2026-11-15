@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -44,4 +44,18 @@ test("staff and patient auth use Appwrite Account as the session source", () => 
   assert.match(patient, /createRecovery/);
   assert.match(patient, /recoverAppwriteSession/);
   assert.doesNotMatch(patient, /local\.invalid/);
+});
+
+test("unused Appwrite helpers with dead Supabase fallbacks have been removed", () => {
+  assert.equal(existsSync(path.join(root, "apps/web/src/lib/appwrite-cache-client.ts")), false);
+  assert.equal(existsSync(path.join(root, "apps/web/src/lib/appwrite-fast-data.ts")), false);
+});
+
+test("role helpers no longer accept a dead supabaseFetch argument", () => {
+  const mapSrc = readFileSync(path.join(root, "apps/web/src/lib/map-appwrite-user-access.ts"), "utf8");
+  const repSrc = readFileSync(path.join(root, "apps/web/src/lib/resolve-company-rep.ts"), "utf8");
+  const account = readFileSync(path.join(root, "apps/web/src/pages/account.tsx"), "utf8");
+  assert.doesNotMatch(mapSrc, /supabaseFetch/);
+  assert.doesNotMatch(repSrc, /supabaseFetch/);
+  assert.doesNotMatch(account, /supabaseFetch/);
 });

@@ -11,7 +11,6 @@ const access = await mapAppwriteUserToAccess({
   userId: session.user.id,
   userEmail: session.user.email,
   profileRole: profile?.role,
-  supabaseFetch,
   auth: {
     labels: accountLabels, // optional Appwrite Account labels
     prefs: accountPrefs,   // optional Account.getPrefs()

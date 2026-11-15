@@ -19,11 +19,6 @@ type ResolveArgs = {
   userId?: string | null;
   userEmail?: string | null;
   profileRole?: string | null;
-  /**
-   * @deprecated Appwrite-only: unused. Kept optional so old call sites still compile.
-   * Legacy PostgREST membership queries are not called.
-   */
-  supabaseFetch?: <T>(path: string, init?: RequestInit) => Promise<T>;
 };
 
 function matchesUser(
