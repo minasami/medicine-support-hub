@@ -4,8 +4,9 @@
  * The live /companies page used to call PostgREST
  * `/rest/v1/rpc/company_profile_directory_page`. That path is no longer a
  * Supabase RPC: rows are aggregated from the on-device/public medicine
- * catalog (the same source the previous interceptor used) and official
- * verified fields are overlaid from Appwrite `industry_company_profiles`.
+ * catalog (the same source the previous interceptor used). Official verified
+ * fields are overlaid only from approved Appwrite `industry_company_profiles`
+ * and are never invented for catalog-only entries.
  * `medicine_company_relationships` exists but is still empty, so it is not
  * used as the directory source.
  */
@@ -190,16 +191,16 @@ export function aggregateCompaniesFromMedicines(medicines: CatalogMedicine[]): C
       })),
       dataset_metadata: { portfolioImported: true, relationshipRoles: ["manufacturer"] },
       latest_source_update: new Date().toISOString(),
-      official_display_name: entry.company_name,
-      official_company_type: "Pharmaceutical Entity",
-      official_description: `${entry.company_name} is a profiled pharmaceutical manufacturer operating in Egypt with ${productCount} registered formulation${productCount > 1 ? "s" : ""} in the live encyclopedia.`,
+      official_display_name: null,
+      official_company_type: null,
+      official_description: null,
       official_logo_url: null,
-      official_country: entry.origin,
-      official_city: "Cairo",
+      official_country: null,
+      official_city: null,
       official_therapeutic_areas: null,
       official_product_categories: null,
       official_capabilities: null,
-      official_verified: true,
+      official_verified: false,
       total_count: 0,
     });
   });

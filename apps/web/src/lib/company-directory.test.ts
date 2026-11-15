@@ -48,6 +48,16 @@ test("aggregates catalog manufacturers into directory rows without a Supabase pa
   assert.equal(rows[0].max_price, 40);
   assert.equal(rows[0].source_name, "Egyptian National Medicine Database");
   assert.deepEqual(rows[0].dataset_metadata, { portfolioImported: true, relationshipRoles: ["manufacturer"] });
+  assert.equal(rows[0].official_verified, false);
+  assert.equal(rows[0].official_display_name, null);
+  assert.equal(rows[0].official_company_type, null);
+  assert.equal(rows[0].official_description, null);
+  assert.equal(rows[0].official_logo_url, null);
+  assert.equal(rows[0].official_country, null);
+  assert.equal(rows[0].official_city, null);
+  assert.equal(rows[0].official_therapeutic_areas, null);
+  assert.equal(rows[0].official_product_categories, null);
+  assert.equal(rows[0].official_capabilities, null);
   assert.equal(rows[1].company_slug, "amoun-pharmaceutical-co");
   assert.equal(rows[1].product_count, 1);
   assert.equal(rows[1].prescription_product_count, 0);
@@ -120,7 +130,33 @@ test("overlays official Appwrite profiles onto matching slugs only", () => {
   assert.equal(merged[0].official_display_name, "EVA Pharma S.A.E.");
   assert.equal(merged[0].official_description, "Verified official profile");
   assert.equal(merged[0].official_logo_url, "https://example.com/eva.png");
+  assert.equal(merged[0].official_company_type, "pharma_company");
   assert.equal(merged[0].official_verified, true);
-  assert.equal(merged[1].official_display_name, "Amoun Pharmaceutical Co.");
-  assert.match(String(merged[1].official_description), /Amoun Pharmaceutical Co\./);
+  assert.equal(merged[1].official_verified, false);
+  assert.equal(merged[1].official_display_name, null);
+  assert.equal(merged[1].official_description, null);
+  assert.equal(merged[1].official_logo_url, null);
+  assert.equal(merged[1].official_company_type, null);
+});
+
+test("catalog-only directory entries stay unverified and do not invent official fields", () => {
+  const rows = aggregateCompaniesFromMedicines(medicines);
+  for (const row of rows) {
+    assert.equal(row.official_verified, false);
+    assert.equal(row.official_display_name, null);
+    assert.equal(row.official_company_type, null);
+    assert.equal(row.official_description, null);
+    assert.equal(row.official_logo_url, null);
+    assert.equal(row.official_country, null);
+    assert.equal(row.official_city, null);
+    const blob = JSON.stringify(row);
+    assert.equal(blob.includes("Pharmaceutical Entity"), false);
+    assert.equal(blob.includes("profiled pharmaceutical manufacturer"), false);
+    assert.equal(blob.includes("\"Cairo\""), false);
+  }
+  const paged = pageCompanyDirectory(rows, { limit: 10 });
+  for (const row of paged) {
+    assert.equal(row.official_verified, false);
+    assert.equal(row.official_description, null);
+  }
 });

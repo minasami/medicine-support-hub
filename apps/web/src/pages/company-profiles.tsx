@@ -179,8 +179,8 @@ export default function CompanyProfiles() {
           const imported = company.dataset_metadata?.portfolioImported === true;
           const roles = relationshipRoles(company);
           const companyHref = seoEntityPath("company", company.company_slug);
-          const companyDisplayName = company.official_display_name || company.company_name;
-          const logoUrl = company.official_logo_url;
+          const companyDisplayName = (company.official_verified && company.official_display_name) || company.company_name;
+          const logoUrl = company.official_verified ? company.official_logo_url : null;
           const initialLetter = (companyDisplayName.charAt(0) || "C").toUpperCase();
 
           return (
@@ -226,7 +226,7 @@ export default function CompanyProfiles() {
                 </div>
 
                 {/* Description */}
-                {company.official_description && (
+                {company.official_verified && company.official_description && (
                   <p className="mt-3 text-xs leading-relaxed text-muted-foreground line-clamp-2">
                     {company.official_description}
                   </p>
