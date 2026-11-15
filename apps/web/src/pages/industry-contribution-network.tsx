@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { fetchCompanyDirectoryPage } from "@/lib/company-directory";
 import { account } from "@/lib/appwrite";
 import { claimSubmitSucceeded, submitCompanyClaim } from "@/lib/company-claims-data";
 import { uploadClaimProof } from "@/lib/company-claim-proof";
@@ -70,7 +71,7 @@ const DEFAULT_DRAFT: ClaimDraft = {
 
 export default function IndustryContributionNetwork() {
   const { t } = useLanguage();
-  const { session, isAuthenticated, signUp, supabaseFetch } = usePatientAuth();
+  const { session, isAuthenticated, signUp } = usePatientAuth();
   const [claimDraft, setClaimDraft] = useState<ClaimDraft>(DEFAULT_DRAFT);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [accountPassword, setAccountPassword] = useState("");
@@ -85,10 +86,7 @@ export default function IndustryContributionNetwork() {
 
   useEffect(() => {
     // Fetch available companies from directory RPC or dataset fallback
-    void supabaseFetch<any[]>("/rest/v1/rpc/company_profile_directory_page", {
-      method: "POST",
-      body: JSON.stringify({ p_query: null, p_limit: 200, p_offset: 0 }),
-    })
+    void fetchCompanyDirectoryPage({ query: null, limit: 200, offset: 0 })
       .then((rows) => {
         if (Array.isArray(rows) && rows.length > 0) {
           const mapped = rows.map((r) => ({
