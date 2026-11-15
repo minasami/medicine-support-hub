@@ -44,8 +44,8 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "عمل مدفوع بالمشروع لتقييم وتحسين إجابات نماذج الذكاء الاصطناعي في تخصصك",
     },
     payNotes: {
-      en: "Pay is set per listing. Referral: the referrer earns 20% of the referred expert's earnings, capped at 4× their first hourly rate (hourly contracts).",
-      ar: "يُحدَّد الأجر لكل إعلان. الإحالة: يحصل المُحيل على 20% من أرباح الخبير المُحال بحد أقصى 4 أضعاف أول أجر بالساعة له (العقود بالساعة).",
+      en: "Pay is set per listing. Referral: the referrer earns 20% of the referred expert's earnings (hourly pay and bonuses), capped at 4× their first hourly rate on hourly contracts. Work on one-time-payment listings does not earn referral rewards.",
+      ar: "يُحدَّد الأجر لكل إعلان. الإحالة: يحصل المُحيل على 20% من أرباح الخبير المُحال (الأجر بالساعة والمكافآت) بحد أقصى 4 أضعاف أول أجر بالساعة له في العقود بالساعة. لا يُحتسب العمل في الإعلانات ذات الدفعة الواحدة ضمن مكافآت الإحالة.",
     },
     egyptEligibility: "yes",
     payoutMethods: {
@@ -59,7 +59,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://talent.docs.mercor.com/policies/referrals",
       "https://talent.docs.mercor.com/policies/supported-countries",
     ],
-    lastVerified: "2026-11-02",
+    lastVerified: "2026-11-15",
   },
   {
     id: "mercor_general",
@@ -74,8 +74,8 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "مشروعات تعاقدية لتدريب الذكاء الاصطناعي في مجالات متعددة",
     },
     payNotes: {
-      en: "Pay is set per listing. Same referral terms as above (20% of earnings, capped at 4× first hourly rate).",
-      ar: "يُحدَّد الأجر لكل إعلان. نفس شروط الإحالة أعلاه (20% من الأرباح بحد أقصى 4 أضعاف أول أجر بالساعة).",
+      en: "Pay is set per listing. Same referral terms as above (20% of earnings, capped at 4× first hourly rate; one-time-payment listings excluded).",
+      ar: "يُحدَّد الأجر لكل إعلان. نفس شروط الإحالة أعلاه (20% من الأرباح بحد أقصى 4 أضعاف أول أجر بالساعة؛ باستثناء الإعلانات ذات الدفعة الواحدة).",
     },
     egyptEligibility: "yes",
     payoutMethods: {
@@ -89,7 +89,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://talent.docs.mercor.com/policies/referrals",
       "https://talent.docs.mercor.com/policies/supported-countries",
     ],
-    lastVerified: "2026-11-02",
+    lastVerified: "2026-11-15",
   },
   {
     id: "micro1",
@@ -104,17 +104,20 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "عمل خبير بالساعة أو بالمهمة على مسارات بيانات الذكاء الاصطناعي",
     },
     payNotes: {
-      en: "Pay is set per role. Referral: up to $3,000 per successful placement, paid after the referred candidate is hired and has worked 10 hours. Candidates must apply through the referral link.",
-      ar: "يُحدَّد الأجر لكل دور. الإحالة: حتى 3,000 دولار لكل تعيين ناجح، تُصرف بعد تعيين المرشَّح المُحال وإتمامه 10 ساعات عمل. يجب أن يتقدّم المرشَّح عبر رابط الإحالة.",
+      en: "Pay is set per role. Referral: a flat amount shown on each job posting (up to $3,000), based on the first role the referred candidate is matched to; paid after they are hired and reach 10 approved hours. Candidates must apply through the referral link.",
+      ar: "يُحدَّد الأجر لكل دور. الإحالة: مبلغ ثابت يظهر في كل إعلان وظيفة (حتى 3,000 دولار)، ويُحتسب على أول دور يُعيَّن فيه المرشَّح المُحال، ويُصرف بعد تعيينه وإتمامه 10 ساعات عمل معتمدة. يجب أن يتقدّم المرشَّح عبر رابط الإحالة.",
     },
     egyptEligibility: "unknown",
-    payoutMethods: { en: "Referral payouts via a separate payout partner (not Deel)", ar: "مكافآت الإحالة عبر شريك دفع منفصل (ليس Deel)" },
+    payoutMethods: {
+      en: "Referral bonuses go to your default bank account set in the referral portal, processed by the 6th and 21st of each month (not through Deel)",
+      ar: "تُحوَّل مكافآت الإحالة إلى حسابك البنكي الافتراضي المسجَّل في بوابة الإحالة، وتُعالَج بحلول يومي 6 و21 من كل شهر (ليس عبر Deel)",
+    },
     officialUrl: "https://www.micro1.ai/",
     referralUrl:
       "https://refer.micro1.ai/referral/jobs?referralCode=143ae3d7-243c-4400-b5bd-13a47c68586f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
     allowedHosts: ["refer.micro1.ai", "www.micro1.ai", "micro1.ai"],
     sources: ["https://www.micro1.ai/referral-program", "https://library.micro1.ai/more/referral-program"],
-    lastVerified: "2026-11-02",
+    lastVerified: "2026-11-15",
   },
   {
     id: "turing",
@@ -129,15 +132,15 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "عمل تعاقدي عن بُعد بعد التقييم، منه مشروعات تدريب الذكاء الاصطناعي",
     },
     payNotes: {
-      en: "Referral reward is shown per job; it requires the referral to be hired and complete 10 working hours. ID, tax and payment setup are required.",
-      ar: "تظهر مكافأة الإحالة لكل وظيفة، وتتطلب توظيف المُحال وإتمامه 10 ساعات عمل. يلزم التحقق من الهوية وبيانات الضرائب وطريقة الدفع.",
+      en: "Referral reward is shown per job; it requires the referral to be hired and complete 10 working hours. ID, tax and payment setup are required. Referrers must also complete Turing's referral onboarding flow to receive payouts.",
+      ar: "تظهر مكافأة الإحالة لكل وظيفة، وتتطلب توظيف المُحال وإتمامه 10 ساعات عمل. يلزم التحقق من الهوية وبيانات الضرائب وطريقة الدفع. ويجب على المُحيل أيضًا إتمام خطوات التسجيل في برنامج الإحالة لدى Turing لاستلام المكافآت.",
     },
     egyptEligibility: "unknown",
     payoutMethods: { en: "Payment method connected in the Turing portal", ar: "طريقة دفع تُربط في بوابة Turing" },
     officialUrl: "https://www.turing.com/",
     allowedHosts: ["www.turing.com", "turing.com", "work.turing.com"],
     sources: ["https://help.turing.com/articles/4517961572-how-do-i-refer-someone"],
-    lastVerified: "2026-11-02",
+    lastVerified: "2026-11-15",
   },
   {
     id: "outlier",
@@ -160,7 +163,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     officialUrl: "https://outlier.ai/",
     allowedHosts: ["outlier.ai", "www.outlier.ai"],
     sources: ["https://outlier.ai/faq"],
-    lastVerified: "2026-11-02",
+    lastVerified: "2026-11-15",
   },
   {
     id: "upwork",
@@ -212,7 +215,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     officialUrl: "https://www.emwa.org/",
     allowedHosts: ["www.emwa.org", "emwa.org"],
     sources: ["https://www.emwa.org/"],
-    lastVerified: "2026-11-02",
+    lastVerified: "2026-11-15",
   },
 ];
 
