@@ -47,10 +47,6 @@ export type MapAppwriteUserToAccessArgs = {
   userEmail?: string | null;
   /** profiles.role or RoleProvider value */
   profileRole?: string | null;
-  /**
-   * @deprecated Unused on Appwrite-only path. Optional for older call sites.
-   */
-  supabaseFetch?: <T>(path: string, init?: RequestInit) => Promise<T>;
   /** Optional Appwrite Auth labels / prefs when already loaded */
   auth?: AppwriteAccessLabels;
 };
