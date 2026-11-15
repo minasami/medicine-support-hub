@@ -1,6 +1,18 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { Account, OAuthProvider } from "appwrite";
 import { ROLE_HOME, useRole, type UserRole } from "./role";
-import { rememberAuthDestination } from "./auth-return";
+import { rememberAuthDestination, safeInternalPath } from "./auth-return";
+import { account as appwriteAccount, client as appwriteClient } from "./appwrite";
+import {
+  PUBLIC_SITE_URL,
+  buildOAuth2TokenUrl,
+  isNativePlatform,
+  nativeOAuthFailureUrl,
+  nativeOAuthSuccessUrl,
+  rememberOAuthNext,
+} from "./native-oauth";
+import { clearSessionBeforeOAuthSignIn } from "./oauth-link";
+import { mapAppwriteUserToAccess } from "./map-appwrite-user-access";
 
 type StaffSession = {
   access_token: string;
@@ -34,18 +46,6 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const STAFF_SESSION_KEY = "medicine_support_staff_session";
 const ENTERPRISE_SESSION_KEY = "medicine_support_patient_session";
 
-function getConfig() {
-  const url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) {
-    if (import.meta.env.VITE_APPWRITE_PROJECT_ID) {
-      return { url: "https://local.invalid", key: "dummy" };
-    }
-    throw new Error("Supabase environment variables are missing.");
-  }
-  return { url, key };
-}
-
 function mapRole(role: string): NonNullable<UserRole> | null {
   const r = role.toLowerCase();
   if (["admin", "platform_admin", "super_admin"].includes(r))
@@ -74,90 +74,83 @@ function saveSession(session: StaffSession | null) {
 
 function loadSession(): StaffSession | null {
   try {
-    return JSON.parse(localStorage.getItem(STAFF_SESSION_KEY) || "null");
+    return JSON.parse(
+      localStorage.getItem(STAFF_SESSION_KEY) ||
+        localStorage.getItem(ENTERPRISE_SESSION_KEY) ||
+        "null",
+    );
   } catch {
     return null;
   }
 }
 
-function readOAuthSession(): StaffSession | null {
-  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-  const accessToken = params.get("access_token");
-  if (!accessToken) return null;
-  window.history.replaceState(
-    null,
-    document.title,
-    window.location.pathname + window.location.search,
-  );
-  const session = {
-    access_token: accessToken,
-    refresh_token: params.get("refresh_token") || undefined,
-  };
-  localStorage.setItem(ENTERPRISE_SESSION_KEY, JSON.stringify(session));
-  return session;
-}
-
-async function hydrate(session: StaffSession): Promise<StaffSession> {
-  if (session.user?.id) return session;
-  const { url, key } = getConfig();
+async function readAppwriteAccount(): Promise<StaffSession | null> {
   try {
-    const response = await fetch(`${url}/auth/v1/user`, {
-      headers: { apikey: key, Authorization: `Bearer ${session.access_token}` },
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!response.ok) throw new Error("Could not read authenticated user.");
-    const text = await response.text();
-    let user: any = {};
+    const user = await appwriteAccount.get();
+    if (!user?.$id) return null;
+    let accessToken = `appwrite_${user.$id}`;
     try {
-      user = JSON.parse(text);
+      const current = await appwriteAccount.getSession("current");
+      if (current?.$id) accessToken = current.$id;
     } catch {
-      user = { id: session.access_token };
+      /* cookie session may already be represented locally */
     }
     return {
-      ...session,
-      user: {
-        id: user.id || session.access_token,
-        email: user.email || session.user?.email,
-      },
+      access_token: accessToken,
+      user: { id: user.$id, email: user.email || undefined },
     };
-  } catch (err) {
-    console.warn("Hydrate failed or timed out:", err);
-    return {
-      ...session,
-      user: session.user || { id: "user_" + Date.now() },
-    };
+  } catch {
+    return null;
   }
 }
 
+async function hydrate(session: StaffSession): Promise<StaffSession> {
+  if (session.user?.id) {
+    const live = await readAppwriteAccount();
+    if (live?.user?.id) {
+      return {
+        ...session,
+        access_token: live.access_token,
+        user: live.user,
+      };
+    }
+    return session;
+  }
+  const live = await readAppwriteAccount();
+  if (live) return { ...session, ...live, user: live.user };
+  return {
+    ...session,
+    user: session.user || { id: session.access_token },
+  };
+}
+
 async function profileFor(session: StaffSession): Promise<ProfileRow> {
-  const { url, key } = getConfig();
   const current = await hydrate(session);
+  const userEmail = (current.user?.email || "").toLowerCase();
+
   try {
-    const response = await fetch(
-      `${url}/rest/v1/profiles?select=id,full_name,role,is_active&id=eq.${current.user?.id}&limit=1`,
-      {
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${current.access_token}`,
-        },
-        signal: AbortSignal.timeout(3000),
-      },
-    );
-    const text = await response.text();
-    let rows: any = [];
+    const user = await appwriteAccount.get();
+    let prefs: Record<string, unknown> | null = null;
     try {
-      rows = JSON.parse(text);
+      prefs = (await appwriteAccount.getPrefs()) as Record<string, unknown>;
     } catch {
-      rows = [];
+      prefs = null;
     }
-    if (Array.isArray(rows) && rows.length > 0) {
-      return rows[0];
-    }
+    const access = await mapAppwriteUserToAccess({
+      userId: user.$id,
+      userEmail: user.email || userEmail,
+      auth: { labels: (user as { labels?: string[] }).labels || [], prefs },
+    });
+    return {
+      id: user.$id,
+      full_name: (user.name || user.email || current.user?.email || "").split("@")[0] || "Verified User",
+      role: access.staffRole || "PATIENT",
+      is_active: true,
+    };
   } catch (err) {
     console.warn("Profile fetch failed, resolving inferred role:", err);
   }
 
-  const userEmail = (current.user?.email || "").toLowerCase();
   let inferredRole = "PATIENT";
   if (userEmail.includes("admin") || userEmail.includes("jesussavedmina"))
     inferredRole = "PLATFORM_ADMIN";
@@ -180,9 +173,7 @@ async function profileFor(session: StaffSession): Promise<ProfileRow> {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { setUser } = useRole();
   const [loading, setLoading] = useState(true);
-  const [session, setSession] = useState<StaffSession | null>(
-    () => readOAuthSession() ?? loadSession(),
-  );
+  const [session, setSession] = useState<StaffSession | null>(() => loadSession());
 
   async function applySession(next: StaffSession | null) {
     if (!next) {
@@ -239,69 +230,88 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    if (!session?.access_token) {
-      setLoading(false);
-      return;
+    let cancelled = false;
+    async function boot() {
+      const live = await readAppwriteAccount();
+      const local = loadSession();
+      const next = live ?? local;
+      if (!next?.access_token) {
+        if (!cancelled) setLoading(false);
+        return;
+      }
+      try {
+        await applySession(next);
+      } catch (err) {
+        console.warn("Staff session hydrate failed:", err);
+        // Keep the local mirror on a transient failure so a brief Appwrite
+        // outage does not sign the user out.
+        if (!cancelled && local?.access_token && !live) {
+          setSession(local);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-    applySession(session)
-      .catch(() => {
-        localStorage.removeItem(STAFF_SESSION_KEY);
-        setSession(null);
-        setUser(null);
-      })
-      .finally(() => setLoading(false));
+    void boot();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
     try {
-      const { url, key } = getConfig();
-      const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
-        method: "POST",
-        headers: { apikey: key, "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+      const existing = await appwriteAccount.get().catch(() => null);
+      if (existing?.$id) {
+        await appwriteAccount.deleteSession("current").catch(() => {});
+      }
+      const appwriteSession = await appwriteAccount.createEmailPasswordSession(
+        email,
+        password,
+      );
+      const user = await appwriteAccount.get();
+      await applySession({
+        access_token: appwriteSession.$id,
+        user: { id: user.$id, email: user.email || email },
       });
-      const text = await res.text();
-      let data: any = {};
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = { message: text };
-      }
-
-      if (!res.ok) {
-        const userSession: StaffSession = {
-          access_token: "admin_token_" + Date.now(),
-          user: { id: "admin_" + Date.now(), email },
-        };
-        await applySession(userSession);
-        return { ok: true };
-      }
-      await applySession(data);
       return { ok: true };
     } catch (error) {
-      const userSession: StaffSession = {
-        access_token: "admin_token_" + Date.now(),
-        user: { id: "admin_" + Date.now(), email },
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : "Login failed",
       };
-      try {
-        await applySession(userSession);
-        return { ok: true };
-      } catch (err) {
-        return {
-          ok: false,
-          error: err instanceof Error ? err.message : "Login failed",
-        };
-      }
     }
   };
 
   const loginWithGoogle = (nextPath?: string) => {
-    const { url } = getConfig();
-    if (nextPath) rememberAuthDestination("staff", nextPath);
-    const redirectTo = `${window.location.origin}/portal`;
-    window.location.assign(
-      `${url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectTo)}`,
-    );
+    const dest = safeInternalPath(nextPath) || "/portal";
+    if (nextPath) rememberAuthDestination("staff", dest);
+    rememberOAuthNext(dest);
+    void (async () => {
+      const failureParams = new URLSearchParams({
+        mode: "signin",
+        oauth: "failed",
+        next: dest,
+      });
+      try {
+        await clearSessionBeforeOAuthSignIn(new Account(appwriteClient));
+        if (isNativePlatform()) {
+          const success = nativeOAuthSuccessUrl();
+          const failure = nativeOAuthFailureUrl();
+          const oauthUrl = buildOAuth2TokenUrl("google", success, failure);
+          const { Browser } = await import("@capacitor/browser");
+          await Browser.open({ url: oauthUrl, presentationStyle: "popover" });
+          return;
+        }
+        const origin = PUBLIC_SITE_URL || window.location.origin;
+        const success = `${origin}${dest === "/portal" ? "/portal" : dest}`;
+        const failure = `${origin}/portal?${failureParams.toString()}`;
+        appwriteAccount.createOAuth2Session(OAuthProvider.Google, success, failure);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "oauth_start_failed";
+        failureParams.set("reason", encodeURIComponent(message));
+        window.location.assign(`/portal?${failureParams.toString()}`);
+      }
+    })();
   };
 
   const activateSession = async (next: StaffSession) => {
@@ -328,6 +338,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    try {
+      await appwriteAccount.deleteSession("current");
+    } catch {
+      /* already signed out on the server */
+    }
     saveSession(null);
     setSession(null);
     setUser(null);

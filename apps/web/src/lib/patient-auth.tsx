@@ -824,38 +824,6 @@ const PatientAuthContext = createContext<PatientAuthContextValue | undefined>(
 const STORAGE_KEY = "medicine_support_patient_session";
 const STAFF_STORAGE_KEY = "medicine_support_staff_session";
 const EXPIRY_SKEW_SECONDS = 60;
-const READ_ONLY_RPC =
-  /^\/rest\/v1\/rpc\/(search_|recent_|database_storage_admin_health$|notification_admin_summary$)/;
-const supabaseCache = new Map<
-  string,
-  { promise: Promise<any>; timestamp: number }
->();
-const CACHE_TTL_MS = 2500;
-
-function getConfig() {
-  const url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) {
-    if (import.meta.env.VITE_APPWRITE_PROJECT_ID) {
-      return { url: "https://local.invalid", key: "dummy" };
-    }
-    throw new Error("Supabase environment variables are missing.");
-  }
-  return { url, key };
-}
-
-function normalizeSession(data: any): SupabaseSession {
-  const now = Math.floor(Date.now() / 1000);
-  return {
-    access_token: data.access_token,
-    refresh_token: data.refresh_token,
-    expires_at:
-      data.expires_at ??
-      (data.expires_in ? now + Number(data.expires_in) : undefined),
-    expires_in: data.expires_in,
-    user: data.user ? { id: data.user.id, email: data.user.email } : data.user,
-  };
-}
 
 function loadSession(): SupabaseSession | null {
   try {
@@ -873,67 +841,13 @@ function saveSession(session: SupabaseSession | null) {
   else localStorage.removeItem(STORAGE_KEY);
 }
 
-function readOAuthSession(): SupabaseSession | null {
-  if (typeof window === "undefined") return null;
-  const hash = window.location.hash;
-  if (!hash.includes("access_token")) return null;
-  const params = new URLSearchParams(hash.replace(/^#/, ""));
-  const accessToken = params.get("access_token");
-  if (!accessToken) return null;
-  const refreshToken = params.get("refresh_token") || undefined;
-  const expiresIn = params.get("expires_in");
-  const expiresAt = expiresIn
-    ? Math.floor(Date.now() / 1000) + Number(expiresIn)
-    : undefined;
-  window.history.replaceState(
-    null,
-    document.title,
-    window.location.pathname + window.location.search,
-  );
-  return {
-    access_token: accessToken,
-    refresh_token: refreshToken,
-    expires_at: expiresAt,
-  };
-}
-
-function parseBody(text: string) {
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return { message: text };
-  }
-}
-
-function isStatementTimeout(data: any, text: string) {
-  const combined = [data?.message, data?.error, data?.details, data?.hint, text]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-  return (
-    data?.code === "57014" ||
-    combined.includes("statement timeout") ||
-    combined.includes("canceling statement")
-  );
-}
-
-function isRetryableRead(path: string, init: RequestInit) {
-  const method = String(init.method || "GET").toUpperCase();
-  return method === "GET" || (method === "POST" && READ_ONLY_RPC.test(path));
-}
-
-function timeoutMessage() {
-  return "This page query took too long. Please retry, narrow the search, or open the page again in a moment.";
-}
-
 export function PatientAuthProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const [session, setSession] = useState<SupabaseSession | null>(
-    () => readOAuthSession() ?? loadSession(),
+    () => loadSession(),
   );
   const [profile, setProfile] = useState<PatientProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -992,61 +906,21 @@ export function PatientAuthProvider({
   }
 
 
+  /** Re-read the live Appwrite Account session. Never talks to Supabase. */
   async function refreshSession(
     current: SupabaseSession,
   ): Promise<SupabaseSession> {
-    if (!current.refresh_token)
-      throw new Error("Session expired. Please sign in again.");
-    const { url, key } = getConfig();
-    try {
-      const response = await fetch(
-        `${url}/auth/v1/token?grant_type=refresh_token`,
-        {
-          method: "POST",
-          headers: { apikey: key, "Content-Type": "application/json" },
-          body: JSON.stringify({ refresh_token: current.refresh_token }),
-          signal: AbortSignal.timeout(3000),
-        },
-      );
-      const text = await response.text();
-      let data: any = {};
-      try { data = JSON.parse(text); } catch { data = {}; }
-      if (!response.ok)
-        throw new Error(
-          data?.error_description || data?.message || "Failed to refresh session",
-        );
-      const refreshed = normalizeSession(data);
-      applySession(refreshed);
-      return refreshed;
-    } catch (err) {
-      console.warn("Session refresh failed or timed out:", err);
-      return current;
-    }
+    const recovered = await recoverAppwriteSession();
+    if (recovered) return recovered;
+    // Keep the local mirror on a transient Appwrite failure so a brief outage
+    // does not sign the user out.
+    return current;
   }
-
-  async function getValidSession(): Promise<SupabaseSession | null> {
-    if (!session?.access_token) return null;
-    const now = Math.floor(Date.now() / 1000);
-    if (!session.expires_at || session.expires_at - now > 60) return session;
-    return refreshSession(session);
-  }
-
-  const headers = useMemo(() => {
-    const { key } = getConfig();
-    const h: Record<string, string> = {
-      apikey: key,
-      "Content-Type": "application/json",
-    };
-    if (session?.access_token)
-      h.Authorization = `Bearer ${session.access_token}`;
-    return h;
-  }, [session?.access_token]);
 
   async function supabaseFetch<T = unknown>(
     path: string,
     init: RequestInit = {},
   ): Promise<T> {
-    const { url, key } = getConfig();
     const method = String(init.method || "GET").toUpperCase();
     if (isLocalCatalogEnabled() && method === "POST" && path.includes("/rest/v1/rpc/search_medicine_encyclopedia_v4")) {
       const body = init.body ? JSON.parse(String(init.body)) : {};
@@ -1114,128 +988,24 @@ export function PatientAuthProvider({
     }
 
 
-    if (APPWRITE_PROJECT_ID) {
-      let appwriteRes: unknown;
-      try {
-        appwriteRes = await tryAppwriteFetch(path, init);
-        if (appwriteRes && appwriteRes !== APPWRITE_UNSUPPORTED) return appwriteRes as T;
-      } catch (err) {
-        console.warn("Appwrite Interceptor fallback notice:", err);
-      }
-      if (appwriteRes === APPWRITE_UNSUPPORTED) {
-        const decision = resolveUnsupported(path, init.method);
-        if (!decision.ok) throw decision.error;
-        return decision.value as T;
-      }
+    let appwriteRes: unknown;
+    try {
+      appwriteRes = await tryAppwriteFetch(path, init);
+      if (appwriteRes && appwriteRes !== APPWRITE_UNSUPPORTED) return appwriteRes as T;
+    } catch (err) {
+      console.warn("Appwrite Interceptor fallback notice:", err);
     }
-
-    const performFetch = async (): Promise<T> => {
-      const activeSession = await getValidSession().catch(() => null);
-      const reqHeaders: Record<string, string> = {
-        apikey: key,
-        "Content-Type": "application/json",
-        ...((init.headers as Record<string, string>) || {}),
-      };
-      if (activeSession?.access_token) {
-        reqHeaders.Authorization = `Bearer ${activeSession.access_token}`;
-      }
-
-      const cleanPath = path.startsWith("/") ? path : `/${path}`;
-      const fullUrl = `${url}${cleanPath}`;
-      const isRead = isRetryableRead(cleanPath, init);
-
-      let response: Response;
-      try {
-        response = await fetch(fullUrl, {
-          ...init,
-          headers: reqHeaders,
-          signal: isRead ? AbortSignal.timeout(3000) : init.signal,
-        });
-      } catch (networkErr: any) {
-        if (isRead) {
-          try {
-            response = await fetch(fullUrl, {
-              ...init,
-              headers: reqHeaders,
-              signal: AbortSignal.timeout(3000),
-            });
-          } catch {
-            throw new Error(timeoutMessage());
-          }
-        } else {
-          throw networkErr;
-        }
-      }
-
-      const text = await response.text();
-      const data = parseBody(text);
-
-      if (!response.ok) {
-        if (isRead && isStatementTimeout(data, text)) {
-          try {
-            const retryRes = await fetch(fullUrl, {
-              ...init,
-              headers: reqHeaders,
-              signal: AbortSignal.timeout(3000),
-            });
-            const retryText = await retryRes.text();
-            const retryData = parseBody(retryText);
-            if (retryRes.ok) return retryData as T;
-            if (isStatementTimeout(retryData, retryText)) {
-              throw new Error(timeoutMessage());
-            }
-            throw new Error(
-              retryData?.message || retryData?.error || "Database query failed",
-            );
-          } catch {
-            throw new Error(timeoutMessage());
-          }
-        }
-        throw new Error(
-          data?.message || data?.error || `HTTP error ${response.status}`,
-        );
-      }
-
-      return data as T;
-    };
-
-    const isRead = isRetryableRead(path, init);
-    const cacheKey = `${method}:${path}:${init.body ? String(init.body) : ""}`;
-
-    if (isRead) {
-      const cached = supabaseCache.get(cacheKey);
-      if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-        return cached.promise as Promise<T>;
-      }
-      const fetchPromise = performFetch().catch((err) => {
-        supabaseCache.delete(cacheKey);
-        throw err;
-      });
-      supabaseCache.set(cacheKey, {
-        promise: fetchPromise,
-        timestamp: Date.now(),
-      });
-      return fetchPromise;
-    }
-
-    return performFetch();
+    const decision = resolveUnsupported(path, init.method);
+    if (!decision.ok) throw decision.error;
+    return decision.value as T;
   }
 
   async function hydrateSession(
     current: SupabaseSession,
   ): Promise<SupabaseSession | null> {
-    const refreshed = await refreshSession(current).catch(() => null);
-    const valid = refreshed ?? current;
-    if (appwriteClient) {
-      try {
-        const account = new AppwriteAccount(appwriteClient);
-        const user = await account.get();
-        if (user && user.$id) {
-          return { ...valid, user: { id: user.$id, email: user.email } };
-        }
-      } catch {}
-    }
-    return valid;
+    const recovered = await recoverAppwriteSession();
+    if (recovered) return recovered;
+    return current;
   }
 
   async function refreshProfile() {
@@ -1351,10 +1121,10 @@ export function PatientAuthProvider({
         }
       }
 
-      // createOAuth2Session (web) or prior native cookie: hydrate into local session.
-      if (!loadSession()?.access_token) {
-        await recoverAppwriteSession();
-      }
+      // Prefer a live Appwrite cookie over a leftover local mirror (including
+      // any pre-Appwrite stored tokens). If Account.get fails, leave the
+      // existing local session in place so a network blip is not a sign-out.
+      await recoverAppwriteSession();
     }
 
     void bootstrap();
@@ -1586,6 +1356,9 @@ export function PatientAuthProvider({
         await account.deleteSession("current").catch(() => {});
       } catch {}
     }
+    try {
+      localStorage.removeItem(STAFF_STORAGE_KEY);
+    } catch {}
     applySession(null);
     setProfile(null);
   }
