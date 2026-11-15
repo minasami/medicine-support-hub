@@ -4,6 +4,7 @@ import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
 import { encyclopediaProductUrl as portfolioProductUrl } from "./catalog-links";
 import { fetchMedicinesPage } from "./medicines-appwrite-page";
+import { fetchCompanyDirectoryPage } from "./company-directory";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
@@ -59,19 +60,15 @@ function ensureBundledDataset(): Promise<void> {
         const data = await res.json();
         if (data && Array.isArray(data.medicines) && data.medicines.length > 0) {
           EGYPTIAN_MEDICINES = data.medicines;
-          cachedCompanies = null;
           return;
         }
       } catch { /* use the bundled copy */ }
       await loadBundledDataset();
       EGYPTIAN_MEDICINES = BUNDLED_MEDICINES;
-      cachedCompanies = null;
     })();
   }
   return fallbackDatasetPromise;
 }
-let cachedCompanies: any[] | null = null;
-
 const FALLBACK_MEDICINES = [
   {
     canonical_id: 1001,
@@ -166,118 +163,6 @@ const FALLBACK_FACETS = [
   { facet_type: "drug_class", facet_value: "Cardiovascular / Beta-Blockers", product_count: 90 },
   { facet_type: "drug_class", facet_value: "Gastrointestinal Antiseptic", product_count: 60 },
 ];
-
-function getEgyptianCompanies() {
-  if (cachedCompanies && cachedCompanies.length > 10) {
-    return cachedCompanies;
-  }
-
-  const list: any[] = [];
-  const map = new Map<string, {
-    company_name: string;
-    company_slug: string;
-    origin: string;
-    products: any[];
-    scientificNames: Set<string>;
-    drugClasses: Set<string>;
-    categories: Set<string>;
-    minPrice: number;
-    maxPrice: number;
-  }>();
-
-  const sourceList = EGYPTIAN_MEDICINES && EGYPTIAN_MEDICINES.length > 0 ? EGYPTIAN_MEDICINES : FALLBACK_MEDICINES;
-
-  sourceList.forEach((m: any) => {
-    const rawNames = [
-      m.manufacturer,
-      m.raw_manufacturer,
-      m.toll_manufacturer,
-      m.trademark_owner,
-    ].filter(Boolean);
-
-    rawNames.forEach((rawName) => {
-      const name = String(rawName).trim();
-      if (!name || name.length < 2 || name.toLowerCase() === "n/a" || name.toLowerCase() === "unknown") return;
-
-      const cleanSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "company";
-      const key = cleanSlug;
-
-      if (!map.has(key)) {
-        map.set(key, {
-          company_name: name,
-          company_slug: cleanSlug,
-          origin: m.manufacturer_origin || m.origin || "Egypt",
-          products: [],
-          scientificNames: new Set(),
-          drugClasses: new Set(),
-          categories: new Set(),
-          minPrice: Number(m.current_price_egp || 0),
-          maxPrice: Number(m.current_price_egp || 0),
-        });
-      }
-
-      const val = map.get(key)!;
-      val.products.push(m);
-      if (m.scientific_name) val.scientificNames.add(m.scientific_name);
-      if (m.drug_class) val.drugClasses.add(m.drug_class);
-      if (m.category) val.categories.add(m.category);
-      if (m.current_price_egp) {
-        const p = Number(m.current_price_egp);
-        if (p > 0) {
-          if (val.minPrice === 0 || p < val.minPrice) val.minPrice = p;
-          if (p > val.maxPrice) val.maxPrice = p;
-        }
-      }
-    });
-  });
-
-  map.forEach((val) => {
-    const pCount = val.products.length;
-    const rxCount = val.products.filter((p) => p.category === "Prescription").length;
-    const therapeuticAreas = Array.from(val.drugClasses).slice(0, 5);
-    const leadingGenerics = Array.from(val.scientificNames).slice(0, 5);
-    const portfolioSample = val.products.slice(0, 5).map((p) => ({
-      canonical_id: p.canonical_id,
-      name_en: p.name_en,
-      scientific_name: p.scientific_name,
-      current_price_egp: p.current_price_egp,
-    }));
-
-    list.push({
-      company_slug: val.company_slug,
-      company_name: val.company_name,
-      canonical_name: val.company_name,
-      source_record_count: pCount,
-      distinct_medicines_count: pCount,
-      country_origin: val.origin,
-      source_currency: "EGP",
-      product_count: pCount,
-      active_product_count: pCount,
-      archived_product_count: 0,
-      prescription_product_count: rxCount,
-      disease_area_count: val.drugClasses.size,
-      generic_count: val.scientificNames.size,
-      min_price: val.minPrice,
-      max_price: val.maxPrice,
-      therapeutic_areas: therapeuticAreas,
-      leading_generics: leadingGenerics,
-      portfolio_sample: portfolioSample,
-      dataset_metadata: { portfolioImported: true, relationshipRoles: ["manufacturer"] },
-      latest_source_update: new Date().toISOString(),
-      official_display_name: val.company_name,
-      official_company_type: "Pharmaceutical Entity",
-      official_description: `${val.company_name} is a profiled pharmaceutical manufacturer operating in Egypt with ${pCount} registered formulation${pCount > 1 ? "s" : ""} in the live encyclopedia.`,
-      official_country: val.origin,
-      official_city: "Cairo",
-      official_verified: true,
-    });
-  });
-
-  list.sort((a, b) => b.product_count - a.product_count);
-  cachedCompanies = list;
-  return list;
-}
-
 
 // Facets from the bundled dataset (as before, when they were computed at module load).
 let egyptianFacetsCache: any[] | null = null;
@@ -690,40 +575,20 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     return getEgyptianFacets();
   }
 
-  // 3. Company Directory Directory Profiles Interceptor
+  // 3. Company directory: Appwrite-free catalog helper (no Supabase RPC).
   if (path.includes("/rest/v1/rpc/company_profile_directory_page") || path.includes("/rest/v1/company_directory_profiles_v2")) {
-    await ensureBundledDataset();
-    let allCompanies = getEgyptianCompanies();
     let searchWord = "";
     let limit = 60;
     let offset = 0;
-
     if (init.body) {
       try {
         const bodyObj = JSON.parse(String(init.body));
-        searchWord = (bodyObj.p_query || bodyObj.query || "").trim().toLowerCase();
+        searchWord = (bodyObj.p_query || bodyObj.query || "").trim();
         limit = bodyObj.p_limit || 60;
         offset = bodyObj.p_offset || 0;
       } catch {}
     }
-
-    if (searchWord) {
-      allCompanies = allCompanies.filter(
-        (c) =>
-          c.company_name.toLowerCase().includes(searchWord) ||
-          c.company_slug.toLowerCase().includes(searchWord)
-      );
-    }
-
-    const totalCount = allCompanies.length;
-    const sliced = allCompanies.slice(offset, offset + limit);
-
-    return sliced.map((c) => ({
-      ...c,
-      id: c.company_slug,
-      source_name: "Egyptian National Medicine Database",
-      total_count: totalCount,
-    }));
+    return fetchCompanyDirectoryPage({ query: searchWord || null, limit, offset });
   }
 
   // 4. Organization Memberships Persistence & Query Interceptor

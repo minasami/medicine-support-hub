@@ -6,10 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConnectedNextActions } from "@/components/connected-next-actions";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
-import { usePatientAuth } from "@/lib/patient-auth";
 import { cleanCompanyOrigin, seoEntityPath } from "@/lib/seo-entities";
 import { medicineCompanyRoleLabel, type MedicineCompanyRole } from "@/lib/medicine-companies";
-import { fetchVerifiedCompaniesBySlugs } from "@/lib/company-workspace-catalog";
+import { fetchCompanyDirectoryPage } from "@/lib/company-directory";
 
 interface CompanyRow {
   id: string;
@@ -28,7 +27,7 @@ interface CompanyRow {
   max_price: number | null;
   therapeutic_areas: string[] | null;
   leading_generics: string[] | null;
-  portfolio_sample: string[] | null;
+  portfolio_sample: Array<{ canonical_id?: number; name_en?: string; scientific_name?: string; current_price_egp?: number }> | string[] | null;
   dataset_metadata: Record<string, unknown> | null;
   latest_source_update: string | null;
   official_display_name: string | null;
@@ -59,7 +58,6 @@ const relationshipCount = (company: CompanyRow, role: MedicineCompanyRole) => Nu
 
 export default function CompanyProfiles() {
   const { t } = useLanguage();
-  const { supabaseFetch } = usePatientAuth();
   const [query, setQuery] = useState(initialQuery);
   const [appliedQuery, setAppliedQuery] = useState(initialQuery);
   const [companies, setCompanies] = useState<CompanyRow[]>([]);
@@ -71,35 +69,14 @@ export default function CompanyProfiles() {
     setLoading(true);
     setError(null);
     try {
-      const rows = await supabaseFetch<CompanyRow[]>("/rest/v1/rpc/company_profile_directory_page", {
-        method: "POST",
-        body: JSON.stringify({
-          p_query: search.trim() || null,
-          p_limit: PAGE_SIZE,
-          p_offset: offset,
-        }),
+      const rows = await fetchCompanyDirectoryPage({
+        query: search.trim() || null,
+        limit: PAGE_SIZE,
+        offset,
+        includeOfficialProfiles: true,
       });
       const safeRows = Array.isArray(rows) ? rows : [];
-      const official = await fetchVerifiedCompaniesBySlugs(safeRows.map((row) => row.company_slug));
-      const officialBySlug = new Map(official.map((profile) => [profile.company_slug, profile]));
-      const merged = safeRows.map((row) => {
-        const profile = officialBySlug.get(row.company_slug);
-        if (!profile) return row;
-        return {
-          ...row,
-          official_display_name: profile.display_name,
-          official_company_type: profile.company_type,
-          official_description: profile.description,
-          official_logo_url: profile.logo_url,
-          official_country: profile.country,
-          official_city: profile.city,
-          official_therapeutic_areas: profile.therapeutic_areas,
-          official_product_categories: profile.product_categories,
-          official_capabilities: profile.capabilities,
-          official_verified: true,
-        };
-      });
-      setCompanies((current) => (append ? [...current, ...merged] : merged));
+      setCompanies((current) => (append ? [...current, ...safeRows] : safeRows));
       setTotal(Number(safeRows[0]?.total_count || (append ? offset + safeRows.length : safeRows.length)));
       setAppliedQuery(search.trim());
     } catch (cause) {

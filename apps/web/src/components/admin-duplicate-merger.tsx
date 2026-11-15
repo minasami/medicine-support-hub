@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { fetchCompanyDirectoryPage } from "@/lib/company-directory";
 import { mergeMedicineIntoTarget } from "@/lib/catalog-admin-actions";
 import type { MedicineListItem } from "@/lib/medicines-appwrite-page";
 
@@ -219,10 +220,7 @@ export function AdminDuplicateMerger() {
     setLoading(true);
     setError(null);
     try {
-      const rows = await supabaseFetch<any[]>("/rest/v1/rpc/company_profile_directory_page", {
-        method: "POST",
-        body: JSON.stringify({ p_limit: 300 }),
-      }).catch(() => []);
+      const rows = await fetchCompanyDirectoryPage({ limit: 300 }).catch(() => []);
 
       const items: CompanyItem[] = Array.isArray(rows)
         ? rows.map((c) => ({

@@ -7,9 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { fetchCompanyDirectoryPage } from "@/lib/company-directory";
 
 export function AdminOrganizationMemberships() {
-  const { session, supabaseFetch } = usePatientAuth();
+  const { session } = usePatientAuth();
   const [allUserOptions, setAllUserOptions] = useState<Array<{ label: string; value: string }>>([]);
   const [allEntityOptions, setAllEntityOptions] = useState<Array<{ label: string; value: string }>>([]);
   const [loading, setLoading] = useState(false);
@@ -19,10 +20,7 @@ export function AdminOrganizationMemberships() {
     async function loadData() {
       setLoading(true);
       try {
-        const directoryCompanies = await supabaseFetch<any[]>("/rest/v1/rpc/company_profile_directory_page", {
-          method: "POST",
-          body: JSON.stringify({ p_limit: 6000 }),
-        }).catch(() => []);
+        const directoryCompanies = await fetchCompanyDirectoryPage({ limit: 6000 }).catch(() => []);
 
         const entityMap = new Map<string, { label: string; value: string }>();
         if (Array.isArray(directoryCompanies)) {
