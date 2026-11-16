@@ -103,9 +103,9 @@
   },
   "private": true,
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0",
+    "@capacitor/cli": "^8.6.2",
     "fast-xml-parser": "5.12.0",
-    "prettier": "^3.9.9",
+    "prettier": "^3.10.1",
     "typescript": "~7.0.2"
   },
   "dependencies": {
