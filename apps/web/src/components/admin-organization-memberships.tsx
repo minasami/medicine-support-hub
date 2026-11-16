@@ -20,14 +20,14 @@ export function AdminOrganizationMemberships() {
     async function loadData() {
       setLoading(true);
       try {
-        const directoryCompanies = await fetchCompanyDirectoryPage({ limit: 6000 }).catch(() => []);
+        const directoryCompanies = await fetchCompanyDirectoryPage({ limit: 6000, includeOfficialProfiles: true }).catch(() => []);
 
         const entityMap = new Map<string, { label: string; value: string }>();
         if (Array.isArray(directoryCompanies)) {
           (directoryCompanies as any[]).forEach((c) => {
             const val = c.company_slug || c.id;
             if (val && !entityMap.has(val)) {
-              const displayName = c.company_name || c.official_display_name || val;
+              const displayName = (c.official_verified && c.official_display_name) || c.company_name || val;
               entityMap.set(val, {
                 label: `🏢 ${displayName} (${c.product_count || 1} products · ${c.origin || "Egypt"})`,
                 value: val,

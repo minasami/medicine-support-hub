@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   aggregateCompaniesFromMedicines,
+  applyApprovedDirectoryOverrides,
   mergeOfficialCompanyProfiles,
   pageCompanyDirectory,
+  suggestCompanyDuplicateCandidates,
 } from "./company-directory.ts";
 
 const medicines = [
@@ -99,9 +101,9 @@ test("pages and searches only company name and slug, and stamps total_count", ()
   assert.equal(miss.length, 0);
 });
 
-test("overlays official Appwrite profiles onto matching slugs only", () => {
+test("industry profiles do not mark a company official without an approved override", () => {
   const rows = pageCompanyDirectory(aggregateCompaniesFromMedicines(medicines), { limit: 10 });
-  const merged = mergeOfficialCompanyProfiles(rows, [
+  const skipped = mergeOfficialCompanyProfiles(rows, [
     {
       id: "prof_1",
       company_slug: "eva-pharma",
@@ -127,6 +129,41 @@ test("overlays official Appwrite profiles onto matching slugs only", () => {
       is_public: true,
     },
   ]);
+  assert.equal(skipped[0].official_verified, false);
+  assert.equal(skipped[0].official_display_name, null);
+  assert.equal(skipped[0].official_logo_url, null);
+  const governed = applyApprovedDirectoryOverrides(rows, [
+    { company_slug: "eva-pharma", canonical_slug: "eva-pharma", override_kind: "rename", display_name: "EVA Pharma S.A.E." },
+  ]);
+  assert.equal(governed[0].official_verified, true);
+  assert.equal(governed[0].official_display_name, "EVA Pharma S.A.E.");
+  assert.equal(governed[1].official_verified, false);
+  const merged = mergeOfficialCompanyProfiles(governed, [
+    {
+      company_slug: "eva-pharma",
+      display_name: "EVA Pharma S.A.E.",
+      company_type: "pharma_company",
+      description: "Verified official profile",
+      logo_url: "https://example.com/eva.png",
+      country: "Egypt",
+      city: "Cairo",
+      therapeutic_areas: ["Infectious disease"],
+      product_categories: ["Antibiotics"],
+      capabilities: ["Manufacturing"],
+    },
+    {
+      company_slug: "amoun-pharmaceutical-co",
+      display_name: "Should not appear",
+      company_type: "pharma_company",
+      description: "No override",
+      logo_url: "https://example.com/amoun.png",
+      country: "Egypt",
+      city: "Cairo",
+      therapeutic_areas: [],
+      product_categories: [],
+      capabilities: [],
+    },
+  ]);
   assert.equal(merged[0].official_display_name, "EVA Pharma S.A.E.");
   assert.equal(merged[0].official_description, "Verified official profile");
   assert.equal(merged[0].official_logo_url, "https://example.com/eva.png");
@@ -137,6 +174,19 @@ test("overlays official Appwrite profiles onto matching slugs only", () => {
   assert.equal(merged[1].official_description, null);
   assert.equal(merged[1].official_logo_url, null);
   assert.equal(merged[1].official_company_type, null);
+});
+
+test("hide aliases stay unofficial and hidden rows can be excluded", () => {
+  const rows = pageCompanyDirectory(aggregateCompaniesFromMedicines(medicines), { limit: 10 });
+  const hidden = applyApprovedDirectoryOverrides(rows, [
+    { company_slug: "amoun-pharmaceutical-co", canonical_slug: "amoun-pharmaceutical-co", override_kind: "hide" },
+    { company_slug: "eva-pharma", canonical_slug: "eva-group", override_kind: "alias" },
+  ], { includeHidden: false });
+  assert.equal(hidden.some((row) => row.company_slug === "amoun-pharmaceutical-co"), false);
+  const eva = hidden.find((row) => row.company_slug === "eva-pharma");
+  assert.equal(eva?.official_verified, false);
+  assert.equal(eva?.is_alias, true);
+  assert.equal(eva?.canonical_company_slug, "eva-group");
 });
 
 test("catalog-only directory entries stay unverified and do not invent official fields", () => {
@@ -159,4 +209,14 @@ test("catalog-only directory entries stay unverified and do not invent official 
     assert.equal(row.official_verified, false);
     assert.equal(row.official_description, null);
   }
+});
+
+test("suggests compact-name duplicates from catalog rows only", () => {
+  const rows = aggregateCompaniesFromMedicines([
+    ...medicines,
+    { name_en: "Extra", manufacturer: "EVA Pharma Egypt", current_price_egp: 10, category: "OTC Medicine" },
+  ]);
+  const found = suggestCompanyDuplicateCandidates(rows, { limit: 10 });
+  assert.equal(found.some((row) => row.left_slug.includes("eva") && row.right_slug.includes("eva")), true);
+  assert.equal(found.every((row) => row.left_slug !== row.right_slug), true);
 });

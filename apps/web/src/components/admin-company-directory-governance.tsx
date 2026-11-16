@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { usePatientAuth } from "@/lib/patient-auth";
+import { executeCompanyDirectoryAdmin } from "@/lib/company-directory-admin";
+import { fetchCompanyDirectoryPage, suggestCompanyDuplicateCandidates } from "@/lib/company-directory";
 
 export type DirectoryEntry = {
   company_slug: string;
@@ -132,8 +133,48 @@ function draftFromEntry(entry: DirectoryEntry): EditDraft {
   };
 }
 
+
+function toDirectoryEntry(row: {
+  company_slug: string;
+  company_name?: string;
+  official_display_name?: string | null;
+  official_verified?: boolean;
+  product_count?: number;
+  official_company_type?: string | null;
+  official_country?: string | null;
+  official_city?: string | null;
+  is_alias?: boolean;
+  is_hidden?: boolean;
+  canonical_company_slug?: string;
+  origin?: string | null;
+}): DirectoryEntry {
+  const display = (row.official_verified && row.official_display_name) || row.company_name || row.company_slug;
+  return {
+    company_slug: row.company_slug,
+    display_name: display,
+    dataset_name: null,
+    source_name: null,
+    product_count: row.product_count || 0,
+    official_profile_id: row.official_verified ? row.company_slug : null,
+    organization_id: null,
+    verification_status: row.official_verified ? "verified" : null,
+    is_public: !row.is_hidden,
+    company_type: row.official_company_type || null,
+    website_url: null,
+    country: row.official_country || row.origin || null,
+    city: row.official_city || null,
+    full_address: null,
+    contact_email: null,
+    mobile_phone: null,
+    whatsapp_same_as_mobile: true,
+    whatsapp_phone: null,
+    canonical_company_slug: row.canonical_company_slug || row.company_slug,
+    is_alias: Boolean(row.is_alias),
+    is_hidden: Boolean(row.is_hidden),
+  };
+}
+
 export function AdminCompanyDirectoryGovernance() {
-  const { supabaseFetch } = usePatientAuth();
   const [candidates, setCandidates] = useState<DuplicateCandidate[]>([]);
   const [reviewedPairs, setReviewedPairs] = useState<ReviewedPair[]>([]);
   const [reviewSearch, setReviewSearch] = useState("");
@@ -156,8 +197,13 @@ export function AdminCompanyDirectoryGovernance() {
     setLoading(true);
     setError(null);
     try {
-      const rows = await supabaseFetch<DuplicateCandidate[]>("/rest/v1/rpc/list_company_duplicate_candidates", { method: "POST", body: JSON.stringify({ p_limit: 100 }) });
-      setCandidates(Array.isArray(rows) ? rows : []);
+      const catalog = await fetchCompanyDirectoryPage({ limit: 400 });
+      const suggested = suggestCompanyDuplicateCandidates(catalog, { limit: 100 });
+      const result = await executeCompanyDirectoryAdmin<{ candidates?: DuplicateCandidate[] }>(
+        "list_company_duplicate_candidates",
+        { p_limit: 100, candidates: suggested },
+      );
+      setCandidates(Array.isArray(result.candidates) ? result.candidates : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load duplicate suggestions.");
     } finally {
@@ -167,11 +213,11 @@ export function AdminCompanyDirectoryGovernance() {
 
   async function loadReviewedPairs(query = reviewSearch) {
     try {
-      const rows = await supabaseFetch<ReviewedPair[]>("/rest/v1/rpc/list_company_pair_reviews", {
-        method: "POST",
-        body: JSON.stringify({ p_query: query.trim() || null, p_limit: 100 }),
-      });
-      setReviewedPairs(Array.isArray(rows) ? rows : []);
+      const result = await executeCompanyDirectoryAdmin<{ reviews?: ReviewedPair[] }>(
+        "list_company_pair_reviews",
+        { p_query: query.trim() || null, p_limit: 100 },
+      );
+      setReviewedPairs(Array.isArray(result.reviews) ? result.reviews : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load reviewed company pairs.");
     }
@@ -195,17 +241,18 @@ export function AdminCompanyDirectoryGovernance() {
     }
     const timer = window.setTimeout(async () => {
       try {
-        const rows = await supabaseFetch<DirectoryEntry[]>("/rest/v1/rpc/search_company_directory_admin", {
-          method: "POST",
-          body: JSON.stringify({ p_query: query, p_limit: 40 }),
-        });
-        setSearchResults(Array.isArray(rows) ? rows : []);
+        const catalog = await fetchCompanyDirectoryPage({ query, limit: 40 });
+        const result = await executeCompanyDirectoryAdmin<{ entries?: DirectoryEntry[] }>(
+          "search_company_directory_admin",
+          { p_query: query, p_limit: 40, include_hidden: true, entries: catalog.map(toDirectoryEntry) },
+        );
+        setSearchResults(Array.isArray(result.entries) ? result.entries : catalog.map(toDirectoryEntry));
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Company search failed.");
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [searchQuery, supabaseFetch]);
+  }, [searchQuery]);
 
   const selectedSlugs = useMemo(() => new Set([source?.company_slug, target?.company_slug].filter(Boolean)), [source, target]);
 
@@ -238,14 +285,11 @@ export function AdminCompanyDirectoryGovernance() {
     setError(null);
     setMessage(`Merging ${sourceEntry.display_name} into ${targetEntry.display_name}â€¦`);
     try {
-      await supabaseFetch("/rest/v1/rpc/admin_merge_company_profiles", {
-        method: "POST",
-        body: JSON.stringify({
-          p_source_slug: sourceEntry.company_slug,
-          p_target_slug: targetEntry.company_slug,
-          p_classification: classification,
-          p_reason: "Platform administrator merge",
-        }),
+      await executeCompanyDirectoryAdmin("admin_merge_company_profiles", {
+        p_source_slug: sourceEntry.company_slug,
+        p_target_slug: targetEntry.company_slug,
+        p_classification: classification,
+        p_reason: "Platform administrator merge",
       });
       setMessage(`${sourceEntry.display_name} now resolves to ${targetEntry.display_name}. The merge is reversible.`);
       setSource(null);
@@ -265,14 +309,11 @@ export function AdminCompanyDirectoryGovernance() {
     setSaving(true);
     setError(null);
     try {
-      await supabaseFetch("/rest/v1/rpc/admin_review_company_pair", {
-        method: "POST",
-        body: JSON.stringify({
-          p_left_slug: candidate.left_slug,
-          p_right_slug: candidate.right_slug,
-          p_decision: decision,
-          p_notes: reason.trim() || null,
-        }),
+      await executeCompanyDirectoryAdmin("admin_review_company_pair", {
+        p_left_slug: candidate.left_slug,
+        p_right_slug: candidate.right_slug,
+        p_decision: decision,
+        p_notes: reason.trim() || null,
       });
       setMessage(decision === "not_duplicate" ? "The pair was marked as distinct." : "The pair was recorded as related but distinct.");
       setReason("");
@@ -288,9 +329,9 @@ export function AdminCompanyDirectoryGovernance() {
     setSaving(true);
     setError(null);
     try {
-      await supabaseFetch("/rest/v1/rpc/admin_unmerge_company_profile", {
-        method: "POST",
-        body: JSON.stringify({ p_source_slug: entry.company_slug, p_reason: reason.trim() || "Administrative reversal" }),
+      await executeCompanyDirectoryAdmin("admin_unmerge_company_profile", {
+        p_source_slug: entry.company_slug,
+        p_reason: reason.trim() || "Administrative reversal",
       });
       setMessage(`${entry.display_name} was restored as a separate directory identity.`);
       setReason("");
@@ -309,9 +350,10 @@ export function AdminCompanyDirectoryGovernance() {
     setError(null);
     setMessage(null);
     try {
-      await supabaseFetch("/rest/v1/rpc/admin_undo_company_pair_review", {
-        method: "POST",
-        body: JSON.stringify({ p_left_slug: pair.left_slug, p_right_slug: pair.right_slug, p_reason: reason.trim() || "Accidental decision reopened by platform administrator" }),
+      await executeCompanyDirectoryAdmin("admin_undo_company_pair_review", {
+        p_left_slug: pair.left_slug,
+        p_right_slug: pair.right_slug,
+        p_reason: reason.trim() || "Accidental decision reopened by platform administrator",
       });
       setSource(asEntry(pair.left_slug, pair.left_name, 0));
       setTarget(asEntry(pair.right_slug, pair.right_name, 0));
@@ -337,13 +379,10 @@ export function AdminCompanyDirectoryGovernance() {
     setError(null);
     setMessage(null);
     try {
-      await supabaseFetch("/rest/v1/rpc/admin_bulk_merge_company_profiles", {
-        method: "POST",
-        body: JSON.stringify({
-          p_source_slugs: sourceSlugs,
-          p_target_slug: bulkTargetSlug,
-          p_classification: classification,
-        }),
+      await executeCompanyDirectoryAdmin("admin_bulk_merge_company_profiles", {
+        p_source_slugs: sourceSlugs,
+        p_target_slug: bulkTargetSlug,
+        p_classification: classification,
       });
       setMessage(`${sourceSlugs.length} ${sourceSlugs.length === 1 ? "company was" : "companies were"} merged into ${targetEntry.display_name}. The operation is reversible.`);
       setBulkEntries({});
@@ -367,24 +406,11 @@ export function AdminCompanyDirectoryGovernance() {
     setSaving(true);
     setError(null);
     try {
-      await supabaseFetch("/rest/v1/rpc/admin_upsert_company_directory_override", {
-        method: "POST",
-        body: JSON.stringify({
-          p_company_slug: editDraft.company_slug,
-          p_display_name: editDraft.display_name.trim(),
-          p_company_type: editDraft.company_type,
-          p_description: editDraft.description.trim() || null,
-          p_website_url: normalizeUrl(editDraft.website_url),
-          p_logo_url: normalizeUrl(editDraft.logo_url),
-          p_country: editDraft.country.trim() || null,
-          p_city: editDraft.city.trim() || null,
-          p_full_address: editDraft.full_address.trim() || null,
-          p_contact_email: editDraft.contact_email.trim() || null,
-          p_mobile_phone: editDraft.mobile_phone.trim() || null,
-          p_whatsapp_same_as_mobile: editDraft.whatsapp_same_as_mobile,
-          p_whatsapp_phone: editDraft.whatsapp_same_as_mobile ? null : editDraft.whatsapp_phone.trim() || null,
-          p_is_hidden: editDraft.is_hidden,
-        }),
+      await executeCompanyDirectoryAdmin("admin_upsert_company_directory_override", {
+        p_company_slug: editDraft.company_slug,
+        p_display_name: editDraft.display_name.trim(),
+        p_is_hidden: editDraft.is_hidden,
+        p_reason: "Directory override updated by platform administrator",
       });
       setMessage(`${editDraft.display_name} was updated in the governed directory.`);
       setEditEntry(null);
