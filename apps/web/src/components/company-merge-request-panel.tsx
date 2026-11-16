@@ -28,6 +28,7 @@ import {
   type SeoEntity,
 } from "@/lib/seo-entities";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { executeCompanyDirectoryAdmin } from "@/lib/company-directory-admin";
 
 type Profile = { company_slug: string; display_name: string };
 type RequestRow = {
@@ -52,7 +53,7 @@ const normalizeComparable = (value: string) =>
     .trim();
 
 export function CompanyMergeRequestPanel() {
-  const { session, supabaseFetch } = usePatientAuth();
+  const { session } = usePatientAuth();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [requests, setRequests] = useState<RequestRow[]>([]);
   const [companies, setCompanies] = useState<SeoEntity[]>([]);
@@ -69,17 +70,20 @@ export function CompanyMergeRequestPanel() {
 
   async function load() {
     if (!session?.user?.id) return;
-    const [profileRows, requestRows, directory] = await Promise.all([
-      supabaseFetch<Profile[]>(
-        "/rest/v1/industry_company_profiles?select=company_slug,display_name&verification_status=eq.verified&order=display_name",
-      ),
-      supabaseFetch<RequestRow[]>(
-        "/rest/v1/company_merge_requests?select=id,source_company_slug,target_company_slug,requested_classification,status,review_notes,created_at&order=created_at.desc&limit=50",
-      ),
+    const [directory, requestResult] = await Promise.all([
       fetchSeoEntityDirectory(),
+      source
+        ? executeCompanyDirectoryAdmin<{ requests?: RequestRow[] }>("list_company_merge_requests", {
+            source_slug: source,
+            p_limit: 50,
+          }).catch(() => ({ requests: [] as RequestRow[] }))
+        : Promise.resolve({ requests: [] as RequestRow[] }),
     ]);
-    setProfiles(Array.isArray(profileRows) ? profileRows : []);
-    setRequests(Array.isArray(requestRows) ? requestRows : []);
+    const companyProfiles = (directory.entities || [])
+      .filter((entity) => entity.type === "company")
+      .map((entity) => ({ company_slug: entity.slug, display_name: entity.name }));
+    setProfiles(companyProfiles);
+    setRequests(Array.isArray(requestResult.requests) ? requestResult.requests : []);
     setCompanies(
       directory.entities
         .filter((entity) => entity.type === "company")
@@ -96,6 +100,16 @@ export function CompanyMergeRequestPanel() {
   useEffect(() => {
     if (!source && profiles[0]) setSource(profiles[0].company_slug);
   }, [profiles, source]);
+
+  useEffect(() => {
+    if (!session?.user?.id || !source) return;
+    void executeCompanyDirectoryAdmin<{ requests?: RequestRow[] }>("list_company_merge_requests", {
+      source_slug: source,
+      p_limit: 50,
+    })
+      .then((result) => setRequests(Array.isArray(result.requests) ? result.requests : []))
+      .catch((cause) => setError(cause instanceof Error ? cause.message : "Could not load merge requests."));
+  }, [session?.user?.id, source]);
 
   const results = useMemo(() => {
     const normalizedQuery = normalizeComparable(query);
@@ -139,9 +153,7 @@ export function CompanyMergeRequestPanel() {
     setError(null);
     setMessage(null);
     try {
-      await supabaseFetch("/rest/v1/rpc/submit_company_merge_request", {
-        method: "POST",
-        body: JSON.stringify({
+      await executeCompanyDirectoryAdmin("submit_company_merge_request", {
           p_source_slug: source,
           p_target_slug: target.slug,
           p_classification: classification,
@@ -150,8 +162,7 @@ export function CompanyMergeRequestPanel() {
             .split(/[\n,]/)
             .map((value) => value.trim())
             .filter(Boolean),
-        }),
-      });
+        });
       setMessage(
         "Merge request submitted. Platform governance will review it before any directory consolidation.",
       );

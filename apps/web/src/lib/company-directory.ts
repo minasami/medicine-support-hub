@@ -5,12 +5,21 @@
  * `/rest/v1/rpc/company_profile_directory_page`. That path is no longer a
  * Supabase RPC: rows are aggregated from the on-device/public medicine
  * catalog (the same source the previous interceptor used). Official verified
- * fields are overlaid only from approved Appwrite `industry_company_profiles`
- * and are never invented for catalog-only entries.
+ * badges are set only from approved Appwrite `company_directory_overrides`
+ * rows (rename or merge_target). Catalog-only entries stay unverified.
+ * Optional industry profile fields (logo, description) are copied only onto
+ * rows that already have an approved override.
  * `medicine_company_relationships` exists but is still empty, so it is not
  * used as the directory source.
  */
 /** Subset of PublicCompanyProfile used to overlay official fields. Kept local so unit tests do not load the Appwrite client. */
+export type DirectoryOverrideRow = {
+  company_slug: string;
+  canonical_slug: string;
+  override_kind: string;
+  display_name?: string | null;
+};
+
 type OfficialCompanyOverlay = {
   company_slug: string;
   display_name: string;
@@ -63,6 +72,9 @@ export type CompanyDirectoryRow = {
   official_product_categories: string[] | null;
   official_capabilities: string[] | null;
   official_verified: boolean;
+  is_alias?: boolean;
+  is_hidden?: boolean;
+  canonical_company_slug?: string;
   manufacturer_name?: string;
   brand_owner_name?: string;
   total_count: number;
@@ -233,17 +245,62 @@ export function pageCompanyDirectory(
   }));
 }
 
+export function isOfficialOverrideKind(kind: string | null | undefined): boolean {
+  return kind === "rename" || kind === "merge_target";
+}
+
+/** Apply approved override rows. Never sets official_verified without one. */
+export function applyApprovedDirectoryOverrides(
+  rows: CompanyDirectoryRow[],
+  overrides: DirectoryOverrideRow[],
+  options: { includeHidden?: boolean } = {},
+): CompanyDirectoryRow[] {
+  const includeHidden = options.includeHidden === true;
+  const bySlug = new Map(overrides.map((row) => [row.company_slug, row]));
+  const result: CompanyDirectoryRow[] = [];
+  for (const row of rows) {
+    const override = bySlug.get(row.company_slug);
+    if (!override) {
+      result.push({
+        ...row,
+        official_verified: false,
+        official_display_name: null,
+        is_alias: false,
+        is_hidden: false,
+        canonical_company_slug: row.canonical_company_slug || row.company_slug,
+      });
+      continue;
+    }
+    if (override.override_kind === "hide" && !includeHidden) continue;
+    const official = isOfficialOverrideKind(override.override_kind);
+    result.push({
+      ...row,
+      official_verified: official,
+      official_display_name: official ? override.display_name || row.company_name : null,
+      is_alias: override.override_kind === "alias",
+      is_hidden: override.override_kind === "hide",
+      canonical_company_slug: override.canonical_slug || row.company_slug,
+    });
+  }
+  return result;
+}
+
+/**
+ * Copy optional official profile fields onto rows that are already verified
+ * by an approved override. This never flips official_verified by itself.
+ */
 export function mergeOfficialCompanyProfiles(
   rows: CompanyDirectoryRow[],
   official: OfficialCompanyOverlay[],
 ): CompanyDirectoryRow[] {
   const officialBySlug = new Map(official.map((profile) => [profile.company_slug, profile]));
   return rows.map((row) => {
+    if (!row.official_verified) return row;
     const profile = officialBySlug.get(row.company_slug);
     if (!profile) return row;
     return {
       ...row,
-      official_display_name: profile.display_name,
+      official_display_name: row.official_display_name || profile.display_name,
       official_company_type: profile.company_type,
       official_description: profile.description,
       official_logo_url: profile.logo_url,
@@ -252,7 +309,6 @@ export function mergeOfficialCompanyProfiles(
       official_therapeutic_areas: profile.therapeutic_areas,
       official_product_categories: profile.product_categories,
       official_capabilities: profile.capabilities,
-      official_verified: true,
     };
   });
 }
@@ -305,10 +361,90 @@ export async function fetchCompanyDirectoryPage(
   const rows = pageCompanyDirectory(companies, options);
   if (!options.includeOfficialProfiles || rows.length === 0) return rows;
   try {
-    const { fetchVerifiedCompaniesBySlugs } = await import("@/lib/company-workspace-catalog");
-    const official = await fetchVerifiedCompaniesBySlugs(rows.map((row) => row.company_slug));
-    return mergeOfficialCompanyProfiles(rows, official);
+    const { listApprovedDirectoryOverrides } = await import("@/lib/company-directory-admin");
+    const overrides = await listApprovedDirectoryOverrides(rows.map((row) => row.company_slug));
+    const governed = applyApprovedDirectoryOverrides(rows, overrides, { includeHidden: false });
+    const verifiedSlugs = governed.filter((row) => row.official_verified).map((row) => row.company_slug);
+    if (verifiedSlugs.length === 0) return governed;
+    try {
+      const { fetchVerifiedCompaniesBySlugs } = await import("@/lib/company-workspace-catalog");
+      const official = await fetchVerifiedCompaniesBySlugs(verifiedSlugs);
+      return mergeOfficialCompanyProfiles(governed, official);
+    } catch {
+      return governed;
+    }
   } catch {
-    return rows;
+    return rows.map((row) => ({ ...row, official_verified: false }));
   }
 }
+
+export type DirectoryDuplicateCandidate = {
+  left_slug: string;
+  left_name: string;
+  left_products: number;
+  left_official: boolean;
+  right_slug: string;
+  right_name: string;
+  right_products: number;
+  right_official: boolean;
+  match_reason: string;
+  score: number;
+};
+
+function compactName(value: string) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/\b(company|co|ltd|inc|sae|s\.a\.e)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, "")
+    .trim();
+}
+
+/** Bounded in-memory suggestions from already-loaded catalog rows. */
+export function suggestCompanyDuplicateCandidates(
+  rows: Array<Pick<CompanyDirectoryRow, "company_slug" | "company_name" | "product_count" | "official_verified">>,
+  options: { limit?: number; maxRows?: number } = {},
+): DirectoryDuplicateCandidate[] {
+  const limit = Math.min(Math.max(options.limit || 100, 1), 100);
+  const maxRows = Math.min(options.maxRows || 400, 800);
+  const list = [...rows]
+    .sort((a, b) => (b.product_count || 0) - (a.product_count || 0))
+    .slice(0, maxRows);
+  const candidates: DirectoryDuplicateCandidate[] = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const left = list[i];
+    const leftKey = compactName(left.company_name || left.company_slug);
+    if (leftKey.length < 3) continue;
+    for (let j = i + 1; j < list.length; j += 1) {
+      const right = list[j];
+      const rightKey = compactName(right.company_name || right.company_slug);
+      if (rightKey.length < 3) continue;
+      let score = 0;
+      let match_reason = "";
+      if (leftKey === rightKey) {
+        score = 100;
+        match_reason = "same_normalized_name";
+      } else if (leftKey.startsWith(rightKey) || rightKey.startsWith(leftKey)) {
+        score = 80;
+        match_reason = "prefix_name";
+      } else if (leftKey.includes(rightKey) || rightKey.includes(leftKey)) {
+        score = 60;
+        match_reason = "contained_name";
+      }
+      if (!score) continue;
+      candidates.push({
+        left_slug: left.company_slug,
+        left_name: left.company_name,
+        left_products: left.product_count || 0,
+        left_official: Boolean(left.official_verified),
+        right_slug: right.company_slug,
+        right_name: right.company_name,
+        right_products: right.product_count || 0,
+        right_official: Boolean(right.official_verified),
+        match_reason,
+        score,
+      });
+    }
+  }
+  return candidates.sort((a, b) => b.score - a.score || b.left_products - a.left_products).slice(0, limit);
+}
+

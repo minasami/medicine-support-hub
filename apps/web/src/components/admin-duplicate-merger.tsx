@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { executeCompanyDirectoryAdmin } from "@/lib/company-directory-admin";
 import { fetchCompanyDirectoryPage } from "@/lib/company-directory";
 import { mergeMedicineIntoTarget } from "@/lib/catalog-admin-actions";
 import type { MedicineListItem } from "@/lib/medicines-appwrite-page";
@@ -458,14 +459,11 @@ export function AdminDuplicateMerger() {
 
       if (relationshipType === "merge") {
         // Submit merge request RPC to Appwrite DB
-        await supabaseFetch("/rest/v1/rpc/review_company_merge_request", {
-          method: "POST",
-          body: JSON.stringify({
-            p_source_slugs: selectedList.filter((s) => s !== masterCompanySlug),
-            p_target_slug: masterCompanySlug,
-            p_master_name: masterCompanyName.trim(),
-          }),
-        }).catch(() => null);
+        await executeCompanyDirectoryAdmin("admin_bulk_merge_company_profiles", {
+          p_source_slugs: selectedList.filter((s) => s !== masterCompanySlug),
+          p_target_slug: masterCompanySlug,
+          p_reason: masterCompanyName.trim() || "Admin company merge",
+        });
 
         setMessage(
           `Successfully consolidated ${selectedList.length} company profiles into master entity "${masterCompanyName}" (${masterCompanySlug}).`

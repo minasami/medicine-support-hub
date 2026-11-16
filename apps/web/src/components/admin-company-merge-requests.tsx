@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { usePatientAuth } from "@/lib/patient-auth";
+import { executeCompanyDirectoryAdmin } from "@/lib/company-directory-admin";
 
 type MergeRequest = {
   id: string;
@@ -39,7 +39,6 @@ const humanize = (v: any) =>
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
 export function AdminCompanyMergeRequests() {
-  const { supabaseFetch } = usePatientAuth();
   const [requests, setRequests] = useState<MergeRequest[]>([]);
   const [delegations, setDelegations] = useState<Delegation[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -52,16 +51,12 @@ export function AdminCompanyMergeRequests() {
   async function load() {
     setError(null);
     try {
-      const [r, d] = await Promise.all([
-        supabaseFetch<MergeRequest[]>(
-          "/rest/v1/company_merge_requests?select=*&order=created_at.desc&limit=100",
-        ).catch(() => []),
-        supabaseFetch<Delegation[]>(
-          "/rest/v1/company_merge_review_delegations?select=*&order=created_at.desc",
-        ).catch(() => []),
-      ]);
-      setRequests(Array.isArray(r) ? r : []);
-      setDelegations(Array.isArray(d) ? d : []);
+      const result = await executeCompanyDirectoryAdmin<{ requests?: MergeRequest[] }>(
+        "list_company_merge_requests",
+        { p_limit: 100 },
+      );
+      setRequests(Array.isArray(result.requests) ? result.requests : []);
+      setDelegations([]);
     } catch (c) {
       setError(c instanceof Error ? c.message : "Could not load merge governance.");
     }
@@ -75,13 +70,10 @@ export function AdminCompanyMergeRequests() {
     setBusy(id);
     setError(null);
     try {
-      await supabaseFetch("/rest/v1/rpc/review_company_merge_request", {
-        method: "POST",
-        body: JSON.stringify({
-          p_request_id: id,
-          p_decision: decision,
-          p_notes: notes[id] || null,
-        }),
+      await executeCompanyDirectoryAdmin("review_company_merge_request", {
+        p_request_id: id,
+        p_decision: decision,
+        p_notes: notes[id] || null,
       });
       setMessage(
         decision === "approve"
@@ -98,47 +90,11 @@ export function AdminCompanyMergeRequests() {
 
   async function delegate() {
     if (!userId || reason.trim().length < 3) return;
-    setBusy("delegate");
-    try {
-      await supabaseFetch("/rest/v1/company_merge_review_delegations", {
-        method: "POST",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          delegate_user_id: userId.trim(),
-          reason: reason.trim(),
-        }),
-      });
-      setUserId("");
-      setReason("");
-      setMessage("Merge-review authority delegated.");
-      await load();
-    } catch (c) {
-      setError(c instanceof Error ? c.message : "Could not create delegation.");
-    } finally {
-      setBusy(null);
-    }
+    setError("Review delegations are not in the approved Appwrite collections, so they cannot be saved.");
   }
 
-  async function toggle(d: Delegation) {
-    setBusy(d.id);
-    try {
-      await supabaseFetch(
-        `/rest/v1/company_merge_review_delegations?id=eq.${d.id}`,
-        {
-          method: "PATCH",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({
-            is_active: !d.is_active,
-            updated_at: new Date().toISOString(),
-          }),
-        },
-      );
-      await load();
-    } catch (c) {
-      setError(c instanceof Error ? c.message : "Could not update delegation.");
-    } finally {
-      setBusy(null);
-    }
+  async function toggle(_d: Delegation) {
+    setError("Review delegations are not in the approved Appwrite collections, so they cannot be updated.");
   }
 
   return (
