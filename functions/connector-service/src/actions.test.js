@@ -2,11 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleAction } from "./actions.js";
 import {
+  asNumber,
   assertActionAllowed,
   corsHeadersFor,
   haversineKm,
   isConnectorAdmin,
   jwtFromHeaders,
+  parseExpiry,
 } from "./access.js";
 import { createMemoryStore } from "./store.js";
 
@@ -537,5 +539,112 @@ test("the public availability function rejects write actions and does not take j
   assert.equal(cors["access-control-allow-origin"], "https://medicinesupport.app");
   const ok = corsHeadersFor({ headers: { Origin: "https://medicinesupport.app" } });
   assert.equal(ok["access-control-allow-origin"], "https://medicinesupport.app");
+});
+
+test("a retailer cannot list medicine stock or receive a faked FMCG medicine inquiry", async () => {
+  const store = createMemoryStore();
+  const retailer = await handleAction(
+    store,
+    "admin_upsert_provider",
+    {
+      display_name: "Corner Shop",
+      role: "retailer",
+      licence_number: "RT-1",
+      city: "Cairo",
+      member_ids: [member.$id],
+    },
+    admin,
+    env(),
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "upsert_stock_lot",
+        { provider_id: retailer.provider.$id, sku_label: "Concor", quantity: 2, product_class: "medicine_rx", medicine_id: "1002" },
+        member,
+        env(),
+      ),
+    /FMCG stock/,
+  );
+  await handleAction(
+    store,
+    "upsert_stock_lot",
+    { provider_id: retailer.provider.$id, sku_label: "Soap", quantity: 4, product_class: "fmcg", medicine_id: "soap-1" },
+    member,
+    env(),
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: retailer.provider.$id,
+          buyer_type: "b2c",
+          medicine_id: "1002",
+          items: [{ medicine_id: "1002", sku_label: "Concor 5mg", quantity: 1, product_class: "fmcg" }],
+        },
+        shopper,
+        env(),
+      ),
+    /licensed pharmacy/,
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: retailer.provider.$id,
+          buyer_type: "b2c",
+          items: [{ sku_label: "Soap", quantity: 1 }],
+        },
+        shopper,
+        env(),
+      ),
+    /licensed pharmacy/,
+  );
+  const ok = await handleAction(
+    store,
+    "create_inquiry",
+    {
+      provider_id: retailer.provider.$id,
+      buyer_type: "b2c",
+      medicine_id: "soap-1",
+      items: [{ medicine_id: "soap-1", sku_label: "Soap", quantity: 1, product_class: "fmcg" }],
+    },
+    shopper,
+    env(),
+  );
+  assert.equal(ok.inquiry.status, "sent");
+});
+
+test("a stranger cannot learn that an inquiry is closed", async () => {
+  const store = createMemoryStore();
+  const provider = await onboard(store);
+  const created = await handleAction(
+    store,
+    "create_inquiry",
+    { provider_id: provider.$id, items: [{ sku_label: "Concor", quantity: 1, product_class: "medicine_rx" }] },
+    shopper,
+    env(),
+  );
+  await handleAction(store, "update_inquiry_status", { inquiry_id: created.inquiry.$id, status: "closed" }, shopper, env());
+  await assert.rejects(
+    () => handleAction(store, "update_inquiry_status", { inquiry_id: created.inquiry.$id, status: "seen" }, stranger, env()),
+    /requester, the provider team/,
+  );
+});
+
+test("numeric and expiry inputs reject invalid values and emit ISO expiry", () => {
+  assert.equal(asNumber(""), null);
+  assert.equal(asNumber(12.5), 12.5);
+  assert.throws(() => asNumber("abc"), /numeric value/);
+  assert.throws(() => asNumber(true), /boolean/);
+  assert.throws(() => asNumber("30,04"), /numeric value/);
+  const iso = parseExpiry("2027/06/01");
+  assert.equal(iso, new Date("2027/06/01").toISOString());
+  assert.match(iso, /T/);
 });
 

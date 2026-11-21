@@ -79,6 +79,7 @@ export function FindNearbyAvailability({
         origin_lat: coords?.lat,
         origin_lng: coords?.lng,
         sort: nextSort,
+        privileged: allowB2BFilters,
       });
       setRows(result.rows || []);
       setEmpty(Boolean(result.empty) || (result.rows || []).length === 0);

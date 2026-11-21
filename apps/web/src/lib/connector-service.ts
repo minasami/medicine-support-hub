@@ -108,8 +108,11 @@ export async function listAvailability(params: {
   origin_lat?: number | null;
   origin_lng?: number | null;
   sort?: "nearest" | "discount" | "expiry";
+  privileged?: boolean;
 }) {
-  const jwt = await optionalJwt();
+  // Product cards/pages stay on the public retail list. Only the B2B view
+  // may send a JWT to the signed-in function for wholesale fields and sorts.
+  const jwt = params.privileged ? (await optionalJwt()) || "" : "";
   return executeConnector<{ rows: AvailabilityRow[]; empty: boolean; wholesale?: boolean }>(
     "list_availability",
     {

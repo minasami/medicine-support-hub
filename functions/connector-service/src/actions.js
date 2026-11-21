@@ -2,6 +2,7 @@ import {
   BUYER_TYPES,
   ConnectorError,
   INQUIRY_STATUSES,
+  MEDICINE_CLASSES,
   PRODUCT_CLASSES,
   PROVIDER_ROLES,
   SORTS,
@@ -12,7 +13,6 @@ import {
   isConnectorAdmin,
   isConsumerRetailLot,
   isListedMember,
-  isMedicineInquiry,
   memberIdList,
   parseExpiry,
   publicLot,
@@ -90,17 +90,51 @@ function parseItems(raw) {
     if (quantity == null || quantity <= 0) {
       throw new ConnectorError(400, "Each inquiry item needs a positive quantity.");
     }
+    const productClass = clip(item?.product_class, 32);
+    if (productClass && !PRODUCT_CLASSES.has(productClass)) {
+      throw new ConnectorError(400, "Product class must be medicine_rx, medicine_non_rx, or fmcg.");
+    }
     return {
       medicine_id: clip(item?.medicine_id, 64),
       sku_label: clip(item?.sku_label || item?.name, 200),
       quantity,
-      product_class: clip(item?.product_class, 32),
+      product_class: productClass,
     };
   });
-  if (cleaned.every((item) => !item.medicine_id && !item.sku_label)) {
+  if (cleaned.some((item) => !item.medicine_id && !item.sku_label)) {
     throw new ConnectorError(400, "Each inquiry item needs a product id or name.");
   }
+  const serialized = JSON.stringify(cleaned);
+  if (serialized.length > 8000) {
+    throw new ConnectorError(400, "The inquiry item list is too large.");
+  }
   return cleaned;
+}
+
+async function assertRetailerFmcgInquiry(store, provider, items, body) {
+  const declared = [clip(body.product_class, 32), ...items.map((item) => item.product_class)].filter(Boolean);
+  if (declared.some((value) => value !== "fmcg") || items.some((item) => item.product_class !== "fmcg")) {
+    throw new ConnectorError(400, "Medicine inquiries can only be sent to a licensed pharmacy.");
+  }
+  const lotId = clip(body.lot_id, 36);
+  if (lotId) {
+    const lot = await store.getLot(lotId);
+    if (!lot || lot.provider_id !== provider.$id || !lot.active || lot.product_class !== "fmcg") {
+      throw new ConnectorError(400, "Medicine inquiries can only be sent to a licensed pharmacy.");
+    }
+  }
+  const medicineIds = new Set(
+    [clip(body.medicine_id, 64), ...items.map((item) => item.medicine_id)].map((id) => String(id || "").trim()).filter(Boolean),
+  );
+  if (medicineIds.size) {
+    const lots = await store.listLotsByProvider(provider.$id, 200);
+    for (const medicineId of medicineIds) {
+      const matches = lots.filter((lot) => lot.active && String(lot.medicine_id || "") === medicineId);
+      if (!matches.length || matches.some((lot) => lot.product_class !== "fmcg")) {
+        throw new ConnectorError(400, "Medicine inquiries can only be sent to a licensed pharmacy.");
+      }
+    }
+  }
 }
 
 function sortRows(rows, sort) {
@@ -173,25 +207,30 @@ export async function handleAction(store, action, body, account, env = {}) {
     if (!BUYER_TYPES.has(buyerType)) {
       throw new ConnectorError(400, "Buyer type must be b2c or b2b.");
     }
-    const privileged = await isPrivilegedBuyer(store, user, env);
-    if (buyerType === "b2b" && !privileged) {
-      throw new ConnectorError(403, "Only onboarded provider teams or administrators can send a B2B inquiry.");
+    if (buyerType === "b2b") {
+      const privileged = await isPrivilegedBuyer(store, user, env);
+      if (!privileged) {
+        throw new ConnectorError(403, "Only onboarded provider teams or administrators can send a B2B inquiry.");
+      }
     }
     const items = parseItems(body.items || body.items_json);
     if (buyerType === "b2c") {
-      const medicine = isMedicineInquiry(items, body);
       if (provider.role === "warehouse" || provider.role === "distributor" || provider.role === "manufacturer") {
         throw new ConnectorError(400, "Consumer inquiries can only be sent to a licensed retail pharmacy, or to a retailer for FMCG.");
       }
-      if (provider.role === "retailer" && medicine) {
-        throw new ConnectorError(400, "Medicine inquiries can only be sent to a licensed pharmacy.");
+      if (provider.role === "retailer") {
+        await assertRetailerFmcgInquiry(store, provider, items, body);
       }
+    }
+    const encodedItems = JSON.stringify(items);
+    if (encodedItems.length > 8000) {
+      throw new ConnectorError(400, "The inquiry item list is too large.");
     }
     const inquiry = await store.createInquiry({
       requester_id: user.$id,
       provider_id: provider.$id,
       buyer_type: buyerType,
-      items_json: JSON.stringify(items),
+      items_json: encodedItems,
       filters_json: clip(typeof body.filters_json === "string" ? body.filters_json : JSON.stringify(body.filters || {}), 2000),
       message: clip(body.message, 2000),
       status: "sent",
@@ -218,6 +257,13 @@ export async function handleAction(store, action, body, account, env = {}) {
     const user = requireUser(account);
     const inquiry = await store.getInquiry(clip(body.inquiry_id, 36));
     if (!inquiry) throw new ConnectorError(404, "Inquiry not found.");
+    const provider = await store.getProvider(inquiry.provider_id);
+    if (!provider) throw new ConnectorError(404, "Provider not found.");
+    const isRequester = inquiry.requester_id === user.$id;
+    const isOperator = await isProviderOperator(store, user, provider, env);
+    if (!isRequester && !isOperator) {
+      throw new ConnectorError(403, "Only the requester, the provider team, or an administrator can update this inquiry.");
+    }
     if (inquiry.status === "closed") {
       throw new ConnectorError(400, "A closed inquiry cannot be reopened.");
     }
@@ -225,18 +271,10 @@ export async function handleAction(store, action, body, account, env = {}) {
     if (!INQUIRY_STATUSES.has(status) || status === "sent") {
       throw new ConnectorError(400, "Status must be seen or closed.");
     }
-    const provider = await store.getProvider(inquiry.provider_id);
-    if (!provider) throw new ConnectorError(404, "Provider not found.");
-    const isRequester = inquiry.requester_id === user.$id;
-    const isOperator = await isProviderOperator(store, user, provider, env);
-    if (isRequester && status === "closed") {
-      const saved = await store.updateInquiry(inquiry.$id, { status: "closed" });
-      return { ok: true, inquiry: saved };
-    }
-    if (!isOperator) {
+    if (isRequester && !isOperator && status !== "closed") {
       throw new ConnectorError(403, "Only the requester, the provider team, or an administrator can update this inquiry.");
     }
-    if (!provider.active && !isConnectorAdmin(user, env)) {
+    if (isOperator && !isRequester && !provider.active && !isConnectorAdmin(user, env)) {
       throw new ConnectorError(403, "This provider is not active.");
     }
     const saved = await store.updateInquiry(inquiry.$id, { status });
@@ -325,6 +363,10 @@ export async function handleAction(store, action, body, account, env = {}) {
     if (price != null && price < 0) {
       throw new ConnectorError(400, "Price cannot be negative.");
     }
+    const productClass = requireClass(body.product_class);
+    if (provider.role === "retailer" && MEDICINE_CLASSES.has(productClass)) {
+      throw new ConnectorError(400, "Retailers can only list FMCG stock, not medicines.");
+    }
     const payload = {
       provider_id: provider.$id,
       medicine_id: clip(body.medicine_id, 64),
@@ -333,7 +375,7 @@ export async function handleAction(store, action, body, account, env = {}) {
       expiry: parseExpiry(body.expiry),
       price,
       discount_percent: discount,
-      product_class: requireClass(body.product_class),
+      product_class: productClass,
       updated_at: new Date().toISOString(),
       updated_by: user.$id,
       active: body.active !== false,

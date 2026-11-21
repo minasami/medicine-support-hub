@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { COLLECTIONS, DATABASE_ID } from "./access.js";
+import { COLLECTIONS, DATABASE_ID, lowerHeaders } from "./access.js";
 
 function qEqual(attribute, values) {
   return JSON.stringify({
@@ -254,7 +254,7 @@ export function projectOf(env = process.env) {
 }
 
 export function apiKeyFrom(headers, env = process.env) {
-  return String(headers?.["x-appwrite-key"] || env.APPWRITE_API_KEY || env.APPWRITE_FUNCTION_API_KEY || "");
+  return String(lowerHeaders(headers)["x-appwrite-key"] || env.APPWRITE_API_KEY || env.APPWRITE_FUNCTION_API_KEY || "");
 }
 
 export function createRequester({ endpoint, project, key, fetchImpl = globalThis.fetch }) {

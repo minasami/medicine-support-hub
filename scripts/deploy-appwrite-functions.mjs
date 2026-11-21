@@ -75,6 +75,7 @@ function loadManifest() {
       events: f.events || [],
       commands: f.commands || "npm install",
       autoDeploy: f.autoDeploy !== false,
+      logging: f.logging !== false,
     });
   }
   for (const id of discovered) {
@@ -228,7 +229,7 @@ async function ensureFunction(fn, runtime) {
           schedule: fn.schedule || "",
           timeout: fn.timeout || 60,
           enabled: true,
-          logging: true,
+          logging: fn.logging !== false,
           entrypoint: fn.entrypoint || "src/main.js",
           commands: fn.commands || "npm install",
         },

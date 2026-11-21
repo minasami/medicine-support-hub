@@ -75,8 +75,28 @@ export function clip(value, size) {
 
 export function asNumber(value) {
   if (value == null || value === "") return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
+  if (typeof value === "boolean") {
+    throw new ConnectorError(400, "A numeric value cannot be a boolean.");
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw new ConnectorError(400, "A numeric value is required.");
+    }
+    return value;
+  }
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!text) return null;
+    if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
+      throw new ConnectorError(400, "A numeric value is required.");
+    }
+    const n = Number(text);
+    if (!Number.isFinite(n)) {
+      throw new ConnectorError(400, "A numeric value is required.");
+    }
+    return n;
+  }
+  throw new ConnectorError(400, "A numeric value is required.");
 }
 
 export function asLatitude(value) {
@@ -100,10 +120,11 @@ export function asLongitude(value) {
 export function parseExpiry(value) {
   const text = clip(value, 40);
   if (!text) return null;
-  if (!Number.isFinite(Date.parse(text))) {
+  const ms = Date.parse(text);
+  if (!Number.isFinite(ms)) {
     throw new ConnectorError(400, "Expiry must be a valid date.");
   }
-  return text;
+  return new Date(ms).toISOString();
 }
 
 export function lowerHeaders(headers) {
@@ -212,8 +233,10 @@ export function isMedicineInquiry(items, body = {}) {
     Boolean,
   );
   if (classes.some((value) => MEDICINE_CLASSES.has(value))) return true;
-  if (classes.includes("fmcg") && !classes.some((value) => MEDICINE_CLASSES.has(value))) return false;
-  return Boolean(clip(body.medicine_id, 64) || (items || []).some((item) => item?.medicine_id));
+  if (clip(body.medicine_id, 64) || (items || []).some((item) => item?.medicine_id)) return true;
+  if (classes.includes("fmcg") && classes.every((value) => value === "fmcg")) return false;
+  // Fail closed when the class is missing or mixed: treat as a medicine inquiry.
+  return true;
 }
 
 export function publicProvider(provider, originLat, originLng) {
