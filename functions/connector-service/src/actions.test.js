@@ -806,3 +806,146 @@ test("the public availability entrypoint ignores JWTs and rejects writes", async
   assert.equal(replies.at(-1).body.wholesale, false);
 });
 
+test("retailer inquiry items cannot piggyback a body lot, spoof medicine_id, or use a blank lot medicine_id", async () => {
+  const store = createMemoryStore();
+  const retailer = await handleAction(
+    store,
+    "admin_upsert_provider",
+    {
+      display_name: "Corner Shop 3",
+      role: "retailer",
+      licence_number: "RT-4",
+      city: "Cairo",
+      member_ids: [member.$id],
+    },
+    admin,
+    env(),
+  );
+  const unlabeled = await handleAction(
+    store,
+    "upsert_stock_lot",
+    { provider_id: retailer.provider.$id, sku_label: "Soap bar", quantity: 4, product_class: "fmcg" },
+    member,
+    env(),
+  );
+  const labeled = await handleAction(
+    store,
+    "upsert_stock_lot",
+    { provider_id: retailer.provider.$id, sku_label: "Hand cream", quantity: 3, product_class: "fmcg", medicine_id: "cream-1" },
+    member,
+    env(),
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: retailer.provider.$id,
+          buyer_type: "b2c",
+          lot_id: unlabeled.lot.$id,
+          items: [
+            { sku_label: "Soap bar", quantity: 1, product_class: "fmcg", lot_id: unlabeled.lot.$id },
+            { sku_label: "Concor 5mg Rx", quantity: 1, product_class: "fmcg" },
+          ],
+        },
+        shopper,
+        env(),
+      ),
+    /licensed pharmacy/,
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: retailer.provider.$id,
+          buyer_type: "b2c",
+          lot_id: unlabeled.lot.$id,
+          medicine_id: "1002",
+          items: [{ sku_label: "Soap bar", quantity: 1, product_class: "fmcg", lot_id: unlabeled.lot.$id, medicine_id: "1002" }],
+        },
+        shopper,
+        env(),
+      ),
+    /licensed pharmacy/,
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: retailer.provider.$id,
+          buyer_type: "b2c",
+          medicine_id: "1002",
+          items: [{ medicine_id: "cream-1", sku_label: "Concor 5mg Rx", quantity: 1, product_class: "fmcg", lot_id: labeled.lot.$id }],
+        },
+        shopper,
+        env(),
+      ),
+    /licensed pharmacy/,
+  );
+  const saved = await handleAction(
+    store,
+    "create_inquiry",
+    {
+      provider_id: retailer.provider.$id,
+      buyer_type: "b2c",
+      lot_id: labeled.lot.$id,
+      medicine_id: "cream-1",
+      items: [{ medicine_id: "cream-1", sku_label: "Concor 5mg Rx", quantity: 2, product_class: "fmcg", lot_id: labeled.lot.$id }],
+    },
+    shopper,
+    env(),
+  );
+  const mine = await handleAction(store, "list_my_inquiries", {}, shopper, env());
+  const row = mine.inquiries.find((item) => item.$id === saved.inquiry.$id);
+  const parsed = JSON.parse(row.items_json);
+  assert.equal(row.medicine_id, "cream-1");
+  assert.equal(parsed[0].sku_label, "Hand cream");
+  assert.equal(parsed[0].medicine_id, "cream-1");
+  assert.equal(parsed[0].lot_id, labeled.lot.$id);
+});
+
+test("a retailer-only operator cannot send a B2B medicine inquiry to a warehouse or pharmacy", async () => {
+  const store = createMemoryStore();
+  const pharmacy = await onboard(store);
+  await handleAction(
+    store,
+    "admin_upsert_provider",
+    {
+      display_name: "Retail Desk",
+      role: "retailer",
+      licence_number: "RT-5",
+      city: "Cairo",
+      member_ids: [stranger.$id],
+    },
+    admin,
+    env(),
+  );
+  await handleAction(
+    store,
+    "upsert_stock_lot",
+    { provider_id: pharmacy.$id, sku_label: "Concor", quantity: 8, product_class: "medicine_rx", medicine_id: "1002" },
+    member,
+    env(),
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: pharmacy.$id,
+          buyer_type: "b2b",
+          items: [{ medicine_id: "1002", sku_label: "Concor", quantity: 1, product_class: "medicine_rx" }],
+        },
+        stranger,
+        env(),
+      ),
+    /licensed pharmacy/,
+  );
+});
+

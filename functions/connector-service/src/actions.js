@@ -117,35 +117,42 @@ function parseItems(raw) {
   return cleaned;
 }
 
-async function assertRetailerFmcgInquiry(store, provider, items, body) {
+async function assertFmcgLotAnchoredInquiry(store, provider, items, body) {
   const reject = () => {
     throw new ConnectorError(400, "Medicine inquiries can only be sent to a licensed pharmacy.");
   };
   if (clip(body.product_class, 32) && clip(body.product_class, 32) !== "fmcg") reject();
   const bodyLotId = clip(body.lot_id, 36);
-  let bodyLot = null;
-  if (bodyLotId) {
-    bodyLot = await store.getLot(bodyLotId);
-    if (!bodyLot || bodyLot.provider_id !== provider.$id || !bodyLot.active || bodyLot.product_class !== "fmcg") {
-      reject();
-    }
-  }
+  const bodyMedicineId = clip(body.medicine_id, 64);
+  const allowBodyFallback = items.length === 1;
+  const verified = [];
   for (const item of items) {
     if (item.product_class !== "fmcg") reject();
-    const lotId = item.lot_id || bodyLotId;
-    const medicineId = item.medicine_id || clip(body.medicine_id, 64);
+    const lotId = item.lot_id || (allowBodyFallback ? bodyLotId : "");
+    const medicineId = item.medicine_id || (allowBodyFallback ? bodyMedicineId : "");
+    let lot = null;
     if (lotId) {
-      const lot = lotId === bodyLotId && bodyLot ? bodyLot : await store.getLot(lotId);
+      lot = await store.getLot(lotId);
       if (!lot || lot.provider_id !== provider.$id || !lot.active || lot.product_class !== "fmcg") reject();
-      if (bodyLotId && lot.$id !== bodyLotId) reject();
-      if (medicineId && lot.medicine_id && String(lot.medicine_id) !== medicineId) reject();
+      if (medicineId && String(lot.medicine_id || "") !== medicineId) reject();
     } else if (medicineId) {
       const lots = await store.listActiveLotsByProviderMedicine(provider.$id, medicineId, 20);
-      if (!lots.length || lots.some((lot) => lot.product_class !== "fmcg")) reject();
+      if (!lots.length || lots.some((row) => row.product_class !== "fmcg")) reject();
+      lot = lots[0];
     } else {
       reject();
     }
+    if (bodyMedicineId && String(lot.medicine_id || "") !== bodyMedicineId) reject();
+    if (bodyLotId && lot.$id !== bodyLotId && item.lot_id && item.lot_id !== bodyLotId) reject();
+    verified.push({
+      medicine_id: lot.medicine_id || "",
+      sku_label: lot.sku_label,
+      quantity: item.quantity,
+      product_class: "fmcg",
+      lot_id: lot.$id,
+    });
   }
+  return verified;
 }
 
 function sortRows(rows, sort) {
@@ -220,20 +227,22 @@ export async function handleAction(store, action, body, account, env = {}) {
     if (!BUYER_TYPES.has(buyerType)) {
       throw new ConnectorError(400, "Buyer type must be b2c or b2b.");
     }
+    let access = { privileged: false, fmcgOnly: false };
     if (buyerType === "b2b") {
-      const access = await buyerAccess(store, user, env);
+      access = await buyerAccess(store, user, env);
       if (!access.privileged) {
         throw new ConnectorError(403, "Only onboarded provider teams or administrators can send a B2B inquiry.");
       }
     }
-    const items = parseItems(body.items || body.items_json);
+    let items = parseItems(body.items || body.items_json);
     if (buyerType === "b2c") {
       if (provider.role === "warehouse" || provider.role === "distributor" || provider.role === "manufacturer") {
         throw new ConnectorError(400, "Consumer inquiries can only be sent to a licensed retail pharmacy, or to a retailer for FMCG.");
       }
     }
-    if (provider.role === "retailer") {
-      await assertRetailerFmcgInquiry(store, provider, items, body);
+    const requireFmcgLots = provider.role === "retailer" || (buyerType === "b2b" && access.fmcgOnly);
+    if (requireFmcgLots) {
+      items = await assertFmcgLotAnchoredInquiry(store, provider, items, body);
     }
     const encodedItems = JSON.stringify(items);
     if (encodedItems.length > 8000) {
@@ -247,7 +256,7 @@ export async function handleAction(store, action, body, account, env = {}) {
       filters_json: clip(typeof body.filters_json === "string" ? body.filters_json : JSON.stringify(body.filters || {}), 2000),
       message: clip(body.message, 2000),
       status: "sent",
-      medicine_id: clip(body.medicine_id, 64),
+      medicine_id: requireFmcgLots ? items[0]?.medicine_id || "" : clip(body.medicine_id, 64),
     });
     return { ok: true, inquiry: { $id: inquiry.$id, status: inquiry.status, provider_id: inquiry.provider_id } };
   }

@@ -1,6 +1,15 @@
 import { createHash } from "node:crypto";
 import { COLLECTIONS, DATABASE_ID, lowerHeaders } from "./access.js";
 
+const APPWRITE_DOCUMENT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/;
+
+function documentIdOf(id) {
+  const docId = String(id || "").trim();
+  if (!docId || docId === "." || docId === ".." || !APPWRITE_DOCUMENT_ID.test(docId)) return "";
+  return docId;
+}
+
+
 function qEqual(attribute, values) {
   return JSON.stringify({
     method: "equal",
@@ -50,7 +59,7 @@ export function createMemoryStore() {
       return providers.slice(0, limit);
     },
     async getProvider(id) {
-      const key = String(id || "").trim();
+      const key = documentIdOf(id);
       if (!key) return null;
       return providers.find((row) => row.$id === key) || null;
     },
@@ -91,7 +100,7 @@ export function createMemoryStore() {
         .slice(0, limit);
     },
     async getLot(id) {
-      const key = String(id || "").trim();
+      const key = documentIdOf(id);
       if (!key) return null;
       return lots.find((row) => row.$id === key) || null;
     },
@@ -112,7 +121,7 @@ export function createMemoryStore() {
       return saved;
     },
     async getInquiry(id) {
-      const key = String(id || "").trim();
+      const key = documentIdOf(id);
       if (!key) return null;
       return inquiries.find((row) => row.$id === key) || null;
     },
@@ -148,7 +157,7 @@ export function createAppwriteStore(request) {
   }
 
   async function get(collection, id) {
-    const docId = String(id || "").trim();
+    const docId = documentIdOf(id);
     if (!docId) return null;
     try {
       return documentOf(await request(`${col(collection)}/${encodeURIComponent(docId)}`));
@@ -168,8 +177,10 @@ export function createAppwriteStore(request) {
   }
 
   async function update(collection, id, data) {
+    const docId = documentIdOf(id);
+    if (!docId) return null;
     return documentOf(
-      await request(`${col(collection)}/${encodeURIComponent(id)}`, {
+      await request(`${col(collection)}/${encodeURIComponent(docId)}`, {
         method: "PATCH",
         data: { data },
       }),
