@@ -1,41 +1,158 @@
 const baseUrl = "https://medicinesupport.app";
 const publicRobots = "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
+const noindexRobots = "noindex,follow,noarchive";
 const escapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-const safeJson = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
-const asAbsoluteUrl = (value) => { const text = String(value ?? "").trim(); return !text ? null : /^https?:\/\//i.test(text) ? text : `${baseUrl}${text.startsWith("/") ? text : `/${text}`}`; };
+const safeJson = (value) => {
+  if (value === undefined) return "null";
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+};
 const firstNonEmpty = (...values) => values.map((value) => String(value ?? "").trim()).find(Boolean) || null;
-function parsedCompanyRelationships(value) { const source = String(value || "").replace(/\s+/g, " ").trim(); if (!source) return []; if (!source.includes(">")) return [{ company_name: source, relationship_role: "manufacturer", company_slug: null }]; return source.split(/\s*-*>\s*/).map((company_name, index) => ({ company_name: company_name.trim(), relationship_role: index === 0 ? "toll_manufacturer" : "trademark_owner", company_slug: null })).filter((party) => party.company_name); }
-const companyRelationships = (product) => Array.isArray(product.company_relationships) && product.company_relationships.length ? product.company_relationships : parsedCompanyRelationships(product.manufacturer);
 
-function conciseDescription(product) {
-  const name = firstNonEmpty(product.name_en, product.name_ar, `Medicine product ${product.id}`);
-  const relationships = companyRelationships(product);
-  const manufacturers = relationships.filter((party) => party.relationship_role !== "trademark_owner").map((party) => party.company_name);
-  const owners = relationships.filter((party) => party.relationship_role === "trademark_owner").map((party) => party.company_name);
-  const hasTollManufacturer = relationships.some((party) => party.relationship_role === "toll_manufacturer");
-  const facts = [
-    product.active_ingredient,
-    manufacturers.length ? `${hasTollManufacturer ? "toll manufacturer" : "manufacturer"} ${manufacturers.join(", ")}` : null,
-    owners.length ? `trademark owner ${owners.join(", ")}` : null,
-    product.category,
-    product.route,
-    product.price != null ? `highest observed evidence price ${Number(product.price).toLocaleString("en-US")} ${product.price_currency || "EGP"}` : null,
-    Number(product.marketplace_offer_count || 0) > 0 ? `${product.marketplace_offer_count} approved marketplace offers from ${product.marketplace_seller_count} verified sellers` : null,
-    Number(product.distinct_price_count || 0) > 1 ? `${product.distinct_price_count} observed price points` : null,
-  ].filter(Boolean);
-  const description = `${name}${facts.length ? ` — ${facts.join(", ")}` : ""}. Merged medicine record with source-backed evidence, reviewed company contributions, and verified B2B supply connections.`;
-  return description.length <= 180 ? description : `${description.slice(0, 177).trimEnd()}…`;
+function asAbsoluteUrl(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const url = new URL(text);
+      if ((url.protocol !== "http:" && url.protocol !== "https:") || !url.hostname) return null;
+      return url.toString();
+    } catch {
+      return null;
+    }
+  }
+  if (!text.startsWith("/") || text.startsWith("//")) return null;
+  return `${baseUrl}${text}`;
 }
 
-function replaceTag(html, pattern, replacement) { return pattern.test(html) ? html.replace(pattern, replacement) : html.replace("</head>", `    ${replacement}\n  </head>`); }
+function parsedCompanyRelationships(value) {
+  const source = String(value || "").replace(/\s+/g, " ").trim();
+  if (!source) return [];
+  if (!source.includes(">")) return [{ company_name: source, relationship_role: "manufacturer", company_slug: null }];
+  return source.split(/\s*-*>\s*/).map((company_name, index) => ({
+    company_name: company_name.trim(),
+    relationship_role: index === 0 ? "toll_manufacturer" : "trademark_owner",
+    company_slug: null,
+  })).filter((party) => party.company_name);
+}
+
+const companyRelationships = (product) => (
+  Array.isArray(product.company_relationships) && product.company_relationships.length
+    ? product.company_relationships
+    : parsedCompanyRelationships(product.manufacturer)
+);
+
+function verifiedProductName(product) {
+  return firstNonEmpty(product.name_en, product.name_ar, product.active_ingredient, product.scientific_name);
+}
+
+function gtinCheckDigit(body) {
+  let sum = 0;
+  const chars = String(body).split("").reverse();
+  for (let i = 0; i < chars.length; i += 1) {
+    const n = Number(chars[i]);
+    if (!Number.isInteger(n)) return NaN;
+    sum += i % 2 === 0 ? n * 3 : n;
+  }
+  return (10 - (sum % 10)) % 10;
+}
+
+/** GTIN-8/12/13/14 with a valid check digit; otherwise null — never coerce an arbitrary code into a GTIN. */
+function verifiedGtin(barcode) {
+  const raw = firstNonEmpty(barcode);
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits !== raw.replace(/[\s-]/g, "")) return null;
+  if (![8, 12, 13, 14].includes(digits.length) || /^0+$/.test(digits)) return null;
+  if (gtinCheckDigit(digits.slice(0, -1)) !== Number(digits.slice(-1))) return null;
+  return digits;
+}
+
+function gtinField(gtin) {
+  if (gtin.length === 8) return { gtin8: gtin };
+  if (gtin.length === 12) return { gtin12: gtin };
+  if (gtin.length === 13) return { gtin13: gtin };
+  return { gtin14: gtin };
+}
+
+function organizationsFor(product, roleTest) {
+  return companyRelationships(product)
+    .filter((party) => roleTest(party.relationship_role))
+    .map((party) => ({
+      "@type": "Organization",
+      name: party.company_name,
+      ...(party.company_slug ? { url: `${baseUrl}/companies/${encodeURIComponent(party.company_slug)}` } : {}),
+    }));
+}
+
+/**
+ * Product-snippet JSON-LD only. Never emits Offer, AggregateOffer, price,
+ * availability, shippingDetails, or hasMerchantReturnPolicy.
+ * Returns null when the record has no verified name (nothing is invented).
+ */
+function buildCatalogProductJsonLd(product, canonicalUrl) {
+  const name = verifiedProductName(product);
+  if (!name) return null;
+  const alternates = [];
+  const seen = new Set([name.toLocaleLowerCase()]);
+  for (const value of [product.name_en, product.name_ar, product.active_ingredient, product.scientific_name]) {
+    const text = firstNonEmpty(value);
+    if (!text) continue;
+    const key = text.toLocaleLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    alternates.push(text);
+  }
+  const distinctAlternate = alternates.length === 1 ? alternates[0] : alternates.length > 1 ? alternates : null;
+  const image = asAbsoluteUrl(product.image_url);
+  const description = firstNonEmpty(product.description);
+  const manufacturers = organizationsFor(product, (role) => role === "manufacturer" || role === "toll_manufacturer");
+  const trademarkOwners = organizationsFor(product, (role) => role === "trademark_owner");
+  const gtin = verifiedGtin(product.barcode);
+  const productNode = {
+    "@type": "Product",
+    "@id": `${canonicalUrl}#product`,
+    name,
+    url: canonicalUrl,
+    ...(distinctAlternate ? { alternateName: distinctAlternate } : {}),
+    ...(image ? { image } : {}),
+    ...(description ? { description } : {}),
+    ...(manufacturers.length ? { manufacturer: manufacturers.length === 1 ? manufacturers[0] : manufacturers } : {}),
+    ...(trademarkOwners.length ? { brand: trademarkOwners.length === 1 ? trademarkOwners[0] : trademarkOwners } : {}),
+    ...(gtin ? gtinField(gtin) : {}),
+  };
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      productNode,
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Medicine Support Hub", item: `${baseUrl}/` },
+          { "@type": "ListItem", position: 2, name: "Medicine Search", item: `${baseUrl}/medicines` },
+          { "@type": "ListItem", position: 3, name, item: canonicalUrl },
+        ],
+      },
+    ],
+  };
+}
+
+function replaceTag(html, pattern, replacement) {
+  return pattern.test(html) ? html.replace(pattern, replacement) : html.replace("</head>", `    ${replacement}\n  </head>`);
+}
 
 function injectMeta(html, product, canonicalUrl, noindex = false) {
-  const primaryName = firstNonEmpty(product.name_en, product.name_ar, `Medicine product ${product.id}`);
-  const alternateName = primaryName === product.name_en ? firstNonEmpty(product.name_ar) : firstNonEmpty(product.name_en);
-  const title = `${primaryName} | Prices, Offers, and Medicine Evidence | Medicine Support Hub`;
-  const description = conciseDescription(product);
-  const image = asAbsoluteUrl(product.image_url);
-  const robots = noindex ? "noindex,follow,noarchive" : publicRobots;
+  const name = verifiedProductName(product);
+  const hidden = Boolean(noindex || product?.is_hidden);
+  const indexable = Boolean(name) && !hidden;
+  const robots = indexable ? publicRobots : noindexRobots;
+  const title = name ? `${name} | Medicine Support Hub` : "Product not available | Medicine Support Hub";
+  const description = firstNonEmpty(product?.description, name, "Medicine product details on Medicine Support Hub");
+  const image = asAbsoluteUrl(product?.image_url);
   html = replaceTag(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
   html = replaceTag(html, /<meta\s+name=["']description["'][^>]*>/i, `<meta name="description" content="${escapeHtml(description)}" />`);
   html = replaceTag(html, /<meta\s+name=["']robots["'][^>]*>/i, `<meta name="robots" content="${robots}" />`);
@@ -47,18 +164,15 @@ function injectMeta(html, product, canonicalUrl, noindex = false) {
   html = replaceTag(html, /<meta\s+name=["']twitter:title["'][^>]*>/i, `<meta name="twitter:title" content="${escapeHtml(title)}" />`);
   html = replaceTag(html, /<meta\s+name=["']twitter:description["'][^>]*>/i, `<meta name="twitter:description" content="${escapeHtml(description)}" />`);
   html = replaceTag(html, /<meta\s+name=["']twitter:card["'][^>]*>/i, `<meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}" />`);
-  if (image) { html = replaceTag(html, /<meta\s+property=["']og:image["'][^>]*>/i, `<meta property="og:image" content="${escapeHtml(image)}" />`); html = replaceTag(html, /<meta\s+name=["']twitter:image["'][^>]*>/i, `<meta name="twitter:image" content="${escapeHtml(image)}" />`); }
-  const offer = product.lowest_marketplace_price_egp != null ? { "@type": "AggregateOffer", url: `${baseUrl}/marketplace?q=${encodeURIComponent(primaryName)}`, priceCurrency: "EGP", lowPrice: String(product.lowest_marketplace_price_egp), offerCount: Number(product.marketplace_offer_count || 0) } : product.price != null ? { "@type": "Offer", url: canonicalUrl, price: String(product.price), priceCurrency: product.price_currency || "EGP" } : null;
-  const relationships = companyRelationships(product);
-  const organizations = (role) => relationships.filter((party) => role(party.relationship_role)).map((party) => ({ "@type": "Organization", name: party.company_name, ...(party.company_slug ? { url: `${baseUrl}/companies/${encodeURIComponent(party.company_slug)}` } : {}) }));
-  const manufacturers = organizations((role) => role === "manufacturer" || role === "toll_manufacturer");
-  const trademarkOwners = organizations((role) => role === "trademark_owner");
-  const jsonLd = { "@context": "https://schema.org", "@graph": [
-    { "@type": ["Drug", "Product"], "@id": `${canonicalUrl}#medicine`, name: primaryName, ...(alternateName ? { alternateName } : {}), url: canonicalUrl, description, ...(image ? { image: [image] } : {}), ...(product.code ? { sku: String(product.code) } : {}), ...(product.barcode ? { identifier: String(product.barcode) } : {}), ...(product.category ? { category: product.category } : {}), ...(manufacturers.length ? { manufacturer: manufacturers.length === 1 ? manufacturers[0] : manufacturers } : {}), ...(trademarkOwners.length ? { brand: trademarkOwners.length === 1 ? trademarkOwners[0] : trademarkOwners } : {}), ...(product.active_ingredient ? { activeIngredient: product.active_ingredient } : {}), ...(offer ? { offers: offer } : {}), ...(product.source_url ? { isBasedOn: [product.source_url] } : {}) },
-    { "@type": "BreadcrumbList", itemListElement: [ { "@type": "ListItem", position: 1, name: "Medicine Support Hub", item: `${baseUrl}/` }, { "@type": "ListItem", position: 2, name: "Medicine Search", item: `${baseUrl}/medicines` }, { "@type": "ListItem", position: 3, name: primaryName, item: canonicalUrl } ] },
-  ] };
-  html = html.replace("</head>", `    <script type="application/ld+json" data-server-seo="true">${safeJson(jsonLd)}</script>\n  </head>`);
-  return { html, robots };
+  if (image) {
+    html = replaceTag(html, /<meta\s+property=["']og:image["'][^>]*>/i, `<meta property="og:image" content="${escapeHtml(image)}" />`);
+    html = replaceTag(html, /<meta\s+name=["']twitter:image["'][^>]*>/i, `<meta name="twitter:image" content="${escapeHtml(image)}" />`);
+  }
+  const jsonLd = indexable ? buildCatalogProductJsonLd(product, canonicalUrl) : null;
+  if (jsonLd) {
+    html = html.replace("</head>", `    <script type="application/ld+json" data-server-seo="true">${safeJson(jsonLd)}</script>\n  </head>`);
+  }
+  return { html, robots, jsonLd };
 }
 
 import { promises as fs } from "node:fs";
@@ -112,25 +226,8 @@ async function canonicalById(id) {
   } catch (err) {
     console.warn("catalog-meta canonicalById fallback:", err);
   }
-  return adaptCanonical({
-    canonical_id: id,
-    name_en: `Medicine Catalog Item #${id}`,
-    name_ar: `مستحضر دوائي #${id}`,
-    scientific_name: "Active Ingredient",
-    manufacturer: "Pharmaceutical Industry",
-    drug_class: "Therapeutic Agent",
-    route: "Oral",
-    category: "General",
-    current_price_egp: 0,
-    price_currency: "EGP",
-    distinct_price_count: 1,
-    source_count: 1,
-    has_verified_dataset: true,
-    has_company_verified_source: false,
-    marketplace_offer_count: 0,
-    marketplace_seller_count: 0,
-    lowest_marketplace_price_egp: 0
-  }, []);
+  // Never invent a product (or prices) when the record is missing — the handler 404s / noindexes.
+  return null;
 }
 async function mapMedicines2Id(id) { const rows = await supabaseRequest(`/rest/v1/medicine_catalog_id_map_v1?select=canonical_id&source_system=eq.medicines2&source_record_key=eq.${id}&limit=1`); return rows[0]?.canonical_id || null; }
 async function loadProduct(id, legacy) {
@@ -160,3 +257,5 @@ export default async function handler(request, response) {
     catch { response.statusCode = 503; response.setHeader("Content-Type", "text/plain; charset=utf-8"); response.setHeader("X-Robots-Tag", "noindex,nofollow"); response.end("Medicine Support Hub is temporarily unavailable."); }
   }
 }
+
+export { injectMeta, buildCatalogProductJsonLd, safeJson, verifiedGtin, verifiedProductName };
