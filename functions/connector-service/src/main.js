@@ -1,5 +1,10 @@
 import { handleAction } from "./actions.js";
-import { ConnectorError } from "./access.js";
+import {
+  ConnectorError,
+  assertActionAllowed,
+  corsHeadersFor,
+  jwtFromHeaders,
+} from "./access.js";
 import {
   apiKeyFrom,
   createAppwriteStore,
@@ -7,22 +12,6 @@ import {
   endpointOf,
   projectOf,
 } from "./store.js";
-
-const CORS = {
-  "access-control-allow-origin": "*",
-  "access-control-allow-methods": "POST,OPTIONS",
-  "access-control-allow-headers": "content-type,x-appwrite-project,x-appwrite-jwt,x-appwrite-user-jwt",
-};
-
-function parseBody(req) {
-  if (req.bodyJson && typeof req.bodyJson === "object") return req.bodyJson;
-  if (req.body && typeof req.body === "object") return req.body;
-  try {
-    return JSON.parse(req.body || "{}");
-  } catch {
-    return null;
-  }
-}
 
 async function fetchAccount(endpoint, project, jwt) {
   if (!jwt || jwt.length < 20 || !endpoint || !project) return null;
@@ -37,14 +26,26 @@ async function fetchAccount(endpoint, project, jwt) {
   }
 }
 
+function parseBody(req) {
+  if (req.bodyJson && typeof req.bodyJson === "object") return req.bodyJson;
+  if (req.body && typeof req.body === "object") return req.body;
+  try {
+    return JSON.parse(req.body || "{}");
+  } catch {
+    return null;
+  }
+}
+
 export default async ({ req, res, log, error }) => {
+  const CORS = corsHeadersFor(req);
   if (req.method === "OPTIONS") return res.json({ ok: true }, 204, CORS);
   const body = parseBody(req) || {};
   const endpoint = endpointOf(process.env);
   const project = projectOf(process.env);
   const key = apiKeyFrom(req.headers, process.env);
-  const jwt = String(body.jwt || req.headers?.["x-appwrite-user-jwt"] || req.headers?.["x-appwrite-jwt"] || "");
+  const jwt = jwtFromHeaders(req.headers);
   try {
+    assertActionAllowed(process.env.APPWRITE_FUNCTION_ID, body.action);
     const account = await fetchAccount(endpoint, project, jwt);
     const store = createAppwriteStore(createRequester({ endpoint, project, key }));
     const result = await handleAction(store, body.action, body, account, process.env);

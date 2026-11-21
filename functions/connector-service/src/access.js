@@ -1,10 +1,11 @@
 /**
  * Auth and validation for connector-service.
  * Body-supplied roles or user ids are ignored. The caller comes from a
- * verified Appwrite Account JWT only.
+ * verified Appwrite Account JWT only (header, never the request body).
  */
 
 export const FUNCTION_ID = "connector-service";
+export const AVAILABILITY_FUNCTION_ID = "connector-availability";
 export const DATABASE_ID = "medicine_support_hub";
 
 export const COLLECTIONS = {
@@ -20,15 +21,19 @@ export const PROVIDER_ROLES = new Set([
   "distributor",
   "manufacturer",
 ]);
+export const RETAIL_PROVIDER_ROLES = new Set(["pharmacy", "retailer"]);
 export const PRODUCT_CLASSES = new Set(["medicine_rx", "medicine_non_rx", "fmcg"]);
+export const MEDICINE_CLASSES = new Set(["medicine_rx", "medicine_non_rx"]);
 export const INQUIRY_STATUSES = new Set(["sent", "seen", "closed"]);
 export const BUYER_TYPES = new Set(["b2c", "b2b"]);
 export const SORTS = new Set(["nearest", "discount", "expiry"]);
+export const JWT_MAX_LENGTH = 8192;
 
 const ADMIN_LABELS = new Set([
   "admin",
   "platform_admin",
   "super_admin",
+  // Same labels as company-directory-admin (staff/reviewer can onboard).
   "reviewer",
   "staff",
 ]);
@@ -43,6 +48,14 @@ const DEFAULT_REVIEWER_USER_IDS = new Set([
   "6a6c9bf7001a0db7fa4e",
   "6a6306760014d22851d8",
 ]);
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://medicinesupport.app",
+  "https://www.medicinesupport.app",
+  "https://ms.appwrite.network",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+];
 
 export class ConnectorError extends Error {
   constructor(status, message) {
@@ -64,6 +77,67 @@ export function asNumber(value) {
   if (value == null || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
+}
+
+export function asLatitude(value) {
+  const n = asNumber(value);
+  if (n == null) return null;
+  if (n < -90 || n > 90) {
+    throw new ConnectorError(400, "Latitude must be between -90 and 90.");
+  }
+  return n;
+}
+
+export function asLongitude(value) {
+  const n = asNumber(value);
+  if (n == null) return null;
+  if (n < -180 || n > 180) {
+    throw new ConnectorError(400, "Longitude must be between -180 and 180.");
+  }
+  return n;
+}
+
+export function parseExpiry(value) {
+  const text = clip(value, 40);
+  if (!text) return null;
+  if (!Number.isFinite(Date.parse(text))) {
+    throw new ConnectorError(400, "Expiry must be a valid date.");
+  }
+  return text;
+}
+
+export function lowerHeaders(headers) {
+  const out = {};
+  for (const [key, value] of Object.entries(headers || {})) {
+    out[String(key).toLowerCase()] = value;
+  }
+  return out;
+}
+
+/** JWT is read from headers only. Body-supplied jwt is ignored. */
+export function jwtFromHeaders(headers) {
+  const map = lowerHeaders(headers);
+  const raw = String(map["x-appwrite-user-jwt"] || map["x-appwrite-jwt"] || "");
+  if (raw.length < 20 || raw.length > JWT_MAX_LENGTH) return "";
+  return raw;
+}
+
+export function corsHeadersFor(req, allowed = DEFAULT_ALLOWED_ORIGINS) {
+  const origin = String(lowerHeaders(req?.headers).origin || "");
+  const allow = allowed.includes(origin) ? origin : "https://medicinesupport.app";
+  return {
+    "access-control-allow-origin": allow,
+    vary: "Origin",
+    "access-control-allow-methods": "POST,OPTIONS",
+    "access-control-allow-headers": "content-type,x-appwrite-project,x-appwrite-jwt,x-appwrite-user-jwt",
+  };
+}
+
+export function assertActionAllowed(functionId, action) {
+  const id = String(functionId || FUNCTION_ID).trim();
+  if (id === AVAILABILITY_FUNCTION_ID && action !== "list_availability") {
+    throw new ConnectorError(403, "This function only lists availability.");
+  }
 }
 
 export function haversineKm(lat1, lng1, lat2, lng2) {
@@ -90,7 +164,13 @@ export function isConnectorAdmin(account, env = {}) {
     .map((part) => part.trim())
     .filter(Boolean);
   if (extra.includes(account.$id)) return true;
-  if (FOUNDER_ADMIN_EMAILS.has(normalizeEmail(account.email))) return true;
+  // Founder emails only count on a verified Appwrite email (unverified claims are ignored).
+  if (
+    account.emailVerification === true &&
+    FOUNDER_ADMIN_EMAILS.has(normalizeEmail(account.email))
+  ) {
+    return true;
+  }
   const labels = Array.isArray(account.labels) ? account.labels : [];
   return labels.some((label) => ADMIN_LABELS.has(String(label || "").toLowerCase().trim()));
 }
@@ -121,6 +201,21 @@ export function isListedMember(account, provider) {
   return memberIdList(provider).includes(account.$id);
 }
 
+export function isConsumerRetailLot(provider, lot) {
+  if (!provider || !lot) return false;
+  if (provider.role === "pharmacy") return true;
+  return provider.role === "retailer" && lot.product_class === "fmcg";
+}
+
+export function isMedicineInquiry(items, body = {}) {
+  const classes = [clip(body.product_class, 32), ...(items || []).map((item) => clip(item?.product_class, 32))].filter(
+    Boolean,
+  );
+  if (classes.some((value) => MEDICINE_CLASSES.has(value))) return true;
+  if (classes.includes("fmcg") && !classes.some((value) => MEDICINE_CLASSES.has(value))) return false;
+  return Boolean(clip(body.medicine_id, 64) || (items || []).some((item) => item?.medicine_id));
+}
+
 export function publicProvider(provider, originLat, originLng) {
   if (!provider) return null;
   const distance_km = haversineKm(originLat, originLng, provider.lat, provider.lng);
@@ -142,19 +237,22 @@ export function publicProvider(provider, originLat, originLng) {
   };
 }
 
-export function publicLot(lot) {
+export function publicLot(lot, { wholesale = false } = {}) {
   if (!lot) return null;
-  return {
+  const row = {
     $id: lot.$id,
     provider_id: lot.provider_id,
     medicine_id: lot.medicine_id || "",
     sku_label: lot.sku_label,
-    quantity: lot.quantity,
     expiry: lot.expiry || null,
-    price: lot.price ?? null,
-    discount_percent: lot.discount_percent ?? null,
     product_class: lot.product_class,
     updated_at: lot.updated_at,
     active: Boolean(lot.active),
   };
+  if (wholesale) {
+    row.quantity = lot.quantity;
+    row.price = lot.price ?? null;
+    row.discount_percent = lot.discount_percent ?? null;
+  }
+  return row;
 }

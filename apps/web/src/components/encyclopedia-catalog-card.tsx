@@ -249,7 +249,6 @@ export function EncyclopediaCatalogCard({
             <div
               className="pt-1"
               onClick={(event) => {
-                event.preventDefault();
                 event.stopPropagation();
               }}
             >

@@ -9,6 +9,9 @@ import { account, functions } from "@/lib/appwrite";
 export const CONNECTOR_FUNCTION_ID =
   import.meta.env.VITE_APPWRITE_FUNCTION_CONNECTOR_SERVICE || "connector-service";
 
+export const CONNECTOR_AVAILABILITY_FUNCTION_ID =
+  import.meta.env.VITE_APPWRITE_FUNCTION_CONNECTOR_AVAILABILITY || "connector-availability";
+
 export type ConnectorProviderRole =
   | "pharmacy"
   | "retailer"
@@ -39,7 +42,7 @@ export type PublicConnectorLot = {
   provider_id: string;
   medicine_id?: string;
   sku_label: string;
-  quantity: number;
+  quantity?: number;
   expiry?: string | null;
   price?: number | null;
   discount_percent?: number | null;
@@ -66,16 +69,25 @@ async function optionalJwt(): Promise<string | undefined> {
 export async function executeConnector<T = Record<string, unknown>>(
   action: string,
   body: Record<string, unknown> = {},
-  opts: { requireSession?: boolean } = {},
+  opts: { requireSession?: boolean; functionId?: string; jwt?: string } = {},
 ): Promise<T> {
-  const jwt = opts.requireSession ? (await account.createJWT()).jwt : await optionalJwt();
+  const jwt =
+    opts.jwt !== undefined
+      ? opts.jwt
+      : opts.requireSession
+        ? (await account.createJWT()).jwt
+        : await optionalJwt();
+  const functionId = opts.functionId || CONNECTOR_FUNCTION_ID;
   const exec = (await functions.createExecution(
-    CONNECTOR_FUNCTION_ID,
-    JSON.stringify({ ...body, action, ...(jwt ? { jwt } : {}) }),
+    functionId,
+    JSON.stringify({ ...body, action }),
     false,
     "/",
     ExecutionMethod.POST,
-    { "content-type": "application/json" },
+    {
+      "content-type": "application/json",
+      ...(jwt ? { "x-appwrite-user-jwt": jwt } : {}),
+    },
   )) as ExecutionLike;
   let parsed: Record<string, unknown> = {};
   try {
@@ -91,18 +103,26 @@ export async function executeConnector<T = Record<string, unknown>>(
   return parsed as T;
 }
 
-export function listAvailability(params: {
+export async function listAvailability(params: {
   medicine_id?: string;
   origin_lat?: number | null;
   origin_lng?: number | null;
   sort?: "nearest" | "discount" | "expiry";
 }) {
-  return executeConnector<{ rows: AvailabilityRow[]; empty: boolean }>("list_availability", {
-    medicine_id: params.medicine_id || "",
-    origin_lat: params.origin_lat ?? undefined,
-    origin_lng: params.origin_lng ?? undefined,
-    sort: params.sort || "nearest",
-  });
+  const jwt = await optionalJwt();
+  return executeConnector<{ rows: AvailabilityRow[]; empty: boolean; wholesale?: boolean }>(
+    "list_availability",
+    {
+      medicine_id: params.medicine_id || "",
+      origin_lat: params.origin_lat ?? undefined,
+      origin_lng: params.origin_lng ?? undefined,
+      sort: params.sort || "nearest",
+    },
+    {
+      jwt,
+      functionId: jwt ? CONNECTOR_FUNCTION_ID : CONNECTOR_AVAILABILITY_FUNCTION_ID,
+    },
+  );
 }
 
 export function createConnectorInquiry(body: Record<string, unknown>) {

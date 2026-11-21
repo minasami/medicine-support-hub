@@ -5,11 +5,16 @@ import {
   PRODUCT_CLASSES,
   PROVIDER_ROLES,
   SORTS,
+  asLatitude,
+  asLongitude,
   asNumber,
   clip,
   isConnectorAdmin,
+  isConsumerRetailLot,
   isListedMember,
+  isMedicineInquiry,
   memberIdList,
+  parseExpiry,
   publicLot,
   publicProvider,
   requireAdmin,
@@ -21,7 +26,7 @@ async function isProviderOperator(store, account, provider, env = {}) {
   if (isConnectorAdmin(account, env)) return true;
   if (isListedMember(account, provider)) return true;
   if (provider.team_id) {
-    const members = await store.listTeamMemberIds(provider.team_id);
+    const members = await store.listTeamMemberIds(provider.team_id, account.$id);
     if (members.includes(account.$id)) return true;
   }
   return false;
@@ -31,6 +36,24 @@ async function requireProviderOperator(store, account, provider, env = {}) {
   requireUser(account);
   if (await isProviderOperator(store, account, provider, env)) return account;
   throw new ConnectorError(403, "Only this provider's team or a platform administrator can change stock lots.");
+}
+
+async function requireActiveProviderOperator(store, account, provider, env = {}) {
+  await requireProviderOperator(store, account, provider, env);
+  if (!provider.active && !isConnectorAdmin(account, env)) {
+    throw new ConnectorError(403, "This provider is not active.");
+  }
+  return account;
+}
+
+async function isPrivilegedBuyer(store, account, env = {}) {
+  if (!account?.$id) return false;
+  if (isConnectorAdmin(account, env)) return true;
+  const providers = await store.listActiveProviders(200);
+  for (const provider of providers) {
+    if (await isProviderOperator(store, account, provider, env)) return true;
+  }
+  return false;
 }
 
 function requireRole(value) {
@@ -61,18 +84,26 @@ function parseItems(raw) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new ConnectorError(400, "Add at least one item to the inquiry.");
   }
-  const cleaned = items.slice(0, 20).map((item) => ({
-    medicine_id: clip(item?.medicine_id, 64),
-    sku_label: clip(item?.sku_label || item?.name, 200),
-    quantity: asNumber(item?.quantity) ?? 1,
-  }));
+  const cleaned = items.slice(0, 20).map((item) => {
+    const quantity =
+      item?.quantity == null || item?.quantity === "" ? 1 : asNumber(item?.quantity);
+    if (quantity == null || quantity <= 0) {
+      throw new ConnectorError(400, "Each inquiry item needs a positive quantity.");
+    }
+    return {
+      medicine_id: clip(item?.medicine_id, 64),
+      sku_label: clip(item?.sku_label || item?.name, 200),
+      quantity,
+      product_class: clip(item?.product_class, 32),
+    };
+  });
   if (cleaned.every((item) => !item.medicine_id && !item.sku_label)) {
     throw new ConnectorError(400, "Each inquiry item needs a product id or name.");
   }
   return cleaned;
 }
 
-function sortRows(rows, sort, originLat, originLng) {
+function sortRows(rows, sort) {
   const key = SORTS.has(sort) ? sort : "nearest";
   const copy = rows.slice();
   copy.sort((a, b) => {
@@ -97,8 +128,6 @@ function sortRows(rows, sort, originLat, originLng) {
     if (db == null) return -1;
     return da - db;
   });
-  void originLat;
-  void originLng;
   return copy;
 }
 
@@ -107,10 +136,15 @@ export async function handleAction(store, action, body, account, env = {}) {
   if (!name) throw new ConnectorError(400, "Missing action.");
 
   if (name === "list_availability") {
+    const wholesale = await isPrivilegedBuyer(store, account, env);
     const medicineId = clip(body.medicine_id, 64);
     const originLat = asNumber(body.origin_lat);
     const originLng = asNumber(body.origin_lng);
-    const sort = clip(body.sort, 16) || "nearest";
+    const requestedSort = clip(body.sort, 16) || "nearest";
+    const sort = wholesale ? requestedSort : "nearest";
+    if (!wholesale && !medicineId) {
+      return { ok: true, rows: [], empty: true, wholesale: false };
+    }
     const lots = medicineId
       ? await store.listActiveLotsByMedicine(medicineId, 200)
       : await store.listActiveLots(200);
@@ -120,12 +154,13 @@ export async function handleAction(store, action, body, account, env = {}) {
     for (const lot of lots) {
       const provider = byId.get(lot.provider_id);
       if (!provider || !provider.active || !lot.active) continue;
+      if (!wholesale && !isConsumerRetailLot(provider, lot)) continue;
       rows.push({
         provider: publicProvider(provider, originLat, originLng),
-        lot: publicLot(lot),
+        lot: publicLot(lot, { wholesale }),
       });
     }
-    return { ok: true, rows: sortRows(rows, sort, originLat, originLng), empty: rows.length === 0 };
+    return { ok: true, rows: sortRows(rows, sort), empty: rows.length === 0, wholesale };
   }
 
   if (name === "create_inquiry") {
@@ -138,7 +173,20 @@ export async function handleAction(store, action, body, account, env = {}) {
     if (!BUYER_TYPES.has(buyerType)) {
       throw new ConnectorError(400, "Buyer type must be b2c or b2b.");
     }
+    const privileged = await isPrivilegedBuyer(store, user, env);
+    if (buyerType === "b2b" && !privileged) {
+      throw new ConnectorError(403, "Only onboarded provider teams or administrators can send a B2B inquiry.");
+    }
     const items = parseItems(body.items || body.items_json);
+    if (buyerType === "b2c") {
+      const medicine = isMedicineInquiry(items, body);
+      if (provider.role === "warehouse" || provider.role === "distributor" || provider.role === "manufacturer") {
+        throw new ConnectorError(400, "Consumer inquiries can only be sent to a licensed retail pharmacy, or to a retailer for FMCG.");
+      }
+      if (provider.role === "retailer" && medicine) {
+        throw new ConnectorError(400, "Medicine inquiries can only be sent to a licensed pharmacy.");
+      }
+    }
     const inquiry = await store.createInquiry({
       requester_id: user.$id,
       provider_id: provider.$id,
@@ -170,6 +218,9 @@ export async function handleAction(store, action, body, account, env = {}) {
     const user = requireUser(account);
     const inquiry = await store.getInquiry(clip(body.inquiry_id, 36));
     if (!inquiry) throw new ConnectorError(404, "Inquiry not found.");
+    if (inquiry.status === "closed") {
+      throw new ConnectorError(400, "A closed inquiry cannot be reopened.");
+    }
     const status = clip(body.status, 16);
     if (!INQUIRY_STATUSES.has(status) || status === "sent") {
       throw new ConnectorError(400, "Status must be seen or closed.");
@@ -184,6 +235,9 @@ export async function handleAction(store, action, body, account, env = {}) {
     }
     if (!isOperator) {
       throw new ConnectorError(403, "Only the requester, the provider team, or an administrator can update this inquiry.");
+    }
+    if (!provider.active && !isConnectorAdmin(user, env)) {
+      throw new ConnectorError(403, "This provider is not active.");
     }
     const saved = await store.updateInquiry(inquiry.$id, { status });
     return { ok: true, inquiry: saved };
@@ -209,8 +263,8 @@ export async function handleAction(store, action, body, account, env = {}) {
       licence_declared: body.licence_declared !== false,
       city,
       area: clip(body.area, 120),
-      lat: asNumber(body.lat),
-      lng: asNumber(body.lng),
+      lat: asLatitude(body.lat),
+      lng: asLongitude(body.lng),
       contact_phone: clip(body.contact_phone, 32),
       contact_whatsapp: clip(body.contact_whatsapp, 32),
       team_id: clip(body.team_id, 36),
@@ -257,7 +311,7 @@ export async function handleAction(store, action, body, account, env = {}) {
     const user = requireUser(account);
     const provider = await store.getProvider(clip(body.provider_id, 36));
     if (!provider) throw new ConnectorError(404, "Provider not found.");
-    await requireProviderOperator(store, user, provider, env);
+    await requireActiveProviderOperator(store, user, provider, env);
     const sku = clip(body.sku_label, 200);
     const quantity = asNumber(body.quantity);
     if (!sku || quantity == null || quantity < 0) {
@@ -267,13 +321,17 @@ export async function handleAction(store, action, body, account, env = {}) {
     if (discount != null && (discount < 0 || discount > 100)) {
       throw new ConnectorError(400, "Discount percent must be between 0 and 100.");
     }
+    const price = asNumber(body.price);
+    if (price != null && price < 0) {
+      throw new ConnectorError(400, "Price cannot be negative.");
+    }
     const payload = {
       provider_id: provider.$id,
       medicine_id: clip(body.medicine_id, 64),
       sku_label: sku,
       quantity,
-      expiry: clip(body.expiry, 40) || null,
-      price: asNumber(body.price),
+      expiry: parseExpiry(body.expiry),
+      price,
       discount_percent: discount,
       product_class: requireClass(body.product_class),
       updated_at: new Date().toISOString(),
@@ -297,7 +355,7 @@ export async function handleAction(store, action, body, account, env = {}) {
     if (!lot) throw new ConnectorError(404, "Stock lot not found.");
     const provider = await store.getProvider(lot.provider_id);
     if (!provider) throw new ConnectorError(404, "Provider not found.");
-    await requireProviderOperator(store, user, provider, env);
+    await requireActiveProviderOperator(store, user, provider, env);
     const saved = await store.updateLot(lot.$id, {
       active: false,
       updated_at: new Date().toISOString(),

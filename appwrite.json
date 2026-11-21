@@ -408,13 +408,13 @@
       "name": "Connector Service (availability and referral inquiries; no checkout)",
       "runtime": "node-22",
       "execute": [
-        "any"
+        "users"
       ],
       "events": [],
       "schedule": "",
       "timeout": 30,
       "enabled": true,
-      "logging": true,
+      "logging": false,
       "entrypoint": "src/main.js",
       "commands": "npm install",
       "path": "functions/connector-service",
@@ -422,7 +422,28 @@
         "documents.read",
         "documents.write",
         "teams.read"
-      ]
+      ],
+      "autoDeploy": false
+    },
+    {
+      "$id": "connector-availability",
+      "name": "Connector availability (public read-only list; no checkout)",
+      "runtime": "node-22",
+      "execute": [
+        "any"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 30,
+      "enabled": true,
+      "logging": false,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/connector-service",
+      "scopes": [
+        "documents.read"
+      ],
+      "autoDeploy": false
     }
   ]
 }

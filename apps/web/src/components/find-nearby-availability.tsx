@@ -15,6 +15,10 @@ import {
 
 type SortKey = "nearest" | "discount" | "expiry";
 
+function rowKey(row: AvailabilityRow) {
+  return `${row.provider.$id}:${row.lot.$id}`;
+}
+
 function formatKm(km: number | null | undefined, ar: boolean) {
   if (km == null || Number.isNaN(km)) return ar ? "المسافة غير متاحة" : "Distance unknown";
   if (km < 1) return ar ? `${Math.round(km * 1000)} م` : `${Math.round(km * 1000)} m`;
@@ -62,9 +66,9 @@ export function FindNearbyAvailability({
   const [empty, setEmpty] = useState(false);
   const [sort, setSort] = useState<SortKey>("nearest");
   const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(null);
-  const [message, setMessage] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [sendingId, setSendingId] = useState<string | null>(null);
-  const [sentId, setSentId] = useState<string | null>(null);
+  const [sentIds, setSentIds] = useState<Record<string, boolean>>({});
 
   const load = async (coords = origin, nextSort = sort) => {
     setLoading(true);
@@ -116,24 +120,28 @@ export function FindNearbyAvailability({
 
   const sendInquiry = async (event: FormEvent, row: AvailabilityRow, buyerType: "b2c" | "b2b") => {
     event.preventDefault();
+    event.stopPropagation();
     if (!isAuthenticated) return;
-    setSendingId(row.provider.$id);
+    const key = rowKey(row);
+    setSendingId(key);
     setError(null);
     try {
       await createConnectorInquiry({
         provider_id: row.provider.$id,
         buyer_type: buyerType,
         medicine_id: medicineId || row.lot.medicine_id,
+        product_class: row.lot.product_class,
         items: [
           {
             medicine_id: medicineId || row.lot.medicine_id,
             sku_label: skuLabel || row.lot.sku_label,
             quantity: 1,
+            product_class: row.lot.product_class,
           },
         ],
-        message,
+        message: drafts[key] || "",
       });
-      setSentId(row.provider.$id);
+      setSentIds((current) => ({ ...current, [key]: true }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("Could not send the inquiry.", "تعذّر إرسال الاستفسار."));
     } finally {
@@ -234,19 +242,21 @@ export function FindNearbyAvailability({
                   ) : null}
                   {isAuthenticated ? (
                     <form className="space-y-2" onSubmit={(event) => sendInquiry(event, row, filters ? "b2b" : "b2c")}>
-                      {sentId === row.provider.$id ? (
+                      {sentIds[rowKey(row)] ? (
                         <p className="text-xs text-emerald-700">
                           {t("Inquiry sent. This is not a purchase.", "تم إرسال الاستفسار. هذا ليس شراءً.")}
                         </p>
                       ) : (
                         <>
                           <Textarea
-                            value={message}
-                            onChange={(event) => setMessage(event.target.value)}
+                            value={drafts[rowKey(row)] || ""}
+                            onChange={(event) =>
+                              setDrafts((current) => ({ ...current, [rowKey(row)]: event.target.value }))
+                            }
                             rows={2}
                             placeholder={t("Optional message to the provider", "رسالة اختيارية لمقدم الخدمة")}
                           />
-                          <Button type="submit" size="sm" disabled={sendingId === row.provider.$id}>
+                          <Button type="submit" size="sm" disabled={sendingId === rowKey(row)}>
                             {t("Send inquiry", "إرسال استفسار")}
                           </Button>
                         </>

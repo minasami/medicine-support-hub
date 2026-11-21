@@ -1,12 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleAction } from "./actions.js";
-import { haversineKm } from "./access.js";
+import {
+  assertActionAllowed,
+  corsHeadersFor,
+  haversineKm,
+  isConnectorAdmin,
+  jwtFromHeaders,
+} from "./access.js";
 import { createMemoryStore } from "./store.js";
 
 const admin = {
   $id: "6a6c9bf7001a0db7fa4e",
   email: "jesussavedmina@gmail.com",
+  emailVerification: true,
   labels: ["admin"],
 };
 const member = { $id: "user_member", email: "pharmacy@example.com", labels: [] };
@@ -114,6 +121,9 @@ test("list_availability only shows lots from active onboarded providers and neve
   assert.equal("onboarded_by" in listed.rows[0].provider, false);
   assert.equal(listed.rows[0].lot.sku_label, "Concor 5mg");
   assert.ok(listed.rows[0].lot.updated_at);
+  assert.equal("quantity" in listed.rows[0].lot, false);
+  assert.equal("discount_percent" in listed.rows[0].lot, false);
+  assert.equal("price" in listed.rows[0].lot, false);
 });
 
 test("a stranger cannot write stock; a listed member can", async () => {
@@ -268,3 +278,264 @@ test("non-admins cannot onboard a provider", async () => {
     /administrators or staff/,
   );
 });
+
+test("unverified founder email is not an administrator", () => {
+  const claimed = {
+    $id: "user_claimed",
+    email: "jesussavedmina@gmail.com",
+    emailVerification: false,
+    labels: [],
+  };
+  assert.equal(isConnectorAdmin(claimed, env()), false);
+  const verified = { ...claimed, $id: "user_verified_founder", emailVerification: true };
+  assert.equal(isConnectorAdmin(verified, env()), true);
+});
+
+test("anonymous availability requires a medicine id and hides wholesale lots and fields", async () => {
+  const store = createMemoryStore();
+  const pharmacy = await onboard(store);
+  const warehouse = await handleAction(
+    store,
+    "admin_upsert_provider",
+    { display_name: "Cairo Warehouse", role: "warehouse", licence_number: "WH-9", city: "Cairo" },
+    admin,
+    env(),
+  );
+  await handleAction(
+    store,
+    "upsert_stock_lot",
+    {
+      provider_id: pharmacy.$id,
+      medicine_id: "300",
+      sku_label: "Retail pack",
+      quantity: 8,
+      discount_percent: 15,
+      price: 50,
+      product_class: "medicine_rx",
+    },
+    member,
+    env(),
+  );
+  await handleAction(
+    store,
+    "upsert_stock_lot",
+    {
+      provider_id: warehouse.provider.$id,
+      medicine_id: "300",
+      sku_label: "Wholesale carton",
+      quantity: 400,
+      discount_percent: 30,
+      price: 20,
+      product_class: "medicine_rx",
+    },
+    admin,
+    env(),
+  );
+  const dumped = await handleAction(store, "list_availability", { sort: "discount" }, null, env());
+  assert.equal(dumped.empty, true);
+  assert.deepEqual(dumped.rows, []);
+  const listed = await handleAction(
+    store,
+    "list_availability",
+    { medicine_id: "300", sort: "discount" },
+    null,
+    env(),
+  );
+  assert.equal(listed.rows.length, 1);
+  assert.equal(listed.rows[0].lot.sku_label, "Retail pack");
+  assert.equal("discount_percent" in listed.rows[0].lot, false);
+  const privileged = await handleAction(
+    store,
+    "list_availability",
+    { medicine_id: "300", sort: "discount" },
+    member,
+    env(),
+  );
+  assert.equal(privileged.rows.length, 2);
+  assert.equal(privileged.rows[0].lot.discount_percent, 30);
+});
+
+test("shoppers cannot send a B2B inquiry or a consumer inquiry to a warehouse", async () => {
+  const store = createMemoryStore();
+  const pharmacy = await onboard(store);
+  const warehouse = await handleAction(
+    store,
+    "admin_upsert_provider",
+    { display_name: "Delta Warehouse", role: "warehouse", licence_number: "WH-3", city: "Cairo" },
+    admin,
+    env(),
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: pharmacy.$id,
+          buyer_type: "b2b",
+          items: [{ medicine_id: "1002", sku_label: "Concor", quantity: 1, product_class: "medicine_rx" }],
+        },
+        shopper,
+        env(),
+      ),
+    /B2B inquiry/,
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: warehouse.provider.$id,
+          buyer_type: "b2c",
+          medicine_id: "1002",
+          items: [{ medicine_id: "1002", sku_label: "Concor", quantity: 1, product_class: "medicine_rx" }],
+        },
+        shopper,
+        env(),
+      ),
+    /licensed retail pharmacy/,
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        { provider_id: pharmacy.$id, items: [{ sku_label: "Concor", quantity: 0 }] },
+        shopper,
+        env(),
+      ),
+    /positive quantity/,
+  );
+});
+
+test("unconfirmed team membership does not grant stock write", async () => {
+  const store = createMemoryStore();
+  store.seedTeamMembers("team_invite", [stranger.$id], { confirmed: false });
+  const created = await handleAction(
+    store,
+    "admin_upsert_provider",
+    {
+      display_name: "Invite Pharmacy",
+      role: "pharmacy",
+      licence_number: "PH-8",
+      city: "Giza",
+      team_id: "team_invite",
+    },
+    admin,
+    env(),
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "upsert_stock_lot",
+        { provider_id: created.provider.$id, sku_label: "Lot", quantity: 1, product_class: "fmcg" },
+        stranger,
+        env(),
+      ),
+    /provider's team/,
+  );
+});
+
+test("a deactivated provider's team cannot mutate lots; invalid geo, price, and closed inquiries are rejected", async () => {
+  const store = createMemoryStore();
+  const provider = await onboard(store);
+  const lot = await handleAction(
+    store,
+    "upsert_stock_lot",
+    { provider_id: provider.$id, sku_label: "Pack", quantity: 1, product_class: "medicine_non_rx", medicine_id: "9" },
+    member,
+    env(),
+  );
+  await handleAction(
+    store,
+    "admin_upsert_provider",
+    {
+      provider_id: provider.$id,
+      display_name: provider.display_name,
+      role: "pharmacy",
+      licence_number: "PH-123",
+      city: "Cairo",
+      member_ids: [member.$id],
+      active: false,
+    },
+    admin,
+    env(),
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "upsert_stock_lot",
+        { provider_id: provider.$id, sku_label: "Pack", quantity: 2, product_class: "medicine_non_rx" },
+        member,
+        env(),
+      ),
+    /not active/,
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "admin_upsert_provider",
+        { display_name: "Bad", role: "pharmacy", licence_number: "1", city: "Cairo", lat: 200 },
+        admin,
+        env(),
+      ),
+    /Latitude/,
+  );
+  const active = await handleAction(
+    store,
+    "admin_upsert_provider",
+    {
+      display_name: "Active Pharmacy",
+      role: "pharmacy",
+      licence_number: "PH-22",
+      city: "Cairo",
+      member_ids: [member.$id],
+    },
+    admin,
+    env(),
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "upsert_stock_lot",
+        { provider_id: active.provider.$id, sku_label: "X", quantity: 1, price: -3, product_class: "fmcg" },
+        member,
+        env(),
+      ),
+    /Price cannot be negative/,
+  );
+  const inquiry = await handleAction(
+    store,
+    "create_inquiry",
+    {
+      provider_id: active.provider.$id,
+      buyer_type: "b2c",
+      items: [{ sku_label: "X", quantity: 1, product_class: "fmcg" }],
+    },
+    shopper,
+    env(),
+  );
+  await handleAction(store, "update_inquiry_status", { inquiry_id: inquiry.inquiry.$id, status: "closed" }, shopper, env());
+  await assert.rejects(
+    () => handleAction(store, "update_inquiry_status", { inquiry_id: inquiry.inquiry.$id, status: "seen" }, member, env()),
+    /cannot be reopened/,
+  );
+  void lot;
+});
+
+test("the public availability function rejects write actions and does not take jwt from the body", () => {
+  assert.doesNotThrow(() => assertActionAllowed("connector-availability", "list_availability"));
+  assert.throws(() => assertActionAllowed("connector-availability", "admin_upsert_provider"), /only lists availability/i);
+  assert.equal(jwtFromHeaders({ "X-Appwrite-User-JWT": "a".repeat(24) }), "a".repeat(24));
+  assert.equal(jwtFromHeaders({}), "");
+  const cors = corsHeadersFor({ headers: { origin: "https://evil.example" } });
+  assert.equal(cors["access-control-allow-origin"], "https://medicinesupport.app");
+  const ok = corsHeadersFor({ headers: { Origin: "https://medicinesupport.app" } });
+  assert.equal(ok["access-control-allow-origin"], "https://medicinesupport.app");
+});
+

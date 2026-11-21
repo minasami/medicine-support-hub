@@ -37,8 +37,11 @@ export function createMemoryStore() {
     _providers: providers,
     _lots: lots,
     _inquiries: inquiries,
-    seedTeamMembers(teamId, ids) {
-      teamMembers.set(String(teamId), ids.slice());
+    seedTeamMembers(teamId, ids, { confirmed = true } = {}) {
+      teamMembers.set(
+        String(teamId),
+        ids.map((id) => ({ userId: String(id), confirm: confirmed })),
+      );
     },
     async listActiveProviders(limit = 200) {
       return providers.filter((row) => row.active).slice(0, limit);
@@ -106,8 +109,11 @@ export function createMemoryStore() {
     async listInquiriesByProvider(providerId, limit = 100) {
       return inquiries.filter((row) => row.provider_id === providerId).slice(0, limit);
     },
-    async listTeamMemberIds(teamId) {
-      return teamMembers.get(String(teamId || "")) || [];
+    async listTeamMemberIds(teamId, userId) {
+      const rows = teamMembers.get(String(teamId || "")) || [];
+      return rows
+        .filter((row) => row.confirm === true && (!userId || row.userId === String(userId)))
+        .map((row) => row.userId);
     },
   };
 }
@@ -215,16 +221,22 @@ export function createAppwriteStore(request) {
         qOrderDesc("$createdAt"),
       ]);
     },
-    async listTeamMemberIds(teamId) {
+    async listTeamMemberIds(teamId, userId) {
       const id = String(teamId || "").trim();
+      const uid = String(userId || "").trim();
       if (!id) return [];
+      const queries = [qLimit(uid ? 1 : 100)];
+      if (uid) queries.unshift(qEqual("userId", uid));
       try {
         const payload = await request(
-          `/teams/${encodeURIComponent(id)}/memberships?queries[]=${encodeURIComponent(qLimit(100))}&total=false`,
+          `/teams/${encodeURIComponent(id)}/memberships?${queries
+            .map((query) => `queries[]=${encodeURIComponent(query)}`)
+            .join("&")}&total=false`,
         );
         return (payload.memberships || [])
+          .filter((row) => row.confirm === true)
           .map((row) => String(row.userId || row.user_id || "").trim())
-          .filter(Boolean);
+          .filter((value) => value && (!uid || value === uid));
       } catch (error) {
         if (error?.status === 404) return [];
         throw error;
