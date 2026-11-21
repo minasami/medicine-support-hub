@@ -23,6 +23,7 @@ import {
 } from "@/lib/product-type";
 import { PlatformAdminProductMenu } from "@/components/platform-admin-product-menu";
 import { Badge } from "@/components/ui/badge";
+import { FindNearbyAvailability } from "@/components/find-nearby-availability";
 
 type View = "grid" | "comfortable" | "list";
 
@@ -245,6 +246,19 @@ export function EncyclopediaCatalogCard({
                 ) : null}
               </div>
             ) : null}
+            <div
+              className="pt-1"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+            >
+              <FindNearbyAvailability
+                compact
+                medicineId={item.canonical_id != null ? String(item.canonical_id) : item.$id}
+                skuLabel={title}
+              />
+            </div>
           </div>
         </CardContent>
       </div>

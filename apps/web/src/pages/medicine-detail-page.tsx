@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { MedicineWebEnrichmentPanel } from "@/components/medicine-web-enrichment-panel";
 import { ProductActionCard } from "@/components/product-action-card";
+import { FindNearbyAvailability } from "@/components/find-nearby-availability";
 import { ProductQrCard } from "@/components/product-qr-card";
 import { useLanguage } from "@/lib/i18n";
 import { shareDrugLink } from "@/lib/share-links";
@@ -614,6 +615,11 @@ export default function MedicineDetailPage() {
       </Card>
 
       {id ? <ProductQrCard canonicalId={id} productName={title} /> : null}
+
+      <FindNearbyAvailability
+        medicineId={String(product.canonical_id || id || "")}
+        skuLabel={title}
+      />
 
       <ProductActionCard
         showMonograph={false}
