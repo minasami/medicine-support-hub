@@ -41,6 +41,9 @@ import {
   resolvePublicRecord,
   type PublicResolution,
 } from "@/lib/publication-eligibility";
+import { usePageSeo } from "@/components/route-seo";
+import { absoluteProductImageUrl, buildProductJsonLd } from "@/lib/product-jsonld";
+import { drugDeepLink } from "@/lib/public-site";
 
 type Product = {
   id: string;
@@ -331,6 +334,59 @@ export default function MedicineDetailPage() {
     return searchWhoEmlLocal(q, 3, 70);
   }, [product]);
 
+  const productTitle = product
+    ? (ar ? product.name_ar || product.name_en : product.name_en || product.name_ar) ||
+      product.scientific_name ||
+      product.id
+    : "";
+  const productSeo = useMemo(() => {
+    const waiting = loading || (publicBlocked && (authLoading || !resolution || resolution.kind === "redirect"));
+    if (waiting) {
+      return {
+        title: "Medicine Support Hub",
+        description: "Medicine product details on Medicine Support Hub.",
+        robots: "noindex,follow,noarchive",
+        canonicalPath: typeof window !== "undefined" ? window.location.pathname : "/",
+        jsonLd: null,
+      };
+    }
+    if (!product) {
+      return {
+        title: "Product not available | Medicine Support Hub",
+        description: "This product is not available in the public catalog.",
+        robots: "noindex,nofollow,noarchive",
+        canonicalPath: typeof window !== "undefined" ? window.location.pathname : "/",
+        jsonLd: null,
+      };
+    }
+    const canonicalId = product.canonical_id || id || product.id;
+    const jsonLd = buildProductJsonLd({
+      name: productTitle,
+      name_en: product.name_en,
+      name_ar: product.name_ar,
+      scientific_name: product.scientific_name,
+      description: product.description,
+      image_url: product.image_url,
+      manufacturer: product.manufacturer,
+      barcode: product.barcode,
+      canonical_id: product.canonical_id,
+      id: canonicalId,
+    });
+    const description = (product.description && String(product.description).trim()) || productTitle;
+    return {
+      title: `${productTitle} | Medicine Support Hub`,
+      description,
+      canonicalPath: new URL(drugDeepLink(canonicalId)).pathname,
+      type: "product" as const,
+      image: absoluteProductImageUrl(product.image_url),
+      robots: blocked
+        ? "noindex,follow,noarchive"
+        : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1",
+      jsonLd,
+    };
+  }, [loading, publicBlocked, authLoading, resolution, product, productTitle, id, blocked]);
+  usePageSeo(productSeo);
+
   if (loading || (publicBlocked && (authLoading || !resolution || resolution.kind === "redirect"))) {
     return (
       <main className="mx-auto max-w-3xl p-6" dir={ar ? "rtl" : "ltr"}>
@@ -407,10 +463,7 @@ export default function MedicineDetailPage() {
     );
   }
 
-  const title =
-    (ar ? product.name_ar || product.name_en : product.name_en || product.name_ar) ||
-    product.scientific_name ||
-    product.id;
+  const title = productTitle;
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-4 pb-16" dir={ar ? "rtl" : "ltr"}>

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { COMPANY_LISTING_STARTER_PLAN, formatListingMoney } from "@/lib/company-listing-pricing";
+import { isProductDetailPath, serializeJsonLd } from "@/lib/product-jsonld";
 
 const baseUrl = "https://medicinesupport.app";
 const publicRobots =
@@ -365,7 +366,7 @@ function setManagedJsonLd(value: Record<string, unknown> | null | undefined) {
     script.dataset.routeSeo = "true";
     document.head.appendChild(script);
   }
-  script.textContent = JSON.stringify(value).replace(/</g, "\\u003c");
+  script.textContent = serializeJsonLd(value);
 }
 
 export function applySeo(definition: SeoDefinition) {
@@ -418,7 +419,7 @@ export function RouteSeo() {
   useEffect(() => {
     const [pathAndQuery] = location.split("#");
     const [path, query = ""] = pathAndQuery.split("?");
-    if (serverRenderedPath.test(path)) return;
+    if (serverRenderedPath.test(path) || isProductDetailPath(path)) return;
     if (isPrivatePath(path)) {
       applySeo({
         title: "Secure Workspace | Medicine Support Hub",
