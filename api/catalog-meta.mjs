@@ -47,7 +47,7 @@ const companyRelationships = (product) => (
 );
 
 function verifiedProductName(product) {
-  return firstNonEmpty(product.name_en, product.name_ar, product.active_ingredient, product.scientific_name);
+  return firstNonEmpty(product?.name_en, product?.name_ar, product?.active_ingredient, product?.scientific_name);
 }
 
 function gtinCheckDigit(body) {
@@ -81,10 +81,10 @@ function gtinField(gtin) {
 
 function organizationsFor(product, roleTest) {
   return companyRelationships(product)
-    .filter((party) => roleTest(party.relationship_role))
+    .filter((party) => roleTest(party.relationship_role) && firstNonEmpty(party.company_name))
     .map((party) => ({
       "@type": "Organization",
-      name: party.company_name,
+      name: firstNonEmpty(party.company_name),
       ...(party.company_slug ? { url: `${baseUrl}/companies/${encodeURIComponent(party.company_slug)}` } : {}),
     }));
 }
@@ -142,7 +142,9 @@ function buildCatalogProductJsonLd(product, canonicalUrl) {
 }
 
 function replaceTag(html, pattern, replacement) {
-  return pattern.test(html) ? html.replace(pattern, replacement) : html.replace("</head>", `    ${replacement}\n  </head>`);
+  // Callbacks only: a replacement string would expand $', $&, $`, and $$.
+  if (pattern.test(html)) return html.replace(pattern, () => replacement);
+  return html.replace("</head>", () => `    ${replacement}\n  </head>`);
 }
 
 function injectMeta(html, product, canonicalUrl, noindex = false) {
@@ -170,7 +172,7 @@ function injectMeta(html, product, canonicalUrl, noindex = false) {
   }
   const jsonLd = indexable ? buildCatalogProductJsonLd(product, canonicalUrl) : null;
   if (jsonLd) {
-    html = html.replace("</head>", `    <script type="application/ld+json" data-server-seo="true">${safeJson(jsonLd)}</script>\n  </head>`);
+    html = html.replace("</head>", () => `    <script type="application/ld+json" data-server-seo="true">${safeJson(jsonLd)}</script>\n  </head>`);
   }
   return { html, robots, jsonLd };
 }
@@ -247,7 +249,7 @@ export default async function handler(request, response) {
   if (!Number.isSafeInteger(id) || id <= 0) { response.statusCode = 400; response.setHeader("Content-Type", "text/plain; charset=utf-8"); response.setHeader("X-Robots-Tag", "noindex,nofollow"); response.end("Invalid medicine identifier."); return; }
   try {
     const [indexHtml, result] = await Promise.all([fetchIndexHtml(request), loadProduct(id, legacy)]);
-    if (!result.product) { response.statusCode = 404; response.setHeader("Content-Type", "text/html; charset=utf-8"); response.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600"); response.setHeader("X-Robots-Tag", "noindex,nofollow,noarchive"); response.end(indexHtml.replace("</head>", '    <meta name="robots" content="noindex,nofollow,noarchive" />\n  </head>')); return; }
+    if (!result.product) { response.statusCode = 404; response.setHeader("Content-Type", "text/html; charset=utf-8"); response.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600"); response.setHeader("X-Robots-Tag", "noindex,nofollow,noarchive"); response.end(indexHtml.replace("</head>", () => '    <meta name="robots" content="noindex,nofollow,noarchive" />\n  </head>')); return; }
     const canonicalUrl = result.noindex ? `${baseUrl}/medicines/${id}` : `${baseUrl}/catalog/${result.product.id}`;
     const rendered = injectMeta(indexHtml, result.product, canonicalUrl, result.noindex);
     response.statusCode = 200; response.setHeader("Content-Type", "text/html; charset=utf-8"); response.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400"); response.setHeader("X-Robots-Tag", rendered.robots); response.end(rendered.html);

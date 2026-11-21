@@ -155,3 +155,32 @@ test("safeJson escapes </script> so names cannot break out of the JSON-LD tag", 
   const product = JSON.parse(raw)["@graph"].find((node) => node["@type"] === "Product");
   assert.equal(product.name, 'Concor</script><script>alert(1)</script>');
 });
+
+test("$' and $& in product fields cannot break out of the JSON-LD script tag", () => {
+  const shell = `<!DOCTYPE html><html><head><title>Medicine Support Hub</title></head><body><div id="root"></div><script>window.__BOOT__=1</script></body></html>`;
+  const rendered = injectMeta(
+    shell,
+    {
+      name_en: "Concor 5mg $' $& $` $$ end",
+      description: "Note $' after head",
+    },
+    canonicalUrl,
+    false,
+  );
+  assert.ok(rendered.jsonLd);
+  const open = rendered.html.indexOf('<script type="application/ld+json"');
+  const close = rendered.html.indexOf("</script>", open);
+  assert.ok(open >= 0 && close > open);
+  const payload = rendered.html.slice(rendered.html.indexOf(">", open) + 1, close);
+  assert.equal(payload.includes("<"), false);
+  assert.equal(payload.includes("</script>"), false);
+  assert.equal(payload.includes("<body>"), false);
+  assert.equal(payload.includes("window.__BOOT__"), false);
+  const product = JSON.parse(payload)["@graph"].find((node) => node["@type"] === "Product");
+  assert.equal(product.name, "Concor 5mg $' $& $` $$ end");
+  assert.equal(product.description, "Note $' after head");
+  // The original boot script in <body> must still be present exactly once after the JSON-LD script.
+  assert.equal((rendered.html.match(/window\.__BOOT__/g) || []).length, 1);
+  assert.match(rendered.html, /<body>[\s\S]*<script>window\.__BOOT__=1<\/script>/);
+});
+
