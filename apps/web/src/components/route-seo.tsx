@@ -404,6 +404,10 @@ export function usePageSeo(definition: SeoDefinition | null) {
   const signature = definition ? JSON.stringify(definition) : "";
   useEffect(() => {
     if (definition) applySeo(definition);
+    else setManagedJsonLd(null);
+    return () => {
+      setManagedJsonLd(null);
+    };
   }, [signature]);
 }
 function isPrivatePath(path: string) {

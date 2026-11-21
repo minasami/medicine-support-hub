@@ -147,7 +147,13 @@ function gtinField(gtin: string): Pick<ProductJsonLd, "gtin" | "gtin8" | "gtin12
 }
 
 export function serializeJsonLd(value: unknown): string {
-  return JSON.stringify(value).replace(/</g, "\\u003c");
+  if (value === undefined) return "null";
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }
 
 /**
@@ -182,8 +188,9 @@ export function buildProductJsonLd(source: ProductJsonLdSource): ProductJsonLd |
 
   const manufacturer = trimText(source.manufacturer);
   if (manufacturer) {
+    // Use the stored company string as manufacturer only. It may be a toll or
+    // contract manufacturer, so it is not also copied into brand.
     jsonLd.manufacturer = { "@type": "Organization", name: manufacturer };
-    jsonLd.brand = { "@type": "Brand", name: manufacturer };
   }
 
   const gtin = verifiedGtin(source.barcode);
@@ -220,4 +227,102 @@ export function productJsonLdHasForbiddenKeys(value: unknown): string[] {
 export function isProductDetailPath(path: string): boolean {
   const pathname = String(path || "").split("#")[0].split("?")[0];
   return /^\/(catalog|medicines|medicine|drug)\/[^/]+\/?$/.test(pathname);
+}
+
+export const PRODUCT_INDEX_ROBOTS =
+  "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
+export const PRODUCT_NOINDEX_ROBOTS = "noindex,follow,noarchive";
+export const PRODUCT_UNAVAILABLE_ROBOTS = "noindex,nofollow,noarchive";
+
+/** A visible title is used as JSON-LD name only when it matches a real name field. */
+export function verifiedVisibleName(
+  source: ProductJsonLdSource,
+  visibleName?: string | null,
+): string | null {
+  const visible = trimText(visibleName);
+  if (!visible) return null;
+  const allowed = uniqueNames(source.name_en, source.name_ar, source.scientific_name);
+  const key = visible.toLocaleLowerCase();
+  return allowed.some((name) => name.toLocaleLowerCase() === key) ? visible : null;
+}
+
+export type ProductPageSeoInput = {
+  waiting?: boolean;
+  error?: string | null;
+  product: ProductJsonLdSource | null;
+  visibleName?: string | null;
+  blocked?: boolean;
+  fallbackPath?: string | null;
+};
+
+export type ProductPageSeo = {
+  title: string;
+  description: string;
+  robots: string;
+  canonicalPath: string;
+  type?: "product";
+  image?: string | null;
+  jsonLd: ProductJsonLd | null;
+};
+
+/**
+ * SEO + JSON-LD for a catalog/medicine detail page.
+ * Hidden, unpublished, blocked, missing, or errored records never emit Product JSON-LD
+ * and are noindexed. JSON-LD name never falls back to an internal record id.
+ */
+export function buildProductPageSeo(input: ProductPageSeoInput): ProductPageSeo {
+  const fallbackPath = trimText(input.fallbackPath) || "/";
+  if (input.waiting) {
+    return {
+      title: "Medicine Support Hub",
+      description: "Medicine product details on Medicine Support Hub.",
+      robots: PRODUCT_NOINDEX_ROBOTS,
+      canonicalPath: fallbackPath,
+      jsonLd: null,
+    };
+  }
+  if (input.error || !input.product) {
+    return {
+      title: "Product not available | Medicine Support Hub",
+      description: "This product is not available in the public catalog.",
+      robots: PRODUCT_UNAVAILABLE_ROBOTS,
+      canonicalPath: fallbackPath,
+      jsonLd: null,
+    };
+  }
+
+  const product = input.product;
+  const urlId = productUrlId({ ...product, id: product.id });
+  const canonicalPath = urlId ? new URL(drugDeepLink(urlId)).pathname : fallbackPath;
+  const visible = trimText(input.visibleName);
+  const titleName = visible || uniqueNames(product.name_en, product.name_ar, product.scientific_name)[0] || "Product";
+  const description = trimText(product.description) || titleName;
+  const image = absoluteProductImageUrl(product.image_url);
+
+  if (input.blocked) {
+    return {
+      title: `${titleName} | Medicine Support Hub`,
+      description,
+      robots: PRODUCT_NOINDEX_ROBOTS,
+      canonicalPath,
+      type: "product",
+      image,
+      jsonLd: null,
+    };
+  }
+
+  const jsonLd = buildProductJsonLd({
+    ...product,
+    name: verifiedVisibleName(product, input.visibleName) || undefined,
+  });
+
+  return {
+    title: `${titleName} | Medicine Support Hub`,
+    description,
+    canonicalPath,
+    type: "product",
+    image,
+    robots: PRODUCT_INDEX_ROBOTS,
+    jsonLd,
+  };
 }

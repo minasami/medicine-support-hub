@@ -5,6 +5,7 @@ import { drugDeepLink } from "./public-site.ts";
 import {
   absoluteProductImageUrl,
   buildProductJsonLd,
+  buildProductPageSeo,
   gtinCheckDigit,
   productJsonLdHasForbiddenKeys,
   serializeJsonLd,
@@ -20,6 +21,7 @@ const routeSeo = readFileSync(new URL("../components/route-seo.tsx", import.meta
 const GTIN13 = "4006381333931";
 const GTIN12 = "036000291452"; // classic UPC example
 const GTIN8 = "73513537";
+const GTIN14 = "01234567890128";
 
 test("valid GTINs are accepted and invalid barcodes are omitted", () => {
   assert.equal(gtinCheckDigit(GTIN13.slice(0, -1)), Number(GTIN13.slice(-1)));
@@ -28,6 +30,7 @@ test("valid GTINs are accepted and invalid barcodes are omitted", () => {
   assert.equal(verifiedGtin("4006-3813-3393-1"), GTIN13);
   assert.equal(verifiedGtin(GTIN12), GTIN12);
   assert.equal(verifiedGtin(GTIN8), GTIN8);
+  assert.equal(verifiedGtin(GTIN14), GTIN14);
   assert.equal(verifiedGtin("123"), null);
   assert.equal(verifiedGtin("4006381333932"), null); // bad check digit
   assert.equal(verifiedGtin("0000000000000"), null);
@@ -59,7 +62,7 @@ test("buildProductJsonLd emits only verified Product fields and no offers", () =
   assert.equal(jsonLd.description, "Beta blocker film-coated tablets.");
   assert.equal(jsonLd.image, "https://medicinesupport.app/packshots/concor-5.png");
   assert.deepEqual(jsonLd.manufacturer, { "@type": "Organization", name: "Minapharm" });
-  assert.deepEqual(jsonLd.brand, { "@type": "Brand", name: "Minapharm" });
+  assert.equal("brand" in jsonLd, false);
   assert.equal(jsonLd.url, drugDeepLink(1002));
   assert.equal(jsonLd.gtin13, GTIN13);
   assert.equal("gtin" in jsonLd, false);
@@ -138,9 +141,9 @@ test("absoluteProductImageUrl accepts only http(s) or site-relative paths", () =
 });
 
 test("medicine detail page wires Product JSON-LD and keeps the EDA registration label", () => {
-  assert.match(detail, /buildProductJsonLd/);
+  assert.match(detail, /buildProductPageSeo/);
   assert.match(detail, /usePageSeo/);
-  assert.match(detail, /serializeJsonLd|jsonLd/);
+  assert.match(detail, /productSeo/);
   assert.match(detail, /EDA registration/);
   assert.doesNotMatch(detail, /offers\s*:/);
   assert.doesNotMatch(detail, /"AggregateOffer"|"Offer"/);
@@ -158,3 +161,86 @@ test("product detail paths are owned by the page, not the generic RouteSeo fallb
   assert.equal(isProductDetailPath("/marketplace"), false);
   assert.equal(isProductDetailPath("/"), false);
 });
+
+test("productJsonLdHasForbiddenKeys detects merchant-listing properties", () => {
+  const hits = productJsonLdHasForbiddenKeys({
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: "Concor 5mg",
+    offers: {
+      "@type": "AggregateOffer",
+      price: "10",
+      priceCurrency: "EGP",
+      availability: "https://schema.org/InStock",
+      shippingDetails: { "@type": "OfferShippingDetails" },
+      hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy" },
+      lowPrice: "8",
+      offerCount: 2,
+    },
+  });
+  for (const key of [
+    "offers",
+    "AggregateOffer",
+    "price",
+    "priceCurrency",
+    "availability",
+    "shippingDetails",
+    "hasMerchantReturnPolicy",
+    "lowPrice",
+    "offerCount",
+  ]) {
+    assert.ok(hits.includes(key), `expected to flag ${key}, got ${hits.join(",")}`);
+  }
+  assert.deepEqual(productJsonLdHasForbiddenKeys(buildProductJsonLd({ name_en: "Concor 5mg", canonical_id: 1002 })), []);
+});
+
+test("hidden or unpublished products are noindexed and omit Product JSON-LD", () => {
+  const record = {
+    name_en: "Concor 5mg",
+    name_ar: "كونكور 5 مجم",
+    manufacturer: "Minapharm",
+    barcode: GTIN13,
+    canonical_id: 1002,
+  };
+
+  const blocked = buildProductPageSeo({
+    product: record,
+    visibleName: "Concor 5mg",
+    blocked: true,
+  });
+  assert.equal(blocked.jsonLd, null);
+  assert.match(blocked.robots, /noindex/);
+  assert.equal(blocked.title, "Concor 5mg | Medicine Support Hub");
+
+  const missing = buildProductPageSeo({
+    error: "Product not found",
+    product: null,
+    fallbackPath: "/drug/1002",
+  });
+  assert.equal(missing.jsonLd, null);
+  assert.equal(missing.robots, "noindex,nofollow,noarchive");
+
+  const errored = buildProductPageSeo({
+    error: "network down",
+    product: record,
+    visibleName: "Concor 5mg",
+  });
+  assert.equal(errored.jsonLd, null);
+  assert.match(errored.robots, /noindex/);
+
+  const nameless = buildProductPageSeo({
+    product: { id: "med_1002", canonical_id: 1002, barcode: GTIN13 },
+    visibleName: "med_1002",
+  });
+  assert.equal(nameless.jsonLd, null, "internal ids must not become Product.name");
+
+  const live = buildProductPageSeo({
+    product: record,
+    visibleName: "كونكور 5 مجم",
+  });
+  assert.ok(live.jsonLd);
+  assert.equal(live.jsonLd?.name, "كونكور 5 مجم");
+  assert.equal(live.robots.startsWith("index,"), true);
+  assert.deepEqual(productJsonLdHasForbiddenKeys(live.jsonLd), []);
+});
+
