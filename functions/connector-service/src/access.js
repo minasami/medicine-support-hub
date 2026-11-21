@@ -228,17 +228,6 @@ export function isConsumerRetailLot(provider, lot) {
   return provider.role === "retailer" && lot.product_class === "fmcg";
 }
 
-export function isMedicineInquiry(items, body = {}) {
-  const classes = [clip(body.product_class, 32), ...(items || []).map((item) => clip(item?.product_class, 32))].filter(
-    Boolean,
-  );
-  if (classes.some((value) => MEDICINE_CLASSES.has(value))) return true;
-  if (clip(body.medicine_id, 64) || (items || []).some((item) => item?.medicine_id)) return true;
-  if (classes.includes("fmcg") && classes.every((value) => value === "fmcg")) return false;
-  // Fail closed when the class is missing or mixed: treat as a medicine inquiry.
-  return true;
-}
-
 export function publicProvider(provider, originLat, originLng) {
   if (!provider) return null;
   const distance_km = haversineKm(originLat, originLng, provider.lat, provider.lng);

@@ -46,14 +46,19 @@ async function requireActiveProviderOperator(store, account, provider, env = {})
   return account;
 }
 
-async function isPrivilegedBuyer(store, account, env = {}) {
-  if (!account?.$id) return false;
-  if (isConnectorAdmin(account, env)) return true;
+async function buyerAccess(store, account, env = {}) {
+  if (!account?.$id) return { privileged: false, fmcgOnly: false };
+  if (isConnectorAdmin(account, env)) return { privileged: true, fmcgOnly: false };
   const providers = await store.listActiveProviders(200);
+  let member = false;
+  let hasNonRetailer = false;
   for (const provider of providers) {
-    if (await isProviderOperator(store, account, provider, env)) return true;
+    if (!(await isProviderOperator(store, account, provider, env))) continue;
+    member = true;
+    if (provider.role !== "retailer") hasNonRetailer = true;
   }
-  return false;
+  if (!member) return { privileged: false, fmcgOnly: false };
+  return { privileged: true, fmcgOnly: !hasNonRetailer };
 }
 
 function requireRole(value) {
@@ -99,6 +104,7 @@ function parseItems(raw) {
       sku_label: clip(item?.sku_label || item?.name, 200),
       quantity,
       product_class: productClass,
+      lot_id: clip(item?.lot_id, 36),
     };
   });
   if (cleaned.some((item) => !item.medicine_id && !item.sku_label)) {
@@ -112,27 +118,32 @@ function parseItems(raw) {
 }
 
 async function assertRetailerFmcgInquiry(store, provider, items, body) {
-  const declared = [clip(body.product_class, 32), ...items.map((item) => item.product_class)].filter(Boolean);
-  if (declared.some((value) => value !== "fmcg") || items.some((item) => item.product_class !== "fmcg")) {
+  const reject = () => {
     throw new ConnectorError(400, "Medicine inquiries can only be sent to a licensed pharmacy.");
-  }
-  const lotId = clip(body.lot_id, 36);
-  if (lotId) {
-    const lot = await store.getLot(lotId);
-    if (!lot || lot.provider_id !== provider.$id || !lot.active || lot.product_class !== "fmcg") {
-      throw new ConnectorError(400, "Medicine inquiries can only be sent to a licensed pharmacy.");
+  };
+  if (clip(body.product_class, 32) && clip(body.product_class, 32) !== "fmcg") reject();
+  const bodyLotId = clip(body.lot_id, 36);
+  let bodyLot = null;
+  if (bodyLotId) {
+    bodyLot = await store.getLot(bodyLotId);
+    if (!bodyLot || bodyLot.provider_id !== provider.$id || !bodyLot.active || bodyLot.product_class !== "fmcg") {
+      reject();
     }
   }
-  const medicineIds = new Set(
-    [clip(body.medicine_id, 64), ...items.map((item) => item.medicine_id)].map((id) => String(id || "").trim()).filter(Boolean),
-  );
-  if (medicineIds.size) {
-    const lots = await store.listLotsByProvider(provider.$id, 200);
-    for (const medicineId of medicineIds) {
-      const matches = lots.filter((lot) => lot.active && String(lot.medicine_id || "") === medicineId);
-      if (!matches.length || matches.some((lot) => lot.product_class !== "fmcg")) {
-        throw new ConnectorError(400, "Medicine inquiries can only be sent to a licensed pharmacy.");
-      }
+  for (const item of items) {
+    if (item.product_class !== "fmcg") reject();
+    const lotId = item.lot_id || bodyLotId;
+    const medicineId = item.medicine_id || clip(body.medicine_id, 64);
+    if (lotId) {
+      const lot = lotId === bodyLotId && bodyLot ? bodyLot : await store.getLot(lotId);
+      if (!lot || lot.provider_id !== provider.$id || !lot.active || lot.product_class !== "fmcg") reject();
+      if (bodyLotId && lot.$id !== bodyLotId) reject();
+      if (medicineId && lot.medicine_id && String(lot.medicine_id) !== medicineId) reject();
+    } else if (medicineId) {
+      const lots = await store.listActiveLotsByProviderMedicine(provider.$id, medicineId, 20);
+      if (!lots.length || lots.some((lot) => lot.product_class !== "fmcg")) reject();
+    } else {
+      reject();
     }
   }
 }
@@ -170,7 +181,8 @@ export async function handleAction(store, action, body, account, env = {}) {
   if (!name) throw new ConnectorError(400, "Missing action.");
 
   if (name === "list_availability") {
-    const wholesale = await isPrivilegedBuyer(store, account, env);
+    const access = await buyerAccess(store, account, env);
+    const wholesale = access.privileged;
     const medicineId = clip(body.medicine_id, 64);
     const originLat = asNumber(body.origin_lat);
     const originLng = asNumber(body.origin_lng);
@@ -189,6 +201,7 @@ export async function handleAction(store, action, body, account, env = {}) {
       const provider = byId.get(lot.provider_id);
       if (!provider || !provider.active || !lot.active) continue;
       if (!wholesale && !isConsumerRetailLot(provider, lot)) continue;
+      if (wholesale && access.fmcgOnly && lot.product_class !== "fmcg") continue;
       rows.push({
         provider: publicProvider(provider, originLat, originLng),
         lot: publicLot(lot, { wholesale }),
@@ -208,8 +221,8 @@ export async function handleAction(store, action, body, account, env = {}) {
       throw new ConnectorError(400, "Buyer type must be b2c or b2b.");
     }
     if (buyerType === "b2b") {
-      const privileged = await isPrivilegedBuyer(store, user, env);
-      if (!privileged) {
+      const access = await buyerAccess(store, user, env);
+      if (!access.privileged) {
         throw new ConnectorError(403, "Only onboarded provider teams or administrators can send a B2B inquiry.");
       }
     }
@@ -218,9 +231,9 @@ export async function handleAction(store, action, body, account, env = {}) {
       if (provider.role === "warehouse" || provider.role === "distributor" || provider.role === "manufacturer") {
         throw new ConnectorError(400, "Consumer inquiries can only be sent to a licensed retail pharmacy, or to a retailer for FMCG.");
       }
-      if (provider.role === "retailer") {
-        await assertRetailerFmcgInquiry(store, provider, items, body);
-      }
+    }
+    if (provider.role === "retailer") {
+      await assertRetailerFmcgInquiry(store, provider, items, body);
     }
     const encodedItems = JSON.stringify(items);
     if (encodedItems.length > 8000) {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleAction } from "./actions.js";
+import { runPublicAvailability } from "./availability-main.js";
 import {
   asNumber,
   assertActionAllowed,
@@ -646,5 +647,162 @@ test("numeric and expiry inputs reject invalid values and emit ISO expiry", () =
   const iso = parseExpiry("2027/06/01");
   assert.equal(iso, new Date("2027/06/01").toISOString());
   assert.match(iso, /T/);
+});
+
+test("a retailer inquiry must be anchored to an active FMCG lot; sku-only and mixed items are rejected", async () => {
+  const store = createMemoryStore();
+  const retailer = await handleAction(
+    store,
+    "admin_upsert_provider",
+    {
+      display_name: "Corner Shop 2",
+      role: "retailer",
+      licence_number: "RT-2",
+      city: "Cairo",
+      member_ids: [member.$id],
+    },
+    admin,
+    env(),
+  );
+  const lot = await handleAction(
+    store,
+    "upsert_stock_lot",
+    { provider_id: retailer.provider.$id, sku_label: "Soap", quantity: 4, product_class: "fmcg", medicine_id: "soap-2" },
+    member,
+    env(),
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: retailer.provider.$id,
+          buyer_type: "b2c",
+          items: [{ sku_label: "Concor 5mg Rx", quantity: 1, product_class: "fmcg" }],
+        },
+        shopper,
+        env(),
+      ),
+    /licensed pharmacy/,
+  );
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: retailer.provider.$id,
+          buyer_type: "b2c",
+          items: [
+            { medicine_id: "soap-2", sku_label: "Soap", quantity: 1, product_class: "fmcg", lot_id: lot.lot.$id },
+            { sku_label: "Concor 5mg Rx", quantity: 1, product_class: "fmcg" },
+          ],
+        },
+        shopper,
+        env(),
+      ),
+    /licensed pharmacy/,
+  );
+  const ok = await handleAction(
+    store,
+    "create_inquiry",
+    {
+      provider_id: retailer.provider.$id,
+      buyer_type: "b2c",
+      lot_id: lot.lot.$id,
+      medicine_id: "soap-2",
+      items: [{ medicine_id: "soap-2", sku_label: "Soap", quantity: 1, product_class: "fmcg", lot_id: lot.lot.$id }],
+    },
+    shopper,
+    env(),
+  );
+  assert.equal(ok.inquiry.status, "sent");
+});
+
+test("a retailer-only operator cannot see or inquire about wholesale medicine lots", async () => {
+  const store = createMemoryStore();
+  const pharmacy = await onboard(store);
+  const retailer = await handleAction(
+    store,
+    "admin_upsert_provider",
+    {
+      display_name: "FMCG Shop",
+      role: "retailer",
+      licence_number: "RT-3",
+      city: "Cairo",
+      member_ids: [stranger.$id],
+    },
+    admin,
+    env(),
+  );
+  await handleAction(
+    store,
+    "upsert_stock_lot",
+    { provider_id: pharmacy.$id, sku_label: "Concor", quantity: 8, discount_percent: 15, product_class: "medicine_rx", medicine_id: "1002" },
+    member,
+    env(),
+  );
+  await handleAction(
+    store,
+    "upsert_stock_lot",
+    { provider_id: retailer.provider.$id, sku_label: "Soap", quantity: 4, product_class: "fmcg", medicine_id: "soap-3" },
+    stranger,
+    env(),
+  );
+  const listed = await handleAction(store, "list_availability", { medicine_id: "1002", sort: "discount" }, stranger, env());
+  assert.equal(listed.rows.length, 0);
+  const fmcg = await handleAction(store, "list_availability", { medicine_id: "soap-3" }, stranger, env());
+  assert.equal(fmcg.rows.length, 1);
+  assert.equal(fmcg.wholesale, true);
+  assert.equal(fmcg.rows[0].lot.quantity, 4);
+  await assert.rejects(
+    () =>
+      handleAction(
+        store,
+        "create_inquiry",
+        {
+          provider_id: retailer.provider.$id,
+          buyer_type: "b2b",
+          items: [{ medicine_id: "1002", sku_label: "Concor", quantity: 1, product_class: "medicine_rx" }],
+        },
+        member,
+        env(),
+      ),
+    /licensed pharmacy/,
+  );
+});
+
+test("the public availability entrypoint ignores JWTs and rejects writes", async () => {
+  const store = createMemoryStore();
+  const replies = [];
+  const res = {
+    json(body, status) {
+      replies.push({ body, status });
+      return { body, status };
+    },
+  };
+  await runPublicAvailability({
+    req: {
+      method: "POST",
+      body: { action: "admin_upsert_provider" },
+      headers: { "x-appwrite-user-jwt": "a".repeat(40) },
+    },
+    res,
+    store,
+  });
+  assert.equal(replies.at(-1).status, 403);
+  await runPublicAvailability({
+    req: {
+      method: "POST",
+      body: { action: "list_availability", medicine_id: "1002", jwt: "body-jwt-should-be-ignored", sort: "discount" },
+      headers: { "x-appwrite-user-jwt": "a".repeat(40) },
+    },
+    res,
+    store,
+  });
+  assert.equal(replies.at(-1).status, 200);
+  assert.equal(replies.at(-1).body.empty, true);
+  assert.equal(replies.at(-1).body.wholesale, false);
 });
 

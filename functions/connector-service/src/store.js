@@ -50,7 +50,9 @@ export function createMemoryStore() {
       return providers.slice(0, limit);
     },
     async getProvider(id) {
-      return providers.find((row) => row.$id === id) || null;
+      const key = String(id || "").trim();
+      if (!key) return null;
+      return providers.find((row) => row.$id === key) || null;
     },
     async createProvider(row) {
       const saved = { ...row, $id: uid("prv", row.display_name) };
@@ -75,8 +77,23 @@ export function createMemoryStore() {
     async listLotsByProvider(providerId, limit = 200) {
       return lots.filter((row) => row.provider_id === providerId).slice(0, limit);
     },
+    async listActiveLotsByProviderMedicine(providerId, medicineId, limit = 20) {
+      const provider = String(providerId || "").trim();
+      const medicine = String(medicineId || "").trim();
+      if (!provider || !medicine) return [];
+      return lots
+        .filter(
+          (row) =>
+            row.active &&
+            row.provider_id === provider &&
+            String(row.medicine_id || "") === medicine,
+        )
+        .slice(0, limit);
+    },
     async getLot(id) {
-      return lots.find((row) => row.$id === id) || null;
+      const key = String(id || "").trim();
+      if (!key) return null;
+      return lots.find((row) => row.$id === key) || null;
     },
     async createLot(row) {
       const saved = { ...row, $id: uid("lot", `${row.provider_id}:${row.sku_label}`) };
@@ -95,7 +112,9 @@ export function createMemoryStore() {
       return saved;
     },
     async getInquiry(id) {
-      return inquiries.find((row) => row.$id === id) || null;
+      const key = String(id || "").trim();
+      if (!key) return null;
+      return inquiries.find((row) => row.$id === key) || null;
     },
     async updateInquiry(id, row) {
       const index = inquiries.findIndex((item) => item.$id === id);
@@ -129,8 +148,10 @@ export function createAppwriteStore(request) {
   }
 
   async function get(collection, id) {
+    const docId = String(id || "").trim();
+    if (!docId) return null;
     try {
-      return documentOf(await request(`${col(collection)}/${encodeURIComponent(id)}`));
+      return documentOf(await request(`${col(collection)}/${encodeURIComponent(docId)}`));
     } catch (error) {
       if (error?.status === 404) return null;
       throw error;
@@ -186,6 +207,17 @@ export function createAppwriteStore(request) {
     },
     async listLotsByProvider(providerId, limit = 200) {
       return list(COLLECTIONS.lots, [qEqual("provider_id", providerId), qLimit(limit), qOrderDesc("updated_at")]);
+    },
+    async listActiveLotsByProviderMedicine(providerId, medicineId, limit = 20) {
+      const provider = String(providerId || "").trim();
+      const medicine = String(medicineId || "").trim();
+      if (!provider || !medicine) return [];
+      return list(COLLECTIONS.lots, [
+        qEqual("provider_id", provider),
+        qEqual("medicine_id", medicine),
+        qEqual("active", true),
+        qLimit(limit),
+      ]);
     },
     async getLot(id) {
       return get(COLLECTIONS.lots, id);

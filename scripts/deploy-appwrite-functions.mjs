@@ -198,9 +198,24 @@ async function functionExists(id) {
 }
 
 async function ensureFunction(fn, runtime) {
+  const settings = {
+    name: fn.name,
+    execute: fn.execute,
+    scopes: fn.scopes || [],
+    timeout: fn.timeout || 60,
+    enabled: fn.enabled !== false,
+    logging: fn.logging !== false,
+    entrypoint: fn.entrypoint || "src/main.js",
+    commands: fn.commands || "npm install",
+  };
   const exists = await functionExists(fn.$id);
   if (exists) {
-    console.log(`  ✓ function exists: ${fn.$id}`);
+    if (dryRun) {
+      console.log(`  [dry-run] would sync settings for ${fn.$id}`, settings);
+      return;
+    }
+    await api(`/functions/${fn.$id}`, { method: "PUT", body: settings });
+    console.log(`  ✓ function exists (settings synced): ${fn.$id}`);
     return;
   }
   if (dryRun) {

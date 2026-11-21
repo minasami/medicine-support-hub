@@ -132,12 +132,14 @@ export function FindNearbyAvailability({
         buyer_type: buyerType,
         medicine_id: medicineId || row.lot.medicine_id,
         product_class: row.lot.product_class,
+        lot_id: row.lot.$id,
         items: [
           {
             medicine_id: medicineId || row.lot.medicine_id,
             sku_label: skuLabel || row.lot.sku_label,
             quantity: 1,
             product_class: row.lot.product_class,
+            lot_id: row.lot.$id,
           },
         ],
         message: drafts[key] || "",

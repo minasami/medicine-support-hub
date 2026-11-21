@@ -23,19 +23,24 @@ function parseBody(req) {
   }
 }
 
-export default async ({ req, res, log, error }) => {
+export async function runPublicAvailability({ req, res, log, error, store }) {
   const CORS = corsHeadersFor(req);
   if (req.method === "OPTIONS") return res.json({ ok: true }, 204, CORS);
   const body = parseBody(req) || {};
-  const endpoint = endpointOf(process.env);
-  const project = projectOf(process.env);
-  const key = apiKeyFrom(req.headers, process.env);
   try {
     if (String(body.action || "").trim() !== "list_availability") {
       throw new ConnectorError(403, "This function only lists availability.");
     }
-    const store = createAppwriteStore(createRequester({ endpoint, project, key }));
-    const result = await handleAction(store, "list_availability", body, null, process.env);
+    const db =
+      store ||
+      createAppwriteStore(
+        createRequester({
+          endpoint: endpointOf(process.env),
+          project: projectOf(process.env),
+          key: apiKeyFrom(req.headers, process.env),
+        }),
+      );
+    const result = await handleAction(db, "list_availability", body, null, process.env);
     return res.json(result, 200, CORS);
   } catch (err) {
     const status = Number(err?.status || 500);
@@ -44,4 +49,6 @@ export default async ({ req, res, log, error }) => {
     else log?.(message);
     return res.json({ ok: false, error: message }, status, CORS);
   }
-};
+}
+
+export default async (ctx) => runPublicAvailability(ctx);
