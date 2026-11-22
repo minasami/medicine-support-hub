@@ -42,6 +42,8 @@ import {
   resolvePublicRecord,
   type PublicResolution,
 } from "@/lib/publication-eligibility";
+import { usePageSeo } from "@/components/route-seo";
+import { buildProductPageSeo } from "@/lib/product-jsonld";
 
 type Product = {
   id: string;
@@ -332,6 +334,37 @@ export default function MedicineDetailPage() {
     return searchWhoEmlLocal(q, 3, 70);
   }, [product]);
 
+  const productTitle = product
+    ? (ar ? product.name_ar || product.name_en : product.name_en || product.name_ar) ||
+      product.scientific_name ||
+      product.id
+    : "";
+  const productSeo = useMemo(() => {
+    const waiting = loading || (publicBlocked && (authLoading || !resolution || resolution.kind === "redirect"));
+    const fallbackPath = typeof window !== "undefined" ? window.location.pathname : "/";
+    return buildProductPageSeo({
+      waiting,
+      error,
+      product: product
+        ? {
+            name_en: product.name_en,
+            name_ar: product.name_ar,
+            scientific_name: product.scientific_name,
+            description: product.description,
+            image_url: product.image_url,
+            manufacturer: product.manufacturer,
+            barcode: product.barcode,
+            canonical_id: product.canonical_id,
+            id: product.canonical_id || id || product.id,
+          }
+        : null,
+      visibleName: productTitle,
+      blocked: Boolean(blocked),
+      fallbackPath,
+    });
+  }, [loading, publicBlocked, authLoading, resolution, product, productTitle, id, blocked, error]);
+  usePageSeo(productSeo);
+
   if (loading || (publicBlocked && (authLoading || !resolution || resolution.kind === "redirect"))) {
     return (
       <main className="mx-auto max-w-3xl p-6" dir={ar ? "rtl" : "ltr"}>
@@ -408,10 +441,7 @@ export default function MedicineDetailPage() {
     );
   }
 
-  const title =
-    (ar ? product.name_ar || product.name_en : product.name_en || product.name_ar) ||
-    product.scientific_name ||
-    product.id;
+  const title = productTitle;
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-4 pb-16" dir={ar ? "rtl" : "ltr"}>

@@ -60,6 +60,9 @@ jobs:
       - name: Product QR and scan payload regressions
         run: pnpm test:product-qr
 
+      - name: Product structured data (no offers)
+        run: pnpm test:product-jsonld
+
       - name: Typecheck
         run: pnpm run typecheck
 
