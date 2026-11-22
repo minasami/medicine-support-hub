@@ -949,7 +949,7 @@ export async function fetchAlternativeSeedRecords(
       ...(useNotEqual
         ? [{ method: "notEqual", attribute: "scientific_name", values: [ACTIVE_INGREDIENT_PLACEHOLDER] }]
         : []),
-      { method: "limit", values: [pageSize] },
+      { method: "limit", values: [Math.min(pageSize, scanCap - offset)] },
       { method: "offset", values: [offset] },
       { method: "orderAsc", attribute: "canonical_id" },
       { method: "select", values: MEDICINE_SEO_SELECT },
@@ -1015,9 +1015,18 @@ export async function expandAlternativeCandidates(
     return true;
   };
   for (const record of subjects) add(record);
-  const requestedNames = Array.isArray(ingredientNames)
-    ? ingredientNames.filter((name) => ingredientKey({ scientific_name: name }))
-    : uniqueRecordedIngredients(catalog);
+  const requestedNames = [];
+  if (Array.isArray(ingredientNames)) {
+    const seen = new Set();
+    for (const name of ingredientNames) {
+      const key = ingredientKey({ scientific_name: name });
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      requestedNames.push(String(name).trim());
+    }
+  } else {
+    requestedNames.push(...uniqueRecordedIngredients(catalog));
+  }
   const names = requestedNames.slice(0, Math.max(0, queryLimit));
   let added = 0;
   for (const name of names) {

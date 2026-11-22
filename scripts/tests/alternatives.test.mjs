@@ -190,6 +190,14 @@ describe("alternatives URL and grouping", () => {
     assert.equal(seo.path, "/alternatives/1002");
     assert.equal(seo.canonicalPath, "/alternatives/1002");
     assert.match(JSON.stringify(seo.jsonLd), /alternatives\/1002/);
+    const urls = (seo.jsonLd?.itemListElement || []).map((entry) => entry?.item?.url);
+    assert.deepEqual([...urls].sort(), [
+      "https://medicinesupport.app/drug/1002",
+      "https://medicinesupport.app/drug/8001",
+      "https://medicinesupport.app/drug/8002",
+    ]);
+    assert.equal(new Set(urls).size, urls.length);
+    assert.equal(seo.jsonLd?.numberOfItems, 3);
   });
 
 });

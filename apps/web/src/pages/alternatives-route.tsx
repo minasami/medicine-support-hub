@@ -7,6 +7,6 @@ import RelatedProductsPage from "@/pages/related-products";
 export default function AlternativesRoute() {
   const [, params] = useRoute("/alternatives/:value");
   const canonicalId = parseMedicineAlternativesId(params?.value);
-  if (canonicalId) return <MedicineAlternativesPage canonicalId={canonicalId} />;
+  if (canonicalId) return <MedicineAlternativesPage key={canonicalId} canonicalId={canonicalId} />;
   return <RelatedProductsPage />;
 }

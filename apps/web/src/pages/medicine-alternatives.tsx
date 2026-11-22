@@ -115,32 +115,46 @@ export default function MedicineAlternativesPage({ canonicalId }: { canonicalId:
     };
   }, [canonicalId]);
 
-  const subjectRecord = subject ? asAlternativeRecord(subject) : null;
-  const unavailable = !loading && (!subjectRecord || Boolean(publicationBlock(subject)) || Boolean(error));
+  const loadedSubject =
+    subject && canonicalMedicineId(subject) === canonicalId ? subject : null;
+  const isLoadingCurrent = loading || (subject != null && !loadedSubject);
+  const subjectRecord = loadedSubject ? asAlternativeRecord(loadedSubject) : null;
+  const currentAlternatives = loadedSubject ? alternatives : [];
+  const unavailable =
+    !isLoadingCurrent &&
+    (!subjectRecord || Boolean(publicationBlock(loadedSubject)) || Boolean(error));
   const seo = useMemo(
     () =>
       buildAlternativesPageSeo({
-        waiting: loading,
+        waiting: isLoadingCurrent,
         unavailable,
         subject: subjectRecord,
-        alternatives,
+        alternatives: currentAlternatives,
         fallbackPath: medicineAlternativesPath(canonicalId),
       }),
-    [loading, unavailable, subjectRecord, alternatives, canonicalId],
+    [isLoadingCurrent, unavailable, subjectRecord, currentAlternatives, canonicalId],
   );
-  usePageSeo(seo, { skip: loading });
+  usePageSeo(seo, { skip: isLoadingCurrent });
 
   useEffect(() => {
-    if (loading || !subjectRecord || !hasEnoughAlternatives(alternatives)) return;
-    const seed = pickCanonicalAlternativeSeed([subjectRecord, ...alternatives]);
+    if (
+      isLoadingCurrent ||
+      unavailable ||
+      !subjectRecord ||
+      canonicalMedicineId(subjectRecord) !== canonicalId ||
+      !hasEnoughAlternatives(currentAlternatives)
+    ) {
+      return;
+    }
+    const seed = pickCanonicalAlternativeSeed([subjectRecord, ...currentAlternatives]);
     const seedId = canonicalMedicineId(seed);
     if (seedId != null && seedId !== canonicalId) {
       setLocation(medicineAlternativesPath(seedId), { replace: true });
     }
-  }, [loading, subjectRecord, alternatives, canonicalId, setLocation]);
+  }, [isLoadingCurrent, unavailable, subjectRecord, currentAlternatives, canonicalId, setLocation]);
 
   const name = alternativesDisplayName(subjectRecord);
-  const groups = subjectRecord ? groupAlternatives(subjectRecord, alternatives) : [];
+  const groups = subjectRecord ? groupAlternatives(subjectRecord, currentAlternatives) : [];
   const inn = subjectRecord ? String(subjectRecord.scientific_name || "").trim() : "";
   const productHref = subjectRecord?.canonical_id
     ? medicineProductPath(subjectRecord.canonical_id)

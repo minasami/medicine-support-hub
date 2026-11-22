@@ -378,11 +378,15 @@ export function buildAlternativesPageSeo(input: {
     };
   }
   const requested = input.subject;
-  const alternatives = Array.isArray(input.alternatives) ? input.alternatives : [];
+  const rawAlternatives = Array.isArray(input.alternatives) ? input.alternatives : [];
   const subject =
-    requested && hasEnoughAlternatives(alternatives)
-      ? pickCanonicalAlternativeSeed([requested, ...alternatives]) || requested
+    requested && hasEnoughAlternatives(rawAlternatives)
+      ? pickCanonicalAlternativeSeed([requested, ...rawAlternatives]) || requested
       : requested;
+  const alternatives =
+    requested && subject && canonicalMedicineId(subject) !== canonicalMedicineId(requested)
+      ? collectSameIngredientAlternatives(subject, [requested, ...rawAlternatives])
+      : rawAlternatives;
   const name = alternativesDisplayName(subject);
   const id = canonicalMedicineId(subject);
   if (input.unavailable || !subject || !name || id == null) {
