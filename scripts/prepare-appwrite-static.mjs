@@ -113,5 +113,5 @@ await fs.writeFile(
 );
 
 console.log(
-  `Prepared Appwrite static output: ${seo.staticRoutes} static SEO shells, ${seo.products} product pages (cap ${seo.productLimit}), ${seo.companies} company pages (cap ${seo.companyLimit}), ${seo.alternatives} alternatives pages (cap ${seo.alternativesLimit}), sitemaps [${seo.sitemaps.files.join(", ")}], rewrote ${rewrittenFiles} public-origin files, added an Appwrite-safe integration status, and created 404.html.`,
+  `Prepared Appwrite static output: ${seo.staticRoutes} static SEO shells, ${seo.products} product pages (cap ${seo.productLimit}), ${seo.companies} company pages (cap ${seo.companyLimit}), ${seo.alternatives} alternatives pages (cap ${seo.alternativesLimit}, ${seo.alternativesSeedRecords || 0} real-INN seeds from ${seo.alternativesSeedScanned || 0} scanned rows, ${seo.alternativesIngredientQueries || 0} ingredient queries, ${seo.alternativesExpanded || 0} siblings, ${seo.appwriteReads || 0} Appwrite reads), sitemaps [${seo.sitemaps.files.join(", ")}], rewrote ${rewrittenFiles} public-origin files, added an Appwrite-safe integration status, and created 404.html.`,
 );

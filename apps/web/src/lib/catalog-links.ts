@@ -96,14 +96,20 @@ export function medicineAlternativesUrl(
     idSource?: CatalogLinkSource;
     nameEn?: string | null;
     nameAr?: string | null;
+    seedCanonicalId?: number | string | null;
   },
 ): string | null {
   if (isSyntheticStaticCatalogId(canonicalId)) return null;
+  const seed = Number(options?.seedCanonicalId);
+  const seedPath =
+    Number.isSafeInteger(seed) && seed > 0 && !isSyntheticStaticCatalogId(seed)
+      ? `/alternatives/${seed}`
+      : null;
   const source = options?.idSource || "unknown";
   if (source === "live_db") {
     const id = Number(canonicalId);
     if (!Number.isSafeInteger(id) || id <= 0) return null;
-    return `/alternatives/${id}`;
+    return seedPath || `/alternatives/${id}`;
   }
   const mapped = resolveLiveCanonicalIdSync({
     staticId: canonicalId,
@@ -116,7 +122,7 @@ export function medicineAlternativesUrl(
     !isSyntheticStaticCatalogId(mapped)
   ) {
     const id = Number(mapped);
-    if (Number.isSafeInteger(id) && id > 0) return `/alternatives/${id}`;
+    if (Number.isSafeInteger(id) && id > 0) return seedPath || `/alternatives/${id}`;
   }
   return null;
 }

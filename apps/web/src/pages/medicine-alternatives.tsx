@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { ArrowLeft, MapPin } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,11 +13,14 @@ import {
   CONNECTOR_NEARBY_PATH,
   alternativesDisplayName,
   buildAlternativesPageSeo,
+  canonicalMedicineId,
   collectSameIngredientAlternatives,
   groupAlternatives,
+  hasEnoughAlternatives,
   ingredientKey,
   medicineAlternativesPath,
   medicineProductPath,
+  pickCanonicalAlternativeSeed,
   type AlternativeRecord,
 } from "@/lib/medicine-alternatives";
 import {
@@ -51,6 +54,7 @@ function isPublicAlternative(item: MedicineListItem): boolean {
 export default function MedicineAlternativesPage({ canonicalId }: { canonicalId: number }) {
   const { t, language } = useLanguage();
   const ar = language === "ar";
+  const [, setLocation] = useLocation();
   const [subject, setSubject] = useState<MedicineListItem | null>(null);
   const [alternatives, setAlternatives] = useState<AlternativeRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,23 +115,46 @@ export default function MedicineAlternativesPage({ canonicalId }: { canonicalId:
     };
   }, [canonicalId]);
 
-  const subjectRecord = subject ? asAlternativeRecord(subject) : null;
-  const unavailable = !loading && (!subjectRecord || Boolean(publicationBlock(subject)) || Boolean(error));
+  const loadedSubject =
+    subject && canonicalMedicineId(subject) === canonicalId ? subject : null;
+  const isLoadingCurrent = loading || (subject != null && !loadedSubject);
+  const subjectRecord = loadedSubject ? asAlternativeRecord(loadedSubject) : null;
+  const currentAlternatives = loadedSubject ? alternatives : [];
+  const unavailable =
+    !isLoadingCurrent &&
+    (!subjectRecord || Boolean(publicationBlock(loadedSubject)) || Boolean(error));
   const seo = useMemo(
     () =>
       buildAlternativesPageSeo({
-        waiting: loading,
+        waiting: isLoadingCurrent,
         unavailable,
         subject: subjectRecord,
-        alternatives,
+        alternatives: currentAlternatives,
         fallbackPath: medicineAlternativesPath(canonicalId),
       }),
-    [loading, unavailable, subjectRecord, alternatives, canonicalId],
+    [isLoadingCurrent, unavailable, subjectRecord, currentAlternatives, canonicalId],
   );
-  usePageSeo(seo, { skip: loading });
+  usePageSeo(seo, { skip: isLoadingCurrent });
+
+  useEffect(() => {
+    if (
+      isLoadingCurrent ||
+      unavailable ||
+      !subjectRecord ||
+      canonicalMedicineId(subjectRecord) !== canonicalId ||
+      !hasEnoughAlternatives(currentAlternatives)
+    ) {
+      return;
+    }
+    const seed = pickCanonicalAlternativeSeed([subjectRecord, ...currentAlternatives]);
+    const seedId = canonicalMedicineId(seed);
+    if (seedId != null && seedId !== canonicalId) {
+      setLocation(medicineAlternativesPath(seedId), { replace: true });
+    }
+  }, [isLoadingCurrent, unavailable, subjectRecord, currentAlternatives, canonicalId, setLocation]);
 
   const name = alternativesDisplayName(subjectRecord);
-  const groups = subjectRecord ? groupAlternatives(subjectRecord, alternatives) : [];
+  const groups = subjectRecord ? groupAlternatives(subjectRecord, currentAlternatives) : [];
   const inn = subjectRecord ? String(subjectRecord.scientific_name || "").trim() : "";
   const productHref = subjectRecord?.canonical_id
     ? medicineProductPath(subjectRecord.canonical_id)
