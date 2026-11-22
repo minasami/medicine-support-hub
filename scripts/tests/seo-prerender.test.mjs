@@ -218,6 +218,7 @@ describe("sitemaps and prerender output", () => {
       assert.ok(result.staticRoutes >= 2);
       assert.equal(result.products, 1);
       assert.equal(result.companies, 1);
+      assert.equal(result.alternatives, 0);
 
       const home = await readFile(path.join(dir, "index.html"), "utf8");
       const medicines = await readFile(path.join(dir, "medicines", "index.html"), "utf8");
@@ -244,6 +245,7 @@ describe("sitemaps and prerender output", () => {
       assert.match(index, /sitemaps\/static\.xml/);
       assert.match(index, /sitemaps\/products\.xml/);
       assert.match(index, /sitemaps\/companies\.xml/);
+      assert.doesNotMatch(index, /sitemaps\/alternatives\.xml/);
       assert.match(staticMap, /https:\/\/medicinesupport\.app\/connector/);
       assert.doesNotMatch(staticMap, /\/account</);
       assert.doesNotMatch(staticMap, /\/login</);
@@ -253,6 +255,11 @@ describe("sitemaps and prerender output", () => {
       assert.match(products, /https:\/\/medicinesupport\.app\/drug\/1002/);
       assert.doesNotMatch(products, /\/drug\/9</);
       assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/kahira-110/);
+      const alternativesExists = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8").then(
+        () => true,
+        () => false,
+      );
+      assert.equal(alternativesExists, false);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

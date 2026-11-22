@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { COMPANY_LISTING_STARTER_PLAN, formatListingMoney } from "@/lib/company-listing-pricing";
+import { isMedicineAlternativesPath } from "@/lib/medicine-alternatives";
 import { isProductDetailPath, serializeJsonLd } from "@/lib/product-jsonld";
 
 const baseUrl = "https://medicinesupport.app";
@@ -508,7 +509,7 @@ export function RouteSeo() {
   useEffect(() => {
     const [pathAndQuery] = location.split("#");
     const [path, query = ""] = pathAndQuery.split("?");
-    if (serverRenderedPath.test(path) || isProductDetailPath(path)) return;
+    if (serverRenderedPath.test(path) || isProductDetailPath(path) || isMedicineAlternativesPath(path)) return;
     if (isPrivatePath(path)) {
       applySeo({
         title: "Secure Workspace | Medicine Support Hub",

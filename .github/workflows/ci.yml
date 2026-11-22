@@ -72,6 +72,9 @@ jobs:
       - name: Public SEO prerender shells (no offers)
         run: pnpm test:seo-prerender
 
+      - name: Medicine alternatives pages (grouping, no offers)
+        run: pnpm test:alternatives
+
       - name: Typecheck
         run: pnpm run typecheck
 

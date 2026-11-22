@@ -14,6 +14,7 @@ import { shareDrugLink } from "@/lib/share-links";
 import { PackshotFrame } from "@/components/packshot-frame";
 import {
   alternativesCollectionUrl,
+  medicineAlternativesUrl,
   companyCollectionUrl,
   encyclopediaFilteredUrl,
   genericCollectionUrl,
@@ -339,6 +340,7 @@ export default function MedicineDetailPage() {
       product.scientific_name ||
       product.id
     : "";
+  const alternativesHref = product ? medicineAlternativesUrl(product.canonical_id) : null;
   const productSeo = useMemo(() => {
     const waiting = loading || (publicBlocked && (authLoading || !resolution || resolution.kind === "redirect"));
     const fallbackPath = typeof window !== "undefined" ? window.location.pathname : "/";
@@ -554,6 +556,16 @@ export default function MedicineDetailPage() {
               </Link>
             </p>
           )}
+          {alternativesHref ? (
+            <p>
+              <Link
+                href={alternativesHref}
+                className="font-medium text-teal-800 underline-offset-4 hover:underline"
+              >
+                {t("Alternatives and similars", "بدائل ومثائله")}
+              </Link>
+            </p>
+          ) : null}
           {product.manufacturer && (
             <p>
               <span className="text-muted-foreground">{t("Manufacturer", "الشركة")}: </span>

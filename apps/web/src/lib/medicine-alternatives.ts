@@ -1,0 +1,374 @@
+/**
+ * Per-medicine alternatives and similars: products that share the same
+ * recorded active ingredient (scientific_name). Strength/form grouping uses
+ * only verified fields already on the record. Equivalence, prices, and
+ * availability are never invented.
+ */
+import {
+  absoluteProductImageUrl,
+  buildProductJsonLd,
+  PRODUCT_INDEX_ROBOTS,
+  PRODUCT_NOINDEX_ROBOTS,
+  PRODUCT_UNAVAILABLE_ROBOTS,
+  type ProductJsonLd,
+  type ProductJsonLdSource,
+} from "./product-jsonld.ts";
+
+export const MIN_ALTERNATIVES = 2;
+export const ALTERNATIVES_PATH_PREFIX = "/alternatives";
+export const CONNECTOR_NEARBY_PATH = "/connector";
+
+export const ALTERNATIVES_SAFETY_NOTE_AR =
+  "نفس المادة الفعالة لا تعني إمكانية التبديل تلقائيًا. استشر الصيدلي أو الطبيب قبل أي استبدال. لا بيع إلكتروني للأدوية (هيئة الدواء المصرية).";
+
+export const ALTERNATIVES_SAFETY_NOTE_EN =
+  "The same active ingredient does not mean products are automatically interchangeable. Consult a pharmacist or doctor before any substitution. No online sale of medicines (EDA).";
+
+export type AlternativeRecord = {
+  canonical_id?: number | string | null;
+  name_en?: string | null;
+  name_ar?: string | null;
+  scientific_name?: string | null;
+  strength?: string | null;
+  dosage_form?: string | null;
+  manufacturer?: string | null;
+  description?: string | null;
+  image_url?: string | null;
+  barcode?: string | null;
+};
+
+export type AlternativeGroupKind = "same-strength-form" | "other";
+
+export type AlternativeGroup = {
+  kind: AlternativeGroupKind;
+  headingEn: string;
+  headingAr: string;
+  items: AlternativeRecord[];
+};
+
+export type AlternativesPageSeo = {
+  path: string;
+  title: string;
+  description: string;
+  robots: string;
+  canonicalPath: string;
+  type: "website";
+  image: string | null;
+  jsonLd: Record<string, unknown> | null;
+};
+
+function trimText(value: unknown): string | null {
+  if (value == null) return null;
+  const text = String(value).trim();
+  return text ? text : null;
+}
+
+export function canonicalMedicineId(record: AlternativeRecord | null | undefined): number | null {
+  if (!record) return null;
+  const value = Number(record.canonical_id);
+  if (!Number.isSafeInteger(value) || value <= 0) return null;
+  return value;
+}
+
+/** Numeric /alternatives/:id only. Class collection values stay on the existing route. */
+export function parseMedicineAlternativesId(value: string | null | undefined): number | null {
+  if (value == null) return null;
+  let raw = String(value).trim();
+  try {
+    raw = decodeURIComponent(raw).trim();
+  } catch {
+    /* keep raw */
+  }
+  if (!/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  return id;
+}
+
+export function isMedicineAlternativesPath(path: string): boolean {
+  const pathname = String(path || "").split("#")[0].split("?")[0];
+  const match = pathname.match(/^\/alternatives\/([^/]+)\/?$/);
+  return match != null && parseMedicineAlternativesId(match[1]) != null;
+}
+
+export function medicineAlternativesPath(canonicalId: number | string): string {
+  return `${ALTERNATIVES_PATH_PREFIX}/${encodeURIComponent(String(canonicalId))}`;
+}
+
+export function medicineAlternativesUrl(
+  canonicalId: number | string | null | undefined,
+): string | null {
+  const id = canonicalMedicineId({ canonical_id: canonicalId });
+  return id != null ? medicineAlternativesPath(id) : null;
+}
+
+export function medicineProductPath(canonicalId: number | string): string {
+  return `/drug/${encodeURIComponent(String(canonicalId))}`;
+}
+
+/** Conservative INN key: trim + collapse whitespace + case fold. No fuzzy matching. */
+export function ingredientKey(record: AlternativeRecord | null | undefined): string | null {
+  const raw = trimText(record?.scientific_name);
+  if (!raw) return null;
+  return raw.toLocaleLowerCase().replace(/\s+/g, " ");
+}
+
+export function strengthKey(value: unknown): string | null {
+  const raw = trimText(value);
+  if (!raw) return null;
+  return raw.toLocaleLowerCase().replace(/\s+/g, "");
+}
+
+export function formKey(value: unknown): string | null {
+  const raw = trimText(value);
+  if (!raw) return null;
+  return raw.toLocaleLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+}
+
+export function sameStrengthAndForm(
+  subject: AlternativeRecord,
+  other: AlternativeRecord,
+): boolean {
+  const subjectStrength = strengthKey(subject.strength);
+  const otherStrength = strengthKey(other.strength);
+  const subjectForm = formKey(subject.dosage_form);
+  const otherForm = formKey(other.dosage_form);
+  if (!subjectStrength || !otherStrength || !subjectForm || !otherForm) return false;
+  return subjectStrength === otherStrength && subjectForm === otherForm;
+}
+
+/** Arabic trade name first, then English, then the recorded INN. Never an internal id. */
+export function alternativesDisplayName(record: AlternativeRecord | null | undefined): string | null {
+  if (!record) return null;
+  return (
+    trimText(record.name_ar) ||
+    trimText(record.name_en) ||
+    trimText(record.scientific_name)
+  );
+}
+
+export function alternativesPageTitle(name: string): string {
+  return `بدائل ${name} ومثائله | Medicine Support Hub`;
+}
+
+export function alternativesPageDescription(name: string, scientificName?: string | null): string {
+  const inn = trimText(scientificName);
+  const innBit = inn ? ` (${inn})` : "";
+  return `بدائل ومثائل ${name}${innBit} حسب المادة الفعالة المسجّلة في الكتالوج. ${ALTERNATIVES_SAFETY_NOTE_AR} Alternatives and similars of ${name} that share the same recorded active ingredient. ${ALTERNATIVES_SAFETY_NOTE_EN}`;
+}
+
+function sortByName(a: AlternativeRecord, b: AlternativeRecord): number {
+  const nameA = trimText(a.name_en) || trimText(a.name_ar) || trimText(a.scientific_name) || "";
+  const nameB = trimText(b.name_en) || trimText(b.name_ar) || trimText(b.scientific_name) || "";
+  const compared = nameA.localeCompare(nameB, "en", { sensitivity: "base" });
+  if (compared !== 0) return compared;
+  return (canonicalMedicineId(a) || 0) - (canonicalMedicineId(b) || 0);
+}
+
+export function collectSameIngredientAlternatives(
+  subject: AlternativeRecord,
+  catalog: AlternativeRecord[],
+): AlternativeRecord[] {
+  const subjectId = canonicalMedicineId(subject);
+  const key = ingredientKey(subject);
+  if (subjectId == null || !key) return [];
+  const out: AlternativeRecord[] = [];
+  const seen = new Set<number>([subjectId]);
+  for (const record of catalog) {
+    const id = canonicalMedicineId(record);
+    if (id == null || seen.has(id)) continue;
+    if (ingredientKey(record) !== key) continue;
+    if (!alternativesDisplayName(record)) continue;
+    seen.add(id);
+    out.push(record);
+  }
+  return out;
+}
+
+export function hasEnoughAlternatives(alternatives: AlternativeRecord[]): boolean {
+  return alternatives.length >= MIN_ALTERNATIVES;
+}
+
+export function groupAlternatives(
+  subject: AlternativeRecord,
+  alternatives: AlternativeRecord[],
+): AlternativeGroup[] {
+  const same: AlternativeRecord[] = [];
+  const others: AlternativeRecord[] = [];
+  for (const item of alternatives) {
+    if (sameStrengthAndForm(subject, item)) same.push(item);
+    else others.push(item);
+  }
+  same.sort(sortByName);
+  others.sort(sortByName);
+  const groups: AlternativeGroup[] = [];
+  if (same.length) {
+    const strength = trimText(subject.strength) || "";
+    const form = trimText(subject.dosage_form) || "";
+    const detail = [strength, form].filter(Boolean).join(" · ");
+    groups.push({
+      kind: "same-strength-form",
+      headingEn: detail
+        ? `Same recorded strength and dosage form (${detail})`
+        : "Same recorded strength and dosage form",
+      headingAr: detail
+        ? `نفس التركيز والشكل الصيدلاني المسجّلين (${detail})`
+        : "نفس التركيز والشكل الصيدلاني المسجّلين",
+      items: same,
+    });
+  }
+  if (others.length) {
+    groups.push({
+      kind: "other",
+      headingEn: "Other products with the same recorded active ingredient",
+      headingAr: "منتجات أخرى بنفس المادة الفعالة المسجّلة",
+      items: others,
+    });
+  }
+  return groups;
+}
+
+export function listedAlternativeProducts(
+  subject: AlternativeRecord,
+  alternatives: AlternativeRecord[],
+): AlternativeRecord[] {
+  const groups = groupAlternatives(subject, alternatives);
+  return [subject, ...groups.flatMap((group) => group.items)];
+}
+
+function productNode(record: AlternativeRecord): ProductJsonLd | null {
+  const jsonLd = buildProductJsonLd(record as ProductJsonLdSource);
+  if (!jsonLd) return null;
+  const { ["@context"]: _context, ...node } = jsonLd;
+  return node as ProductJsonLd;
+}
+
+export function buildAlternativesJsonLd(
+  subject: AlternativeRecord,
+  alternatives: AlternativeRecord[],
+  origin = "https://medicinesupport.app",
+): Record<string, unknown> | null {
+  const name = alternativesDisplayName(subject);
+  const id = canonicalMedicineId(subject);
+  if (!name || id == null || !hasEnoughAlternatives(alternatives)) return null;
+  const path = medicineAlternativesPath(id);
+  const elements = [];
+  for (const record of listedAlternativeProducts(subject, alternatives)) {
+    const item = productNode(record);
+    if (!item) continue;
+    elements.push({
+      "@type": "ListItem",
+      position: elements.length + 1,
+      item,
+    });
+  }
+  if (elements.length < MIN_ALTERNATIVES + 1) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: `بدائل ${name} ومثائله`,
+    url: `${origin.replace(/\/$/, "")}${path}`,
+    numberOfItems: elements.length,
+    itemListElement: elements,
+  };
+}
+
+export function buildAlternativesPageSeo(input: {
+  subject: AlternativeRecord | null;
+  alternatives?: AlternativeRecord[];
+  waiting?: boolean;
+  unavailable?: boolean;
+  fallbackPath?: string | null;
+}): AlternativesPageSeo {
+  const fallbackPath = trimText(input.fallbackPath) || ALTERNATIVES_PATH_PREFIX;
+  if (input.waiting) {
+    return {
+      path: fallbackPath,
+      title: "Medicine Support Hub",
+      description: "Medicine alternatives on Medicine Support Hub.",
+      robots: PRODUCT_NOINDEX_ROBOTS,
+      canonicalPath: fallbackPath,
+      type: "website",
+      image: null,
+      jsonLd: null,
+    };
+  }
+  const subject = input.subject;
+  const name = alternativesDisplayName(subject);
+  const id = canonicalMedicineId(subject);
+  const alternatives = Array.isArray(input.alternatives) ? input.alternatives : [];
+  if (input.unavailable || !subject || !name || id == null) {
+    return {
+      path: fallbackPath,
+      title: "Alternatives not available | Medicine Support Hub",
+      description: "This alternatives page is not available in the public catalog.",
+      robots: PRODUCT_UNAVAILABLE_ROBOTS,
+      canonicalPath: fallbackPath,
+      type: "website",
+      image: null,
+      jsonLd: null,
+    };
+  }
+  const path = medicineAlternativesPath(id);
+  const thin = !hasEnoughAlternatives(alternatives);
+  return {
+    path,
+    title: alternativesPageTitle(name),
+    description: alternativesPageDescription(name, subject.scientific_name),
+    robots: thin ? PRODUCT_NOINDEX_ROBOTS : PRODUCT_INDEX_ROBOTS,
+    canonicalPath: path,
+    type: "website",
+    image: absoluteProductImageUrl(subject.image_url),
+    jsonLd: thin ? null : buildAlternativesJsonLd(subject, alternatives),
+  };
+}
+
+export function alternativesShellSeo(
+  subject: AlternativeRecord,
+  alternatives: AlternativeRecord[],
+): AlternativesPageSeo | null {
+  const seo = buildAlternativesPageSeo({ subject, alternatives });
+  if (!seo.jsonLd) return null;
+  return seo;
+}
+
+export function selectPrerenderAlternativePages(
+  records: AlternativeRecord[],
+  { limit }: { limit: number },
+): Array<{ subject: AlternativeRecord; alternatives: AlternativeRecord[] }> {
+  const needed = Math.max(0, Math.floor(limit));
+  if (needed <= 0) return [];
+  const catalog: AlternativeRecord[] = [];
+  const seen = new Set<number>();
+  for (const record of records) {
+    const id = canonicalMedicineId(record);
+    if (id == null || seen.has(id)) continue;
+    if (!ingredientKey(record) || !alternativesDisplayName(record)) continue;
+    seen.add(id);
+    catalog.push(record);
+  }
+  const byIngredient = new Map<string, AlternativeRecord[]>();
+  for (const record of catalog) {
+    const key = ingredientKey(record);
+    if (!key) continue;
+    const list = byIngredient.get(key) || [];
+    list.push(record);
+    byIngredient.set(key, list);
+  }
+  const pages: Array<{ subject: AlternativeRecord; alternatives: AlternativeRecord[] }> = [];
+  const subjects = [...catalog].sort(
+    (a, b) => (canonicalMedicineId(a) || 0) - (canonicalMedicineId(b) || 0),
+  );
+  for (const subject of subjects) {
+    const key = ingredientKey(subject);
+    const subjectId = canonicalMedicineId(subject);
+    if (!key || subjectId == null) continue;
+    const alternatives = (byIngredient.get(key) || []).filter(
+      (row) => canonicalMedicineId(row) !== subjectId,
+    );
+    if (!hasEnoughAlternatives(alternatives)) continue;
+    pages.push({ subject, alternatives });
+    if (pages.length >= needed) break;
+  }
+  return pages;
+}
