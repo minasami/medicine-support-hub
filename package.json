@@ -56,6 +56,7 @@
     "test:catalog-meta": "node --test scripts/tests/catalog-meta.test.mjs",
     "test:entity-company-meta": "node --test scripts/tests/entity-company-meta.test.mjs",
     "test:seo-prerender": "node --experimental-strip-types --test scripts/tests/seo-prerender.test.mjs",
+    "test:alternatives": "node --experimental-strip-types --test scripts/tests/alternatives.test.mjs",
     "test:company-directory": "node --experimental-strip-types --test apps/web/src/lib/company-directory.test.ts",
     "test:company-directory-admin": "node --experimental-strip-types --test functions/company-directory-admin/src/actions.test.js apps/web/src/lib/company-directory.test.ts",
     "test:connector": "node --experimental-strip-types --test functions/connector-service/src/actions.test.js",

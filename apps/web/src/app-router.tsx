@@ -198,6 +198,7 @@ const AdminHealthcareNetwork = lazy(
 );
 const BarcodeScanPage = lazy(() => import("@/pages/barcode-scan"));
 const RelatedProductsPage = lazy(() => import("@/pages/related-products"));
+const AlternativesRoute = lazy(() => import("@/pages/alternatives-route"));
 const CombinationAnalyticsPage = lazy(() => import("@/pages/combination-analytics"));
 const AiMcpPage = lazy(() => import("@/pages/ai-mcp"));
 const McpOAuthPage = lazy(() => import("@/pages/mcp-oauth"));
@@ -270,7 +271,7 @@ export function AppRouter() {
         <Route path="/scan" component={BarcodeScanPage} />
         <Route path="/barcode" component={BarcodeScanPage} />
         <Route path="/similars/:value" component={RelatedProductsPage} />
-        <Route path="/alternatives/:value" component={RelatedProductsPage} />
+        <Route path="/alternatives/:value" component={AlternativesRoute} />
         <Route path="/company-products/:value" component={RelatedProductsPage} />
         <Route path="/companies/eva-pharma" component={EvaPharmaCompanyPage} />
         <Route path="/companies/:slug" component={EntityDetail} />

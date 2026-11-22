@@ -1,0 +1,272 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import {
+  ALTERNATIVES_SAFETY_NOTE_AR,
+  ALTERNATIVES_SAFETY_NOTE_EN,
+  alternativesDisplayName,
+  alternativesPageTitle,
+  alternativesShellSeo,
+  buildAlternativesJsonLd,
+  buildAlternativesPageSeo,
+  collectSameIngredientAlternatives,
+  groupAlternatives,
+  hasEnoughAlternatives,
+  isMedicineAlternativesPath,
+  parseMedicineAlternativesId,
+  sameStrengthAndForm,
+  ingredientKey,
+  selectPrerenderAlternativePages,
+} from "../../apps/web/src/lib/medicine-alternatives.ts";
+import { productJsonLdHasForbiddenKeys } from "../../apps/web/src/lib/product-jsonld.ts";
+import { applySeoShell, prerenderPublicSeo } from "../seo-prerender.mjs";
+
+const template = `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="canonical" href="https://medicinesupport.app/" />
+    <title>Medicine Support Hub | Connected Healthcare and Medicines Platform</title>
+    <meta name="description" content="Home description." />
+    <script type="module" crossorigin src="/assets/index-test.js"></script>
+  </head>
+  <body>
+    <div id="root"><div id="msh-boot">Loading Medicine Support Hub…</div></div>
+  </body>
+</html>
+`;
+
+function product(overrides = {}) {
+  return {
+    $createdAt: "2026-10-01T00:00:00.000+00:00",
+    canonical_id: 100,
+    name_en: "Concor 5mg",
+    name_ar: "كونكور 5 مجم",
+    scientific_name: "Bisoprolol Fumarate",
+    strength: "5 mg",
+    dosage_form: "Film-coated tablet",
+    manufacturer: "Kahira",
+    description: "Verified beta blocker tablet.",
+    is_hidden: false,
+    lifecycle_status: "published",
+    source_kind: "eda",
+    merged_into_id: null,
+    merged_into_canonical_id: null,
+    ...overrides,
+  };
+}
+
+describe("alternatives URL and grouping", () => {
+  it("parses numeric per-medicine paths and leaves class collections alone", () => {
+    assert.equal(parseMedicineAlternativesId("1002"), 1002);
+    assert.equal(parseMedicineAlternativesId("01002"), 1002);
+    assert.equal(parseMedicineAlternativesId("Beta blockers"), null);
+    assert.equal(parseMedicineAlternativesId("5-mg"), null);
+    assert.equal(isMedicineAlternativesPath("/alternatives/1002"), true);
+    assert.equal(isMedicineAlternativesPath("/alternatives/1002/"), true);
+    assert.equal(isMedicineAlternativesPath("/alternatives/ACE%20Inhibitors"), false);
+    assert.equal(isMedicineAlternativesPath("/drug/1002"), false);
+  });
+
+  it("groups same strength and form first, and does not invent a match when data is missing", () => {
+    const subject = product();
+    const same = product({ canonical_id: 101, name_en: "Bisoprolol 5", name_ar: "بيسوبرولول 5", manufacturer: "EIPICO", strength: "5mg", dosage_form: "film coated tablet" });
+    const otherStrength = product({ canonical_id: 102, name_en: "Concor 10mg", name_ar: "كونكور 10 مجم", strength: "10 mg", dosage_form: "Film-coated tablet" });
+    const missingForm = product({ canonical_id: 103, name_en: "Biso 5 no form", name_ar: null, dosage_form: null });
+    const otherInn = product({ canonical_id: 200, name_en: "Panadol", scientific_name: "Paracetamol", strength: "5 mg", dosage_form: "Film-coated tablet" });
+    const catalog = [subject, same, otherStrength, missingForm, otherInn];
+    const alternatives = collectSameIngredientAlternatives(subject, catalog);
+    assert.equal(alternatives.length, 3);
+    assert.equal(alternatives.some((row) => row.canonical_id === 200), false);
+    assert.equal(sameStrengthAndForm(subject, same), true);
+    assert.equal(sameStrengthAndForm(subject, otherStrength), false);
+    assert.equal(sameStrengthAndForm(subject, missingForm), false);
+
+    const groups = groupAlternatives(subject, alternatives);
+    assert.equal(groups[0].kind, "same-strength-form");
+    assert.deepEqual(groups[0].items.map((row) => row.canonical_id), [101]);
+    assert.equal(groups[1].kind, "other");
+    assert.deepEqual(groups[1].items.map((row) => row.canonical_id), [103, 102]);
+  });
+
+  it("skips thin pages unless at least two real alternatives exist", () => {
+    const subject = product();
+    const one = product({ canonical_id: 101, name_en: "Only one" });
+    const two = product({ canonical_id: 102, name_en: "Second" });
+    assert.equal(hasEnoughAlternatives(collectSameIngredientAlternatives(subject, [subject, one])), false);
+    assert.equal(hasEnoughAlternatives(collectSameIngredientAlternatives(subject, [subject, one, two])), true);
+
+    const selected = selectPrerenderAlternativePages([subject, one], { limit: 50 });
+    assert.equal(selected.length, 0);
+    const enough = selectPrerenderAlternativePages([subject, one, two], { limit: 50 });
+    assert.equal(enough.length, 3);
+    assert.deepEqual(enough.map((page) => page.subject.canonical_id), [100, 101, 102]);
+    assert.equal(selectPrerenderAlternativePages([subject, one, two], { limit: 1 }).length, 1);
+  });
+
+  it("ignores placeholder scientific_name values and does not treat them as a shared ingredient", () => {
+    const placeholders = [
+      "Active Ingredient",
+      "Active Ingredients",
+      "Active Pharmaceutical Ingredients",
+      "N/A",
+      "-",
+      "Unknown",
+    ];
+    for (const scientific_name of placeholders) {
+      const subject = product({ scientific_name });
+      const other = product({ canonical_id: 101, name_en: "Other", scientific_name });
+      const third = product({ canonical_id: 102, name_en: "Third", scientific_name });
+      assert.equal(ingredientKey(subject), null, scientific_name);
+      assert.deepEqual(collectSameIngredientAlternatives(subject, [subject, other, third]), []);
+    }
+    const selected = selectPrerenderAlternativePages(
+      placeholders.flatMap((scientific_name, index) => [
+        product({ canonical_id: 300 + index, name_en: `P${index}`, scientific_name }),
+        product({ canonical_id: 400 + index, name_en: `Q${index}`, scientific_name }),
+        product({ canonical_id: 500 + index, name_en: `R${index}`, scientific_name }),
+      ]),
+      { limit: 50 },
+    );
+    assert.equal(selected.length, 0);
+  });
+
+});
+
+describe("alternatives SEO shells", () => {
+  it("uses an Arabic-first title, skips thin pages, and never emits Offer or price", () => {
+    const subject = product({ name_en: "Concor $' 5mg", name_ar: "كونكور $' 5مجم" });
+    const alt1 = product({ canonical_id: 101, name_en: "Biso A", name_ar: "بيسو أ" });
+    const alt2 = product({ canonical_id: 102, name_en: "Biso B", name_ar: "بيسو ب" });
+    const name = alternativesDisplayName(subject);
+    assert.equal(name, "كونكور $' 5مجم");
+    assert.equal(alternativesPageTitle(name), "بدائل كونكور $' 5مجم ومثائله | Medicine Support Hub");
+
+    const thin = alternativesShellSeo(subject, [alt1]);
+    assert.equal(thin, null);
+    const hiddenSeo = buildAlternativesPageSeo({ subject, alternatives: [alt1], unavailable: false });
+    assert.match(hiddenSeo.robots, /noindex/);
+    assert.equal(hiddenSeo.jsonLd, null);
+
+    const seo = alternativesShellSeo(subject, [alt1, alt2]);
+    assert.ok(seo);
+    assert.equal(seo.path, "/alternatives/100");
+    assert.equal(seo.title, "بدائل كونكور $' 5مجم ومثائله | Medicine Support Hub");
+    assert.match(seo.description, /بدائل ومثائل/);
+    assert.match(seo.description, /same recorded active ingredient/i);
+    assert.match(seo.description, /EDA/);
+    assert.ok(ALTERNATIVES_SAFETY_NOTE_AR.length > 20);
+    assert.ok(ALTERNATIVES_SAFETY_NOTE_EN.includes("EDA"));
+    assert.equal(productJsonLdHasForbiddenKeys(seo.jsonLd).length, 0);
+    assert.equal(seo.jsonLd["@type"], "ItemList");
+    assert.equal(seo.jsonLd.numberOfItems, 3);
+    const types = JSON.stringify(seo.jsonLd);
+    assert.match(types, /"@type":"Product"/);
+    assert.doesNotMatch(types, /Offer/);
+    assert.doesNotMatch(types, /"price"/);
+    assert.doesNotMatch(types, /availability/);
+
+    const html = applySeoShell(template, seo);
+    assert.match(html, /<title>بدائل كونكور \$' 5مجم ومثائله \| Medicine Support Hub<\/title>/);
+    assert.match(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/alternatives\/100"/);
+    assert.match(html, /application\/ld\+json/);
+    assert.doesNotMatch(html, /\$`/);
+    assert.doesNotMatch(html, /\$&/);
+    // replace-callback escaping must not expand $' in the product name
+    assert.match(html, /كونكور \$\\u0027 5مجم|كونكور \$' 5مجم|كونكور \$&#39; 5مجم/);
+    assert.doesNotMatch(html, /Offer/);
+  });
+
+  it("prerenders only eligible alternatives pages and adds sitemaps/alternatives.xml", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "alternatives-prerender-"));
+    try {
+      const hidden = product({ canonical_id: 9, name_en: "Hidden", name_ar: "مخفي", is_hidden: true });
+      const subject = product({ canonical_id: 1002 });
+      const alt1 = product({ canonical_id: 1003, name_en: "Bisoprolol EIPICO 5mg", name_ar: "بيسوبرولول إيبيكو" });
+      const alt2 = product({ canonical_id: 1004, name_en: "Concor 10mg", name_ar: "كونكور 10", strength: "10 mg" });
+      const lonely = product({
+        canonical_id: 2000,
+        name_en: "Lonely",
+        name_ar: "منفرد",
+        scientific_name: "Unique Ingredient",
+      });
+      const placeholderA = product({
+        canonical_id: 3001,
+        name_en: "Placeholder A",
+        name_ar: "وهمي أ",
+        scientific_name: "Active Ingredient",
+        strength: "5 mg",
+        dosage_form: "Film-coated tablet",
+      });
+      const placeholderB = product({
+        canonical_id: 3002,
+        name_en: "Placeholder B",
+        name_ar: "وهمي ب",
+        scientific_name: "Active Ingredient",
+        strength: "5 mg",
+        dosage_form: "Film-coated tablet",
+      });
+      const placeholderC = product({
+        canonical_id: 3003,
+        name_en: "Placeholder C",
+        name_ar: "وهمي ج",
+        scientific_name: "Active Ingredient",
+        strength: "5 mg",
+        dosage_form: "Film-coated tablet",
+      });
+      const result = await prerenderPublicSeo({
+        outputDirectory: dir,
+        templateHtml: template,
+        routerSource: '<Route path="/medicines" component={X} />',
+        products: [hidden, subject, alt1, alt2, lonely, placeholderA, placeholderB, placeholderC],
+        companies: [],
+        fetchLive: false,
+      });
+      assert.equal(result.products, 7);
+      assert.equal(result.alternatives, 3);
+      assert.ok(result.sitemaps.files.includes("alternatives.xml"));
+
+      const index = await readFile(path.join(dir, "sitemap.xml"), "utf8");
+      const alternativesMap = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8");
+      assert.match(index, /sitemaps\/alternatives\.xml/);
+      assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1002/);
+      assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1003/);
+      assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1004/);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/9</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/2000</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/3001</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/3002</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/3003</);
+
+      const html = await readFile(path.join(dir, "alternatives", "1002", "index.html"), "utf8");
+      assert.match(html, /<title>بدائل كونكور 5 مجم ومثائله \| Medicine Support Hub<\/title>/);
+      assert.match(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/alternatives\/1002"/);
+      assert.match(html, /"@type":"ItemList"/);
+      assert.doesNotMatch(html, /Offer/);
+      const jsonLd = html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)[1];
+      const parsed = JSON.parse(jsonLd);
+      assert.equal(parsed["@type"], "ItemList");
+      assert.equal(productJsonLdHasForbiddenKeys(parsed).length, 0);
+
+      const thinExists = await readFile(path.join(dir, "alternatives", "2000", "index.html"), "utf8").then(
+        () => true,
+        () => false,
+      );
+      const hiddenExists = await readFile(path.join(dir, "alternatives", "9", "index.html"), "utf8").then(
+        () => true,
+        () => false,
+      );
+      const placeholderExists = await readFile(path.join(dir, "alternatives", "3001", "index.html"), "utf8").then(
+        () => true,
+        () => false,
+      );
+      assert.equal(thinExists, false);
+      assert.equal(hiddenExists, false);
+      assert.equal(placeholderExists, false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

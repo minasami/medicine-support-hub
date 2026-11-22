@@ -18,6 +18,12 @@
  * archived, nameless, or otherwise unpublishable records are skipped (noindex +
  * no JSON-LD, not added to sitemaps).
  *
+ * Alternatives pages (/alternatives/:canonicalId) are computed from that same
+ * capped medicines batch (no extra full-catalog scan). A page is emitted only
+ * when the subject is publishable and at least two other publishable products
+ * in the batch share the same recorded scientific_name. Cap:
+ * SEO_PRERENDER_ALTERNATIVES_LIMIT (default 400).
+ *
  * This step is invoked from prepare-appwrite-static.mjs only — not from
  * `pnpm run build` — so the Android Capacitor package (webDir=apps/web/dist/public
  * after a plain build) is not bloated with thousands of HTML shells.
@@ -35,6 +41,10 @@ import {
   serializeJsonLd,
 } from "../apps/web/src/lib/product-jsonld.ts";
 import {
+  alternativesShellSeo,
+  selectPrerenderAlternativePages,
+} from "../apps/web/src/lib/medicine-alternatives.ts";
+import {
   companyPublicPath,
   isSafeCompanySlug,
 } from "../apps/web/src/lib/seo-entities.ts";
@@ -43,9 +53,11 @@ export const SITE_ORIGIN = "https://medicinesupport.app";
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/medicine-support-hub-logo.png`;
 export const DEFAULT_PRODUCT_LIMIT = 1000;
 export const DEFAULT_COMPANY_LIMIT = 250;
+export const DEFAULT_ALTERNATIVES_LIMIT = 400;
 export const DEFAULT_PAGE_SIZE = 100;
 export const PRODUCT_SITEMAP = "products.xml";
 export const COMPANY_SITEMAP = "companies.xml";
+export const ALTERNATIVES_SITEMAP = "alternatives.xml";
 export const STATIC_SITEMAP = "static.xml";
 
 const publicRobots =
@@ -723,6 +735,11 @@ export function companyLimitFromEnv(env = process.env) {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : DEFAULT_COMPANY_LIMIT;
 }
 
+export function alternativesLimitFromEnv(env = process.env) {
+  const parsed = Number(env.SEO_PRERENDER_ALTERNATIVES_LIMIT);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : DEFAULT_ALTERNATIVES_LIMIT;
+}
+
 export function appwriteConfigFromEnv(env = process.env) {
   const endpoint = (
     env.VITE_APPWRITE_ENDPOINT ||
@@ -795,6 +812,8 @@ export async function fetchCappedMedicines(config, { limit = DEFAULT_PRODUCT_LIM
             "name_en",
             "name_ar",
             "scientific_name",
+            "strength",
+            "dosage_form",
             "description",
             "image_url",
             "manufacturer",
@@ -889,7 +908,7 @@ export async function writeHtmlShell(outputDirectory, seo, templateHtml) {
   return target;
 }
 
-export async function writeTypedSitemaps(outputDirectory, { staticRoutes, productUrls, companyUrls }) {
+export async function writeTypedSitemaps(outputDirectory, { staticRoutes, productUrls, companyUrls, alternativeUrls = [] }) {
   const sitemapsDir = path.join(outputDirectory, "sitemaps");
   await mkdir(sitemapsDir, { recursive: true });
   const files = [STATIC_SITEMAP];
@@ -906,8 +925,18 @@ export async function writeTypedSitemaps(outputDirectory, { staticRoutes, produc
     await writeFile(path.join(sitemapsDir, COMPANY_SITEMAP), urlSetXml(companyUrls), "utf8");
     files.push(COMPANY_SITEMAP);
   }
+  if (alternativeUrls.length) {
+    await writeFile(path.join(sitemapsDir, ALTERNATIVES_SITEMAP), urlSetXml(alternativeUrls), "utf8");
+    files.push(ALTERNATIVES_SITEMAP);
+  }
   await writeFile(path.join(outputDirectory, "sitemap.xml"), sitemapIndexXml(files), "utf8");
-  return { files, staticCount: staticRoutes.length, productCount: productUrls.length, companyCount: companyUrls.length };
+  return {
+    files,
+    staticCount: staticRoutes.length,
+    productCount: productUrls.length,
+    companyCount: companyUrls.length,
+    alternativesCount: alternativeUrls.length,
+  };
 }
 
 export function discoverStaticRoutes(routerSource, extra = []) {
@@ -984,20 +1013,35 @@ export async function prerenderPublicSeo({
     companyUrls.push(absoluteUrl(seo.path));
   }
 
+  const alternativesLimit = alternativesLimitFromEnv();
+  const alternativeUrls = [];
+  const seenAlternativePaths = new Set();
+  const publishableProducts = productRecords.filter((record) => isPublishableProduct(record));
+  for (const page of selectPrerenderAlternativePages(publishableProducts, { limit: alternativesLimit })) {
+    const seo = alternativesShellSeo(page.subject, page.alternatives);
+    if (!seo?.jsonLd || seenAlternativePaths.has(seo.path)) continue;
+    seenAlternativePaths.add(seo.path);
+    await writeHtmlShell(outputDirectory, seo, templateHtml);
+    alternativeUrls.push(absoluteUrl(seo.path));
+  }
+
   const staticUrlSet = new Set(sitemapStaticRoutes.map((route) => absoluteUrl(route)));
   const sitemaps = await writeTypedSitemaps(outputDirectory, {
     staticRoutes: sitemapStaticRoutes,
     productUrls,
     companyUrls: companyUrls.filter((url) => !staticUrlSet.has(url)),
+    alternativeUrls,
   });
 
   return {
     staticRoutes: staticRoutes.length,
     products: productUrls.length,
     companies: companyUrls.length,
+    alternatives: alternativeUrls.length,
     sitemaps,
     productLimit,
     companyLimit,
+    alternativesLimit,
     fetchError,
   };
 }
