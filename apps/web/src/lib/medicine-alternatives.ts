@@ -391,9 +391,11 @@ export function selectPrerenderAlternativePages(
 ): Array<{ subject: AlternativeRecord; alternatives: AlternativeRecord[] }> {
   const needed = Math.max(0, Math.floor(limit));
   if (needed <= 0) return [];
+  const hasExplicitSubjects = Array.isArray(subjects);
+  if (hasExplicitSubjects && subjects.length === 0) return [];
   const catalog: AlternativeRecord[] = [];
   const seen = new Set<number>();
-  const pool = subjects?.length ? [...subjects, ...records] : records;
+  const pool = hasExplicitSubjects ? [...subjects, ...records] : records;
   for (const record of pool) {
     const id = canonicalMedicineId(record);
     if (id == null || seen.has(id)) continue;
@@ -410,7 +412,7 @@ export function selectPrerenderAlternativePages(
     byIngredient.set(key, list);
   }
   const pages: Array<{ subject: AlternativeRecord; alternatives: AlternativeRecord[] }> = [];
-  const subjectPool = subjects?.length ? subjects : catalog;
+  const subjectPool = hasExplicitSubjects ? subjects : catalog;
   const pageSubjects: AlternativeRecord[] = [];
   const subjectSeen = new Set<number>();
   for (const record of subjectPool) {

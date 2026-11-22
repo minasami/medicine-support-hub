@@ -22,7 +22,7 @@ import {
   uniqueRecordedIngredients,
 } from "../../apps/web/src/lib/medicine-alternatives.ts";
 import { productJsonLdHasForbiddenKeys } from "../../apps/web/src/lib/product-jsonld.ts";
-import { applySeoShell, expandAlternativeCandidates, prerenderPublicSeo } from "../seo-prerender.mjs";
+import { applySeoShell, expandAlternativeCandidates, fetchMedicinesByScientificName, prerenderPublicSeo } from "../seo-prerender.mjs";
 
 const template = `<!DOCTYPE html>
 <html lang="en">
@@ -152,6 +152,7 @@ describe("alternatives URL and grouping", () => {
     });
     assert.deepEqual(pages.map((page) => page.subject.canonical_id), [1002]);
     assert.equal(pages[0].alternatives.length, 2);
+    assert.deepEqual(selectPrerenderAlternativePages([subject, alt1, alt2], { limit: 50, subjects: [] }), []);
   });
 
 });
@@ -371,6 +372,93 @@ describe("indexed scientific_name expansion", () => {
         () => false,
       );
       assert.equal(siblingPage, false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("does not query placeholder INNs and stops pagination at the scan cap", async () => {
+    let calls = 0;
+    const hiddenPage = Array.from({ length: 10 }, (_, index) =>
+      product({
+        canonical_id: 9000 + index,
+        name_en: `Hidden ${index}`,
+        is_hidden: true,
+        scientific_name: "Bisoprolol Fumarate",
+      }),
+    );
+    const fetcher = async ({ queries }) => {
+      calls += 1;
+      const offset = queries.find((query) => query.method === "offset")?.values?.[0] || 0;
+      return hiddenPage.map((row, index) => ({ ...row, canonical_id: 9000 + offset + index }));
+    };
+    assert.deepEqual(await fetchMedicinesByScientificName({ medicines: "medicines" }, "Active Ingredient", { fetcher, limit: 5, pageSize: 10 }), []);
+    assert.equal(calls, 0);
+    assert.deepEqual(await fetchMedicinesByScientificName({ medicines: "medicines" }, "Bisoprolol Fumarate", { fetcher, limit: 0 }), []);
+    const rows = await fetchMedicinesByScientificName({ medicines: "medicines" }, "Bisoprolol Fumarate", {
+      fetcher,
+      limit: 5,
+      pageSize: 10,
+    });
+    assert.equal(rows.length, 0);
+    // needed=5, maxScan=15, pageSize=10 => at most two pages
+    assert.ok(calls <= 2);
+  });
+
+  it("caps unique ingredient queries and keeps already-expanded siblings if one query fails", async () => {
+    const a = product({ canonical_id: 1002, scientific_name: "Bisoprolol Fumarate" });
+    const b = product({ canonical_id: 1004, scientific_name: "Diclofenac Potassium", name_en: "Cataflam", name_ar: "كتافلام" });
+    const c = product({ canonical_id: 1005, scientific_name: "Nifuroxazide", name_en: "Antinal", name_ar: "انتينال" });
+    const queried = [];
+    const fetcher = async ({ queries }) => {
+      const equal = queries.find((query) => query.method === "equal" && query.attribute === "scientific_name");
+      if (!equal) return [a, b, c];
+      queried.push(equal.values[0]);
+      if (equal.values[0] === "Diclofenac Potassium") throw new Error("transient");
+      return [
+        product({ canonical_id: 8001, name_en: "Sibling A", name_ar: "بديل أ", scientific_name: equal.values[0] }),
+        product({ canonical_id: 8002, name_en: "Sibling B", name_ar: "بديل ب", scientific_name: equal.values[0] }),
+      ];
+    };
+    const capped = await expandAlternativeCandidates({ medicines: "medicines" }, [a, b, c], {
+      fetcher,
+      queryLimit: 1,
+      perIngredientLimit: 100,
+    });
+    assert.deepEqual(capped.ingredientNames, ["Bisoprolol Fumarate"]);
+    assert.equal(capped.queries, 1);
+
+    queried.length = 0;
+    const resilient = await expandAlternativeCandidates({ medicines: "medicines" }, [a, b, c], {
+      fetcher,
+      queryLimit: 80,
+      perIngredientLimit: 100,
+    });
+    assert.deepEqual(queried, ["Bisoprolol Fumarate", "Diclofenac Potassium", "Nifuroxazide"]);
+    assert.equal(resilient.catalog.some((row) => row.canonical_id === 8001), true);
+    assert.equal(resilient.catalog.some((row) => row.canonical_id === 8002), true);
+  });
+
+  it("keeps product shells when every scientific_name query fails", async () => {
+    const subject = product({ canonical_id: 1002 });
+    const fetcher = async ({ queries }) => {
+      const equal = queries.find((query) => query.method === "equal" && query.attribute === "scientific_name");
+      if (equal) throw new Error("index unavailable");
+      return [subject];
+    };
+    const dir = await mkdtemp(path.join(os.tmpdir(), "alternatives-expand-fail-"));
+    try {
+      const result = await prerenderPublicSeo({
+        outputDirectory: dir,
+        templateHtml: template,
+        routerSource: '<Route path="/medicines" component={X} />',
+        fetchLive: true,
+        fetcher,
+      });
+      assert.equal(result.products, 1);
+      assert.equal(result.alternatives, 0);
+      const productPage = await readFile(path.join(dir, "drug", "1002", "index.html"), "utf8");
+      assert.match(productPage, /كونكور 5 مجم/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

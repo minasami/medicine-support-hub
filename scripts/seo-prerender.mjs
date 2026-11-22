@@ -48,6 +48,7 @@ import {
 } from "../apps/web/src/lib/product-jsonld.ts";
 import {
   alternativesShellSeo,
+  ingredientKey,
   selectPrerenderAlternativePages,
   uniqueRecordedIngredients,
 } from "../apps/web/src/lib/medicine-alternatives.ts";
@@ -807,61 +808,6 @@ function flattenDocument(doc) {
   return doc;
 }
 
-export async function fetchCappedMedicines(config, { limit = DEFAULT_PRODUCT_LIMIT, pageSize = DEFAULT_PAGE_SIZE, fetcher = fetchAppwriteDocuments } = {}) {
-  const selected = [];
-  const seen = new Set();
-  let offset = 0;
-  const needed = Math.max(1, limit);
-  // Over-fetch a little so hidden/nameless rows can be skipped without undershooting the cap.
-  const maxScan = needed * 3;
-  while (selected.length < needed && offset < maxScan) {
-    const page = await fetcher({
-      ...config,
-      collection: config.medicines,
-      queries: [
-        { method: "limit", values: [pageSize] },
-        { method: "offset", values: [offset] },
-        { method: "orderAsc", attribute: "canonical_id" },
-        {
-          method: "select",
-          values: [
-            "$id",
-            "$createdAt",
-            "canonical_id",
-            "name_en",
-            "name_ar",
-            "scientific_name",
-            "strength",
-            "dosage_form",
-            "description",
-            "image_url",
-            "manufacturer",
-            "barcode",
-            "is_hidden",
-            "lifecycle_status",
-            "source_kind",
-            "merged_into_id",
-            "merged_into_canonical_id",
-          ],
-        },
-      ],
-    });
-    if (!page.length) break;
-    for (const raw of page) {
-      const record = flattenDocument(raw);
-      if (!isPublishableProduct(record)) continue;
-      const id = Number(record.canonical_id);
-      if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue;
-      seen.add(id);
-      selected.push(record);
-      if (selected.length >= needed) break;
-    }
-    if (page.length < pageSize) break;
-    offset += page.length;
-  }
-  return selected;
-}
-
 export const MEDICINE_SEO_SELECT = [
   "$id",
   "$createdAt",
@@ -882,6 +828,40 @@ export const MEDICINE_SEO_SELECT = [
   "merged_into_canonical_id",
 ];
 
+export async function fetchCappedMedicines(config, { limit = DEFAULT_PRODUCT_LIMIT, pageSize = DEFAULT_PAGE_SIZE, fetcher = fetchAppwriteDocuments } = {}) {
+  const selected = [];
+  const seen = new Set();
+  let offset = 0;
+  const needed = Math.max(1, limit);
+  // Over-fetch a little so hidden/nameless rows can be skipped without undershooting the cap.
+  const maxScan = needed * 3;
+  while (selected.length < needed && offset < maxScan) {
+    const page = await fetcher({
+      ...config,
+      collection: config.medicines,
+      queries: [
+        { method: "limit", values: [pageSize] },
+        { method: "offset", values: [offset] },
+        { method: "orderAsc", attribute: "canonical_id" },
+        { method: "select", values: MEDICINE_SEO_SELECT },
+      ],
+    });
+    if (!page.length) break;
+    for (const raw of page) {
+      const record = flattenDocument(raw);
+      if (!isPublishableProduct(record)) continue;
+      const id = Number(record.canonical_id);
+      if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue;
+      seen.add(id);
+      selected.push(record);
+      if (selected.length >= needed) break;
+    }
+    if (page.length < pageSize) break;
+    offset += page.length;
+  }
+  return selected;
+}
+
 /** Paginated guest equal-query on the existing scientific_name key index. */
 export async function fetchMedicinesByScientificName(
   config,
@@ -889,12 +869,14 @@ export async function fetchMedicinesByScientificName(
   { limit = DEFAULT_ALTERNATIVES_PER_INGREDIENT_LIMIT, pageSize = DEFAULT_PAGE_SIZE, fetcher = fetchAppwriteDocuments } = {},
 ) {
   const name = String(scientificName || "").trim();
-  if (!name) return [];
+  if (!name || !ingredientKey({ scientific_name: name })) return [];
+  const needed = Math.floor(limit);
+  if (!Number.isFinite(needed) || needed <= 0) return [];
   const selected = [];
   const seen = new Set();
   let offset = 0;
-  const needed = Math.max(1, limit);
-  while (selected.length < needed) {
+  const maxScan = needed * 3;
+  while (selected.length < needed && offset < maxScan) {
     const page = await fetcher({
       ...config,
       collection: config.medicines,
@@ -936,7 +918,6 @@ export async function expandAlternativeCandidates(
     pageSize = DEFAULT_PAGE_SIZE,
   } = {},
 ) {
-  const names = uniqueRecordedIngredients(subjects).slice(0, Math.max(0, queryLimit));
   const catalog = [];
   const seen = new Set();
   const add = (record) => {
@@ -948,15 +929,21 @@ export async function expandAlternativeCandidates(
     return true;
   };
   for (const record of subjects) add(record);
+  const names = uniqueRecordedIngredients(catalog).slice(0, Math.max(0, queryLimit));
   let added = 0;
   for (const name of names) {
-    const rows = await fetchMedicinesByScientificName(config, name, {
-      limit: perIngredientLimit,
-      pageSize,
-      fetcher,
-    });
-    for (const row of rows) {
-      if (add(row)) added += 1;
+    try {
+      const rows = await fetchMedicinesByScientificName(config, name, {
+        limit: perIngredientLimit,
+        pageSize,
+        fetcher,
+      });
+      for (const row of rows) {
+        if (add(row)) added += 1;
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[seo-prerender] scientific_name query failed for ${JSON.stringify(name)}; continuing. ${message}`);
     }
   }
   return { catalog, queries: names.length, added, ingredientNames: names };
