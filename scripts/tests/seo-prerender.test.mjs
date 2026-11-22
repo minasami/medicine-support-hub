@@ -4,15 +4,19 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
-  applySeoShell,
+  INDEXABLE_STATIC_ROUTES,
+  STATIC_SITEMAP_ROUTES,
   absolutizeRootAssets,
+  applySeoShell,
   companyShellSeo,
+  fetchCappedMedicines,
+  isNoindexPath,
+  isPrivatePath,
   isPublishableProduct,
+  notFoundShellSeo,
   prerenderPublicSeo,
   productShellSeo,
   sitemapIndexXml,
-  STATIC_SITEMAP_ROUTES,
-  isPrivatePath,
   urlSetXml,
 } from "../seo-prerender.mjs";
 
@@ -251,5 +255,124 @@ describe("sitemaps and prerender output", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+
+describe("allowlist, aliases, 404, and fetch caps", () => {
+  it("sitemaps only mounted canonical public routes from the allowlist", async () => {
+    const router = await readFile(new URL("../../apps/web/src/app-router.tsx", import.meta.url), "utf8");
+    assert.equal(STATIC_SITEMAP_ROUTES, INDEXABLE_STATIC_ROUTES);
+    for (const route of INDEXABLE_STATIC_ROUTES) {
+      if (route === "/") continue;
+      const pattern = `path="${route}"`;
+      assert.ok(router.includes(pattern), `${route} must be mounted in app-router.tsx`);
+    }
+    assert.equal(INDEXABLE_STATIC_ROUTES.includes("/clinics"), false);
+    assert.equal(INDEXABLE_STATIC_ROUTES.includes("/mcp-oauth"), false);
+    assert.equal(INDEXABLE_STATIC_ROUTES.includes("/annotations"), false);
+    assert.equal(INDEXABLE_STATIC_ROUTES.includes("/prescription-ocr"), false);
+    assert.equal(isNoindexPath("/mcp-oauth"), true);
+    assert.equal(isNoindexPath("/prescription-ocr"), true);
+    assert.equal(isPrivatePath("/login"), true);
+  });
+
+  it("noindexes nameless products even when canonical_id is valid", () => {
+    const seo = productShellSeo({
+      ...concor,
+      name_en: "",
+      name_ar: "",
+      scientific_name: "",
+      canonical_id: 1002,
+    });
+    assert.equal(isPublishableProduct({
+      ...concor,
+      name_en: "",
+      name_ar: "",
+      scientific_name: "",
+      canonical_id: 1002,
+    }), false);
+    assert.equal(seo.jsonLd, null);
+    assert.match(seo.robots, /noindex/);
+  });
+
+  it("rejects unsafe company slugs and canonicalizes Eva Pharma", () => {
+    const unsafe = companyShellSeo({
+      company_slug: "../etc/passwd?x=1#fail",
+      display_name: "Unsafe",
+      is_public: true,
+    });
+    assert.equal(unsafe.jsonLd, null);
+    assert.equal(unsafe.path, "/companies");
+    const eva = companyShellSeo({
+      company_slug: "eva-pharma-187",
+      display_name: "EVA PHARMA",
+      is_public: true,
+    });
+    assert.equal(eva.path, "/companies/eva-pharma");
+    assert.equal(eva.jsonLd?.url, "https://medicinesupport.app/companies/eva-pharma");
+  });
+
+  it("writes a noindex 404 shell with absolutized assets and no home canonical", () => {
+    const html = applySeoShell(template, notFoundShellSeo());
+    assert.match(html, /noindex,nofollow,noarchive/);
+    assert.match(html, /href="\/manifest\.webmanifest"/);
+    assert.doesNotMatch(html, /href="\.\/manifest/);
+    assert.doesNotMatch(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
+    assert.doesNotMatch(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/404"/);
+  });
+
+  it("paginates Appwrite fetches and stops at the cap", async () => {
+    const pages = [
+      Array.from({ length: 2 }, (_, i) => ({
+        $id: `med_${i + 1}`,
+        $createdAt: "2026-07-22T18:59:31.934+00:00",
+        canonical_id: i + 1,
+        name_en: `Med ${i + 1}`,
+        name_ar: "",
+        scientific_name: "X",
+        description: null,
+        image_url: "",
+        manufacturer: "Co",
+        barcode: null,
+        is_hidden: false,
+        lifecycle_status: null,
+        source_kind: null,
+        merged_into_id: null,
+        merged_into_canonical_id: null,
+      })),
+      Array.from({ length: 2 }, (_, i) => ({
+        $id: `med_${i + 3}`,
+        $createdAt: "2026-07-22T18:59:31.934+00:00",
+        canonical_id: i + 3,
+        name_en: `Med ${i + 3}`,
+        name_ar: "",
+        scientific_name: "X",
+        description: null,
+        image_url: "",
+        manufacturer: "Co",
+        barcode: null,
+        is_hidden: false,
+        lifecycle_status: null,
+        source_kind: null,
+        merged_into_id: null,
+        merged_into_canonical_id: null,
+      })),
+    ];
+    let calls = 0;
+    const rows = await fetchCappedMedicines(
+      { endpoint: "https://example.test/v1", project: "p", database: "d", medicines: "medicines" },
+      {
+        limit: 3,
+        pageSize: 2,
+        fetcher: async () => {
+          const page = pages[calls] || [];
+          calls += 1;
+          return page;
+        },
+      },
+    );
+    assert.equal(rows.length, 3);
+    assert.ok(calls >= 2);
   });
 });

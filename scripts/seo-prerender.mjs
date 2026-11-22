@@ -34,6 +34,10 @@ import {
   productJsonLdHasForbiddenKeys,
   serializeJsonLd,
 } from "../apps/web/src/lib/product-jsonld.ts";
+import {
+  companyPublicPath,
+  isSafeCompanySlug,
+} from "../apps/web/src/lib/seo-entities.ts";
 
 export const SITE_ORIGIN = "https://medicinesupport.app";
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/medicine-support-hub-logo.png`;
@@ -248,46 +252,66 @@ export const STATIC_ROUTE_SEO = {
   },
 };
 
-export const STATIC_SITEMAP_ROUTES = [
+export const INDEXABLE_STATIC_ROUTES = [
   "/",
-  "/search",
-  "/notifications",
-  "/learn",
-  "/journey",
-  "/medicines",
-  "/marketplace",
-  "/verified-products",
-  "/network",
+  "/about",
+  "/account-deletion",
+  "/brand",
+  "/careers-ai",
+  "/categories",
+  "/clinical-assistant",
+  "/combinations",
   "/companies",
-  "/generics",
+  "/companies/eva-pharma",
+  "/connector",
+  "/contact",
+  "/data-sources/item-export-20260501",
+  "/disclosures",
   "/diseases",
-  "/therapeutic-categories",
+  "/formulas",
+  "/generics",
+  "/impact",
   "/industry",
   "/industry/eptts",
   "/industry/opportunities",
   "/industry/pricing",
   "/integrations",
-  "/data-sources/item-export-20260501",
+  "/jobs",
+  "/journey",
+  "/learn",
   "/manifesto",
-  "/careers-ai",
-  "/vision",
-  "/platform",
-  "/solutions",
-  "/security",
-  "/research",
-  "/contact",
-  "/brand",
+  "/marketplace",
+  "/mcp",
+  "/medicines",
+  "/network",
   "/ngo",
-  "/clinical-assistant",
+  "/privacy",
   "/request",
-  "/impact",
-  "/disclosures",
-  "/clinics",
-  "/pharmacies",
-  "/labs",
-  "/radiology",
-  "/connector",
+  "/search",
+  "/terms",
+  "/world-search",
 ];
+
+/** @deprecated Use INDEXABLE_STATIC_ROUTES. Kept as an alias for tests and generate-seo sync. */
+export const STATIC_SITEMAP_ROUTES = INDEXABLE_STATIC_ROUTES;
+
+export const ALIAS_CANONICAL = {
+  "/delete-account": "/account-deletion",
+  "/privacy-policy": "/privacy",
+  "/ai": "/mcp",
+  "/manufacturer-terms": "/terms",
+};
+
+export const NOINDEX_PREFIXES = [
+  "/mcp-oauth",
+  "/annotations",
+  "/prescription-ocr",
+  "/ocr",
+  "/scan",
+  "/invite",
+  "/notifications",
+];
+
 
 /** Exact or prefix matches that must not be indexed. Aligns with robots.txt and route-seo privatePrefixes. */
 export const PRIVATE_PATHS = [
@@ -339,6 +363,16 @@ export function isPrivatePath(pathname) {
   }
   return false;
 }
+
+export function isNoindexPath(pathname) {
+  const pathName = normalizePublicPath(pathname);
+  if (isPrivatePath(pathName)) return true;
+  for (const prefix of NOINDEX_PREFIXES) {
+    if (pathName === prefix || pathName.startsWith(`${prefix}/`)) return true;
+  }
+  return false;
+}
+
 
 
 export function xmlEscape(value) {
@@ -413,14 +447,17 @@ function insertBeforeHeadClose(html, snippet) {
 
 export function staticSeoForPath(pathname) {
   const key = normalizePublicPath(pathname);
-  const defined = STATIC_ROUTE_SEO[key];
+  const aliasTarget = ALIAS_CANONICAL[key];
+  const defined = STATIC_ROUTE_SEO[key] || (aliasTarget ? STATIC_ROUTE_SEO[aliasTarget] : null);
   if (defined) {
+    const noindex = isNoindexPath(key) || Boolean(aliasTarget);
     return {
       path: key,
       title: defined.title,
       description: defined.description,
       type: defined.type || "website",
-      robots: isPrivatePath(key) ? "noindex,follow,noarchive" : publicRobots,
+      robots: noindex ? "noindex,follow,noarchive" : publicRobots,
+      canonicalPath: aliasTarget || key,
       image: DEFAULT_OG_IMAGE,
       jsonLd: null,
     };
@@ -432,13 +469,14 @@ export function staticSeoForPath(pathname) {
       .join(" / ")
       .replace(/[-_]/g, " ") || "Medicine Support Hub";
   const titled = label.replace(/\b\w/g, (char) => char.toUpperCase());
-  const privateRoute = isPrivatePath(key);
+  const noindex = isNoindexPath(key) || Boolean(aliasTarget);
   return {
     path: key,
     title: `${titled} | Medicine Support Hub`,
     description: "Medicine Support Hub — connected healthcare and medicine intelligence.",
     type: "website",
-    robots: privateRoute ? "noindex,follow,noarchive" : publicRobots,
+    robots: noindex ? "noindex,follow,noarchive" : publicRobots,
+    canonicalPath: aliasTarget || key,
     image: DEFAULT_OG_IMAGE,
     jsonLd: null,
   };
@@ -459,7 +497,10 @@ export function applySeoShell(templateHtml, seo) {
   const robots = String(seo.robots || publicRobots);
   const type = seo.type || "website";
   const image = seo.image ? absoluteUrl(seo.image) : DEFAULT_OG_IMAGE;
-  const canonical = absoluteUrl(pathname);
+  const canonical =
+    seo.canonical === false
+      ? null
+      : absoluteUrl(seo.canonicalPath ? normalizePublicPath(seo.canonicalPath) : pathname);
   const ogType = type === "product" ? "product" : type === "article" ? "article" : "website";
   const twitterCard = seo.image ? "summary_large_image" : "summary";
 
@@ -491,12 +532,12 @@ export function applySeoShell(templateHtml, seo) {
   const tags = [
     `<meta name="description" content="${escapeAttribute(description)}" />`,
     `<meta name="robots" content="${escapeAttribute(robots)}" />`,
-    `<link rel="canonical" href="${escapeAttribute(canonical)}" />`,
+    ...(canonical ? [`<link rel="canonical" href="${escapeAttribute(canonical)}" />`] : []),
     `<meta property="og:type" content="${escapeAttribute(ogType)}" />`,
     `<meta property="og:site_name" content="Medicine Support Hub" />`,
     `<meta property="og:title" content="${escapeAttribute(title)}" />`,
     `<meta property="og:description" content="${escapeAttribute(description)}" />`,
-    `<meta property="og:url" content="${escapeAttribute(canonical)}" />`,
+    ...(canonical ? [`<meta property="og:url" content="${escapeAttribute(canonical)}" />`] : []),
     `<meta property="og:image" content="${escapeAttribute(image)}" />`,
     `<meta property="og:locale" content="en_US" />`,
     `<meta name="twitter:card" content="${escapeAttribute(twitterCard)}" />`,
@@ -557,10 +598,10 @@ export function productShellSeo(record) {
 export function companyShellSeo(record) {
   const slug = String(record?.company_slug || "").trim();
   const name = String(record?.display_name || "").trim();
-  const pathName = slug ? `/companies/${slug}` : "/companies";
-  if (!slug || !name || record?.is_public === false) {
+  const pathName = companyPublicPath(slug);
+  if (!pathName || !name || record?.is_public === false) {
     return {
-      path: pathName,
+      path: pathName || "/companies",
       title: "Company profile | Medicine Support Hub",
       description: "This company profile is not available in the public directory.",
       robots: "noindex,follow,noarchive",
@@ -672,7 +713,7 @@ function flattenDocument(doc) {
   return doc;
 }
 
-export async function fetchCappedMedicines(config, { limit = DEFAULT_PRODUCT_LIMIT, pageSize = DEFAULT_PAGE_SIZE } = {}) {
+export async function fetchCappedMedicines(config, { limit = DEFAULT_PRODUCT_LIMIT, pageSize = DEFAULT_PAGE_SIZE, fetcher = fetchAppwriteDocuments } = {}) {
   const selected = [];
   const seen = new Set();
   let offset = 0;
@@ -680,7 +721,7 @@ export async function fetchCappedMedicines(config, { limit = DEFAULT_PRODUCT_LIM
   // Over-fetch a little so hidden/nameless rows can be skipped without undershooting the cap.
   const maxScan = needed * 3;
   while (selected.length < needed && offset < maxScan) {
-    const page = await fetchAppwriteDocuments({
+    const page = await fetcher({
       ...config,
       collection: config.medicines,
       queries: [
@@ -690,6 +731,8 @@ export async function fetchCappedMedicines(config, { limit = DEFAULT_PRODUCT_LIM
         {
           method: "select",
           values: [
+            "$id",
+            "$createdAt",
             "canonical_id",
             "name_en",
             "name_ar",
@@ -723,7 +766,7 @@ export async function fetchCappedMedicines(config, { limit = DEFAULT_PRODUCT_LIM
   return selected;
 }
 
-export async function fetchCappedCompanies(config, { limit = DEFAULT_COMPANY_LIMIT, pageSize = DEFAULT_PAGE_SIZE } = {}) {
+export async function fetchCappedCompanies(config, { limit = DEFAULT_COMPANY_LIMIT, pageSize = DEFAULT_PAGE_SIZE, fetcher = fetchAppwriteDocuments } = {}) {
   const selected = [];
   const seen = new Set();
   let offset = 0;
@@ -742,7 +785,7 @@ export async function fetchCappedCompanies(config, { limit = DEFAULT_COMPANY_LIM
         },
       ];
       if (orderQuery) queries.push(orderQuery);
-      const page = await fetchAppwriteDocuments({
+      const page = await fetcher({
         ...config,
         collection: config.companies,
         queries,
@@ -829,10 +872,13 @@ export async function prerenderPublicSeo({
   companies = null,
   fetchLive = false,
 } = {}) {
-  const discovered = discoverStaticRoutes(routerSource, STATIC_SITEMAP_ROUTES)
-    .map((route) => normalizePublicPath(route));
+  const discovered = discoverStaticRoutes(routerSource, [
+    ...INDEXABLE_STATIC_ROUTES,
+    ...Object.keys(ALIAS_CANONICAL),
+    ...NOINDEX_PREFIXES,
+  ]).map((route) => normalizePublicPath(route));
   const staticRoutes = [...new Set(discovered)].sort((a, b) => a.localeCompare(b));
-  const sitemapStaticRoutes = staticRoutes.filter((route) => !isPrivatePath(route));
+  const sitemapStaticRoutes = INDEXABLE_STATIC_ROUTES.map(normalizePublicPath);
   const productLimit = productLimitFromEnv();
   const companyLimit = companyLimitFromEnv();
   let productRecords = Array.isArray(products) ? products : [];
@@ -860,18 +906,22 @@ export async function prerenderPublicSeo({
   }
 
   const productUrls = [];
+  const seenProductPaths = new Set();
   for (const record of productRecords) {
     if (!isPublishableProduct(record)) continue;
     const seo = productShellSeo(record);
-    if (!seo.jsonLd) continue;
+    if (!seo.jsonLd || seenProductPaths.has(seo.path)) continue;
+    seenProductPaths.add(seo.path);
     await writeHtmlShell(outputDirectory, seo, templateHtml);
     productUrls.push(absoluteUrl(seo.path));
   }
 
   const companyUrls = [];
+  const seenCompanyPaths = new Set();
   for (const record of companyRecords) {
     const seo = companyShellSeo(record);
-    if (!seo.jsonLd) continue;
+    if (!seo.jsonLd || seenCompanyPaths.has(seo.path)) continue;
+    seenCompanyPaths.add(seo.path);
     await writeHtmlShell(outputDirectory, seo, templateHtml);
     companyUrls.push(absoluteUrl(seo.path));
   }
@@ -890,5 +940,15 @@ export async function prerenderPublicSeo({
     productLimit,
     companyLimit,
     fetchError,
+  };
+}
+
+export function notFoundShellSeo() {
+  return {
+    path: "/404",
+    title: "Page not found | Medicine Support Hub",
+    description: "This page is not available on Medicine Support Hub.",
+    robots: "noindex,nofollow,noarchive",
+    canonical: false,
   };
 }

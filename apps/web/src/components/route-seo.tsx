@@ -144,6 +144,52 @@ const seoByPath: Record<string, SeoDefinition> = {
     keywords:
       "medicine availability, licensed pharmacy referral, find nearby medicine, EDA",
   },
+  "/about": {
+    title: "About Medicine Support Hub",
+    description:
+      "Learn about Medicine Support Hub, a connected healthcare and medicine platform for discovery, company intelligence, and referral-based availability.",
+  },
+  "/jobs": {
+    title: "Jobs and Opportunities | Medicine Support Hub",
+    description:
+      "Explore professional and medical AI opportunities related to Medicine Support Hub.",
+  },
+  "/ai": {
+    title: "MCP and AI Integrations | Medicine Support Hub",
+    description:
+      "Connect AI assistants to public Medicine Support Hub medicine intelligence through the Model Context Protocol.",
+    canonicalPath: "/mcp",
+  },
+  "/categories": {
+    title: "Therapeutic Categories and Medicine Classes | Medicine Support Hub",
+    description:
+      "Explore medicine classes and therapeutic-category profiles connected to canonical medicines and attributed public knowledge.",
+  },
+  "/formulas": {
+    title: "Baby Formulas | Medicine Support Hub",
+    description:
+      "Browse baby formula product information in the Medicine Support Hub encyclopedia.",
+  },
+  "/terms": {
+    title: "Manufacturer Terms | Medicine Support Hub",
+    description:
+      "Review manufacturer and platform terms for Medicine Support Hub.",
+  },
+  "/combinations": {
+    title: "Combination Medicines | Medicine Support Hub",
+    description:
+      "Explore combination medicine analytics and product relationships in Medicine Support Hub.",
+  },
+  "/world-search": {
+    title: "World Medicine Search | Medicine Support Hub",
+    description:
+      "Search international medicine information through Medicine Support Hub.",
+  },
+  "/companies/eva-pharma": {
+    title: "EVA Pharma | Medicine Support Hub",
+    description:
+      "EVA Pharma company profile, medicine portfolio, and official information on Medicine Support Hub.",
+  },
   "/verified-products": {
     title: "Verified Medicine Products Database | Medicine Support Hub",
     description:
@@ -310,6 +356,17 @@ const privatePrefixes = [
   "/labs/lms",
   "/radiology/rms",
   "/profiles",
+  "/patient-auth",
+  "/company-workspace",
+  "/industry/workspace",
+  "/reset-password",
+  "/coordinator",
+  "/connector/stock",
+  "/connector/inquiries",
+  "/connector/business",
+  "/mcp-oauth",
+  "/annotations",
+  "/ocr",
 ];
 const searchPaths = new Set([
   "/search",

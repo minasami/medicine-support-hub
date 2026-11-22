@@ -28,7 +28,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { normalizeCompanyName } from "@/lib/search-engine";
 import {
   cleanCompanyOrigin,
-  cleanCompanyRouteSlug,
+  companyPublicPath,
   cleanDiseaseEntityName,
   fetchSeoEntityDirectory,
   humanizeCompanySlug,
@@ -667,12 +667,16 @@ export default function EntityDetail() {
           setCompanyProfile(source);
           setOfficialProfile(official);
           setContributions(contributionRows || []);
-          const cleanRouteSlug = cleanCompanyRouteSlug(resolvedSlug) || resolvedSlug;
-          if (cleanRouteSlug !== normalizedSlug && typeof window !== "undefined")
+          const publicPath = companyPublicPath(resolvedSlug);
+          if (
+            publicPath &&
+            publicPath !== `/companies/${normalizedSlug}` &&
+            typeof window !== "undefined"
+          )
             window.history.replaceState(
               {},
               "",
-              `/companies/${encodeURIComponent(cleanRouteSlug)}${window.location.search}${window.location.hash}`,
+              `${publicPath}${window.location.search}${window.location.hash}`,
             );
           await loadCompanyProducts(resolvedSlug, "");
         } else {

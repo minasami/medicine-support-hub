@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { prerenderPublicSeo } from "./seo-prerender.mjs";
+import { applySeoShell, notFoundShellSeo, prerenderPublicSeo } from "./seo-prerender.mjs";
 
 const repositoryRoot = process.cwd();
 const appSourcePath = path.join(repositoryRoot, "apps/web/src/app-router.tsx");
@@ -103,9 +103,14 @@ await fs.writeFile(
   "utf8",
 );
 
-// Appwrite Sites does not provide Vercel-style path rewrites. This gives static
-// hosts a conventional client-rendered not-found document for dynamic routes.
-await fs.writeFile(path.join(outputDirectory, "404.html"), indexHtml);
+// Appwrite Sites does not provide Vercel-style path rewrites. Write a noindex
+// 404 document with root-absolute assets so missing nested paths do not inherit
+// the home canonical or document-relative ./manifest hrefs.
+await fs.writeFile(
+  path.join(outputDirectory, "404.html"),
+  applySeoShell(indexHtml, notFoundShellSeo()),
+  "utf8",
+);
 
 console.log(
   `Prepared Appwrite static output: ${seo.staticRoutes} static SEO shells, ${seo.products} product pages (cap ${seo.productLimit}), ${seo.companies} company pages (cap ${seo.companyLimit}), sitemaps [${seo.sitemaps.files.join(", ")}], rewrote ${rewrittenFiles} public-origin files, added an Appwrite-safe integration status, and created 404.html.`,
