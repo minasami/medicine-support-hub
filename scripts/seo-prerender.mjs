@@ -18,11 +18,17 @@
  * archived, nameless, or otherwise unpublishable records are skipped (noindex +
  * no JSON-LD, not added to sitemaps).
  *
- * Alternatives pages (/alternatives/:canonicalId) are computed from that same
- * capped medicines batch (no extra full-catalog scan). A page is emitted only
- * when the subject is publishable and at least two other publishable products
- * in the batch share the same recorded scientific_name. Cap:
- * SEO_PRERENDER_ALTERNATIVES_LIMIT (default 400).
+ * Alternatives pages (/alternatives/:canonicalId) start from that same capped
+ * medicines batch. Because the first N rows (ordered by canonical_id) are often
+ * placeholder scientific_name values, siblings are fetched with paginated
+ * guest Query.equal on the existing scientific_name key index — one query per
+ * unique usable ingredient in the batch, never a full-catalog scan, and never
+ * for placeholder INNs. A page is emitted only for a subject in the original
+ * batch when at least two other publishable products share that recorded
+ * scientific_name. Caps (env-overridable): SEO_PRERENDER_ALTERNATIVES_LIMIT
+ * (default 400 pages), SEO_PRERENDER_ALTERNATIVES_INGREDIENT_QUERY_LIMIT
+ * (default 80 unique INN queries), SEO_PRERENDER_ALTERNATIVES_PER_INGREDIENT_LIMIT
+ * (default 100 rows per INN).
  *
  * This step is invoked from prepare-appwrite-static.mjs only — not from
  * `pnpm run build` — so the Android Capacitor package (webDir=apps/web/dist/public
@@ -43,6 +49,7 @@ import {
 import {
   alternativesShellSeo,
   selectPrerenderAlternativePages,
+  uniqueRecordedIngredients,
 } from "../apps/web/src/lib/medicine-alternatives.ts";
 import {
   companyPublicPath,
@@ -54,6 +61,8 @@ export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/medicine-support-hub-logo.png`;
 export const DEFAULT_PRODUCT_LIMIT = 1000;
 export const DEFAULT_COMPANY_LIMIT = 250;
 export const DEFAULT_ALTERNATIVES_LIMIT = 400;
+export const DEFAULT_ALTERNATIVES_INGREDIENT_QUERY_LIMIT = 80;
+export const DEFAULT_ALTERNATIVES_PER_INGREDIENT_LIMIT = 100;
 export const DEFAULT_PAGE_SIZE = 100;
 export const PRODUCT_SITEMAP = "products.xml";
 export const COMPANY_SITEMAP = "companies.xml";
@@ -740,6 +749,16 @@ export function alternativesLimitFromEnv(env = process.env) {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : DEFAULT_ALTERNATIVES_LIMIT;
 }
 
+export function alternativesIngredientQueryLimitFromEnv(env = process.env) {
+  const parsed = Number(env.SEO_PRERENDER_ALTERNATIVES_INGREDIENT_QUERY_LIMIT);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : DEFAULT_ALTERNATIVES_INGREDIENT_QUERY_LIMIT;
+}
+
+export function alternativesPerIngredientLimitFromEnv(env = process.env) {
+  const parsed = Number(env.SEO_PRERENDER_ALTERNATIVES_PER_INGREDIENT_LIMIT);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : DEFAULT_ALTERNATIVES_PER_INGREDIENT_LIMIT;
+}
+
 export function appwriteConfigFromEnv(env = process.env) {
   const endpoint = (
     env.VITE_APPWRITE_ENDPOINT ||
@@ -841,6 +860,106 @@ export async function fetchCappedMedicines(config, { limit = DEFAULT_PRODUCT_LIM
     offset += page.length;
   }
   return selected;
+}
+
+export const MEDICINE_SEO_SELECT = [
+  "$id",
+  "$createdAt",
+  "canonical_id",
+  "name_en",
+  "name_ar",
+  "scientific_name",
+  "strength",
+  "dosage_form",
+  "description",
+  "image_url",
+  "manufacturer",
+  "barcode",
+  "is_hidden",
+  "lifecycle_status",
+  "source_kind",
+  "merged_into_id",
+  "merged_into_canonical_id",
+];
+
+/** Paginated guest equal-query on the existing scientific_name key index. */
+export async function fetchMedicinesByScientificName(
+  config,
+  scientificName,
+  { limit = DEFAULT_ALTERNATIVES_PER_INGREDIENT_LIMIT, pageSize = DEFAULT_PAGE_SIZE, fetcher = fetchAppwriteDocuments } = {},
+) {
+  const name = String(scientificName || "").trim();
+  if (!name) return [];
+  const selected = [];
+  const seen = new Set();
+  let offset = 0;
+  const needed = Math.max(1, limit);
+  while (selected.length < needed) {
+    const page = await fetcher({
+      ...config,
+      collection: config.medicines,
+      queries: [
+        { method: "equal", attribute: "scientific_name", values: [name] },
+        { method: "limit", values: [pageSize] },
+        { method: "offset", values: [offset] },
+        { method: "orderAsc", attribute: "canonical_id" },
+        { method: "select", values: MEDICINE_SEO_SELECT },
+      ],
+    });
+    if (!page.length) break;
+    for (const raw of page) {
+      const record = flattenDocument(raw);
+      if (!isPublishableProduct(record)) continue;
+      const id = Number(record.canonical_id);
+      if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue;
+      seen.add(id);
+      selected.push(record);
+      if (selected.length >= needed) break;
+    }
+    if (page.length < pageSize) break;
+    offset += page.length;
+  }
+  return selected;
+}
+
+/**
+ * For usable ingredients found on capped-batch subjects, fetch same-INN siblings
+ * with indexed equal queries (no full scan, no placeholder INNs).
+ */
+export async function expandAlternativeCandidates(
+  config,
+  subjects,
+  {
+    fetcher = fetchAppwriteDocuments,
+    queryLimit = DEFAULT_ALTERNATIVES_INGREDIENT_QUERY_LIMIT,
+    perIngredientLimit = DEFAULT_ALTERNATIVES_PER_INGREDIENT_LIMIT,
+    pageSize = DEFAULT_PAGE_SIZE,
+  } = {},
+) {
+  const names = uniqueRecordedIngredients(subjects).slice(0, Math.max(0, queryLimit));
+  const catalog = [];
+  const seen = new Set();
+  const add = (record) => {
+    if (!isPublishableProduct(record)) return false;
+    const id = Number(record.canonical_id);
+    if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) return false;
+    seen.add(id);
+    catalog.push(record);
+    return true;
+  };
+  for (const record of subjects) add(record);
+  let added = 0;
+  for (const name of names) {
+    const rows = await fetchMedicinesByScientificName(config, name, {
+      limit: perIngredientLimit,
+      pageSize,
+      fetcher,
+    });
+    for (const row of rows) {
+      if (add(row)) added += 1;
+    }
+  }
+  return { catalog, queries: names.length, added, ingredientNames: names };
 }
 
 export async function fetchCappedCompanies(config, { limit = DEFAULT_COMPANY_LIMIT, pageSize = DEFAULT_PAGE_SIZE, fetcher = fetchAppwriteDocuments } = {}) {
@@ -958,6 +1077,7 @@ export async function prerenderPublicSeo({
   products = null,
   companies = null,
   fetchLive = false,
+  fetcher,
 } = {}) {
   const discovered = discoverStaticRoutes(routerSource, [
     ...INDEXABLE_STATIC_ROUTES,
@@ -975,8 +1095,8 @@ export async function prerenderPublicSeo({
     const config = appwriteConfigFromEnv();
     try {
       const [liveProducts, liveCompanies] = await Promise.all([
-        fetchCappedMedicines(config, { limit: productLimit }),
-        fetchCappedCompanies(config, { limit: companyLimit }),
+        fetchCappedMedicines(config, { limit: productLimit, ...(fetcher ? { fetcher } : {}) }),
+        fetchCappedCompanies(config, { limit: companyLimit, ...(fetcher ? { fetcher } : {}) }),
       ]);
       productRecords = liveProducts;
       companyRecords = liveCompanies;
@@ -1017,7 +1137,34 @@ export async function prerenderPublicSeo({
   const alternativeUrls = [];
   const seenAlternativePaths = new Set();
   const publishableProducts = productRecords.filter((record) => isPublishableProduct(record));
-  for (const page of selectPrerenderAlternativePages(publishableProducts, { limit: alternativesLimit })) {
+  const ingredientQueryLimit = alternativesIngredientQueryLimitFromEnv();
+  const perIngredientLimit = alternativesPerIngredientLimitFromEnv();
+  let alternativeCatalog = publishableProducts;
+  let alternativesIngredientQueries = 0;
+  let alternativesExpanded = 0;
+  if (fetchLive && !fetchError && publishableProducts.length) {
+    try {
+      const config = appwriteConfigFromEnv();
+      const expansion = await expandAlternativeCandidates(config, publishableProducts, {
+        ...(fetcher ? { fetcher } : {}),
+        queryLimit: ingredientQueryLimit,
+        perIngredientLimit,
+      });
+      alternativeCatalog = expansion.catalog;
+      alternativesIngredientQueries = expansion.queries;
+      alternativesExpanded = expansion.added;
+      console.log(
+        `[seo-prerender] Expanded ${expansion.queries} scientific_name queries, added ${expansion.added} sibling rows for alternatives.`,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[seo-prerender] Ingredient expansion failed; using the capped batch only. ${message}`);
+    }
+  }
+  for (const page of selectPrerenderAlternativePages(alternativeCatalog, {
+    limit: alternativesLimit,
+    subjects: publishableProducts,
+  })) {
     const seo = alternativesShellSeo(page.subject, page.alternatives);
     if (!seo?.jsonLd || seenAlternativePaths.has(seo.path)) continue;
     seenAlternativePaths.add(seo.path);
@@ -1042,6 +1189,8 @@ export async function prerenderPublicSeo({
     productLimit,
     companyLimit,
     alternativesLimit,
+    alternativesIngredientQueries,
+    alternativesExpanded,
     fetchError,
   };
 }

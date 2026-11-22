@@ -370,15 +370,31 @@ export function alternativesShellSeo(
   return seo;
 }
 
+/** Exact recorded scientific_name values that can be queried, de-duplicated by ingredient key. */
+export function uniqueRecordedIngredients(records: AlternativeRecord[]): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const record of records) {
+    if (!isUsableAlternativeRecord(record)) continue;
+    const key = ingredientKey(record);
+    const raw = trimText(record.scientific_name);
+    if (!key || !raw || seen.has(key)) continue;
+    seen.add(key);
+    names.push(raw);
+  }
+  return names;
+}
+
 export function selectPrerenderAlternativePages(
   records: AlternativeRecord[],
-  { limit }: { limit: number },
+  { limit, subjects }: { limit: number; subjects?: AlternativeRecord[] },
 ): Array<{ subject: AlternativeRecord; alternatives: AlternativeRecord[] }> {
   const needed = Math.max(0, Math.floor(limit));
   if (needed <= 0) return [];
   const catalog: AlternativeRecord[] = [];
   const seen = new Set<number>();
-  for (const record of records) {
+  const pool = subjects?.length ? [...subjects, ...records] : records;
+  for (const record of pool) {
     const id = canonicalMedicineId(record);
     if (id == null || seen.has(id)) continue;
     if (!isUsableAlternativeRecord(record)) continue;
@@ -394,10 +410,17 @@ export function selectPrerenderAlternativePages(
     byIngredient.set(key, list);
   }
   const pages: Array<{ subject: AlternativeRecord; alternatives: AlternativeRecord[] }> = [];
-  const subjects = [...catalog].sort(
-    (a, b) => (canonicalMedicineId(a) || 0) - (canonicalMedicineId(b) || 0),
-  );
-  for (const subject of subjects) {
+  const subjectPool = subjects?.length ? subjects : catalog;
+  const pageSubjects: AlternativeRecord[] = [];
+  const subjectSeen = new Set<number>();
+  for (const record of subjectPool) {
+    const id = canonicalMedicineId(record);
+    if (id == null || subjectSeen.has(id) || !isUsableAlternativeRecord(record)) continue;
+    subjectSeen.add(id);
+    pageSubjects.push(record);
+  }
+  pageSubjects.sort((a, b) => (canonicalMedicineId(a) || 0) - (canonicalMedicineId(b) || 0));
+  for (const subject of pageSubjects) {
     const key = ingredientKey(subject);
     const subjectId = canonicalMedicineId(subject);
     if (!key || subjectId == null) continue;

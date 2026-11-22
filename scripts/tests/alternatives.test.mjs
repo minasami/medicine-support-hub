@@ -19,9 +19,10 @@ import {
   sameStrengthAndForm,
   ingredientKey,
   selectPrerenderAlternativePages,
+  uniqueRecordedIngredients,
 } from "../../apps/web/src/lib/medicine-alternatives.ts";
 import { productJsonLdHasForbiddenKeys } from "../../apps/web/src/lib/product-jsonld.ts";
-import { applySeoShell, prerenderPublicSeo } from "../seo-prerender.mjs";
+import { applySeoShell, expandAlternativeCandidates, prerenderPublicSeo } from "../seo-prerender.mjs";
 
 const template = `<!DOCTYPE html>
 <html lang="en">
@@ -131,6 +132,26 @@ describe("alternatives URL and grouping", () => {
       { limit: 50 },
     );
     assert.equal(selected.length, 0);
+    assert.deepEqual(
+      uniqueRecordedIngredients([
+        product({ scientific_name: "Active Ingredient" }),
+        product({ canonical_id: 101, scientific_name: "Bisoprolol Fumarate" }),
+        product({ canonical_id: 102, scientific_name: "bisoprolol fumarate" }),
+      ]),
+      ["Bisoprolol Fumarate"],
+    );
+  });
+
+  it("emits alternatives pages only for requested subjects even when the catalog has more siblings", () => {
+    const subject = product({ canonical_id: 1002 });
+    const alt1 = product({ canonical_id: 5000, name_en: "Biso 5000", name_ar: "بيسو 5000" });
+    const alt2 = product({ canonical_id: 5001, name_en: "Biso 5001", name_ar: "بيسو 5001" });
+    const pages = selectPrerenderAlternativePages([subject, alt1, alt2], {
+      limit: 50,
+      subjects: [subject],
+    });
+    assert.deepEqual(pages.map((page) => page.subject.canonical_id), [1002]);
+    assert.equal(pages[0].alternatives.length, 2);
   });
 
 });
@@ -265,6 +286,91 @@ describe("alternatives SEO shells", () => {
       assert.equal(thinExists, false);
       assert.equal(hiddenExists, false);
       assert.equal(placeholderExists, false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("indexed scientific_name expansion", () => {
+  it("fetches same-ingredient siblings for batch subjects and does not query placeholders or emit sibling-only pages", async () => {
+    const subject = product({ canonical_id: 1002 });
+    const placeholder = product({
+      canonical_id: 1001,
+      name_en: "Placeholder tool",
+      name_ar: "أداة",
+      scientific_name: "Active Ingredient",
+    });
+    const lonely = product({
+      canonical_id: 2000,
+      name_en: "Lonely",
+      name_ar: "منفرد",
+      scientific_name: "Unique Ingredient",
+    });
+    const siblingA = product({ canonical_id: 8001, name_en: "Bisoprolol EIPICO", name_ar: "بيسوبرولول إيبيكو" });
+    const siblingB = product({ canonical_id: 8002, name_en: "Concor 10mg", name_ar: "كونكور 10", strength: "10 mg" });
+    const batch = [placeholder, subject, lonely];
+    const siblingsByInn = {
+      "Bisoprolol Fumarate": [subject, siblingA, siblingB],
+      "Unique Ingredient": [lonely],
+    };
+    const queried = [];
+    const fetcher = async ({ collection, queries }) => {
+      if (collection !== "medicines") return [];
+      const equal = queries.find((query) => query.method === "equal" && query.attribute === "scientific_name");
+      const offset = queries.find((query) => query.method === "offset")?.values?.[0] || 0;
+      const limit = queries.find((query) => query.method === "limit")?.values?.[0] || 100;
+      if (equal) {
+        const inn = equal.values[0];
+        queried.push(inn);
+        return (siblingsByInn[inn] || []).slice(offset, offset + limit);
+      }
+      return batch.slice(offset, offset + limit);
+    };
+
+    const expansion = await expandAlternativeCandidates(
+      { medicines: "medicines" },
+      batch,
+      { fetcher, queryLimit: 80, perIngredientLimit: 100 },
+    );
+    assert.deepEqual(queried, ["Bisoprolol Fumarate", "Unique Ingredient"]);
+    assert.equal(expansion.queries, 2);
+    assert.equal(expansion.added, 2);
+    assert.equal(expansion.catalog.some((row) => row.canonical_id === 8001), true);
+
+    const dir = await mkdtemp(path.join(os.tmpdir(), "alternatives-expand-"));
+    try {
+      queried.length = 0;
+      const result = await prerenderPublicSeo({
+        outputDirectory: dir,
+        templateHtml: template,
+        routerSource: '<Route path="/medicines" component={X} />',
+        fetchLive: true,
+        fetcher,
+      });
+      assert.equal(result.products, 3);
+      assert.equal(result.alternatives, 1);
+      assert.equal(result.alternativesIngredientQueries, 2);
+      assert.equal(result.alternativesExpanded, 2);
+      assert.ok(result.sitemaps.files.includes("alternatives.xml"));
+      assert.deepEqual(queried, ["Bisoprolol Fumarate", "Unique Ingredient"]);
+
+      const alternativesMap = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8");
+      assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1002/);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/8001</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/8002</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/1001</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/2000</);
+
+      const html = await readFile(path.join(dir, "alternatives", "1002", "index.html"), "utf8");
+      assert.match(html, /<title>بدائل كونكور 5 مجم ومثائله \| Medicine Support Hub<\/title>/);
+      assert.match(html, /"@type":"ItemList"/);
+      assert.doesNotMatch(html, /Offer/);
+      const siblingPage = await readFile(path.join(dir, "alternatives", "8001", "index.html"), "utf8").then(
+        () => true,
+        () => false,
+      );
+      assert.equal(siblingPage, false);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
