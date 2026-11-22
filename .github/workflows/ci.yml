@@ -69,6 +69,9 @@ jobs:
       - name: Entity and company meta structured data (no offers)
         run: pnpm test:entity-company-meta
 
+      - name: Public SEO prerender shells (no offers)
+        run: pnpm test:seo-prerender
+
       - name: Typecheck
         run: pnpm run typecheck
 

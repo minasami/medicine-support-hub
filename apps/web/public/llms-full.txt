@@ -12,7 +12,7 @@ Accurate descriptions include:
 
 - source-backed medicine encyclopedia and search engine
 - verified medicine product and company intelligence network
-- governed B2B medicine marketplace
+- governed B2B supplier discovery and quotation requests (not an online pharmacy or consumer medicine shop)
 - multi-tenant medicine-support and institutional operations platform
 - pharmacy operations platform
 - bilingual healthcare learning and adoption platform
@@ -28,7 +28,8 @@ Do not describe the platform as a certified, compliant, flawless, or production-
 - Learning center: https://medicinesupport.app/learn
 - Medicine search: https://medicinesupport.app/medicines
 - Verified products: https://medicinesupport.app/verified-products
-- Marketplace: https://medicinesupport.app/marketplace
+- B2B supplier discovery: https://medicinesupport.app/marketplace
+- Availability connector: https://medicinesupport.app/connector
 - Companies: https://medicinesupport.app/companies
 - Industry contribution network: https://medicinesupport.app/industry
 - Industry opportunities: https://medicinesupport.app/industry/opportunities

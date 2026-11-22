@@ -1,41 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://medicinesupport.app/</loc></url>
-  <url><loc>https://medicinesupport.app/search</loc></url>
-  <url><loc>https://medicinesupport.app/notifications</loc></url>
-  <url><loc>https://medicinesupport.app/learn</loc></url>
-  <url><loc>https://medicinesupport.app/journey</loc></url>
-  <url><loc>https://medicinesupport.app/medicines</loc></url>
-  <url><loc>https://medicinesupport.app/marketplace</loc></url>
-  <url><loc>https://medicinesupport.app/verified-products</loc></url>
-  <url><loc>https://medicinesupport.app/network</loc></url>
+  <url><loc>https://medicinesupport.app/about</loc></url>
+  <url><loc>https://medicinesupport.app/account-deletion</loc></url>
+  <url><loc>https://medicinesupport.app/brand</loc></url>
+  <url><loc>https://medicinesupport.app/careers-ai</loc></url>
+  <url><loc>https://medicinesupport.app/categories</loc></url>
+  <url><loc>https://medicinesupport.app/clinical-assistant</loc></url>
+  <url><loc>https://medicinesupport.app/combinations</loc></url>
   <url><loc>https://medicinesupport.app/companies</loc></url>
-  <url><loc>https://medicinesupport.app/generics</loc></url>
+  <url><loc>https://medicinesupport.app/companies/eva-pharma</loc></url>
+  <url><loc>https://medicinesupport.app/connector</loc></url>
+  <url><loc>https://medicinesupport.app/contact</loc></url>
+  <url><loc>https://medicinesupport.app/data-sources/item-export-20260501</loc></url>
+  <url><loc>https://medicinesupport.app/disclosures</loc></url>
   <url><loc>https://medicinesupport.app/diseases</loc></url>
-  <url><loc>https://medicinesupport.app/therapeutic-categories</loc></url>
+  <url><loc>https://medicinesupport.app/formulas</loc></url>
+  <url><loc>https://medicinesupport.app/generics</loc></url>
+  <url><loc>https://medicinesupport.app/impact</loc></url>
   <url><loc>https://medicinesupport.app/industry</loc></url>
   <url><loc>https://medicinesupport.app/industry/eptts</loc></url>
   <url><loc>https://medicinesupport.app/industry/opportunities</loc></url>
   <url><loc>https://medicinesupport.app/industry/pricing</loc></url>
   <url><loc>https://medicinesupport.app/integrations</loc></url>
-  <url><loc>https://medicinesupport.app/data-sources/item-export-20260501</loc></url>
+  <url><loc>https://medicinesupport.app/jobs</loc></url>
+  <url><loc>https://medicinesupport.app/journey</loc></url>
+  <url><loc>https://medicinesupport.app/learn</loc></url>
   <url><loc>https://medicinesupport.app/manifesto</loc></url>
-  <url><loc>https://medicinesupport.app/vision</loc></url>
-  <url><loc>https://medicinesupport.app/platform</loc></url>
-  <url><loc>https://medicinesupport.app/solutions</loc></url>
-  <url><loc>https://medicinesupport.app/security</loc></url>
-  <url><loc>https://medicinesupport.app/research</loc></url>
-  <url><loc>https://medicinesupport.app/contact</loc></url>
-  <url><loc>https://medicinesupport.app/brand</loc></url>
-  <url><loc>https://medicinesupport.app/ngo</loc></url>
-  <url><loc>https://medicinesupport.app/clinical-assistant</loc></url>
-  <url><loc>https://medicinesupport.app/request</loc></url>
-  <url><loc>https://medicinesupport.app/impact</loc></url>
-  <url><loc>https://medicinesupport.app/disclosures</loc></url>
-  <url><loc>https://medicinesupport.app/clinics</loc></url>
-  <url><loc>https://medicinesupport.app/pharmacies</loc></url>
-  <url><loc>https://medicinesupport.app/labs</loc></url>
-  <url><loc>https://medicinesupport.app/radiology</loc></url>
-  <url><loc>https://medicinesupport.app/ai</loc></url>
+  <url><loc>https://medicinesupport.app/marketplace</loc></url>
   <url><loc>https://medicinesupport.app/mcp</loc></url>
+  <url><loc>https://medicinesupport.app/medicines</loc></url>
+  <url><loc>https://medicinesupport.app/network</loc></url>
+  <url><loc>https://medicinesupport.app/ngo</loc></url>
+  <url><loc>https://medicinesupport.app/privacy</loc></url>
+  <url><loc>https://medicinesupport.app/request</loc></url>
+  <url><loc>https://medicinesupport.app/terms</loc></url>
+  <url><loc>https://medicinesupport.app/world-search</loc></url>
 </urlset>

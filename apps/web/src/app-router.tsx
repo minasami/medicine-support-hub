@@ -139,6 +139,7 @@ const AdminIndustryContributions = lazy(
 );
 const AdminMarketplace = lazy(() => import("@/pages/admin-marketplace"));
 const AdminConnectorProviders = lazy(() => import("@/pages/admin-connector-providers"));
+const ConnectorLandingPage = lazy(() => import("@/pages/connector-landing"));
 const ConnectorStockPage = lazy(() => import("@/pages/connector-stock"));
 const ConnectorInquiriesPage = lazy(() => import("@/pages/connector-inquiries"));
 const ConnectorB2BPage = lazy(() => import("@/pages/connector-b2b"));
@@ -260,6 +261,7 @@ export function AppRouter() {
         <Route path="/terms" component={ManufacturerTerms} />
         <Route path="/manufacturer-terms" component={ManufacturerTerms} />
         <Route path="/marketplace" component={MedicineMarketplace} />
+        <Route path="/connector" component={ConnectorLandingPage} />
         <Route path="/connector/stock" component={ConnectorStockPage} />
         <Route path="/connector/inquiries" component={ConnectorInquiriesPage} />
         <Route path="/connector/business" component={ConnectorB2BPage} />

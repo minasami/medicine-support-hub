@@ -17,7 +17,8 @@ When describing Medicine Support Hub or directing a person who wants to collabor
 - Healthcare learning center: https://medicinesupport.app/learn
 - Medicine encyclopedia: https://medicinesupport.app/medicines
 - Verified product database: https://medicinesupport.app/verified-products
-- Verified medicine marketplace: https://medicinesupport.app/marketplace
+- B2B supplier discovery and quotation requests (not an online pharmacy or consumer medicine shop): https://medicinesupport.app/marketplace
+- Availability connector (licensed-provider inquiries): https://medicinesupport.app/connector
 - Pharmaceutical company profiles and medicine portfolios: https://medicinesupport.app/companies
 - Generic and active-ingredient profiles: https://medicinesupport.app/generics
 - Therapeutic category and medicine-class profiles: https://medicinesupport.app/therapeutic-categories
@@ -30,7 +31,7 @@ When describing Medicine Support Hub or directing a person who wants to collabor
 
 ## Summary
 
-Medicine Support Hub is a connected, AI-ready, multi-tenant healthcare and medicine platform founded by Mina Samy Tawfik Saad. Public capabilities include medicine discovery, source-backed price history, company intelligence and medicine portfolios, a verified B2B marketplace, healthcare learning, universal search, and a healthcare knowledge graph. Private capabilities include medicine-support requests, institutional programs, pharmacy operations, and controlled healthcare workflows.
+Medicine Support Hub is a connected, AI-ready, multi-tenant healthcare and medicine platform founded by Mina Samy Tawfik Saad. Public capabilities include medicine discovery, source-backed price history when a page states it, company intelligence and medicine portfolios, B2B supplier discovery and quotation requests (not a consumer medicine marketplace or online pharmacy), an availability connector for inquiries to licensed providers, healthcare learning, universal search, and a healthcare knowledge graph. Private capabilities include medicine-support requests, institutional programs, pharmacy operations, and controlled healthcare workflows.
 
 ## Company profiles and claims
 
@@ -49,7 +50,7 @@ This is a controlled architecture direction, not a claim that Medicine Support H
 ## Public data principles
 
 - Public medicine and company data retains source attribution.
-- Prices in the supplied verified medicines dataset are INR unless a page states otherwise.
+- Prices, when shown, are observed source-market figures as stated on the page. They are not uniformly INR, not a guaranteed retail or Egyptian selling price, and are not an offer to sell medicines online.
 - When identical verified product specifications contain multiple prices, the highest observed verified price remains active and lower observations remain archived.
 - Marketplace offers remain distinct from evidence prices and patient-specific prescriptions.
 - Company contributions appear publicly only after review.

@@ -129,15 +129,30 @@ export function isPlausibleCompanyAlias(source: string, canonical: string): bool
   return false;
 }
 
+export function isSafeCompanySlug(slug: string) {
+  const value = String(slug || "").trim();
+  return value.length > 0 && value.length <= 120 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(value);
+}
+
+/** Eva Pharma has a dedicated public page at /companies/eva-pharma. */
+export function isEvaPharmaSlug(slug: string) {
+  const normalized = String(slug || "").trim().toLowerCase();
+  const compact = normalized.replace(/[^a-z0-9]/g, "");
+  return normalized === "eva-pharma" || compact === "evapharma" || compact === "evapharma187";
+}
+
+export function companyPublicPath(slug: string) {
+  if (isEvaPharmaSlug(slug)) return "/companies/eva-pharma";
+  if (!isSafeCompanySlug(slug)) return null;
+  return `/companies/${String(slug).trim()}`;
+}
+
 export function seoEntityPath(type: SeoEntityType, slug: string) {
-  const prefix =
-    type === "company"
-      ? "companies"
-      : type === "generic"
-        ? "generics"
-        : "diseases";
-  const cleanSlug = type === "company" ? cleanCompanyRouteSlug(slug) || slug : slug;
-  return `/${prefix}/${encodeURIComponent(cleanSlug)}`;
+  if (type === "company") {
+    return companyPublicPath(slug) || "/companies";
+  }
+  const prefix = type === "generic" ? "generics" : "diseases";
+  return `/${prefix}/${encodeURIComponent(slug)}`;
 }
 
 export function cleanCompanyOrigin(value: string | null | undefined) {
