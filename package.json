@@ -53,6 +53,7 @@
     "test:i18n-locale": "npx --yes tsx apps/web/src/lib/i18n-locale.test.ts",
     "test:product-qr": "node --experimental-strip-types --test apps/web/src/lib/product-qr.test.ts apps/web/src/lib/scan-payload.test.ts",
     "test:product-jsonld": "node --experimental-strip-types --test apps/web/src/lib/product-jsonld.test.ts",
+    "test:catalog-meta": "node --test scripts/tests/catalog-meta.test.mjs",
     "test:entity-company-meta": "node --test scripts/tests/entity-company-meta.test.mjs",
     "test:company-directory": "node --experimental-strip-types --test apps/web/src/lib/company-directory.test.ts",
     "test:company-directory-admin": "node --experimental-strip-types --test functions/company-directory-admin/src/actions.test.js apps/web/src/lib/company-directory.test.ts",

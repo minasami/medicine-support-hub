@@ -63,6 +63,9 @@ jobs:
       - name: Product structured data (no offers)
         run: pnpm test:product-jsonld
 
+      - name: Catalog meta structured data (no offers)
+        run: pnpm test:catalog-meta
+
       - name: Entity and company meta structured data (no offers)
         run: pnpm test:entity-company-meta
 
