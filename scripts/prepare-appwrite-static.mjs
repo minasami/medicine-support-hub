@@ -1,8 +1,9 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { prerenderPublicSeo } from "./seo-prerender.mjs";
 
 const repositoryRoot = process.cwd();
-const appSourcePath = path.join(repositoryRoot, "apps/web/src/App.tsx");
+const appSourcePath = path.join(repositoryRoot, "apps/web/src/app-router.tsx");
 const outputDirectory = path.join(repositoryRoot, "apps/web/dist/public");
 const indexPath = path.join(outputDirectory, "index.html");
 const legacyPublicOrigin = "https://medicine-support-hub.vercel.app";
@@ -62,30 +63,12 @@ const [appSource, indexHtml] = await Promise.all([
   fs.readFile(indexPath, "utf8"),
 ]);
 
-const routePattern = /<Route\s+path="([^"]+)"/g;
-const routes = new Set();
-
-for (const match of appSource.matchAll(routePattern)) {
-  const route = match[1];
-  if (route === "/" || route.includes(":") || route.includes("*")) continue;
-  routes.add(route);
-}
-
-for (const route of [...routes].sort()) {
-  const segments = route.split("/").filter(Boolean);
-  if (
-    !segments.length ||
-    segments.some((segment) => segment === "." || segment === "..")
-  ) {
-    throw new Error(
-      `Unsafe route discovered while preparing Appwrite output: ${route}`,
-    );
-  }
-
-  const routeDirectory = path.join(outputDirectory, ...segments);
-  await fs.mkdir(routeDirectory, { recursive: true });
-  await fs.writeFile(path.join(routeDirectory, "index.html"), indexHtml);
-}
+const seo = await prerenderPublicSeo({
+  outputDirectory,
+  templateHtml: indexHtml,
+  routerSource: appSource,
+  fetchLive: true,
+});
 
 // The Appwrite preview is currently static, so Vercel's server-side integration
 // status endpoint is unavailable. Serve a safe, non-secret status response so
@@ -125,5 +108,5 @@ await fs.writeFile(
 await fs.writeFile(path.join(outputDirectory, "404.html"), indexHtml);
 
 console.log(
-  `Prepared ${routes.size} static route entry points, rewrote ${rewrittenFiles} public-origin files, added an Appwrite-safe integration status, and created 404.html.`,
+  `Prepared Appwrite static output: ${seo.staticRoutes} static SEO shells, ${seo.products} product pages (cap ${seo.productLimit}), ${seo.companies} company pages (cap ${seo.companyLimit}), sitemaps [${seo.sitemaps.files.join(", ")}], rewrote ${rewrittenFiles} public-origin files, added an Appwrite-safe integration status, and created 404.html.`,
 );

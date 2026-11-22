@@ -47,6 +47,7 @@ const staticRoutes = [
   "/pharmacies",
   "/labs",
   "/radiology",
+  "/connector",
 ];
 
 const xmlEscape = (value) =>
@@ -360,22 +361,18 @@ async function fetchTherapeuticCategories(context) {
 async function main() {
   await rm(outputDir, { recursive: true, force: true });
   await mkdir(outputDir, { recursive: true });
-  const context = supabaseContext();
-  if (!context)
-    console.warn(
-      "SEO generation: Supabase environment variables unavailable; publishing static routes only.",
-    );
+  // Typed product/company sitemaps are written later by prepare-appwrite-static.mjs
+  // (Appwrite Sites only) from a capped Appwrite read. This step stays network-free
+  // so Capacitor / `pnpm run build` do not depend on a live catalog fetch.
   const files = ["static.xml"];
   await writeFile(
     path.join(outputDir, "static.xml"),
     urlSet(staticRoutes.map((route) => `${baseUrl}${route}`)),
     "utf8",
   );
-  const [productIds, directory, therapeuticCategories] = await Promise.all([
-    fetchCatalogIds(context),
-    fetchEntityDirectory(context),
-    fetchTherapeuticCategories(context),
-  ]);
+  const directory = { generatedAt: new Date().toISOString(), entities: [], sellers: [] };
+  const productIds = [];
+  const therapeuticCategories = [];
   for (let offset = 0; offset < productIds.length; offset += sitemapPageSize) {
     const filename = `catalog-${Math.floor(offset / sitemapPageSize) + 1}.xml`;
     await writeFile(

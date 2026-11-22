@@ -124,19 +124,25 @@ const seoByPath: Record<string, SeoDefinition> = {
     robots: "noindex,follow",
   },
   "/medicines": {
-    title:
-      "Medicine Search, Price Evidence, and Marketplace | Medicine Support Hub",
+    title: "Medicine Encyclopedia | Medicine Support Hub",
     description:
-      "Search the deduplicated medicine encyclopedia, inspect source-backed price history, compare reviewed B2B offers, and contribute attributable medicine knowledge.",
+      "Search the medicine encyclopedia for verified product intelligence, company portfolios, and referral-based availability — not an online pharmacy or consumer medicine shop.",
     keywords:
-      "medicine encyclopedia, medicine search engine, medicine prices, pharmacy marketplace, medicine suppliers",
+      "medicine encyclopedia, medicine search engine, medicine product intelligence, licensed pharmacy referral",
   },
   "/marketplace": {
-    title: "Verified B2B Medicine Marketplace | Medicine Support Hub",
+    title: "B2B Supplier Discovery | Medicine Support Hub",
     description:
-      "Compare approved medicine offers from verified pharmacies, warehouses, and distribution companies, then request accountable B2B quotations linked to canonical medicine evidence.",
+      "Discover reviewed B2B quotation requests between verified suppliers. Medicine Support Hub does not sell or dispense medicines online.",
     keywords:
-      "medicine marketplace, pharmacy suppliers, medicine warehouses, medicine distributors, B2B medicine quotes",
+      "B2B medicine quotations, pharmacy suppliers, medicine warehouses, medicine distributors",
+  },
+  "/connector": {
+    title: "Availability Connector | Medicine Support Hub",
+    description:
+      "Ask licensed providers about medicine availability. Medicine Support Hub does not sell or dispense medicines; any sale happens only at a licensed pharmacy.",
+    keywords:
+      "medicine availability, licensed pharmacy referral, find nearby medicine, EDA",
   },
   "/verified-products": {
     title: "Verified Medicine Products Database | Medicine Support Hub",

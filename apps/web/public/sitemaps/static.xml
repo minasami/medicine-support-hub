@@ -20,6 +20,7 @@
   <url><loc>https://medicinesupport.app/integrations</loc></url>
   <url><loc>https://medicinesupport.app/data-sources/item-export-20260501</loc></url>
   <url><loc>https://medicinesupport.app/manifesto</loc></url>
+  <url><loc>https://medicinesupport.app/careers-ai</loc></url>
   <url><loc>https://medicinesupport.app/vision</loc></url>
   <url><loc>https://medicinesupport.app/platform</loc></url>
   <url><loc>https://medicinesupport.app/solutions</loc></url>
@@ -36,6 +37,5 @@
   <url><loc>https://medicinesupport.app/pharmacies</loc></url>
   <url><loc>https://medicinesupport.app/labs</loc></url>
   <url><loc>https://medicinesupport.app/radiology</loc></url>
-  <url><loc>https://medicinesupport.app/ai</loc></url>
-  <url><loc>https://medicinesupport.app/mcp</loc></url>
+  <url><loc>https://medicinesupport.app/connector</loc></url>
 </urlset>
