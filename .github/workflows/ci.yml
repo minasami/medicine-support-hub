@@ -60,6 +60,9 @@ jobs:
       - name: Product QR and scan payload regressions
         run: pnpm test:product-qr
 
+      - name: Entity and company meta structured data (no offers)
+        run: pnpm test:entity-company-meta
+
       - name: Typecheck
         run: pnpm run typecheck
 

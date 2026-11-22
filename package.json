@@ -52,6 +52,7 @@
     "test:mercor-referral": "node --experimental-strip-types --test apps/web/src/lib/mercor-referral.test.ts",
     "test:i18n-locale": "npx --yes tsx apps/web/src/lib/i18n-locale.test.ts",
     "test:product-qr": "node --experimental-strip-types --test apps/web/src/lib/product-qr.test.ts apps/web/src/lib/scan-payload.test.ts",
+    "test:entity-company-meta": "node --test scripts/tests/entity-company-meta.test.mjs",
     "test:company-directory": "node --experimental-strip-types --test apps/web/src/lib/company-directory.test.ts",
     "test:company-directory-admin": "node --experimental-strip-types --test functions/company-directory-admin/src/actions.test.js apps/web/src/lib/company-directory.test.ts",
     "test:company-products": "node --experimental-strip-types --test apps/web/src/lib/company-product-import.test.ts functions/provision-company-workspace/src/company-products.test.js functions/provision-company-workspace/src/provision.test.js functions/provision-company-workspace/src/product-actions.test.js functions/provision-company-workspace/src/workspace-actions.test.js",

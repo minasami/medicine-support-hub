@@ -11,8 +11,34 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+function firstNonEmpty(...values) {
+  return values.map((value) => String(value ?? "").trim()).find(Boolean) || null;
+}
+
+function asAbsoluteUrl(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const url = new URL(text);
+      if ((url.protocol !== "http:" && url.protocol !== "https:") || !url.hostname) return null;
+      return url.toString();
+    } catch {
+      return null;
+    }
+  }
+  if (!text.startsWith("/") || text.startsWith("//")) return null;
+  return `${baseUrl}${text}`;
+}
+
 function safeJson(value) {
-  return JSON.stringify(value).replace(/</g, "\\u003c");
+  if (value === undefined) return "null";
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }
 
 function requestHeader(request, name) {
@@ -68,10 +94,11 @@ async function supabaseRequest(path) {
   } catch {}
   return [];
 }
-}
 
 function replaceTag(html, pattern, replacement) {
-  return pattern.test(html) ? html.replace(pattern, replacement) : html.replace("</head>", `    ${replacement}\n  </head>`);
+  // Callbacks only: a replacement string would expand $', $&, $`, and $$.
+  if (pattern.test(html)) return html.replace(pattern, () => replacement);
+  return html.replace("</head>", () => `    ${replacement}\n  </head>`);
 }
 
 function cleanOrigin(value) {
@@ -94,23 +121,8 @@ function entityTitle(entity, officialProfile) {
   return `${name} Medicine Products | Medicine Support Hub`;
 }
 
-function entityDescription(entity, products, sourceProfile, officialProfile, contributions) {
-  const recordCount = Number(entity.records ?? 0);
-  if (entity.type === "company") {
-    if (officialProfile?.description) return officialProfile.description;
-    if (entity.description) return entity.description;
-    const active = Number(sourceProfile?.active_product_count ?? entity.activeRecords ?? entity.records ?? 0);
-    const generics = Number(sourceProfile?.generic_count ?? entity.genericCount ?? 0);
-    const diseases = Number(sourceProfile?.disease_area_count ?? entity.diseaseCount ?? 0);
-    const origin = cleanOrigin(sourceProfile?.origin || officialProfile?.country || entity.country || entity.origin);
-    const official = officialProfile ? "verified official " : "";
-    const contributionText = contributions.length ? ` and ${contributions.length.toLocaleString("en-US")} reviewed company contributions` : "";
-    return `${official}${officialProfile?.display_name || entity.name} healthcare company profile${origin ? ` for ${origin}` : ""}, connecting ${active.toLocaleString("en-US")} active source-backed products, ${generics.toLocaleString("en-US")} generics, ${diseases.toLocaleString("en-US")} disease areas${contributionText}.`;
-  }
-  const companies = new Set(products.map((product) => product.company_name).filter(Boolean)).size;
-  if (entity.type === "generic") return `${entity.name} generic medicine reference connecting ${recordCount.toLocaleString("en-US")} active source-backed product listings across ${companies.toLocaleString("en-US")} companies, disease areas, prescription signals, and observed source-market prices.`;
-  const generics = new Set(products.map((product) => product.generic_name).filter(Boolean)).size;
-  return `${entity.name} medicine product reference connecting ${recordCount.toLocaleString("en-US")} active source-backed listings, ${generics.toLocaleString("en-US")} generics, ${companies.toLocaleString("en-US")} companies, prescription signals, and observed source-market prices.`;
+function entityDescription(entity, officialProfile) {
+  return firstNonEmpty(officialProfile?.description, entity?.description, firstNonEmpty(officialProfile?.display_name, entity?.name));
 }
 
 function firstImage(products, officialProfile, entity) {
@@ -125,17 +137,108 @@ function firstImage(products, officialProfile, entity) {
   return null;
 }
 
-function injectMeta(html, entity, products, sourceProfile, officialProfile, contributions) {
-  const canonicalUrl = `${baseUrl}${entityPath(entity.type, entity.slug)}`;
-  const title = entityTitle(entity, officialProfile);
-  const description = entityDescription(entity, products, sourceProfile, officialProfile, contributions);
-  const image = firstImage(products, officialProfile, entity);
-  const sourceUrls = [...new Set(products.map((product) => product.product_url).filter(Boolean))].slice(0, 20);
-  const contributionEvidenceUrls = [...new Set(contributions.flatMap((contribution) => Array.isArray(contribution.evidence_urls) ? contribution.evidence_urls : []).filter(Boolean))].slice(0, 20);
+const noindexRobots = "noindex,follow,noarchive";
 
+function productImageUrl(product) {
+  const direct = asAbsoluteUrl(product?.image_url);
+  if (direct) return direct;
+  const raw = String(product?.image_urls || "").trim();
+  if (!raw) return null;
+  const match = raw.match(/https?:\/\/[^\s,|]+/i);
+  return match ? asAbsoluteUrl(match[0]) : null;
+}
+
+/** Product list items only — never Offer/price, never an invented name. */
+function buildEntityProductItem(product, index) {
+  const name = firstNonEmpty(product?.product_name, product?.name_en, product?.name_ar);
+  if (!name) return null;
+  const url = asAbsoluteUrl(product?.product_url);
+  const image = productImageUrl(product);
+  const brand = firstNonEmpty(product?.company_name);
+  return {
+    "@type": "ListItem",
+    position: index + 1,
+    item: {
+      "@type": "Product",
+      name,
+      ...(url ? { url } : {}),
+      ...(image ? { image } : {}),
+      ...(brand ? { brand: { "@type": "Organization", name: brand } } : {}),
+    },
+  };
+}
+
+function buildEntityGraph(entity, products, officialProfile, contributions, canonicalUrl, image) {
+  const organizationName = firstNonEmpty(officialProfile?.display_name, entity?.name);
+  if (!organizationName) return null;
+  const storedDescription = firstNonEmpty(officialProfile?.description, entity?.description);
+  const itemList = (Array.isArray(products) ? products : [])
+    .map((product) => buildEntityProductItem(product, 0))
+    .filter(Boolean)
+    .map((item, index) => ({ ...item, position: index + 1 }))
+    .slice(0, 20);
+  const organization = entity?.type === "company" ? {
+    "@type": "Organization",
+    "@id": `${canonicalUrl}#organization`,
+    name: organizationName,
+    url: asAbsoluteUrl(officialProfile?.website_url || entity.website) || canonicalUrl,
+    ...(storedDescription ? { description: storedDescription } : {}),
+    ...(image ? { logo: { "@type": "ImageObject", url: image } } : {}),
+  } : null;
+  const contributionParts = (Array.isArray(contributions) ? contributions : [])
+    .map((contribution) => {
+      const title = firstNonEmpty(contribution?.title);
+      if (!title) return null;
+      return {
+        "@type": "CreativeWork",
+        ...(contribution.id ? { "@id": `${canonicalUrl}#contribution-${contribution.id}` } : {}),
+        name: title,
+        ...(firstNonEmpty(contribution.summary) ? { description: firstNonEmpty(contribution.summary) } : {}),
+        ...(contribution.published_at ? { datePublished: contribution.published_at } : {}),
+        ...(organization ? { publisher: { "@id": `${canonicalUrl}#organization` } } : {}),
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 20);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${canonicalUrl}#page`,
+        name: organizationName,
+        url: canonicalUrl,
+        ...(storedDescription ? { description: storedDescription } : {}),
+        ...(image ? { primaryImageOfPage: { "@type": "ImageObject", url: image } } : {}),
+        mainEntity: entity?.type === "company" && organization ? { "@id": `${canonicalUrl}#organization` } : { "@type": "ItemList", numberOfItems: itemList.length, itemListElement: itemList },
+        ...(itemList.length ? { hasPart: [{ "@type": "ItemList", name: "Medicine portfolio", numberOfItems: itemList.length, itemListElement: itemList }, ...contributionParts] } : contributionParts.length ? { hasPart: contributionParts } : {}),
+      },
+      ...(organization ? [organization] : []),
+      ...contributionParts,
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Medicine Support Hub", item: `${baseUrl}/` },
+          { "@type": "ListItem", position: 2, name: entity?.type === "company" ? "Companies" : entity?.type === "generic" ? "Generics" : "Disease areas", item: `${baseUrl}/${entity?.type === "company" ? "companies" : entity?.type === "generic" ? "generics" : "diseases"}` },
+          { "@type": "ListItem", position: 3, name: organizationName, item: canonicalUrl },
+        ],
+      },
+    ],
+  };
+}
+
+function injectMeta(html, entity, products, sourceProfile, officialProfile, contributions) {
+  const name = firstNonEmpty(officialProfile?.display_name, entity?.name);
+  const hidden = Boolean(entity?.is_hidden);
+  const indexable = Boolean(name) && !hidden;
+  const robots = indexable ? publicRobots : noindexRobots;
+  const canonicalUrl = `${baseUrl}${entityPath(entity?.type || "company", entity?.slug || "unknown")}`;
+  const title = name ? entityTitle(entity, officialProfile) : "Page not available | Medicine Support Hub";
+  const description = firstNonEmpty(entityDescription(entity || {}, officialProfile), name, "Medicine Support Hub");
+  const image = firstImage(products || [], officialProfile, entity || {});
   html = replaceTag(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
   html = replaceTag(html, /<meta\s+name=["']description["'][^>]*>/i, `<meta name="description" content="${escapeHtml(description)}" />`);
-  html = replaceTag(html, /<meta\s+name=["']robots["'][^>]*>/i, `<meta name="robots" content="${publicRobots}" />`);
+  html = replaceTag(html, /<meta\s+name=["']robots["'][^>]*>/i, `<meta name="robots" content="${robots}" />`);
   html = replaceTag(html, /<link\s+rel=["']canonical["'][^>]*>/i, `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`);
   html = replaceTag(html, /<meta\s+property=["']og:title["'][^>]*>/i, `<meta property="og:title" content="${escapeHtml(title)}" />`);
   html = replaceTag(html, /<meta\s+property=["']og:description["'][^>]*>/i, `<meta property="og:description" content="${escapeHtml(description)}" />`);
@@ -148,77 +251,11 @@ function injectMeta(html, entity, products, sourceProfile, officialProfile, cont
     html = replaceTag(html, /<meta\s+property=["']og:image["'][^>]*>/i, `<meta property="og:image" content="${escapeHtml(image)}" />`);
     html = replaceTag(html, /<meta\s+name=["']twitter:image["'][^>]*>/i, `<meta name="twitter:image" content="${escapeHtml(image)}" />`);
   }
-
-  const itemList = products.slice(0, 20).map((product, index) => ({
-    "@type": "ListItem",
-    position: index + 1,
-    item: {
-      "@type": "Product",
-      name: product.product_name,
-      ...(product.product_url ? { url: product.product_url } : {}),
-      ...(product.company_name ? { brand: { "@type": "Organization", name: product.company_name } } : {}),
-      ...(product.generic_name ? { category: product.generic_name } : {}),
-      ...(product.final_price != null ? { offers: { "@type": "Offer", price: String(product.final_price), priceCurrency: product.price_currency || "INR", url: product.product_url || canonicalUrl } } : {}),
-    },
-  }));
-
-  const origin = cleanOrigin(sourceProfile?.origin || officialProfile?.country || entity.country || entity.origin);
-  const organizationName = officialProfile?.display_name || entity.name;
-  const knowsAbout = [
-    ...(Array.isArray(officialProfile?.therapeutic_areas) ? officialProfile.therapeutic_areas : entity.therapeuticAreas || []),
-    ...(Array.isArray(officialProfile?.product_categories) ? officialProfile.product_categories : entity.productCategories || []),
-    ...(Array.isArray(officialProfile?.capabilities) ? officialProfile.capabilities : entity.capabilities || []),
-  ].filter(Boolean);
-  const organization = entity.type === "company" ? {
-    "@type": "Organization",
-    "@id": `${canonicalUrl}#organization`,
-    name: organizationName,
-    url: officialProfile?.website_url || entity.website || canonicalUrl,
-    description,
-    ...(image ? { logo: { "@type": "ImageObject", url: image } } : {}),
-    ...(origin ? { location: { "@type": "Place", name: [officialProfile?.city || entity.city, origin].filter(Boolean).join(", ") } } : {}),
-    ...(officialProfile?.company_type || entity.companyType ? { additionalType: humanize(officialProfile?.company_type || entity.companyType) } : {}),
-    ...(knowsAbout.length ? { knowsAbout } : {}),
-    ...(officialProfile?.website_url || entity.website ? { sameAs: [officialProfile?.website_url || entity.website] } : {}),
-  } : null;
-
-  const contributionParts = contributions.slice(0, 20).map((contribution) => ({
-    "@type": "CreativeWork",
-    "@id": `${canonicalUrl}#contribution-${contribution.id}`,
-    name: contribution.title,
-    description: contribution.summary,
-    datePublished: contribution.published_at,
-    genre: humanize(contribution.contribution_type),
-    ...(organization ? { publisher: { "@id": `${canonicalUrl}#organization` } } : {}),
-    ...(Array.isArray(contribution.evidence_urls) && contribution.evidence_urls.length ? { isBasedOn: contribution.evidence_urls } : {}),
-  }));
-
-  const graph = [
-    {
-      "@type": "CollectionPage",
-      "@id": `${canonicalUrl}#page`,
-      name: organizationName,
-      url: canonicalUrl,
-      description,
-      ...(image ? { primaryImageOfPage: { "@type": "ImageObject", url: image } } : {}),
-      ...([...sourceUrls, ...contributionEvidenceUrls].length ? { isBasedOn: [...sourceUrls, ...contributionEvidenceUrls] } : {}),
-      mainEntity: entity.type === "company" && organization ? { "@id": `${canonicalUrl}#organization` } : { "@type": "ItemList", numberOfItems: Number(entity.records ?? 0), itemListElement: itemList },
-      ...(itemList.length ? { hasPart: [{ "@type": "ItemList", name: "Verified source products", numberOfItems: Number(entity.records ?? itemList.length), itemListElement: itemList }, ...contributionParts] } : contributionParts.length ? { hasPart: contributionParts } : {}),
-    },
-    ...(organization ? [organization] : []),
-    ...contributionParts,
-    {
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Medicine Support Hub", item: `${baseUrl}/` },
-        { "@type": "ListItem", position: 2, name: entity.type === "company" ? "Companies" : entity.type === "generic" ? "Generics" : "Disease areas", item: `${baseUrl}/${entity.type === "company" ? "companies" : entity.type === "generic" ? "generics" : "diseases"}` },
-        { "@type": "ListItem", position: 3, name: organizationName, item: canonicalUrl },
-      ],
-    },
-  ];
-
-  html = html.replace("</head>", `    <script type="application/ld+json" data-server-seo="entity">${safeJson({ "@context": "https://schema.org", "@graph": graph })}</script>\n  </head>`);
-  return html;
+  const jsonLd = indexable ? buildEntityGraph(entity, products, officialProfile, contributions, canonicalUrl, image) : null;
+  if (jsonLd) {
+    html = html.replace("</head>", () => `    <script type="application/ld+json" data-server-seo="entity">${safeJson(jsonLd)}</script>\n  </head>`);
+  }
+  return { html, robots, jsonLd };
 }
 
 const cleanCompanyRouteSlug = (slugOrName) => String(slugOrName || "").toLowerCase().replace(/-[a-z0-9]{7,8}$/i, "").replace(/[^a-z0-9]/g, "");
@@ -288,15 +325,16 @@ export default async function handler(request, response) {
       response.setHeader("Content-Type", "text/html; charset=utf-8");
       response.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600");
       response.setHeader("X-Robots-Tag", "noindex,nofollow,noarchive");
-      response.end(indexHtml.replace("</head>", '    <meta name="robots" content="noindex,nofollow,noarchive" />\n  </head>'));
+      response.end(indexHtml.replace("</head>", () => '    <meta name="robots" content="noindex,nofollow,noarchive" />\n  </head>'));
       return;
     }
 
     response.statusCode = 200;
     response.setHeader("Content-Type", "text/html; charset=utf-8");
     response.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
-    response.setHeader("X-Robots-Tag", publicRobots);
-    response.end(injectMeta(indexHtml, result.entity, result.products, result.sourceProfile, result.officialProfile, result.contributions));
+    const rendered = injectMeta(indexHtml, result.entity, result.products, result.sourceProfile, result.officialProfile, result.contributions);
+    response.setHeader("X-Robots-Tag", rendered.robots);
+    response.end(rendered.html);
   } catch (error) {
     console.error("entity-meta", error);
     try {
@@ -314,3 +352,5 @@ export default async function handler(request, response) {
     }
   }
 }
+
+export { injectMeta, buildEntityGraph, buildEntityProductItem, safeJson, firstNonEmpty, asAbsoluteUrl };
