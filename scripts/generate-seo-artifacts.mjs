@@ -44,7 +44,6 @@ const staticRoutes = [
   "/ngo",
   "/privacy",
   "/request",
-  "/search",
   "/terms",
   "/world-search",
 ];

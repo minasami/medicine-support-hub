@@ -52,6 +52,7 @@ const seoByPath: Record<string, SeoDefinition> = {
     description:
       "How to delete your Medicine Support Hub account and data in the app or by email, what is deleted, what is kept, and for how long.",
     canonicalPath: "/account-deletion",
+    robots: privateRobots,
   },
   "/privacy": {
     title: "Privacy Policy | Medicine Support Hub",
@@ -63,6 +64,7 @@ const seoByPath: Record<string, SeoDefinition> = {
     description:
       "How Medicine Support Hub collects, uses, protects and deletes personal data.",
     canonicalPath: "/privacy",
+    robots: privateRobots,
   },
   "/vision": {
     title: "Vision | Medicine Support Hub",
@@ -117,6 +119,7 @@ const seoByPath: Record<string, SeoDefinition> = {
   "/invite": {
     title: "Invite | Medicine Support Hub",
     description: "Join Medicine Support Hub via referral invite for medicine intelligence and patient support.",
+    robots: privateRobots,
   },
   "/prescription-ocr": {
     title: "Prescription OCR Assist | Medicine Support Hub",
@@ -159,6 +162,12 @@ const seoByPath: Record<string, SeoDefinition> = {
     description:
       "Connect AI assistants to public Medicine Support Hub medicine intelligence through the Model Context Protocol.",
     canonicalPath: "/mcp",
+    robots: privateRobots,
+  },
+  "/mcp": {
+    title: "MCP and AI Integrations | Medicine Support Hub",
+    description:
+      "Connect AI assistants to public Medicine Support Hub medicine intelligence through the Model Context Protocol.",
   },
   "/categories": {
     title: "Therapeutic Categories and Medicine Classes | Medicine Support Hub",
@@ -174,6 +183,13 @@ const seoByPath: Record<string, SeoDefinition> = {
     title: "Manufacturer Terms | Medicine Support Hub",
     description:
       "Review manufacturer and platform terms for Medicine Support Hub.",
+  },
+  "/manufacturer-terms": {
+    title: "Manufacturer Terms | Medicine Support Hub",
+    description:
+      "Review manufacturer and platform terms for Medicine Support Hub.",
+    canonicalPath: "/terms",
+    robots: privateRobots,
   },
   "/combinations": {
     title: "Combination Medicines | Medicine Support Hub",
@@ -277,14 +293,17 @@ const seoByPath: Record<string, SeoDefinition> = {
       "radiology center directory, diagnostic imaging, examination center",
   },
   "/search": {
-    title: "Medicines Search | Medicine Support Hub",
+    title: "Medicine Encyclopedia | Medicine Support Hub",
     description:
-      "Search and browse the live medicines catalog — redirected to Medicines.",
+      "Search the medicine encyclopedia for verified product intelligence, company portfolios, and referral-based availability — not an online pharmacy or consumer medicine shop.",
+    canonicalPath: "/medicines",
+    robots: privateRobots,
   },
   "/notifications": {
     title: "Platform Notifications | Medicine Support Hub",
     description:
-      "Review Medicine Support Hub announcements and manage medicine, company, marketplace, learning, and favorite update preferences.",
+      "Review Medicine Support Hub announcements and manage medicine, company, learning, and favorite update preferences.",
+    robots: privateRobots,
   },
   "/disclosures": {
     title: "Advertising and Affiliate Disclosure | Medicine Support Hub",
@@ -367,6 +386,9 @@ const privatePrefixes = [
   "/mcp-oauth",
   "/annotations",
   "/ocr",
+  "/rx/upload",
+  "/scan",
+  "/barcode",
 ];
 const searchPaths = new Set([
   "/search",

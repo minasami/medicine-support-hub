@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import {
   INDEXABLE_STATIC_ROUTES,
+  STATIC_ROUTE_SEO,
   STATIC_SITEMAP_ROUTES,
   absolutizeRootAssets,
   applySeoShell,
@@ -275,6 +276,15 @@ describe("allowlist, aliases, 404, and fetch caps", () => {
     assert.equal(isNoindexPath("/mcp-oauth"), true);
     assert.equal(isNoindexPath("/prescription-ocr"), true);
     assert.equal(isPrivatePath("/login"), true);
+    const routeSeo = await readFile(new URL("../../apps/web/src/components/route-seo.tsx", import.meta.url), "utf8");
+    for (const route of INDEXABLE_STATIC_ROUTES) {
+      assert.ok(STATIC_ROUTE_SEO[route], `${route} must have STATIC_ROUTE_SEO metadata`);
+      assert.ok(
+        routeSeo.includes(`"${route}":`) || routeSeo.includes(`"${route}": {`),
+        `${route} must have a route-seo.tsx seoByPath entry`,
+      );
+    }
+    assert.equal(INDEXABLE_STATIC_ROUTES.includes("/search"), false);
   });
 
   it("noindexes nameless products even when canonical_id is valid", () => {
