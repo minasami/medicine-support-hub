@@ -59,7 +59,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://talent.docs.mercor.com/policies/referrals",
       "https://talent.docs.mercor.com/policies/supported-countries",
     ],
-    lastVerified: "2026-11-15",
+    lastVerified: "2026-11-22",
   },
   {
     id: "mercor_general",
@@ -89,7 +89,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://talent.docs.mercor.com/policies/referrals",
       "https://talent.docs.mercor.com/policies/supported-countries",
     ],
-    lastVerified: "2026-11-15",
+    lastVerified: "2026-11-22",
   },
   {
     id: "micro1",
@@ -117,7 +117,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://refer.micro1.ai/referral/jobs?referralCode=143ae3d7-243c-4400-b5bd-13a47c68586f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
     allowedHosts: ["refer.micro1.ai", "www.micro1.ai", "micro1.ai"],
     sources: ["https://www.micro1.ai/referral-program", "https://library.micro1.ai/more/referral-program"],
-    lastVerified: "2026-11-15",
+    lastVerified: "2026-11-22",
   },
   {
     id: "turing",
@@ -140,7 +140,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     officialUrl: "https://www.turing.com/",
     allowedHosts: ["www.turing.com", "turing.com", "work.turing.com"],
     sources: ["https://help.turing.com/articles/4517961572-how-do-i-refer-someone"],
-    lastVerified: "2026-11-15",
+    lastVerified: "2026-11-22",
   },
   {
     id: "outlier",
@@ -163,7 +163,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     officialUrl: "https://outlier.ai/",
     allowedHosts: ["outlier.ai", "www.outlier.ai"],
     sources: ["https://outlier.ai/faq"],
-    lastVerified: "2026-11-15",
+    lastVerified: "2026-11-22",
   },
   {
     id: "upwork",
@@ -178,8 +178,8 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "مشروعات حرة مثل الكتابة الطبية والترجمة وتوسيم بيانات الذكاء الاصطناعي",
     },
     payNotes: {
-      en: "Freelancer side: rates are set per contract, and fixed-price milestones are funded in advance into project funds (formerly escrow). Referral side: Upwork's affiliate program pays a commission only when a new client hires through an affiliate link (terms on Upwork's affiliate page).",
-      ar: "من جهة المستقل: تُحدَّد الأجور في كل عقد، وتُموَّل مراحل العقود ذات السعر الثابت مسبقًا في أموال المشروع (التي كانت تُعرف سابقًا بحساب الضمان). ومن جهة الإحالة: لا يدفع برنامج الشركاء التابعين لدى Upwork عمولةً إلا عندما يوظّف عميلٌ جديد عبر رابط إحالة (راجع الشروط في صفحة برنامج الشركاء لدى Upwork).",
+      en: "Freelancer side: rates are set per contract, and fixed-price milestones are funded in advance into project funds (formerly escrow). Referral side: Upwork's affiliate program pays a commission on contract spend from clients referred through an affiliate link (rates and caps on Upwork's affiliate page).",
+      ar: "من جهة المستقل: تُحدَّد الأجور في كل عقد، وتُموَّل مراحل العقود ذات السعر الثابت مسبقًا في أموال المشروع (التي كانت تُعرف سابقًا بحساب الضمان). ومن جهة الإحالة: يدفع برنامج الشركاء التابعين لدى Upwork عمولةً على إنفاق العقود من العملاء المُحالين عبر رابط إحالة (راجع النسب والحدود القصوى في صفحة برنامج الشركاء لدى Upwork).",
     },
     egyptEligibility: "unknown",
     payoutMethods: { en: "Set in your Upwork account", ar: "تُحدَّد في حسابك على Upwork" },
@@ -192,7 +192,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://www.upwork.com/affiliates",
       "https://support.upwork.com/hc/en-us/articles/211063748-How-escrow-works-for-freelancers",
     ],
-    lastVerified: "2026-11-02",
+    lastVerified: "2026-11-22",
   },
   {
     id: "emwa",
@@ -215,7 +215,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     officialUrl: "https://www.emwa.org/",
     allowedHosts: ["www.emwa.org", "emwa.org"],
     sources: ["https://www.emwa.org/"],
-    lastVerified: "2026-11-15",
+    lastVerified: "2026-11-22",
   },
 ];
 
