@@ -359,7 +359,9 @@
       "$id": "provision-company-workspace",
       "name": "Provision company workspace on claim approval",
       "runtime": "node-22",
-      "execute": ["users"],
+      "execute": [
+        "users"
+      ],
       "events": [],
       "schedule": "",
       "timeout": 120,
@@ -368,7 +370,12 @@
       "entrypoint": "src/main.js",
       "commands": "",
       "path": "functions/provision-company-workspace",
-      "scopes": ["documents.read", "documents.write", "teams.read", "teams.write"],
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "teams.read",
+        "teams.write"
+      ],
       "autoDeploy": false
     },
     {
@@ -393,6 +400,48 @@
         "documents.write",
         "files.read",
         "files.write"
+      ],
+      "autoDeploy": false
+    },
+    {
+      "$id": "connector-service",
+      "name": "Connector Service (availability and referral inquiries; no checkout)",
+      "runtime": "node-22",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 30,
+      "enabled": true,
+      "logging": false,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/connector-service",
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "teams.read"
+      ],
+      "autoDeploy": false
+    },
+    {
+      "$id": "connector-availability",
+      "name": "Connector availability (public read-only list; no checkout)",
+      "runtime": "node-22",
+      "execute": [
+        "any"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 30,
+      "enabled": true,
+      "logging": false,
+      "entrypoint": "src/availability-main.js",
+      "commands": "npm install",
+      "path": "functions/connector-service",
+      "scopes": [
+        "documents.read"
       ],
       "autoDeploy": false
     }

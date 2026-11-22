@@ -69,6 +69,12 @@ export const ADMIN_NAV: AdminNavItem[] = [
     category: "operations",
   },
   {
+    href: "/admin/connector",
+    label: "Connector providers",
+    description: "Onboard licensed opt-in availability providers (no online sale)",
+    category: "operations",
+  },
+  {
     href: "/admin/healthcare-network",
     label: "Healthcare network",
     description: "Providers, care enrollments, partners",

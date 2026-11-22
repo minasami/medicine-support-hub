@@ -138,6 +138,10 @@ const AdminIndustryContributions = lazy(
   () => import("@/pages/admin-industry-contributions"),
 );
 const AdminMarketplace = lazy(() => import("@/pages/admin-marketplace"));
+const AdminConnectorProviders = lazy(() => import("@/pages/admin-connector-providers"));
+const ConnectorStockPage = lazy(() => import("@/pages/connector-stock"));
+const ConnectorInquiriesPage = lazy(() => import("@/pages/connector-inquiries"));
+const ConnectorB2BPage = lazy(() => import("@/pages/connector-b2b"));
 // Pharmalink admin onboarding queue — only registered when VITE_PHARMALINK_ADMIN_QUEUE_ENABLED=true.
 const AdminPharmalinkOnboarding = lazy(() => import("@/pages/admin-pharmalink-onboarding"));
 const PHARMALINK_ADMIN_QUEUE_ON = pharmalinkAdminQueueEnabled();
@@ -256,6 +260,9 @@ export function AppRouter() {
         <Route path="/terms" component={ManufacturerTerms} />
         <Route path="/manufacturer-terms" component={ManufacturerTerms} />
         <Route path="/marketplace" component={MedicineMarketplace} />
+        <Route path="/connector/stock" component={ConnectorStockPage} />
+        <Route path="/connector/inquiries" component={ConnectorInquiriesPage} />
+        <Route path="/connector/business" component={ConnectorB2BPage} />
         <Route path="/combinations" component={CombinationAnalyticsPage} />
         <Route path="/regimens" component={CombinationAnalyticsPage} />
         <Route path="/scan" component={BarcodeScanPage} />
@@ -311,6 +318,7 @@ export function AppRouter() {
         <Route path="/admin/packshot-queue" component={AdminPackshotQueue} />
         <Route path="/admin/industry" component={AdminIndustryContributions} />
         <Route path="/admin/marketplace" component={AdminMarketplace} />
+        <Route path="/admin/connector" component={AdminConnectorProviders} />
         {PHARMALINK_ADMIN_QUEUE_ON ? <Route path="/admin/pharmalink/onboarding" component={AdminPharmalinkOnboarding} /> : null}
         <Route
           path="/admin/healthcare-network"
