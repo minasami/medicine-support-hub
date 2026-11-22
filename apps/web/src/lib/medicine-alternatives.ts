@@ -138,7 +138,7 @@ function isPlaceholderCatalogStub(record: AlternativeRecord | null | undefined):
   return false;
 }
 
-function isUsableAlternativeRecord(record: AlternativeRecord | null | undefined): boolean {
+export function isUsableAlternativeRecord(record: AlternativeRecord | null | undefined): boolean {
   if (!record || !hasTradeName(record) || !ingredientKey(record)) return false;
   if (isPlaceholderCatalogStub(record)) return false;
   return true;
@@ -225,6 +225,52 @@ export function collectSameIngredientAlternatives(
 
 export function hasEnoughAlternatives(alternatives: AlternativeRecord[]): boolean {
   return alternatives.length >= MIN_ALTERNATIVES;
+}
+
+/** Lowest canonical_id among usable records in a same-ingredient group. */
+export function pickCanonicalAlternativeSeed(
+  records: AlternativeRecord[] | null | undefined,
+): AlternativeRecord | null {
+  let seed: AlternativeRecord | null = null;
+  let seedId = 0;
+  for (const record of records || []) {
+    if (!isUsableAlternativeRecord(record)) continue;
+    const id = canonicalMedicineId(record);
+    if (id == null) continue;
+    if (!seed || id < seedId) {
+      seed = record;
+      seedId = id;
+    }
+  }
+  return seed;
+}
+
+/** Prefer INNs that already have more members in the seed window, then lower seed ids. */
+export function prioritizeRecordedIngredients(
+  records: AlternativeRecord[],
+  limit: number,
+): string[] {
+  const needed = Math.max(0, Math.floor(limit));
+  if (needed <= 0) return [];
+  const groups = new Map<string, { raw: string; count: number; minId: number }>();
+  for (const record of records || []) {
+    if (!isUsableAlternativeRecord(record)) continue;
+    const key = ingredientKey(record);
+    const raw = trimText(record.scientific_name);
+    if (!key || !raw) continue;
+    const id = canonicalMedicineId(record) || 0;
+    const current = groups.get(key);
+    if (!current) {
+      groups.set(key, { raw, count: 1, minId: id });
+      continue;
+    }
+    current.count += 1;
+    if (id > 0 && (current.minId === 0 || id < current.minId)) current.minId = id;
+  }
+  return [...groups.values()]
+    .sort((a, b) => b.count - a.count || a.minId - b.minId)
+    .slice(0, needed)
+    .map((group) => group.raw);
 }
 
 export function groupAlternatives(
@@ -331,10 +377,14 @@ export function buildAlternativesPageSeo(input: {
       jsonLd: null,
     };
   }
-  const subject = input.subject;
+  const requested = input.subject;
+  const alternatives = Array.isArray(input.alternatives) ? input.alternatives : [];
+  const subject =
+    requested && hasEnoughAlternatives(alternatives)
+      ? pickCanonicalAlternativeSeed([requested, ...alternatives]) || requested
+      : requested;
   const name = alternativesDisplayName(subject);
   const id = canonicalMedicineId(subject);
-  const alternatives = Array.isArray(input.alternatives) ? input.alternatives : [];
   if (input.unavailable || !subject || !name || id == null) {
     return {
       path: fallbackPath,
@@ -434,4 +484,40 @@ export function selectPrerenderAlternativePages(
     if (pages.length >= needed) break;
   }
   return pages;
+}
+
+/** One prerendered page per usable ingredient group, keyed by the canonical seed. */
+export function selectCanonicalAlternativePages(
+  records: AlternativeRecord[],
+  { limit }: { limit: number },
+): Array<{ subject: AlternativeRecord; alternatives: AlternativeRecord[] }> {
+  const needed = Math.max(0, Math.floor(limit));
+  if (needed <= 0) return [];
+  const catalog: AlternativeRecord[] = [];
+  const seen = new Set<number>();
+  for (const record of records || []) {
+    const id = canonicalMedicineId(record);
+    if (id == null || seen.has(id) || !isUsableAlternativeRecord(record)) continue;
+    seen.add(id);
+    catalog.push(record);
+  }
+  const byIngredient = new Map<string, AlternativeRecord[]>();
+  for (const record of catalog) {
+    const key = ingredientKey(record);
+    if (!key) continue;
+    const list = byIngredient.get(key) || [];
+    list.push(record);
+    byIngredient.set(key, list);
+  }
+  const groups: Array<{ subject: AlternativeRecord; alternatives: AlternativeRecord[]; seedId: number }> = [];
+  for (const group of byIngredient.values()) {
+    const subject = pickCanonicalAlternativeSeed(group);
+    const subjectId = canonicalMedicineId(subject);
+    if (!subject || subjectId == null) continue;
+    const alternatives = group.filter((row) => canonicalMedicineId(row) !== subjectId);
+    if (!hasEnoughAlternatives(alternatives)) continue;
+    groups.push({ subject, alternatives, seedId: subjectId });
+  }
+  groups.sort((a, b) => a.seedId - b.seedId);
+  return groups.slice(0, needed).map(({ subject, alternatives }) => ({ subject, alternatives }));
 }

@@ -18,11 +18,21 @@ import {
   parseMedicineAlternativesId,
   sameStrengthAndForm,
   ingredientKey,
+  pickCanonicalAlternativeSeed,
+  prioritizeRecordedIngredients,
+  selectCanonicalAlternativePages,
   selectPrerenderAlternativePages,
   uniqueRecordedIngredients,
 } from "../../apps/web/src/lib/medicine-alternatives.ts";
 import { productJsonLdHasForbiddenKeys } from "../../apps/web/src/lib/product-jsonld.ts";
-import { applySeoShell, expandAlternativeCandidates, fetchMedicinesByScientificName, prerenderPublicSeo } from "../seo-prerender.mjs";
+import {
+  ACTIVE_INGREDIENT_PLACEHOLDER,
+  applySeoShell,
+  expandAlternativeCandidates,
+  fetchAlternativeSeedRecords,
+  fetchMedicinesByScientificName,
+  prerenderPublicSeo,
+} from "../seo-prerender.mjs";
 
 const template = `<!DOCTYPE html>
 <html lang="en">
@@ -155,6 +165,33 @@ describe("alternatives URL and grouping", () => {
     assert.deepEqual(selectPrerenderAlternativePages([subject, alt1, alt2], { limit: 50, subjects: [] }), []);
   });
 
+  it("emits one canonical page per ingredient group and points member SEO at the seed", () => {
+    const seed = product({ canonical_id: 1002 });
+    const later = product({ canonical_id: 8001, name_en: "Biso later", name_ar: "لاحق" });
+    const later2 = product({ canonical_id: 8002, name_en: "Biso 2", name_ar: "ثاني" });
+    const otherSeed = product({
+      canonical_id: 50,
+      scientific_name: "Ibuprofen",
+      name_en: "Brufen",
+      name_ar: "بروفين",
+    });
+    const otherA = product({ canonical_id: 60, scientific_name: "Ibuprofen", name_en: "Ibu A", name_ar: "أ" });
+    const otherB = product({ canonical_id: 70, scientific_name: "Ibuprofen", name_en: "Ibu B", name_ar: "ب" });
+    const pages = selectCanonicalAlternativePages([later, later2, seed, otherA, otherB, otherSeed], { limit: 50 });
+    assert.deepEqual(pages.map((page) => page.subject.canonical_id), [50, 1002]);
+    assert.equal(pages[0].alternatives.length, 2);
+    assert.equal(pages[1].alternatives.length, 2);
+    assert.equal(pickCanonicalAlternativeSeed([later2, later, seed])?.canonical_id, 1002);
+    assert.deepEqual(prioritizeRecordedIngredients([seed, later, later2, otherSeed], 10), [
+      "Bisoprolol Fumarate",
+      "Ibuprofen",
+    ]);
+    const seo = buildAlternativesPageSeo({ subject: later, alternatives: [seed, later2] });
+    assert.equal(seo.path, "/alternatives/1002");
+    assert.equal(seo.canonicalPath, "/alternatives/1002");
+    assert.match(JSON.stringify(seo.jsonLd), /alternatives\/1002/);
+  });
+
 });
 
 describe("alternatives SEO shells", () => {
@@ -247,15 +284,15 @@ describe("alternatives SEO shells", () => {
         fetchLive: false,
       });
       assert.equal(result.products, 7);
-      assert.equal(result.alternatives, 3);
+      assert.equal(result.alternatives, 1);
       assert.ok(result.sitemaps.files.includes("alternatives.xml"));
 
       const index = await readFile(path.join(dir, "sitemap.xml"), "utf8");
       const alternativesMap = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8");
       assert.match(index, /sitemaps\/alternatives\.xml/);
       assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1002/);
-      assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1003/);
-      assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1004/);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/1003</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/1004</);
       assert.doesNotMatch(alternativesMap, /\/alternatives\/9</);
       assert.doesNotMatch(alternativesMap, /\/alternatives\/2000</);
       assert.doesNotMatch(alternativesMap, /\/alternatives\/3001</);
@@ -462,5 +499,81 @@ describe("indexed scientific_name expansion", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it("seeds real scientific names via notEqual and ignores placeholder product-batch rows", async () => {
+    const placeholder = product({
+      canonical_id: 1001,
+      name_en: "Placeholder tool",
+      name_ar: "أداة",
+      scientific_name: "Active Ingredient",
+    });
+    const seed = product({ canonical_id: 5200, name_en: "Later Concor", name_ar: "كونكور لاحق" });
+    const earlier = product({ canonical_id: 4100, name_en: "Earlier biso", name_ar: "بيسو أسبق" });
+    const peer = product({ canonical_id: 6100, name_en: "Peer biso", name_ar: "بيسو قرين" });
+    const empty = product({ canonical_id: 1000, name_en: "Empty INN", name_ar: "فارغ", scientific_name: "" });
+    let usedNotEqual = false;
+    const queried = [];
+    const fetcher = async ({ collection, queries }) => {
+      if (collection !== "medicines") return [];
+      const equal = queries.find((query) => query.method === "equal" && query.attribute === "scientific_name");
+      const notEqual = queries.find((query) => query.method === "notEqual" && query.attribute === "scientific_name");
+      const offset = queries.find((query) => query.method === "offset")?.values?.[0] || 0;
+      const limit = queries.find((query) => query.method === "limit")?.values?.[0] || 100;
+      if (equal) {
+        queried.push(equal.values[0]);
+        return [earlier, seed, peer].slice(offset, offset + limit);
+      }
+      if (notEqual) {
+        usedNotEqual = true;
+        assert.deepEqual(notEqual.values, [ACTIVE_INGREDIENT_PLACEHOLDER]);
+        return [empty, seed].slice(offset, offset + limit);
+      }
+      // First-N product batch is still placeholder-heavy.
+      return [placeholder, empty].slice(offset, offset + limit);
+    };
+
+    const seeds = await fetchAlternativeSeedRecords({ medicines: "medicines" }, { fetcher, maxScan: 100, pageSize: 100 });
+    assert.equal(usedNotEqual, true);
+    assert.deepEqual(seeds.records.map((row) => row.canonical_id), [5200]);
+
+    const dir = await mkdtemp(path.join(os.tmpdir(), "alternatives-seed-"));
+    try {
+      queried.length = 0;
+      const result = await prerenderPublicSeo({
+        outputDirectory: dir,
+        templateHtml: template,
+        routerSource: '<Route path="/medicines" component={X} />',
+        fetchLive: true,
+        fetcher,
+      });
+      assert.equal(result.products, 2);
+      assert.equal(result.alternatives, 1);
+      assert.ok(result.appwriteReads >= 3);
+      assert.deepEqual(queried, ["Bisoprolol Fumarate"]);
+      const alternativesMap = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8");
+      assert.match(alternativesMap, /\/alternatives\/4100/);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/5200</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/6100</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/1001</);
+      const html = await readFile(path.join(dir, "alternatives", "4100", "index.html"), "utf8");
+      assert.match(html, /بدائل بيسو أسبق ومثائله/);
+      assert.doesNotMatch(html, /Offer/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to a bounded scan when scientific_name notEqual is rejected", async () => {
+    const seed = product({ canonical_id: 1002 });
+    const placeholder = product({ canonical_id: 1001, scientific_name: "Active Ingredient", name_en: "Tool", name_ar: "أداة" });
+    const fetcher = async ({ queries }) => {
+      const notEqual = queries.find((query) => query.method === "notEqual");
+      if (notEqual) throw new Error("notEqual rejected");
+      return [placeholder, seed];
+    };
+    const seeds = await fetchAlternativeSeedRecords({ medicines: "medicines" }, { fetcher, maxScan: 100 });
+    assert.equal(seeds.usedNotEqual, false);
+    assert.deepEqual(seeds.records.map((row) => row.canonical_id), [1002]);
   });
 });

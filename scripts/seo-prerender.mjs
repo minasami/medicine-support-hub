@@ -18,17 +18,19 @@
  * archived, nameless, or otherwise unpublishable records are skipped (noindex +
  * no JSON-LD, not added to sitemaps).
  *
- * Alternatives pages (/alternatives/:canonicalId) start from that same capped
- * medicines batch. Because the first N rows (ordered by canonical_id) are often
- * placeholder scientific_name values, siblings are fetched with paginated
- * guest Query.equal on the existing scientific_name key index — one query per
- * unique usable ingredient in the batch, never a full-catalog scan, and never
- * for placeholder INNs. A page is emitted only for a subject in the original
- * batch when at least two other publishable products share that recorded
- * scientific_name. Caps (env-overridable): SEO_PRERENDER_ALTERNATIVES_LIMIT
- * (default 400 pages), SEO_PRERENDER_ALTERNATIVES_INGREDIENT_QUERY_LIMIT
- * (default 80 unique INN queries), SEO_PRERENDER_ALTERNATIVES_PER_INGREDIENT_LIMIT
- * (default 100 rows per INN).
+ * Alternatives pages (/alternatives/:canonicalId) are seeded independently of
+ * the first-N product batch. A capped, paginated guest Query.notEqual on the
+ * existing scientific_name key index skips the dominant "Active Ingredient"
+ * placeholder (the only single-value exclusion the API allows); empty and
+ * other placeholders are filtered client-side. Unique usable INNs from that
+ * seed window are expanded with paginated Query.equal (same index), never a
+ * full-catalog scan, and never for placeholder INNs. Each ingredient group
+ * emits one page for its canonical seed (lowest canonical_id) when at least
+ * two other publishable products share that recorded scientific_name. Caps
+ * (env-overridable): SEO_PRERENDER_ALTERNATIVES_LIMIT (default 400 pages),
+ * SEO_PRERENDER_ALTERNATIVES_INGREDIENT_QUERY_LIMIT (default 400 unique INN
+ * queries), SEO_PRERENDER_ALTERNATIVES_PER_INGREDIENT_LIMIT (default 100 rows
+ * per INN), SEO_PRERENDER_ALTERNATIVES_SEED_SCAN_LIMIT (default 4000 seed rows).
  *
  * This step is invoked from prepare-appwrite-static.mjs only — not from
  * `pnpm run build` — so the Android Capacitor package (webDir=apps/web/dist/public
@@ -49,7 +51,9 @@ import {
 import {
   alternativesShellSeo,
   ingredientKey,
-  selectPrerenderAlternativePages,
+  isUsableAlternativeRecord,
+  prioritizeRecordedIngredients,
+  selectCanonicalAlternativePages,
   uniqueRecordedIngredients,
 } from "../apps/web/src/lib/medicine-alternatives.ts";
 import {
@@ -62,8 +66,11 @@ export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/medicine-support-hub-logo.png`;
 export const DEFAULT_PRODUCT_LIMIT = 1000;
 export const DEFAULT_COMPANY_LIMIT = 250;
 export const DEFAULT_ALTERNATIVES_LIMIT = 400;
-export const DEFAULT_ALTERNATIVES_INGREDIENT_QUERY_LIMIT = 80;
+export const DEFAULT_ALTERNATIVES_INGREDIENT_QUERY_LIMIT = 400;
 export const DEFAULT_ALTERNATIVES_PER_INGREDIENT_LIMIT = 100;
+export const DEFAULT_ALTERNATIVES_SEED_SCAN_LIMIT = 4000;
+/** Dominant stored placeholder; Appwrite notEqual accepts exactly one value. */
+export const ACTIVE_INGREDIENT_PLACEHOLDER = "Active Ingredient";
 export const DEFAULT_PAGE_SIZE = 100;
 export const PRODUCT_SITEMAP = "products.xml";
 export const COMPANY_SITEMAP = "companies.xml";
@@ -760,6 +767,20 @@ export function alternativesPerIngredientLimitFromEnv(env = process.env) {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : DEFAULT_ALTERNATIVES_PER_INGREDIENT_LIMIT;
 }
 
+export function alternativesSeedScanLimitFromEnv(env = process.env) {
+  const parsed = Number(env.SEO_PRERENDER_ALTERNATIVES_SEED_SCAN_LIMIT);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : DEFAULT_ALTERNATIVES_SEED_SCAN_LIMIT;
+}
+
+function countingFetcher(fetcher) {
+  const stats = { reads: 0 };
+  const counted = async (args) => {
+    stats.reads += 1;
+    return fetcher(args);
+  };
+  return { fetcher: counted, stats };
+}
+
 export function appwriteConfigFromEnv(env = process.env) {
   const endpoint = (
     env.VITE_APPWRITE_ENDPOINT ||
@@ -905,7 +926,71 @@ export async function fetchMedicinesByScientificName(
 }
 
 /**
- * For usable ingredients found on capped-batch subjects, fetch same-INN siblings
+ * Paginated guest notEqual on the existing scientific_name key index, skipping
+ * the dominant "Active Ingredient" placeholder. Other placeholders and nameless
+ * rows are filtered client-side. Falls back to orderAsc scan-and-skip if
+ * notEqual is rejected. Bounded by maxScan; never a full-catalog walk.
+ */
+export async function fetchAlternativeSeedRecords(
+  config,
+  { maxScan = DEFAULT_ALTERNATIVES_SEED_SCAN_LIMIT, pageSize = DEFAULT_PAGE_SIZE, fetcher = fetchAppwriteDocuments } = {},
+) {
+  const scanCap = Math.floor(maxScan);
+  if (!Number.isFinite(scanCap) || scanCap <= 0) return { records: [], reads: 0, scanned: 0, usedNotEqual: false };
+  const selected = [];
+  const seen = new Set();
+  let offset = 0;
+  let reads = 0;
+  let scanned = 0;
+  let useNotEqual = true;
+
+  while (offset < scanCap) {
+    const queries = [
+      ...(useNotEqual
+        ? [{ method: "notEqual", attribute: "scientific_name", values: [ACTIVE_INGREDIENT_PLACEHOLDER] }]
+        : []),
+      { method: "limit", values: [pageSize] },
+      { method: "offset", values: [offset] },
+      { method: "orderAsc", attribute: "canonical_id" },
+      { method: "select", values: MEDICINE_SEO_SELECT },
+    ];
+    let page;
+    try {
+      page = await fetcher({
+        ...config,
+        collection: config.medicines,
+        queries,
+      });
+      reads += 1;
+    } catch (error) {
+      if (!useNotEqual) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[seo-prerender] scientific_name notEqual unavailable; scanning and skipping placeholders. ${message}`);
+      useNotEqual = false;
+      offset = 0;
+      selected.length = 0;
+      seen.clear();
+      scanned = 0;
+      continue;
+    }
+    if (!page.length) break;
+    scanned += page.length;
+    for (const raw of page) {
+      const record = flattenDocument(raw);
+      if (!isPublishableProduct(record) || !isUsableAlternativeRecord(record)) continue;
+      const id = Number(record.canonical_id);
+      if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue;
+      seen.add(id);
+      selected.push(record);
+    }
+    if (page.length < pageSize) break;
+    offset += page.length;
+  }
+  return { records: selected, reads, scanned, usedNotEqual: useNotEqual };
+}
+
+/**
+ * For usable ingredients found on seed subjects, fetch same-INN siblings
  * with indexed equal queries (no full scan, no placeholder INNs).
  */
 export async function expandAlternativeCandidates(
@@ -916,6 +1001,7 @@ export async function expandAlternativeCandidates(
     queryLimit = DEFAULT_ALTERNATIVES_INGREDIENT_QUERY_LIMIT,
     perIngredientLimit = DEFAULT_ALTERNATIVES_PER_INGREDIENT_LIMIT,
     pageSize = DEFAULT_PAGE_SIZE,
+    ingredientNames = null,
   } = {},
 ) {
   const catalog = [];
@@ -929,7 +1015,10 @@ export async function expandAlternativeCandidates(
     return true;
   };
   for (const record of subjects) add(record);
-  const names = uniqueRecordedIngredients(catalog).slice(0, Math.max(0, queryLimit));
+  const requestedNames = Array.isArray(ingredientNames)
+    ? ingredientNames.filter((name) => ingredientKey({ scientific_name: name }))
+    : uniqueRecordedIngredients(catalog);
+  const names = requestedNames.slice(0, Math.max(0, queryLimit));
   let added = 0;
   for (const name of names) {
     try {
@@ -1078,12 +1167,14 @@ export async function prerenderPublicSeo({
   let productRecords = Array.isArray(products) ? products : [];
   let companyRecords = Array.isArray(companies) ? companies : [];
   let fetchError = null;
+  const live = countingFetcher(fetcher || fetchAppwriteDocuments);
+  const counted = { fetcher: live.fetcher };
   if (fetchLive) {
     const config = appwriteConfigFromEnv();
     try {
       const [liveProducts, liveCompanies] = await Promise.all([
-        fetchCappedMedicines(config, { limit: productLimit, ...(fetcher ? { fetcher } : {}) }),
-        fetchCappedCompanies(config, { limit: companyLimit, ...(fetcher ? { fetcher } : {}) }),
+        fetchCappedMedicines(config, { limit: productLimit, ...counted }),
+        fetchCappedCompanies(config, { limit: companyLimit, ...counted }),
       ]);
       productRecords = liveProducts;
       companyRecords = liveCompanies;
@@ -1126,31 +1217,46 @@ export async function prerenderPublicSeo({
   const publishableProducts = productRecords.filter((record) => isPublishableProduct(record));
   const ingredientQueryLimit = alternativesIngredientQueryLimitFromEnv();
   const perIngredientLimit = alternativesPerIngredientLimitFromEnv();
+  const seedScanLimit = alternativesSeedScanLimitFromEnv();
   let alternativeCatalog = publishableProducts;
   let alternativesIngredientQueries = 0;
   let alternativesExpanded = 0;
-  if (fetchLive && !fetchError && publishableProducts.length) {
+  let alternativesSeedScanned = 0;
+  let alternativesSeedRecords = 0;
+  let alternativesSeedReads = 0;
+  if (fetchLive && !fetchError) {
     try {
       const config = appwriteConfigFromEnv();
-      const expansion = await expandAlternativeCandidates(config, publishableProducts, {
-        ...(fetcher ? { fetcher } : {}),
-        queryLimit: ingredientQueryLimit,
-        perIngredientLimit,
+      const seed = await fetchAlternativeSeedRecords(config, {
+        ...counted,
+        maxScan: seedScanLimit,
       });
-      alternativeCatalog = expansion.catalog;
-      alternativesIngredientQueries = expansion.queries;
-      alternativesExpanded = expansion.added;
-      console.log(
-        `[seo-prerender] Expanded ${expansion.queries} scientific_name queries, added ${expansion.added} sibling rows for alternatives.`,
-      );
+      alternativesSeedScanned = seed.scanned;
+      alternativesSeedRecords = seed.records.length;
+      alternativesSeedReads = seed.reads;
+      const seedSubjects = seed.records.length ? seed.records : publishableProducts;
+      const ingredientNames = prioritizeRecordedIngredients(seedSubjects, ingredientQueryLimit);
+      if (seedSubjects.length && ingredientNames.length) {
+        const expansion = await expandAlternativeCandidates(config, seedSubjects, {
+          ...counted,
+          queryLimit: ingredientQueryLimit,
+          perIngredientLimit,
+          ingredientNames,
+        });
+        alternativeCatalog = expansion.catalog;
+        alternativesIngredientQueries = expansion.queries;
+        alternativesExpanded = expansion.added;
+        console.log(
+          `[seo-prerender] Seeded ${seed.records.length} real-INN medicines (${seed.scanned} rows scanned, ${seed.reads} reads), expanded ${expansion.queries} scientific_name queries, added ${expansion.added} sibling rows for alternatives.`,
+        );
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.warn(`[seo-prerender] Ingredient expansion failed; using the capped batch only. ${message}`);
     }
   }
-  for (const page of selectPrerenderAlternativePages(alternativeCatalog, {
+  for (const page of selectCanonicalAlternativePages(alternativeCatalog, {
     limit: alternativesLimit,
-    subjects: publishableProducts,
   })) {
     const seo = alternativesShellSeo(page.subject, page.alternatives);
     if (!seo?.jsonLd || seenAlternativePaths.has(seo.path)) continue;
@@ -1178,6 +1284,10 @@ export async function prerenderPublicSeo({
     alternativesLimit,
     alternativesIngredientQueries,
     alternativesExpanded,
+    alternativesSeedScanned,
+    alternativesSeedRecords,
+    alternativesSeedReads,
+    appwriteReads: live.stats.reads,
     fetchError,
   };
 }

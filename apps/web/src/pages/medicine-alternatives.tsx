@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { ArrowLeft, MapPin } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,11 +13,14 @@ import {
   CONNECTOR_NEARBY_PATH,
   alternativesDisplayName,
   buildAlternativesPageSeo,
+  canonicalMedicineId,
   collectSameIngredientAlternatives,
   groupAlternatives,
+  hasEnoughAlternatives,
   ingredientKey,
   medicineAlternativesPath,
   medicineProductPath,
+  pickCanonicalAlternativeSeed,
   type AlternativeRecord,
 } from "@/lib/medicine-alternatives";
 import {
@@ -51,6 +54,7 @@ function isPublicAlternative(item: MedicineListItem): boolean {
 export default function MedicineAlternativesPage({ canonicalId }: { canonicalId: number }) {
   const { t, language } = useLanguage();
   const ar = language === "ar";
+  const [, setLocation] = useLocation();
   const [subject, setSubject] = useState<MedicineListItem | null>(null);
   const [alternatives, setAlternatives] = useState<AlternativeRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,6 +129,15 @@ export default function MedicineAlternativesPage({ canonicalId }: { canonicalId:
     [loading, unavailable, subjectRecord, alternatives, canonicalId],
   );
   usePageSeo(seo, { skip: loading });
+
+  useEffect(() => {
+    if (loading || !subjectRecord || !hasEnoughAlternatives(alternatives)) return;
+    const seed = pickCanonicalAlternativeSeed([subjectRecord, ...alternatives]);
+    const seedId = canonicalMedicineId(seed);
+    if (seedId != null && seedId !== canonicalId) {
+      setLocation(medicineAlternativesPath(seedId), { replace: true });
+    }
+  }, [loading, subjectRecord, alternatives, canonicalId, setLocation]);
 
   const name = alternativesDisplayName(subjectRecord);
   const groups = subjectRecord ? groupAlternatives(subjectRecord, alternatives) : [];
