@@ -486,15 +486,17 @@ export function applySeo(definition: SeoDefinition) {
   setManagedJsonLd(definition.jsonLd);
 }
 
-export function usePageSeo(definition: SeoDefinition | null) {
-  const signature = definition ? JSON.stringify(definition) : "";
+export function usePageSeo(definition: SeoDefinition | null, options?: { skip?: boolean }) {
+  const skip = Boolean(options?.skip);
+  const signature = !skip && definition ? JSON.stringify(definition) : "";
   useEffect(() => {
+    if (skip) return;
     if (definition) applySeo(definition);
     else setManagedJsonLd(null);
     return () => {
       setManagedJsonLd(null);
     };
-  }, [signature]);
+  }, [signature, skip]);
 }
 function isPrivatePath(path: string) {
   return privatePrefixes.some((prefix) =>

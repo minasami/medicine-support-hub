@@ -48,7 +48,11 @@ export function ProductActionCard({
   const inn = String(product.scientific_name || "").trim();
   const company = String(product.manufacturer || "").trim();
   const klass = String(product.drug_class || "").trim();
-  const alternativesPage = medicineAlternativesUrl(product.canonical_id);
+  const alternativesPage = medicineAlternativesUrl(product.canonical_id, {
+    idSource: product.id_source,
+    nameEn: product.name_en,
+    nameAr: product.name_ar,
+  });
   const monograph = encyclopediaProductUrl({
     nameEn: product.name_en,
     nameAr: product.name_ar,

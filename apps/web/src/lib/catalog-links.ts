@@ -90,11 +90,35 @@ export function alternativesCollectionUrl(drugClass: string): string {
 }
 
 /** Per-medicine alternatives page (same recorded active ingredient). */
-export function medicineAlternativesUrl(canonicalId: number | string | null | undefined): string | null {
-  const id = Number(canonicalId);
-  if (!Number.isSafeInteger(id) || id <= 0) return null;
-  if (isSyntheticStaticCatalogId(id)) return null;
-  return `/alternatives/${id}`;
+export function medicineAlternativesUrl(
+  canonicalId: number | string | null | undefined,
+  options?: {
+    idSource?: CatalogLinkSource;
+    nameEn?: string | null;
+    nameAr?: string | null;
+  },
+): string | null {
+  if (isSyntheticStaticCatalogId(canonicalId)) return null;
+  const source = options?.idSource || "unknown";
+  if (source === "live_db") {
+    const id = Number(canonicalId);
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    return `/alternatives/${id}`;
+  }
+  const mapped = resolveLiveCanonicalIdSync({
+    staticId: canonicalId,
+    nameEn: options?.nameEn,
+    nameAr: options?.nameAr,
+  });
+  if (
+    mapped != null &&
+    !isIdentityMap(canonicalId, mapped) &&
+    !isSyntheticStaticCatalogId(mapped)
+  ) {
+    const id = Number(mapped);
+    if (Number.isSafeInteger(id) && id > 0) return `/alternatives/${id}`;
+  }
+  return null;
 }
 
 /** Company profile when a slug can be derived; else manufacturer collection. */

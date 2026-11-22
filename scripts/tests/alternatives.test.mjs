@@ -17,6 +17,7 @@ import {
   isMedicineAlternativesPath,
   parseMedicineAlternativesId,
   sameStrengthAndForm,
+  ingredientKey,
   selectPrerenderAlternativePages,
 } from "../../apps/web/src/lib/medicine-alternatives.ts";
 import { productJsonLdHasForbiddenKeys } from "../../apps/web/src/lib/product-jsonld.ts";
@@ -104,6 +105,34 @@ describe("alternatives URL and grouping", () => {
     assert.deepEqual(enough.map((page) => page.subject.canonical_id), [100, 101, 102]);
     assert.equal(selectPrerenderAlternativePages([subject, one, two], { limit: 1 }).length, 1);
   });
+
+  it("ignores placeholder scientific_name values and does not treat them as a shared ingredient", () => {
+    const placeholders = [
+      "Active Ingredient",
+      "Active Ingredients",
+      "Active Pharmaceutical Ingredients",
+      "N/A",
+      "-",
+      "Unknown",
+    ];
+    for (const scientific_name of placeholders) {
+      const subject = product({ scientific_name });
+      const other = product({ canonical_id: 101, name_en: "Other", scientific_name });
+      const third = product({ canonical_id: 102, name_en: "Third", scientific_name });
+      assert.equal(ingredientKey(subject), null, scientific_name);
+      assert.deepEqual(collectSameIngredientAlternatives(subject, [subject, other, third]), []);
+    }
+    const selected = selectPrerenderAlternativePages(
+      placeholders.flatMap((scientific_name, index) => [
+        product({ canonical_id: 300 + index, name_en: `P${index}`, scientific_name }),
+        product({ canonical_id: 400 + index, name_en: `Q${index}`, scientific_name }),
+        product({ canonical_id: 500 + index, name_en: `R${index}`, scientific_name }),
+      ]),
+      { limit: 50 },
+    );
+    assert.equal(selected.length, 0);
+  });
+
 });
 
 describe("alternatives SEO shells", () => {
@@ -163,15 +192,39 @@ describe("alternatives SEO shells", () => {
         name_ar: "منفرد",
         scientific_name: "Unique Ingredient",
       });
+      const placeholderA = product({
+        canonical_id: 3001,
+        name_en: "Placeholder A",
+        name_ar: "وهمي أ",
+        scientific_name: "Active Ingredient",
+        strength: "5 mg",
+        dosage_form: "Film-coated tablet",
+      });
+      const placeholderB = product({
+        canonical_id: 3002,
+        name_en: "Placeholder B",
+        name_ar: "وهمي ب",
+        scientific_name: "Active Ingredient",
+        strength: "5 mg",
+        dosage_form: "Film-coated tablet",
+      });
+      const placeholderC = product({
+        canonical_id: 3003,
+        name_en: "Placeholder C",
+        name_ar: "وهمي ج",
+        scientific_name: "Active Ingredient",
+        strength: "5 mg",
+        dosage_form: "Film-coated tablet",
+      });
       const result = await prerenderPublicSeo({
         outputDirectory: dir,
         templateHtml: template,
         routerSource: '<Route path="/medicines" component={X} />',
-        products: [hidden, subject, alt1, alt2, lonely],
+        products: [hidden, subject, alt1, alt2, lonely, placeholderA, placeholderB, placeholderC],
         companies: [],
         fetchLive: false,
       });
-      assert.equal(result.products, 4);
+      assert.equal(result.products, 7);
       assert.equal(result.alternatives, 3);
       assert.ok(result.sitemaps.files.includes("alternatives.xml"));
 
@@ -183,6 +236,9 @@ describe("alternatives SEO shells", () => {
       assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1004/);
       assert.doesNotMatch(alternativesMap, /\/alternatives\/9</);
       assert.doesNotMatch(alternativesMap, /\/alternatives\/2000</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/3001</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/3002</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/3003</);
 
       const html = await readFile(path.join(dir, "alternatives", "1002", "index.html"), "utf8");
       assert.match(html, /<title>بدائل كونكور 5 مجم ومثائله \| Medicine Support Hub<\/title>/);
@@ -202,8 +258,13 @@ describe("alternatives SEO shells", () => {
         () => true,
         () => false,
       );
+      const placeholderExists = await readFile(path.join(dir, "alternatives", "3001", "index.html"), "utf8").then(
+        () => true,
+        () => false,
+      );
       assert.equal(thinExists, false);
       assert.equal(hiddenExists, false);
+      assert.equal(placeholderExists, false);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

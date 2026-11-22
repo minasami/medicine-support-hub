@@ -82,6 +82,9 @@ export default function MedicineAlternativesPage({ canonicalId }: { canonicalId:
               cursorAfter: cursor,
               filters: { scientificName: String(record.scientific_name) },
             });
+            if (page.connectionError && !page.items.length) {
+              throw new Error(page.errorMessage || "Could not load alternatives");
+            }
             return {
               items: page.items,
               hasMore: page.hasMore && pages < MAX_ALTERNATIVE_PAGES,
@@ -121,7 +124,7 @@ export default function MedicineAlternativesPage({ canonicalId }: { canonicalId:
       }),
     [loading, unavailable, subjectRecord, alternatives, canonicalId],
   );
-  usePageSeo(seo);
+  usePageSeo(seo, { skip: loading });
 
   const name = alternativesDisplayName(subjectRecord);
   const groups = subjectRecord ? groupAlternatives(subjectRecord, alternatives) : [];

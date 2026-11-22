@@ -340,7 +340,13 @@ export default function MedicineDetailPage() {
       product.scientific_name ||
       product.id
     : "";
-  const alternativesHref = product ? medicineAlternativesUrl(product.canonical_id) : null;
+  const alternativesHref = product
+    ? medicineAlternativesUrl(product.canonical_id, {
+        idSource: (product.id_source as "live_db" | "static_dataset" | "unknown") || "unknown",
+        nameEn: product.name_en,
+        nameAr: product.name_ar,
+      })
+    : null;
   const productSeo = useMemo(() => {
     const waiting = loading || (publicBlocked && (authLoading || !resolution || resolution.kind === "redirect"));
     const fallbackPath = typeof window !== "undefined" ? window.location.pathname : "/";

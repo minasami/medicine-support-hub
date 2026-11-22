@@ -106,10 +106,48 @@ export function medicineProductPath(canonicalId: number | string): string {
   return `/drug/${encodeURIComponent(String(canonicalId))}`;
 }
 
+/** Keep in sync with isPlaceholderIngredient in catalog-search-core.ts, plus API stubs. */
+const PLACEHOLDER_INGREDIENTS = new Set([
+  "active ingredient",
+  "active ingredients",
+  "active pharmaceutical ingredient",
+  "active pharmaceutical ingredients",
+  "n/a",
+  "na",
+  "-",
+  "none",
+  "null",
+  "unknown",
+]);
+
+function isUnusableIngredient(value: unknown): boolean {
+  const normalized = String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  return !normalized || PLACEHOLDER_INGREDIENTS.has(normalized);
+}
+
+function hasTradeName(record: AlternativeRecord | null | undefined): boolean {
+  return Boolean(trimText(record?.name_ar) || trimText(record?.name_en));
+}
+
+function isPlaceholderCatalogStub(record: AlternativeRecord | null | undefined): boolean {
+  if (!record) return false;
+  const en = String(record.name_en || "");
+  const ar = String(record.name_ar || "");
+  if (/^Medicine Catalog Product\s*#/i.test(en)) return true;
+  if (/مستحضر دوائي\s*#/.test(ar)) return true;
+  return false;
+}
+
+function isUsableAlternativeRecord(record: AlternativeRecord | null | undefined): boolean {
+  if (!record || !hasTradeName(record) || !ingredientKey(record)) return false;
+  if (isPlaceholderCatalogStub(record)) return false;
+  return true;
+}
+
 /** Conservative INN key: trim + collapse whitespace + case fold. No fuzzy matching. */
 export function ingredientKey(record: AlternativeRecord | null | undefined): string | null {
   const raw = trimText(record?.scientific_name);
-  if (!raw) return null;
+  if (!raw || isUnusableIngredient(raw)) return null;
   return raw.toLocaleLowerCase().replace(/\s+/g, " ");
 }
 
@@ -177,8 +215,8 @@ export function collectSameIngredientAlternatives(
   for (const record of catalog) {
     const id = canonicalMedicineId(record);
     if (id == null || seen.has(id)) continue;
+    if (!isUsableAlternativeRecord(record)) continue;
     if (ingredientKey(record) !== key) continue;
-    if (!alternativesDisplayName(record)) continue;
     seen.add(id);
     out.push(record);
   }
@@ -343,7 +381,7 @@ export function selectPrerenderAlternativePages(
   for (const record of records) {
     const id = canonicalMedicineId(record);
     if (id == null || seen.has(id)) continue;
-    if (!ingredientKey(record) || !alternativesDisplayName(record)) continue;
+    if (!isUsableAlternativeRecord(record)) continue;
     seen.add(id);
     catalog.push(record);
   }
