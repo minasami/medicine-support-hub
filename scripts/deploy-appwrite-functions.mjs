@@ -67,14 +67,16 @@ function loadManifest() {
       runtime: f.runtime || "node-22",
       entrypoint: f.entrypoint || "src/main.js",
       execute: f.execute || ["users"],
-      scopes: f.scopes || [],
+      scopes: Object.prototype.hasOwnProperty.call(f, "scopes") ? f.scopes : undefined,
       timeout: f.timeout || 60,
       enabled: f.enabled !== false,
       path: f.path || `functions/${f.$id}`,
-      schedule: f.schedule || "",
-      events: f.events || [],
-      commands: f.commands || "npm install",
+      schedule: f.schedule ?? "",
+      events: f.events ?? [],
+      commands: f.commands ?? "npm install",
       autoDeploy: f.autoDeploy !== false,
+      logging: f.logging !== false,
+      fromManifest: true,
     });
   }
   for (const id of discovered) {
@@ -88,6 +90,7 @@ function loadManifest() {
         timeout: 60,
         enabled: true,
         path: `functions/${id}`,
+        fromManifest: false,
         schedule: "",
         events: [],
         commands: "npm install",
@@ -186,20 +189,44 @@ async function pickNodeRuntime(preferred) {
   }
 }
 
-async function functionExists(id) {
+async function getFunction(id) {
   try {
-    await api(`/functions/${id}`);
-    return true;
+    return await api(`/functions/${id}`);
   } catch (e) {
-    if (e.status === 404) return false;
+    if (e.status === 404) return null;
     throw e;
   }
 }
 
+async function functionExists(id) {
+  return Boolean(await getFunction(id));
+}
+
 async function ensureFunction(fn, runtime) {
-  const exists = await functionExists(fn.$id);
-  if (exists) {
-    console.log(`  ✓ function exists: ${fn.$id}`);
+  const existing = await getFunction(fn.$id);
+  if (existing) {
+    if (!fn.fromManifest) {
+      console.log(`  ✓ function exists (auto-discovered, settings left unchanged): ${fn.$id}`);
+      return;
+    }
+    const settings = {
+      name: fn.name,
+      execute: fn.execute,
+      scopes: fn.scopes !== undefined ? fn.scopes || [] : existing.scopes || [],
+      timeout: fn.timeout || 60,
+      enabled: fn.enabled !== false,
+      logging: fn.logging !== false,
+      entrypoint: fn.entrypoint || "src/main.js",
+      commands: fn.commands ?? existing.commands ?? "npm install",
+      events: fn.events ?? existing.events ?? [],
+      schedule: fn.schedule ?? existing.schedule ?? "",
+    };
+    if (dryRun) {
+      console.log(`  [dry-run] would sync settings for ${fn.$id}`, settings);
+      return;
+    }
+    await api(`/functions/${fn.$id}`, { method: "PUT", body: settings });
+    console.log(`  ✓ function exists (settings synced): ${fn.$id}`);
     return;
   }
   if (dryRun) {
@@ -228,9 +255,9 @@ async function ensureFunction(fn, runtime) {
           schedule: fn.schedule || "",
           timeout: fn.timeout || 60,
           enabled: true,
-          logging: true,
+          logging: fn.logging !== false,
           entrypoint: fn.entrypoint || "src/main.js",
-          commands: fn.commands || "npm install",
+          commands: fn.commands ?? "npm install",
         },
       });
       console.log(`  ✓ created ${fn.$id}`);
