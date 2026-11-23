@@ -32,6 +32,6 @@ export async function lookupCompanyProfileBySlug(slug: string): Promise<CompanyS
     const doc = result.documents[0] as unknown as Record<string, unknown> | undefined;
     return classifyCompanyProfileDocument(doc, value);
   } catch {
-    return "missing";
+    return "error";
   }
 }

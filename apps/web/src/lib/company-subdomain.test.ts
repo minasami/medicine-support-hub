@@ -142,6 +142,13 @@ describe("company subdomain aliases and resolution", () => {
     assert.equal((await resolveCompanySubdomain("soulpharma.medicinesupport.app", privatized)).status, "not-found");
   });
 
+  it("fails closed when the catalog lookup errors, including Eva and Soul", async () => {
+    const failing = async () => "error" as const;
+    assert.equal((await resolveCompanySubdomain("evapharma.medicinesupport.app", failing)).status, "not-found");
+    assert.equal((await resolveCompanySubdomain("soulpharma.medicinesupport.app", failing)).status, "not-found");
+    assert.equal((await resolveCompanySubdomain("maran.medicinesupport.app", failing)).status, "not-found");
+  });
+
   it("classifies catalog documents as found, private, or missing", () => {
     assert.equal(classifyCompanyProfileDocument(null, "maran-assa"), "missing");
     assert.equal(

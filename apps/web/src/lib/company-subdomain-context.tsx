@@ -48,11 +48,15 @@ export function CompanySubdomainProvider({ children }: { children: ReactNode }) 
     }
     let cancelled = false;
     setState({ status: "pending", label: parsed.label });
-    void resolveCompanySubdomain(window.location.hostname, lookupCompanyProfileBySlug).then(
-      (result) => {
+    void resolveCompanySubdomain(window.location.hostname, lookupCompanyProfileBySlug)
+      .then((result) => {
         if (!cancelled) setState(result);
-      },
-    );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setState({ status: "not-found", label: parsed.label, attemptedSlug: parsed.label });
+        }
+      });
     return () => {
       cancelled = true;
     };

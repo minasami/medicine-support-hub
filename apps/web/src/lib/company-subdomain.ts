@@ -85,7 +85,7 @@ export type CompanySubdomainHost =
   | { kind: "not-tenant" }
   | { kind: "candidate"; label: string };
 
-export type CompanySlugLookupResult = "found" | "private" | "missing";
+export type CompanySlugLookupResult = "found" | "private" | "missing" | "error";
 
 export type CompanySlugLookup = (slug: string) => Promise<CompanySlugLookupResult>;
 
