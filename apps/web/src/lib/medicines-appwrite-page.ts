@@ -10,6 +10,7 @@ import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItem, 
 
 import { Client, Databases, Query } from "appwrite";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
+import { publicationBlock } from "./publication-eligibility";
 import {
   applyClientFilters as applyEncyclopediaClientFilters,
   FLAG_FILTERS,
@@ -508,12 +509,12 @@ export async function fetchLiveMedicineByName(name: string, opts: LookupOptions 
   };
   try {
     const english = await tryEqual("name_en");
-    const exact = english.find((item) => (item.name_en || "").trim() === term)
-      || english.find((item) => (item.name_en || "").trim().toLowerCase() === term.toLowerCase());
-    if (exact) return exact;
-    const arabic = await tryEqual("name_ar");
-    const exactAr = arabic.find((item) => (item.name_ar || "").trim() === term);
-    return exactAr || null;
+    const exact = english.find((item) => {
+      const sameName = (item.name_en || "").trim() === term
+        || (item.name_en || "").trim().toLowerCase() === term.toLowerCase();
+      return sameName && publicationBlock(item) == null;
+    });
+    return exact || null;
   } catch (error) {
     throw new CatalogVerificationError(error);
   }

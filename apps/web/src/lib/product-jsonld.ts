@@ -1,3 +1,4 @@
+import { isSyntheticStaticCatalogId, publicCatalogRouteId } from "./catalog-live-links.ts";
 import { drugDeepLink, publicSiteOrigin } from "./public-site.ts";
 
 /**
@@ -33,6 +34,7 @@ export type ProductJsonLdSource = {
   barcode?: string | null;
   canonical_id?: string | number | null;
   id?: string | number | null;
+  id_source?: string | null;
 };
 
 export type ProductJsonLd = {
@@ -73,14 +75,25 @@ function uniqueNames(...values: unknown[]): string[] {
 }
 
 function productUrlId(source: ProductJsonLdSource): string | null {
+  const liveId = publicCatalogRouteId({
+    canonical_id: source.canonical_id,
+    name_en: source.name_en,
+    name_ar: source.name_ar,
+    id_source: source.id_source,
+  });
+  if (source.id_source === "live_db" && isSyntheticStaticCatalogId(source.canonical_id) && liveId) {
+    return liveId;
+  }
   const canonical = source.canonical_id;
-  if (typeof canonical === "number" && Number.isSafeInteger(canonical) && canonical > 0) {
+  if (typeof canonical === "number" && Number.isSafeInteger(canonical) && canonical > 0 && !isSyntheticStaticCatalogId(canonical)) {
     return String(canonical);
   }
+  const routeId = trimText(source.id);
+  if (routeId && routeId !== "0" && !/^\d+$/.test(routeId)) return routeId;
   const canonicalText = trimText(canonical);
-  if (canonicalText && canonicalText !== "0") return canonicalText;
-  const id = trimText(source.id);
-  return id && id !== "0" ? id : null;
+  if (canonicalText && canonicalText !== "0" && !isSyntheticStaticCatalogId(canonicalText)) return canonicalText;
+  if (routeId && routeId !== "0") return routeId;
+  return liveId && liveId !== "0" ? liveId : null;
 }
 
 /** Accept http(s) URLs or site-relative paths already stored on the record. */

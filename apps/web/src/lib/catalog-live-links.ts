@@ -27,8 +27,22 @@ export type LiveKeyedCatalogRef = {
   expectedName: string | null;
 };
 
+export function decodeCatalogRouteParam(value: string): string {
+  let current = String(value || "").trim();
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const next = decodeURIComponent(current);
+      if (next === current) break;
+      current = next;
+    } catch {
+      break;
+    }
+  }
+  return current;
+}
+
 export function parseLiveKeyedCatalogId(id: string): LiveKeyedCatalogRef | null {
-  const raw = String(id || "");
+  const raw = decodeCatalogRouteParam(String(id || ""));
   if (!isLiveKeyedCatalogId(raw)) return null;
   const rest = raw.slice(LIVE_CATALOG_PREFIX.length);
   const sep = rest.indexOf("~");
@@ -92,8 +106,24 @@ export type CatalogRouteClass =
  * Numeric IDs in the synthetic static band stay on the signed/static path so
  * /catalog/90001 and /drug/90001 cannot be rewritten to a live Maran row.
  */
+export function publicCatalogRouteId(product: {
+  canonical_id?: number | string | null;
+  name_en?: string | null;
+  name_ar?: string | null;
+  id_source?: string | null;
+}): string | null {
+  const id = Number(product.canonical_id);
+  if (product.id_source === "live_db" && isSyntheticStaticCatalogId(id)) {
+    const name = String(product.name_en || product.name_ar || "").trim();
+    return name ? `${LIVE_CATALOG_PREFIX}${id}~${name}` : `${LIVE_CATALOG_PREFIX}${id}`;
+  }
+  if (Number.isSafeInteger(id) && id > 0) return String(id);
+  const fallback = String(product.canonical_id || "").trim();
+  return fallback || null;
+}
+
 export function classifyCatalogRouteId(idOrName: string): CatalogRouteClass {
-  const raw = String(idOrName || "").trim();
+  const raw = decodeCatalogRouteParam(String(idOrName || "").trim());
   if (!raw) return { kind: "invalid" };
 
   const live = parseLiveKeyedCatalogId(raw);

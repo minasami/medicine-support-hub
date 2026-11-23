@@ -23,7 +23,7 @@ import {
   isSyntheticStaticCatalogId,
   parseNameKeyedCatalogId,
 } from "@/lib/catalog-links";
-import { classifyCatalogRouteId, preferExactCatalogNameMatch } from "@/lib/catalog-live-links";
+import { catalogNamesMatch, classifyCatalogRouteId, decodeCatalogRouteParam, parseLiveKeyedCatalogId, preferExactCatalogNameMatch, publicCatalogRouteId } from "@/lib/catalog-live-links";
 import { isLikelyWhoEssential, searchWhoEmlLocal } from "@/lib/medicine-aggregator";
 import { scoreProductFields } from "@/lib/arabic-fuzzy-match";
 import {
@@ -101,6 +101,15 @@ function fromAppwriteItem(item: MedicineListItem): Product {
 /** Error code for "visibility could not be verified online" (rendered as the load-error state with retry). */
 const UNVERIFIED = "__catalog_unverified__";
 
+function searchNameFromRouteId(id: string): string {
+  const decoded = decodeCatalogRouteParam(id);
+  const live = parseLiveKeyedCatalogId(decoded);
+  if (live?.expectedName) return live.expectedName;
+  if (isNameKeyedCatalogId(decoded)) return parseNameKeyedCatalogId(decoded) || decoded;
+  return decoded;
+}
+
+
 async function resolveCatalogProduct(
   idOrName: string,
   fresh = false,
@@ -144,11 +153,15 @@ async function resolveCatalogProduct(
 
   if (nameKey || route.kind === "name") {
     let byName = await fetchMedicineByName(searchKey);
-    try {
-      const liveByName = await fetchLiveMedicineByName(searchKey, { fresh });
-      byName = preferExactCatalogNameMatch(searchKey, byName, liveByName);
-    } catch {
-      /* keep the signed-catalog name match when the live lookup cannot be verified */
+    const localExact = Boolean(byName && catalogNamesMatch(searchKey, byName.name_en, byName.name_ar));
+    if (!localExact) {
+      try {
+        const liveByName = await fetchLiveMedicineByName(searchKey, { fresh });
+        byName = preferExactCatalogNameMatch(searchKey, byName, liveByName);
+      } catch (error) {
+        if (error instanceof CatalogVerificationError) throw error;
+        throw error;
+      }
     }
     if (byName) {
       const p = fromAppwriteItem(byName);
@@ -381,7 +394,13 @@ export default function MedicineDetailPage() {
             manufacturer: product.manufacturer,
             barcode: product.barcode,
             canonical_id: product.canonical_id,
-            id: product.canonical_id || id || product.id,
+            id: publicCatalogRouteId({
+              canonical_id: product.canonical_id,
+              name_en: product.name_en,
+              name_ar: product.name_ar,
+              id_source: typeof product.id_source === "string" ? product.id_source : null,
+            }) || id || product.id,
+            id_source: typeof product.id_source === "string" ? product.id_source : null,
           }
         : null,
       visibleName: productTitle,
@@ -441,22 +460,14 @@ export default function MedicineDetailPage() {
         {id && (
           <p className="text-sm text-muted-foreground space-x-2">
             <a
-              href={`/medicines?q=${encodeURIComponent(
-                isNameKeyedCatalogId(id)
-                  ? parseNameKeyedCatalogId(id) || id
-                  : id,
-              )}`}
+              href={`/medicines?q=${encodeURIComponent(searchNameFromRouteId(id))}`}
               className="text-sky-700 underline-offset-4 hover:underline"
             >
               {t("Search encyclopedia for this name", "ابحث في الموسوعة عن هذا الاسم")}
             </a>
             {" \u00b7 "}
             <a
-              href={`/world-search?q=${encodeURIComponent(
-                isNameKeyedCatalogId(id)
-                  ? parseNameKeyedCatalogId(id) || id
-                  : id,
-              )}`}
+              href={`/world-search?q=${encodeURIComponent(searchNameFromRouteId(id))}`}
               className="text-sky-700 underline-offset-4 hover:underline"
             >
               {t("World search", "بحث عالمي")}
@@ -680,7 +691,7 @@ export default function MedicineDetailPage() {
         </CardContent>
       </Card>
 
-      {id ? <ProductQrCard canonicalId={id} productName={title} /> : null}
+      {id ? <ProductQrCard canonicalId={product ? publicCatalogRouteId({ canonical_id: product.canonical_id, name_en: product.name_en, name_ar: product.name_ar, id_source: typeof product.id_source === "string" ? product.id_source : null }) || decodeCatalogRouteParam(id) : decodeCatalogRouteParam(id)} productName={title} /> : null}
 
       <FindNearbyAvailability
         medicineId={String(product.canonical_id || id || "")}

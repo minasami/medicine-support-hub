@@ -244,3 +244,19 @@ test("hidden or unpublished products are noindexed and omit Product JSON-LD", ()
   assert.deepEqual(productJsonLdHasForbiddenKeys(live.jsonLd), []);
 });
 
+
+test("live Maran Assa 90001 canonical and JSON-LD URLs stay live-keyed, not /drug/90001", () => {
+  const seo = buildProductPageSeo({
+    product: {
+      name_en: "Actonil (Small)",
+      canonical_id: 90001,
+      id_source: "live_db",
+    },
+    visibleName: "Actonil (Small)",
+  });
+  assert.equal(seo.canonicalPath, "/drug/l~90001~Actonil%20(Small)/");
+  assert.ok(seo.jsonLd);
+  assert.equal(seo.jsonLd?.url, drugDeepLink("l~90001~Actonil (Small)"));
+  assert.doesNotMatch(seo.canonicalPath, /\/drug\/90001\/?$/);
+  assert.doesNotMatch(String(seo.jsonLd?.url), /\/drug\/90001\/?$/);
+});

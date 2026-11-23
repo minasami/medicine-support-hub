@@ -4,11 +4,15 @@ import { publicationBlock } from "./publication-eligibility.ts";
 import {
   catalogNamesMatch,
   classifyCatalogRouteId,
+  decodeCatalogRouteParam,
   isSyntheticStaticCatalogId,
   liveCatalogProductUrl,
   parseLiveKeyedCatalogId,
   preferExactCatalogNameMatch,
+  publicCatalogRouteId,
 } from "./catalog-live-links.ts";
+import { productQrPayload } from "./product-qr.ts";
+import { catalogIdFromMedsPath } from "./scan-payload.ts";
 
 const maranActive = {
   canonical_id: 90001,
@@ -92,5 +96,23 @@ describe("live catalog links vs reserved synthetic IDs", () => {
     assert.equal(publicationBlock({ ...maranActive, lifecycle_status: "deleted" }), "invalid_lifecycle_status");
     assert.equal(publicationBlock({ ...maranActive, lifecycle_status: "pending_review" }), "invalid_lifecycle_status");
     assert.equal(publicationBlock({ ...heroBaby }), null, "signed-catalog Hero Baby remains trusted");
+  });
+
+  it("round-trips a live-keyed QR URL with spaces and parentheses to the Maran product", () => {
+    const routeId = publicCatalogRouteId({
+      canonical_id: 90001,
+      name_en: "Actonil (Small)",
+      id_source: "live_db",
+    });
+    assert.equal(routeId, "l~90001~Actonil (Small)");
+    const payload = productQrPayload(routeId!);
+    assert.match(payload, /\/drug\/l~90001~Actonil%20\(Small\)\/?$/);
+    assert.doesNotMatch(payload, /%2520/);
+    const fromPath = catalogIdFromMedsPath(new URL(payload).pathname);
+    const parsed = parseLiveKeyedCatalogId(fromPath || "");
+    assert.deepEqual(parsed, { canonicalId: 90001, expectedName: "Actonil (Small)" });
+    assert.equal(catalogNamesMatch(parsed?.expectedName, "Actonil (Small)", "اكتونيل ص"), true);
+    const doubleEncoded = decodeCatalogRouteParam("l~90001~Actonil%2520(Small)");
+    assert.equal(parseLiveKeyedCatalogId(doubleEncoded)?.expectedName, "Actonil (Small)");
   });
 });
