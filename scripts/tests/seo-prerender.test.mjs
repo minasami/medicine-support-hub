@@ -17,6 +17,7 @@ import {
   notFoundShellSeo,
   prerenderPublicSeo,
   productShellSeo,
+  absoluteUrl,
   sitemapIndexXml,
   urlSetXml,
 } from "../seo-prerender.mjs";
@@ -73,10 +74,10 @@ describe("applySeoShell", () => {
     assert.match(medicines, /<title>Medicine Encyclopedia \| Medicine Support Hub<\/title>/);
     assert.notEqual(home.includes("<title>Medicine Encyclopedia"), true);
     assert.match(home, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
-    assert.match(medicines, /rel="canonical" href="https:\/\/medicinesupport\.app\/medicines"/);
+    assert.match(medicines, /rel="canonical" href="https:\/\/medicinesupport\.app\/medicines\/"/);
     assert.doesNotMatch(medicines, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
     assert.match(medicines, /property="og:title" content="Medicine Encyclopedia \| Medicine Support Hub"/);
-    assert.match(medicines, /property="og:url" content="https:\/\/medicinesupport\.app\/medicines"/);
+    assert.match(medicines, /property="og:url" content="https:\/\/medicinesupport\.app\/medicines\/"/);
     assert.match(medicines, /name="twitter:title" content="Medicine Encyclopedia \| Medicine Support Hub"/);
     assert.match(home, /id="msh-boot"/);
     assert.match(medicines, /src="\/assets\/index-test\.js"/);
@@ -117,6 +118,26 @@ describe("applySeoShell", () => {
   });
 });
 
+describe("canonical public URLs", () => {
+  it("adds a trailing slash to document routes and leaves files and root alone", () => {
+    assert.equal(absoluteUrl("/"), "https://medicinesupport.app/");
+    assert.equal(absoluteUrl("/medicines"), "https://medicinesupport.app/medicines/");
+    assert.equal(absoluteUrl("/medicines/"), "https://medicinesupport.app/medicines/");
+    assert.equal(absoluteUrl("/drug/1002"), "https://medicinesupport.app/drug/1002/");
+    assert.equal(absoluteUrl("/companies/eva-pharma"), "https://medicinesupport.app/companies/eva-pharma/");
+    assert.equal(absoluteUrl("/alternatives/1002"), "https://medicinesupport.app/alternatives/1002/");
+    assert.equal(absoluteUrl("/connector"), "https://medicinesupport.app/connector/");
+    assert.equal(absoluteUrl("/sitemap.xml"), "https://medicinesupport.app/sitemap.xml");
+    assert.equal(absoluteUrl("/sitemap.xml/"), "https://medicinesupport.app/sitemap.xml");
+    assert.equal(absoluteUrl("/robots.txt"), "https://medicinesupport.app/robots.txt");
+    assert.equal(absoluteUrl("/llms.txt"), "https://medicinesupport.app/llms.txt");
+    assert.equal(absoluteUrl("/llms-full.txt"), "https://medicinesupport.app/llms-full.txt");
+    assert.equal(absoluteUrl("/sitemaps/alternatives.xml"), "https://medicinesupport.app/sitemaps/alternatives.xml");
+    assert.equal(absoluteUrl("/medicine-support-hub-logo.png"), "https://medicinesupport.app/medicine-support-hub-logo.png");
+    assert.equal(absoluteUrl("/invite?ref=abc"), "https://medicinesupport.app/invite/?ref=abc");
+  });
+});
+
 describe("product and company shells", () => {
   it("emits Product JSON-LD with verified fields and no Offer or price", () => {
     assert.equal(isPublishableProduct(concor), true);
@@ -125,11 +146,11 @@ describe("product and company shells", () => {
     assert.match(seo.title, /Concor 5mg/);
     assert.equal(seo.jsonLd?.["@type"], "Product");
     assert.equal(seo.jsonLd?.name, "Concor 5mg Film-Coated Tablets");
-    assert.equal(seo.jsonLd?.url, "https://medicinesupport.app/drug/1002");
+    assert.equal(seo.jsonLd?.url, "https://medicinesupport.app/drug/1002/");
     assert.ok(!("offers" in seo.jsonLd));
     assert.ok(!("price" in seo.jsonLd));
     const html = applySeoShell(template, seo);
-    assert.match(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/drug\/1002"/);
+    assert.match(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/drug\/1002\/"/);
     assert.match(html, /"@type":"Product"/);
     assert.match(html, /"gtin13":"4006381333931"/);
     assert.doesNotMatch(html, /Offer/);
@@ -180,11 +201,12 @@ describe("sitemaps and prerender output", () => {
   it("splits sitemaps by type under a sitemap index", () => {
     const xml = sitemapIndexXml(["static.xml", "products.xml", "companies.xml"], "https://medicinesupport.app", new Date("2026-11-22T00:00:00Z"));
     assert.match(xml, /<sitemapindex /);
-    assert.match(xml, /sitemaps\/static\.xml/);
+    assert.match(xml, /<loc>https:\/\/medicinesupport\.app\/sitemaps\/static\.xml<\/loc>/);
     assert.match(xml, /sitemaps\/products\.xml/);
     assert.match(xml, /sitemaps\/companies\.xml/);
-    const products = urlSetXml(["https://medicinesupport.app/drug/1002"]);
-    assert.match(products, /<loc>https:\/\/medicinesupport\.app\/drug\/1002<\/loc>/);
+    assert.doesNotMatch(xml, /sitemaps\/static\.xml\//);
+    const products = urlSetXml(["https://medicinesupport.app/drug/1002/"]);
+    assert.match(products, /<loc>https:\/\/medicinesupport\.app\/drug\/1002\/<\/loc>/);
     assert.ok(STATIC_SITEMAP_ROUTES.includes("/connector"));
     assert.ok(STATIC_SITEMAP_ROUTES.includes("/medicines"));
     assert.equal(isPrivatePath("/account"), true);
@@ -230,7 +252,7 @@ describe("sitemaps and prerender output", () => {
       );
       assert.equal(hiddenExists, false);
       assert.match(home, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
-      assert.match(medicines, /rel="canonical" href="https:\/\/medicinesupport\.app\/medicines"/);
+      assert.match(medicines, /rel="canonical" href="https:\/\/medicinesupport\.app\/medicines\/"/);
       assert.notEqual(home, medicines);
       assert.match(drug, /<title>Concor 5mg Film-Coated Tablets \| Medicine Support Hub<\/title>/);
       assert.match(drug, /"@type":"Product"/);
@@ -246,15 +268,15 @@ describe("sitemaps and prerender output", () => {
       assert.match(index, /sitemaps\/products\.xml/);
       assert.match(index, /sitemaps\/companies\.xml/);
       assert.doesNotMatch(index, /sitemaps\/alternatives\.xml/);
-      assert.match(staticMap, /https:\/\/medicinesupport\.app\/connector/);
-      assert.doesNotMatch(staticMap, /\/account</);
-      assert.doesNotMatch(staticMap, /\/login</);
+      assert.match(staticMap, /https:\/\/medicinesupport\.app\/connector\//);
+      assert.doesNotMatch(staticMap, /\/account\/?</);
+      assert.doesNotMatch(staticMap, /\/login\/?</);
       assert.doesNotMatch(staticMap, /\/connector\/stock/);
       const login = await readFile(path.join(dir, "login", "index.html"), "utf8");
       assert.match(login, /noindex/);
-      assert.match(products, /https:\/\/medicinesupport\.app\/drug\/1002/);
-      assert.doesNotMatch(products, /\/drug\/9</);
-      assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/kahira-110/);
+      assert.match(products, /https:\/\/medicinesupport\.app\/drug\/1002\//);
+      assert.doesNotMatch(products, /\/drug\/9\/?</);
+      assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/kahira-110\//);
       const alternativesExists = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8").then(
         () => true,
         () => false,
@@ -327,7 +349,7 @@ describe("allowlist, aliases, 404, and fetch caps", () => {
       is_public: true,
     });
     assert.equal(eva.path, "/companies/eva-pharma");
-    assert.equal(eva.jsonLd?.url, "https://medicinesupport.app/companies/eva-pharma");
+    assert.equal(eva.jsonLd?.url, "https://medicinesupport.app/companies/eva-pharma/");
   });
 
   it("writes a noindex 404 shell with absolutized assets and no home canonical", () => {
@@ -336,7 +358,7 @@ describe("allowlist, aliases, 404, and fetch caps", () => {
     assert.match(html, /href="\/manifest\.webmanifest"/);
     assert.doesNotMatch(html, /href="\.\/manifest/);
     assert.doesNotMatch(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
-    assert.doesNotMatch(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/404"/);
+    assert.doesNotMatch(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/404\/"/);
   });
 
   it("paginates Appwrite fetches and stops at the cap", async () => {

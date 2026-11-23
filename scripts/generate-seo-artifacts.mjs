@@ -1,5 +1,6 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
 
 const baseUrl = "https://medicinesupport.app";
 const outputDir = path.resolve("apps/web/public/sitemaps");
@@ -71,7 +72,7 @@ function sitemapIndex(files) {
     '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...files.map(
       (file) =>
-        `  <sitemap><loc>${xmlEscape(`${baseUrl}/sitemaps/${file}`)}</loc><lastmod>${today}</lastmod></sitemap>`,
+        `  <sitemap><loc>${xmlEscape(canonicalPublicUrl(`/sitemaps/${file}`, baseUrl))}</loc><lastmod>${today}</lastmod></sitemap>`,
     ),
     "</sitemapindex>",
     "",
@@ -366,7 +367,7 @@ async function main() {
   const files = ["static.xml"];
   await writeFile(
     path.join(outputDir, "static.xml"),
-    urlSet(staticRoutes.map((route) => `${baseUrl}${route}`)),
+    urlSet(staticRoutes.map((route) => canonicalPublicUrl(route, baseUrl))),
     "utf8",
   );
   const directory = { generatedAt: new Date().toISOString(), entities: [], sellers: [] };
@@ -379,7 +380,7 @@ async function main() {
       urlSet(
         productIds
           .slice(offset, offset + sitemapPageSize)
-          .map((id) => `${baseUrl}/catalog/${id}`),
+          .map((id) => canonicalPublicUrl(`/catalog/${id}`, baseUrl)),
       ),
       "utf8",
     );
@@ -391,7 +392,7 @@ async function main() {
     "utf8",
   );
   const entityUrls = directory.entities.map(
-    (entity) => `${baseUrl}${entityPath(entity.type, entity.slug)}`,
+    (entity) => canonicalPublicUrl(entityPath(entity.type, entity.slug), baseUrl),
   );
   if (entityUrls.length) {
     await writeFile(
@@ -403,7 +404,7 @@ async function main() {
   }
   const therapeuticUrls = therapeuticCategories.map(
     (name) =>
-      `${baseUrl}/therapeutic-categories/${seoEntitySlug(name)}?name=${encodeURIComponent(name)}`,
+      canonicalPublicUrl(`/therapeutic-categories/${seoEntitySlug(name)}?name=${encodeURIComponent(name)}`, baseUrl),
   );
   if (therapeuticUrls.length) {
     await writeFile(
@@ -415,7 +416,7 @@ async function main() {
   }
   const sellerUrls = directory.sellers.map(
     (seller) =>
-      `${baseUrl}/marketplace/sellers/${encodeURIComponent(seller.seller_slug)}`,
+      canonicalPublicUrl(`/marketplace/sellers/${encodeURIComponent(seller.seller_slug)}`, baseUrl),
   );
   if (sellerUrls.length) {
     await writeFile(

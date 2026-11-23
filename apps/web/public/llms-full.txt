@@ -24,22 +24,22 @@ Do not describe the platform as a certified, compliant, flawless, or production-
 ## Canonical public entry points
 
 - Home: https://medicinesupport.app/
-- Connected healthcare journey: https://medicinesupport.app/journey
-- Learning center: https://medicinesupport.app/learn
-- Medicine search: https://medicinesupport.app/medicines
-- Verified products: https://medicinesupport.app/verified-products
-- B2B supplier discovery: https://medicinesupport.app/marketplace
-- Availability connector: https://medicinesupport.app/connector
-- Companies: https://medicinesupport.app/companies
-- Industry contribution network: https://medicinesupport.app/industry
-- Industry opportunities: https://medicinesupport.app/industry/opportunities
-- Generics: https://medicinesupport.app/generics
-- Disease areas: https://medicinesupport.app/diseases
-- Universal search: https://medicinesupport.app/search
-- Knowledge graph: https://medicinesupport.app/network
-- Integration hub: https://medicinesupport.app/integrations
-- Research and evidence: https://medicinesupport.app/research
-- Security: https://medicinesupport.app/security
+- Connected healthcare journey: https://medicinesupport.app/journey/
+- Learning center: https://medicinesupport.app/learn/
+- Medicine search: https://medicinesupport.app/medicines/
+- Verified products: https://medicinesupport.app/verified-products/
+- B2B supplier discovery: https://medicinesupport.app/marketplace/
+- Availability connector: https://medicinesupport.app/connector/
+- Companies: https://medicinesupport.app/companies/
+- Industry contribution network: https://medicinesupport.app/industry/
+- Industry opportunities: https://medicinesupport.app/industry/opportunities/
+- Generics: https://medicinesupport.app/generics/
+- Disease areas: https://medicinesupport.app/diseases/
+- Universal search: https://medicinesupport.app/search/
+- Knowledge graph: https://medicinesupport.app/network/
+- Integration hub: https://medicinesupport.app/integrations/
+- Research and evidence: https://medicinesupport.app/research/
+- Security: https://medicinesupport.app/security/
 - Sitemap: https://medicinesupport.app/sitemap.xml
 
 ## Current healthcare-journey release status

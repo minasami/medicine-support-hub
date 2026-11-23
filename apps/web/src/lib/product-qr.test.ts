@@ -22,9 +22,9 @@ const scan = readFileSync(new URL("../pages/barcode-scan.tsx", import.meta.url),
 
 test("product QR payload is the canonical drug deep link", () => {
   assert.equal(productQrPayload("42"), drugDeepLink("42"));
-  assert.equal(productQrPayload("42"), "https://medicinesupport.app/drug/42");
+  assert.equal(productQrPayload("42"), "https://medicinesupport.app/drug/42/");
   assert.equal(productQrPayload(" 42 "), drugDeepLink("42"));
-  assert.equal(productQrPayload("a/b c"), "https://medicinesupport.app/drug/a%2Fb%20c");
+  assert.equal(productQrPayload("a/b c"), "https://medicinesupport.app/drug/a%2Fb%20c/");
   assert.equal(productQrPayload("n~Concor 5"), drugDeepLink("n~Concor 5"));
   assert.throws(() => productQrPayload("  "), /Missing product id/);
 });

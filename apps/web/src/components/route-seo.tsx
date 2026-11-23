@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { COMPANY_LISTING_STARTER_PLAN, formatListingMoney } from "@/lib/company-listing-pricing";
 import { isMedicineAlternativesPath } from "@/lib/medicine-alternatives";
 import { isProductDetailPath, serializeJsonLd } from "@/lib/product-jsonld";
+import { absolutePublicAssetUrl, canonicalPublicUrl } from "@/lib/public-site";
 
 const baseUrl = "https://medicinesupport.app";
 const publicRobots =
@@ -406,8 +407,7 @@ const serverRenderedPath =
   /^\/(catalog|medicines)\/\d+\/?$|^\/(companies|generics|diseases)\/[^/]+\/?$|^\/marketplace\/sellers\/[^/]+\/?$/;
 
 function absoluteUrl(value: string) {
-  if (/^https?:\/\//i.test(value)) return value;
-  return `${baseUrl}${value.startsWith("/") ? value : `/${value}`}`;
+  return canonicalPublicUrl(value || "/", baseUrl);
 }
 function setMeta(name: string, content: string, property = false) {
   const attribute = property ? "property" : "name";
@@ -471,12 +471,12 @@ export function applySeo(definition: SeoDefinition) {
   setMeta("og:type", definition.type || "website", true);
   setMeta("og:url", canonicalUrl, true);
   setMeta("og:site_name", "Medicine Support Hub", true);
-  setMeta("twitter:card", definition.image ? "summary_large_image" : "summary");
+  const image = definition.image ? absolutePublicAssetUrl(definition.image, baseUrl) : null;
+  setMeta("twitter:card", image ? "summary_large_image" : "summary");
   setMeta("twitter:title", definition.title);
   setMeta("twitter:description", definition.description);
   setCanonical(canonicalUrl);
-  if (definition.image) {
-    const image = absoluteUrl(definition.image);
+  if (image) {
     setMeta("og:image", image, true);
     setMeta("twitter:image", image);
   } else {

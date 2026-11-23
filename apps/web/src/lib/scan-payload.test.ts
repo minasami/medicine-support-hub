@@ -4,7 +4,7 @@ import { parseScanPayload } from "./scan-payload.ts";
 import { drugDeepLink } from "./public-site.ts";
 
 test("https /drug/:id URLs are the same catalog id as /medicines/:id", () => {
-  const fromDrug = parseScanPayload("https://medicinesupport.app/drug/42");
+  const fromDrug = parseScanPayload("https://medicinesupport.app/drug/42/");
   const fromMedicines = parseScanPayload("https://medicinesupport.app/medicines/42");
   const fromMedicine = parseScanPayload("https://www.medicinesupport.app/medicine/42/");
   const fromCatalog = parseScanPayload("http://localhost:5173/catalog/42?utm=qr");
@@ -17,7 +17,7 @@ test("https /drug/:id URLs are the same catalog id as /medicines/:id", () => {
 test("product QR payload round-trips through the scanner, including encoding", () => {
   for (const id of ["42", "n~Concor 5", "a/b c", "med_1002", "دواء-١"]) {
     const payload = drugDeepLink(id);
-    assert.equal(payload, `https://medicinesupport.app/drug/${encodeURIComponent(id)}`);
+    assert.equal(payload, `https://medicinesupport.app/drug/${encodeURIComponent(id)}/`);
     const parsed = parseScanPayload(payload);
     assert.equal(parsed.kind, "url");
     assert.equal(parsed.catalogId, id);
