@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -42,7 +42,8 @@ import {
   type SeoEntityType,
 } from "@/lib/seo-entities";
 import { isSoulPharmaSlug } from "@/lib/company-profile-fallbacks";
-import { fetchPublicCompanyProfile, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
+import { fetchPublicCompanyProfile, loadCompanyMedicinesPage, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
+import { filterCompanyPortfolioRows, shouldUseCatalogMedicines } from "@/lib/company-portfolio";
 import {
   medicineCompanyRoleLabel,
   type MedicineCompanyRole,
@@ -135,6 +136,8 @@ interface Product {
   company_name: string | null;
   company_slug: string | null;
   generic_name: string | null;
+  name_en?: string | null;
+  name_ar?: string | null;
   drug_content_summary?: string | null;
   total_count?: number;
 }
@@ -245,9 +248,12 @@ export default function EntityDetail() {
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [hasMoreProducts, setHasMoreProducts] = useState(false);
+  const [portfolioOffset, setPortfolioOffset] = useState(0);
+  const portfolioSourceRef = useRef<"relationships" | "medicines" | "static" | null>(null);
+
   async function loadCompanyProducts(
     companySlug: string,
-    search: string,
     offset = 0,
     append = false,
   ) {
@@ -255,34 +261,69 @@ export default function EntityDetail() {
     try {
       let safeRows: Product[] = [];
       let relationshipCount = 0;
-      try {
-        const page = await loadCompanyRelationshipPage(companySlug, offset, PAGE_SIZE);
-        relationshipCount = page.fetched;
-        const needle = search.trim().toLowerCase();
-        safeRows = page.products.filter((row) => {
-          if (!needle) return true;
-          const haystack = [row.name_en, row.name_ar, row.product_name, row.manufacturer].join(" ").toLowerCase();
-          return haystack.includes(needle);
-        }).map((row) => ({
-          id: String(row.canonical_id || row.product_name),
-          product_name: row.product_name || row.name_en,
-          product_url: encyclopediaProductUrl({
-            nameEn: row.name_en || row.product_name,
-            nameAr: row.name_ar,
-            canonicalId: row.canonical_id,
-          }),
-          disease_name: null,
-          final_price: null,
-          price_currency: "EGP",
-          prescription_required: null,
-          drug_variant: null,
-          company_name: row.manufacturer || humanizeCompanySlug(companySlug),
-          company_slug: companySlug,
-          generic_name: null,
-          total_count: page.fetched,
-        }));
-      } catch {
-        safeRows = [];
+      let nextOffset = offset;
+      let hasMore = false;
+      const source = append ? portfolioSourceRef.current : null;
+
+      const toProduct = (row: {
+        canonical_id?: number | string | null;
+        product_name?: string | null;
+        name_en?: string | null;
+        name_ar?: string | null;
+        manufacturer?: string | null;
+        current_price_egp?: number | null;
+      }, total: number, idSource: "live_db" | "static_dataset" | undefined = "live_db"): Product => ({
+        id: String(row.canonical_id || row.product_name || row.name_en),
+        product_name: row.product_name || row.name_en || "",
+        name_en: row.name_en || row.product_name || "",
+        name_ar: row.name_ar || "",
+        product_url: encyclopediaProductUrl({
+          nameEn: row.name_en || row.product_name,
+          nameAr: row.name_ar,
+          canonicalId: typeof row.canonical_id === "number" || row.canonical_id == null
+            ? row.canonical_id
+            : Number(row.canonical_id),
+          idSource,
+        }),
+        disease_name: null,
+        final_price: row.current_price_egp ?? null,
+        price_currency: "EGP",
+        prescription_required: null,
+        drug_variant: null,
+        company_name: row.manufacturer || humanizeCompanySlug(companySlug),
+        company_slug: companySlug,
+        generic_name: null,
+        total_count: total,
+      });
+
+      if (!source || source === "relationships") {
+        try {
+          const page = await loadCompanyRelationshipPage(companySlug, offset, PAGE_SIZE);
+          relationshipCount = page.fetched;
+          const relationshipTotal = offset + page.fetched;
+          safeRows = page.products.map((row) => toProduct(row, relationshipTotal, undefined));
+          nextOffset = relationshipTotal;
+          hasMore = page.fetched >= PAGE_SIZE;
+          if (page.fetched > 0) portfolioSourceRef.current = "relationships";
+        } catch {
+          safeRows = [];
+          relationshipCount = 0;
+        }
+      }
+
+      if (relationshipCount === 0 && source !== "relationships" && source !== "static") {
+        try {
+          const page = await loadCompanyMedicinesPage(companySlug, offset, PAGE_SIZE);
+          if (shouldUseCatalogMedicines(relationshipCount, page.fetched, page.rawFetched)) {
+            safeRows = page.products.map((row) => toProduct(row, page.total, "live_db"));
+            relationshipCount = Math.max(page.fetched, page.rawFetched);
+            nextOffset = offset + page.rawFetched;
+            hasMore = page.hasMore;
+            portfolioSourceRef.current = "medicines";
+          }
+        } catch {
+          /* fall through to the bundled static dataset */
+        }
       }
 
       if (relationshipCount === 0 && offset === 0) {
@@ -305,19 +346,14 @@ export default function EntityDetail() {
               }
               return rawMfg.toLowerCase().includes(companySlug.toLowerCase());
             });
-            if (search.trim()) {
-              const q = search.trim().toLowerCase();
-              matches = matches.filter((m: any) =>
-                (m.name_en && m.name_en.toLowerCase().includes(q)) ||
-                (m.name_ar && m.name_ar.includes(q)) ||
-                (m.scientific_name && m.scientific_name.toLowerCase().includes(q))
-              );
-            }
             safeRows = matches.map((m: any) => ({
               id: String(m.canonical_id || m.name_en),
               product_name: m.name_en,
+              name_en: m.name_en || "",
+              name_ar: m.name_ar || "",
               product_url: encyclopediaProductUrl({
                 nameEn: m.name_en,
+                nameAr: m.name_ar,
                 canonicalId: m.canonical_id,
                 idSource: "static_dataset",
               }),
@@ -335,7 +371,7 @@ export default function EntityDetail() {
         } catch {}
       }
 
-      if (typeof window !== "undefined") {
+      if (!append && typeof window !== "undefined") {
         try {
           const altSlug = companySlug.replace(/-/g, "");
           const raw =
@@ -380,13 +416,23 @@ export default function EntityDetail() {
         } catch {}
       }
 
-      setProducts((current) => (append ? [...current, ...safeRows] : safeRows));
-      setPortfolioTotal(
-        Number(
-          safeRows[0]?.total_count ??
-            (append ? offset + safeRows.length : safeRows.length),
-        ),
+      if (safeRows.length && portfolioSourceRef.current === "medicines") {
+        /* already sourced from live medicines */
+      } else if (relationshipCount === 0 && !append && !portfolioSourceRef.current) {
+        portfolioSourceRef.current = safeRows.length ? "static" : null;
+      }
+      setProducts((current) => {
+        if (!append) return safeRows;
+        const seen = new Set(current.map((row) => row.id));
+        return [...current, ...safeRows.filter((row) => !seen.has(row.id))];
+      });
+      const listedTotal = Number(
+        safeRows[0]?.total_count ??
+          (append ? offset + safeRows.length : safeRows.length),
       );
+      setPortfolioTotal((current) => (append ? Math.max(current, listedTotal) : listedTotal));
+      setPortfolioOffset(nextOffset);
+      setHasMoreProducts(Boolean(hasMore && portfolioSourceRef.current && portfolioSourceRef.current !== "static"));
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -689,7 +735,11 @@ export default function EntityDetail() {
               "",
               `${publicPath}${window.location.search}${window.location.hash}`,
             );
-          await loadCompanyProducts(resolvedSlug, "");
+          portfolioSourceRef.current = null;
+          setPortfolioQuery("");
+          setHasMoreProducts(false);
+          setPortfolioOffset(0);
+          await loadCompanyProducts(resolvedSlug);
         } else {
           if (!nextEntity)
             throw new Error(
@@ -807,6 +857,12 @@ export default function EntityDetail() {
       : null,
   );
 
+
+  const visibleProducts = useMemo(
+    () => filterCompanyPortfolioRows(products, portfolioQuery),
+    [products, portfolioQuery],
+  );
+
   const related = useMemo(
     () => buildRelatedLinks(type, products, directory),
     [type, products, directory],
@@ -921,8 +977,8 @@ export default function EntityDetail() {
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    `Showing ${products.length} of ${portfolioTotal} products from the verified encyclopedia.`,
-                    `عرض ${products.length} من أصل ${portfolioTotal} منتج مسجل في الموسوعة.`
+                    `Showing ${visibleProducts.length} of ${portfolioTotal} products from the verified encyclopedia.`,
+                    `عرض ${visibleProducts.length} من أصل ${portfolioTotal} منتج مسجل في الموسوعة.`
                   )}
                 </p>
               </div>
@@ -932,7 +988,6 @@ export default function EntityDetail() {
                   value={portfolioQuery}
                   onChange={(e) => {
                     setPortfolioQuery(e.target.value);
-                    void loadCompanyProducts(entity.slug, e.target.value);
                   }}
                   placeholder={t("Filter portfolio products...", "تصفية أدوية الشركة...")}
                   className="pl-9 rounded-xl text-xs"
@@ -940,18 +995,18 @@ export default function EntityDetail() {
               </div>
             </div>
 
-            {loadingProducts && products.length === 0 ? (
+            {loadingProducts && visibleProducts.length === 0 ? (
               <div className="py-12 text-center">
                 <LoaderCircle className="inline-block h-6 w-6 animate-spin text-emerald-600" />
                 <p className="mt-2 text-xs text-muted-foreground">{t("Filtering products...", "جاري تصفية الأدوية...")}</p>
               </div>
-            ) : products.length === 0 ? (
+            ) : visibleProducts.length === 0 ? (
               <Card className="p-8 text-center text-muted-foreground">
                 <p className="text-sm">{t("No portfolio products found matching filter.", "لم يتم العثور على أدوية مطابقة للبحث.")}</p>
               </Card>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {products.map((p) => (
+                {visibleProducts.map((p) => (
                   <Card key={p.id} className="hover:border-emerald-500/40 transition-colors flex flex-col justify-between p-4">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
@@ -980,6 +1035,21 @@ export default function EntityDetail() {
                     </div>
                   </Card>
                 ))}
+              </div>
+            )}
+            {hasMoreProducts && (
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-xl"
+                  disabled={loadingProducts}
+                  onClick={() => void loadCompanyProducts(entity.slug, portfolioOffset, true)}
+                >
+                  {loadingProducts
+                    ? t("Loading...", "جاري التحميل...")
+                    : t("Load more", "تحميل المزيد")}
+                </Button>
               </div>
             )}
           </section>
