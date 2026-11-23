@@ -136,6 +136,8 @@ interface Product {
   company_name: string | null;
   company_slug: string | null;
   generic_name: string | null;
+  name_en?: string | null;
+  name_ar?: string | null;
   drug_content_summary?: string | null;
   total_count?: number;
 }
@@ -273,6 +275,8 @@ export default function EntityDetail() {
       }, total: number, idSource: "live_db" | "static_dataset" | undefined = "live_db"): Product => ({
         id: String(row.canonical_id || row.product_name || row.name_en),
         product_name: row.product_name || row.name_en || "",
+        name_en: row.name_en || row.product_name || "",
+        name_ar: row.name_ar || "",
         product_url: encyclopediaProductUrl({
           nameEn: row.name_en || row.product_name,
           nameAr: row.name_ar,
@@ -296,8 +300,9 @@ export default function EntityDetail() {
         try {
           const page = await loadCompanyRelationshipPage(companySlug, offset, PAGE_SIZE);
           relationshipCount = page.fetched;
-          safeRows = page.products.map((row) => toProduct(row, page.fetched, undefined));
-          nextOffset = offset + page.fetched;
+          const relationshipTotal = offset + page.fetched;
+          safeRows = page.products.map((row) => toProduct(row, relationshipTotal, undefined));
+          nextOffset = relationshipTotal;
           hasMore = page.fetched >= PAGE_SIZE;
           if (page.fetched > 0) portfolioSourceRef.current = "relationships";
         } catch {
@@ -344,8 +349,11 @@ export default function EntityDetail() {
             safeRows = matches.map((m: any) => ({
               id: String(m.canonical_id || m.name_en),
               product_name: m.name_en,
+              name_en: m.name_en || "",
+              name_ar: m.name_ar || "",
               product_url: encyclopediaProductUrl({
                 nameEn: m.name_en,
+                nameAr: m.name_ar,
                 canonicalId: m.canonical_id,
                 idSource: "static_dataset",
               }),
@@ -363,7 +371,7 @@ export default function EntityDetail() {
         } catch {}
       }
 
-      if (typeof window !== "undefined") {
+      if (!append && typeof window !== "undefined") {
         try {
           const altSlug = companySlug.replace(/-/g, "");
           const raw =
@@ -413,7 +421,11 @@ export default function EntityDetail() {
       } else if (relationshipCount === 0 && !append && !portfolioSourceRef.current) {
         portfolioSourceRef.current = safeRows.length ? "static" : null;
       }
-      setProducts((current) => (append ? [...current, ...safeRows] : safeRows));
+      setProducts((current) => {
+        if (!append) return safeRows;
+        const seen = new Set(current.map((row) => row.id));
+        return [...current, ...safeRows.filter((row) => !seen.has(row.id))];
+      });
       const listedTotal = Number(
         safeRows[0]?.total_count ??
           (append ? offset + safeRows.length : safeRows.length),

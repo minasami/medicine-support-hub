@@ -169,11 +169,20 @@ export function filterCompanyPortfolioRows<T extends {
   name_ar?: string | null;
   product_name?: string | null;
   manufacturer?: string | null;
+  company_name?: string | null;
+  generic_name?: string | null;
 }>(rows: T[], search: string): T[] {
   const needle = String(search || "").trim().toLowerCase();
   if (!needle) return rows;
   return rows.filter((row) => {
-    const haystack = [row.name_en, row.name_ar, row.product_name, row.manufacturer].join(" ").toLowerCase();
+    const haystack = [
+      row.name_en,
+      row.name_ar,
+      row.product_name,
+      row.manufacturer,
+      row.company_name,
+      row.generic_name,
+    ].join(" ").toLowerCase();
     return haystack.includes(needle);
   });
 }

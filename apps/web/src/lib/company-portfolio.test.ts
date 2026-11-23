@@ -139,6 +139,26 @@ describe("company portfolio catalog selection", () => {
     assert.equal(filterCompanyPortfolioRows(rows, "actonil")[0].canonical_id, 90001);
     assert.equal(filterCompanyPortfolioRows(rows, "no-such-product").length, 0);
     assert.equal(filterCompanyPortfolioRows(rows, "  ").length, 2);
+    const productShaped = [
+      {
+        id: "90001",
+        product_name: "Actonil (Small)",
+        name_en: "Actonil (Small)",
+        name_ar: "اكتونيل ص",
+        company_name: "Maran Assa",
+        generic_name: null,
+      },
+      {
+        id: "90002",
+        product_name: "Fine Step",
+        name_en: "Fine Step",
+        name_ar: "",
+        company_name: "Maran Assa",
+        generic_name: null,
+      },
+    ];
+    assert.equal(filterCompanyPortfolioRows(productShaped, "اكتونيل").map((row) => row.id).join(), "90001");
+    assert.equal(filterCompanyPortfolioRows(productShaped, "maran").length, 2);
   });
 
   it("keeps live Maran IDs in the reserved 90000-99999 range that encyclopediaProductUrl name-keys", () => {
