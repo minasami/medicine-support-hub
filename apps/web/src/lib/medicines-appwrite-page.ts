@@ -456,7 +456,7 @@ async function staticPage(
  * offline, no client) throws CatalogVerificationError: the bundled static dataset is NOT used here, because its
  * rows carry no visibility fields and could show a hidden / merged record or supply an unverified merge target.
  */
-async function fetchLiveMedicineByCanonicalId(canonicalId: number, opts: LookupOptions = {}): Promise<MedicineListItem | null> {
+export async function fetchLiveMedicineByCanonicalId(canonicalId: number, opts: LookupOptions = {}): Promise<MedicineListItem | null> {
   const id = Number(canonicalId);
   if (!Number.isFinite(id) || id <= 0) return null;
   const db = getDatabases();
@@ -479,6 +479,43 @@ async function fetchLiveMedicineByCanonicalId(canonicalId: number, opts: LookupO
     throw new CatalogVerificationError(error);
   } finally {
     if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Capped exact-name lookup in the live medicines collection. Used when a
+ * name-keyed catalog URL (e.g. /catalog/n~Actonil%20(Small)) is not in the
+ * signed catalog. Does not scan the catalog.
+ */
+export async function fetchLiveMedicineByName(name: string, opts: LookupOptions = {}): Promise<MedicineListItem | null> {
+  const term = String(name || "").trim();
+  if (!term) return null;
+  const db = getDatabases();
+  if (!db) throw new CatalogVerificationError("no Appwrite client");
+  const tryEqual = async (attribute: "name_en" | "name_ar") => {
+    const queries = [Query.equal(attribute, term), Query.limit(5)];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const read = listCatalogDocumentsFromCloud(db, DATABASE_ID, COLLECTION_ID, queries, { fresh: opts.fresh });
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`timed out after ${LIVE_LOOKUP_TIMEOUT_MS} ms`)), LIVE_LOOKUP_TIMEOUT_MS);
+      });
+      const res = (await Promise.race([read, timeout])) as { documents?: unknown[] };
+      return (res?.documents || []).map((doc) => mapDoc(doc as Record<string, unknown>));
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+  try {
+    const english = await tryEqual("name_en");
+    const exact = english.find((item) => (item.name_en || "").trim() === term)
+      || english.find((item) => (item.name_en || "").trim().toLowerCase() === term.toLowerCase());
+    if (exact) return exact;
+    const arabic = await tryEqual("name_ar");
+    const exactAr = arabic.find((item) => (item.name_ar || "").trim() === term);
+    return exactAr || null;
+  } catch (error) {
+    throw new CatalogVerificationError(error);
   }
 }
 

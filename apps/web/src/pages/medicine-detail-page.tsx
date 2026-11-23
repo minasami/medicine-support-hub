@@ -23,9 +23,12 @@ import {
   isSyntheticStaticCatalogId,
   parseNameKeyedCatalogId,
 } from "@/lib/catalog-links";
+import { classifyCatalogRouteId, preferExactCatalogNameMatch } from "@/lib/catalog-live-links";
 import { isLikelyWhoEssential, searchWhoEmlLocal } from "@/lib/medicine-aggregator";
 import { scoreProductFields } from "@/lib/arabic-fuzzy-match";
 import {
+  fetchLiveMedicineByCanonicalId,
+  fetchLiveMedicineByName,
   fetchMedicineByCanonicalId,
   fetchMedicineByName,
   fetchMedicinesPage,
@@ -102,16 +105,25 @@ async function resolveCatalogProduct(
   idOrName: string,
   fresh = false,
 ): Promise<Product | null> {
+  const route = classifyCatalogRouteId(idOrName);
+  if (route.kind === "invalid") return null;
+  if (route.kind === "live_id") {
+    const byId = await fetchLiveMedicineByCanonicalId(route.canonicalId, { fresh });
+    if (!byId) return null;
+    const p = fromAppwriteItem(byId);
+    if (route.expectedName && !preferExactCatalogNameMatch(route.expectedName, null, p)) return null;
+    if (isPlaceholderCatalogProduct(p)) return null;
+    return p;
+  }
   const nameKey = isNameKeyedCatalogId(idOrName)
     ? parseNameKeyedCatalogId(idOrName)
     : null;
-  const searchKey = (nameKey || idOrName).trim();
+  const searchKey = (route.kind === "name" ? route.name : (nameKey || idOrName)).trim();
   if (!searchKey) return null;
   // Legacy links use the Appwrite document id "med_<canonical_id>" (e.g. /medicine/med_1002 = Concor 5mg).
   // Resolve them by id; never fuzzy-search the literal "med_1002" (that matched unrelated products).
-  const legacyDocId = /^med_(\d+)$/i.exec(searchKey);
-  if (legacyDocId && !nameKey) {
-    const byId = await fetchMedicineByCanonicalId(Number(legacyDocId[1]), { fresh });
+  if (route.kind === "legacy_med") {
+    const byId = await fetchMedicineByCanonicalId(route.canonicalId, { fresh });
     if (byId && !isPlaceholderCatalogProduct(fromAppwriteItem(byId))) return fromAppwriteItem(byId);
     return null;
   }
@@ -130,8 +142,14 @@ async function resolveCatalogProduct(
     return null;
   }
 
-  if (nameKey || !/^\d+$/.test(searchKey)) {
-    const byName = await fetchMedicineByName(searchKey);
+  if (nameKey || route.kind === "name") {
+    let byName = await fetchMedicineByName(searchKey);
+    try {
+      const liveByName = await fetchLiveMedicineByName(searchKey, { fresh });
+      byName = preferExactCatalogNameMatch(searchKey, byName, liveByName);
+    } catch {
+      /* keep the signed-catalog name match when the live lookup cannot be verified */
+    }
     if (byName) {
       const p = fromAppwriteItem(byName);
       if (!isPlaceholderCatalogProduct(p)) {

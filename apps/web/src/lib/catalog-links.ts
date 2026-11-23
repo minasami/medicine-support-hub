@@ -20,18 +20,16 @@
 
 import { resolveLiveCanonicalIdSync } from "./canonical-id-map";
 import { normalizeArabicDrugName } from "./arabic-fuzzy-match";
+import {
+  isSyntheticStaticCatalogId,
+  liveCatalogProductUrl,
+} from "./catalog-live-links";
+
+export { isSyntheticStaticCatalogId, isLiveKeyedCatalogId, liveCatalogProductUrl, parseLiveKeyedCatalogId } from "./catalog-live-links";
 
 export type CatalogLinkSource = "live_db" | "static_dataset" | "unknown";
 
 const NAME_PREFIX = "n~";
-
-/** Static-only ID band used for formulas / seeded packs (collides with live). */
-export function isSyntheticStaticCatalogId(
-  id: number | string | null | undefined,
-): boolean {
-  const n = Number(id);
-  return Number.isFinite(n) && n >= 90000 && n < 100000;
-}
 
 export function isNameKeyedCatalogId(id: string): boolean {
   return String(id || "").startsWith(NAME_PREFIX);
@@ -156,6 +154,12 @@ export function encyclopediaProductUrl(options: {
   const name = String(options.nameEn || options.nameAr || "").trim();
   const id = options.canonicalId;
   const source = options.idSource || "unknown";
+
+  // Live Appwrite rows in the reserved 90000–99999 band (e.g. Maran Assa
+  // 90001–90018) must not share /catalog/90001 with signed-catalog Hero Baby 1.
+  if (source === "live_db" && isSyntheticStaticCatalogId(id) && id != null && String(id).trim() !== "") {
+    return liveCatalogProductUrl(id, name);
+  }
 
   if (isSyntheticStaticCatalogId(id)) {
     if (name) {

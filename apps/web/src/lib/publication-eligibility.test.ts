@@ -126,3 +126,16 @@ test(`chain longer than ${MAX_MERGE_DEPTH} hops -> unavailable, even if the end 
 test("merged_into_id that is not a med_<id> reference -> unavailable", async () => {
   assert.deepEqual(await resolvePublicRecord(rec(1, { merged_into_id: "abc" }), db().fetch), { kind: "unavailable", reason: "merge_target_unknown" });
 });
+
+test("lifecycle_status active is public like published; draft hidden merged archived deleted stay blocked", () => {
+  const created = "2026-10-20T00:00:00.000Z";
+  const active = rec(90001, { lifecycle_status: "active", $createdAt: created, name_en: "Actonil (Small)" });
+  assert.equal(publicationBlock(active), null);
+  assert.equal(liveExclusionReason(active as Record<string, unknown>), null);
+  assert.equal(publicationBlock(rec(90002, { lifecycle_status: "published", $createdAt: created })), null);
+  assert.equal(publicationBlock(rec(90003, { lifecycle_status: "active", is_hidden: true, $createdAt: created })), "hidden");
+  assert.equal(publicationBlock(rec(90004, { lifecycle_status: "active", merged_into_id: "med_2", $createdAt: created })), "merged");
+  assert.equal(publicationBlock(rec(90005, { lifecycle_status: "draft", $createdAt: created })), "invalid_lifecycle_status");
+  assert.equal(publicationBlock(rec(90006, { lifecycle_status: "archived", $createdAt: created })), "archived");
+  assert.equal(publicationBlock(rec(90007, { lifecycle_status: "deleted", $createdAt: created })), "invalid_lifecycle_status");
+});
