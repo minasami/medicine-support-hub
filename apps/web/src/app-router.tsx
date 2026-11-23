@@ -7,6 +7,8 @@ import { Switch, Route } from "wouter";
 
 // Eager home: Capacitor must not depend on a failed lazy chunk for "/".
 import Landing from "@/pages/landing";
+import CompanySubdomainHome from "@/pages/company-subdomain-home";
+import { useCompanySubdomain } from "@/lib/company-subdomain-context";
 const Manifesto = lazy(() => import("@/pages/manifesto"));
 const CareersAiPage = lazy(() => import("@/pages/careers-ai"));
 const PublicInfoPage = lazy(() => import("@/pages/public-info"));
@@ -203,6 +205,12 @@ const CombinationAnalyticsPage = lazy(() => import("@/pages/combination-analytic
 const AiMcpPage = lazy(() => import("@/pages/ai-mcp"));
 const McpOAuthPage = lazy(() => import("@/pages/mcp-oauth"));
 
+function PublicHome() {
+  const state = useCompanySubdomain();
+  if (state.status === "not-tenant" || state.status === "idle") return <Landing />;
+  return <CompanySubdomainHome />;
+}
+
 export function AppRouter() {
   return (
     <Suspense
@@ -218,7 +226,7 @@ export function AppRouter() {
       }
     >
       <Switch>
-        <Route path="/" component={Landing} />
+        <Route path="/" component={PublicHome} />
         <Route path="/manifesto" component={Manifesto} />
         <Route path="/careers-ai" component={CareersAiPage} />
         <Route path="/careers-ai/*" component={CareersAiPage} />

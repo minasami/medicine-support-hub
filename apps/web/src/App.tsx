@@ -15,6 +15,7 @@ import { startAdaptiveBeacon } from "@/lib/adaptive";
 import { startDeepLinkListener } from "@/lib/deep-links";
 import { AppRouter } from "@/app-router";
 import { AppErrorBoundary } from "@/components/app-error-boundary";
+import { CompanySubdomainProvider } from "@/lib/company-subdomain-context";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -52,12 +53,14 @@ export default function App() {
               <AuthProvider>
                 <PatientAuthProvider>
                   <WouterRouter>
+                    <CompanySubdomainProvider>
                     <DeepLinkBridge />
                     <RouteSeo />
                     <Layout>
                       <AppRouter />
                       <JourneyContinuity />
                     </Layout>
+                    </CompanySubdomainProvider>
                   </WouterRouter>
                 </PatientAuthProvider>
               </AuthProvider>

@@ -12,7 +12,7 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { useRoute } from "wouter";
+import { useLocation, useRoute } from "wouter";
 import { EntitySocialPanel } from "@/components/entity-social-panel";
 import { CompanyDistributionNetwork } from "@/components/company-distribution-network";
 import { PublicKnowledgePanel } from "@/components/public-knowledge-panel";
@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { usePageSeo } from "@/components/route-seo";
+import { canonicalPublicUrl } from "@/lib/public-site";
+import { isCompanySubdomainHomePath, useCompanySubdomain } from "@/lib/company-subdomain-context";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { normalizeCompanyName } from "@/lib/search-engine";
@@ -208,16 +210,24 @@ export default function EntityDetail() {
   const [companyRoute, companyParams] = useRoute("/companies/:slug");
   const [genericRoute, genericParams] = useRoute("/generics/:slug");
   const [, diseaseParams] = useRoute("/diseases/:slug");
-  const type: SeoEntityType = companyRoute
+  const [location] = useLocation();
+  const subdomain = useCompanySubdomain();
+  const forcedCompanySlug =
+    !companyRoute &&
+    subdomain.status === "resolved" &&
+    isCompanySubdomainHomePath(location)
+      ? subdomain.slug
+      : "";
+  const type: SeoEntityType = forcedCompanySlug || companyRoute
     ? "company"
     : genericRoute
       ? "generic"
       : "disease";
-  const slug = companyRoute
+  const slug = forcedCompanySlug || (companyRoute
     ? companyParams?.slug
     : genericRoute
       ? genericParams?.slug
-      : diseaseParams?.slug;
+      : diseaseParams?.slug);
   const { t } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
   const [directory, setDirectory] = useState<SeoEntityDirectory | null>(null);
@@ -809,7 +819,7 @@ export default function EntityDetail() {
     <main className="container mx-auto max-w-6xl px-4 py-8 space-y-8">
       <div className="flex items-center justify-between border-b pb-4">
         <Button variant="ghost" size="sm" asChild>
-          <a href="/companies" className="gap-2 text-xs text-muted-foreground hover:text-foreground">
+          <a href={forcedCompanySlug ? canonicalPublicUrl("/companies") : "/companies"} className="gap-2 text-xs text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-4 w-4" />
             {t("Back to Company Directory", "العودة لدليل الشركات")}
           </a>
