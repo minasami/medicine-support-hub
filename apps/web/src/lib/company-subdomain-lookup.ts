@@ -4,6 +4,10 @@
  */
 import { Query } from "appwrite";
 import { databases } from "@/lib/appwrite";
+import {
+  classifyCompanyProfileDocument,
+  type CompanySlugLookupResult,
+} from "@/lib/company-subdomain";
 
 const DATABASE_ID =
   (typeof import.meta !== "undefined" &&
@@ -17,21 +21,17 @@ const COMPANIES_COLLECTION =
       ?.VITE_APPWRITE_COMPANIES_COLLECTION_ID) ||
   "company_profiles";
 
-export async function lookupCompanyProfileBySlug(slug: string): Promise<boolean> {
+export async function lookupCompanyProfileBySlug(slug: string): Promise<CompanySlugLookupResult> {
   const value = String(slug || "").trim().toLowerCase();
-  if (!value) return false;
+  if (!value) return "missing";
   try {
     const result = await databases.listDocuments(DATABASE_ID, COMPANIES_COLLECTION, [
       Query.equal("company_slug", value),
       Query.limit(1),
     ]);
     const doc = result.documents[0] as unknown as Record<string, unknown> | undefined;
-    if (!doc) return false;
-    const got = String(doc.company_slug || "").trim().toLowerCase();
-    if (got !== value) return false;
-    if (doc.is_public === false) return false;
-    return true;
+    return classifyCompanyProfileDocument(doc, value);
   } catch {
-    return false;
+    return "missing";
   }
 }

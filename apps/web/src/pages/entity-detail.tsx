@@ -679,6 +679,7 @@ export default function EntityDetail() {
           setContributions(contributionRows || []);
           const publicPath = companyPublicPath(resolvedSlug);
           if (
+            !forcedCompanySlug &&
             publicPath &&
             publicPath !== `/companies/${normalizedSlug}` &&
             typeof window !== "undefined"

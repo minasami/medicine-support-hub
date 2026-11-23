@@ -22,6 +22,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
+import { canonicalPublicUrl } from "@/lib/public-site";
+import { isCompanySubdomainHomePath, useCompanySubdomain } from "@/lib/company-subdomain-context";
+import { useLocation } from "wouter";
 import { PackshotFrame } from "@/components/packshot-frame";
 import { normalizeCompanyName } from "@/lib/search-engine";
 import {
@@ -46,6 +49,12 @@ type ProductRow = {
 
 export default function EvaPharmaCompanyPage() {
   const { t } = useLanguage();
+  const [location] = useLocation();
+  const subdomain = useCompanySubdomain();
+  const directoryHref =
+    subdomain.status === "resolved" && isCompanySubdomainHomePath(location)
+      ? canonicalPublicUrl("/companies")
+      : "/companies";
   const source = getFallbackSourceProfile("eva-pharma")!;
   const official = getFallbackOfficialProfile("eva-pharma")!;
   const [products, setProducts] = useState<ProductRow[]>([]);
@@ -125,7 +134,7 @@ export default function EvaPharmaCompanyPage() {
   return (
     <main className="container mx-auto max-w-7xl px-4 py-8">
       <a
-        href="/companies"
+        href={directoryHref}
         className="inline-flex items-center text-sm font-semibold text-primary"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />

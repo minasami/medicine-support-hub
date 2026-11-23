@@ -7,13 +7,8 @@
  * company_profiles slug, and the existing /companies/:slug page is rendered
  * as the subdomain home.
  */
-import { isSoulPharmaSlug } from "./company-profile-fallbacks.ts";
 import { canonicalPublicUrl } from "./public-site.ts";
-import {
-  companyPublicPath,
-  isEvaPharmaSlug,
-  isSafeCompanySlug,
-} from "./seo-entities.ts";
+import { companyPublicPath, isSafeCompanySlug } from "./seo-entities.ts";
 
 export const PUBLIC_APEX_HOST = "medicinesupport.app";
 
@@ -83,11 +78,16 @@ export const COMPANY_SUBDOMAIN_ALIASES: Record<string, string> = {
   soulpharma: "soul-pharma",
 };
 
+/** Exact public-page fallbacks only. Do not substring-match host labels. */
+export const KNOWN_COMPANY_FALLBACK_SLUGS = new Set(["eva-pharma", "soul-pharma"]);
+
 export type CompanySubdomainHost =
   | { kind: "not-tenant" }
   | { kind: "candidate"; label: string };
 
-export type CompanySlugLookup = (slug: string) => Promise<boolean>;
+export type CompanySlugLookupResult = "found" | "private" | "missing";
+
+export type CompanySlugLookup = (slug: string) => Promise<CompanySlugLookupResult>;
 
 export type CompanySubdomainResolution =
   | { status: "not-tenant" }
@@ -122,11 +122,10 @@ export function parseCompanySubdomainHost(hostname: string): CompanySubdomainHos
 export function companySlugForSubdomainLabel(label: string): string | null {
   const raw = String(label || "").trim().toLowerCase();
   if (!raw) return null;
-  const mapped = COMPANY_SUBDOMAIN_ALIASES[raw] || raw;
-  if (isEvaPharmaSlug(mapped)) return "eva-pharma";
-  if (isSoulPharmaSlug(mapped)) return "soul-pharma";
-  if (isSafeCompanySlug(mapped)) return mapped;
-  return null;
+  const mapped = Object.prototype.hasOwnProperty.call(COMPANY_SUBDOMAIN_ALIASES, raw)
+    ? COMPANY_SUBDOMAIN_ALIASES[raw]
+    : raw;
+  return isSafeCompanySlug(mapped) ? mapped : null;
 }
 
 export function companyCanonicalPath(slug: string): string {
@@ -139,7 +138,20 @@ export function companyCanonicalUrl(slug: string): string {
 }
 
 export function isKnownCompanyFallbackSlug(slug: string): boolean {
-  return isEvaPharmaSlug(slug) || isSoulPharmaSlug(slug);
+  return KNOWN_COMPANY_FALLBACK_SLUGS.has(String(slug || "").trim().toLowerCase());
+}
+
+export function classifyCompanyProfileDocument(
+  doc: Record<string, unknown> | null | undefined,
+  expectedSlug: string,
+): CompanySlugLookupResult {
+  if (!doc) return "missing";
+  const got = String(doc.company_slug || "").trim().toLowerCase();
+  if (got !== String(expectedSlug || "").trim().toLowerCase()) return "missing";
+  if (doc.is_public === false || doc.is_hidden === true || !String(doc.display_name || "").trim()) {
+    return "private";
+  }
+  return "found";
 }
 
 export async function resolveCompanySubdomain(
@@ -152,8 +164,8 @@ export async function resolveCompanySubdomain(
   if (!slug) {
     return { status: "not-found", label: parsed.label, attemptedSlug: parsed.label };
   }
-  const found = await lookup(slug);
-  if (found || isKnownCompanyFallbackSlug(slug)) {
+  const outcome = await lookup(slug);
+  if (outcome === "found" || (outcome === "missing" && isKnownCompanyFallbackSlug(slug))) {
     return { status: "resolved", slug, label: parsed.label };
   }
   return { status: "not-found", label: parsed.label, attemptedSlug: slug };
