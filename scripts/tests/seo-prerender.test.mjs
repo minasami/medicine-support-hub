@@ -269,13 +269,13 @@ describe("sitemaps and prerender output", () => {
       assert.match(index, /sitemaps\/companies\.xml/);
       assert.doesNotMatch(index, /sitemaps\/alternatives\.xml/);
       assert.match(staticMap, /https:\/\/medicinesupport\.app\/connector\//);
-      assert.doesNotMatch(staticMap, /\/account</);
-      assert.doesNotMatch(staticMap, /\/login</);
+      assert.doesNotMatch(staticMap, /\/account\/?</);
+      assert.doesNotMatch(staticMap, /\/login\/?</);
       assert.doesNotMatch(staticMap, /\/connector\/stock/);
       const login = await readFile(path.join(dir, "login", "index.html"), "utf8");
       assert.match(login, /noindex/);
       assert.match(products, /https:\/\/medicinesupport\.app\/drug\/1002\//);
-      assert.doesNotMatch(products, /\/drug\/9</);
+      assert.doesNotMatch(products, /\/drug\/9\/?</);
       assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/kahira-110\//);
       const alternativesExists = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8").then(
         () => true,

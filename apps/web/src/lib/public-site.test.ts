@@ -4,6 +4,7 @@ import {
   canonicalPublicPath,
   canonicalPublicUrl,
   drugDeepLink,
+  absolutePublicAssetUrl,
   inviteDeepLink,
   isPublicFilePath,
   publicSiteOrigin,
@@ -59,5 +60,23 @@ describe("canonical public URLs", () => {
     assert.equal(drugDeepLink(1002), "https://medicinesupport.app/drug/1002/");
     assert.equal(drugDeepLink("n~Concor 5"), "https://medicinesupport.app/drug/n~Concor%205/");
     assert.equal(rxDeepLink("abc"), "https://medicinesupport.app/rx/abc/");
+  });
+
+  it("does not rewrite off-origin or extensionless asset URLs, and treats // as a path", () => {
+    const storage =
+      "https://appwrite.medicinesupport.app/v1/storage/buckets/logos/files/abc/view?project=6a54ac3a00272c02d6e0";
+    assert.equal(canonicalPublicUrl(storage), storage);
+    assert.equal(absolutePublicAssetUrl(storage), storage);
+    assert.equal(
+      canonicalPublicUrl("https://cdn.example.com/img/no-extension"),
+      "https://cdn.example.com/img/no-extension",
+    );
+    assert.equal(canonicalPublicUrl("//medicines"), "https://medicinesupport.app/medicines/");
+    assert.equal(canonicalPublicUrl("https://[bad"), "https://medicinesupport.app/");
+    assert.equal(absolutePublicAssetUrl("https://[bad"), null);
+    assert.equal(
+      absolutePublicAssetUrl("/medicine-support-hub-logo.png"),
+      "https://medicinesupport.app/medicine-support-hub-logo.png",
+    );
   });
 });

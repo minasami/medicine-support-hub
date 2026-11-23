@@ -60,7 +60,7 @@ import {
   companyPublicPath,
   isSafeCompanySlug,
 } from "../apps/web/src/lib/seo-entities.ts";
-import { canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
+import { absolutePublicAssetUrl, canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
 
 export const SITE_ORIGIN = "https://medicinesupport.app";
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/medicine-support-hub-logo.png`;
@@ -581,7 +581,7 @@ export function applySeoShell(templateHtml, seo) {
   const description = String(seo.description || "");
   const robots = String(seo.robots || publicRobots);
   const type = seo.type || "website";
-  const image = seo.image ? absoluteUrl(seo.image) : DEFAULT_OG_IMAGE;
+  const image = (seo.image && absolutePublicAssetUrl(seo.image, SITE_ORIGIN)) || DEFAULT_OG_IMAGE;
   const canonical =
     seo.canonical === false
       ? null

@@ -82,7 +82,17 @@ export function isPublicFilePath(pathname: string): boolean {
 function partsFor(pathOrUrl: string, origin: string) {
   const raw = String(pathOrUrl || "").trim() || "/";
   const base = `${origin.replace(/\/$/, "")}/`;
-  const url = /^https?:\/\//i.test(raw) ? new URL(raw) : new URL(raw.startsWith("/") ? raw : `/${raw}`, base);
+  if (/^https?:\/\//i.test(raw)) {
+    const url = new URL(raw);
+    return {
+      origin: `${url.protocol}//${url.host}`,
+      pathname: url.pathname || "/",
+      search: url.search,
+      hash: url.hash,
+    };
+  }
+  const normalized = raw.replace(/^\/+/, "/");
+  const url = new URL(normalized.startsWith("/") ? normalized : `/${normalized}`, base);
   return {
     origin: `${url.protocol}//${url.host}`,
     pathname: url.pathname || "/",
@@ -96,28 +106,70 @@ function partsFor(pathOrUrl: string, origin: string) {
  * Root stays "/". File paths never get a trailing slash.
  */
 export function canonicalPublicPath(pathOrUrl: string, origin = publicSiteOrigin()): string {
-  const { pathname, search, hash } = partsFor(pathOrUrl, origin);
-  let path = pathname.replace(/\/{2,}/g, "/") || "/";
-  if (path !== "/") {
-    if (isPublicFilePath(path)) {
-      path = path.replace(/\/+$/, "") || "/";
-    } else if (!path.endsWith("/")) {
-      path = `${path}/`;
+  try {
+    const { pathname, search, hash } = partsFor(pathOrUrl, origin);
+    let path = pathname.replace(/\/{2,}/g, "/") || "/";
+    if (path !== "/") {
+      if (isPublicFilePath(path)) {
+        path = path.replace(/\/+$/, "") || "/";
+      } else if (!path.endsWith("/")) {
+        path = `${path}/`;
+      }
     }
+    return `${path}${search}${hash}`;
+  } catch {
+    return "/";
   }
-  return `${path}${search}${hash}`;
 }
 
-/** Absolute public URL using the trailing-slash rule for document routes. */
+function originOf(value: string): string | null {
+  try {
+    return new URL(value.endsWith("/") ? value : `${value}/`).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Absolute public URL using the trailing-slash rule for same-origin document routes. */
 export function canonicalPublicUrl(pathOrUrl: string, origin = publicSiteOrigin()): string {
   const raw = String(pathOrUrl || "").trim() || "/";
   const fallbackOrigin = origin.replace(/\/$/, "");
   if (/^https?:\/\//i.test(raw)) {
-    const url = new URL(raw);
-    const path = canonicalPublicPath(`${url.pathname}${url.search}${url.hash}`, `${url.protocol}//${url.host}`);
-    return `${url.protocol}//${url.host}${path}`;
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      return `${fallbackOrigin}/`;
+    }
+    const expected = originOf(fallbackOrigin);
+    if (!expected || url.origin !== expected) {
+      return url.toString();
+    }
+    return `${url.origin}${canonicalPublicPath(`${url.pathname}${url.search}${url.hash}`, url.origin)}`;
   }
   return `${fallbackOrigin}${canonicalPublicPath(raw, fallbackOrigin)}`;
+}
+
+/** Resolve a logo/image/asset URL without adding a document trailing slash. */
+export function absolutePublicAssetUrl(value: string, origin = publicSiteOrigin()): string | null {
+  const text = String(value || "").trim();
+  if (!text) return null;
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const url = new URL(text);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+      if (!url.hostname) return null;
+      return url.toString();
+    } catch {
+      return null;
+    }
+  }
+  if (!text.startsWith("/") || text.startsWith("//")) return null;
+  try {
+    return new URL(text, `${origin.replace(/\/$/, "")}/`).toString();
+  } catch {
+    return null;
+  }
 }
 
 export function drugDeepLink(canonicalId: string | number): string {

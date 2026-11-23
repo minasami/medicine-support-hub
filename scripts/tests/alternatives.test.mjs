@@ -299,13 +299,13 @@ describe("alternatives SEO shells", () => {
       const alternativesMap = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8");
       assert.match(index, /sitemaps\/alternatives\.xml/);
       assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1002\//);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/1003</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/1004</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/9</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/2000</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/3001</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/3002</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/3003</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/1003\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/1004\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/9\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/2000\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/3001\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/3002\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/3003\/?</);
 
       const html = await readFile(path.join(dir, "alternatives", "1002", "index.html"), "utf8");
       assert.match(html, /<title>بدائل كونكور 5 مجم ومثائله \| Medicine Support Hub<\/title>/);
@@ -403,10 +403,10 @@ describe("indexed scientific_name expansion", () => {
 
       const alternativesMap = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8");
       assert.match(alternativesMap, /https:\/\/medicinesupport\.app\/alternatives\/1002\//);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/8001</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/8002</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/1001</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/2000</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/8001\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/8002\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/1001\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/2000\/?</);
 
       const html = await readFile(path.join(dir, "alternatives", "1002", "index.html"), "utf8");
       assert.match(html, /<title>بدائل كونكور 5 مجم ومثائله \| Medicine Support Hub<\/title>/);
@@ -560,10 +560,10 @@ describe("indexed scientific_name expansion", () => {
       assert.ok(result.appwriteReads >= 3);
       assert.deepEqual(queried, ["Bisoprolol Fumarate"]);
       const alternativesMap = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8");
-      assert.match(alternativesMap, /\/alternatives\/4100/);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/5200</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/6100</);
-      assert.doesNotMatch(alternativesMap, /\/alternatives\/1001</);
+      assert.match(alternativesMap, /\/alternatives\/4100\//);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/5200\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/6100\/?</);
+      assert.doesNotMatch(alternativesMap, /\/alternatives\/1001\/?</);
       const html = await readFile(path.join(dir, "alternatives", "4100", "index.html"), "utf8");
       assert.match(html, /بدائل بيسو أسبق ومثائله/);
       assert.doesNotMatch(html, /Offer/);

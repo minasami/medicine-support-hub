@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePageSeo } from "@/components/route-seo";
+import { canonicalPublicUrl } from "@/lib/public-site";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useRole } from "@/lib/role";
@@ -66,7 +67,7 @@ export default function HealthcareJourney() {
       position: index + 1,
       name: stage.title_en,
       description: stage.summary_en,
-      url: stage.public_route ? `https://medicinesupport.app${stage.public_route}` : `https://medicinesupport.app/journey#${stage.stage_key}`,
+      url: canonicalPublicUrl(stage.public_route || `/journey#${stage.stage_key}`),
     })),
   }), [stages]);
 

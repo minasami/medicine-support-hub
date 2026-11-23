@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { usePageSeo } from "@/components/route-seo";
+import { canonicalPublicUrl } from "@/lib/public-site";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 
@@ -196,7 +197,7 @@ export default function LearningCenter() {
           educationalLevel: course.level,
           timeRequired: `PT${course.estimated_minutes}M`,
           inLanguage: ["en", "ar"],
-          url: `https://medicinesupport.app/learn#${course.slug}`,
+          url: canonicalPublicUrl(`/learn#${course.slug}`),
         },
       })),
     }),
