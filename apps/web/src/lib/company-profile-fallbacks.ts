@@ -46,6 +46,13 @@ export type FallbackOfficialProfile = {
   verification_status: string;
 };
 
+/** Built-in fallbacks are encyclopedia pages, never a verified official claim. */
+export const FALLBACK_OFFICIAL_VERIFICATION_STATUS = "encyclopedia";
+
+export function isVerifiedOfficialStatus(status: string | null | undefined): boolean {
+  return String(status || "").trim().toLowerCase() === "verified";
+}
+
 function normalizeSlug(slug: string): string {
   return String(slug || "")
     .trim()
@@ -184,7 +191,7 @@ export function getFallbackOfficialProfile(
         "Large local manufacturing footprint with extensive export SKUs across the Middle East and Africa.",
       support_programs: [],
       // Encyclopedia-derived public page — not the same as admin-verified claim
-      verification_status: "encyclopedia",
+      verification_status: FALLBACK_OFFICIAL_VERIFICATION_STATUS,
     };
   }
 
@@ -206,9 +213,9 @@ export function getFallbackOfficialProfile(
       capabilities: ["Manufacturing", "Distribution"],
       services: ["Quality Control"],
       differentiators:
-        "Verified pharmaceutical production and regulatory approval.",
+        "Profiled pharmaceutical production and registered formulations.",
       support_programs: ["Patient Access Assistance"],
-      verification_status: "verified",
+      verification_status: FALLBACK_OFFICIAL_VERIFICATION_STATUS,
     };
   }
 

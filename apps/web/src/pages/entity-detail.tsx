@@ -41,7 +41,7 @@ import {
   type SeoEntityDirectory,
   type SeoEntityType,
 } from "@/lib/seo-entities";
-import { isSoulPharmaSlug } from "@/lib/company-profile-fallbacks";
+import { FALLBACK_OFFICIAL_VERIFICATION_STATUS, getFallbackOfficialProfile, isSoulPharmaSlug } from "@/lib/company-profile-fallbacks";
 import { fetchPublicCompanyProfile, loadCompanyMedicinesPage, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
 import { filterCompanyPortfolioRows, shouldUseCatalogMedicines } from "@/lib/company-portfolio";
 import {
@@ -626,26 +626,8 @@ export default function EntityDetail() {
               latest_source_update: new Date().toISOString(),
             };
           }
-          if (!official && isSoulPharmaSlug(resolvedSlug)) {
-            official = {
-              id: "soulpharma_official_profile",
-              company_slug: resolvedSlug,
-              display_name: "SOUL PHARMA",
-              company_type: "pharma_company",
-              description: "SOUL PHARMA is a profiled pharmaceutical brand & trademark owner in Egypt with registered formulations.",
-              website_url: "https://soul-pharma.com",
-              logo_url: null,
-              country: "Egypt",
-              city: "Cairo",
-              contact_email: "soulpharmasite@gmail.com",
-              therapeutic_areas: ["Cardiology", "Antibiotics", "Analgesics"],
-              product_categories: ["Prescription Medicines", "OTC Products"],
-              capabilities: ["Manufacturing", "Distribution"],
-              services: ["Quality Control"],
-              differentiators: "Verified pharmaceutical production and regulatory approval.",
-              support_programs: ["Patient Access Assistance"],
-              verification_status: "verified",
-            };
+          if (!official) {
+            official = getFallbackOfficialProfile(resolvedSlug);
           }
 
           if (typeof window !== "undefined") {
@@ -671,9 +653,9 @@ export default function EntityDetail() {
                       product_categories: ["Prescription Medicines", "OTC Products"],
                       capabilities: ["Manufacturing", "Distribution"],
                       services: ["Quality Control"],
-                      differentiators: "Verified pharmaceutical production and regulatory approval.",
+                      differentiators: "",
                       support_programs: ["Patient Access Assistance"],
-                      verification_status: "verified",
+                      verification_status: FALLBACK_OFFICIAL_VERIFICATION_STATUS,
                     }),
                     display_name: updateData.display_name,
                     company_type: updateData.company_type || official?.company_type || "pharma_company",

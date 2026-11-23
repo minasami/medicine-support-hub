@@ -5,7 +5,7 @@
  * A record is public only when every visibility signal says public; anything missing or ambiguous is excluded.
  *   - is_hidden: true -> hidden; false -> public.
  *   - merged_into_id / merged_into_canonical_id: any value -> merged.
- *   - lifecycle_status: "withdrawn" / "archived" -> excluded; "published" -> public; any other value -> invalid.
+ *   - lifecycle_status: "withdrawn" / "archived" -> excluded; "published" or "active" -> public; any other value -> invalid.
  *   - canonical_id must be a positive safe integer; a name (name_en or name_ar) is required.
  *
  * LEGACY-NULL RULE: PROPOSED POLICY, PENDING APPROVAL (docs/catalog/legacy-null-policy.md). No backfill.
@@ -47,13 +47,17 @@ export function liveExclusionReason(raw, { onMissingKeys = 'throw' } = {}) {
   }
   if (raw.is_hidden === true) return 'hidden';
   if (isMerged(raw)) return 'merged';
-  const status = raw.lifecycle_status;
+  const status = typeof raw.lifecycle_status === 'string'
+    ? raw.lifecycle_status.trim().toLowerCase()
+    : raw.lifecycle_status;
   if (status === 'withdrawn') return 'withdrawn';
   if (status === 'archived') return 'archived';
   const created = Date.parse(raw.$createdAt);
   const legacy = addedAt => Number.isFinite(created) && created < addedAt;
   if (!(raw.is_hidden === false || (raw.is_hidden === null && legacy(IS_HIDDEN_ADDED_AT)))) return 'invalid_ambiguous_is_hidden';
-  if (!(status === 'published' || (status === null && isEmpty(raw.source_kind) && legacy(LIFECYCLE_ADDED_AT)))) return 'invalid_lifecycle_status';
+  const publicLifecycle = status === 'published' || status === 'active'
+    || (status === null && isEmpty(raw.source_kind) && legacy(LIFECYCLE_ADDED_AT));
+  if (!publicLifecycle) return 'invalid_lifecycle_status';
   const id = Number(raw.canonical_id);
   if (!Number.isSafeInteger(id) || id <= 0) return 'invalid_canonical_id';
   if (isEmpty(raw.name_en) && isEmpty(raw.name_ar)) return 'invalid_missing_name';

@@ -60,12 +60,13 @@ export function canonicalIdFromPortfolioRow(row: {
   if (canonical && /^\d+$/.test(canonical) && !isSyntheticCatalogId(canonical)) return canonical;
   const fromUrl = idFromProductUrl(row.product_url);
   if (fromUrl) return fromUrl;
-  if (canonical && (/^\d+$/.test(canonical) || canonical.startsWith("n~") || /^med_\d+$/i.test(canonical))) {
+  if (canonical && (canonical.startsWith("n~") || canonical.startsWith("l~") || /^med_\d+$/i.test(canonical))) {
     return canonical;
   }
   const id = presentId(row.id);
   if (!id) return null;
-  if (/^\d+$/.test(id) || id.startsWith("n~") || /^med_\d+$/i.test(id)) return id;
+  if (id.startsWith("n~") || id.startsWith("l~") || /^med_\d+$/i.test(id)) return id;
+  if (/^\d+$/.test(id) && !isSyntheticCatalogId(id)) return id;
   return null;
 }
 
