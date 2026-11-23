@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { shouldLoadEntityEngagement, shouldRenderEntityEngagementPanel } from "@/lib/entity-engagement";
 
 type EntityType = "medicine" | "company";
 type EngagementSummary = { favorite_count: number; like_count: number; helpful_count: number; comment_count: number };
@@ -35,7 +36,12 @@ function exact(value: string) {
   return encodeURIComponent(value);
 }
 
-export function EntitySocialPanel({ entityType, entityKey, entityId, title, canonicalId, companySlug }: Props) {
+export function EntitySocialPanel(props: Props) {
+  if (!shouldRenderEntityEngagementPanel()) return null;
+  return <EntitySocialPanelLive {...props} />;
+}
+
+function EntitySocialPanelLive({ entityType, entityKey, entityId, title, canonicalId, companySlug }: Props) {
   const activeEntityKey = entityKey || entityId || "";
   const { t } = useLanguage();
   const { session, isAuthenticated, supabaseFetch } = usePatientAuth();
@@ -94,7 +100,10 @@ export function EntitySocialPanel({ entityType, entityKey, entityId, title, cano
     }
   }
 
-  useEffect(() => { void load(); }, [entityType, safeKey, session?.user?.id]);
+  useEffect(() => {
+    if (!shouldLoadEntityEngagement()) return;
+    void load();
+  }, [entityType, safeKey, session?.user?.id]);
 
   function requireAccount() {
     if (isAuthenticated && session?.user?.id) return true;
