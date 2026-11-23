@@ -42,7 +42,8 @@ import {
   type SeoEntityType,
 } from "@/lib/seo-entities";
 import { isSoulPharmaSlug } from "@/lib/company-profile-fallbacks";
-import { fetchPublicCompanyProfile, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
+import { fetchPublicCompanyProfile, loadCompanyMedicinesPage, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
+import { shouldUseCatalogMedicines } from "@/lib/company-portfolio";
 import {
   medicineCompanyRoleLabel,
   type MedicineCompanyRole,
@@ -283,6 +284,42 @@ export default function EntityDetail() {
         }));
       } catch {
         safeRows = [];
+      }
+
+      if (relationshipCount === 0) {
+        try {
+          const page = await loadCompanyMedicinesPage(companySlug, offset, PAGE_SIZE);
+          if (shouldUseCatalogMedicines(relationshipCount, page.fetched)) {
+            const needle = search.trim().toLowerCase();
+            const rows = page.products.filter((row) => {
+              if (!needle) return true;
+              const haystack = [row.name_en, row.name_ar, row.product_name, row.manufacturer].join(" ").toLowerCase();
+              return haystack.includes(needle);
+            });
+            safeRows = rows.map((row) => ({
+              id: String(row.canonical_id || row.product_name),
+              product_name: row.product_name || row.name_en,
+              product_url: encyclopediaProductUrl({
+                nameEn: row.name_en || row.product_name,
+                nameAr: row.name_ar,
+                canonicalId: row.canonical_id,
+                idSource: "live_db",
+              }),
+              disease_name: null,
+              final_price: row.current_price_egp,
+              price_currency: "EGP",
+              prescription_required: null,
+              drug_variant: null,
+              company_name: row.manufacturer || humanizeCompanySlug(companySlug),
+              company_slug: companySlug,
+              generic_name: null,
+              total_count: needle ? rows.length : page.total,
+            }));
+            relationshipCount = page.fetched;
+          }
+        } catch {
+          /* fall through to the bundled static dataset */
+        }
       }
 
       if (relationshipCount === 0 && offset === 0) {

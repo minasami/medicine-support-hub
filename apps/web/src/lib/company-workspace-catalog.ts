@@ -3,7 +3,13 @@
  * Queries are filtered and limited. Pending workspace products are not read here.
  */
 import { Query } from "appwrite";
+import { listCatalogDocumentsFromCloud } from "@/lib/appwrite-db-guard";
 import { databases } from "@/lib/appwrite";
+import {
+  capCompanyPortfolioPageSize,
+  listCompanyMedicinesFromDocuments,
+  type CompanyPortfolioRow,
+} from "@/lib/company-portfolio";
 
 const DATABASE_ID = import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_support_hub";
 
@@ -238,3 +244,35 @@ export async function fetchMedicinesByCanonicalIds(ids: number[]): Promise<Array
     return [];
   }
 }
+
+export type CompanyMedicinesPage = {
+  products: CompanyPortfolioRow[];
+  fetched: number;
+  total: number;
+};
+
+/**
+ * Capped guest read of live medicines by the existing company_slug index.
+ * Goes through listCatalogDocumentsFromCloud so the local-catalog guard does
+ * not swallow the query. Does not create indexes or scan the full catalog.
+ */
+export async function loadCompanyMedicinesPage(
+  companySlug: string,
+  offset = 0,
+  limit = 60,
+): Promise<CompanyMedicinesPage> {
+  const slug = companySlug.trim().toLowerCase();
+  const empty: CompanyMedicinesPage = { products: [], fetched: 0, total: 0 };
+  if (!slug) return empty;
+  const pageSize = capCompanyPortfolioPageSize(limit);
+  const result = await listCatalogDocumentsFromCloud(databases, DATABASE_ID, WORKSPACE_COLLECTIONS.medicines, [
+    Query.equal("company_slug", slug),
+    Query.limit(pageSize),
+    Query.offset(Math.max(0, offset)),
+  ]);
+  const documents = (result.documents || []) as Record<string, unknown>[];
+  const products = listCompanyMedicinesFromDocuments(documents, slug);
+  const total = typeof result.total === "number" && result.total >= 0 ? result.total : products.length;
+  return { products, fetched: products.length, total };
+}
+
