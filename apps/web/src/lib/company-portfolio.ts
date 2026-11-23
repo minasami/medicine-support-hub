@@ -9,14 +9,7 @@
  */
 
 export const COMPANY_PORTFOLIO_PAGE_MAX = 100;
-
-const HIDDEN_LIFECYCLES = new Set([
-  "archived",
-  "withdrawn",
-  "rejected",
-  "draft",
-  "pending_review",
-]);
+export const LISTED_LIFECYCLES = new Set(["", "active", "published"]);
 
 export type CompanyPortfolioRow = {
   canonical_id: number | null;
@@ -27,16 +20,37 @@ export type CompanyPortfolioRow = {
   current_price_egp: number | null;
 };
 
+export type CompanyMedicinesQuerySpec = {
+  slug: string;
+  limit: number;
+  offset: number;
+};
+
+export type CompanyMedicinesPageTotals = {
+  products: CompanyPortfolioRow[];
+  rawFetched: number;
+  fetched: number;
+  total: number;
+  hasMore: boolean;
+};
+
 function text(value: unknown): string {
   return String(value || "").trim();
 }
 
+export function isMergedCompanyMedicine(doc: Record<string, unknown>): boolean {
+  if (text(doc.merged_into_id)) return true;
+  return doc.merged_into_canonical_id !== null && doc.merged_into_canonical_id !== undefined;
+}
+
 export function isListedCompanyMedicine(doc: Record<string, unknown>, expectedSlug: string): boolean {
-  const slug = text(doc.company_slug).toLowerCase();
-  if (slug !== String(expectedSlug || "").trim().toLowerCase()) return false;
+  const expected = text(expectedSlug).toLowerCase();
+  if (!expected) return false;
+  if (text(doc.company_slug).toLowerCase() !== expected) return false;
   if (doc.is_hidden === true) return false;
+  if (isMergedCompanyMedicine(doc)) return false;
   const status = text(doc.lifecycle_status).toLowerCase();
-  if (status && HIDDEN_LIFECYCLES.has(status)) return false;
+  if (!LISTED_LIFECYCLES.has(status)) return false;
   const name = text(doc.name_en) || text(doc.name_ar) || text(doc.product_name);
   return Boolean(name);
 }
@@ -64,19 +78,102 @@ export function listCompanyMedicinesFromDocuments(
   return documents
     .filter((doc) => isListedCompanyMedicine(doc, expectedSlug))
     .map(mapCompanyMedicineToRow)
-    .sort((a, b) => (a.canonical_id || 0) - (b.canonical_id || 0));
+    .sort((a, b) => {
+      const byName = a.name_en.localeCompare(b.name_en, "en", { sensitivity: "base" });
+      if (byName !== 0) return byName;
+      return (a.canonical_id || 0) - (b.canonical_id || 0);
+    });
 }
 
 /**
- * Prefer a live company_slug catalog page over the static dataset typo
- * fallback when the relationship table is empty.
+ * Use the live medicines-by-slug page when the relationship table is empty
+ * and the catalog query either listed products or confirmed that the company
+ * has catalog rows (including all-hidden sets, which must not fall back to
+ * stale static typo rows).
  */
-export function shouldUseCatalogMedicines(relationshipCount: number, catalogCount: number): boolean {
-  return relationshipCount === 0 && catalogCount > 0;
+export function shouldUseCatalogMedicines(
+  relationshipCount: number,
+  listedCount: number,
+  rawFetched = 0,
+): boolean {
+  return relationshipCount === 0 && (listedCount > 0 || rawFetched > 0);
 }
 
 export function capCompanyPortfolioPageSize(limit: number, fallback = 60): number {
   const n = Number(limit);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(COMPANY_PORTFOLIO_PAGE_MAX, Math.max(1, Math.floor(n)));
+}
+
+export function companyMedicinesQuerySpec(
+  slug: string,
+  offset = 0,
+  limit = 60,
+): CompanyMedicinesQuerySpec | null {
+  const normalized = text(slug).toLowerCase();
+  if (!normalized) return null;
+  const rawOffset = Number(offset);
+  return {
+    slug: normalized,
+    limit: capCompanyPortfolioPageSize(limit),
+    offset: Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0,
+  };
+}
+
+export function visibleCompanyMedicinesTotal(args: {
+  offset: number;
+  pageSize: number;
+  rawFetched: number;
+  listedCount: number;
+  resultTotal: number;
+}): number {
+  const listed = Math.max(0, args.listedCount);
+  if (args.offset === 0 && args.rawFetched < args.pageSize) return listed;
+  const filteredOut = Math.max(0, args.rawFetched - listed);
+  const resultTotal = Number.isFinite(args.resultTotal) ? Math.max(0, args.resultTotal) : listed;
+  return Math.max(listed, resultTotal - filteredOut);
+}
+
+export function hasMoreCompanyMedicines(rawFetched: number, pageSize: number): boolean {
+  return rawFetched >= pageSize;
+}
+
+export function summarizeCompanyMedicinesPage(
+  documents: Array<Record<string, unknown>>,
+  expectedSlug: string,
+  offset: number,
+  limit: number,
+  resultTotal: number,
+): CompanyMedicinesPageTotals {
+  const spec = companyMedicinesQuerySpec(expectedSlug, offset, limit);
+  const pageSize = spec?.limit ?? capCompanyPortfolioPageSize(limit);
+  const products = listCompanyMedicinesFromDocuments(documents, expectedSlug);
+  const rawFetched = documents.length;
+  return {
+    products,
+    rawFetched,
+    fetched: products.length,
+    total: visibleCompanyMedicinesTotal({
+      offset: spec?.offset ?? 0,
+      pageSize,
+      rawFetched,
+      listedCount: products.length,
+      resultTotal,
+    }),
+    hasMore: hasMoreCompanyMedicines(rawFetched, pageSize),
+  };
+}
+
+export function filterCompanyPortfolioRows<T extends {
+  name_en?: string | null;
+  name_ar?: string | null;
+  product_name?: string | null;
+  manufacturer?: string | null;
+}>(rows: T[], search: string): T[] {
+  const needle = String(search || "").trim().toLowerCase();
+  if (!needle) return rows;
+  return rows.filter((row) => {
+    const haystack = [row.name_en, row.name_ar, row.product_name, row.manufacturer].join(" ").toLowerCase();
+    return haystack.includes(needle);
+  });
 }

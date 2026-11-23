@@ -6,8 +6,8 @@ import { Query } from "appwrite";
 import { listCatalogDocumentsFromCloud } from "@/lib/appwrite-db-guard";
 import { databases } from "@/lib/appwrite";
 import {
-  capCompanyPortfolioPageSize,
-  listCompanyMedicinesFromDocuments,
+  companyMedicinesQuerySpec,
+  summarizeCompanyMedicinesPage,
   type CompanyPortfolioRow,
 } from "@/lib/company-portfolio";
 
@@ -245,34 +245,48 @@ export async function fetchMedicinesByCanonicalIds(ids: number[]): Promise<Array
   }
 }
 
+export type CompanyMedicinesListFn = (
+  db: typeof databases,
+  databaseId: string,
+  collectionId: string,
+  queries: string[],
+) => Promise<{ documents: unknown[]; total: number }>;
+
 export type CompanyMedicinesPage = {
   products: CompanyPortfolioRow[];
   fetched: number;
+  rawFetched: number;
   total: number;
+  hasMore: boolean;
 };
 
 /**
  * Capped guest read of live medicines by the existing company_slug index.
  * Goes through listCatalogDocumentsFromCloud so the local-catalog guard does
  * not swallow the query. Does not create indexes or scan the full catalog.
+ *
+ * Intentionally omits Query.orderAsc("name_en"): that needs the compound
+ * idx_key_company_slug_name_en index, which is defined in a script but is
+ * not confirmed on the live Education project. A missing-index error would
+ * fail this query and restore the stale static typo fallback. Sorting is
+ * applied client-side on the returned page.
  */
 export async function loadCompanyMedicinesPage(
   companySlug: string,
   offset = 0,
   limit = 60,
+  listFn: CompanyMedicinesListFn = listCatalogDocumentsFromCloud,
 ): Promise<CompanyMedicinesPage> {
-  const slug = companySlug.trim().toLowerCase();
-  const empty: CompanyMedicinesPage = { products: [], fetched: 0, total: 0 };
-  if (!slug) return empty;
-  const pageSize = capCompanyPortfolioPageSize(limit);
-  const result = await listCatalogDocumentsFromCloud(databases, DATABASE_ID, WORKSPACE_COLLECTIONS.medicines, [
-    Query.equal("company_slug", slug),
-    Query.limit(pageSize),
-    Query.offset(Math.max(0, offset)),
+  const empty: CompanyMedicinesPage = { products: [], fetched: 0, rawFetched: 0, total: 0, hasMore: false };
+  const spec = companyMedicinesQuerySpec(companySlug, offset, limit);
+  if (!spec) return empty;
+  const result = await listFn(databases, DATABASE_ID, WORKSPACE_COLLECTIONS.medicines, [
+    Query.equal("company_slug", spec.slug),
+    Query.limit(spec.limit),
+    Query.offset(spec.offset),
   ]);
   const documents = (result.documents || []) as Record<string, unknown>[];
-  const products = listCompanyMedicinesFromDocuments(documents, slug);
-  const total = typeof result.total === "number" && result.total >= 0 ? result.total : products.length;
-  return { products, fetched: products.length, total };
+  const resultTotal = typeof result.total === "number" && result.total >= 0 ? result.total : documents.length;
+  return summarizeCompanyMedicinesPage(documents, spec.slug, spec.offset, spec.limit, resultTotal);
 }
 
