@@ -60,6 +60,7 @@ import {
   companyPublicPath,
   isSafeCompanySlug,
 } from "../apps/web/src/lib/seo-entities.ts";
+import { canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
 
 export const SITE_ORIGIN = "https://medicinesupport.app";
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/medicine-support-hub-logo.png`;
@@ -479,11 +480,8 @@ export function escapeAttribute(value) {
     .replaceAll(">", "&gt;");
 }
 
-export function absoluteUrl(pathname) {
-  if (/^https?:\/\//i.test(pathname)) return pathname;
-  const origin = SITE_ORIGIN.replace(/\/$/, "");
-  const pathName = pathname.startsWith("/") ? pathname : `/${pathname}`;
-  return `${origin}${pathName}`;
+export function absoluteUrl(pathname, origin = SITE_ORIGIN) {
+  return canonicalPublicUrl(pathname || "/", origin);
 }
 
 export function normalizePublicPath(value) {
@@ -735,7 +733,7 @@ export function sitemapIndexXml(files, origin = SITE_ORIGIN, lastmod = new Date(
     '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...files.map(
       (file) =>
-        `  <sitemap><loc>${xmlEscape(`${origin.replace(/\/$/, "")}/sitemaps/${file}`)}</loc><lastmod>${day}</lastmod></sitemap>`,
+        `  <sitemap><loc>${xmlEscape(absoluteUrl(`/sitemaps/${file}`, origin))}</loc><lastmod>${day}</lastmod></sitemap>`,
     ),
     "</sitemapindex>",
     "",

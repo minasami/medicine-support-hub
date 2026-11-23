@@ -13,6 +13,7 @@ import {
   type ProductJsonLd,
   type ProductJsonLdSource,
 } from "./product-jsonld.ts";
+import { canonicalPublicUrl } from "./public-site.ts";
 
 export const MIN_ALTERNATIVES = 2;
 export const ALTERNATIVES_PATH_PREFIX = "/alternatives";
@@ -351,7 +352,7 @@ export function buildAlternativesJsonLd(
     "@context": "https://schema.org",
     "@type": "ItemList",
     name: `بدائل ${name} ومثائله`,
-    url: `${origin.replace(/\/$/, "")}${path}`,
+    url: canonicalPublicUrl(path, origin),
     numberOfItems: elements.length,
     itemListElement: elements,
   };

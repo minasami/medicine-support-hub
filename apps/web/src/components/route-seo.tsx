@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { COMPANY_LISTING_STARTER_PLAN, formatListingMoney } from "@/lib/company-listing-pricing";
 import { isMedicineAlternativesPath } from "@/lib/medicine-alternatives";
 import { isProductDetailPath, serializeJsonLd } from "@/lib/product-jsonld";
+import { canonicalPublicUrl } from "@/lib/public-site";
 
 const baseUrl = "https://medicinesupport.app";
 const publicRobots =
@@ -406,8 +407,7 @@ const serverRenderedPath =
   /^\/(catalog|medicines)\/\d+\/?$|^\/(companies|generics|diseases)\/[^/]+\/?$|^\/marketplace\/sellers\/[^/]+\/?$/;
 
 function absoluteUrl(value: string) {
-  if (/^https?:\/\//i.test(value)) return value;
-  return `${baseUrl}${value.startsWith("/") ? value : `/${value}`}`;
+  return canonicalPublicUrl(value || "/", baseUrl);
 }
 function setMeta(name: string, content: string, property = false) {
   const attribute = property ? "property" : "name";
