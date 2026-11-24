@@ -42,6 +42,12 @@ import {
   type NativePermissionState,
 } from "@/lib/native-notifications";
 import { usePatientAuth } from "@/lib/patient-auth";
+import {
+  shouldAutoPromptNotifications,
+  shouldLoadPlatformNotificationInbox,
+  shouldRegisterWebPushSubscription,
+  shouldShowNotificationBell,
+} from "@/lib/platform-notifications";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -291,17 +297,22 @@ export function PwaExperience() {
 
   useEffect(() => {
     async function hydrate() {
-      try {
-        const rows = await supabaseFetch<RecentNotification[]>("/rest/v1/rpc/recent_platform_notifications", {
-          method: "POST",
-          body: JSON.stringify({ p_limit: 30 }),
-        });
-        setNotifications(Array.isArray(rows) ? rows : []);
-      } catch {
+      if (shouldLoadPlatformNotificationInbox()) {
+        try {
+          const rows = await supabaseFetch<RecentNotification[]>("/rest/v1/rpc/recent_platform_notifications", {
+            method: "POST",
+            body: JSON.stringify({ p_limit: 30 }),
+          });
+          setNotifications(Array.isArray(rows) ? rows : []);
+        } catch {
+          setNotifications([]);
+        }
+      } else {
         setNotifications([]);
       }
       // Never touch serviceWorker on Capacitor native (avoids re-claiming a SW).
       if (native) return;
+      if (!shouldRegisterWebPushSubscription()) return;
       if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
       try {
         const registration = await navigator.serviceWorker.ready;
@@ -315,6 +326,7 @@ export function PwaExperience() {
   }, [native, supabaseFetch]);
 
   useEffect(() => {
+    if (!shouldAutoPromptNotifications(native)) return;
     if (native) {
       if (showInstall || subscribed || !isPrompt(notificationPermission) || dismissedRecently(NOTICE_DISMISS_KEY)) return;
       const timer = window.setTimeout(() => applyCenter(autoOpen()), 3200);
@@ -457,10 +469,14 @@ export function PwaExperience() {
       })();
       return;
     }
+    if (!shouldRegisterWebPushSubscription()) return;
     void enableWebNotifications(nextTopics);
   }
 
   async function enableWebNotifications(nextTopics = topics) {
+    if (!shouldRegisterWebPushSubscription()) {
+      return;
+    }
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || typeof Notification === "undefined") {
       setMessage(t("Push notifications are not supported by this browser.", "هذا المتصفح لا يدعم الإشعارات الفورية."));
       return;
@@ -524,6 +540,10 @@ export function PwaExperience() {
         setMessage(t("Notifications are disabled on this device.", "تم إيقاف الإشعارات على هذا الجهاز."));
         return;
       }
+      if (!shouldRegisterWebPushSubscription()) {
+        setSubscribed(false);
+        return;
+      }
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
       if (subscription) {
@@ -574,6 +594,8 @@ export function PwaExperience() {
         "الإشعارات محظورة من إعدادات الجهاز. افتح إعدادات التطبيق للسماح بها.",
       )
     : t("Notifications are blocked in your browser settings.", "الإشعارات محظورة من إعدادات المتصفح.");
+
+  const showBell = shouldShowNotificationBell(native);
 
   const panelBody = (
     <>
@@ -678,7 +700,7 @@ export function PwaExperience() {
             <div className="mt-2 text-xs text-muted-foreground">{new Date(notification.completed_at).toLocaleString()}</div>
           </button>
         ))}
-        {notifications.length === 0 && (
+        {notifications.length === 0 && shouldLoadPlatformNotificationInbox() && (
           <p className="py-6 text-center text-sm text-muted-foreground">
             {t("No platform notifications yet.", "لا توجد إشعارات للمنصة حتى الآن.")}
           </p>
@@ -719,7 +741,7 @@ export function PwaExperience() {
     )}
 
     {/* Mobile / native: bottom sheet */}
-    {useCompactSheet ? (
+    {showBell && useCompactSheet ? (
       <Drawer open={isDrawerOpen(centerState, true)} onOpenChange={(open) => (open ? applyCenter({ showCenter: true, centerIsAuto: false }) : dismissNotificationCenter())}>
         <DrawerContent className="z-[90] max-h-[85vh] pb-[env(safe-area-inset-bottom)]">
           <DrawerHeader className="border-b text-left">
@@ -746,7 +768,7 @@ export function PwaExperience() {
         </DrawerContent>
       </Drawer>
     ) : null}
-    {isCardOpen(centerState, useCompactSheet) && (
+    {showBell && isCardOpen(centerState, useCompactSheet) && (
         // Non-modal: sits above the floating bell (which sits above the mobile bottom nav
         // and safe area), so neither overlaps; start-4 follows document dir (RTL-safe).
         <div
@@ -781,7 +803,7 @@ export function PwaExperience() {
     )}
 
     {/* Floating bell — sit above mobile bottom nav */}
-    {!showInstall && (
+    {showBell && !showInstall && (
       <button
         onClick={() => applyCenter(bellTap(centerState, useCompactSheet))}
         aria-expanded={showCenter}
