@@ -88,6 +88,7 @@ export const COMPANY_WORKSPACE_COLLECTIONS = [
       ["org_user", ["organization_id", "external_user_id"], "unique"],
       ["external_user_id", ["external_user_id"]],
       ["email", ["email"]],
+      ["organization_id", ["organization_id"]],
     ],
   },
   {

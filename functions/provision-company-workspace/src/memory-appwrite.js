@@ -135,5 +135,20 @@ export function createMemoryTeams() {
       membership.roles = [...roles];
       return membership;
     },
+    async deleteMembership(teamId, membershipId) {
+      const team = teams.get(teamId);
+      if (!team) {
+        const error = new Error("Team not found");
+        error.status = 404;
+        throw error;
+      }
+      const index = team.memberships.findIndex((row) => row.$id === membershipId);
+      if (index < 0) {
+        const error = new Error("Membership not found");
+        error.status = 404;
+        throw error;
+      }
+      team.memberships.splice(index, 1);
+    },
   };
 }

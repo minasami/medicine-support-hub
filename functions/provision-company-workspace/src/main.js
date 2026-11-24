@@ -13,7 +13,7 @@ import {
   submitProductsOnAppwrite,
 } from "./product-actions.js";
 import { handleCompanyClaimRequest, notifyViaEdge } from "./provision.js";
-import { listWorkspaceForAccount, provisionWorkspace, updateCompanyProfile } from "./workspace-actions.js";
+import { handleOrganizationMembersAction, listWorkspaceForAccount, provisionWorkspace, updateCompanyProfile } from "./workspace-actions.js";
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -101,6 +101,7 @@ export default async ({ req, res, log, error }) => {
     provision: (fields) => provisionWorkspace(client.database, client.teams, fields, process.env),
     listWorkspace: (account) => listWorkspaceForAccount(client.database, account),
     updateProfile: (account, payload) => updateCompanyProfile(client.database, account, payload),
+    handleMembers: (account, payload) => handleOrganizationMembersAction(client.database, client.teams, account, payload, process.env),
     notify: (event, claim) => notifyViaEdge(process.env, event, claim),
     listProducts: (input) => listProductsOnAppwrite(client.database, input),
     submitProducts: (input) => submitProductsOnAppwrite(client.database, input),
