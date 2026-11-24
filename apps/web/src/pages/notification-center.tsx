@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isPlatformNotificationsBackendEnabled, shouldLoadPlatformNotificationInbox } from "@/lib/platform-notifications";
 
 type PersonalNotification = { id:string; title:string; body:string; target_url:string|null; notification_topic:string; entity_type:string|null; entity_key:string|null; data:Record<string,unknown>; read_at:string|null; created_at:string };
 type PublicNotification = { id:string; title:string; body:string; target_url:string|null; notification_topic:string; completed_at:string };
@@ -29,6 +30,7 @@ export default function NotificationCenter(){
  const[loading,setLoading]=useState(true);const[busy,setBusy]=useState<string|null>(null);const[error,setError]=useState<string|null>(null);const[message,setMessage]=useState<string|null>(null);
  const unread=useMemo(()=>personal.filter(row=>!row.read_at).length,[personal]);
  async function load(){setLoading(true);setError(null);try{
+  if(!shouldLoadPlatformNotificationInbox()){setPersonal([]);setPublicRows([]);return;}
   const broadcasts=await supabaseFetch<PublicNotification[]>("/rest/v1/rpc/recent_platform_notifications",{method:"POST",body:JSON.stringify({p_limit:50})});setPublicRows(Array.isArray(broadcasts)?broadcasts:[]);
   if(isAuthenticated&&session?.user?.id){const[rows,prefs]=await Promise.all([
    supabaseFetch<PersonalNotification[]>("/rest/v1/user_notifications?select=id,title,body,target_url,notification_topic,entity_type,entity_key,data,read_at,created_at&order=created_at.desc&limit=100"),
@@ -45,6 +47,15 @@ export default function NotificationCenter(){
   setBusy(notification.id);setError(null);setMessage(null);try{await supabaseFetch("/rest/v1/rpc/review_healthcare_entity_application",{method:"POST",body:JSON.stringify({target_application:notification.entity_key,decision,reviewer_notes:reviewerNotes})});await markRead(notification);setPersonal(current=>current.map(row=>row.id===notification.id?{...row,body:`${row.body} ${decision==="approved"?"Approved.":"Refused."}`,data:{...row.data,status:decision}}:row));setMessage(decision==="approved"?t("Care-network enrollment approved.","تمت الموافقة على الانضمام إلى شبكة الرعاية."):t("Care-network enrollment refused.","تم رفض الانضمام إلى شبكة الرعاية."));}catch(cause){setError(cause instanceof Error?cause.message:t("Could not review the enrollment request.","تعذر مراجعة طلب الانضمام."));}finally{setBusy(null);}
  }
  async function savePreferences(){if(!session?.user?.id)return;setBusy("preferences");setError(null);setMessage(null);try{await supabaseFetch("/rest/v1/notification_preferences?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({...preferences,user_id:session.user.id,locale:language,updated_at:new Date().toISOString()})});const selected=preferenceLabels.filter(([key])=>preferences[key]===true).map(([key])=>String(key));await supabaseFetch(`/rest/v1/push_subscriptions?user_id=eq.${session.user.id}`,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({topics:[...new Set([...selected,"care_network_requests"])],locale:language,updated_at:new Date().toISOString()})});setMessage(t("Notification preferences saved.","تم حفظ تفضيلات الإشعارات."));}catch(cause){setError(cause instanceof Error?cause.message:t("Could not save preferences.","تعذر حفظ التفضيلات."));}finally{setBusy(null);}}
+ if(!isPlatformNotificationsBackendEnabled()){
+  return <main className="container mx-auto max-w-3xl px-4 py-8">
+   <section className="rounded-3xl border bg-card p-6 shadow-sm md:p-8">
+    <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-primary"><Bell className="h-4 w-4"/>{t("Notification center","مركز الإشعارات")}</p>
+    <h1 className="mt-3 text-4xl font-bold">{t("Notifications","الإشعارات")}</h1>
+    <p className="mt-3 max-w-3xl text-muted-foreground">{t("Platform notifications are not available yet. Nothing was changed on this device.","إشعارات المنصة غير متاحة بعد. لم يتم تغيير أي شيء على هذا الجهاز.")}</p>
+   </section>
+  </main>;
+ }
  return <main className="container mx-auto max-w-6xl px-4 py-8">
   <section className="rounded-3xl border bg-card p-6 shadow-sm md:p-8"><div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-primary"><Bell className="h-4 w-4"/>{t("Notification center","مركز الإشعارات")}</p><h1 className="mt-3 text-4xl font-bold">{t("Updates that need your attention","التحديثات التي تحتاج إلى انتباهك")}</h1><p className="mt-3 max-w-3xl text-muted-foreground">{t("Follow personal workflow alerts, public platform campaigns, and operational care-network approval requests.","تابع تنبيهات سير العمل الشخصية وحملات المنصة العامة وطلبات الموافقة التشغيلية لشبكة الرعاية.")}</p></div><Button variant="outline" onClick={()=>void load()} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading?"animate-spin":""}`}/>{t("Refresh","تحديث")}</Button></div></section>
   {error&&<Alert variant="destructive" className="mt-5"><AlertDescription>{error}</AlertDescription></Alert>}{message&&<Alert className="mt-5"><CircleCheck className="h-4 w-4"/><AlertDescription>{message}</AlertDescription></Alert>}
