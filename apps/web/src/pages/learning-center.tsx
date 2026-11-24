@@ -27,6 +27,8 @@ import { usePageSeo } from "@/components/route-seo";
 import { canonicalPublicUrl } from "@/lib/public-site";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Course = {
   id: string;
@@ -163,7 +165,7 @@ function levelProgress(points: number) {
   return { ...current, percent };
 }
 
-export default function LearningCenter() {
+function LearningCenterLive() {
   const { t, language } = useLanguage();
   const { session, isAuthenticated, supabaseFetch } = usePatientAuth();
   const [courses, setCourses] = useState<Course[]>([]);
@@ -460,4 +462,11 @@ function Value({ icon: Icon, title, text }: { icon: typeof Users; title: string;
 
 function Stat({ icon: Icon, label, value }: { icon: typeof BookOpen; label: string; value: number }) {
   return <Card><CardContent className="p-5"><Icon className="h-5 w-5 text-primary" /><div className="mt-3 text-3xl font-bold">{Number(value || 0).toLocaleString()}</div><div className="text-sm text-muted-foreground">{label}</div></CardContent></Card>;
+}
+
+export default function LearningCenter() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='Learning center' titleAr='مركز التعلم' />;
+  }
+  return <LearningCenterLive />;
 }

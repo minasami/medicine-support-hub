@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailableNotice } from "@/components/legacy-unavailable";
 
 export type ManagedCompany = { id: string; organization_id: string; display_name: string };
 
@@ -16,6 +18,12 @@ const ACCEPTED = ".csv,.xlsx,.xls,.ods,.json,.pdf,.zip";
 const ALLOWED = new Set(["text/csv","application/json","application/pdf","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.oasis.opendocument.spreadsheet","application/zip","application/x-zip-compressed"]);
 
 export function MedicineDataContributionHub({ companies = [], compact = false }: { companies?: ManagedCompany[]; compact?: boolean }) {
+  if (!isLegacySurfaceEnabled("contributionForms")) {
+    return <LegacyUnavailableNotice titleEn="Catalog contributions" titleAr="مساهمات الكتالوج" bodyEn="Submitting catalog contributions is not available yet. Nothing was saved." bodyAr="إرسال مساهمات الكتالوج غير متاح بعد. لم يتم حفظ أي شيء." />;
+  }
+  return <MedicineDataContributionHubLive companies={companies} compact={compact} />;
+}
+function MedicineDataContributionHubLive({ companies = [], compact = false }: { companies?: ManagedCompany[]; compact?: boolean }) {
   const { t } = useLanguage();
   const { session, isAuthenticated, supabaseFetch } = usePatientAuth();
   const [kind, setKind] = useState("medicine_addition");

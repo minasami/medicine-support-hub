@@ -94,9 +94,8 @@ async function submitAppwrite(payload: FounderLeadPayload): Promise<boolean> {
   ).replace(/\/+$/, "");
   const project = import.meta.env.VITE_APPWRITE_PROJECT_ID;
   const db = import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_support_hub";
-  const table =
-    import.meta.env.VITE_APPWRITE_FOUNDER_LEADS_TABLE || "partnership_leads";
-  if (!project) return false;
+  const table = String(import.meta.env.VITE_APPWRITE_FOUNDER_LEADS_TABLE || "").trim();
+  if (!project || !table) return false;
 
   const res = await fetch(
     `${endpoint}/databases/${db}/collections/${table}/documents`,
@@ -128,35 +127,6 @@ async function submitAppwrite(payload: FounderLeadPayload): Promise<boolean> {
   return res.ok;
 }
 
-async function submitSupabase(payload: FounderLeadPayload): Promise<boolean> {
-  const url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return false;
-
-  const res = await fetch(`${url}/rest/v1/partnership_leads`, {
-    method: "POST",
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      Prefer: "return=minimal",
-    },
-    body: JSON.stringify({
-      contact_name: payload.contact_name,
-      email: payload.email,
-      phone: payload.phone || null,
-      organization_name: payload.organization_name || null,
-      organization_type: payload.organization_type || null,
-      lead_type: payload.lead_type,
-      priority: payload.priority || priorityForLeadType(payload.lead_type),
-      country: payload.country || null,
-      beneficiaries_estimate: payload.beneficiaries_estimate ?? null,
-      message: payload.message || null,
-      source_path: payload.source_path || null,
-    }),
-  });
-  return res.ok;
-}
 
 export async function submitFounderLead(
   payload: FounderLeadPayload,
@@ -183,17 +153,9 @@ export async function submitFounderLead(
     /* try next */
   }
 
-  try {
-    if (await submitSupabase(payload)) {
-      markSubmitted();
-      clearFounderDraft();
-      return { ok: true, channel: "supabase" };
-    }
-  } catch {
-    /* try fallback */
-  }
-
-  markSubmitted();
+  // partnership_leads is not a live Appwrite collection. Do not call leftover
+  // Supabase REST. WhatsApp and email remain honest fallbacks. Do not rate-limit
+  // the user when nothing was saved.
   return {
     ok: false,
     error:

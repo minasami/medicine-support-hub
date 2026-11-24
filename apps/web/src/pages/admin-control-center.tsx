@@ -12,6 +12,8 @@ import { AdminCompanyDirectoryGovernance } from "@/components/admin-company-dire
 import { AdminDuplicateMerger } from "@/components/admin-duplicate-merger";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Setting = { setting_key:string; category:string; label:string; description:string|null; value:unknown; value_type:string; is_public:boolean; updated_at:string };
 type Approval = { queue_key:string; label:string; pending_count:number; route:string };
@@ -25,7 +27,7 @@ type StorageHealth = { database_bytes:number; quota_bytes:number; usage_percent:
 const SETTINGS_ORDER=["identity","experience","search","marketplace","industry","learning","ocr","firecrawl","approvals","security","operations"];
 const emptySource={entity_type:"medicine",source_name:"",root_url:"",crawl_mode:"scrape",canonical_id:"",company_slug:"",include_paths:"",exclude_paths:"",max_pages:"25",refresh_interval_hours:"24",schedule_enabled:false};
 
-export default function AdminControlCenter(){
+function AdminControlCenterLive(){
   const { t } = useLanguage();
   const{session,supabaseFetch}=usePatientAuth();
   const[settings,setSettings]=useState<Setting[]>([]);const[drafts,setDrafts]=useState<Record<string,string>>({});
@@ -123,3 +125,10 @@ function settingValue(rows:Setting[],key:string,fallback:unknown){return rows.fi
 function lines(value:string){return value.split(/\r?\n|,/).map(item=>item.trim()).filter(Boolean);}
 function fileBase64(file:File){return new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read file."));reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.readAsDataURL(file);});}
 function formatBytes(value:number){if(value>=1024**3)return `${(value/1024**3).toFixed(1)} GB`;if(value>=1024**2)return `${(value/1024**2).toFixed(1)} MB`;return `${Math.max(0,value/1024).toFixed(1)} KB`;}
+
+export default function AdminControlCenter() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Control center' titleAr='مركز التحكم' />;
+  }
+  return <AdminControlCenterLive />;
+}

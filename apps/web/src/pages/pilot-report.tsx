@@ -5,6 +5,8 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Summary = {
   program_name: string;
@@ -29,7 +31,7 @@ type Summary = {
   lessons_learned: string | null;
 };
 
-export default function PilotReportPage() {
+function PilotReportPageLive() {
   const { t } = useLanguage();
   const [, params] = useRoute("/workspace/pilot-report/:id");
   const id = params?.id;
@@ -195,4 +197,11 @@ function Block({
       <p className="mt-1 text-sm text-muted-foreground">{text || empty}</p>
     </div>
   );
+}
+
+export default function PilotReportPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pilot report' titleAr='تقرير التجربة' />;
+  }
+  return <PilotReportPageLive />;
 }

@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Program={id:string;organization_id:string;name:string;status:string;pilot_phase:string|null;pilot_objective:string|null;success_criteria:string|null;risks:string|null;lessons_learned:string|null;sites_count:number;start_date:string|null;end_date:string|null;target_beneficiaries:number;budget_amount:number|string;spent_amount:number|string;currency:string};
 type Milestone={id:string;title:string;description:string|null;due_date:string|null;status:string;owner_name:string|null};
@@ -18,7 +20,7 @@ const PHASES=["discovery","design","setup","pilot_live","evaluation","scale_read
 const MILESTONE_STATUSES=["planned","in_progress","blocked","completed"];
 const DELIVERABLE_STATUSES=["planned","in_progress","submitted","approved","blocked"];
 
-export default function PilotWorkspacePage(){
+function PilotWorkspacePageLive(){
  const { t } = useLanguage();
  const [,params]=useRoute("/workspace/pilots/:id"); const id=params?.id;
  const {isAuthenticated,session,supabaseFetch}=usePatientAuth();
@@ -43,3 +45,10 @@ function Metric({icon:Icon,label,value}:{icon:any;label:string;value:string}){re
 function Field({label,children}:{label:string;children:any}){return <div><Label>{label}</Label>{children}</div>}
 function WorkCard({title,draft,setDraft,onAdd,children,evidence=false}:{title:string;draft:any;setDraft:any;onAdd:()=>void;children:any;evidence?:boolean}){const { t } = useLanguage();return <Card><CardHeader><CardTitle>{title}</CardTitle></CardHeader><CardContent className="space-y-4"><div className="grid gap-3 rounded-lg border bg-muted/20 p-4 md:grid-cols-2"><Field label={t("Title", "العنوان")}><Input value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></Field><Field label={t("Owner", "المسؤول")}><Input value={draft.owner_name} onChange={e=>setDraft({...draft,owner_name:e.target.value})}/></Field><Field label={t("Due date", "تاريخ الاستحقاق")}><Input type="date" value={draft.due_date} onChange={e=>setDraft({...draft,due_date:e.target.value})}/></Field>{evidence&&<Field label={t("Evidence URL", "رابط الدليل")}><Input value={draft.evidence_url} onChange={e=>setDraft({...draft,evidence_url:e.target.value})}/></Field>}<div className="md:col-span-2"><Field label={t("Description", "الوصف")}><Textarea value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></Field></div><Button onClick={onAdd} disabled={!draft.title.trim()}><Plus className="mr-2 h-4 w-4"/>{t("Add", "إضافة")}</Button></div><div className="space-y-3">{children.length?children:<p className="text-sm text-muted-foreground">{t("Nothing added yet.", "لم يُضف شيء بعد.")}</p>}</div></CardContent></Card>}
 function Item({title,description,meta,status,statuses,onStatus,evidenceUrl}:{title:string;description:string|null;meta:string;status:string;statuses:string[];onStatus:(s:string)=>void;evidenceUrl?:string|null}){const { t } = useLanguage();return <div className="rounded-lg border p-4"><div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between"><div><div className="flex items-center gap-2 font-semibold">{status==="completed"||status==="approved"?<CircleCheck className="h-4 w-4 text-emerald-600"/>:null}{title}</div><div className="mt-1 text-xs text-muted-foreground">{meta}</div>{description&&<p className="mt-2 text-sm text-muted-foreground">{description}</p>}{evidenceUrl&&<a href={evidenceUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-sky-700">{t("View evidence", "عرض الدليل")}<ExternalLink className="h-3 w-3"/></a>}</div><select className="h-9 rounded-md border bg-background px-3 text-sm" value={status} onChange={e=>onStatus(e.target.value)}>{statuses.map(x=><option key={x}>{x}</option>)}</select></div></div>}
+
+export default function PilotWorkspacePage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pilot workspace' titleAr='مساحة التجربة' />;
+  }
+  return <PilotWorkspacePageLive />;
+}

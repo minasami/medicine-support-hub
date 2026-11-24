@@ -195,61 +195,11 @@ export function resolveCompanyRouteSlug(
     );
   return matchingCompany?.slug || resolvedAlias;
 }
-function publicSupabaseContext() {
-  const url = String(import.meta.env.VITE_SUPABASE_URL || "").replace(
-    /\/+$/,
-    "",
-  );
-  const key = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "");
-  if (!url || !key) return null;
-  return {
-    url,
-    headers: {
-      Accept: "application/json",
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-    },
-  };
-}
-
 async function fetchCompanyResolutions(): Promise<
   CompanyDirectoryResolution[]
 > {
-  const context = publicSupabaseContext();
-  if (!context) return [];
-  const select = [
-    "source_company_slug",
-    "canonical_company_slug",
-    "display_name",
-    "company_type",
-    "description",
-    "website_url",
-    "logo_url",
-    "country",
-    "city",
-    "full_address",
-    "contact_email",
-    "mobile_phone",
-    "whatsapp_same_as_mobile",
-    "whatsapp_phone",
-    "is_hidden",
-    "canonical_product_count",
-    "alias_slugs",
-    "portfolio_slugs",
-    "official_verified",
-    "source_is_alias",
-  ].join(",");
-  try {
-    const response = await fetch(
-      `${context.url}/rest/v1/company_directory_resolutions_v1?select=${encodeURIComponent(select)}&limit=5000`,
-      { headers: context.headers },
-    );
-    if (!response.ok) return [];
-    const rows = await response.json();
-    return Array.isArray(rows) ? rows : [];
-  } catch {
-    return [];
-  }
+  // Leftover Supabase view; do not scan /rest/v1 rows during SEO prerender.
+  return [];
 }
 
 function unique(values: Array<string | null | undefined>) {

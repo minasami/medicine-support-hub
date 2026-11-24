@@ -23,6 +23,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Profile = {
   id: string;
@@ -148,7 +150,7 @@ const month = (value: string | null) =>
       }).format(new Date(value))
     : "";
 
-export default function ProfessionalJobs() {
+function ProfessionalJobsLive() {
   const { t } = useLanguage();
   const {
     session,
@@ -1707,4 +1709,11 @@ function SelectField({
       </select>
     </div>
   );
+}
+
+export default function ProfessionalJobs() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='Professional jobs' titleAr='الوظائف المهنية' />;
+  }
+  return <ProfessionalJobsLive />;
 }

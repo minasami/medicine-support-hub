@@ -25,6 +25,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { seoEntityPath } from "@/lib/seo-entities";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type IndustryProfile = {
   id: string;
@@ -134,7 +136,7 @@ function splitList(value: string) {
   return value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
 }
 
-export default function IndustryOpportunityMarketplace() {
+function IndustryOpportunityMarketplaceLive() {
   const { t } = useLanguage();
   const { session, isAuthenticated, supabaseFetch } = usePatientAuth();
   const [profiles, setProfiles] = useState<IndustryProfile[]>([]);
@@ -332,4 +334,11 @@ function Field({ label, value, onChange, type = "text", required = false }: { la
 
 function SelectField({ label, value, values, onChange }: { label: string; value: string; values: string[]; onChange: (value: string) => void }) {
   return <div><Label>{label}</Label><select className="mt-1 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm" value={value} onChange={(event) => onChange(event.target.value)}>{values.map((item) => <option key={item} value={item}>{humanize(item)}</option>)}</select></div>;
+}
+
+export default function IndustryOpportunityMarketplace() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='Industry opportunities' titleAr='فرص الصناعة' />;
+  }
+  return <IndustryOpportunityMarketplaceLive />;
 }

@@ -62,6 +62,7 @@
     "test:product-links": "node --experimental-strip-types --test apps/web/src/lib/catalog-live-links.test.ts apps/web/src/lib/company-profile-fallbacks.test.ts apps/web/src/lib/publication-eligibility.test.ts",
     "test:entity-engagement": "node --experimental-strip-types --test apps/web/src/lib/entity-engagement.test.ts",
     "test:platform-notifications": "node --experimental-strip-types --test apps/web/src/lib/platform-notifications.test.ts",
+    "test:legacy-supabase": "node --experimental-strip-types --test apps/web/src/lib/legacy-supabase-surfaces.test.ts apps/web/src/lib/legacy-rest-query.test.ts",
     "test:company-portfolio": "node --experimental-strip-types --test apps/web/src/lib/company-portfolio.test.ts",
     "test:company-directory": "node --experimental-strip-types --test apps/web/src/lib/company-directory.test.ts",
     "test:company-directory-admin": "node --experimental-strip-types --test functions/company-directory-admin/src/actions.test.js apps/web/src/lib/company-directory.test.ts",

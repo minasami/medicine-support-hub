@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Session = { access_token: string };
 type Profile = { id: string; full_name: string | null; phone: string | null; role: string; is_active: boolean; city?: string | null };
@@ -51,7 +53,7 @@ async function api<T>(path: string, session: Session, init: RequestInit = {}) {
   }
 }
 
-export default function AdminPortal() {
+function AdminPortalLive() {
   const { t } = useLanguage();
   const [session, setSession] = useState<Session | null>(() => getSession());
   const [me, setMe] = useState<Profile | null>(null);
@@ -228,3 +230,10 @@ function Metric({ label, value }: { label: string; value: number }) { return <Ca
 function DataList({ title, icon: Icon, empty, children }: { title: string; icon: typeof Users; empty: string; children: React.ReactNode[] }) { return <div><h3 className="mb-3 flex items-center gap-2 font-semibold"><Icon className="h-4 w-4" />{title}</h3><div className="max-h-[420px] space-y-3 overflow-auto pr-1">{children.length ? children : <p className="text-sm text-muted-foreground">{empty}</p>}</div></div>; }
 function Field({ label, value, onChange, required = false }: { label: string; value: string; onChange: (value: string) => void; required?: boolean }) { return <div><Label>{label}</Label><Input className="mt-1" value={value} onChange={event => onChange(event.target.value)} required={required} /></div>; }
 function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) { return <div><Label>{label}</Label><select className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" value={value} onChange={event => onChange(event.target.value)}>{options.map(option => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}</select></div>; }
+
+export default function AdminPortal() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Admin portal' titleAr='بوابة الإدارة' />;
+  }
+  return <AdminPortalLive />;
+}

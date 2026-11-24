@@ -16,6 +16,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { usePageSeo } from "@/components/route-seo";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 interface PspProgram {
   id: string;
@@ -91,7 +93,7 @@ const INITIAL_PSPS: PspProgram[] = [
   }
 ];
 
-export default function PspDirectoryPage() {
+function PspDirectoryPageLive() {
   const { t } = useLanguage();
   const { session, supabaseFetch } = usePatientAuth();
 
@@ -480,4 +482,11 @@ export default function PspDirectoryPage() {
       </Dialog>
     </div>
   );
+}
+
+export default function PspDirectoryPage() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='Patient support programs' titleAr='برامج دعم المرضى' />;
+  }
+  return <PspDirectoryPageLive />;
 }

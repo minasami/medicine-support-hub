@@ -33,6 +33,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { fetchMedicinesByCanonicalIds } from "@/lib/company-workspace-catalog";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 class SafeBoundary extends Component<
   { children: ReactNode; title: string },
@@ -149,7 +151,7 @@ const scoreClass = (score: number) =>
       ? "bg-amber-100 text-amber-800"
       : "bg-red-100 text-red-800";
 
-export default function AdminIndustryContributions() {
+function AdminIndustryContributionsLive() {
   const { t } = useLanguage();
   const { session, supabaseFetch } = usePatientAuth();
   const [me, setMe] = useState<Profile | null>(null);
@@ -740,4 +742,11 @@ function QueueSection({
       )}
     </section>
   );
+}
+
+export default function AdminIndustryContributions() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Industry contributions admin' titleAr='إدارة مساهمات الصناعة' />;
+  }
+  return <AdminIndustryContributionsLive />;
 }

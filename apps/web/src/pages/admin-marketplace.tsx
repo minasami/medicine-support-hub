@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Profile={id:string;role:string;is_active:boolean};
 type Application={id:string;business_name:string;seller_type:string;country:string|null;city:string|null;work_email:string;contact_phone:string|null;website_url:string|null;license_number:string;license_authority:string|null;license_expiry:string|null;evidence_urls:unknown;service_areas:unknown;advantages:unknown;notes:string|null;status:string;submitted_by:string;created_at:string};
@@ -29,7 +31,7 @@ class MarketplaceBoundary extends Component<{children:ReactNode},{failed:boolean
   render(){if(this.state.failed)return <main className="container mx-auto max-w-xl px-4 py-10"><Alert variant="destructive"><CircleExclamationPoint className="h-4 w-4"/><AlertDescription>Marketplace moderation could not render safely. Refresh the page or return to the platform control center.</AlertDescription></Alert><div className="mt-4 flex gap-2"><Button asChild><Link href="/admin/control-center">Control center</Link></Button><Button asChild variant="outline"><Link href="/marketplace">Public marketplace</Link></Button></div></main>;return this.props.children;}
 }
 
-export default function AdminMarketplace(){return <MarketplaceBoundary><AdminMarketplaceContent/></MarketplaceBoundary>;}
+function AdminMarketplaceLive(){return <MarketplaceBoundary><AdminMarketplaceContent/></MarketplaceBoundary>;}
 
 function AdminMarketplaceContent(){
   const { t } = useLanguage();
@@ -106,3 +108,10 @@ function Metric({label,value}:{label:string;value:number}){return <Card><CardCon
 function Info({label,value}:{label:string;value:string|null|undefined}){return <div><div className="text-xs text-muted-foreground">{label}</div><div className="break-words font-medium">{value||"—"}</div></div>;}
 function money(value:unknown){const number=Number(value);return Number.isFinite(number)?`${number.toLocaleString()} EGP`:"—";}
 function safeNumber(value:unknown){const number=Number(value);return Number.isFinite(number)?number.toLocaleString():"—";}
+
+export default function AdminMarketplace() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Marketplace admin' titleAr='إدارة السوق' />;
+  }
+  return <AdminMarketplaceLive />;
+}

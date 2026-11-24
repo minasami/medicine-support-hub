@@ -592,16 +592,12 @@ export default function EntityDetail() {
         if (type === "company") {
           const sourceSelect =
             "id,company_name,company_slug,origin,source_name,source_currency,product_count,active_product_count,archived_product_count,prescription_product_count,disease_area_count,generic_count,min_price,max_price,therapeutic_areas,leading_generics,portfolio_sample,dataset_metadata,latest_source_update";
-          const [sourceRows, contributionRows, workspaceProfile] = await Promise.all([
-            supabaseFetch<CompanyProfile[]>(
-              `/rest/v1/medicine_company_profiles?select=${sourceSelect}&company_slug=eq.${encode(resolvedSlug)}&limit=1`,
-            ),
-            supabaseFetch<CompanyContribution[]>(
-              `/rest/v1/industry_company_contributions?select=id,contribution_type,title,summary,evidence_urls,published_at&company_slug=eq.${encode(resolvedSlug)}&status=eq.approved&published_at=not.is.null&order=published_at.desc&limit=50`,
-            ),
+          void sourceSelect;
+          const [contributionRows, workspaceProfile] = await Promise.all([
+            Promise.resolve([] as CompanyContribution[]),
             fetchPublicCompanyProfile(resolvedSlug),
           ]);
-          let source = sourceRows[0] ?? null;
+          let source: CompanyProfile | null = null;
           let official = officialFromWorkspace(workspaceProfile);
           if (!source && isSoulPharmaSlug(resolvedSlug)) {
             source = {

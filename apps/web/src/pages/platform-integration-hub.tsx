@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type SourceCoverage = {
   source_name: string;
@@ -231,7 +233,7 @@ const flows = [
   ],
 ];
 
-export default function PlatformIntegrationHub() {
+function PlatformIntegrationHubLive() {
   const { t } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
   const [coverage, setCoverage] = useState<SourceCoverage[]>([]);
@@ -404,4 +406,11 @@ function Info({ label, value }: { label: string; value: unknown }) {
       </div>
     </div>
   );
+}
+
+export default function PlatformIntegrationHub() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Integration hub' titleAr='مركز التكامل' />;
+  }
+  return <PlatformIntegrationHubLive />;
 }

@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Membership = {
   organization_id: string;
@@ -67,7 +69,7 @@ const PRIORITY_AR: Record<string, string> = {
   urgent: "عاجل",
 };
 
-export default function SupportRequestsPage() {
+function SupportRequestsPageLive() {
   const { t } = useLanguage();
   const { isAuthenticated, session, supabaseFetch } = usePatientAuth();
   const [membership, setMembership] = useState<Membership | null>(null);
@@ -469,4 +471,11 @@ export default function SupportRequestsPage() {
       </div>
     </div>
   );
+}
+
+export default function SupportRequestsPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Support requests' titleAr='طلبات الدعم' />;
+  }
+  return <SupportRequestsPageLive />;
 }

@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 import MercorReferralCard from "@/components/MercorReferralCard";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Branch = {
   id: string;
@@ -22,7 +24,7 @@ function branchKey(branch: Branch) {
   return `${branch.branch_name.trim().toLowerCase()}|${(branch.city ?? "").trim().toLowerCase()}`;
 }
 
-export default function PharmacySettings() {
+function PharmacySettingsLive() {
   const { t } = useLanguage();
   const { isAuthenticated, session, supabaseFetch } = usePatientAuth();
   const userId = session?.user?.id;
@@ -216,4 +218,11 @@ export default function PharmacySettings() {
       {isAuthenticated && branches.length > 0 && <MercorReferralCard />}
     </div>
   );
+}
+
+export default function PharmacySettings() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pharmacy settings' titleAr='إعدادات الصيدلية' />;
+  }
+  return <PharmacySettingsLive />;
 }

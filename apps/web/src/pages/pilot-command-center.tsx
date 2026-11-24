@@ -15,6 +15,8 @@ import { useLanguage } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Program = {
   id: string;
@@ -23,7 +25,7 @@ type Program = {
   status: string;
 };
 
-export default function PilotCommandCenterPage() {
+function PilotCommandCenterPageLive() {
   const { t } = useLanguage();
   const [, params] = useRoute("/workspace/pilot-command/:id");
   const id = params?.id;
@@ -185,4 +187,11 @@ export default function PilotCommandCenterPage() {
       </div>
     </div>
   );
+}
+
+export default function PilotCommandCenterPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pilot command center' titleAr='مركز قيادة التجربة' />;
+  }
+  return <PilotCommandCenterPageLive />;
 }

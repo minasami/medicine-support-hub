@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Profile = { id: string; role: string; is_active: boolean; full_name?: string | null };
 type RequestStatus = "pending" | "approved" | "rejected";
@@ -50,7 +52,7 @@ class PhysicianBoundary extends Component<{ children: ReactNode }, { failed: boo
   }
 }
 
-export default function PhysicianPortal() {
+function PhysicianPortalLive() {
   return <PhysicianBoundary><PhysicianPortalContent /></PhysicianBoundary>;
 }
 
@@ -166,3 +168,10 @@ function RequestCard({ request, language, note = "", setNote, saving = false, on
 
 function Metric({ label, value }: { label: string; value: number }) { return <Card><CardContent className="p-5 text-center"><div className="text-3xl font-bold">{value.toLocaleString()}</div><div className="mt-1 text-sm text-muted-foreground">{label}</div></CardContent></Card>; }
 function safeDate(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString(); }
+
+export default function PhysicianPortal() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Physician portal' titleAr='بوابة الطبيب' />;
+  }
+  return <PhysicianPortalLive />;
+}

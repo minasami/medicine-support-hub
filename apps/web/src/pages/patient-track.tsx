@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Clock, Package, CircleCheckBig, Truck, CircleX } from "lucide-react";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type RequestRow = {
   id: number;
@@ -70,7 +72,7 @@ function iconFor(status: string) {
   return Clock;
 }
 
-export default function PatientTrackPage() {
+function PatientTrackPageLive() {
   const { isAuthenticated, supabaseFetch } = usePatientAuth();
   const { t } = useLanguage();
   const [rows, setRows] = useState<RequestRow[]>([]);
@@ -304,4 +306,11 @@ export default function PatientTrackPage() {
       </div>
     </div>
   );
+}
+
+export default function PatientTrackPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Patient tracking' titleAr='تتبع المريض' />;
+  }
+  return <PatientTrackPageLive />;
 }

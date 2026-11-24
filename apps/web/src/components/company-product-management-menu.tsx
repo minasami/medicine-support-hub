@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
 
 type CompanyRelationship = { company_slug: string; company_name: string };
 type Membership = { organization_id: string };
@@ -83,6 +84,31 @@ export function CompanyProductManagementMenu({
   authorizedProfiles?: ManagedProductCompany[];
   cardMenu?: boolean;
 }) {
+  if (!isLegacySurfaceEnabled("contributionForms")) return null;
+  return (
+    <CompanyProductManagementMenuLive
+      canonicalId={canonicalId}
+      productName={productName}
+      relationships={relationships}
+      authorizedProfiles={authorizedProfiles}
+      cardMenu={cardMenu}
+    />
+  );
+}
+
+function CompanyProductManagementMenuLive({
+  canonicalId,
+  productName,
+  relationships,
+  authorizedProfiles,
+  cardMenu = false,
+}: {
+  canonicalId: number;
+  productName: string;
+  relationships: CompanyRelationship[];
+  authorizedProfiles?: ManagedProductCompany[];
+  cardMenu?: boolean;
+}) {
   const { t } = useLanguage();
   const { session, isAuthenticated, supabaseFetch } = usePatientAuth();
   const [profiles, setProfiles] = useState<ManagedProductCompany[]>([]);
@@ -122,11 +148,7 @@ export function CompanyProductManagementMenu({
             ...relationships.map((row) => row.company_slug),
           ]),
         );
-        const resolutions = slugs.length
-          ? await supabaseFetch<Resolution[]>(
-              `/rest/v1/company_directory_resolutions_v1?select=source_company_slug,canonical_company_slug&source_company_slug=in.(${slugs.map(encodeURIComponent).join(",")})`,
-            )
-          : [];
+        const resolutions: Resolution[] = [];
         const canonicalBySlug = new Map(
           resolutions.map((row) => [
             row.source_company_slug,
@@ -169,6 +191,15 @@ export function CompanyProductManagementMenu({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!isLegacySurfaceEnabled("contributionForms")) {
+      setError(
+        t(
+          "Catalog contribution requests are not available yet. Nothing was saved.",
+          "طلبات المساهمة في الكتالوج غير متاحة بعد. لم يتم حفظ أي شيء.",
+        ),
+      );
+      return;
+    }
     if (!session?.user?.id || !selectedProfile || details.trim().length < 10)
       return;
     if (kind === "product_photo_update" && !photo) {

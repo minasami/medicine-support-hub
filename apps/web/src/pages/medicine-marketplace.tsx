@@ -25,6 +25,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Seller = {
   id: string;
@@ -245,7 +247,7 @@ function initialMarketplaceQuery() {
   return params.get("q") || params.get("query") || "";
 }
 
-export default function MedicineMarketplace() {
+function MedicineMarketplaceLive() {
   const [, sellerParams] = useRoute("/marketplace/sellers/:slug");
   const [manageRoute] = useRoute("/marketplace/manage");
   const sellerSlug = sellerParams?.slug ? decodeURIComponent(sellerParams.slug) : null;
@@ -1030,4 +1032,11 @@ function Metric({ label, value }: { label: string; value: number | string }) {
       </CardContent>
     </Card>
   );
+}
+
+export default function MedicineMarketplace() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='Medicine marketplace' titleAr='سوق الدواء' />;
+  }
+  return <MedicineMarketplaceLive />;
 }

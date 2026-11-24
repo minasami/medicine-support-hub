@@ -25,6 +25,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type WorkspaceKind = "clinic" | "pharmacy" | "laboratory" | "radiology";
 type Membership = { organization_id: string; role: string; is_active: boolean };
@@ -119,7 +121,7 @@ const WORKSPACES = {
   },
 };
 
-export default function CareWorkspace() {
+function CareWorkspaceLive() {
   const { t } = useLanguage();
   const { session, supabaseFetch } = usePatientAuth();
   const kind = workspaceKind();
@@ -1454,4 +1456,11 @@ function workspaceKind(): WorkspaceKind {
   if (path.includes("/labs")) return "laboratory";
   if (path.includes("radiology")) return "radiology";
   return "clinic";
+}
+
+export default function CareWorkspace() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Care workspace' titleAr='مساحة الرعاية' />;
+  }
+  return <CareWorkspaceLive />;
 }

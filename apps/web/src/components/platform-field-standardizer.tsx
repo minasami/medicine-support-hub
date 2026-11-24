@@ -12,7 +12,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/lib/i18n";
-import { usePatientAuth } from "@/lib/patient-auth";
 
 type Country = {
   name: string;
@@ -209,7 +208,6 @@ async function fetchCities(query: string, countryCode?: string): Promise<City[]>
 
 export function PlatformFieldStandardizer() {
   const { t } = useLanguage();
-  const { supabaseFetch } = usePatientAuth();
   const [countries, setCountries] = useState<Country[]>(fallbackCountries);
   const [target, setTarget] = useState<TargetFields | null>(null);
   const [countryValue, setCountryValue] = useState("");
@@ -412,28 +410,8 @@ export function PlatformFieldStandardizer() {
     nativeSetValue(target?.country || null, finalCountry);
     nativeSetValue(target?.city || null, finalCity);
 
-    if (selectedCity) {
-      try {
-        await supabaseFetch("/rest/v1/rpc/register_reference_location", {
-          method: "POST",
-          body: JSON.stringify({
-            p_geoname_id: selectedCity.id,
-            p_name: selectedCity.name,
-            p_country: selectedCity.country,
-            p_country_code: selectedCity.countryCode,
-            p_admin1: selectedCity.admin1 || null,
-            p_admin1_code: selectedCity.admin1Code || null,
-            p_latitude: selectedCity.latitude,
-            p_longitude: selectedCity.longitude,
-            p_timezone: selectedCity.timezone || null,
-            p_population: selectedCity.population,
-            p_source: "open_meteo_geocoding",
-          }),
-        });
-      } catch {
-        // Location remains usable in the form even when reference enrichment is temporarily unavailable.
-      }
-    }
+    // Leftover Supabase RPC register_reference_location has no Appwrite equivalent.
+    // The chosen city/country is still applied to the form fields above.
     setTarget(null);
   }
 

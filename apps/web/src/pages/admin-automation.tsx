@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 import { AutomationRuleStudio } from "@/components/automation-rule-studio";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type HealthRow={id:string;job_key:string;display_name:string;description:string;handler:string;enabled:boolean;safety_level:string;requires_human_approval:boolean;cadence_minutes:number;last_enqueued_at:string|null;next_run_at:string;latest_status:string|null;latest_queued_at:string|null;latest_started_at:string|null;latest_completed_at:string|null;latest_error:string|null;health:string};
 type RunRow={id:string;job_id:string;status:string;trigger_source:string;error_message:string|null;queued_at:string;started_at:string|null;completed_at:string|null};
@@ -17,7 +19,7 @@ const arrayOf=<T,>(value:unknown):T[]=>Array.isArray(value)?value:[];
 const humanize=(value:unknown)=>String(value||"unknown").replaceAll("_"," ").replace(/\b\w/g,letter=>letter.toUpperCase());
 const tone=(health:string)=>health==="healthy"?"default":health==="attention"||health==="overdue"?"destructive":"secondary" as const;
 
-export default function AdminAutomation(){
+function AdminAutomationLive(){
  const { t } = useLanguage();
  const{session,supabaseFetch}=usePatientAuth();
  const[me,setMe]=useState<Profile|null>(null);const[jobs,setJobs]=useState<HealthRow[]>([]);const[runs,setRuns]=useState<RunRow[]>([]);
@@ -37,3 +39,10 @@ export default function AdminAutomation(){
 }
 function Metric({label,value}:{label:string;value:number}){return <Card><CardContent className="p-5"><div className="text-3xl font-bold">{value.toLocaleString()}</div><div className="mt-1 text-sm text-muted-foreground">{label}</div></CardContent></Card>;}
 function Info({label,value}:{label:string;value:string}){return <div><div className="text-xs text-muted-foreground">{label}</div><div className="font-medium break-words">{value||"—"}</div></div>;}
+
+export default function AdminAutomation() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Automation admin' titleAr='إدارة الأتمتة' />;
+  }
+  return <AdminAutomationLive />;
+}

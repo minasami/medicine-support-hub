@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 interface CommentRow {
   id: string;
@@ -58,7 +60,7 @@ const humanize = (value: any) =>
     .replaceAll("_", " ")
     .replace(/\b\w/g, (character) => character.toUpperCase());
 
-export default function AdminCommunity() {
+function AdminCommunityLive() {
   const { t } = useLanguage();
   const { session, supabaseFetch } = usePatientAuth();
   const [comments, setComments] = useState<CommentRow[]>([]);
@@ -174,4 +176,11 @@ export default function AdminCommunity() {
       </div>
     </main>
   );
+}
+
+export default function AdminCommunity() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Community admin' titleAr='إدارة المجتمع' />;
+  }
+  return <AdminCommunityLive />;
 }

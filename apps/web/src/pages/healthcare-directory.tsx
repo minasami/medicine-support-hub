@@ -23,6 +23,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type EntityType =
   | "physician"
@@ -154,7 +156,7 @@ const emptyApplication = {
 const emptyMessage = { subject: "", message: "", email: "", phone: "" };
 const emptyAppointment = { requestedStart: "", reason: "" };
 
-export default function HealthcareDirectory() {
+function HealthcareDirectoryLive() {
   const { t } = useLanguage();
   const { session, isAuthenticated, supabaseFetch } = usePatientAuth();
   const key =
@@ -934,4 +936,11 @@ function humanize(value: string) {
   return value
     .replaceAll("_", " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+export default function HealthcareDirectory() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='Healthcare directory' titleAr='دليل الرعاية الصحية' />;
+  }
+  return <HealthcareDirectoryLive />;
 }

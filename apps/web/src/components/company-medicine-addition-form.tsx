@@ -1,5 +1,7 @@
 import { useState, FormEvent, useEffect, useMemo, useCallback } from "react";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailableNotice } from "@/components/legacy-unavailable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -62,6 +64,31 @@ const DEFAULT_ROUTE = "Oral";
 const DEFAULT_CATEGORY = "Prescription Medicines";
 
 export function CompanyMedicineAdditionForm({
+  companySlug,
+  companyName,
+}: {
+  companySlug?: string;
+  companyName?: string;
+}) {
+  if (!isLegacySurfaceEnabled("contributionForms")) {
+    return (
+      <LegacyUnavailableNotice
+        titleEn="Catalog contribution forms are not available yet"
+        titleAr="نماذج المساهمة في الكتالوج غير متاحة بعد"
+        bodyEn="The public company profile and existing catalog remain available. This form is hidden so it cannot report a successful publish when nothing was saved."
+        bodyAr="الملف العام للشركة والكتالوج الحالي ما زالا متاحين. هذا النموذج مخفي حتى لا يظهر نجاح النشر عندما لا يتم حفظ شيء."
+      />
+    );
+  }
+  return (
+    <CompanyMedicineAdditionFormLive
+      companySlug={companySlug}
+      companyName={companyName}
+    />
+  );
+}
+
+function CompanyMedicineAdditionFormLive({
   companySlug,
   companyName,
 }: {

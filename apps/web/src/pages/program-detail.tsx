@@ -20,6 +20,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Program = {
   id: string;
@@ -76,7 +78,7 @@ const STATUS_AR: Record<string, string> = {
   archived: "مؤرشف",
 };
 
-export default function ProgramDetailPage() {
+function ProgramDetailPageLive() {
   const { t } = useLanguage();
   const [, params] = useRoute("/workspace/programs/:id");
   const programId = params?.id;
@@ -606,4 +608,11 @@ export default function ProgramDetailPage() {
       )}
     </div>
   );
+}
+
+export default function ProgramDetailPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Program workspace' titleAr='مساحة البرنامج' />;
+  }
+  return <ProgramDetailPageLive />;
 }

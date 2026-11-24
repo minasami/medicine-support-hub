@@ -7,6 +7,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Readiness = {
   program_id: string;
@@ -31,7 +33,7 @@ type ProgramDetail = {
 };
 type ReadinessCheck = readonly [label: string, done: boolean];
 
-export default function PilotReadinessPage() {
+function PilotReadinessPageLive() {
   const { t } = useLanguage();
   const [, params] = useRoute("/workspace/pilot-readiness/:id");
   const id = params?.id;
@@ -193,4 +195,11 @@ export default function PilotReadinessPage() {
       )}
     </div>
   );
+}
+
+export default function PilotReadinessPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pilot readiness' titleAr='جاهزية التجربة' />;
+  }
+  return <PilotReadinessPageLive />;
 }

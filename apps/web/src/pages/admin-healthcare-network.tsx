@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Profile = { id: string; role: string; is_active: boolean };
 type Application = {
@@ -64,7 +66,7 @@ type Contract = {
 type Organization = { id: string; name: string; organization_type: string };
 const ADMIN_ROLES = new Set(["admin", "platform_admin", "super_admin"]);
 
-export default function AdminHealthcareNetwork() {
+function AdminHealthcareNetworkLive() {
   const { session, supabaseFetch } = usePatientAuth();
   const [me, setMe] = useState<Profile | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -685,4 +687,11 @@ function messageOf(cause: unknown) {
   return cause instanceof Error
     ? cause.message
     : "The operation could not be completed.";
+}
+
+export default function AdminHealthcareNetwork() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Healthcare network admin' titleAr='إدارة شبكة الرعاية' />;
+  }
+  return <AdminHealthcareNetworkLive />;
 }
