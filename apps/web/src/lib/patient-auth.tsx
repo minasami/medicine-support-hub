@@ -15,12 +15,15 @@ import {
 } from "./legacy-rest-query";
 import {
   ORGANIZATION_MEMBERS_COLLECTION,
+  ORGANIZATION_MEMBERS_READ_CAP,
   USER_PROFILES_COLLECTION,
   USER_PROFILES_READ_CAP,
+  applyOrganizationMemberFilters,
   displayNameFromProfileBody,
-  filterMappedMembers,
   isOrganizationMembersPath,
+  isPlainObject,
   isUserProfilesRestPath,
+  isValidAppwriteDocumentId,
   mapOrganizationMemberDoc,
   mapUserProfileDoc,
   parseOrganizationMembersQuery,
@@ -290,7 +293,7 @@ function filterFallbackMedicines(body: any) {
   }));
 }
 
-async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<any> {
+async function tryAppwriteFetch(path: string, init: RequestInit = {}, sessionUserId?: string | null): Promise<any> {
   const db = appwriteDatabases;
   const method = String(init.method || "GET").toUpperCase();
 
@@ -685,7 +688,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     }
     if (db && APPWRITE_PROJECT_ID) {
       try {
-        const filters: any[] = [AppwriteQuery.limit(query.limit)];
+        const filters: any[] = [AppwriteQuery.limit(ORGANIZATION_MEMBERS_READ_CAP)];
         if (query.kind === "by_user") {
           filters.push(AppwriteQuery.equal("external_user_id", query.externalUserId));
           if (query.organizationId) {
@@ -699,9 +702,9 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
           ORGANIZATION_MEMBERS_COLLECTION,
           filters,
         );
-        return filterMappedMembers(
+        return applyOrganizationMemberFilters(
           (res.documents || []).map((doc: any) => mapOrganizationMemberDoc(doc)),
-          query.isActive,
+          query,
         );
       } catch {}
     }
@@ -732,18 +735,34 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     }
 
     if (method === "POST" || method === "PATCH") {
-      let body: Record<string, unknown> = {};
+      let body: unknown = {};
       try {
         body = init.body ? JSON.parse(String(init.body)) : {};
       } catch {
         return APPWRITE_UNSUPPORTED;
       }
-      if (unsavableProfileWrites(body).length) {
+      if (!isPlainObject(body) || unsavableProfileWrites(body).length) {
         return APPWRITE_UNSUPPORTED;
       }
-      const userId = String(body.id || body.user_id || "").trim();
+      const pathUser = parseUserProfilesQuery(path);
+      const bodyUser = String(body.id || body.user_id || "").trim();
+      let userId = "";
+      if (pathUser.kind === "by_user") {
+        userId = pathUser.userId;
+        if (bodyUser && bodyUser !== userId) return APPWRITE_UNSUPPORTED;
+      } else if (bodyUser) {
+        userId = bodyUser;
+      }
       const displayName = displayNameFromProfileBody(body);
-      if (!db || !APPWRITE_PROJECT_ID || !userId || displayName === undefined) {
+      if (
+        !db ||
+        !APPWRITE_PROJECT_ID ||
+        !sessionUserId ||
+        !userId ||
+        userId !== sessionUserId ||
+        !isValidAppwriteDocumentId(userId) ||
+        displayName === undefined
+      ) {
         return APPWRITE_UNSUPPORTED;
       }
       try {
@@ -762,6 +781,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
           );
           return [mapUserProfileDoc(updated as any)];
         }
+        if (method === "PATCH") return APPWRITE_UNSUPPORTED;
         const created = await db.createDocument(
           APPWRITE_DATABASE_ID,
           USER_PROFILES_COLLECTION,
@@ -1117,7 +1137,7 @@ export function PatientAuthProvider({
 
     let appwriteRes: unknown;
     try {
-      appwriteRes = await tryAppwriteFetch(path, init);
+      appwriteRes = await tryAppwriteFetch(path, init, session?.user?.id);
       if (appwriteRes && appwriteRes !== APPWRITE_UNSUPPORTED) return appwriteRes as T;
     } catch (err) {
       console.warn("Appwrite Interceptor fallback notice:", err);

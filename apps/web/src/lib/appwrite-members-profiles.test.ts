@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  applyOrganizationMemberFilters,
   displayNameFromProfileBody,
-  filterMappedMembers,
   isOrganizationMembersPath,
   isUserProfilesRestPath,
+  isValidAppwriteDocumentId,
   mapOrganizationMemberDoc,
   mapUserProfileDoc,
   parseOrganizationMembersQuery,
@@ -37,6 +38,15 @@ describe("Appwrite organization members and user profiles adapters", () => {
       assert.equal(byPair.organizationId, "org-1");
     }
 
+    const byEmailAndOrg = parseOrganizationMembersQuery(
+      "/rest/v1/organization_members?email=eq.a@example.com&organization_id=eq.org-1",
+    );
+    assert.equal(byEmailAndOrg.kind, "by_email");
+    if (byEmailAndOrg.kind === "by_email") {
+      assert.equal(byEmailAndOrg.email, "a@example.com");
+      assert.equal(byEmailAndOrg.organizationId, "org-1");
+    }
+
     assert.equal(
       parseOrganizationMembersQuery(
         "/rest/v1/organization_members?organization_id=eq.org-1&limit=200",
@@ -47,10 +57,22 @@ describe("Appwrite organization members and user profiles adapters", () => {
       parseOrganizationMembersQuery("/rest/v1/organization_members?order=created_at.desc&limit=200").kind,
       "unsupported",
     );
+    assert.equal(
+      parseOrganizationMembersQuery("/rest/v1/organization_members?user_id=in.(u1,u2)").kind,
+      "unsupported",
+    );
+    assert.equal(
+      parseOrganizationMembersQuery("/rest/v1/organization_members?user_id=eq.u1&is_active=neq.true").kind,
+      "unsupported",
+    );
+    assert.equal(
+      parseOrganizationMembersQuery("/rest/v1/organization_members?user_id=eq.u1&role=eq.admin").kind,
+      "unsupported",
+    );
   });
 
-  it("maps member docs to the leftover user_id shape without inventing an organizations join", () => {
-    const mapped = mapOrganizationMemberDoc({
+  it("maps member docs and applies is_active and organization filters after the capped read", () => {
+    const activeOrg1 = mapOrganizationMemberDoc({
       $id: "mem1",
       organization_id: "org-1",
       team_id: "team-1",
@@ -60,19 +82,29 @@ describe("Appwrite organization members and user profiles adapters", () => {
       is_active: true,
       company_slug: "acme",
     });
-    assert.equal(mapped.user_id, "user-1");
-    assert.equal(mapped.organization_id, "org-1");
-    assert.equal("organizations" in mapped, false);
-    assert.deepEqual(
-      filterMappedMembers(
-        [mapped, { ...mapped, id: "mem2", is_active: false }],
-        true,
-      ).map((row) => row.id),
-      ["mem1"],
-    );
+    const inactive = { ...activeOrg1, id: "mem2", is_active: false };
+    const otherOrg = { ...activeOrg1, id: "mem3", organization_id: "org-2" };
+    assert.equal(activeOrg1.user_id, "user-1");
+    assert.equal("organizations" in activeOrg1, false);
+
+    const activeOnly = applyOrganizationMemberFilters([inactive, activeOrg1], {
+      kind: "by_user",
+      externalUserId: "user-1",
+      isActive: true,
+      limit: 1,
+    });
+    assert.deepEqual(activeOnly.map((row) => row.id), ["mem1"]);
+
+    const scoped = applyOrganizationMemberFilters([otherOrg, activeOrg1], {
+      kind: "by_email",
+      email: "a@example.com",
+      organizationId: "org-1",
+      limit: 25,
+    });
+    assert.deepEqual(scoped.map((row) => row.id), ["mem1"]);
   });
 
-  it("maps session profile reads by user id and refuses unsavable profile writes", () => {
+  it("maps session profile reads by user id and allowlists profile writes", () => {
     assert.equal(
       isUserProfilesRestPath(
         "/rest/v1/profiles?select=id,full_name,role&id=eq.user-1&limit=1",
@@ -96,6 +128,7 @@ describe("Appwrite organization members and user profiles adapters", () => {
       ).kind,
       "unsupported",
     );
+    assert.equal(parseUserProfilesQuery("/rest/v1/profiles?id=in.(u1,u2)").kind, "unsupported");
 
     const profile = mapUserProfileDoc({
       $id: "prof1",
@@ -111,6 +144,12 @@ describe("Appwrite organization members and user profiles adapters", () => {
     assert.deepEqual(unsavableProfileWrites({ id: "user-1", full_name: "Mina", phone: null }), []);
     assert.deepEqual(unsavableProfileWrites({ phone: "0100" }), ["phone"]);
     assert.deepEqual(unsavableProfileWrites({ role: "admin" }), ["role"]);
+    assert.deepEqual(unsavableProfileWrites({ role: "" }), ["role"]);
+    assert.deepEqual(unsavableProfileWrites({ username: "mina" }), ["username"]);
+    assert.deepEqual(unsavableProfileWrites({ email: "a@b.com", full_name: "Mina" }), ["email"]);
+    assert.deepEqual(unsavableProfileWrites(["not-an-object"]), ["<invalid>"]);
     assert.equal(displayNameFromProfileBody({ full_name: "Mina" }), "Mina");
+    assert.equal(isValidAppwriteDocumentId("user-1"), true);
+    assert.equal(isValidAppwriteDocumentId("in.(u1,u2)"), false);
   });
 });

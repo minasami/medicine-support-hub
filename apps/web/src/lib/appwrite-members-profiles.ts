@@ -5,21 +5,19 @@ export const USER_PROFILES_COLLECTION = "user_profiles";
 export const ORGANIZATION_MEMBERS_READ_CAP = 25;
 export const USER_PROFILES_READ_CAP = 1;
 
-const UNSAVABLE_PROFILE_FIELDS = [
-  "phone",
-  "address",
-  "birthdate",
-  "city",
-  "gender",
-  "emergency_contact_name",
-  "emergency_contact_phone",
+const ALLOWED_PROFILE_WRITE_KEYS = new Set(["id", "user_id", "full_name", "display_name"]);
+const MEMBER_QUERY_KEYS = new Set([
+  "select",
+  "limit",
+  "user_id",
+  "external_user_id",
+  "organization_id",
+  "email",
   "is_active",
-  "role",
-  "is_verified_pharmacist",
-  "trust_score",
-  "annotation_points",
-  "annotation_streak",
-] as const;
+]);
+const PROFILE_QUERY_KEYS = new Set(["select", "limit", "id", "user_id", "on_conflict"]);
+
+export const APPWRITE_DOCUMENT_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/;
 
 export function isOrganizationMembersPath(path: string): boolean {
   const base = restPathname(path);
@@ -33,8 +31,24 @@ export function isUserProfilesRestPath(path: string): boolean {
   return restPathname(path) === "/rest/v1/profiles";
 }
 
-function eqParam(params: URLSearchParams, key: string): string {
-  return (params.get(key) || "").replace(/^eq\./, "").trim();
+export function isValidAppwriteDocumentId(value: string): boolean {
+  return APPWRITE_DOCUMENT_ID_RE.test(value);
+}
+
+function hasUnsupportedKeys(params: URLSearchParams, allowed: Set<string>): boolean {
+  for (const key of params.keys()) {
+    if (!allowed.has(key)) return true;
+  }
+  return false;
+}
+
+/** Returns the eq. value, null if the param is absent, or false if the operator is not eq. */
+function readEqParam(params: URLSearchParams, key: string): string | null | false {
+  const raw = params.get(key);
+  if (raw == null || raw === "") return null;
+  if (!raw.startsWith("eq.")) return false;
+  const value = raw.slice(3).trim();
+  return value ? value : false;
 }
 
 export type OrganizationMembersQuery =
@@ -48,6 +62,7 @@ export type OrganizationMembersQuery =
   | {
       kind: "by_email";
       email: string;
+      organizationId?: string;
       isActive?: boolean;
       limit: number;
     }
@@ -55,12 +70,23 @@ export type OrganizationMembersQuery =
 
 export function parseOrganizationMembersQuery(path: string): OrganizationMembersQuery {
   const params = new URLSearchParams(path.split("?")[1] || "");
-  const externalUserId = eqParam(params, "user_id") || eqParam(params, "external_user_id");
-  const organizationId = eqParam(params, "organization_id");
-  const email = eqParam(params, "email");
-  const isActiveRaw = eqParam(params, "is_active").toLowerCase();
-  const isActive =
-    isActiveRaw === "true" ? true : isActiveRaw === "false" ? false : undefined;
+  if (hasUnsupportedKeys(params, MEMBER_QUERY_KEYS)) return { kind: "unsupported" };
+
+  const externalUserId = readEqParam(params, "user_id") ?? readEqParam(params, "external_user_id");
+  const organizationId = readEqParam(params, "organization_id");
+  const email = readEqParam(params, "email");
+  const isActiveRaw = params.get("is_active");
+  let isActive: boolean | undefined;
+  if (isActiveRaw != null && isActiveRaw !== "") {
+    if (isActiveRaw === "eq.true") isActive = true;
+    else if (isActiveRaw === "eq.false") isActive = false;
+    else return { kind: "unsupported" };
+  }
+
+  if (externalUserId === false || organizationId === false || email === false) {
+    return { kind: "unsupported" };
+  }
+
   const limit = clampLimit(
     params.get("limit") || ORGANIZATION_MEMBERS_READ_CAP,
     ORGANIZATION_MEMBERS_READ_CAP,
@@ -77,9 +103,14 @@ export function parseOrganizationMembersQuery(path: string): OrganizationMembers
     };
   }
   if (email) {
-    return { kind: "by_email", email, isActive, limit };
+    return {
+      kind: "by_email",
+      email,
+      organizationId: organizationId || undefined,
+      isActive,
+      limit,
+    };
   }
-  // organization_id alone has no single-column index. Do not scan.
   return { kind: "unsupported" };
 }
 
@@ -114,12 +145,18 @@ export function mapOrganizationMemberDoc(
   };
 }
 
-export function filterMappedMembers(
+export function applyOrganizationMemberFilters(
   rows: MappedOrganizationMember[],
-  isActive?: boolean,
+  query: Extract<OrganizationMembersQuery, { kind: "by_user" | "by_email" }>,
 ): MappedOrganizationMember[] {
-  if (isActive === undefined) return rows;
-  return rows.filter((row) => row.is_active === isActive);
+  let out = rows;
+  if (query.isActive !== undefined) {
+    out = out.filter((row) => row.is_active === query.isActive);
+  }
+  if (query.organizationId) {
+    out = out.filter((row) => row.organization_id === query.organizationId);
+  }
+  return out.slice(0, query.limit);
 }
 
 export type UserProfilesQuery =
@@ -128,7 +165,9 @@ export type UserProfilesQuery =
 
 export function parseUserProfilesQuery(path: string): UserProfilesQuery {
   const params = new URLSearchParams(path.split("?")[1] || "");
-  const userId = eqParam(params, "id") || eqParam(params, "user_id");
+  if (hasUnsupportedKeys(params, PROFILE_QUERY_KEYS)) return { kind: "unsupported" };
+  const userId = readEqParam(params, "id") ?? readEqParam(params, "user_id");
+  if (userId === false) return { kind: "unsupported" };
   if (!userId) return { kind: "unsupported" };
   return { kind: "by_user", userId };
 }
@@ -167,11 +206,15 @@ export function mapUserProfileDoc(doc: Record<string, unknown>): MappedUserProfi
   };
 }
 
-export function unsavableProfileWrites(body: Record<string, unknown>): string[] {
-  return UNSAVABLE_PROFILE_FIELDS.filter((key) => {
-    const value = body[key];
-    return value !== undefined && value !== null && String(value).trim() !== "";
-  });
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+export function unsavableProfileWrites(body: unknown): string[] {
+  if (!isPlainObject(body)) return ["<invalid>"];
+  return Object.keys(body).filter(
+    (key) => !ALLOWED_PROFILE_WRITE_KEYS.has(key) && body[key] !== undefined && body[key] !== null,
+  );
 }
 
 export function displayNameFromProfileBody(
