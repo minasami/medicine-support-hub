@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Organization = {
   id: string;
@@ -38,7 +40,7 @@ const ORG_TYPES = [
 const SELECT =
   "id,name,organization_type,city,country,contact_email,contact_phone,notes,is_active";
 
-export default function PlatformAdmin() {
+function PlatformAdminLive() {
   const { t } = useLanguage();
   const { isAuthenticated, profile, supabaseFetch } = usePatientAuth();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
@@ -305,4 +307,11 @@ export default function PlatformAdmin() {
       </div>
     </div>
   );
+}
+
+export default function PlatformAdmin() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Platform admin' titleAr='إدارة المنصة' />;
+  }
+  return <PlatformAdminLive />;
 }

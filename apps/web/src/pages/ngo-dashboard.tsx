@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 import {
   ChartColumn,
   ClipboardList,
@@ -59,7 +61,7 @@ function toNumber(value: number | string | null | undefined) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export default function NgoDashboard() {
+function NgoDashboardLive() {
   const { t } = useLanguage();
   const { isAuthenticated, session, supabaseFetch } = usePatientAuth();
   const [member, setMember] = useState<NgoMember | null>(null);
@@ -475,4 +477,11 @@ export default function NgoDashboard() {
       </Card>
     </div>
   );
+}
+
+export default function NgoDashboard() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='NGO dashboard' titleAr='لوحة المنظمة' />;
+  }
+  return <NgoDashboardLive />;
 }

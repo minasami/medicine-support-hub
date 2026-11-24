@@ -6,10 +6,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
 
 type Availability={id:string;medicine_name:string;channel_type:string;channel_name:string;country:string|null;governorate:string|null;city:string|null;area:string|null;availability_status:string;representative_name:string|null};
 type Representative={id:string;organization_id:string;full_name:string;role_title:string|null;country:string|null;governorate:string|null;city:string|null;area:string|null};
 export function CompanyDistributionNetwork({companyProfileId}:{companyProfileId:string}){
+ if(!isLegacySurfaceEnabled("companyDistribution")) return null;
+ return <CompanyDistributionNetworkLive companyProfileId={companyProfileId}/>;
+}
+function CompanyDistributionNetworkLive({companyProfileId}:{companyProfileId:string}){
  const {isAuthenticated,session,supabaseFetch}=usePatientAuth(); const [items,setItems]=useState<Availability[]>([]);const [reps,setReps]=useState<Representative[]>([]);const [selected,setSelected]=useState<Representative|null>(null);const [subject,setSubject]=useState("");const [body,setBody]=useState("");const [message,setMessage]=useState("");
  useEffect(()=>{Promise.all([supabaseFetch<Availability[]>(`/rest/v1/medicine_distribution_availability?select=id,medicine_name,channel_type,channel_name,country,governorate,city,area,availability_status,representative_name&company_profile_id=eq.${companyProfileId}&status=eq.approved&order=created_at.desc&limit=50`),supabaseFetch<Representative[]>(`/rest/v1/company_area_representatives?select=id,organization_id,full_name,role_title,country,governorate,city,area&company_profile_id=eq.${companyProfileId}&status=eq.approved&is_public=eq.true&order=full_name`)]).then(([a,r])=>{setItems(Array.isArray(a)?a:[]);setReps(Array.isArray(r)?r:[])}).catch(()=>{});},[companyProfileId,supabaseFetch]);
  async function send(e:React.FormEvent){e.preventDefault();if(!selected||!session?.user?.id)return;try{await supabaseFetch("/rest/v1/company_representative_messages",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({representative_id:selected.id,organization_id:selected.organization_id,sender_user_id:session.user.id,subject,body})});setSubject("");setBody("");setSelected(null);setMessage("Your private message was sent through Medicine Support Hub.");}catch(error){setMessage(error instanceof Error?error.message:"Message could not be sent.")}}

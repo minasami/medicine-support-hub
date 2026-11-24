@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConnectedNextActions } from "@/components/connected-next-actions";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Node = { node_type: string; node_key: string; label: string; href: string | null; parent_key: string | null; weight: number };
 type Edge = { source_key: string; target_key: string; relation: string; weight: number };
@@ -30,7 +32,7 @@ function uniqueEdges(rows: Edge[]) {
   return [...map.values()];
 }
 
-export default function PlatformNetwork() {
+function PlatformNetworkLive() {
   const { t } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
   const [nodes, setNodes] = useState<Node[]>([]);
@@ -87,4 +89,11 @@ export default function PlatformNetwork() {
 
 function Metric({ label, value }: { label: string; value: number }) {
   return <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">{label}</div><div className="text-2xl font-bold">{value.toLocaleString()}</div></CardContent></Card>;
+}
+
+export default function PlatformNetwork() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Platform network graph' titleAr='شبكة المنصة' />;
+  }
+  return <PlatformNetworkLive />;
 }

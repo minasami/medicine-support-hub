@@ -17,6 +17,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Summary = {
   program_id: string;
@@ -45,7 +47,7 @@ type Summary = {
   lessons_learned: string | null;
 };
 
-export default function PilotExecutiveSummaryPage() {
+function PilotExecutiveSummaryPageLive() {
   const { t } = useLanguage();
   const [, params] = useRoute("/workspace/pilot-executive/:id");
   const id = params?.id;
@@ -279,4 +281,11 @@ function Block({
       <p className="mt-1 text-sm text-muted-foreground">{text || empty}</p>
     </div>
   );
+}
+
+export default function PilotExecutiveSummaryPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pilot executive summary' titleAr='الملخص التنفيذي للتجربة' />;
+  }
+  return <PilotExecutiveSummaryPageLive />;
 }

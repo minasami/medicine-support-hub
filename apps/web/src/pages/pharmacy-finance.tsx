@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { downloadCsv } from "@/lib/csv-export";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Branch = {
   id: string;
@@ -35,7 +37,7 @@ function normalize(value: string | null | undefined) {
   return (value ?? "").trim().toLowerCase();
 }
 
-export default function PharmacyFinance() {
+function PharmacyFinanceLive() {
   const { t } = useLanguage();
   const { isAuthenticated, session, supabaseFetch } = usePatientAuth();
   const userId = session?.user?.id;
@@ -479,4 +481,11 @@ function Metric({ label, value }: { label: string; value: number }) {
       </CardContent>
     </Card>
   );
+}
+
+export default function PharmacyFinance() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pharmacy finance' titleAr='مالية الصيدلية' />;
+  }
+  return <PharmacyFinanceLive />;
 }

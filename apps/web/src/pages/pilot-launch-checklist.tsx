@@ -6,6 +6,8 @@ import { useLanguage } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Readiness = {
   program_name: string;
@@ -23,7 +25,7 @@ type Readiness = {
   end_date: string | null;
 };
 
-export default function PilotLaunchChecklistPage() {
+function PilotLaunchChecklistPageLive() {
   const { t } = useLanguage();
   const [, params] = useRoute("/workspace/pilot-launch/:id");
   const id = params?.id;
@@ -177,4 +179,11 @@ export default function PilotLaunchChecklistPage() {
       )}
     </div>
   );
+}
+
+export default function PilotLaunchChecklistPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pilot launch checklist' titleAr='قائمة إطلاق التجربة' />;
+  }
+  return <PilotLaunchChecklistPageLive />;
 }

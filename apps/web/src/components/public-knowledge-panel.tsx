@@ -75,11 +75,7 @@ export function PublicKnowledgePanel({
 
     async function loadCompanyContact() {
       try {
-        const resolutionRows = await supabaseFetch<Array<{ canonical_company_slug: string }>>(
-          `/rest/v1/company_directory_resolutions_v1?select=canonical_company_slug&source_company_slug=eq.${encodeURIComponent(sourceSlug)}&limit=1`,
-        );
-        const canonicalSlug = resolutionRows?.[0]?.canonical_company_slug || sourceSlug;
-        const profile = await fetchPublicCompanyProfile(canonicalSlug);
+        const profile = await fetchPublicCompanyProfile(sourceSlug);
         if (!cancelled) {
           setCompanyContact(profile ? {
             display_name: profile.display_name,

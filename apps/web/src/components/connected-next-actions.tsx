@@ -3,6 +3,7 @@ import { Network } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
 
 type RelatedAction = {
   related_title: string;
@@ -12,6 +13,10 @@ type RelatedAction = {
 };
 
 export function ConnectedNextActions({ contextType, contextKey, title }: { contextType: string; contextKey: string; title?: string }) {
+  if (!isLegacySurfaceEnabled("publicDirectories")) return null;
+  return <ConnectedNextActionsLive contextType={contextType} contextKey={contextKey} title={title} />;
+}
+function ConnectedNextActionsLive({ contextType, contextKey, title }: { contextType: string; contextKey: string; title?: string }) {
   const { t } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
   const [actions, setActions] = useState<RelatedAction[]>([]);

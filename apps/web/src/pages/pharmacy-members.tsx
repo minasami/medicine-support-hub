@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { downloadCsv } from "@/lib/csv-export";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Branch = { id: string; branch_name: string; city: string | null };
 type Member = {
@@ -33,7 +35,7 @@ const ROLE_AR: Record<string, string> = {
   inactive: "غير نشط",
 };
 
-export default function PharmacyMembers() {
+function PharmacyMembersLive() {
   const { t } = useLanguage();
   const { isAuthenticated, session, supabaseFetch } = usePatientAuth();
   const userId = session?.user?.id;
@@ -405,4 +407,11 @@ export default function PharmacyMembers() {
       </Card>
     </div>
   );
+}
+
+export default function PharmacyMembers() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pharmacy members' titleAr='أعضاء الصيدلية' />;
+  }
+  return <PharmacyMembersLive />;
 }

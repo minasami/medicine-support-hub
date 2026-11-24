@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { AdminDrugEyeRefresh } from "@/components/admin-drugeye-refresh";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type EnrichmentResult = {
   medicine?: { id: number; name_en: string | null; name_ar: string | null };
@@ -71,7 +73,7 @@ function matchValue(value: unknown) {
   return String(value ?? "");
 }
 
-export default function MedicineEnrichmentAdmin() {
+function MedicineEnrichmentAdminLive() {
   const { t } = useLanguage();
   const { session, supabaseFetch } = usePatientAuth();
   const [medicineId, setMedicineId] = useState("");
@@ -366,4 +368,11 @@ function Metric({ label, value }: { label: string; value: number }) {
 
 function Info({ label, value }: { label: string; value: string }) {
   return <div><div className="text-xs text-muted-foreground">{label}</div><div className="font-medium break-words">{value || "—"}</div></div>;
+}
+
+export default function MedicineEnrichmentAdmin() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Medicine enrichment admin' titleAr='إدارة إثراء الأدوية' />;
+  }
+  return <MedicineEnrichmentAdminLive />;
 }

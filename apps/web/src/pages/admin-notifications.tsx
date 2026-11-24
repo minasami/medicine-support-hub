@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 const topics = [
   "platform_updates",
@@ -23,7 +25,7 @@ const humanize = (value: any) =>
     .replaceAll("_", " ")
     .replace(/\b\w/g, (character) => character.toUpperCase());
 
-export default function AdminNotifications() {
+function AdminNotificationsLive() {
   const { t } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
   const [draft, setDraft] = useState({
@@ -172,4 +174,11 @@ export default function AdminNotifications() {
       </Card>
     </main>
   );
+}
+
+export default function AdminNotifications() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Notification campaigns' titleAr='حملات الإشعارات' />;
+  }
+  return <AdminNotificationsLive />;
 }

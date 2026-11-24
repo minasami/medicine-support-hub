@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Coverage = {
   source_name: string;
@@ -15,7 +17,7 @@ type Coverage = {
   latest_update: string | null;
 };
 
-export default function ItemExportDataSource() {
+function ItemExportDataSourceLive() {
   const { t } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
   const [coverage, setCoverage] = useState<Coverage | null>(null);
@@ -68,4 +70,11 @@ function Info({ icon, title, value }: { icon: ReactNode; title: string; value: s
 
 function Metric({ label, value }: { label: string; value: number }) {
   return <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">{label}</div><div className="text-2xl font-bold">{Number(value || 0).toLocaleString()}</div></CardContent></Card>;
+}
+
+export default function ItemExportDataSource() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Data source export' titleAr='تصدير مصدر البيانات' />;
+  }
+  return <ItemExportDataSourceLive />;
 }

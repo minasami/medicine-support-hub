@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Program = { id: string; organization_id: string; name: string };
 type Decision = {
@@ -29,7 +31,7 @@ type Meeting = {
   actions: string | null;
 };
 
-export default function PilotGovernancePage() {
+function PilotGovernancePageLive() {
   const { t } = useLanguage();
   const [, params] = useRoute("/workspace/pilot-governance/:id");
   const id = params?.id;
@@ -364,4 +366,11 @@ function Field({ label, children }: { label: string; children: any }) {
       {children}
     </div>
   );
+}
+
+export default function PilotGovernancePage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pilot governance' titleAr='حوكمة التجربة' />;
+  }
+  return <PilotGovernancePageLive />;
 }

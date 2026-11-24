@@ -6,8 +6,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePatientAuth } from "@/lib/patient-auth";
 import type { ManagedCompany } from "@/components/medicine-data-contribution-hub";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailableNotice } from "@/components/legacy-unavailable";
 
 export function CompanyDistributionManager({ companies }: { companies: ManagedCompany[] }) {
+  if (!isLegacySurfaceEnabled("companyDistribution")) {
+    return (
+      <LegacyUnavailableNotice
+        titleEn="Distribution submissions are not available yet"
+        titleAr="إرسال بيانات التوزيع غير متاح بعد"
+        bodyEn="You can still manage the public company profile and catalog from this workspace. This form is hidden until an Appwrite backend exists. Nothing was saved."
+        bodyAr="ما زال بإمكانك إدارة الملف العام للشركة والكتالوج من مساحة العمل هذه. هذا النموذج مخفي حتى يتوفر خلفية Appwrite. لم يتم حفظ أي شيء."
+      />
+    );
+  }
+  return <CompanyDistributionManagerLive companies={companies} />;
+}
+
+function CompanyDistributionManagerLive({ companies }: { companies: ManagedCompany[] }) {
   const { session, supabaseFetch } = usePatientAuth();
   const [companyId, setCompanyId] = useState(companies[0]?.id || "");
   const [mode, setMode] = useState<"availability" | "representative">("availability");

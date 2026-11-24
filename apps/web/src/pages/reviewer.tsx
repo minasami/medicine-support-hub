@@ -10,6 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { CircleCheckBig, CircleX, Clock, TriangleExclamationPoint, FileText, LogIn, ShieldCheck } from "lucide-react";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type RequestRow = {
   id: number;
@@ -28,7 +30,7 @@ type RequestRow = {
   employee_department: string | null;
 };
 
-export default function ReviewerPortal() {
+function ReviewerPortalLive() {
   const { t, language } = useLanguage();
   const { toast } = useToast();
   const { isAuthenticated, session, supabaseFetch } = usePatientAuth();
@@ -425,4 +427,11 @@ export default function ReviewerPortal() {
       )}
     </div>
   );
+}
+
+export default function ReviewerPortal() {
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn='Reviewer portal' titleAr='بوابة المراجعة' />;
+  }
+  return <ReviewerPortalLive />;
 }

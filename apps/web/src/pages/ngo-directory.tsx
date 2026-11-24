@@ -17,6 +17,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { usePageSeo } from "@/components/route-seo";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 interface NgoProfile {
   id: string;
@@ -160,7 +162,7 @@ const INITIAL_PROGRAMS: SupportProgram[] = [
   }
 ];
 
-export default function NgoDirectoryPage() {
+function NgoDirectoryPageLive() {
   const { t, language } = useLanguage();
   const isAr = language === "ar";
   const { session, supabaseFetch } = usePatientAuth();
@@ -686,4 +688,11 @@ export default function NgoDirectoryPage() {
       </Dialog>
     </div>
   );
+}
+
+export default function NgoDirectoryPage() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='NGO directory' titleAr='دليل المنظمات' />;
+  }
+  return <NgoDirectoryPageLive />;
 }

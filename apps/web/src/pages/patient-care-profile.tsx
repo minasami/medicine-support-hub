@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Patient = {
   id: string;
@@ -93,7 +95,7 @@ type Result = {
   report_url: string | null;
 };
 
-export default function PatientCareProfile() {
+function PatientCareProfileLive() {
   const { t } = useLanguage();
   const { session, supabaseFetch } = usePatientAuth();
   const [, params] = useRoute("/profiles/:patientId");
@@ -504,4 +506,11 @@ function humanize(value: string, t: (en: string, ar: string) => string) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
   const ar = STATUS_AR[key] || STATUS_AR[key.replace(/\s+/g, "_")] || en;
   return t(en, ar);
+}
+
+export default function PatientCareProfile() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Patient care profile' titleAr='ملف رعاية المريض' />;
+  }
+  return <PatientCareProfileLive />;
 }

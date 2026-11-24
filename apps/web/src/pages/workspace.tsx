@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Membership = {
   organization_id: string;
@@ -45,7 +47,7 @@ type Beneficiary = {
   program_id: string | null;
 };
 
-export default function WorkspacePage() {
+function WorkspacePageLive() {
   const { t } = useLanguage();
   const { isAuthenticated, session, supabaseFetch } = usePatientAuth();
   const [membership, setMembership] = useState<Membership | null>(null);
@@ -517,4 +519,11 @@ export default function WorkspacePage() {
       </div>
     </div>
   );
+}
+
+export default function WorkspacePage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Workspace' titleAr='مساحة العمل' />;
+  }
+  return <WorkspacePageLive />;
 }

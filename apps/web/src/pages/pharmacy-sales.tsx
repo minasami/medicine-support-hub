@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { downloadCsv } from "@/lib/csv-export";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Branch = { id: string; branch_name: string; city: string | null };
 type Item = { id: string; item_name: string; barcode: string | null };
@@ -30,7 +32,7 @@ type Sale = {
   created_at: string;
 };
 
-export default function PharmacySales() {
+function PharmacySalesLive() {
   const { t } = useLanguage();
   const { isAuthenticated, session, supabaseFetch } = usePatientAuth();
   const userId = session?.user?.id;
@@ -480,4 +482,11 @@ function Metric({ label, value }: { label: string; value: number }) {
       </CardContent>
     </Card>
   );
+}
+
+export default function PharmacySales() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Pharmacy sales' titleAr='مبيعات الصيدلية' />;
+  }
+  return <PharmacySalesLive />;
 }

@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Session = { access_token: string; user?: { id: string } };
 type Beneficiary = {
@@ -128,7 +130,7 @@ async function api<T>(path: string, session: Session, init: RequestInit = {}) {
   return data as T;
 }
 
-export default function BeneficiaryDetailPage() {
+function BeneficiaryDetailPageLive() {
   const { t } = useLanguage();
   const [, params] = useRoute("/workspace/beneficiaries/:id");
   const beneficiaryId = params?.id;
@@ -682,4 +684,11 @@ export default function BeneficiaryDetailPage() {
       )}
     </div>
   );
+}
+
+export default function BeneficiaryDetailPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Beneficiary records' titleAr='سجلات المستفيدين' />;
+  }
+  return <BeneficiaryDetailPageLive />;
 }

@@ -330,7 +330,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
   }
 
   // 1. Medicines Search RPC Interceptor
-  if (method === "POST" && path.includes("/rest/v1/rpc/search_medicine_encyclopedia_v4")) {
+  if (method === "POST" && (path.includes("/rest/v1/rpc/search_medicine_encyclopedia_v4") || path.includes("/rest/v1/rpc/search_medicines_catalog"))) {
     const body = init.body ? JSON.parse(String(init.body)) : {};
     try {
       if (db && APPWRITE_PROJECT_ID) {
@@ -562,17 +562,86 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
   }
 
   // 2. Medicine Encyclopedia Facets Interceptor
-  if (path.includes("/rest/v1/medicine_encyclopedia_facets_v2")) {
+  // Live collection is `medicine_facets` (public read, ~3KB, no medicines catalog scan).
+  // Cap at 200. Fall back to the bundled encyclopedia facets.
+  if (
+    path.includes("/rest/v1/medicine_encyclopedia_facets_v2") ||
+    path.includes("/rest/v1/medicine_encyclopedia_facets_v4") ||
+    path.includes("/rest/v1/medicine_search_facets_cache_v1")
+  ) {
     if (db && APPWRITE_PROJECT_ID) {
       try {
-        const res = await db.listDocuments(APPWRITE_DATABASE_ID, "facets", [AppwriteQuery.limit(200)]);
+        const res = await db.listDocuments(APPWRITE_DATABASE_ID, "medicine_facets", [AppwriteQuery.limit(200)]);
         if (res && res.documents && res.documents.length > 0) {
-          return res.documents;
+          return res.documents.map((doc: any) => ({
+            facet_type: doc.facet_type,
+            facet_value: doc.facet_value,
+            product_count: doc.product_count,
+            records: doc.product_count,
+          }));
         }
       } catch {}
     }
     await loadBundledDataset();
     return getEgyptianFacets();
+  }
+
+  // 2b. Public industry company profiles (indexed slug / org / verified+public, cap 100).
+  if (method === "GET" && path.includes("/rest/v1/industry_company_profiles")) {
+    if (db && APPWRITE_PROJECT_ID) {
+      try {
+        const params = new URLSearchParams(path.split("?")[1] || "");
+        const slug = (params.get("company_slug") || "").replace(/^eq\./, "").trim();
+        const orgRaw = (params.get("organization_id") || "").trim();
+        const verification = (params.get("verification_status") || "").replace(/^eq\./, "").trim();
+        const isPublic = (params.get("is_public") || "").replace(/^eq\./, "").trim();
+        const limitRaw = params.get("limit");
+        let limit = 50;
+        if (limitRaw && /^\d+$/.test(limitRaw)) limit = Number(limitRaw);
+        limit = Math.min(100, Math.max(1, limit));
+        const queries: any[] = [];
+        if (slug) {
+          queries.push(AppwriteQuery.equal("company_slug", slug));
+          limit = Math.min(limit, 1);
+        } else if (orgRaw.startsWith("eq.") || orgRaw.startsWith("in.(")) {
+          const ids = orgRaw.startsWith("eq.")
+            ? [orgRaw.slice(3)]
+            : orgRaw.slice(4, -1).split(",").map((value) => value.trim()).filter(Boolean).slice(0, 25);
+          if (!ids.length) return [];
+          queries.push(AppwriteQuery.equal("organization_id", ids));
+        } else if (verification === "verified" && isPublic === "true") {
+          queries.push(AppwriteQuery.equal("verification_status", "verified"));
+          queries.push(AppwriteQuery.equal("is_public", true));
+        } else {
+          return APPWRITE_UNSUPPORTED;
+        }
+        if (slug && verification === "verified") queries.push(AppwriteQuery.equal("verification_status", "verified"));
+        if (slug && isPublic === "true") queries.push(AppwriteQuery.equal("is_public", true));
+        queries.push(AppwriteQuery.limit(limit));
+        const res = await db.listDocuments(APPWRITE_DATABASE_ID, "industry_company_profiles", queries);
+        return (res.documents || []).map((doc: any) => ({
+          id: doc.$id,
+          organization_id: doc.organization_id,
+          company_slug: doc.company_slug,
+          display_name: doc.display_name,
+          company_type: doc.company_type,
+          description: doc.description,
+          website_url: doc.website_url,
+          logo_url: doc.logo_url,
+          country: doc.country,
+          city: doc.city,
+          contact_email: doc.contact_email,
+          therapeutic_areas: doc.therapeutic_areas,
+          product_categories: doc.product_categories,
+          capabilities: doc.capabilities,
+          support_programs: doc.support_programs,
+          social_links: doc.social_links,
+          verification_status: doc.verification_status,
+          is_public: doc.is_public,
+        }));
+      } catch {}
+    }
+    return APPWRITE_UNSUPPORTED;
   }
 
   // 3. Company directory: Appwrite-free catalog helper (no Supabase RPC).
@@ -592,7 +661,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
   }
 
   // 4. Organization Memberships Persistence & Query Interceptor
-  if (path.includes("organization_memberships") || path.includes("organization_members") || path.includes("company_area_representatives")) {
+  if (path.includes("organization_memberships") || path.includes("organization_members")) {
     const isOrgMembership = path.includes("organization_members") || path.includes("organization_memberships");
     // Role rows are granted only by the server provision function. A browser write
     // must not look like an organization_members grant succeeded.

@@ -18,6 +18,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type RequestRecord = {
   id: string;
@@ -88,7 +90,7 @@ const PRIORITY_AR: Record<string, string> = {
   urgent: "عاجل",
 };
 
-export default function SupportRequestDetailPage() {
+function SupportRequestDetailPageLive() {
   const { t } = useLanguage();
   const [, params] = useRoute("/workspace/requests/:id");
   const requestId = params?.id;
@@ -433,4 +435,11 @@ export default function SupportRequestDetailPage() {
       )}
     </div>
   );
+}
+
+export default function SupportRequestDetailPage() {
+  if (!isLegacySurfaceEnabled("workspaces")) {
+    return <LegacyUnavailablePage titleEn='Support request' titleAr='طلب الدعم' />;
+  }
+  return <SupportRequestDetailPageLive />;
 }

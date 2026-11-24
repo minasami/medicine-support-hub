@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { cleanDiseaseEntityName, seoEntityPath, seoEntitySlug } from "@/lib/seo-entities";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Product = {
   id: string;
@@ -35,7 +37,7 @@ function exact(value: string) {
   return encodeURIComponent(value);
 }
 
-export default function VerifiedProductDatabase() {
+function VerifiedProductDatabaseLive() {
   const { t } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
   const initialParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -253,4 +255,11 @@ function Info({ label, value }: { label: string; value: string }) {
       <div className="font-medium break-words">{value || "—"}</div>
     </div>
   );
+}
+
+export default function VerifiedProductDatabase() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='Verified product database' titleAr='قاعدة المنتجات الموثقة' />;
+  }
+  return <VerifiedProductDatabaseLive />;
 }

@@ -15,6 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Search, Plus, Trash } from "lucide-react";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Medicine = {
   id: number;
@@ -41,7 +43,7 @@ type MedicineLine = {
   notes: string;
 };
 
-export default function PatientRequestPage() {
+function PatientRequestPageLive() {
   const { t } = useLanguage();
   const { isAuthenticated, profile, session, supabaseFetch } = usePatientAuth();
   const { toast } = useToast();
@@ -414,4 +416,11 @@ export default function PatientRequestPage() {
       </form>
     </div>
   );
+}
+
+export default function PatientRequestPage() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='Medicine requests' titleAr='طلبات الدواء' />;
+  }
+  return <PatientRequestPageLive />;
 }

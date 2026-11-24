@@ -10,6 +10,8 @@ import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useRole } from "@/lib/role";
 import { looksLikeNetworkError } from "@/lib/network-status";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Stage = {
   stage_key: string;
@@ -47,7 +49,7 @@ const statusCopy = {
   planned: ["Planned", "مخطط"],
 } as const;
 
-export default function HealthcareJourney() {
+function HealthcareJourneyLive() {
   const { t, language } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
   const { role } = useRole();
@@ -212,4 +214,11 @@ export default function HealthcareJourney() {
 
 function Metric({ label, value }: { label: string; value: number }) {
   return <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-1 text-2xl font-bold">{Number(value || 0).toLocaleString()}</div></CardContent></Card>;
+}
+
+export default function HealthcareJourney() {
+  if (!isLegacySurfaceEnabled("publicDirectories")) {
+    return <LegacyUnavailablePage titleEn='Healthcare journey' titleAr='رحلة الرعاية' />;
+  }
+  return <HealthcareJourneyLive />;
 }
