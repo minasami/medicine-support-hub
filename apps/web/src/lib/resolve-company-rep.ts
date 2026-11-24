@@ -147,7 +147,6 @@ export async function resolveCompanyRepMembership(
         "msh_company_claims_v1",
         "msh_representative_claims_v1",
         "msh_industry_claims_v1",
-        "msh_organization_memberships_v1",
       ];
       for (const k of keys) {
         const cachedRaw = localStorage.getItem(k);

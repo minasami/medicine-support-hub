@@ -1,4 +1,4 @@
-import { APPWRITE_UNSUPPORTED, resolveUnsupported } from "./appwrite-unsupported";
+import { APPWRITE_UNSUPPORTED, AppwriteUnsupportedError, resolveUnsupported } from "./appwrite-unsupported";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
@@ -13,10 +13,27 @@ import {
   isMedicineSearchRpcPath,
   parseOrganizationIds,
 } from "./legacy-rest-query";
+import {
+  ORGANIZATION_MEMBERS_COLLECTION,
+  ORGANIZATION_MEMBERS_READ_CAP,
+  USER_PROFILES_COLLECTION,
+  USER_PROFILES_READ_CAP,
+  applyOrganizationMemberFilters,
+  displayNameFromProfileBody,
+  isOrganizationMembersPath,
+  isPlainObject,
+  isUserProfilesRestPath,
+  isValidAppwriteDocumentId,
+  mapOrganizationMemberDoc,
+  mapUserProfileDoc,
+  parseOrganizationMembersQuery,
+  parseUserProfilesQuery,
+  unsavableProfileWrites,
+} from "./appwrite-members-profiles";
 
 import { fetchCompanyDirectoryPage } from "./company-directory";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
-import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider } from "appwrite";
+import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider, Permission, Role } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
 import {
   APPWRITE_ENDPOINT,
@@ -276,7 +293,7 @@ function filterFallbackMedicines(body: any) {
   }));
 }
 
-async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<any> {
+async function tryAppwriteFetch(path: string, init: RequestInit = {}, sessionUserId?: string | null): Promise<any> {
   const db = appwriteDatabases;
   const method = String(init.method || "GET").toUpperCase();
 
@@ -657,68 +674,138 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     return fetchCompanyDirectoryPage({ query: searchWord || null, limit, offset });
   }
 
-  // 4. Organization Memberships Persistence & Query Interceptor
-  if (path.includes("organization_memberships") || path.includes("organization_members")) {
-    const isOrgMembership = path.includes("organization_members") || path.includes("organization_memberships");
-    // Role rows are granted only by the server provision function. A browser write
-    // must not look like an organization_members grant succeeded.
-    if (isOrgMembership && method !== "GET" && method !== "HEAD") {
+  // 4. Organization members: live Appwrite collection, indexed reads only.
+  // Collection-level permissions are empty; document security applies. Writes stay
+  // unsupported because the browser has no collection create/update permission
+  // (rows are granted by the server provision function).
+  if (isOrganizationMembersPath(path)) {
+    if (method !== "GET" && method !== "HEAD") {
       return APPWRITE_UNSUPPORTED;
     }
-    if (!isOrgMembership && (method === "POST" || method === "PATCH") && init.body) {
+    const query = parseOrganizationMembersQuery(path);
+    if (query.kind === "unsupported") {
+      return APPWRITE_UNSUPPORTED;
+    }
+    if (db && APPWRITE_PROJECT_ID) {
       try {
-        const payload = JSON.parse(String(init.body));
-        const memObj = {
-          id: payload.id || `mem_${Date.now()}`,
-          organization_id: payload.organization_id || payload.company_slug || "company",
-          company_slug: payload.company_slug || payload.organization_id || "company",
-          company_name: payload.company_name || payload.organizations?.name || "Assigned Company",
-          user_id: payload.user_id || payload.userId || "",
-          user_email: payload.user_email || payload.email || "",
-          role: payload.role || "pharma_rep",
-          is_active: payload.is_active ?? true,
-          can_add_products: payload.can_add_products ?? true,
-          can_edit_products: payload.can_edit_products ?? true,
-          can_manage_roles: payload.can_manage_roles ?? false,
-          organizations: { name: payload.company_name || "Assigned Company" },
-        };
-
-        if (typeof window !== "undefined") {
-          try {
-            const raw = localStorage.getItem("msh_organization_memberships_v1");
-            let list: any[] = raw ? JSON.parse(raw) : [];
-            if (!Array.isArray(list)) list = [];
-            const idx = list.findIndex(m => (m.user_id && m.user_id === memObj.user_id) || (m.user_email && m.user_email === memObj.user_email));
-            if (idx >= 0) list[idx] = { ...list[idx], ...memObj }; else list.unshift(memObj);
-            localStorage.setItem("msh_organization_memberships_v1", JSON.stringify(list));
-          } catch {}
+        const filters: any[] = [AppwriteQuery.limit(ORGANIZATION_MEMBERS_READ_CAP)];
+        if (query.kind === "by_user") {
+          filters.push(AppwriteQuery.equal("external_user_id", query.externalUserId));
+          if (query.organizationId) {
+            filters.push(AppwriteQuery.equal("organization_id", query.organizationId));
+          }
+        } else {
+          filters.push(AppwriteQuery.equal("email", query.email));
         }
-        return [memObj];
+        const res = await db.listDocuments(
+          APPWRITE_DATABASE_ID,
+          ORGANIZATION_MEMBERS_COLLECTION,
+          filters,
+        );
+        return applyOrganizationMemberFilters(
+          (res.documents || []).map((doc: any) => mapOrganizationMemberDoc(doc)),
+          query,
+        );
       } catch {}
     }
+    return [];
+  }
 
-    const urlPart = path.split("?")[1] || "";
-    const params = new URLSearchParams(urlPart);
-    const userId = (params.get("user_id") || "").replace(/^eq\./, "").trim();
+  // 4b. Session profiles: leftover /rest/v1/profiles -> user_profiles by user_id.
+  if (isUserProfilesRestPath(path)) {
+    if (method === "GET" || method === "HEAD") {
+      const query = parseUserProfilesQuery(path);
+      if (query.kind !== "by_user") {
+        return APPWRITE_UNSUPPORTED;
+      }
+      if (db && APPWRITE_PROJECT_ID) {
+        try {
+          const res = await db.listDocuments(
+            APPWRITE_DATABASE_ID,
+            USER_PROFILES_COLLECTION,
+            [
+              AppwriteQuery.equal("user_id", query.userId),
+              AppwriteQuery.limit(USER_PROFILES_READ_CAP),
+            ],
+          );
+          return (res.documents || []).map((doc: any) => mapUserProfileDoc(doc));
+        } catch {}
+      }
+      return [];
+    }
 
-    let list: any[] = [];
-    if (typeof window !== "undefined") {
+    if (method === "POST" || method === "PATCH") {
+      let body: unknown = {};
       try {
-        const raw = localStorage.getItem("msh_organization_memberships_v1");
-        if (raw) list = JSON.parse(raw);
-      } catch {}
+        body = init.body ? JSON.parse(String(init.body)) : {};
+      } catch {
+        return APPWRITE_UNSUPPORTED;
+      }
+      if (!isPlainObject(body) || unsavableProfileWrites(body).length) {
+        return APPWRITE_UNSUPPORTED;
+      }
+      const pathUser = parseUserProfilesQuery(path);
+      if (pathUser.kind === "unsupported") return APPWRITE_UNSUPPORTED;
+      const bodyId = body.id == null ? "" : String(body.id).trim();
+      const bodyUserIdField = body.user_id == null ? "" : String(body.user_id).trim();
+      if (bodyId && bodyUserIdField && bodyId !== bodyUserIdField) return APPWRITE_UNSUPPORTED;
+      const bodyUser = bodyId || bodyUserIdField;
+      let userId = "";
+      if (pathUser.kind === "by_user") {
+        userId = pathUser.userId;
+        if (bodyUser && bodyUser !== userId) return APPWRITE_UNSUPPORTED;
+      } else if (method === "POST" && pathUser.kind === "none") {
+        userId = bodyUser;
+      } else {
+        return APPWRITE_UNSUPPORTED;
+      }
+      const displayName = displayNameFromProfileBody(body);
+      if (
+        !db ||
+        !APPWRITE_PROJECT_ID ||
+        !sessionUserId ||
+        !userId ||
+        userId !== sessionUserId ||
+        !isValidAppwriteDocumentId(userId) ||
+        displayName === undefined
+      ) {
+        return APPWRITE_UNSUPPORTED;
+      }
+      try {
+        const existing = await db.listDocuments(
+          APPWRITE_DATABASE_ID,
+          USER_PROFILES_COLLECTION,
+          [AppwriteQuery.equal("user_id", userId), AppwriteQuery.limit(USER_PROFILES_READ_CAP)],
+        );
+        const current = existing.documents?.[0];
+        if (current) {
+          const updated = await db.updateDocument(
+            APPWRITE_DATABASE_ID,
+            USER_PROFILES_COLLECTION,
+            current.$id,
+            { display_name: displayName },
+          );
+          return [mapUserProfileDoc(updated as any)];
+        }
+        if (method === "PATCH") return APPWRITE_UNSUPPORTED;
+        const created = await db.createDocument(
+          APPWRITE_DATABASE_ID,
+          USER_PROFILES_COLLECTION,
+          userId,
+          { user_id: userId, display_name: displayName },
+          [
+            Permission.read(Role.user(userId)),
+            Permission.update(Role.user(userId)),
+            Permission.delete(Role.user(userId)),
+          ],
+        );
+        return [mapUserProfileDoc(created as any)];
+      } catch {
+        return APPWRITE_UNSUPPORTED;
+      }
     }
 
-    if (userId) {
-      return list.filter((m) =>
-        m.is_active !== false &&
-        (String(m.user_id) === String(userId) ||
-         String(m.user_email || "").toLowerCase() === String(userId).toLowerCase() ||
-         String(m.id) === String(userId))
-      );
-    }
-
-    return list;
+    return APPWRITE_UNSUPPORTED;
   }
 
   // 5. Single Product Detail Lookup
@@ -1056,7 +1143,7 @@ export function PatientAuthProvider({
 
     let appwriteRes: unknown;
     try {
-      appwriteRes = await tryAppwriteFetch(path, init);
+      appwriteRes = await tryAppwriteFetch(path, init, session?.user?.id);
       if (appwriteRes && appwriteRes !== APPWRITE_UNSUPPORTED) return appwriteRes as T;
     } catch (err) {
       console.warn("Appwrite Interceptor fallback notice:", err);
@@ -1431,16 +1518,34 @@ export function PatientAuthProvider({
 
   async function updateProfile(nextProfile: Partial<PatientProfile>) {
     if (!session?.user?.id) throw new Error("Not authenticated");
-    const updated = { ...profile, ...nextProfile, id: session.user.id };
+    if (unsavableProfileWrites(nextProfile as Record<string, unknown>).length) {
+      throw new AppwriteUnsupportedError("POST", "/rest/v1/profiles");
+    }
+    const fullName = displayNameFromProfileBody(nextProfile as Record<string, unknown>);
+    if (fullName === undefined) {
+      throw new AppwriteUnsupportedError("POST", "/rest/v1/profiles");
+    }
     await supabaseFetch(
       `/rest/v1/profiles?on_conflict=id`,
       {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify(updated),
+        body: JSON.stringify({ id: session.user.id, full_name: fullName }),
       },
     );
-    setProfile(updated as PatientProfile);
+    setProfile({
+      id: session.user.id,
+      full_name: fullName,
+      phone: profile?.phone ?? null,
+      address: profile?.address ?? null,
+      birthdate: profile?.birthdate ?? null,
+      city: profile?.city ?? null,
+      gender: profile?.gender ?? null,
+      emergency_contact_name: profile?.emergency_contact_name ?? null,
+      emergency_contact_phone: profile?.emergency_contact_phone ?? null,
+      role: profile?.role,
+      is_active: profile?.is_active,
+    });
   }
 
   async function updateEmail(email: string, _redirectTo?: string) {
