@@ -158,10 +158,10 @@ export function createAppwriteClient({ endpoint, project, key, fetchImpl = globa
     },
     async createMembership(teamId, { email, userId, roles, url }) {
       const body = {
-        email,
         roles,
         url: url || "https://medicinesupport.app/company-workspace",
       };
+      if (email) body.email = email;
       if (userId) body.userId = userId;
       return request(`/teams/${encodeURIComponent(teamId)}/memberships`, { method: "POST", data: body });
     },
@@ -169,6 +169,11 @@ export function createAppwriteClient({ endpoint, project, key, fetchImpl = globa
       return request(`/teams/${encodeURIComponent(teamId)}/memberships/${encodeURIComponent(membershipId)}`, {
         method: "PATCH",
         data: { roles },
+      });
+    },
+    async deleteMembership(teamId, membershipId) {
+      return request(`/teams/${encodeURIComponent(teamId)}/memberships/${encodeURIComponent(membershipId)}`, {
+        method: "DELETE",
       });
     },
   };

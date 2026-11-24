@@ -79,6 +79,12 @@ export type OrganizationMembersQuery =
       isActive?: boolean;
       limit: number;
     }
+  | {
+      kind: "by_org";
+      organizationId: string;
+      isActive?: boolean;
+      limit: number;
+    }
   | { kind: "unsupported" };
 
 export function parseOrganizationMembersQuery(path: string): OrganizationMembersQuery {
@@ -133,6 +139,14 @@ export function parseOrganizationMembersQuery(path: string): OrganizationMembers
       limit,
     };
   }
+  if (organizationId.status === "ok") {
+    return {
+      kind: "by_org",
+      organizationId: organizationId.value,
+      isActive,
+      limit,
+    };
+  }
   return { kind: "unsupported" };
 }
 
@@ -169,7 +183,7 @@ export function mapOrganizationMemberDoc(
 
 export function applyOrganizationMemberFilters(
   rows: MappedOrganizationMember[],
-  query: Extract<OrganizationMembersQuery, { kind: "by_user" | "by_email" }>,
+  query: Extract<OrganizationMembersQuery, { kind: "by_user" | "by_email" | "by_org" }>,
 ): MappedOrganizationMember[] {
   let out = rows;
   if (query.isActive !== undefined) {
@@ -254,4 +268,63 @@ export function displayNameFromProfileBody(
   const value = body.display_name ?? body.full_name;
   if (value === undefined || value === null) return undefined;
   return String(value);
+}
+
+export type OrganizationEmbed = {
+  id: string;
+  name: string | null;
+  country: string | null;
+  city: string | null;
+  currency: null;
+  mission: null;
+  vision: null;
+};
+
+export function memberSelectIncludesOrganizations(path: string): boolean {
+  const params = new URLSearchParams(path.split("?")[1] || "");
+  return /(^|,)organizations\s*\(/i.test(params.get("select") || "");
+}
+
+export function mapCompanyProfileToOrganizationEmbed(
+  doc: Record<string, unknown>,
+): OrganizationEmbed {
+  return {
+    id: doc.organization_id ? String(doc.organization_id) : String(doc.$id || ""),
+    name: doc.display_name == null ? null : String(doc.display_name),
+    country: doc.country == null ? null : String(doc.country),
+    city: doc.city == null ? null : String(doc.city),
+    currency: null,
+    mission: null,
+    vision: null,
+  };
+}
+
+export function uniqueOrganizationIds(
+  members: MappedOrganizationMember[],
+  cap = ORGANIZATION_MEMBERS_READ_CAP,
+): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const row of members) {
+    if (!row.organization_id || seen.has(row.organization_id)) continue;
+    seen.add(row.organization_id);
+    ids.push(row.organization_id);
+    if (ids.length >= cap) break;
+  }
+  return ids;
+}
+
+export function attachOrganizationEmbeds(
+  members: MappedOrganizationMember[],
+  profiles: Record<string, unknown>[],
+): Array<MappedOrganizationMember & { organizations: OrganizationEmbed | null }> {
+  const byOrg = new Map<string, OrganizationEmbed>();
+  for (const doc of profiles) {
+    const embed = mapCompanyProfileToOrganizationEmbed(doc);
+    if (embed.id) byOrg.set(embed.id, embed);
+  }
+  return members.map((row) => ({
+    ...row,
+    organizations: (row.organization_id && byOrg.get(row.organization_id)) || null,
+  }));
 }

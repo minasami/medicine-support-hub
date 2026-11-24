@@ -477,3 +477,97 @@ export async function setCompanySubscriptionStatus(
     throw workspaceError(result.body, "Could not update the subscription.");
   }
 }
+
+
+export type OrganizationMemberRecord = {
+  id: string;
+  organization_id: string;
+  team_id?: string | null;
+  external_user_id: string;
+  email: string | null;
+  role: string;
+  is_active: boolean;
+  profile_id?: string | null;
+  company_slug?: string | null;
+};
+
+function asMember(value: unknown): OrganizationMemberRecord | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const id = String(row.id || "");
+  const organizationId = String(row.organization_id || "");
+  const external = String(row.external_user_id || "");
+  const role = String(row.role || "");
+  if (!id || !organizationId || !external || !role) return null;
+  return {
+    id,
+    organization_id: organizationId,
+    team_id: row.team_id == null ? null : String(row.team_id),
+    external_user_id: external,
+    email: row.email == null ? null : String(row.email),
+    role,
+    is_active: row.is_active !== false,
+    profile_id: row.profile_id == null ? null : String(row.profile_id),
+    company_slug: row.company_slug == null ? null : String(row.company_slug),
+  };
+}
+
+function memberActionError(body: Record<string, unknown>, fallback: string): Error {
+  return new Error(typeof body.error === "string" && body.error ? body.error : fallback);
+}
+
+export async function listOrganizationMembersAction(
+  organizationId: string,
+): Promise<OrganizationMemberRecord[]> {
+  const result = await execute({ action: "list_members", organization_id: organizationId });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw memberActionError(result.body, "Could not list organization members.");
+  }
+  const rows = Array.isArray(result.body.members) ? result.body.members : [];
+  return rows.map(asMember).filter((row): row is OrganizationMemberRecord => Boolean(row));
+}
+
+export async function inviteOrganizationMemberAction(input: {
+  organizationId: string;
+  email: string;
+  role: "company_admin" | "member";
+  externalUserId?: string;
+}): Promise<OrganizationMemberRecord> {
+  const result = await execute({
+    action: "invite_member",
+    organization_id: input.organizationId,
+    email: input.email,
+    role: input.role,
+    external_user_id: input.externalUserId || "",
+  });
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw memberActionError(result.body, "Could not invite the organization member.");
+  }
+  const member = asMember(result.body.member);
+  if (!member) throw new Error("Could not invite the organization member.");
+  return member;
+}
+
+export async function updateOrganizationMemberAction(input: {
+  organizationId: string;
+  membershipId?: string;
+  externalUserId?: string;
+  role?: "company_admin" | "member";
+  isActive?: boolean;
+}): Promise<OrganizationMemberRecord> {
+  const body: Record<string, unknown> = {
+    action: "update_member",
+    organization_id: input.organizationId,
+  };
+  if (input.membershipId) body.id = input.membershipId;
+  if (input.externalUserId) body.external_user_id = input.externalUserId;
+  if (input.role) body.role = input.role;
+  if (input.isActive !== undefined) body.is_active = input.isActive;
+  const result = await execute(body);
+  if (result.status !== 200 || result.body.ok !== true) {
+    throw memberActionError(result.body, "Could not update the organization member.");
+  }
+  const member = asMember(result.body.member);
+  if (!member) throw new Error("Could not update the organization member.");
+  return member;
+}

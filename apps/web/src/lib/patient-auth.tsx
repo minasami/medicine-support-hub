@@ -19,6 +19,7 @@ import {
   USER_PROFILES_COLLECTION,
   USER_PROFILES_READ_CAP,
   applyOrganizationMemberFilters,
+  attachOrganizationEmbeds,
   displayNameFromProfileBody,
   isOrganizationMembersPath,
   isPlainObject,
@@ -26,8 +27,10 @@ import {
   isValidAppwriteDocumentId,
   mapOrganizationMemberDoc,
   mapUserProfileDoc,
+  memberSelectIncludesOrganizations,
   parseOrganizationMembersQuery,
   parseUserProfilesQuery,
+  uniqueOrganizationIds,
   unsavableProfileWrites,
 } from "./appwrite-members-profiles";
 
@@ -694,18 +697,33 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}, sessionUse
           if (query.organizationId) {
             filters.push(AppwriteQuery.equal("organization_id", query.organizationId));
           }
-        } else {
+        } else if (query.kind === "by_email") {
           filters.push(AppwriteQuery.equal("email", query.email));
+        } else {
+          filters.push(AppwriteQuery.equal("organization_id", query.organizationId));
         }
         const res = await db.listDocuments(
           APPWRITE_DATABASE_ID,
           ORGANIZATION_MEMBERS_COLLECTION,
           filters,
         );
-        return applyOrganizationMemberFilters(
+        const members = applyOrganizationMemberFilters(
           (res.documents || []).map((doc: any) => mapOrganizationMemberDoc(doc)),
           query,
         );
+        if (!memberSelectIncludesOrganizations(path)) return members;
+        try {
+          const orgIds = uniqueOrganizationIds(members);
+          if (!orgIds.length) return attachOrganizationEmbeds(members, []);
+          const profiles = await db.listDocuments(
+            APPWRITE_DATABASE_ID,
+            "industry_company_profiles",
+            [AppwriteQuery.equal("organization_id", orgIds), AppwriteQuery.limit(ORGANIZATION_MEMBERS_READ_CAP)],
+          );
+          return attachOrganizationEmbeds(members, (profiles.documents || []) as any[]);
+        } catch {
+          return attachOrganizationEmbeds(members, []);
+        }
       } catch {}
     }
     return [];

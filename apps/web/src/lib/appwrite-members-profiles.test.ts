@@ -2,19 +2,23 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   applyOrganizationMemberFilters,
+  attachOrganizationEmbeds,
   displayNameFromProfileBody,
   isOrganizationMembersPath,
   isUserProfilesRestPath,
   isValidAppwriteDocumentId,
+  mapCompanyProfileToOrganizationEmbed,
   mapOrganizationMemberDoc,
   mapUserProfileDoc,
+  memberSelectIncludesOrganizations,
   parseOrganizationMembersQuery,
   parseUserProfilesQuery,
+  uniqueOrganizationIds,
   unsavableProfileWrites,
 } from "./appwrite-members-profiles.ts";
 
 describe("Appwrite organization members and user profiles adapters", () => {
-  it("accepts only indexed member reads by user or email, never org-only or unfiltered lists", () => {
+  it("accepts only indexed member reads by user, email, or organization_id, never unfiltered lists", () => {
     assert.equal(isOrganizationMembersPath("/rest/v1/organization_members?user_id=eq.u1"), true);
     assert.equal(isOrganizationMembersPath("/rest/v1/organization_memberships"), true);
     assert.equal(isOrganizationMembersPath("/rest/v1/company_area_representatives"), false);
@@ -48,10 +52,17 @@ describe("Appwrite organization members and user profiles adapters", () => {
       assert.equal(byEmailAndOrg.organizationId, "org-1");
     }
 
+    const byOrg = parseOrganizationMembersQuery(
+      "/rest/v1/organization_members?organization_id=eq.org-1&is_active=eq.true&limit=200",
+    );
+    assert.equal(byOrg.kind, "by_org");
+    if (byOrg.kind === "by_org") {
+      assert.equal(byOrg.organizationId, "org-1");
+      assert.equal(byOrg.isActive, true);
+      assert.equal(byOrg.limit, 25);
+    }
     assert.equal(
-      parseOrganizationMembersQuery(
-        "/rest/v1/organization_members?organization_id=eq.org-1&limit=200",
-      ).kind,
+      parseOrganizationMembersQuery("/rest/v1/organization_members?limit=25").kind,
       "unsupported",
     );
     assert.equal(
@@ -187,5 +198,46 @@ describe("Appwrite organization members and user profiles adapters", () => {
     assert.equal(displayNameFromProfileBody({ full_name: "Mina" }), "Mina");
     assert.equal(isValidAppwriteDocumentId("user-1"), true);
     assert.equal(isValidAppwriteDocumentId("in.(u1,u2)"), false);
+  });
+
+  it("lists members by organization_id after the index and attaches company profile embeds", () => {
+    assert.equal(
+      memberSelectIncludesOrganizations(
+        "/rest/v1/organization_members?select=organization_id,organizations(name,currency)&user_id=eq.u1",
+      ),
+      true,
+    );
+    assert.equal(
+      memberSelectIncludesOrganizations(
+        "/rest/v1/organization_members?select=organization_id,role&user_id=eq.u1",
+      ),
+      false,
+    );
+    const embed = mapCompanyProfileToOrganizationEmbed({
+      $id: "profile-1",
+      organization_id: "org-1",
+      display_name: "Eva Pharma",
+      country: "Egypt",
+      city: "Cairo",
+    });
+    assert.equal(embed.name, "Eva Pharma");
+    assert.equal(embed.currency, null);
+    assert.equal(embed.mission, null);
+    const member = mapOrganizationMemberDoc({
+      $id: "mem1",
+      organization_id: "org-1",
+      external_user_id: "user-1",
+      role: "company_admin",
+      is_active: true,
+    });
+    const attached = attachOrganizationEmbeds([member], [{
+      organization_id: "org-1",
+      display_name: "Eva Pharma",
+      country: "Egypt",
+      city: "Cairo",
+    }]);
+    assert.equal(attached[0].organizations?.name, "Eva Pharma");
+    assert.equal(attached[0].organizations?.currency, null);
+    assert.deepEqual(uniqueOrganizationIds([member, { ...member, id: "mem2" }]), ["org-1"]);
   });
 });

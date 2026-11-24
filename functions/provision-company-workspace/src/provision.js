@@ -260,6 +260,20 @@ export async function handleCompanyClaimRequest(request, deps) {
     }
   }
 
+  if (body.action === "list_members" || body.action === "invite_member" || body.action === "update_member") {
+    if (typeof deps.handleMembers !== "function") {
+      return result(503, { error: "Organization member actions are not configured yet." });
+    }
+    try {
+      const payload = await deps.handleMembers(account, body);
+      return result(200, { ok: true, ...(payload || {}) });
+    } catch (err) {
+      return result(Number(err?.status) || 500, {
+        error: err instanceof Error ? err.message : "Member action failed.",
+      });
+    }
+  }
+
   const claimId = String(body.claimId || body.claim_id || "").trim();
   if (!claimId) return result(400, { error: "Claim id is required" });
   const claim = await deps.getClaim(claimId);
