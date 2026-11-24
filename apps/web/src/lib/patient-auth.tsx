@@ -4,6 +4,16 @@ import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
 import { encyclopediaProductUrl as portfolioProductUrl } from "./catalog-links";
 import { fetchMedicinesPage } from "./medicines-appwrite-page";
+import {
+  applyFacetQuery,
+  asProfileList,
+  clampLimit,
+  clampOffset,
+  isMedicineProductTablePath,
+  isMedicineSearchRpcPath,
+  parseOrganizationIds,
+} from "./legacy-rest-query";
+
 import { fetchCompanyDirectoryPage } from "./company-directory";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider } from "appwrite";
@@ -144,27 +154,7 @@ const FALLBACK_MEDICINES = [
   }
 ];
 
-const FALLBACK_FACETS = [
-  { facet_type: "manufacturer", facet_value: "GSK (GlaxoSmithKline)", product_count: 145 },
-  { facet_type: "manufacturer", facet_value: "Novartis", product_count: 120 },
-  { facet_type: "manufacturer", facet_value: "Sanofi", product_count: 110 },
-  { facet_type: "manufacturer", facet_value: "Amoun Pharmaceutical Co.", product_count: 95 },
-  { facet_type: "manufacturer", facet_value: "Sigma Pharmaceutical Industries", product_count: 85 },
-  { facet_type: "manufacturer", facet_value: "Merck Ltd.", product_count: 75 },
-  { facet_type: "manufacturer", facet_value: "Abbott Laboratories", product_count: 65 },
-  { facet_type: "category", facet_value: "OTC Medicine", product_count: 450 },
-  { facet_type: "category", facet_value: "Prescription", product_count: 850 },
-  { facet_type: "route", facet_value: "Oral", product_count: 950 },
-  { facet_type: "route", facet_value: "Topical", product_count: 220 },
-  { facet_type: "route", facet_value: "Injection / Subcutaneous", product_count: 180 },
-  { facet_type: "route", facet_value: "Nasal", product_count: 75 },
-  { facet_type: "drug_class", facet_value: "Analgesic & Antipyretic", product_count: 130 },
-  { facet_type: "drug_class", facet_value: "Antibiotic / Penicillin", product_count: 110 },
-  { facet_type: "drug_class", facet_value: "Cardiovascular / Beta-Blockers", product_count: 90 },
-  { facet_type: "drug_class", facet_value: "Gastrointestinal Antiseptic", product_count: 60 },
-];
-
-// Facets from the bundled dataset (as before, when they were computed at module load).
+// Facets from the bundled dataset. Return [] rather than invented counts.
 let egyptianFacetsCache: any[] | null = null;
 function getEgyptianFacets(): any[] {
   if (egyptianFacetsCache) return egyptianFacetsCache;
@@ -182,11 +172,11 @@ function getEgyptianFacets(): any[] {
   });
 
   const res: any[] = [];
-  mfgCounts.forEach((cnt, val) => res.push({ facet_type: "manufacturer", facet_value: val, product_count: cnt }));
-  classCounts.forEach((cnt, val) => res.push({ facet_type: "drug_class", facet_value: val, product_count: cnt }));
-  routeCounts.forEach((cnt, val) => res.push({ facet_type: "route", facet_value: val, product_count: cnt }));
-  catCounts.forEach((cnt, val) => res.push({ facet_type: "category", facet_value: val, product_count: cnt }));
-  return res.length > 0 ? res : FALLBACK_FACETS;
+  mfgCounts.forEach((cnt, val) => res.push({ facet_type: "manufacturer", facet_value: val, product_count: cnt, records: cnt }));
+  classCounts.forEach((cnt, val) => res.push({ facet_type: "drug_class", facet_value: val, product_count: cnt, records: cnt }));
+  routeCounts.forEach((cnt, val) => res.push({ facet_type: "route", facet_value: val, product_count: cnt, records: cnt }));
+  catCounts.forEach((cnt, val) => res.push({ facet_type: "category", facet_value: val, product_count: cnt, records: cnt }));
+  return res;
 })();
   return egyptianFacetsCache;
 }
@@ -291,7 +281,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
   const method = String(init.method || "GET").toUpperCase();
 
   // Appwrite Database Persistence for Medicine Product Edits / Additions
-  if ((method === "POST" || method === "PATCH") && (path.includes("medicines") || path.includes("medicine_encyclopedia_products_v2"))) {
+  if ((method === "POST" || method === "PATCH") && isMedicineProductTablePath(path)) {
     if (db && APPWRITE_PROJECT_ID) {
       try {
         const payload = init.body ? JSON.parse(String(init.body)) : {};
@@ -330,12 +320,12 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
   }
 
   // 1. Medicines Search RPC Interceptor
-  if (method === "POST" && (path.includes("/rest/v1/rpc/search_medicine_encyclopedia_v4") || path.includes("/rest/v1/rpc/search_medicines_catalog"))) {
+  if (method === "POST" && isMedicineSearchRpcPath(path)) {
     const body = init.body ? JSON.parse(String(init.body)) : {};
     try {
       if (db && APPWRITE_PROJECT_ID) {
-        const limit = body.p_limit || 20;
-        const offset = body.p_offset || 0;
+        const limit = clampLimit(body.p_limit, 20, 100);
+        const offset = clampOffset(body.p_offset);
         const baseQueries: any[] = [AppwriteQuery.limit(limit), AppwriteQuery.offset(offset)];
         
         if (body.p_manufacturer && body.p_manufacturer.trim()) {
@@ -573,17 +563,20 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
       try {
         const res = await db.listDocuments(APPWRITE_DATABASE_ID, "medicine_facets", [AppwriteQuery.limit(200)]);
         if (res && res.documents && res.documents.length > 0) {
-          return res.documents.map((doc: any) => ({
-            facet_type: doc.facet_type,
-            facet_value: doc.facet_value,
-            product_count: doc.product_count,
-            records: doc.product_count,
-          }));
+          return applyFacetQuery(
+            res.documents.map((doc: any) => ({
+              facet_type: doc.facet_type,
+              facet_value: doc.facet_value,
+              product_count: doc.product_count,
+              records: doc.product_count,
+            })),
+            path,
+          );
         }
       } catch {}
     }
     await loadBundledDataset();
-    return getEgyptianFacets();
+    return applyFacetQuery(getEgyptianFacets(), path);
   }
 
   // 2b. Public industry company profiles (indexed slug / org / verified+public, cap 100).
@@ -591,7 +584,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
     if (db && APPWRITE_PROJECT_ID) {
       try {
         const params = new URLSearchParams(path.split("?")[1] || "");
-        const slug = (params.get("company_slug") || "").replace(/^eq\./, "").trim();
+        const slug = (params.get("company_slug") || "").replace(/^eq\./, "").trim().toLowerCase();
         const orgRaw = (params.get("organization_id") || "").trim();
         const verification = (params.get("verification_status") || "").replace(/^eq\./, "").trim();
         const isPublic = (params.get("is_public") || "").replace(/^eq\./, "").trim();
@@ -600,26 +593,30 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
         if (limitRaw && /^\d+$/.test(limitRaw)) limit = Number(limitRaw);
         limit = Math.min(100, Math.max(1, limit));
         const queries: any[] = [];
+        const orgIds = parseOrganizationIds(orgRaw);
         if (slug) {
           queries.push(AppwriteQuery.equal("company_slug", slug));
           limit = Math.min(limit, 1);
-        } else if (orgRaw.startsWith("eq.") || orgRaw.startsWith("in.(")) {
-          const ids = orgRaw.startsWith("eq.")
-            ? [orgRaw.slice(3)]
-            : orgRaw.slice(4, -1).split(",").map((value) => value.trim()).filter(Boolean).slice(0, 25);
-          if (!ids.length) return [];
-          queries.push(AppwriteQuery.equal("organization_id", ids));
+        } else if (orgIds) {
+          if (!orgIds.length) return [];
+          queries.push(AppwriteQuery.equal("organization_id", orgIds));
+          limit = Math.min(limit, 25);
         } else if (verification === "verified" && isPublic === "true") {
           queries.push(AppwriteQuery.equal("verification_status", "verified"));
           queries.push(AppwriteQuery.equal("is_public", true));
         } else {
           return APPWRITE_UNSUPPORTED;
         }
-        if (slug && verification === "verified") queries.push(AppwriteQuery.equal("verification_status", "verified"));
-        if (slug && isPublic === "true") queries.push(AppwriteQuery.equal("is_public", true));
         queries.push(AppwriteQuery.limit(limit));
         const res = await db.listDocuments(APPWRITE_DATABASE_ID, "industry_company_profiles", queries);
-        return (res.documents || []).map((doc: any) => ({
+        let docs = res.documents || [];
+        if (verification === "verified") {
+          docs = docs.filter((doc: any) => doc.verification_status === "verified");
+        }
+        if (isPublic === "true") {
+          docs = docs.filter((doc: any) => doc.is_public === true);
+        }
+        return docs.map((doc: any) => ({
           id: doc.$id,
           organization_id: doc.organization_id,
           company_slug: doc.company_slug,
@@ -631,11 +628,11 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
           country: doc.country,
           city: doc.city,
           contact_email: doc.contact_email,
-          therapeutic_areas: doc.therapeutic_areas,
-          product_categories: doc.product_categories,
-          capabilities: doc.capabilities,
-          support_programs: doc.support_programs,
-          social_links: doc.social_links,
+          therapeutic_areas: asProfileList(doc.therapeutic_areas),
+          product_categories: asProfileList(doc.product_categories),
+          capabilities: asProfileList(doc.capabilities),
+          support_programs: asProfileList(doc.support_programs),
+          social_links: doc.social_links ?? null,
           verification_status: doc.verification_status,
           is_public: doc.is_public,
         }));
@@ -823,7 +820,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}): Promise<a
   }
 
   // 6. Default Fallback
-  if (path.includes("medicine_encyclopedia_products_v2") || path.includes("medicines")) {
+  if (isMedicineProductTablePath(path)) {
     await ensureBundledDataset();
     return EGYPTIAN_MEDICINES.length > 0 ? EGYPTIAN_MEDICINES : FALLBACK_MEDICINES;
   }
@@ -991,9 +988,9 @@ export function PatientAuthProvider({
     init: RequestInit = {},
   ): Promise<T> {
     const method = String(init.method || "GET").toUpperCase();
-    if (isLocalCatalogEnabled() && method === "POST" && path.includes("/rest/v1/rpc/search_medicine_encyclopedia_v4")) {
+    if (isLocalCatalogEnabled() && method === "POST" && isMedicineSearchRpcPath(path)) {
       const body = init.body ? JSON.parse(String(init.body)) : {};
-      const page = await fetchMedicinesPage({ limit: body.p_limit || 20, offset: body.p_offset || 0,
+      const page = await fetchMedicinesPage({ limit: clampLimit(body.p_limit, 20, 100), offset: clampOffset(body.p_offset),
         filters: { query: body.p_query || "", manufacturer: body.p_manufacturer,
           scientificName: body.p_scientific_name, category: body.p_category,
           drugClass: body.p_drug_class, route: body.p_route, dosageForm: body.p_dosage_form,

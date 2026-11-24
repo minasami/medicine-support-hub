@@ -84,6 +84,31 @@ export function CompanyProductManagementMenu({
   authorizedProfiles?: ManagedProductCompany[];
   cardMenu?: boolean;
 }) {
+  if (!isLegacySurfaceEnabled("contributionForms")) return null;
+  return (
+    <CompanyProductManagementMenuLive
+      canonicalId={canonicalId}
+      productName={productName}
+      relationships={relationships}
+      authorizedProfiles={authorizedProfiles}
+      cardMenu={cardMenu}
+    />
+  );
+}
+
+function CompanyProductManagementMenuLive({
+  canonicalId,
+  productName,
+  relationships,
+  authorizedProfiles,
+  cardMenu = false,
+}: {
+  canonicalId: number;
+  productName: string;
+  relationships: CompanyRelationship[];
+  authorizedProfiles?: ManagedProductCompany[];
+  cardMenu?: boolean;
+}) {
   const { t } = useLanguage();
   const { session, isAuthenticated, supabaseFetch } = usePatientAuth();
   const [profiles, setProfiles] = useState<ManagedProductCompany[]>([]);

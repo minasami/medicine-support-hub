@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/lib/i18n";
+import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 type Session={access_token:string};
 type UserRow={id:string;email:string|null;username:string|null;full_name:string|null;role:string;is_active:boolean;phone:string|null;last_sign_in_at:string|null};
@@ -17,7 +19,13 @@ function getSession():Session|null{try{return JSON.parse(localStorage.getItem(KE
 function cfg(){const url=import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/,"");const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;if(!url||!key)throw new Error("Supabase environment variables are missing.");return{url,key}}
 async function call<T>(path:string,session:Session,init:RequestInit={}){const{url,key}=cfg();const res=await fetch(`${url}/functions/v1${path}`,{...init,headers:{apikey:key,Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json",...(init.headers??{})}});const text=await res.text();const data=text?JSON.parse(text):null;if(!res.ok)throw new Error(data?.error||data?.message||"Request failed");return data as T}
 function nullable(value:unknown){const text=String(value??"").trim();return text||null}
-export default function PlatformAdminUsers(){const {t}=useLanguage();const[session]=useState<Session|null>(()=>getSession());const[users,setUsers]=useState<UserRow[]>([]);const[edit,setEdit]=useState<Record<string,Partial<UserRow>>>({});const[active,setActive]=useState<string|null>(null);const[loading,setLoading]=useState(true);const[saving,setSaving]=useState(false);const[error,setError]=useState<string|null>(null);const[message,setMessage]=useState<string|null>(null);
+export default function PlatformAdminUsers(){
+  if (!isLegacySurfaceEnabled("adminLegacy")) {
+    return <LegacyUnavailablePage titleEn="User management" titleAr="إدارة المستخدمين" />;
+  }
+  return <PlatformAdminUsersLive />;
+}
+function PlatformAdminUsersLive(){const {t}=useLanguage();const[session]=useState<Session|null>(()=>getSession());const[users,setUsers]=useState<UserRow[]>([]);const[edit,setEdit]=useState<Record<string,Partial<UserRow>>>({});const[active,setActive]=useState<string|null>(null);const[loading,setLoading]=useState(true);const[saving,setSaving]=useState(false);const[error,setError]=useState<string|null>(null);const[message,setMessage]=useState<string|null>(null);
 async function load(){if(!session?.access_token){setError(t("Please sign in first from the staff portal.","برجاء تسجيل الدخول أولًا من بوابة الفريق."));setLoading(false);return}setLoading(true);setError(null);try{const data=await call<{users:UserRow[]}>("/admin-users",session);setUsers(data.users)}catch(e){setError(e instanceof Error?e.message:t("Could not load users.","تعذر تحميل المستخدمين."))}finally{setLoading(false)}}
 useEffect(()=>{void load()},[]);
 function start(user:UserRow){setActive(user.id);setEdit(cur=>({...cur,[user.id]:{...user}}))}

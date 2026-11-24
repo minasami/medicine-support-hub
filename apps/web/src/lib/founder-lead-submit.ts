@@ -94,9 +94,8 @@ async function submitAppwrite(payload: FounderLeadPayload): Promise<boolean> {
   ).replace(/\/+$/, "");
   const project = import.meta.env.VITE_APPWRITE_PROJECT_ID;
   const db = import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_support_hub";
-  const table =
-    import.meta.env.VITE_APPWRITE_FOUNDER_LEADS_TABLE || "partnership_leads";
-  if (!project) return false;
+  const table = String(import.meta.env.VITE_APPWRITE_FOUNDER_LEADS_TABLE || "").trim();
+  if (!project || !table) return false;
 
   const res = await fetch(
     `${endpoint}/databases/${db}/collections/${table}/documents`,
@@ -155,8 +154,8 @@ export async function submitFounderLead(
   }
 
   // partnership_leads is not a live Appwrite collection. Do not call leftover
-  // Supabase REST. WhatsApp and email remain honest fallbacks.
-  markSubmitted();
+  // Supabase REST. WhatsApp and email remain honest fallbacks. Do not rate-limit
+  // the user when nothing was saved.
   return {
     ok: false,
     error:
