@@ -715,7 +715,7 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}, sessionUse
   if (isUserProfilesRestPath(path)) {
     if (method === "GET" || method === "HEAD") {
       const query = parseUserProfilesQuery(path);
-      if (query.kind === "unsupported") {
+      if (query.kind !== "by_user") {
         return APPWRITE_UNSUPPORTED;
       }
       if (db && APPWRITE_PROJECT_ID) {
@@ -745,13 +745,19 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}, sessionUse
         return APPWRITE_UNSUPPORTED;
       }
       const pathUser = parseUserProfilesQuery(path);
-      const bodyUser = String(body.id || body.user_id || "").trim();
+      if (pathUser.kind === "unsupported") return APPWRITE_UNSUPPORTED;
+      const bodyId = body.id == null ? "" : String(body.id).trim();
+      const bodyUserIdField = body.user_id == null ? "" : String(body.user_id).trim();
+      if (bodyId && bodyUserIdField && bodyId !== bodyUserIdField) return APPWRITE_UNSUPPORTED;
+      const bodyUser = bodyId || bodyUserIdField;
       let userId = "";
       if (pathUser.kind === "by_user") {
         userId = pathUser.userId;
         if (bodyUser && bodyUser !== userId) return APPWRITE_UNSUPPORTED;
-      } else if (bodyUser) {
+      } else if (method === "POST" && pathUser.kind === "none") {
         userId = bodyUser;
+      } else {
+        return APPWRITE_UNSUPPORTED;
       }
       const displayName = displayNameFromProfileBody(body);
       if (

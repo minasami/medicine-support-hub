@@ -26,6 +26,7 @@ describe("Appwrite organization members and user profiles adapters", () => {
       kind: "by_user",
       externalUserId: "user-1",
       organizationId: undefined,
+      email: undefined,
       isActive: true,
       limit: 25,
     });
@@ -69,6 +70,27 @@ describe("Appwrite organization members and user profiles adapters", () => {
       parseOrganizationMembersQuery("/rest/v1/organization_members?user_id=eq.u1&role=eq.admin").kind,
       "unsupported",
     );
+    assert.equal(
+      parseOrganizationMembersQuery("/rest/v1/organization_members?user_id=eq.u1&external_user_id=eq.u2").kind,
+      "unsupported",
+    );
+    assert.equal(
+      parseOrganizationMembersQuery("/rest/v1/organization_members?user_id=eq.u1&external_user_id=neq.u1").kind,
+      "unsupported",
+    );
+    assert.equal(
+      parseOrganizationMembersQuery("/rest/v1/organization_members?user_id=eq.u1&is_active=").kind,
+      "unsupported",
+    );
+    assert.equal(
+      parseOrganizationMembersQuery("/rest/v1/organization_members?user_id=eq.u1&user_id=neq.u2").kind,
+      "unsupported",
+    );
+    const userAndEmail = parseOrganizationMembersQuery(
+      "/rest/v1/organization_members?user_id=eq.u1&email=eq.a@example.com",
+    );
+    assert.equal(userAndEmail.kind, "by_user");
+    if (userAndEmail.kind === "by_user") assert.equal(userAndEmail.email, "a@example.com");
   });
 
   it("maps member docs and applies is_active and organization filters after the capped read", () => {
@@ -102,6 +124,15 @@ describe("Appwrite organization members and user profiles adapters", () => {
       limit: 25,
     });
     assert.deepEqual(scoped.map((row) => row.id), ["mem1"]);
+
+    const otherEmail = { ...activeOrg1, id: "mem4", email: "other@example.com" };
+    const byUserEmail = applyOrganizationMemberFilters([otherEmail, activeOrg1], {
+      kind: "by_user",
+      externalUserId: "user-1",
+      email: "a@example.com",
+      limit: 25,
+    });
+    assert.deepEqual(byUserEmail.map((row) => row.id), ["mem1"]);
   });
 
   it("maps session profile reads by user id and allowlists profile writes", () => {
@@ -129,6 +160,11 @@ describe("Appwrite organization members and user profiles adapters", () => {
       "unsupported",
     );
     assert.equal(parseUserProfilesQuery("/rest/v1/profiles?id=in.(u1,u2)").kind, "unsupported");
+    assert.equal(parseUserProfilesQuery("/rest/v1/profiles?id=eq.u1&user_id=eq.u2").kind, "unsupported");
+    assert.equal(parseUserProfilesQuery("/rest/v1/profiles?id=eq.u1&user_id=neq.u2").kind, "unsupported");
+    assert.equal(parseUserProfilesQuery("/rest/v1/profiles?on_conflict=email").kind, "unsupported");
+    assert.equal(parseUserProfilesQuery("/rest/v1/profiles?on_conflict=id").kind, "none");
+    assert.equal(parseUserProfilesQuery("/rest/v1/profiles?id=eq.u1&is_active=eq.true").kind, "unsupported");
 
     const profile = mapUserProfileDoc({
       $id: "prof1",

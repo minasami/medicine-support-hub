@@ -42,13 +42,25 @@ function hasUnsupportedKeys(params: URLSearchParams, allowed: Set<string>): bool
   return false;
 }
 
-/** Returns the eq. value, null if the param is absent, or false if the operator is not eq. */
-function readEqParam(params: URLSearchParams, key: string): string | null | false {
-  const raw = params.get(key);
-  if (raw == null || raw === "") return null;
-  if (!raw.startsWith("eq.")) return false;
+type EqRead = { status: "absent" } | { status: "ok"; value: string } | { status: "bad" };
+
+function readEqParam(params: URLSearchParams, key: string): EqRead {
+  const all = params.getAll(key);
+  if (all.length === 0) return { status: "absent" };
+  if (all.length > 1) return { status: "bad" };
+  const raw = all[0];
+  if (raw === "" || !raw.startsWith("eq.")) return { status: "bad" };
   const value = raw.slice(3).trim();
-  return value ? value : false;
+  return value ? { status: "ok", value } : { status: "bad" };
+}
+
+function firstOkOrBad(...reads: EqRead[]): EqRead {
+  const present = reads.filter((read) => read.status !== "absent");
+  if (present.length === 0) return { status: "absent" };
+  if (present.some((read) => read.status === "bad")) return { status: "bad" };
+  const values = present.map((read) => (read as { status: "ok"; value: string }).value);
+  if (values.some((value) => value !== values[0])) return { status: "bad" };
+  return { status: "ok", value: values[0] };
 }
 
 export type OrganizationMembersQuery =
@@ -56,6 +68,7 @@ export type OrganizationMembersQuery =
       kind: "by_user";
       externalUserId: string;
       organizationId?: string;
+      email?: string;
       isActive?: boolean;
       limit: number;
     }
@@ -72,18 +85,26 @@ export function parseOrganizationMembersQuery(path: string): OrganizationMembers
   const params = new URLSearchParams(path.split("?")[1] || "");
   if (hasUnsupportedKeys(params, MEMBER_QUERY_KEYS)) return { kind: "unsupported" };
 
-  const externalUserId = readEqParam(params, "user_id") ?? readEqParam(params, "external_user_id");
+  const externalUserId = firstOkOrBad(
+    readEqParam(params, "user_id"),
+    readEqParam(params, "external_user_id"),
+  );
   const organizationId = readEqParam(params, "organization_id");
   const email = readEqParam(params, "email");
-  const isActiveRaw = params.get("is_active");
+  const isActiveAll = params.getAll("is_active");
   let isActive: boolean | undefined;
-  if (isActiveRaw != null && isActiveRaw !== "") {
-    if (isActiveRaw === "eq.true") isActive = true;
-    else if (isActiveRaw === "eq.false") isActive = false;
+  if (isActiveAll.length > 1) return { kind: "unsupported" };
+  if (isActiveAll.length === 1) {
+    if (isActiveAll[0] === "eq.true") isActive = true;
+    else if (isActiveAll[0] === "eq.false") isActive = false;
     else return { kind: "unsupported" };
   }
 
-  if (externalUserId === false || organizationId === false || email === false) {
+  if (
+    externalUserId.status === "bad" ||
+    organizationId.status === "bad" ||
+    email.status === "bad"
+  ) {
     return { kind: "unsupported" };
   }
 
@@ -93,20 +114,21 @@ export function parseOrganizationMembersQuery(path: string): OrganizationMembers
     ORGANIZATION_MEMBERS_READ_CAP,
   );
 
-  if (externalUserId) {
+  if (externalUserId.status === "ok") {
     return {
       kind: "by_user",
-      externalUserId,
-      organizationId: organizationId || undefined,
+      externalUserId: externalUserId.value,
+      organizationId: organizationId.status === "ok" ? organizationId.value : undefined,
+      email: email.status === "ok" ? email.value : undefined,
       isActive,
       limit,
     };
   }
-  if (email) {
+  if (email.status === "ok") {
     return {
       kind: "by_email",
-      email,
-      organizationId: organizationId || undefined,
+      email: email.value,
+      organizationId: organizationId.status === "ok" ? organizationId.value : undefined,
       isActive,
       limit,
     };
@@ -156,20 +178,29 @@ export function applyOrganizationMemberFilters(
   if (query.organizationId) {
     out = out.filter((row) => row.organization_id === query.organizationId);
   }
+  if ("email" in query && query.email) {
+    const wanted = query.email.toLowerCase();
+    out = out.filter((row) => (row.email || "").toLowerCase() === wanted);
+  }
   return out.slice(0, query.limit);
 }
 
 export type UserProfilesQuery =
   | { kind: "by_user"; userId: string }
+  | { kind: "none" }
   | { kind: "unsupported" };
 
 export function parseUserProfilesQuery(path: string): UserProfilesQuery {
   const params = new URLSearchParams(path.split("?")[1] || "");
   if (hasUnsupportedKeys(params, PROFILE_QUERY_KEYS)) return { kind: "unsupported" };
-  const userId = readEqParam(params, "id") ?? readEqParam(params, "user_id");
-  if (userId === false) return { kind: "unsupported" };
-  if (!userId) return { kind: "unsupported" };
-  return { kind: "by_user", userId };
+  const onConflict = params.getAll("on_conflict");
+  if (onConflict.length > 1 || (onConflict.length === 1 && onConflict[0] !== "id")) {
+    return { kind: "unsupported" };
+  }
+  const userId = firstOkOrBad(readEqParam(params, "id"), readEqParam(params, "user_id"));
+  if (userId.status === "bad") return { kind: "unsupported" };
+  if (userId.status === "ok") return { kind: "by_user", userId: userId.value };
+  return { kind: "none" };
 }
 
 export type MappedUserProfile = {
