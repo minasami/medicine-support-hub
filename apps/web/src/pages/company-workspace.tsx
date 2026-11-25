@@ -28,6 +28,7 @@ import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { CompanyProfileUpdateForm } from "@/components/company-profile-update-form";
 import { CompanyTeamInvite } from "@/components/company-team-invite";
+import { OrganizationMemberControls } from "@/components/organization-member-controls";
 import { MedicineDataContributionHub } from "@/components/medicine-data-contribution-hub";
 import { CompanyBillingPanel } from "@/components/company-billing-panel";
 import { CompanyProductListing } from "@/components/company-product-listing";
@@ -48,6 +49,7 @@ type Company = {
   display_name: string;
   verification_status: string;
   is_public: boolean;
+  role: string;
 };
 
 type TabId = "profile" | "team" | "medicines" | "distribution" | "jobs" | "billing";
@@ -351,13 +353,24 @@ export default function CompanyWorkspace() {
         )}
 
         {tab === "team" && (
-          <CompanyTeamInvite
-            companySlug={selectedCompany.company_slug}
-            companyName={selectedCompany.display_name}
-            actorEmail={actorEmail}
-            actorRole={actorRole}
-            claimApproved
-          />
+          <>
+            <OrganizationMemberControls
+              key={selectedCompany.organization_id}
+              organizationId={selectedCompany.organization_id}
+              actorRole={
+                memberships.find((m) => m.organization_id === selectedCompany.organization_id)?.role ||
+                selectedCompany.role
+              }
+              actorIsActive
+            />
+            <CompanyTeamInvite
+              companySlug={selectedCompany.company_slug}
+              companyName={selectedCompany.display_name}
+              actorEmail={actorEmail}
+              actorRole={actorRole}
+              claimApproved
+            />
+          </>
         )}
 
         {tab === "medicines" && (
