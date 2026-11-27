@@ -11,4 +11,7 @@ export const COLLECTIONS = {
   claims: process.env.APPWRITE_CLAIMS_COLLECTION_ID || "company_profile_claims",
 };
 
+/** Private bucket for claim proof files (file security on, create for signed-in users). */
+export const CLAIM_PROOF_BUCKET = process.env.APPWRITE_CLAIM_PROOF_BUCKET_ID || "company_claim_proofs";
+
 export const OPEN_PRODUCT_STATUSES = ["pending", "needs_review", "approved"];

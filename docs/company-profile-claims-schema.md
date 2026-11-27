@@ -37,7 +37,7 @@ Use **Create Table** → columns below (Classic SDK still uses collection/docume
 
 ## Proof bucket
 
-Create Storage bucket `company_claim_proofs` (or set `VITE_APPWRITE_CLAIM_PROOF_BUCKET_ID`) with file security enabled, a 10 MB limit, and create permission for signed-in users. Do not grant bucket read to guests or `users`. The client sets file read for the claimant and for reviewer label/team permissions. The file is not public.
+Create Storage bucket `company_claim_proofs` (or set `VITE_APPWRITE_CLAIM_PROOF_BUCKET_ID`) with file security enabled, a 10 MB limit, and create permission for signed-in users. Do not grant bucket read to guests or `users`. The client creates the file readable, updatable and deletable by the claimant only. A browser session cannot grant roles it does not hold (Appwrite answers 401), so the `provision-company-workspace` function adds reviewer read after the claim is saved (`stamp_claim_access`, needs scopes `files.read` and `files.write`). The file is not public.
 
 ## Indexes
 
@@ -51,7 +51,7 @@ Collection permission: `create("users")` only. Document security: on.
 
 Do not add collection `read("any")` or `read("users")`. With document security, Appwrite grants access when either the collection or the document allows it, so a collection read makes every pending claim (work email, phone, notes) public.
 
-The web client sets document permissions when it creates a claim: the signed-in claimant can read it, and reviewers can read and update it. Reviewer roles are labels `admin` and `reviewer`, the Medicine Support Hub Management team `6a69695400002dade84d`, and the founder user ids in `apps/web/src/lib/claim-access.ts`. Appwrite label identifiers are alphanumeric, so `platform_admin` and `super_admin` are not permission roles.
+The web client creates a claim readable by the signed-in claimant only. Right after submit, the `provision-company-workspace` function action `stamp_claim_access` verifies the caller is the claimant and owns the proof file, then adds reviewer read and update to the claim and reviewer read to the proof file (never `any`, `users` or `guests`). Until that succeeds, reviewers cannot list the claim; the claim form shows a Retry button, and the action is safe to repeat. Reviewer roles are labels `admin` and `reviewer`, the Medicine Support Hub Management team `6a69695400002dade84d`, and the founder user ids in `apps/web/src/lib/claim-access.ts`. Appwrite label identifiers are alphanumeric, so `platform_admin` and `super_admin` are not permission roles.
 
 ## Document id convention
 

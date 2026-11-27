@@ -77,13 +77,35 @@ export function claimReviewerRoles(): string[] {
   return [...roles];
 }
 
-/** Owner read, plus reviewer read and update. No guest or users read. */
+/**
+ * Claim document ACL the browser asks for: the claimant's own read only.
+ * A browser session cannot grant reviewer roles it does not hold, so asking for
+ * them makes Appwrite answer 401. The provision-company-workspace function adds
+ * the reviewer roles right after submit (see stampedClaimPermissions).
+ */
 export function pendingClaimPermissions(userId: string): string[] {
+  return [read(`user:${assertAppwriteUserId(userId)}`)];
+}
+
+/**
+ * Claim ACL after the function stamps reviewer access: owner read, plus
+ * reviewer read and update. No guest or users read. The function builds the same
+ * set (functions/provision-company-workspace/src/claim-stamp.js); a test keeps them equal.
+ */
+export function stampedClaimPermissions(userId: string): string[] {
   const owner = `user:${assertAppwriteUserId(userId)}`;
   const perms = [read(owner)];
   for (const role of claimReviewerRoles()) {
     perms.push(read(role), update(role));
   }
+  return [...new Set(perms)];
+}
+
+/** Proof file ACL after stamping: owner read/update/delete plus reviewer read. */
+export function stampedProofFilePermissions(userId: string): string[] {
+  const owner = `user:${assertAppwriteUserId(userId)}`;
+  const perms = [read(owner), update(owner), del(owner)];
+  for (const role of claimReviewerRoles()) perms.push(read(role));
   return [...new Set(perms)];
 }
 

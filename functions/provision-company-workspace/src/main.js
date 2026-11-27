@@ -5,7 +5,8 @@ import {
   endpointOf,
   projectOf,
 } from "./appwrite-db.js";
-import { COLLECTIONS, DATABASE_ID } from "./collections.js";
+import { CLAIM_PROOF_BUCKET, COLLECTIONS, DATABASE_ID } from "./collections.js";
+import { stampClaimAccess } from "./claim-stamp.js";
 import {
   listProductsOnAppwrite,
   listReviewQueueOnAppwrite,
@@ -98,6 +99,20 @@ export default async ({ req, res, log, error }) => {
       }
     },
     updateClaim,
+    stampClaimAccess: (account, payload) => stampClaimAccess({
+      getClaim: async (id) => {
+        try {
+          return claimDocument(await client.request(claimUrl(id)));
+        } catch (err) {
+          if (err?.status === 404) return null;
+          throw err;
+        }
+      },
+      getFile: (bucketId, fileId) => client.storage.getFile(bucketId, fileId),
+      updateFilePermissions: (bucketId, fileId, permissions) => client.storage.updateFilePermissions(bucketId, fileId, permissions),
+      updateClaimPermissions: (id, permissions) => client.request(claimUrl(id), { method: "PATCH", data: { data: {}, permissions } }),
+      bucketId: CLAIM_PROOF_BUCKET,
+    }, account, payload, process.env),
     provision: (fields) => provisionWorkspace(client.database, client.teams, fields, process.env),
     listWorkspace: (account) => listWorkspaceForAccount(client.database, account),
     updateProfile: (account, payload) => updateCompanyProfile(client.database, account, payload),

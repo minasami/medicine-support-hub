@@ -17,9 +17,9 @@ import { sendCompanyClaimEmail } from "./notify-email.js";
 export const COMPANY_ADMIN_ROLE = "company_admin";
 export const FUNCTION_ID = "provision-company-workspace";
 
-const REVIEWER_LABELS = new Set(["admin", "reviewer"]);
-const REVIEWER_TEAM_ID = "6a69695400002dade84d";
-const DEFAULT_REVIEWER_USER_IDS = new Set([
+export const REVIEWER_LABELS = new Set(["admin", "reviewer"]);
+export const REVIEWER_TEAM_ID = "6a69695400002dade84d";
+export const DEFAULT_REVIEWER_USER_IDS = new Set([
   "6a6c9bf7001a0db7fa4e",
   "6a6306760014d22851d8",
 ]);
@@ -229,6 +229,20 @@ export async function handleCompanyClaimRequest(request, deps) {
   const jwt = String(body.jwt || request.headers?.["x-appwrite-user-jwt"] || "");
   const account = await deps.fetchAccount(jwt);
   if (!account?.$id) return result(401, { error: "Authentication required" });
+
+  if (body.action === "stamp_claim_access") {
+    if (typeof deps.stampClaimAccess !== "function") {
+      return result(503, { error: "Claim access stamping is not configured yet." });
+    }
+    try {
+      const stamped = await deps.stampClaimAccess(account, body);
+      return result(200, { ok: true, ...(stamped || {}) });
+    } catch (err) {
+      return result(Number(err?.status) || 500, {
+        error: err instanceof Error ? err.message : "Claim access could not be applied.",
+      });
+    }
+  }
 
   const productResult = await handleCompanyProductAction(body, account, deps);
   if (productResult) return productResult;
