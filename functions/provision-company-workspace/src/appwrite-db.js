@@ -178,7 +178,25 @@ export function createAppwriteClient({ endpoint, project, key, fetchImpl = globa
     },
   };
 
-  return { request, database, teams };
+  const storage = {
+    async getFile(bucketId, fileId) {
+      try {
+        return await request(`/storage/buckets/${encodeURIComponent(bucketId)}/files/${encodeURIComponent(fileId)}`);
+      } catch (error) {
+        if (error.status === 404) return null;
+        throw error;
+      }
+    },
+    /** Replaces file permissions only. The file name and content are untouched. */
+    async updateFilePermissions(bucketId, fileId, permissions) {
+      return request(`/storage/buckets/${encodeURIComponent(bucketId)}/files/${encodeURIComponent(fileId)}`, {
+        method: "PUT",
+        data: { permissions },
+      });
+    },
+  };
+
+  return { request, database, teams, storage };
 }
 
 /** Team can read. No update or delete: product_limit, status, and roles are not client-writable. */

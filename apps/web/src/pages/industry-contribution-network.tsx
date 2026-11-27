@@ -26,7 +26,8 @@ import { fetchCompanyDirectoryPage } from "@/lib/company-directory";
 import { account } from "@/lib/appwrite";
 import { claimSubmitSucceeded, submitCompanyClaim } from "@/lib/company-claims-data";
 import { uploadClaimProof } from "@/lib/company-claim-proof";
-import { notifyCompanyClaimSubmitted } from "@/lib/company-claim-server";
+import { notifyCompanyClaimSubmitted, stampCompanyClaimAccess } from "@/lib/company-claim-server";
+import { safeErrorDetail } from "@/lib/company-claim-model";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,8 @@ export default function IndustryContributionNetwork() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingStamp, setPendingStamp] = useState<{ claimId: string; error: string } | null>(null);
+  const [retryingStamp, setRetryingStamp] = useState(false);
 
   // Company searchable picker state
   const [companyList, setCompanyList] = useState<Array<{ company_name: string; company_slug: string }>>([]);
@@ -166,16 +169,59 @@ export default function IndustryContributionNetwork() {
       );
     }
     if (code.includes("PROOF_NOT_STORED")) {
-      return t(
+      const reason = code.split("PROOF_NOT_STORED:")[1]?.trim();
+      const base = t(
         "The proof document was not stored, so the claim was not submitted.",
         "لم تُحفظ وثيقة الإثبات، لذلك لم يُرسل الطلب.",
       );
+      return reason ? `${base} ${t("Reason", "السبب")}: ${reason}` : base;
     }
     return err instanceof Error ? err.message : t("Failed to submit claim.", "تعذر إرسال الطلب.");
   }
 
+  async function applyReviewerAccess(claimId: string): Promise<boolean> {
+    try {
+      await stampCompanyClaimAccess(claimId);
+    } catch (err) {
+      setPendingStamp({ claimId, error: safeErrorDetail(err) });
+      return false;
+    }
+    setPendingStamp(null);
+    void notifyCompanyClaimSubmitted(claimId);
+    return true;
+  }
+
+  const retryReviewerAccess = async () => {
+    if (!pendingStamp || retryingStamp || saving) return;
+    setRetryingStamp(true);
+    setError(null);
+    try {
+      if (await applyReviewerAccess(pendingStamp.claimId)) {
+        setMessage(
+          t(
+            "Your company representative claim has been submitted to the platform administration for verification.",
+            "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة.",
+          ),
+        );
+      }
+    } finally {
+      setRetryingStamp(false);
+    }
+  };
+
   const handleClaimSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving || retryingStamp) return;
+
+    if (pendingStamp) {
+      setError(
+        t(
+          "Your previous claim is already saved. Retry applying reviewer access above instead of submitting again.",
+          "طلبك السابق محفوظ بالفعل. أعد محاولة تطبيق صلاحية المراجعة أعلاه بدلاً من الإرسال مرة أخرى.",
+        ),
+      );
+      return;
+    }
 
     if (!claimDraft.companyName.trim()) {
       setError(t("Please select or enter your company name.", "برجاء اختيار أو إدخال اسم الشركة."));
@@ -222,7 +268,7 @@ export default function IndustryContributionNetwork() {
       created_at: new Date().toISOString(),
     };
 
-    const persistClaim = async () => {
+    const persistClaim = async (): Promise<boolean> => {
       if (!proofFile) throw new Error("PROOF_REQUIRED");
       const user = await account.get();
       const uploaded = await uploadClaimProof(proofFile, user.$id);
@@ -239,8 +285,10 @@ export default function IndustryContributionNetwork() {
           ),
         );
       }
-      void notifyCompanyClaimSubmitted(saved.claim.id || "");
       setProofFile(null);
+      // The claim is saved with claimant-only access. Reviewer access is added by the
+      // workspace function; if that fails the claim still exists and can be retried.
+      return applyReviewerAccess(saved.claim.id || "");
     };
 
     if (!isAuthenticated) {
@@ -255,6 +303,7 @@ export default function IndustryContributionNetwork() {
       }
       setSaving(true);
       setError(null);
+      setMessage(null);
       try {
         const result = await signUp(
           workEmail,
@@ -262,8 +311,10 @@ export default function IndustryContributionNetwork() {
           claimDraft.contactName.trim(),
           claimDraft.mobilePhone.trim()
         );
-        await persistClaim();
-        if (result.requiresEmailConfirmation) {
+        const stamped = await persistClaim();
+        if (!stamped) {
+          setClaimDraft(DEFAULT_DRAFT);
+        } else if (result.requiresEmailConfirmation) {
           setMessage(
             t(
               "Your representative claim is registered! Check your email to activate your account.",
@@ -292,13 +343,15 @@ export default function IndustryContributionNetwork() {
     setMessage(null);
 
     try {
-      await persistClaim();
-      setMessage(
-        t(
-          "Your company representative claim has been submitted to the platform administration for verification.",
-          "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة."
-        )
-      );
+      const stamped = await persistClaim();
+      if (stamped) {
+        setMessage(
+          t(
+            "Your company representative claim has been submitted to the platform administration for verification.",
+            "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة."
+          )
+        );
+      }
       setClaimDraft(DEFAULT_DRAFT);
     } catch (err: unknown) {
       setError(claimErrorMessage(err));
@@ -358,6 +411,24 @@ export default function IndustryContributionNetwork() {
             <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
               <CircleCheck className="h-4 w-4 text-emerald-600" />
               <AlertDescription>{message}</AlertDescription>
+            </Alert>
+          )}
+
+          {pendingStamp && (
+            <Alert variant="destructive">
+              <CircleExclamationPoint className="h-4 w-4" />
+              <AlertDescription className="space-y-2">
+                <p>
+                  {t(
+                    "Your claim was saved, but reviewers cannot see it yet because reviewer access was not applied. Do not submit it again; retry instead.",
+                    "تم حفظ طلبك، لكن المراجعين لا يستطيعون رؤيته بعد لأن صلاحية المراجعة لم تُطبّق. لا ترسله مرة أخرى، بل أعد المحاولة.",
+                  )}
+                </p>
+                {pendingStamp.error && <p className="text-xs">{pendingStamp.error}</p>}
+                <Button type="button" size="sm" variant="outline" disabled={retryingStamp} onClick={retryReviewerAccess}>
+                  {retryingStamp ? t("Retrying…", "جارٍ إعادة المحاولة…") : t("Retry", "إعادة المحاولة")}
+                </Button>
+              </AlertDescription>
             </Alert>
           )}
 
@@ -621,7 +692,7 @@ export default function IndustryContributionNetwork() {
 
             <Button
               type="submit"
-              disabled={saving}
+              disabled={saving || retryingStamp || Boolean(pendingStamp)}
               className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-lg transition-all duration-200"
             >
               {saving ? t("Submitting Application…", "جاري إرسال الطلب…") : t("Submit Representative Application →", "إرسال طلب توثيق ممثل الشركة ←")}

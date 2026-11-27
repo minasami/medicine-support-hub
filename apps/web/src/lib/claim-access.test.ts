@@ -9,6 +9,8 @@ import {
   contributionPermissionsForStatus,
   grantsPublicRead,
   pendingClaimPermissions,
+  stampedClaimPermissions,
+  stampedProofFilePermissions,
 } from "./claim-access.ts";
 
 const CONTRIBUTOR = "contributor1";
@@ -21,8 +23,15 @@ function rejectsUnderscoreLabels(permissions: readonly string[]) {
   );
 }
 
-test("pending claim ACL lets the claimant and reviewers read, and not the public", () => {
+test("the browser asks for the claimant's own read on a new claim, and nothing it cannot grant", () => {
   const perms = pendingClaimPermissions(CONTRIBUTOR);
+  assert.deepEqual(perms, [`read("user:${CONTRIBUTOR}")`]);
+  assert.equal(grantsPublicRead(perms), false);
+  assertAppwritePermissions(perms);
+});
+
+test("after stamping, the claim ACL lets the claimant and reviewers read, and not the public", () => {
+  const perms = stampedClaimPermissions(CONTRIBUTOR);
   assert.deepEqual([...CLAIM_REVIEWER_LABELS], ["admin", "reviewer"]);
   assert.equal(CLAIM_REVIEWER_TEAM_ID, "6a69695400002dade84d");
   assert.ok(perms.includes(`read("user:${CONTRIBUTOR}")`));
@@ -36,6 +45,16 @@ test("pending claim ACL lets the claimant and reviewers read, and not the public
   assert.ok(perms.includes('read("user:6a6c9bf7001a0db7fa4e")'));
   assert.equal(grantsPublicRead(perms), false);
   rejectsUnderscoreLabels(perms);
+  assertAppwritePermissions(perms);
+});
+
+test("after stamping, the proof file is readable by the claimant and reviewers only", () => {
+  const perms = stampedProofFilePermissions(CONTRIBUTOR);
+  assert.ok(perms.includes(`read("user:${CONTRIBUTOR}")`));
+  assert.ok(perms.includes(TEAM_READ));
+  assert.ok(perms.includes('read("label:reviewer")'));
+  assert.equal(perms.some((permission) => /^update\("(label|team)/.test(permission)), false);
+  assert.equal(grantsPublicRead(perms), false);
   assertAppwritePermissions(perms);
 });
 
@@ -100,4 +119,6 @@ test("claim and contribution writers do not grant public read", () => {
   assert.doesNotMatch(contrib, /Role\.any\(\)/);
   assert.match(form, /claimSubmitSucceeded/);
   assert.doesNotMatch(form, /Claim post error notice/);
+  assert.match(form, /stampCompanyClaimAccess/);
+  assert.ok(form.indexOf("claimSubmitSucceeded(saved)") < form.indexOf("applyReviewerAccess(saved.claim.id"));
 });
