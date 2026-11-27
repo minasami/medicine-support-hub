@@ -5,7 +5,9 @@ import { assertAppwritePermissions, permissionRoleError } from "./appwrite-permi
 import {
   CLAIM_REVIEWER_LABELS,
   CLAIM_REVIEWER_TEAM_ID,
+  contributionDocumentPermissions as webCreatePermissions,
   contributionPermissionsForStatus as webPermissions,
+  stampedContributionPermissions as webStampedPermissions,
 } from "../../apps/web/src/lib/claim-access.ts";
 import {
   contributionPermissionPatch,
@@ -262,4 +264,27 @@ test("approval path and backfill do not change collection settings", () => {
   assert.doesNotMatch(script, /updateCollection/);
   assert.doesNotMatch(script, /documentSecurity/);
   assert.equal(PUBLIC_READ, 'read("any")');
+});
+
+test("a row created owner-only by the browser gets reviewer reads from processContribution", () => {
+  const created = webCreatePermissions(OWNER);
+  const contrib = { $id: "c-new", contributor_id: OWNER, status: "pending", $permissions: created };
+  const patch = contributionPermissionPatch(contrib, "pending");
+  assert.ok(patch, "a stamp write is needed");
+  for (const permission of created) assert.ok(patch.permissions.includes(permission), permission);
+  assert.ok(patch.permissions.includes('read("label:admin")'));
+  assert.ok(patch.permissions.includes('read("label:reviewer")'));
+  assert.ok(patch.permissions.includes(`read("team:${REVIEWER_TEAM_ID}")`));
+  assert.equal(patch.permissions.includes(PUBLIC_READ), false);
+  assertAppwritePermissions(patch.permissions);
+  // What the function writes is exactly what the web helper documents.
+  assert.deepEqual([...patch.permissions].sort(), [...webStampedPermissions(OWNER)].sort());
+  // Idempotent: the update event that follows does not write again.
+  assert.equal(
+    contributionPermissionPatch({ ...contrib, $permissions: patch.permissions }, "pending"),
+    null,
+  );
+  // The score update on the pending path carries the same stamp.
+  const update = contributionUpdate(contrib, { trust_score_at_submit: 10 }, "pending");
+  assert.ok(update.permissions.includes(`read("team:${REVIEWER_TEAM_ID}")`));
 });

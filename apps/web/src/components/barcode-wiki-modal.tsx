@@ -27,7 +27,12 @@ type Props = {
   barcode: string;
   initialMode?: WikiMode;
   onOpenChange: (open: boolean) => void;
-  onSubmitted?: (info: { id: string; status: string; auto_approved?: boolean }) => void;
+  onSubmitted?: (info: {
+    id: string;
+    status: string;
+    auto_approved?: boolean;
+    warning?: { en: string; ar: string };
+  }) => void;
 };
 
 export function BarcodeWikiModal({ open, barcode, initialMode = "choose", onOpenChange, onSubmitted }: Props) {

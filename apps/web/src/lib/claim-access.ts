@@ -113,8 +113,27 @@ export function contributionPermissionsForStatus(
   return [...new Set(perms)];
 }
 
-/** Pending wiki row created by the signed-in contributor. Not world-readable. */
+/**
+ * Wiki row ACL the browser asks for: the contributor's own read, update and
+ * delete, and nothing else. A browser session can only grant roles it holds,
+ * so asking for reviewer roles (label, team or other users) makes Appwrite
+ * answer 401 for every contributor who is not a reviewer.
+ * processContribution adds the reviewer reads on the create event and when the
+ * browser runs it right after submit (see stampedContributionPermissions).
+ * Not world-readable.
+ */
 export function contributionDocumentPermissions(userId: string): string[] {
+  const owner = `user:${assertAppwriteUserId(userId)}`;
+  return [read(owner), update(owner), del(owner)];
+}
+
+/**
+ * Pending wiki row ACL after processContribution stamps reviewer access:
+ * owner read/update/delete plus reviewer read. The function builds the same
+ * set (functions/processContribution/src/contribution-permissions.js); a test
+ * keeps them equal.
+ */
+export function stampedContributionPermissions(userId: string): string[] {
   return contributionPermissionsForStatus(assertAppwriteUserId(userId), "pending");
 }
 

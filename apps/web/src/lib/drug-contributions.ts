@@ -4,6 +4,7 @@
 import { ID, ExecutionMethod } from "appwrite";
 import { account, databases, functions } from "@/lib/appwrite";
 import { contributionDocumentPermissions } from "@/lib/claim-access";
+import { contributionProcessingWarning, type ContributionWarning } from "@/lib/contribution-review";
 import { fetchMedicinesPage, type MedicineListItem } from "@/lib/medicines-appwrite-page";
 import { computeTrustScore, shouldAutoApprove, accountAgeDaysFrom } from "@/lib/trust-score";
 
@@ -34,6 +35,8 @@ export type ContributionResult = {
   status: string;
   auto_approved?: boolean;
   trust_score?: number;
+  /** Set when the post-submit review check failed. The row itself was saved. */
+  warning?: ContributionWarning;
 };
 
 export async function currentUserId(): Promise<string | null> {
@@ -130,13 +133,15 @@ export async function createDrugContribution(
       name_en: input.name_en?.trim() || undefined,
       name_ar: input.name_ar?.trim() || undefined,
     },
-    // Pending create: owner + reviewers only. processContribution adds
-    // read("any") when the row becomes approved, and removes it if rejected.
+    // Pending create: the contributor only (a browser session cannot grant
+    // reviewer roles it does not hold). processContribution adds the reviewer
+    // reads, and read("any") once the row is approved, and drops it if rejected.
     contributionDocumentPermissions(userId),
   );
 
   let processed: { status?: string; auto_approved?: boolean; trust_score?: number } | null =
     null;
+  let warning: ContributionWarning | null = null;
   try {
     const execution = await functions.createExecution(
       "processContribution",
@@ -145,11 +150,15 @@ export async function createDrugContribution(
       "/",
       ExecutionMethod.POST,
     );
-    const raw = execution.responseBody || "{}";
-    const data = typeof raw === "string" ? JSON.parse(raw) : raw;
-    processed = data.result || data;
-  } catch {
-    /* event trigger / admin queue is the fallback */
+    warning = contributionProcessingWarning(execution);
+    if (!warning) {
+      const raw = execution.responseBody || "{}";
+      const data = typeof raw === "string" ? JSON.parse(raw) : raw;
+      processed = data.result || data;
+    }
+  } catch (e) {
+    // The create event on drug_contributions is the fallback; tell the user.
+    warning = contributionProcessingWarning(null, e);
   }
 
   return {
@@ -157,6 +166,7 @@ export async function createDrugContribution(
     status: processed?.status || "pending",
     auto_approved: processed?.auto_approved,
     trust_score: processed?.trust_score ?? trustScore,
+    ...(warning ? { warning } : {}),
   };
 }
 

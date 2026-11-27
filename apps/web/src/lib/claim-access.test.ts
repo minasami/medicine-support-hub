@@ -9,6 +9,7 @@ import {
   contributionPermissionsForStatus,
   grantsPublicRead,
   pendingClaimPermissions,
+  stampedContributionPermissions,
 } from "./claim-access.ts";
 
 const CONTRIBUTOR = "contributor1";
@@ -39,8 +40,22 @@ test("pending claim ACL lets the claimant and reviewers read, and not the public
   assertAppwritePermissions(perms);
 });
 
-test("pending contributions are not world-readable", () => {
+test("the browser asks only for the contributor's own access on a new wiki row", () => {
   const perms = contributionDocumentPermissions(CONTRIBUTOR);
+  assert.deepEqual(perms, [
+    `read("user:${CONTRIBUTOR}")`,
+    `update("user:${CONTRIBUTOR}")`,
+    `delete("user:${CONTRIBUTOR}")`,
+  ]);
+  // Appwrite answers 401 when a browser session asks for a role it does not hold.
+  assert.equal(perms.some((p) => /label:|team:|user:(?!contributor1)/.test(p)), false);
+  assert.equal(grantsPublicRead(perms), false);
+  rejectsUnderscoreLabels(perms);
+  assertAppwritePermissions(perms);
+});
+
+test("after stamping, pending contributions are readable by reviewers and not world-readable", () => {
+  const perms = stampedContributionPermissions(CONTRIBUTOR);
   assert.ok(perms.includes(`read("user:${CONTRIBUTOR}")`));
   assert.ok(perms.includes(`update("user:${CONTRIBUTOR}")`));
   assert.ok(perms.includes('read("label:reviewer")'));
@@ -84,6 +99,7 @@ test("approved contributions are publicly readable and rejected ones are not", (
 test("a missing session does not invent permissions", () => {
   assert.throws(() => pendingClaimPermissions(""), /Nothing was saved/);
   assert.throws(() => contributionDocumentPermissions("bad id"), /Nothing was saved/);
+  assert.throws(() => stampedContributionPermissions(""), /Nothing was saved/);
 });
 
 test("claim and contribution writers do not grant public read", () => {
@@ -97,6 +113,8 @@ test("claim and contribution writers do not grant public read", () => {
   assert.doesNotMatch(claims, /probeClaimsTable/);
   assert.match(claims, /saveCompanyClaim/);
   assert.match(contrib, /contributionDocumentPermissions/);
+  assert.doesNotMatch(contrib, /contributionPermissionsForStatus|claimReviewerRoles/);
+  assert.match(contrib, /contributionProcessingWarning/);
   assert.doesNotMatch(contrib, /Role\.any\(\)/);
   assert.match(form, /claimSubmitSucceeded/);
   assert.doesNotMatch(form, /Claim post error notice/);
