@@ -40,6 +40,7 @@ import {
   contributionPlan,
   loadReviewerStatus,
   requestContext,
+  HOLD_NOTE,
   routeRequest,
   untrustedFields,
 } from "./contribution-guard.js";
@@ -366,9 +367,8 @@ async function applyCreateProduct(db, contrib, log) {
   };
 }
 
-const SYSTEM_ACTOR = Object.freeze({ userId: "", source: "event", reviewer: false, trusted: true });
-
-export async function processOne(db, users, original, log, actor = SYSTEM_ACTOR) {
+export async function processOne(db, users, original, log, actor) {
+  if (!actor || typeof actor !== "object") throw new GuardError(500, "processOne needs an actor.");
   const plan = contributionPlan(original, actor);
   if (plan.mode === "deny") {
     throw new GuardError(403, "Only the contributor or a reviewer can process this contribution.");
@@ -383,7 +383,13 @@ export async function processOne(db, users, original, log, actor = SYSTEM_ACTOR)
   }
   if (plan.mode === "hold") {
     log?.(`contrib ${original.$id}: never processed by an event; held for console review`);
-    await updateContribution(db, original, { ...clientClaimReset(), status: "held" }, "held", log);
+    await updateContribution(
+      db,
+      original,
+      { ...clientClaimReset(), status: "held", notes: HOLD_NOTE },
+      "held",
+      log,
+    );
     return { id: original.$id, status: "held", skipped: true, reason: plan.reason };
   }
   // Non-reviewer actor: every write below carries these, overwriting any client-set review state.
@@ -541,21 +547,18 @@ export async function handle({ req, res, log, error, db, users, env = process.en
     }
 
     if (routeInfo.route === "event") {
-      const eventName = String(req.headers?.["x-appwrite-event"] || req.headers?.["X-Appwrite-Event"] || "");
-      const prefix = `databases.${DB}.collections.${COL_CONTRIB}.documents.`;
-      const eventDocId = eventName.startsWith(prefix)
-        ? eventName.slice(prefix.length).replace(/\.(create|update)$/, "")
-        : "";
-      if (!eventDocId || eventDocId.includes(".")) {
+      const eventName = String(requestContext(req.headers).event || "");
+      if (routeInfo.eventDatabase !== DB || routeInfo.eventCollection !== COL_CONTRIB || !routeInfo.eventDocId) {
         return json(res, 400, { success: false, error: "Unsupported event" });
       }
+      const eventDocId = routeInfo.eventDocId;
       const eventDoc = eventDocument(body);
       if (eventDoc?.$id && eventDoc.$id !== eventDocId) {
         return json(res, 400, { success: false, error: "Event payload does not match the event" });
       }
       // Always act on the stored row, never on the payload.
       const latest = await db.getDocument(DB, COL_CONTRIB, eventDocId);
-      const isUpdateEvent = eventName.includes(".update");
+      const isUpdateEvent = routeInfo.eventKind === "update";
       if (actor.trusted) {
         // Skip update-event loops from our own writes unless admin just approved.
         if (
@@ -586,7 +589,7 @@ export async function handle({ req, res, log, error, db, users, env = process.en
     }
 
     if (routeInfo.route === "contribution") {
-      const doc = await db.getDocument(DB, COL_CONTRIB, body.contribution_id);
+      const doc = await db.getDocument(DB, COL_CONTRIB, routeInfo.contributionId);
       const result = await processOne(db, users, doc, log, actor);
       return json(res, 200, { success: true, result });
     }

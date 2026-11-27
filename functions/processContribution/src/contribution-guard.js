@@ -30,7 +30,9 @@ export const REVIEWER_TEAM_ID = "6a69695400002dade84d";
 export const DEFAULT_REVIEWER_USER_IDS = ["6a6c9bf7001a0db7fa4e", "6a6306760014d22851d8"];
 
 const USER_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/;
-const CONTRIBUTIONS_EVENT = /^databases\.[^.]+\.collections\.[^.]+\.documents\.[^.]+\.(create|update)$/;
+// Document ids may contain dots (Appwrite Key ids allow [A-Za-z0-9._-]), so the id is everything between
+// "documents." and the final ".create" / ".update".
+const CONTRIBUTIONS_EVENT = /^databases\.([^.]+)\.collections\.([^.]+)\.documents\.(.+)\.(create|update)$/;
 
 export class GuardError extends Error {
   constructor(status, message) {
@@ -58,7 +60,17 @@ export function requestContext(headers) {
   const malformedUser = rawUser !== "" && !USER_ID.test(rawUser);
   const userId = malformedUser ? "" : rawUser;
   const match = event.match(CONTRIBUTIONS_EVENT);
-  return { trigger, event, userId, malformedUser, eventKind: match ? match[1] : "" };
+  const docId = match && USER_ID.test(match[3]) ? match[3] : "";
+  return {
+    trigger,
+    event,
+    userId,
+    malformedUser,
+    eventKind: docId ? match[4] : "",
+    eventDatabase: docId ? match[1] : "",
+    eventCollection: docId ? match[2] : "",
+    eventDocId: docId,
+  };
 }
 
 function extraReviewerIds(env = {}) {
@@ -121,7 +133,15 @@ export function routeRequest(ctx, body = {}, method = "POST") {
   const userId = ctx?.userId || "";
   if (ctx?.trigger === "event") {
     if (!ctx.eventKind) throw new GuardError(400, "Unsupported event.");
-    return { route: "event", source: "event", userId };
+    return {
+      route: "event",
+      source: "event",
+      userId,
+      eventKind: ctx.eventKind,
+      eventDatabase: ctx.eventDatabase,
+      eventCollection: ctx.eventCollection,
+      eventDocId: ctx.eventDocId,
+    };
   }
   if (ctx?.trigger === "schedule") {
     return { route: "pending", source: "schedule", userId: "" };
@@ -129,9 +149,11 @@ export function routeRequest(ctx, body = {}, method = "POST") {
   // HTTP (or anything else): a signed-in user is required.
   if (!userId) throw new GuardError(401, "Sign in to process a contribution.");
   if (body && body.vote && body.annotation_id) return { route: "vote", source: "http", userId };
-  if (body && body.contribution_id) {
-    if (!USER_ID.test(String(body.contribution_id))) throw new GuardError(400, "A valid contribution_id is required.");
-    return { route: "contribution", source: "http", userId };
+  if (body && body.contribution_id != null) {
+    if (typeof body.contribution_id !== "string" || !USER_ID.test(body.contribution_id)) {
+      throw new GuardError(400, "A valid contribution_id is required.");
+    }
+    return { route: "contribution", source: "http", userId, contributionId: body.contribution_id };
   }
   if ((body && body.process_pending) || method === "GET") return { route: "pending", source: "http", userId };
   throw new GuardError(400, "Pass contribution_id, process_pending, or rely on collection events");
@@ -143,6 +165,7 @@ export function actorFor(routeInfo, reviewer) {
   const systemWrite = (routeInfo?.source === "event" || routeInfo?.source === "schedule") && !userId;
   return {
     userId,
+    route: routeInfo?.route || "",
     source: routeInfo?.source || "http",
     reviewer: Boolean(reviewer),
     trusted: systemWrite || Boolean(reviewer),
@@ -163,46 +186,61 @@ export function clientClaimReset() {
   return { status: "pending", applied_at: null, reviewed_at: null, reviewed_by: null };
 }
 
-/** True once this function has written the row: it carries the reviewer team read. */
+/**
+ * True when this function has written the row since this PR: it carries the
+ * reviewer team read (a non-reviewer browser cannot grant it) and nobody holds
+ * update or delete (legacy rows and client-created rows still do). No
+ * non-reviewer can have changed such a row after our write.
+ */
 export function isServerOwnedRow(contrib) {
   const perms = Array.isArray(contrib?.$permissions) ? contrib.$permissions.map(String) : [];
-  return perms.includes(`read("team:${REVIEWER_TEAM_ID}")`);
+  if (!perms.includes(`read("team:${REVIEWER_TEAM_ID}")`)) return false;
+  return !perms.some((permission) => /^(update|delete)\(/.test(permission));
 }
 
 /**
- * Fields every write carries when a non-reviewer user is the actor.
- * Event runs also clear notes (a client could forge a reviewer note).
+ * Fields every write carries when the row's state is not server-verified and
+ * the actor is the contributor. Notes are cleared too (a client could forge a reviewer note).
  */
 export function untrustedFields(actor) {
-  const fields = { ...clientClaimReset(), contributor_id: String(actor?.userId || "") };
-  if (actor?.source === "event") fields.notes = null;
-  return fields;
+  return { ...clientClaimReset(), contributor_id: String(actor?.userId || ""), notes: null };
 }
+
+export const HOLD_NOTE = "Held: not processed when created; status and contributor_id are unverified.";
 
 /**
  * How processOne must treat this row for this actor.
  * Returns { mode, reason? }:
  *  - "process": normal flow; force approval only when actor.trusted
- *  - "sanitize_then_process": non-reviewer actor; every write carries untrustedFields()
- *  - "noop": nothing to do (HTTP by the contributor on a row in review state)
- *  - "hold": reviewer/schedule run on a row the function never wrote
- *  - "deny": HTTP caller is not the contributor
+ *  - "sanitize_then_process": the contributor's own unverified row; every write carries untrustedFields()
+ *  - "noop": nothing to do (stale user event, or a reviewed row)
+ *  - "hold": reviewer/schedule run on someone else's unverified row
+ *  - "deny": HTTP caller is not the contributor or a reviewer
  */
 export function contributionPlan(contrib, actor) {
+  const owned = isServerOwnedRow(contrib);
+  const contributor = String(contrib?.contributor_id || "");
   if (actor?.trusted) {
-    if ((actor.source === "http" || actor.source === "schedule") && !isServerOwnedRow(contrib)) {
-      return { mode: "hold", reason: "unverified_row" };
+    if (actor.source === "event") return { mode: "process" }; // console / API key / our own writes
+    if (owned) return { mode: "process" };
+    // A reviewer's own fresh web submission (single-row HTTP before its create event).
+    if (
+      actor.route === "contribution" &&
+      actor.userId &&
+      contributor === actor.userId &&
+      !hasClientReviewClaims(contrib)
+    ) {
+      return { mode: "sanitize_then_process" };
     }
-    return { mode: "process" };
+    return { mode: "hold", reason: "unverified_row" };
   }
-  if (actor?.source === "event") {
-    if (!actor.userId) return { mode: "deny", reason: "no_actor" };
+  if (!actor?.userId) return { mode: "deny", reason: "no_actor" };
+  if (actor.source === "event") {
+    // After our write nobody but a reviewer can change the row, so this event is stale.
+    if (owned) return { mode: "noop", reason: "stale_event" };
     return { mode: "sanitize_then_process" };
   }
-  const contributor = String(contrib?.contributor_id || "");
-  if (!actor?.userId || contributor !== actor.userId) return { mode: "deny", reason: "not_contributor" };
-  // Do not write: a row in review state is either server-reviewed (already right)
-  // or client-forged before its create event ran (that run resets it).
-  if (hasClientReviewClaims(contrib)) return { mode: "noop", reason: "not_pending" };
+  if (contributor !== actor.userId) return { mode: "deny", reason: "not_contributor" };
+  if (owned && hasClientReviewClaims(contrib)) return { mode: "noop", reason: "not_pending" };
   return { mode: "sanitize_then_process" };
 }
