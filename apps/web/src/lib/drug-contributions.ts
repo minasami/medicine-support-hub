@@ -154,11 +154,13 @@ export async function createDrugContribution(
       "/",
       ExecutionMethod.POST,
     );
-    warning = contributionProcessingWarning(execution);
+    warning = execution
+      ? contributionProcessingWarning(execution)
+      : contributionProcessingWarning(null, new Error("empty response"));
     if (!warning) {
       const raw = execution.responseBody || "{}";
       const data = typeof raw === "string" ? JSON.parse(raw) : raw;
-      processed = data.result || data;
+      processed = (data && (data.result || data)) || null;
       // The browser cannot grant reviewer reads, so confirm the function did. The
       // owner can read their own row. If this read fails we simply cannot verify.
       try {
@@ -176,7 +178,8 @@ export async function createDrugContribution(
   return {
     id: doc.$id,
     status: processed?.status || "pending",
-    auto_approved: processed?.auto_approved,
+    // Do not claim an auto-approval the stamp check could not confirm.
+    auto_approved: warning ? undefined : processed?.auto_approved,
     trust_score: processed?.trust_score ?? trustScore,
     ...(warning ? { warning } : {}),
   };
