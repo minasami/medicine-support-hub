@@ -377,6 +377,7 @@ export async function processOne(db, users, original, log, actor) {
     return {
       id: original.$id,
       status: String(original.status || "pending").trim().toLowerCase(),
+      trust_score: original.trust_score_at_submit ?? undefined,
       skipped: true,
       reason: plan.reason,
     };
@@ -386,7 +387,7 @@ export async function processOne(db, users, original, log, actor) {
     await updateContribution(
       db,
       original,
-      { ...clientClaimReset(), status: "held", notes: HOLD_NOTE },
+      { ...clientClaimReset(), status: "held", notes: HOLD_NOTE, trust_score_at_submit: null },
       "held",
       log,
     );
@@ -477,7 +478,7 @@ export async function processOne(db, users, original, log, actor) {
     update.applied_at = now;
   }
   if (apply.reason) update.notes = String(apply.reason).slice(0, 512);
-  else if (nextStatus === "approved") update.notes = null; // drop a stale hold note
+  else if (nextStatus === "approved" && contrib.notes === HOLD_NOTE) update.notes = null; // drop only the hold note
 
   await updateContribution(db, contrib, update, nextStatus, log);
 

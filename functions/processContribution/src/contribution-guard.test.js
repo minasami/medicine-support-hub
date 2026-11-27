@@ -182,7 +182,7 @@ test("trust and plans", () => {
   assert.equal(contributionPlan({ contributor_id: "u1", status: "pending", $permissions: ['read("any")'] }, http).mode, "deny");
   assert.equal(contributionPlan({ contributor_id: "u1", status: "approved", $permissions: [TEAM_READ] }, http).mode, "noop");
   assert.equal(contributionPlan({ contributor_id: "u1", status: "pending", $permissions: own }, http).mode, "sanitize_then_process");
-  assert.equal(contributionPlan({ contributor_id: "u1", status: "pending", $permissions: ['read("user:u1")', TEAM_READ] }, http).mode, "process");
+  assert.equal(contributionPlan({ contributor_id: "u1", status: "pending", $permissions: ['read("user:u1")', TEAM_READ] }, http).mode, "noop");
   const reviewerHttp = { userId: REVIEWER, source: "http", route: "contribution", trusted: true };
   assert.equal(contributionPlan({ contributor_id: "u1", $permissions: [] }, reviewerHttp).mode, "hold");
   assert.equal(contributionPlan({ contributor_id: "u1", $permissions: [TEAM_READ] }, reviewerHttp).mode, "process");
@@ -475,4 +475,60 @@ test("status with stray whitespace from the console is still an approval", async
   await w.drain();
   assert.equal(w.medicines.length, 1);
   assert.equal(w.rows.c1.status, "approved");
+});
+
+test("R4#1: write(...) grants disqualify a row from being server-owned or freshly own", async () => {
+  for (const grant of ['write("user:u1")', 'write("any")', 'update("any")', 'delete("users")']) {
+    assert.equal(isServerOwnedRow({ $permissions: [TEAM_READ, grant] }), false, grant);
+  }
+  const reviewerHttp = { userId: REVIEWER, source: "http", route: "contribution", trusted: true };
+  const forged = { contributor_id: REVIEWER, status: "pending", $permissions: [`read("user:${REVIEWER}")`, `write("user:${REVIEWER}")`] };
+  assert.equal(contributionPlan(forged, reviewerHttp).mode, "hold");
+  // End to end: a legacy row with TEAM_READ + write grant and a spoofed contributor is held, not auto-approved.
+  const w = world(
+    { c1: { $id: "c1", ...forgedRow(REVIEWER, { $permissions: ['read("user:u1")', 'write("user:u1")', TEAM_READ] }) } },
+    { [REVIEWER]: { createdAt: OLD } },
+  );
+  w.clientWrite("u1", "c1", {}, "update");
+  await w.drain();
+  assert.equal(w.rows.c1.contributor_id, "u1");
+  assert.equal(w.medicines.length, 0);
+  assert.equal(w.rows.c1.$permissions.some((p) => /^write\(/.test(p)), false);
+});
+
+test("R4#2: console approval keeps reviewer notes, and clears only the hold note", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1"));
+  await w.drain();
+  w.rows.c1.status = "approved";
+  w.rows.c1.notes = "checked against leaflet";
+  w.events.push({ userId: "", id: "c1", event: evt("c1", "update") });
+  await w.drain();
+  assert.equal(w.rows.c1.notes, "checked against leaflet");
+  const h = world({ c2: { $id: "c2", ...forgedRow("u1", { $permissions: ['read("any")'] }) } }, { [REVIEWER]: {}, u1: {} });
+  await h.http(REVIEWER, { process_pending: true });
+  await h.drain();
+  assert.equal(h.rows.c2.status, "held");
+  h.rows.c2.status = "approved";
+  h.events.push({ userId: "", id: "c2", event: evt("c2", "update") });
+  await h.drain();
+  assert.equal(h.rows.c2.notes ?? null, null);
+});
+
+test("R4#3: hold clears a forged trust score", async () => {
+  const w = world({ c1: { $id: "c1", ...forgedRow("u1", { trust_score_at_submit: 99, $permissions: ['read("any")'] }) } }, { [REVIEWER]: {}, u1: {} });
+  await w.http(REVIEWER, { process_pending: true });
+  assert.equal(w.rows.c1.trust_score_at_submit, null);
+});
+
+test("R4#4: a contributor's HTTP call on a processed row never writes, even if their score drifted", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1", { $permissions: ['read("user:u1")'] }));
+  await w.drain();
+  w.rows.c1.trust_score_at_submit = -5; // stale score
+  const before = structuredClone(w.rows.c1);
+  const out = await w.http("u1", { contribution_id: "c1" });
+  assert.equal(out.body.result.reason, "already_processed");
+  assert.equal(w.events.length, 0);
+  assert.deepEqual(w.rows.c1, before);
 });

@@ -196,7 +196,12 @@ export function clientClaimReset() {
 export function isServerOwnedRow(contrib) {
   const perms = Array.isArray(contrib?.$permissions) ? contrib.$permissions.map(String) : [];
   if (!perms.includes(`read("team:${REVIEWER_TEAM_ID}")`)) return false;
-  return !perms.some((permission) => /^(update|delete)\(/.test(permission));
+  return perms.every(isReadGrant);
+}
+
+/** Only read(...) grants. update, delete and write(...) (which Appwrite stores unexpanded) all disqualify. */
+function isReadGrant(permission) {
+  return /^read\(/.test(String(permission));
 }
 
 /**
@@ -204,7 +209,12 @@ export function isServerOwnedRow(contrib) {
  * the actor is the contributor. Notes are cleared too (a client could forge a reviewer note).
  */
 export function untrustedFields(actor) {
-  return { ...clientClaimReset(), contributor_id: String(actor?.userId || ""), notes: null };
+  return {
+    ...clientClaimReset(),
+    contributor_id: String(actor?.userId || ""),
+    notes: null,
+    trust_score_at_submit: null,
+  };
 }
 
 export const HOLD_NOTE = "Held: not processed when created; status and contributor_id are unverified.";
@@ -226,7 +236,7 @@ export function contributionPlan(contrib, actor) {
   // has not written yet this is the proof that the caller created it.
   const createdByActor = Boolean(actor?.userId) && perms.includes(`read("user:${actor.userId}")`);
   const freshOwnRow =
-    createdByActor && contributor === actor.userId && !perms.some((p) => /^(update|delete)\(/.test(p));
+    createdByActor && contributor === actor.userId && perms.every(isReadGrant);
   if (actor?.trusted) {
     if (actor.source === "event") return { mode: "process" }; // console / API key / our own writes
     if (owned) return { mode: "process" };
@@ -243,11 +253,8 @@ export function contributionPlan(contrib, actor) {
     return { mode: "sanitize_then_process" };
   }
   if (contributor !== actor.userId) return { mode: "deny", reason: "not_contributor" };
-  if (owned) {
-    // Already written by the function: never rewrite review fields or notes for the contributor.
-    if (hasClientReviewClaims(contrib)) return { mode: "noop", reason: "not_pending" };
-    return { mode: "process" };
-  }
+  // Already written by the function: the contributor's call never rewrites anything.
+  if (owned) return { mode: "noop", reason: hasClientReviewClaims(contrib) ? "not_pending" : "already_processed" };
   if (!createdByActor) return { mode: "deny", reason: "not_contributor" };
   return { mode: "sanitize_then_process" };
 }
