@@ -34,6 +34,8 @@ const CONSOLE = Object.freeze({ userId: "", source: "event", reviewer: false, tr
 const DB = "medicine_support_hub";
 const COL = "drug_contributions";
 const evt = (id, kind = "create") => `databases.${DB}.collections.${COL}.documents.${id}.${kind}`;
+const tablesEvt = (id, kind = "update") => `databases.${DB}.tables.${COL}.rows.${id}.${kind}`;
+const tablesdbEvt = (id, kind = "update") => `tablesdb.${DB}.tables.${COL}.rows.${id}.${kind}`;
 const TEAM_READ = `read("team:${REVIEWER_TEAM_ID}")`;
 const REVIEWER = DEFAULT_REVIEWER_USER_IDS[0];
 const OLD = "2015-01-01T00:00:00Z"; // high TrustScore from account age alone
@@ -689,4 +691,90 @@ test("resolveActor treats a known console id as a console event even when Users.
   assert.equal(http.consoleAccount, false);
   assert.equal(http.reviewer, false);
   assert.equal(http.trusted, false);
+});
+
+test("requestContext accepts collections/documents, tables/rows, and tablesdb event names, including dotted ids", () => {
+  const parsed = (event) => requestContext({ "x-appwrite-trigger": "event", "x-appwrite-event": event });
+  for (const event of [evt("abc.def", "update"), tablesEvt("abc.def"), tablesdbEvt("abc.def")]) {
+    const ctx = parsed(event);
+    assert.equal(ctx.eventKind, "update");
+    assert.equal(ctx.eventDatabase, DB);
+    assert.equal(ctx.eventCollection, COL);
+    assert.equal(ctx.eventDocId, "abc.def");
+    const routed = routeRequest(ctx, {});
+    assert.equal(routed.route, "event");
+    assert.equal(routed.eventDocId, "abc.def");
+    assert.equal(routed.eventKind, "update");
+  }
+  // databases.{db}.(collections|tables).{col}.(documents|rows) also allows the mixed segment order.
+  const mixed = parsed(`databases.${DB}.collections.${COL}.rows.abc.update`);
+  assert.equal(mixed.eventDocId, "abc");
+  assert.equal(mixed.eventKind, "update");
+  // tablesdb only matches tables/rows, not the deprecated collections/documents segments.
+  const notTablesdbCollections = parsed(`tablesdb.${DB}.collections.${COL}.documents.c1.update`);
+  assert.equal(notTablesdbCollections.eventKind, "");
+  assert.throws(
+    () => routeRequest({ ...notTablesdbCollections, trigger: "event" }, {}),
+    (e) => e instanceof GuardError && e.status === 400 && e.message === "Unsupported event.",
+  );
+});
+
+test("a tables/rows update event from the known console account applies a server-owned pending row", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1"));
+  await w.drain();
+  assert.ok(isServerOwnedRow(w.rows.c1));
+  w.rows.c1.status = "approved";
+  w.events.push({ userId: KNOWN_CONSOLE, id: "c1", event: tablesEvt("c1", "update") });
+  await w.drain();
+  assert.equal(w.medicines.length, 1);
+  assert.equal(w.rows.c1.status, "approved");
+  assert.ok(w.rows.c1.applied_at);
+  assert.equal(w.rows.c1.contributor_id, "u1");
+});
+
+test("a tablesdb update event from the known console account applies a server-owned pending row", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1"));
+  await w.drain();
+  assert.ok(isServerOwnedRow(w.rows.c1));
+  w.rows.c1.status = "approved";
+  w.events.push({ userId: KNOWN_CONSOLE, id: "c1", event: tablesdbEvt("c1", "update") });
+  await w.drain();
+  assert.equal(w.medicines.length, 1);
+  assert.equal(w.rows.c1.status, "approved");
+  assert.ok(w.rows.c1.applied_at);
+  assert.equal(w.rows.c1.contributor_id, "u1");
+});
+
+test("tables/rows and tablesdb events for the wrong database or table are refused, and payload $id must still match", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1"));
+  await w.drain();
+  w.rows.c1.status = "approved";
+  const headers = (event) => ({
+    "x-appwrite-trigger": "event",
+    "x-appwrite-event": event,
+    "x-appwrite-user-id": KNOWN_CONSOLE,
+  });
+  const wrong = [
+    `databases.other.tables.${COL}.rows.c1.update`,
+    `databases.${DB}.tables.other_table.rows.c1.update`,
+    `tablesdb.other.tables.${COL}.rows.c1.update`,
+    `tablesdb.${DB}.tables.other_table.rows.c1.update`,
+  ];
+  for (const event of wrong) {
+    const out = await w.call(headers(event), { $id: "c1" });
+    assert.equal(out.status, 400);
+    assert.equal(out.body.error, "Unsupported event");
+  }
+  const mismatch = await w.call(headers(tablesEvt("c1")), { $id: "c2" });
+  assert.equal(mismatch.status, 400);
+  assert.equal(mismatch.body.error, "Event payload does not match the event");
+  const mismatchTablesdb = await w.call(headers(tablesdbEvt("c1")), { $id: "c2" });
+  assert.equal(mismatchTablesdb.status, 400);
+  assert.equal(mismatchTablesdb.body.error, "Event payload does not match the event");
+  assert.equal(w.medicines.length, 0);
+  assert.equal(w.rows.c1.applied_at ?? null, null);
+  assert.equal(w.rows.c1.contributor_id, "u1");
 });
