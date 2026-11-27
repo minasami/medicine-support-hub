@@ -361,7 +361,11 @@ export default function BarcodeScanPage() {
         onOpenChange={setWikiOpen}
         onSubmitted={(info) => {
           setWikiNote(String(info.status));
-          setError(t("Contribution received.", "تم استلام المساهمة."));
+          setError(
+            info.warning
+              ? t(info.warning.en, info.warning.ar)
+              : t("Contribution received.", "تم استلام المساهمة."),
+          );
         }}
       />
 
