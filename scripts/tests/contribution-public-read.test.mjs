@@ -69,22 +69,49 @@ test("function ACL matches the web helper for a real contributor", () => {
   assert.equal(anonymized.includes(PUBLIC_READ), true);
 });
 
-test("approval grants public read and rejection removes it without dropping other grants", () => {
-  const current = [OWNER_READ, 'read("user:extraReviewer1")', PUBLIC_READ, 'read("users")'];
+test("approval grants public read, rejection removes it, and the ACL is rebuilt from scratch", () => {
+  const current = [
+    OWNER_READ,
+    `update("user:${OWNER}")`,
+    `delete("user:${OWNER}")`,
+    'read("user:someoneElse")',
+    'update("any")',
+    'delete("users")',
+    'read("team:attackerTeam")',
+    PUBLIC_READ,
+    'read("users")',
+  ];
   const approved = contributionPermissionsForStatus(OWNER, "approved", current);
   assert.ok(approved.includes(PUBLIC_READ));
   assert.ok(approved.includes(OWNER_READ));
-  assert.ok(approved.includes(`update("user:${OWNER}")`));
-  assert.ok(approved.includes('read("user:extraReviewer1")'));
   assert.ok(approved.includes('read("label:admin")'));
-  assert.equal(approved.includes('read("users")'), false);
+  for (const dropped of [
+    `update("user:${OWNER}")`,
+    `delete("user:${OWNER}")`,
+    'read("user:someoneElse")',
+    'update("any")',
+    'delete("users")',
+    'read("team:attackerTeam")',
+    'read("users")',
+  ]) {
+    assert.equal(approved.includes(dropped), false, dropped);
+  }
 
   const rejected = contributionPermissionsForStatus(OWNER, "rejected", approved);
   assert.equal(rejected.includes(PUBLIC_READ), false);
-  assert.equal(rejected.includes('read("users")'), false);
   assert.ok(rejected.includes(OWNER_READ));
-  assert.ok(rejected.includes('read("user:extraReviewer1")'));
   assert.ok(rejected.includes('read("label:reviewer")'));
+  assert.equal(rejected.some((p) => /^(update|delete)\(/.test(p)), false);
+});
+
+test("configured extra reviewer ids are granted read", () => {
+  process.env.CLAIM_REVIEWER_USER_IDS = "extraReviewer1";
+  try {
+    const perms = contributionPermissionsForStatus(OWNER, "pending", []);
+    assert.ok(perms.includes('read("user:extraReviewer1")'));
+  } finally {
+    delete process.env.CLAIM_REVIEWER_USER_IDS;
+  }
 });
 
 test("samePermissionSet ignores order and duplicates", () => {
@@ -136,7 +163,7 @@ test("a permission patch drops underscore labels and then stays idempotent", () 
   assert.ok(patch.permissions.includes('read("label:admin")'));
   assert.ok(patch.permissions.includes('read("label:reviewer")'));
   assert.ok(patch.permissions.includes(`read("team:${REVIEWER_TEAM_ID}")`));
-  assert.ok(patch.permissions.includes('read("user:extraReviewer1")'));
+  assert.equal(patch.permissions.includes('read("user:extraReviewer1")'), false);
   assertAppwritePermissions(patch.permissions);
   assert.equal(samePermissionSet(patch.permissions, patch.permissions), true);
   assert.equal(

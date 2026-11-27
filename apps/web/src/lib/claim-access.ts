@@ -115,7 +115,8 @@ export function contributionIsPublicStatus(status: string | null | undefined): b
 }
 
 /**
- * Owner read/update/delete plus reviewer read.
+ * Owner read plus reviewer read. The contributor cannot edit or delete the row
+ * after submission (review state is server-owned; account deletion uses an API key).
  * read("any") is included only for approved and applied rows.
  * An empty or invalid user id (anonymized approved row) keeps reviewer read
  * and, when approved, public read — it does not invent an owner.
@@ -126,32 +127,28 @@ export function contributionPermissionsForStatus(
 ): string[] {
   const perms: string[] = [];
   const id = String(userId || "").trim();
-  if (USER_ID.test(id)) {
-    const owner = `user:${id}`;
-    perms.push(read(owner), update(owner), del(owner));
-  }
+  if (USER_ID.test(id)) perms.push(read(`user:${id}`));
   for (const role of claimReviewerRoles()) perms.push(read(role));
   if (contributionIsPublicStatus(status)) perms.push(read("any"));
   return [...new Set(perms)];
 }
 
 /**
- * Wiki row ACL the browser asks for: the contributor's own read, update and
- * delete, and nothing else. A browser session can only grant roles it holds,
- * so asking for reviewer roles (label, team or other users) makes Appwrite
- * answer 401 for every contributor who is not a reviewer.
+ * Wiki row ACL the browser asks for: the contributor's own read, and nothing
+ * else. A browser session can only grant roles it holds, so asking for
+ * reviewer roles makes Appwrite answer 401 for non-reviewers; and without
+ * update/delete the contributor cannot set review state on the row.
  * processContribution adds the reviewer reads on the create event and when the
  * browser runs it right after submit (see stampedContributionPermissions).
  * Not world-readable.
  */
 export function contributionDocumentPermissions(userId: string): string[] {
-  const owner = `user:${assertAppwriteUserId(userId)}`;
-  return [read(owner), update(owner), del(owner)];
+  return [read(`user:${assertAppwriteUserId(userId)}`)];
 }
 
 /**
  * Pending wiki row ACL after processContribution stamps reviewer access:
- * owner read/update/delete plus reviewer read. The function builds the same
+ * owner read plus reviewer read. The function builds the same
  * set (functions/processContribution/src/contribution-permissions.js); a test
  * keeps them equal.
  */

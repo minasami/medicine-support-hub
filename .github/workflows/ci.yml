@@ -43,7 +43,7 @@ jobs:
         run: node --experimental-strip-types --test apps/web/src/lib/ad-placement.test.ts
 
       - name: Company claims, contribution read ACL, and Apple universal links
-        run: node --experimental-strip-types --test apps/web/src/lib/claim-access.test.ts apps/web/src/lib/contribution-review.test.ts apps/web/src/lib/company-claim-model.test.ts apps/web/src/lib/company-product-import.test.ts apps/web/src/lib/company-listing-billing.test.ts scripts/tests/contribution-public-read.test.mjs functions/provision-company-workspace/src/provision.test.js functions/provision-company-workspace/src/company-products.test.js functions/provision-company-workspace/src/company-billing.test.js && node --test scripts/tests/apple-app-site-association.test.mjs
+        run: node --experimental-strip-types --test apps/web/src/lib/claim-access.test.ts apps/web/src/lib/contribution-review.test.ts apps/web/src/lib/company-claim-model.test.ts apps/web/src/lib/company-product-import.test.ts apps/web/src/lib/company-listing-billing.test.ts scripts/tests/contribution-public-read.test.mjs functions/processContribution/src/contribution-guard.test.js functions/provision-company-workspace/src/provision.test.js functions/provision-company-workspace/src/company-products.test.js functions/provision-company-workspace/src/company-billing.test.js && node --test scripts/tests/apple-app-site-association.test.mjs
 
       - name: Account deletion (function, cross-user, Arabic i18n)
         run: pnpm run test:account-deletion

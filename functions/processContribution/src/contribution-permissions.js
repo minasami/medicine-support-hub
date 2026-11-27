@@ -1,7 +1,7 @@
 /**
  * Document ACL for drug_contributions.
  *
- * Pending and rejected rows stay owner + reviewers (labels admin and
+ * Pending and rejected rows stay owner (read only) + reviewers (labels admin and
  * reviewer, the management team, and founder user ids). Role.label
  * identifiers must be alphanumeric; platform_admin and super_admin are
  * never written. Approved and applied rows also get read("any"), so
@@ -18,7 +18,6 @@ export const PUBLIC_READ = 'read("any")';
 const PUBLIC_READ_GRANT = /^read\("(any|users|guests)"\)$/;
 const USER_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/;
 const LABEL_ID = /^[A-Za-z0-9]+$/;
-const LABEL_GRANT = /^(?:read|update|delete|create)\("label:([^"]*)"\)$/;
 
 /** Permission labels. Must match /^[A-Za-z0-9]+$/ and apps/web claim-access.ts. */
 export const REVIEWER_LABELS = ["admin", "reviewer"];
@@ -32,8 +31,6 @@ export const DEFAULT_REVIEWER_USER_IDS = [
 ];
 
 const read = (role) => `read("${role}")`;
-const update = (role) => `update("${role}")`;
-const del = (role) => `delete("${role}")`;
 
 export function isPublicContributionStatus(status) {
   const value = String(status || "").trim().toLowerCase();
@@ -61,14 +58,6 @@ export function contributionReviewerRoles() {
   return [...roles];
 }
 
-function keepStoredGrant(permission) {
-  const text = String(permission);
-  if (PUBLIC_READ_GRANT.test(text)) return false;
-  const label = text.match(LABEL_GRANT);
-  if (label && !LABEL_ID.test(label[1])) return false;
-  return true;
-}
-
 export function samePermissionSet(current, desired) {
   const norm = (list) =>
     [...new Set((Array.isArray(list) ? list : []).map((permission) => String(permission)))].sort();
@@ -78,25 +67,19 @@ export function samePermissionSet(current, desired) {
 }
 
 /**
- * Document ACL for `status`.
- * Non-public grants already on the document are kept, so a reviewer id
- * written at create time is not dropped. Label roles Appwrite rejects
- * (identifiers other than [A-Za-z0-9]+) are dropped so a later write does
- * not resend them. Public grants are removed, then read("any") is added
- * only for approved and applied rows.
+ * Document ACL for `status`, rebuilt from scratch on every write.
+ * The contributor keeps read only: after submission they cannot edit the row
+ * (status, applied_at, reviewer fields) or delete it, so review state and the
+ * audit trail stay server-owned. Account deletion runs with an API key.
+ * Grants a client attached at create time (update("any"), team roles, other
+ * users) are dropped. Reviewers get read; read("any") only for approved and
+ * applied rows. `currentPermissions` is accepted for call compatibility and
+ * is not merged.
  */
-export function contributionPermissionsForStatus(userId, status, currentPermissions = []) {
+export function contributionPermissionsForStatus(userId, status, _currentPermissions = []) {
   const perms = [];
-  const current = Array.isArray(currentPermissions) ? currentPermissions : [];
-  for (const permission of current) {
-    if (!keepStoredGrant(permission)) continue;
-    perms.push(String(permission));
-  }
   const id = String(userId || "").trim();
-  if (USER_ID.test(id)) {
-    const owner = `user:${id}`;
-    perms.push(read(owner), update(owner), del(owner));
-  }
+  if (USER_ID.test(id)) perms.push(read(`user:${id}`));
   for (const role of contributionReviewerRoles()) perms.push(read(role));
   if (isPublicContributionStatus(status)) perms.push(PUBLIC_READ);
   return [...new Set(perms)];
