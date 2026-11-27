@@ -150,11 +150,48 @@ export function createAppwriteClient({ endpoint, project, key, fetchImpl = globa
       }
     },
     async listMemberships(teamId, filter) {
-      const queries = [qLimit(5)];
-      if (filter?.userId) queries.push(qEqual("userId", filter.userId));
-      if (filter?.email) queries.push(qEqual("userEmail", filter.email));
-      const payload = await request(`/teams/${encodeURIComponent(teamId)}/memberships?${queryString(queries)}`);
-      return payload.memberships || payload.documents || [];
+      const email = String(filter?.email || "").trim().toLowerCase();
+      if (filter && Object.prototype.hasOwnProperty.call(filter, "email") && !email && !filter.userId) {
+        return [];
+      }
+      // userEmail is a membership response field, not a Teams query attribute.
+      // Allowed filters are userId, teamId, invited, joined, confirm, and roles.
+      // Query.equal("userEmail", ...) returns 400: Attribute not found in schema.
+      const path = `/teams/${encodeURIComponent(teamId)}/memberships`;
+      const fetchPage = async ({ limit, offset, userId, search }) => {
+        const queries = [qLimit(limit)];
+        if (offset) queries.push(qOffset(offset));
+        if (userId) queries.push(qEqual("userId", userId));
+        const params = [queryString(queries)];
+        if (search) params.push(`search=${encodeURIComponent(search.slice(0, 256))}`);
+        const payload = await request(`${path}?${params.filter(Boolean).join("&")}`);
+        const rows = payload.memberships || payload.documents || [];
+        const total = Number(payload.total);
+        return { rows, total: Number.isFinite(total) ? total : undefined };
+      };
+      if (!email) {
+        const { rows } = await fetchPage({ limit: 5, offset: 0, userId: filter?.userId });
+        return rows;
+      }
+      const matches = [];
+      const pageSize = 100;
+      const maxRows = 1000;
+      let offset = 0;
+      while (offset < maxRows) {
+        const { rows, total } = await fetchPage({
+          limit: pageSize,
+          offset,
+          userId: filter?.userId,
+          search: email,
+        });
+        matches.push(
+          ...rows.filter((row) => String(row.userEmail || "").trim().toLowerCase() === email),
+        );
+        if (rows.length < pageSize) break;
+        if (total != null && offset + rows.length >= total) break;
+        offset += pageSize;
+      }
+      return matches;
     },
     async createMembership(teamId, { email, userId, roles, url }) {
       const body = {
