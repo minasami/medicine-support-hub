@@ -43,9 +43,21 @@ export const DEFAULT_REVIEWER_USER_IDS = ["6a6c9bf7001a0db7fa4e", "6a6306760014d
 export const DEFAULT_CONSOLE_ACCOUNT_IDS = ["6a54a515b5b6ff3dd23d"];
 
 const USER_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/;
-// Document ids may contain dots (Appwrite Key ids allow [A-Za-z0-9._-]), so the id is everything between
-// "documents." and the final ".create" / ".update".
-const CONTRIBUTIONS_EVENT = /^databases\.([^.]+)\.collections\.([^.]+)\.documents\.(.+)\.(create|update)$/;
+// Document / row ids may contain dots (Appwrite Key ids allow [A-Za-z0-9._-]), so the id is
+// everything between "documents." / "rows." and the final ".create" / ".update".
+// Console TablesDB writes set x-appwrite-event to
+// databases.{db}.tables.{col}.rows.{id}.{create|update}. Official docs also list
+// tablesdb.{db}.tables.{col}.rows.{id}.{create|update}. Collection events stay
+// databases.{db}.collections.{col}.documents.{id}.{create|update}. Capture groups
+// stay (database, collection-or-table, id, kind) on both shapes.
+const CONTRIBUTIONS_EVENT_DATABASES =
+  /^databases\.([^.]+)\.(?:collections|tables)\.([^.]+)\.(?:documents|rows)\.(.+)\.(create|update)$/;
+const CONTRIBUTIONS_EVENT_TABLESDB =
+  /^tablesdb\.([^.]+)\.tables\.([^.]+)\.rows\.(.+)\.(create|update)$/;
+
+function matchContributionsEvent(event) {
+  return event.match(CONTRIBUTIONS_EVENT_DATABASES) || event.match(CONTRIBUTIONS_EVENT_TABLESDB);
+}
 
 export class GuardError extends Error {
   constructor(status, message) {
@@ -72,7 +84,7 @@ export function requestContext(headers) {
   const rawUser = header(headers, "x-appwrite-user-id").trim();
   const malformedUser = rawUser !== "" && !USER_ID.test(rawUser);
   const userId = malformedUser ? "" : rawUser;
-  const match = event.match(CONTRIBUTIONS_EVENT);
+  const match = matchContributionsEvent(event);
   const docId = match && USER_ID.test(match[3]) ? match[3] : "";
   return {
     trigger,
