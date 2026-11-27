@@ -41,6 +41,7 @@ import {
   loadReviewerStatus,
   requestContext,
   routeRequest,
+  untrustedFields,
 } from "./contribution-guard.js";
 
 const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
@@ -368,20 +369,26 @@ async function applyCreateProduct(db, contrib, log) {
 const SYSTEM_ACTOR = Object.freeze({ userId: "", source: "event", reviewer: false, trusted: true });
 
 export async function processOne(db, users, original, log, actor = SYSTEM_ACTOR) {
-  let contrib = original;
-  const plan = contributionPlan(contrib, actor);
+  const plan = contributionPlan(original, actor);
   if (plan.mode === "deny") {
     throw new GuardError(403, "Only the contributor or a reviewer can process this contribution.");
   }
-  if (plan.mode === "permissions_only") {
-    const current = String(contrib.status || "pending").toLowerCase();
-    await ensureContributionPermissions(db, contrib, current, log);
-    return { id: contrib.$id, status: current, skipped: true, reason: plan.reason };
+  if (plan.mode === "noop") {
+    return {
+      id: original.$id,
+      status: String(original.status || "pending").toLowerCase(),
+      skipped: true,
+      reason: plan.reason,
+    };
   }
-  if (plan.mode === "reset_then_process") {
-    log?.(`contrib ${contrib.$id}: client-set review state reset to pending`);
-    contrib = await updateContribution(db, contrib, clientClaimReset(), "pending", log);
+  if (plan.mode === "hold") {
+    log?.(`contrib ${original.$id}: never processed by an event; held for console review`);
+    await updateContribution(db, original, { ...clientClaimReset(), status: "held" }, "held", log);
+    return { id: original.$id, status: "held", skipped: true, reason: plan.reason };
   }
+  // Non-reviewer actor: every write below carries these, overwriting any client-set review state.
+  const sanitize = plan.mode === "sanitize_then_process" ? untrustedFields(actor) : null;
+  const contrib = sanitize ? { ...original, ...sanitize } : original;
 
   const status = String(contrib.status || "pending").toLowerCase();
   const userId = String(contrib.contributor_id || "");
@@ -391,20 +398,13 @@ export async function processOne(db, users, original, log, actor = SYSTEM_ACTOR)
     await ensureContributionPermissions(db, contrib, "rejected", log);
     return { id: contrib.$id, status: "rejected", skipped: true };
   }
+  if (status === "held") {
+    await ensureContributionPermissions(db, contrib, "held", log);
+    return { id: contrib.$id, status: "held", skipped: true };
+  }
   if (status === "approved" && contrib.applied_at) {
     await ensureContributionPermissions(db, contrib, "approved", log);
     return { id: contrib.$id, status: "approved", skipped: true };
-  }
-
-  if (plan.autoApprove === false) {
-    // The writer is not the contributor named on the row: never score or auto-approve it.
-    await ensureContributionPermissions(db, contrib, "pending", log);
-    return {
-      id: contrib.$id,
-      status: "pending",
-      auto_approved: false,
-      reason: plan.reason || "contributor_mismatch",
-    };
   }
 
   const hints = await loadUserHints(users, userId, log);
@@ -424,11 +424,11 @@ export async function processOne(db, users, original, log, actor = SYSTEM_ACTOR)
     const scoreStale =
       contrib.trust_score_at_submit == null || contrib.trust_score_at_submit !== score;
     const permissionsStale = contributionPermissionPatch(contrib, "pending") != null;
-    if (scoreStale || permissionsStale) {
+    if (sanitize || scoreStale || permissionsStale) {
       await updateContribution(
         db,
         contrib,
-        { trust_score_at_submit: score },
+        { ...(sanitize || {}), status: "pending", trust_score_at_submit: score },
         "pending",
         log,
       );
@@ -459,6 +459,7 @@ export async function processOne(db, users, original, log, actor = SYSTEM_ACTOR)
   const now = new Date().toISOString();
 
   const update = {
+    ...(sanitize || {}),
     status: nextStatus,
     trust_score_at_submit: score,
   };
@@ -515,18 +516,8 @@ async function tallyAnnotationVotes(db, users, annotation, log) {
   return { approve, reject, status: next, high_trust_needed: HIGH_TRUST_VOTERS };
 }
 
-export default async ({ req, res, log, error }) => {
-  if (req.method === "OPTIONS") return json(res, 204, {});
-
-  const client = getClient();
-  if (!client) {
-    return json(res, 500, {
-      success: false,
-      error: "Missing Appwrite endpoint/project/key",
-    });
-  }
-  const db = new Databases(client);
-  const users = new Users(client);
+/** Request handler with injectable services, so tests can drive it end to end. */
+export async function handle({ req, res, log, error, db, users, env = process.env }) {
   const body = parseBody(req);
 
   let routeInfo;
@@ -539,7 +530,7 @@ export default async ({ req, res, log, error }) => {
 
   try {
     const reviewer = routeInfo.userId
-      ? await loadReviewerStatus(users, routeInfo.userId, process.env, log)
+      ? await loadReviewerStatus(users, routeInfo.userId, env, log)
       : false;
     const actor = actorFor(routeInfo, reviewer);
 
@@ -551,15 +542,19 @@ export default async ({ req, res, log, error }) => {
 
     if (routeInfo.route === "event") {
       const eventName = String(req.headers?.["x-appwrite-event"] || req.headers?.["X-Appwrite-Event"] || "");
-      if (!eventName.includes(`.collections.${COL_CONTRIB}.documents.`)) {
+      const prefix = `databases.${DB}.collections.${COL_CONTRIB}.documents.`;
+      const eventDocId = eventName.startsWith(prefix)
+        ? eventName.slice(prefix.length).replace(/\.(create|update)$/, "")
+        : "";
+      if (!eventDocId || eventDocId.includes(".")) {
         return json(res, 400, { success: false, error: "Unsupported event" });
       }
       const eventDoc = eventDocument(body);
-      if (!eventDoc?.$id) {
-        return json(res, 400, { success: false, error: "Event payload has no document id" });
+      if (eventDoc?.$id && eventDoc.$id !== eventDocId) {
+        return json(res, 400, { success: false, error: "Event payload does not match the event" });
       }
       // Always act on the stored row, never on the payload.
-      const latest = await db.getDocument(DB, COL_CONTRIB, eventDoc.$id);
+      const latest = await db.getDocument(DB, COL_CONTRIB, eventDocId);
       const isUpdateEvent = eventName.includes(".update");
       if (actor.trusted) {
         // Skip update-event loops from our own writes unless admin just approved.
@@ -605,11 +600,19 @@ export default async ({ req, res, log, error }) => {
         Query.limit(25),
       ]);
       const results = [];
+      let failed = 0;
       for (const doc of pending.documents || []) {
-        results.push(await processOne(db, users, doc, log, actor));
+        try {
+          results.push(await processOne(db, users, doc, log, actor));
+        } catch (e) {
+          failed += 1;
+          error?.(`contrib ${doc.$id}: ${e.message || e}`);
+          results.push({ id: doc.$id, error: String(e.message || e) });
+        }
       }
-      return json(res, 200, {
-        success: true,
+      return json(res, failed ? 502 : 200, {
+        success: failed === 0,
+        failed,
         processed: results.length,
         results,
         threshold: THRESHOLD,
@@ -622,7 +625,20 @@ export default async ({ req, res, log, error }) => {
     });
   } catch (e) {
     error?.(e.message || e);
-    const status = Number(e?.status) >= 400 && Number(e?.status) < 600 ? Number(e.status) : 500;
+    const raw = Number(e?.status ?? e?.code);
+    const status = raw >= 400 && raw < 600 ? raw : 500;
     return json(res, status, { success: false, error: String(e.message || e) });
   }
+};
+
+export default async ({ req, res, log, error }) => {
+  if (req.method === "OPTIONS") return json(res, 204, {});
+  const client = getClient();
+  if (!client) {
+    return json(res, 500, {
+      success: false,
+      error: "Missing Appwrite endpoint/project/key",
+    });
+  }
+  return handle({ req, res, log, error, db: new Databases(client), users: new Users(client) });
 };

@@ -10,12 +10,19 @@
  *
  * Rules:
  * - Anonymous HTTP callers get nothing. A body $id is never treated as an event.
- * - A row created or edited by a signed-in user who is not a reviewer is
- *   reset to pending: clients cannot approve, mark applied, or set reviewer fields.
+ *   A malformed (non-empty, invalid) user header is refused, never read as "no user".
+ * - Every write made while a non-reviewer user is the actor carries the
+ *   sanitized fields (status pending, no applied_at / reviewed_at / reviewed_by,
+ *   contributor_id = that user). So a client cannot approve, mark applied,
+ *   spoof the contributor, or race an edit in between our read and our write:
+ *   our write overwrites those fields and strips the client's update grant.
  * - Forced approval (status "approved" without applied_at) runs only for a
- *   trusted actor: console/API-key writes, or a verified reviewer.
- * - TrustScore auto-approval uses the server-derived user, never a client-set
- *   contributor_id that differs from it.
+ *   trusted actor: console/API-key writes (events with no user, which include
+ *   this function's own writes, always already sanitized) or a verified reviewer.
+ * - A row the function has never written (no reviewer read on it, which a
+ *   non-reviewer browser cannot grant) is put on "held" instead of being scored
+ *   when a reviewer or schedule run reaches it: its contributor_id and status
+ *   are unverified. A reviewer approves held rows in the console.
  */
 
 export const REVIEWER_LABELS = ["admin", "reviewer"];
@@ -48,9 +55,10 @@ export function requestContext(headers) {
   const trigger = header(headers, "x-appwrite-trigger").trim().toLowerCase();
   const event = header(headers, "x-appwrite-event").trim();
   const rawUser = header(headers, "x-appwrite-user-id").trim();
-  const userId = USER_ID.test(rawUser) ? rawUser : "";
+  const malformedUser = rawUser !== "" && !USER_ID.test(rawUser);
+  const userId = malformedUser ? "" : rawUser;
   const match = event.match(CONTRIBUTIONS_EVENT);
-  return { trigger, event, userId, eventKind: match ? match[1] : "" };
+  return { trigger, event, userId, malformedUser, eventKind: match ? match[1] : "" };
 }
 
 function extraReviewerIds(env = {}) {
@@ -75,7 +83,7 @@ export function isReviewerAccount(account, env = {}) {
   const memberships = Array.isArray(account?.memberships) ? account.memberships : [];
   return memberships.some((membership) => {
     const teamId = membership?.teamId || membership?.team$Id;
-    const confirmed = membership?.confirm !== false;
+    const confirmed = membership?.confirm === true;
     return teamId === REVIEWER_TEAM_ID && confirmed;
   });
 }
@@ -109,6 +117,7 @@ export async function loadReviewerStatus(users, userId, env = {}, log) {
  * route: "event" | "contribution" | "pending" | "vote"
  */
 export function routeRequest(ctx, body = {}, method = "POST") {
+  if (ctx?.malformedUser) throw new GuardError(400, "Invalid caller identity.");
   const userId = ctx?.userId || "";
   if (ctx?.trigger === "event") {
     if (!ctx.eventKind) throw new GuardError(400, "Unsupported event.");
@@ -154,31 +163,46 @@ export function clientClaimReset() {
   return { status: "pending", applied_at: null, reviewed_at: null, reviewed_by: null };
 }
 
+/** True once this function has written the row: it carries the reviewer team read. */
+export function isServerOwnedRow(contrib) {
+  const perms = Array.isArray(contrib?.$permissions) ? contrib.$permissions.map(String) : [];
+  return perms.includes(`read("team:${REVIEWER_TEAM_ID}")`);
+}
+
+/**
+ * Fields every write carries when a non-reviewer user is the actor.
+ * Event runs also clear notes (a client could forge a reviewer note).
+ */
+export function untrustedFields(actor) {
+  const fields = { ...clientClaimReset(), contributor_id: String(actor?.userId || "") };
+  if (actor?.source === "event") fields.notes = null;
+  return fields;
+}
+
 /**
  * How processOne must treat this row for this actor.
- * Returns { mode, reset?, reason? }:
- *  - "process": normal flow (force approval allowed only when actor.trusted)
- *  - "reset_then_process": write clientClaimReset() first, then process as pending
- *  - "permissions_only": just keep the ACL right for the current status
- *  - "deny": caller may not touch this row (HTTP only)
+ * Returns { mode, reason? }:
+ *  - "process": normal flow; force approval only when actor.trusted
+ *  - "sanitize_then_process": non-reviewer actor; every write carries untrustedFields()
+ *  - "noop": nothing to do (HTTP by the contributor on a row in review state)
+ *  - "hold": reviewer/schedule run on a row the function never wrote
+ *  - "deny": HTTP caller is not the contributor
  */
 export function contributionPlan(contrib, actor) {
-  if (actor?.trusted) return { mode: "process" };
-  const contributor = String(contrib?.contributor_id || "");
-  const claims = hasClientReviewClaims(contrib);
+  if (actor?.trusted) {
+    if ((actor.source === "http" || actor.source === "schedule") && !isServerOwnedRow(contrib)) {
+      return { mode: "hold", reason: "unverified_row" };
+    }
+    return { mode: "process" };
+  }
   if (actor?.source === "event") {
-    // A non-reviewer user wrote this row. Whatever review state they set is not theirs to set.
-    const mismatch = !actor.userId || contributor !== actor.userId;
-    return {
-      mode: claims ? "reset_then_process" : "process",
-      autoApprove: !mismatch,
-      reason: mismatch ? "contributor_mismatch" : undefined,
-    };
+    if (!actor.userId) return { mode: "deny", reason: "no_actor" };
+    return { mode: "sanitize_then_process" };
   }
-  // HTTP by a signed-in non-reviewer.
-  if (!actor?.userId || contributor !== actor.userId) {
-    return { mode: "deny", reason: "not_contributor" };
-  }
-  if (claims) return { mode: "permissions_only", reason: "not_pending" };
-  return { mode: "process", autoApprove: true };
+  const contributor = String(contrib?.contributor_id || "");
+  if (!actor?.userId || contributor !== actor.userId) return { mode: "deny", reason: "not_contributor" };
+  // Do not write: a row in review state is either server-reviewed (already right)
+  // or client-forged before its create event ran (that run resets it).
+  if (hasClientReviewClaims(contrib)) return { mode: "noop", reason: "not_pending" };
+  return { mode: "sanitize_then_process" };
 }
