@@ -373,6 +373,8 @@
       "scopes": [
         "documents.read",
         "documents.write",
+        "files.read",
+        "files.write",
         "teams.read",
         "teams.write"
       ],

@@ -2,7 +2,7 @@
  * Pure company-claim write path. Persistence is Appwrite or an error.
  * A browser localStorage copy is never treated as a submitted claim.
  */
-import { assertAppwriteUserId, claimReviewerRoles, pendingClaimPermissions } from "./claim-access.ts";
+import { assertAppwriteUserId, pendingClaimPermissions } from "./claim-access.ts";
 
 export type CompanyClaimRecord = {
   id?: string;
@@ -147,19 +147,44 @@ const PROOF_MIME = new Set([
 ]);
 export const PROOF_MAX_BYTES = 10 * 1024 * 1024;
 
-/** Proof files stay readable by the claimant and claim reviewers only. */
+/**
+ * Proof file ACL the browser asks for: the claimant only (read, update, delete).
+ * Reviewer read is added by the workspace function after submit, because a
+ * browser session cannot grant roles it does not hold.
+ */
 export function proofFilePermissions(userId: string): string[] {
-  const owner = `read("user:${assertAppwriteUserId(userId)}")`;
-  const perms = [owner];
-  for (const role of claimReviewerRoles()) perms.push(`read("${role}")`);
-  return [...new Set(perms)];
+  const owner = `user:${assertAppwriteUserId(userId)}`;
+  return [`read("${owner}")`, `update("${owner}")`, `delete("${owner}")`];
+}
+
+/** Why a proof file is refused before upload, or null when it is acceptable. */
+export function proofFileRejection(file: { name: string; type?: string; size: number }): string | null {
+  const ext = String(file.name || "").split(".").pop()?.toLowerCase() || "";
+  if (!PROOF_EXTENSIONS.has(ext)) return "The proof file type is not allowed. Use PDF, PNG, JPG or DOCX.";
+  if (!Number.isFinite(file.size) || file.size <= 0) return "The proof file is empty.";
+  if (file.size > PROOF_MAX_BYTES) return "The proof file is larger than 10 MB.";
+  if (!PROOF_MIME.has(String(file.type || "").toLowerCase())) {
+    return "The proof file format was not recognized. Use PDF, PNG, JPG or DOCX.";
+  }
+  return null;
 }
 
 export function proofFileAccepted(file: { name: string; type?: string; size: number }): boolean {
-  const ext = String(file.name || "").split(".").pop()?.toLowerCase() || "";
-  if (!PROOF_EXTENSIONS.has(ext)) return false;
-  if (!Number.isFinite(file.size) || file.size <= 0 || file.size > PROOF_MAX_BYTES) return false;
-  return PROOF_MIME.has(String(file.type || "").toLowerCase());
+  return proofFileRejection(file) === null;
+}
+
+/**
+ * Short, safe detail from a failed Appwrite call. Collapses whitespace, caps the
+ * length, and redacts token-like strings so nothing secret reaches the page.
+ */
+export function safeErrorDetail(err: unknown): string {
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  return raw
+    .replace(/[A-Za-z0-9_-]{24,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, "[redacted]")
+    .replace(/(?:standard_)?[A-Fa-f0-9]{40,}/g, "[redacted]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
 }
 
 export function proofFileIdFromClaim(claim: {
@@ -168,8 +193,8 @@ export function proofFileIdFromClaim(claim: {
 }): string {
   const direct = String(claim.proof_file_id || "").trim();
   if (direct) return direct;
-  const match = String(claim.notes || "").match(/(?:^|\n)proof_file_id=([A-Za-z0-9][A-Za-z0-9._-]{0,35})/);
-  return match?.[1] || "";
+  const matches = [...String(claim.notes || "").matchAll(/(?:^|\n)proof_file_id=([A-Za-z0-9][A-Za-z0-9._-]{0,35})/g)];
+  return matches.length ? matches[matches.length - 1][1] : "";
 }
 
 export function applicantNotes(notes?: string | null): string {

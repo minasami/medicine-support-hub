@@ -79,6 +79,25 @@ export async function requestCompanyClaimReview(
   return { ...claim, id: claim.id || claimId };
 }
 
+/**
+ * Ask the workspace function to add reviewer access to the caller's own claim and
+ * proof file. Safe to repeat. Throws with the server's reason when it fails; the
+ * claim itself is already saved by then.
+ */
+export async function stampCompanyClaimAccess(claimId: string): Promise<void> {
+  let result: { status: number; body: Record<string, unknown> };
+  try {
+    result = await execute({ action: "stamp_claim_access", claimId });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Workspace function unavailable.";
+    throw new Error(`Reviewer access could not be applied. ${detail}`);
+  }
+  if (result.status !== 200 || result.body.ok !== true) {
+    const detail = typeof result.body.error === "string" ? result.body.error : "Reviewer access could not be applied.";
+    throw new Error(detail);
+  }
+}
+
 /** Tell reviewers a claim was submitted. Never throws: missing email config must not block the claim. */
 export async function notifyCompanyClaimSubmitted(claimId: string): Promise<void> {
   try {

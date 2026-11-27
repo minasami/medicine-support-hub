@@ -7,6 +7,8 @@ import {
   proofFileAccepted,
   proofFileIdFromClaim,
   proofFilePermissions,
+  proofFileRejection,
+  safeErrorDetail,
   saveCompanyClaim,
   type ClaimWriteData,
 } from "./company-claim-model.ts";
@@ -37,8 +39,7 @@ test("a saved claim is an Appwrite document id, not a local copy", async () => {
   assert.equal(written?.data.work_email, "rep@eva.example");
   assert.equal(written?.data.status, "pending");
   assert.equal(grantsPublicRead(written?.permissions || []), false);
-  assert.ok(written?.permissions.includes('read("user:contributor1")'));
-  assert.ok(written?.permissions.includes('read("label:admin")'));
+  assert.deepEqual(written?.permissions, ['read("user:contributor1")']);
 });
 
 test("a failed create is an error, never a successful local claim", async () => {
@@ -58,12 +59,15 @@ test("a failed create is an error, never a successful local claim", async () => 
   assert.equal(claimSubmitSucceeded(null), false);
 });
 
-test("proof files are stored for the claimant and reviewers only", async () => {
+test("proof files are uploaded with the claimant's own access only", async () => {
   const permissions = proofFilePermissions("contributor1");
   assert.equal(grantsPublicRead(permissions), false);
-  assert.ok(permissions.includes('read("user:contributor1")'));
-  assert.ok(permissions.includes('read("label:admin")'));
-  assert.ok(permissions.includes('read("label:reviewer")'));
+  assert.deepEqual(permissions, [
+    'read("user:contributor1")',
+    'update("user:contributor1")',
+    'delete("user:contributor1")',
+  ]);
+  assert.equal(permissions.some((permission) => /label:|team:/.test(permission)), false);
   assert.equal(proofFileAccepted({ name: "registry.pdf", type: "application/pdf", size: 1200 }), true);
   assert.equal(proofFileAccepted({ name: "notes.txt", type: "text/plain", size: 1200 }), false);
   assert.equal(proofFileAccepted({ name: "registry.pdf", type: "application/pdf", size: 11 * 1024 * 1024 }), false);
@@ -113,4 +117,19 @@ test("create is not called when there is no signed-in user", async () => {
     }),
   );
   assert.equal(called, false);
+});
+
+test("a refused proof file says why, and an Appwrite error reaches the page without secrets", () => {
+  assert.match(proofFileRejection({ name: "notes.txt", type: "text/plain", size: 10 }) || "", /type is not allowed/);
+  assert.match(proofFileRejection({ name: "a.png", type: "image/png", size: 0 }) || "", /empty/);
+  assert.match(proofFileRejection({ name: "a.png", type: "image/png", size: 11 * 1024 * 1024 }) || "", /10 MB/);
+  assert.match(proofFileRejection({ name: "a.png", type: "text/html", size: 10 }) || "", /not recognized/);
+  assert.equal(proofFileRejection({ name: "a.png", type: "image/png", size: 30000 }), null);
+
+  const real = new Error("The current user is not authorized to perform the requested action.");
+  assert.equal(safeErrorDetail(real), "The current user is not authorized to perform the requested action.");
+  const jwt = `${"a".repeat(30)}.${"b".repeat(30)}.${"c".repeat(30)}`;
+  assert.equal(safeErrorDetail(new Error(`bad token ${jwt}`)).includes(jwt), false);
+  assert.equal(safeErrorDetail(new Error("x".repeat(900))).length, 300);
+  assert.equal(safeErrorDetail(undefined), "");
 });
