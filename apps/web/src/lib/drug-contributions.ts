@@ -3,8 +3,12 @@
  */
 import { ID, ExecutionMethod } from "appwrite";
 import { account, databases, functions } from "@/lib/appwrite";
-import { contributionDocumentPermissions } from "@/lib/claim-access";
-import { contributionProcessingWarning, type ContributionWarning } from "@/lib/contribution-review";
+import { CLAIM_REVIEWER_TEAM_ID, contributionDocumentPermissions } from "@/lib/claim-access";
+import {
+  contributionProcessingWarning,
+  contributionStampWarning,
+  type ContributionWarning,
+} from "@/lib/contribution-review";
 import { fetchMedicinesPage, type MedicineListItem } from "@/lib/medicines-appwrite-page";
 import { computeTrustScore, shouldAutoApprove, accountAgeDaysFrom } from "@/lib/trust-score";
 
@@ -155,6 +159,14 @@ export async function createDrugContribution(
       const raw = execution.responseBody || "{}";
       const data = typeof raw === "string" ? JSON.parse(raw) : raw;
       processed = data.result || data;
+      // The browser cannot grant reviewer reads, so confirm the function did. The
+      // owner can read their own row. If this read fails we simply cannot verify.
+      try {
+        const stamped = await databases.getDocument(DATABASE_ID, COL_CONTRIB, doc.$id);
+        warning = contributionStampWarning(stamped.$permissions, CLAIM_REVIEWER_TEAM_ID);
+      } catch {
+        /* cannot verify; the create event still runs */
+      }
     }
   } catch (e) {
     // The create event on drug_contributions is the fallback; tell the user.

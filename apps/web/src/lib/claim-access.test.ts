@@ -134,6 +134,7 @@ test("claim and contribution writers do not grant public read", () => {
   assert.match(contrib, /contributionDocumentPermissions/);
   assert.doesNotMatch(contrib, /contributionPermissionsForStatus|claimReviewerRoles/);
   assert.match(contrib, /contributionProcessingWarning/);
+  assert.match(contrib, /contributionStampWarning/);
   assert.doesNotMatch(contrib, /Role\.any\(\)/);
   assert.match(form, /claimSubmitSucceeded/);
   assert.doesNotMatch(form, /Claim post error notice/);
