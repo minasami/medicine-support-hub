@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  DEFAULT_CONSOLE_ACCOUNT_IDS,
   DEFAULT_REVIEWER_USER_IDS,
   GuardError,
   REVIEWER_TEAM_ID,
+  isKnownConsoleAccount,
   actorFor,
   contributionPlan,
   hasClientReviewClaims,
+  isMissingProjectUserError,
   isReviewerAccount,
   isServerOwnedRow,
+  isTrustedForRow,
   loadReviewerStatus,
   requestContext,
+  resolveActor,
   routeRequest,
 } from "./contribution-guard.js";
 import { handle, processOne } from "./main.js";
@@ -85,7 +90,12 @@ function world(rows = {}, accounts = {}, { failContribWrites = false } = {}) {
   const users = {
     async get(id) {
       const a = accounts[id];
-      if (!a) throw new Error("user not found");
+      if (!a) {
+        const err = new Error("User with the requested ID could not be found.");
+        err.code = 404;
+        err.type = "user_not_found";
+        throw err;
+      }
       return { $id: id, $createdAt: a.createdAt || NEW(), labels: a.labels || [], prefs: {} };
     },
     async listMemberships(id) {
@@ -171,6 +181,16 @@ test("trust and plans", () => {
   assert.equal(actorFor({ source: "event", userId: "" }, false).trusted, true);
   assert.equal(actorFor({ source: "event", userId: "u1" }, false).trusted, false);
   assert.equal(actorFor({ source: "http", userId: "u1" }, true).trusted, true);
+  const consoleActor = actorFor({ source: "event", userId: "consoleacct000000000001" }, false, { consoleAccount: true });
+  assert.equal(consoleActor.consoleAccount, true);
+  assert.equal(consoleActor.trusted, false);
+  assert.equal(isTrustedForRow(consoleActor, { $permissions: [TEAM_READ] }), true);
+  assert.equal(isTrustedForRow(consoleActor, { $permissions: ['read("user:u1")'] }), false);
+  const spoofedHttp = actorFor({ source: "http", userId: "consoleacct000000000001" }, false, { consoleAccount: true });
+  assert.equal(spoofedHttp.consoleAccount, false);
+  assert.equal(isTrustedForRow(spoofedHttp, { $permissions: [TEAM_READ] }), false);
+  assert.equal(contributionPlan({ contributor_id: "u1", status: "approved", $permissions: [TEAM_READ] }, consoleActor).mode, "process");
+  assert.equal(contributionPlan({ contributor_id: "u1", status: "approved", $permissions: ['read("user:u1")', 'update("user:u1")'] }, consoleActor).mode, "noop");
   assert.equal(hasClientReviewClaims({ status: " Pending " }), false);
   assert.equal(hasClientReviewClaims({ status: "pending", reviewed_by: "admin" }), true);
   const http = { userId: "u1", source: "http", trusted: false };
@@ -487,7 +507,7 @@ test("R4#1: write(...) grants disqualify a row from being server-owned or freshl
   // End to end: a legacy row with TEAM_READ + write grant and a spoofed contributor is held, not auto-approved.
   const w = world(
     { c1: { $id: "c1", ...forgedRow(REVIEWER, { $permissions: ['read("user:u1")', 'write("user:u1")', TEAM_READ] }) } },
-    { [REVIEWER]: { createdAt: OLD } },
+    { [REVIEWER]: { createdAt: OLD }, u1: {} },
   );
   w.clientWrite("u1", "c1", {}, "update");
   await w.drain();
@@ -531,4 +551,142 @@ test("R4#4: a contributor's HTTP call on a processed row never writes, even if t
   assert.equal(out.body.result.reason, "already_processed");
   assert.equal(w.events.length, 0);
   assert.deepEqual(w.rows.c1, before);
+});
+
+const CONSOLE_ACCOUNT = "consoleacct000000000001"; // synthetic fixture, not a real console account
+const KNOWN_CONSOLE = DEFAULT_CONSOLE_ACCOUNT_IDS[0];
+
+test("a missing project user is only a 404 / user_not_found; other errors fail closed", () => {
+  assert.equal(isMissingProjectUserError({ code: 404 }), true);
+  assert.equal(isMissingProjectUserError({ type: "user_not_found" }), true);
+  assert.equal(isMissingProjectUserError({ code: 404, type: "user_not_found" }), true);
+  assert.equal(isMissingProjectUserError({ code: 404, type: "general_route_not_found" }), false);
+  assert.equal(isMissingProjectUserError({ code: 500, message: "User with the requested ID could not be found." }), false);
+  assert.equal(isMissingProjectUserError({ message: "down" }), false);
+  assert.equal(isKnownConsoleAccount(KNOWN_CONSOLE), true);
+  assert.equal(isKnownConsoleAccount(CONSOLE_ACCOUNT), false);
+  assert.equal(isKnownConsoleAccount(CONSOLE_ACCOUNT, { CONSOLE_ACCOUNT_USER_IDS: CONSOLE_ACCOUNT }), true);
+});
+
+test("resolveActor: event 404 is a console account; HTTP 404 and lookup failures are not", async () => {
+  const missing = {
+    async get() {
+      const err = new Error("User with the requested ID could not be found.");
+      err.code = 404;
+      err.type = "user_not_found";
+      throw err;
+    },
+    async listMemberships() { return { memberships: [] }; },
+  };
+  const down = {
+    async get() { const err = new Error("down"); err.code = 500; throw err; },
+    async listMemberships() { return { memberships: [] }; },
+  };
+  const eventMissing = await resolveActor(missing, { source: "event", userId: CONSOLE_ACCOUNT, route: "event" });
+  assert.equal(eventMissing.consoleAccount, true);
+  assert.equal(eventMissing.trusted, false);
+  const httpMissing = await resolveActor(missing, { source: "http", userId: CONSOLE_ACCOUNT, route: "contribution" });
+  assert.equal(httpMissing.consoleAccount, false);
+  assert.equal(httpMissing.trusted, false);
+  const eventDown = await resolveActor(down, { source: "event", userId: CONSOLE_ACCOUNT, route: "event" });
+  assert.equal(eventDown.consoleAccount, false);
+  assert.equal(eventDown.trusted, false);
+});
+
+test("console-account approval (event user id not in project Auth) applies a server-owned pending row", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1"));
+  await w.drain();
+  assert.ok(isServerOwnedRow(w.rows.c1));
+  w.rows.c1.status = "approved";
+  w.events.push({ userId: CONSOLE_ACCOUNT, id: "c1", event: evt("c1", "update") });
+  await w.drain();
+  assert.equal(w.medicines.length, 1);
+  assert.equal(w.rows.c1.status, "approved");
+  assert.ok(w.rows.c1.applied_at);
+  assert.equal(w.rows.c1.contributor_id, "u1");
+});
+
+test("a project user still cannot self-approve, including by naming the console account as contributor", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1", { status: "approved", contributor_id: CONSOLE_ACCOUNT }));
+  await w.drain();
+  assert.equal(w.medicines.length, 0);
+  assert.equal(w.rows.c1.status, "pending");
+  assert.equal(w.rows.c1.contributor_id, "u1");
+});
+
+test("a console-account event on an unverified row is a no-op (does not apply or rewrite contributor_id)", async () => {
+  const w = world(
+    { c1: { $id: "c1", ...forgedRow("u1", { status: "approved" }) } },
+    {},
+  );
+  w.events.push({ userId: CONSOLE_ACCOUNT, id: "c1", event: evt("c1", "update") });
+  const n = await w.drain();
+  assert.ok(n >= 1);
+  assert.equal(w.medicines.length, 0);
+  assert.equal(w.rows.c1.status, "approved");
+  assert.equal(w.rows.c1.contributor_id, "u1");
+  assert.equal(isServerOwnedRow(w.rows.c1), false);
+});
+
+test("Users.get 500 on an event fails closed and does not apply a console-style approval", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1"));
+  await w.drain();
+  w.rows.c1.status = "approved";
+  const origGet = w.users.get;
+  w.users.get = async (id) => {
+    if (id === CONSOLE_ACCOUNT) {
+      const err = new Error("downstream");
+      err.code = 500;
+      throw err;
+    }
+    return origGet(id);
+  };
+  w.events.push({ userId: CONSOLE_ACCOUNT, id: "c1", event: evt("c1", "update") });
+  await w.drain();
+  assert.equal(w.medicines.length, 0);
+  assert.equal(w.rows.c1.applied_at ?? null, null);
+});
+
+test("HTTP with a user id that is not a project Auth user cannot process the queue or approve", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1"));
+  await w.drain();
+  w.rows.c1.status = "approved";
+  assert.equal((await w.http(CONSOLE_ACCOUNT, { process_pending: true })).status, 403);
+  assert.equal((await w.http(CONSOLE_ACCOUNT, { contribution_id: "c1" })).status, 403);
+  assert.equal(w.medicines.length, 0);
+});
+
+test("a squatted project user with a known console id cannot HTTP-approve, and events still apply", async () => {
+  // Appwrite lets clients pick a custom user id; a project user may later exist at the console account id.
+  const w = world({}, { u1: { createdAt: NEW() }, [KNOWN_CONSOLE]: { createdAt: NEW(), labels: [] } });
+  w.clientWrite("u1", "c1", forgedRow("u1"));
+  await w.drain();
+  w.rows.c1.status = "approved";
+  assert.equal((await w.http(KNOWN_CONSOLE, { process_pending: true })).status, 403);
+  assert.equal((await w.http(KNOWN_CONSOLE, { contribution_id: "c1" })).status, 403);
+  assert.equal(w.medicines.length, 0);
+  w.events.push({ userId: KNOWN_CONSOLE, id: "c1", event: evt("c1", "update") });
+  await w.drain();
+  assert.equal(w.medicines.length, 1);
+  assert.equal(w.rows.c1.status, "approved");
+  assert.equal(w.rows.c1.contributor_id, "u1");
+});
+
+test("resolveActor treats a known console id as a console event even when Users.get succeeds", async () => {
+  const present = {
+    async get(id) { return { $id: id, labels: ["reviewer"] }; },
+    async listMemberships() { return { memberships: [] }; },
+  };
+  const event = await resolveActor(present, { source: "event", userId: KNOWN_CONSOLE, route: "event" });
+  assert.equal(event.consoleAccount, true);
+  assert.equal(event.reviewer, false);
+  assert.equal(event.trusted, false);
+  const http = await resolveActor(present, { source: "http", userId: KNOWN_CONSOLE, route: "contribution" });
+  assert.equal(http.consoleAccount, false);
+  assert.equal(http.reviewer, false);
+  assert.equal(http.trusted, false);
 });

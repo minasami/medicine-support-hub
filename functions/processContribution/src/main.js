@@ -35,12 +35,12 @@ import {
 } from "./contribution-permissions.js";
 import {
   GuardError,
-  actorFor,
   clientClaimReset,
   contributionPlan,
-  loadReviewerStatus,
+  isTrustedForRow,
   requestContext,
   HOLD_NOTE,
+  resolveActor,
   routeRequest,
   untrustedFields,
 } from "./contribution-guard.js";
@@ -421,8 +421,9 @@ export async function processOne(db, users, original, log, actor) {
   const score = Number(trust.trust_score) || 0;
   const highTrust = score > THRESHOLD;
 
-  // Only console/API-key writes and verified reviewers may force an approval.
-  const adminForce = status === "approved" && actor.trusted === true;
+  // Only console/API-key writes, verified reviewers, and console-account
+  // events on a server-owned row may force an approval.
+  const adminForce = status === "approved" && isTrustedForRow(actor, contrib);
   if (status === "approved" && !adminForce) {
     // Defensive: an untrusted approved row should already have been reset.
     throw new GuardError(403, "Only a reviewer can approve a contribution.");
@@ -537,10 +538,7 @@ export async function handle({ req, res, log, error, db, users, env = process.en
   }
 
   try {
-    const reviewer = routeInfo.userId
-      ? await loadReviewerStatus(users, routeInfo.userId, env, log)
-      : false;
-    const actor = actorFor(routeInfo, reviewer);
+    const actor = await resolveActor(users, routeInfo, env, log);
 
     if (routeInfo.route === "vote") {
       const ann = await db.getDocument(DB, COL_ANN, body.annotation_id);
@@ -561,7 +559,7 @@ export async function handle({ req, res, log, error, db, users, env = process.en
       // Always act on the stored row, never on the payload.
       const latest = await db.getDocument(DB, COL_CONTRIB, eventDocId);
       const isUpdateEvent = routeInfo.eventKind === "update";
-      if (actor.trusted) {
+      if (isTrustedForRow(actor, latest)) {
         // Skip update-event loops from our own writes unless admin just approved.
         if (
           isUpdateEvent &&

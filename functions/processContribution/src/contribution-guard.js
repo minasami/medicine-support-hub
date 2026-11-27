@@ -5,8 +5,14 @@
  * Appwrite drops caller-supplied x-appwrite-* headers and writes
  * x-appwrite-trigger=http and x-appwrite-user-id (empty for anonymous callers).
  * For event executions it writes x-appwrite-trigger=event, x-appwrite-event and
- * x-appwrite-user-id of the user whose write raised the event (empty when the
- * write came from the console or an API key, including this function's own writes).
+ * x-appwrite-user-id of the account whose write raised the event. API-key writes
+ * and this function's own writes leave that header empty. Console dashboard
+ * writes (admin mode) set it to the console account id, which is not a user in
+ * this project's Auth. Appwrite has no x-appwrite-user-type header (see
+ * Workers/Functions.php). Two signals, both event-only and fail-closed:
+ * a known console account id (even if a project user later squats that id),
+ * or a definite Users.get user_not_found / typeless 404 when the id is not
+ * already known.
  *
  * Rules:
  * - Anonymous HTTP callers get nothing. A body $id is never treated as an event.
@@ -18,7 +24,12 @@
  *   our write overwrites those fields and strips the client's update grant.
  * - Forced approval (status "approved" without applied_at) runs only for a
  *   trusted actor: console/API-key writes (events with no user, which include
- *   this function's own writes, always already sanitized) or a verified reviewer.
+ *   this function's own writes, always already sanitized), a verified reviewer,
+ *   or a console-originated event (known console account id, or project
+ *   Users.get returns user_not_found) against a row this function already owns.
+ *   A console-account event on an unverified row is a no-op:
+ *   sanitizing would rewrite contributor_id to the console id, and treating
+ *   it as trusted would let a deleted project user's delayed event self-approve.
  * - A row the function has never written (no reviewer read on it, which a
  *   non-reviewer browser cannot grant) is put on "held" instead of being scored
  *   when a reviewer or schedule run reaches it: its contributor_id and status
@@ -28,6 +39,8 @@
 export const REVIEWER_LABELS = ["admin", "reviewer"];
 export const REVIEWER_TEAM_ID = "6a69695400002dade84d";
 export const DEFAULT_REVIEWER_USER_IDS = ["6a6c9bf7001a0db7fa4e", "6a6306760014d22851d8"];
+/** Console OAuth account that performed the live dashboard writes. Event-only; never a project reviewer. */
+export const DEFAULT_CONSOLE_ACCOUNT_IDS = ["6a54a515b5b6ff3dd23d"];
 
 const USER_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/;
 // Document ids may contain dots (Appwrite Key ids allow [A-Za-z0-9._-]), so the id is everything between
@@ -78,6 +91,20 @@ function extraReviewerIds(env = {}) {
     .split(",")
     .map((part) => part.trim())
     .filter((id) => USER_ID.test(id));
+}
+
+function extraConsoleAccountIds(env = {}) {
+  return String(env.CONSOLE_ACCOUNT_USER_IDS || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter((id) => USER_ID.test(id));
+}
+
+/** Known console account ids are never treated as project reviewers, even if Auth later has that id. */
+export function isKnownConsoleAccount(userId, env = {}) {
+  const id = String(userId || "");
+  if (!USER_ID.test(id)) return false;
+  return DEFAULT_CONSOLE_ACCOUNT_IDS.includes(id) || extraConsoleAccountIds(env).includes(id);
 }
 
 /**
@@ -160,17 +187,71 @@ export function routeRequest(ctx, body = {}, method = "POST") {
   throw new GuardError(400, "Pass contribution_id, process_pending, or rely on collection events");
 }
 
-/** Console/API-key writes (event with no user) and schedules are trusted; users must be reviewers. */
-export function actorFor(routeInfo, reviewer) {
+/** True when Users.get failed because the id is not a user in this project. Other errors fail closed. */
+export function isMissingProjectUserError(err) {
+  const type = String(err?.type || "").toLowerCase();
+  if (type) return type === "user_not_found";
+  return Number(err?.code) === 404;
+}
+
+/**
+ * Console/API-key writes (event with no user) and schedules are trusted.
+ * Project users must be verified reviewers. A console account id on an event
+ * is flagged as consoleAccount (not trusted by itself): isTrustedForRow
+ * grants trust only for a server-owned row.
+ */
+export function actorFor(routeInfo, reviewer, extras = {}) {
   const userId = routeInfo?.userId || "";
   const systemWrite = (routeInfo?.source === "event" || routeInfo?.source === "schedule") && !userId;
+  const consoleAccount =
+    Boolean(extras?.consoleAccount) && routeInfo?.source === "event" && Boolean(userId);
   return {
     userId,
     route: routeInfo?.route || "",
     source: routeInfo?.source || "http",
     reviewer: Boolean(reviewer),
+    consoleAccount,
     trusted: systemWrite || Boolean(reviewer),
   };
+}
+
+/**
+ * Resolves the actor from routeInfo and a project Users lookup.
+ * Event + Users.get 404 => consoleAccount (the id is not in this project's Auth).
+ * HTTP never gets that flag. Lookup errors other than not-found fail closed.
+ */
+export async function resolveActor(users, routeInfo, env = {}, log) {
+  const userId = routeInfo?.userId || "";
+  if (!userId) return actorFor(routeInfo, false);
+  // Known console ids are event-only console actors, even if a project user later
+  // signs up with the same id (Appwrite allows custom user ids). Never a reviewer.
+  if (isKnownConsoleAccount(userId, env)) {
+    return actorFor(routeInfo, false, { consoleAccount: routeInfo?.source === "event" });
+  }
+  if (DEFAULT_REVIEWER_USER_IDS.includes(userId) || extraReviewerIds(env).includes(userId)) {
+    return actorFor(routeInfo, true);
+  }
+  try {
+    const user = await users.get(userId);
+    let memberships = [];
+    try {
+      const list = await users.listMemberships(userId);
+      memberships = Array.isArray(list?.memberships) ? list.memberships : [];
+    } catch (e) {
+      log?.(`reviewer memberships ${userId}: ${e.message || e}`);
+    }
+    return actorFor(routeInfo, isReviewerAccount({ $id: userId, labels: user?.labels, memberships }, env));
+  } catch (e) {
+    log?.(`reviewer lookup ${userId}: ${e.message || e}`);
+    const consoleAccount = routeInfo?.source === "event" && isMissingProjectUserError(e);
+    return actorFor(routeInfo, false, { consoleAccount });
+  }
+}
+
+/** Trusted system/reviewer actors, or a console-account event against a row we already own. */
+export function isTrustedForRow(actor, contrib) {
+  if (actor?.trusted) return true;
+  return Boolean(actor?.consoleAccount && actor.source === "event" && isServerOwnedRow(contrib));
 }
 
 const REVIEW_FIELDS = ["applied_at", "reviewed_at", "reviewed_by"];
@@ -237,14 +318,19 @@ export function contributionPlan(contrib, actor) {
   const createdByActor = Boolean(actor?.userId) && perms.includes(`read("user:${actor.userId}")`);
   const freshOwnRow =
     createdByActor && contributor === actor.userId && perms.every(isReadGrant);
-  if (actor?.trusted) {
-    if (actor.source === "event") return { mode: "process" }; // console / API key / our own writes
+  if (isTrustedForRow(actor, contrib)) {
+    if (actor.source === "event") return { mode: "process" }; // console / API key / our own writes / console-account events
     if (owned) return { mode: "process" };
     // A reviewer's own fresh web submission (single-row HTTP before its create event).
     if (actor.route === "contribution" && freshOwnRow && !hasClientReviewClaims(contrib)) {
       return { mode: "sanitize_then_process" };
     }
     return { mode: "hold", reason: "unverified_row" };
+  }
+  if (actor?.consoleAccount && actor.source === "event") {
+    // Not server-owned: do not sanitize (would set contributor_id to the console
+    // id) and do not apply review fields a deleted project user may have set.
+    return { mode: "noop", reason: "console_event_unverified_row" };
   }
   if (!actor?.userId) return { mode: "deny", reason: "no_actor" };
   if (actor.source === "event") {
