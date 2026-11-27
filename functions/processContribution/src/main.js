@@ -33,6 +33,17 @@ import {
   contributionPermissionPatch,
   contributionUpdate,
 } from "./contribution-permissions.js";
+import {
+  GuardError,
+  actorFor,
+  clientClaimReset,
+  contributionPlan,
+  loadReviewerStatus,
+  requestContext,
+  HOLD_NOTE,
+  routeRequest,
+  untrustedFields,
+} from "./contribution-guard.js";
 
 const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const COL_CONTRIB = process.env.DRUG_CONTRIBUTIONS_COLLECTION_ID || "drug_contributions";
@@ -42,13 +53,24 @@ const COL_ANN = process.env.ANNOTATIONS_COLLECTION_ID || "annotations";
 const THRESHOLD = Number(process.env.TRUST_AUTO_APPROVE_THRESHOLD || 50);
 const HIGH_TRUST_VOTERS = Number(process.env.RLAIF_HIGH_TRUST_VOTERS || 3);
 
+/** Thrown when a permission or status write fails, so the run reports failure. */
+export class ContributionWriteError extends Error {
+  constructor(message, cause) {
+    super(message);
+    this.status = 502;
+    this.cause = cause;
+  }
+}
+
 async function updateContribution(db, contrib, data, status, log) {
   const patch = contributionUpdate(contrib, data, status);
   try {
     await db.updateDocument(DB, COL_CONTRIB, contrib.$id, patch.data, patch.permissions);
   } catch (e) {
-    log?.(`contrib update: ${e.message || e}`);
+    log?.(`contrib update ${contrib.$id}: ${e.message || e}`);
+    throw new ContributionWriteError(`Could not update contribution: ${e.message || e}`, e);
   }
+  return { ...contrib, ...patch.data, $permissions: patch.permissions };
 }
 
 async function ensureContributionPermissions(db, contrib, status, log) {
@@ -57,7 +79,8 @@ async function ensureContributionPermissions(db, contrib, status, log) {
   try {
     await db.updateDocument(DB, COL_CONTRIB, contrib.$id, patch.data, patch.permissions);
   } catch (e) {
-    log?.(`contrib permissions: ${e.message || e}`);
+    log?.(`contrib permissions ${contrib.$id}: ${e.message || e}`);
+    throw new ContributionWriteError(`Could not set contribution permissions: ${e.message || e}`, e);
   }
   return true;
 }
@@ -344,14 +367,47 @@ async function applyCreateProduct(db, contrib, log) {
   };
 }
 
-async function processOne(db, users, contrib, log) {
-  const status = String(contrib.status || "pending").toLowerCase();
+export async function processOne(db, users, original, log, actor) {
+  if (!actor || typeof actor !== "object") throw new GuardError(500, "processOne needs an actor.");
+  const plan = contributionPlan(original, actor);
+  if (plan.mode === "deny") {
+    throw new GuardError(403, "Only the contributor or a reviewer can process this contribution.");
+  }
+  if (plan.mode === "noop") {
+    return {
+      id: original.$id,
+      status: String(original.status || "pending").trim().toLowerCase(),
+      trust_score: original.trust_score_at_submit ?? undefined,
+      skipped: true,
+      reason: plan.reason,
+    };
+  }
+  if (plan.mode === "hold") {
+    log?.(`contrib ${original.$id}: never processed by an event; held for console review`);
+    await updateContribution(
+      db,
+      original,
+      { ...clientClaimReset(), status: "held", notes: HOLD_NOTE, trust_score_at_submit: null },
+      "held",
+      log,
+    );
+    return { id: original.$id, status: "held", skipped: true, reason: plan.reason };
+  }
+  // Non-reviewer actor: every write below carries these, overwriting any client-set review state.
+  const sanitize = plan.mode === "sanitize_then_process" ? untrustedFields(actor) : null;
+  const contrib = sanitize ? { ...original, ...sanitize } : original;
+
+  const status = String(contrib.status || "pending").trim().toLowerCase();
   const userId = String(contrib.contributor_id || "");
   const kind = String(contrib.kind || contrib.action || "create_product");
 
   if (status === "rejected") {
     await ensureContributionPermissions(db, contrib, "rejected", log);
     return { id: contrib.$id, status: "rejected", skipped: true };
+  }
+  if (status === "held") {
+    await ensureContributionPermissions(db, contrib, "held", log);
+    return { id: contrib.$id, status: "held", skipped: true };
   }
   if (status === "approved" && contrib.applied_at) {
     await ensureContributionPermissions(db, contrib, "approved", log);
@@ -365,16 +421,21 @@ async function processOne(db, users, contrib, log) {
   const score = Number(trust.trust_score) || 0;
   const highTrust = score > THRESHOLD;
 
-  const adminForce = status === "approved";
+  // Only console/API-key writes and verified reviewers may force an approval.
+  const adminForce = status === "approved" && actor.trusted === true;
+  if (status === "approved" && !adminForce) {
+    // Defensive: an untrusted approved row should already have been reset.
+    throw new GuardError(403, "Only a reviewer can approve a contribution.");
+  }
   if (!highTrust && !adminForce) {
     const scoreStale =
       contrib.trust_score_at_submit == null || contrib.trust_score_at_submit !== score;
     const permissionsStale = contributionPermissionPatch(contrib, "pending") != null;
-    if (scoreStale || permissionsStale) {
+    if (sanitize || scoreStale || permissionsStale) {
       await updateContribution(
         db,
         contrib,
-        { trust_score_at_submit: score },
+        { ...(sanitize || {}), status: "pending", trust_score_at_submit: score },
         "pending",
         log,
       );
@@ -405,6 +466,7 @@ async function processOne(db, users, contrib, log) {
   const now = new Date().toISOString();
 
   const update = {
+    ...(sanitize || {}),
     status: nextStatus,
     trust_score_at_submit: score,
   };
@@ -416,6 +478,7 @@ async function processOne(db, users, contrib, log) {
     update.applied_at = now;
   }
   if (apply.reason) update.notes = String(apply.reason).slice(0, 512);
+  else if (nextStatus === "approved" && contrib.notes === HOLD_NOTE) update.notes = null; // drop only the hold note
 
   await updateContribution(db, contrib, update, nextStatus, log);
 
@@ -461,76 +524,100 @@ async function tallyAnnotationVotes(db, users, annotation, log) {
   return { approve, reject, status: next, high_trust_needed: HIGH_TRUST_VOTERS };
 }
 
-export default async ({ req, res, log, error }) => {
-  if (req.method === "OPTIONS") return json(res, 204, {});
-
-  const client = getClient();
-  if (!client) {
-    return json(res, 500, {
-      success: false,
-      error: "Missing Appwrite endpoint/project/key",
-    });
-  }
-  const db = new Databases(client);
-  const users = new Users(client);
+/** Request handler with injectable services, so tests can drive it end to end. */
+export async function handle({ req, res, log, error, db, users, env = process.env }) {
   const body = parseBody(req);
 
+  let routeInfo;
   try {
-    if (body.vote && body.annotation_id) {
+    routeInfo = routeRequest(requestContext(req.headers), body, req.method);
+  } catch (e) {
+    const status = e instanceof GuardError ? e.status : 400;
+    return json(res, status, { success: false, error: String(e.message || e) });
+  }
+
+  try {
+    const reviewer = routeInfo.userId
+      ? await loadReviewerStatus(users, routeInfo.userId, env, log)
+      : false;
+    const actor = actorFor(routeInfo, reviewer);
+
+    if (routeInfo.route === "vote") {
       const ann = await db.getDocument(DB, COL_ANN, body.annotation_id);
       const tally = await tallyAnnotationVotes(db, users, ann, log);
       return json(res, 200, { success: true, annotation_id: ann.$id, tally });
     }
 
-    const eventName = String(req.headers?.["x-appwrite-event"] || req.headers?.["X-Appwrite-Event"] || "");
-    const eventDoc = eventDocument(body);
-    if (eventDoc?.$id && (eventDoc.barcode || eventDoc.contributor_id || eventDoc.status)) {
-      const latest = await db.getDocument(DB, COL_CONTRIB, eventDoc.$id).catch(() => eventDoc);
-      const isUpdateEvent = eventName.includes(".update");
-      // Skip update-event loops from our own writes unless admin just approved.
-      if (
-        isUpdateEvent &&
-        String(latest.status || "").toLowerCase() !== "approved" &&
-        latest.applied_at
-      ) {
-        await ensureContributionPermissions(
-          db,
-          latest,
-          String(latest.status || "pending").toLowerCase(),
-          log,
-        );
-        return json(res, 200, { success: true, skipped: true, reason: "already_applied" });
+    if (routeInfo.route === "event") {
+      const eventName = String(routeInfo.event || "");
+      if (routeInfo.eventDatabase !== DB || routeInfo.eventCollection !== COL_CONTRIB || !routeInfo.eventDocId) {
+        return json(res, 400, { success: false, error: "Unsupported event" });
       }
-      if (
-        isUpdateEvent &&
-        String(latest.status || "pending").toLowerCase() === "pending" &&
-        latest.trust_score_at_submit != null &&
-        latest.notes
-      ) {
-        await ensureContributionPermissions(db, latest, "pending", log);
-        return json(res, 200, { success: true, skipped: true, reason: "pending_already_scored" });
+      const eventDocId = routeInfo.eventDocId;
+      const eventDoc = eventDocument(body);
+      if (eventDoc?.$id && eventDoc.$id !== eventDocId) {
+        return json(res, 400, { success: false, error: "Event payload does not match the event" });
       }
-      const result = await processOne(db, users, latest, log);
-      return json(res, 200, { success: true, result, event: eventName || "payload" });
+      // Always act on the stored row, never on the payload.
+      const latest = await db.getDocument(DB, COL_CONTRIB, eventDocId);
+      const isUpdateEvent = routeInfo.eventKind === "update";
+      if (actor.trusted) {
+        // Skip update-event loops from our own writes unless admin just approved.
+        if (
+          isUpdateEvent &&
+          String(latest.status || "").trim().toLowerCase() !== "approved" &&
+          latest.applied_at
+        ) {
+          await ensureContributionPermissions(
+            db,
+            latest,
+            String(latest.status || "pending").trim().toLowerCase(),
+            log,
+          );
+          return json(res, 200, { success: true, skipped: true, reason: "already_applied" });
+        }
+        if (
+          isUpdateEvent &&
+          String(latest.status || "pending").trim().toLowerCase() === "pending" &&
+          latest.trust_score_at_submit != null &&
+          latest.notes
+        ) {
+          await ensureContributionPermissions(db, latest, "pending", log);
+          return json(res, 200, { success: true, skipped: true, reason: "pending_already_scored" });
+        }
+      }
+      const result = await processOne(db, users, latest, log, actor);
+      return json(res, 200, { success: true, result, event: eventName });
     }
 
-    if (body.contribution_id) {
-      const doc = await db.getDocument(DB, COL_CONTRIB, body.contribution_id);
-      const result = await processOne(db, users, doc, log);
+    if (routeInfo.route === "contribution") {
+      const doc = await db.getDocument(DB, COL_CONTRIB, routeInfo.contributionId);
+      const result = await processOne(db, users, doc, log, actor);
       return json(res, 200, { success: true, result });
     }
 
-    if (body.process_pending || req.method === "GET") {
+    if (routeInfo.route === "pending") {
+      if (!actor.trusted) {
+        return json(res, 403, { success: false, error: "Only a reviewer can process the pending queue." });
+      }
       const pending = await db.listDocuments(DB, COL_CONTRIB, [
         Query.equal("status", "pending"),
         Query.limit(25),
       ]);
       const results = [];
+      let failed = 0;
       for (const doc of pending.documents || []) {
-        results.push(await processOne(db, users, doc, log));
+        try {
+          results.push(await processOne(db, users, doc, log, actor));
+        } catch (e) {
+          failed += 1;
+          error?.(`contrib ${doc.$id}: ${e.message || e}`);
+          results.push({ id: doc.$id, error: String(e.message || e) });
+        }
       }
-      return json(res, 200, {
-        success: true,
+      return json(res, failed ? 502 : 200, {
+        success: failed === 0,
+        failed,
         processed: results.length,
         results,
         threshold: THRESHOLD,
@@ -543,6 +630,20 @@ export default async ({ req, res, log, error }) => {
     });
   } catch (e) {
     error?.(e.message || e);
-    return json(res, 500, { success: false, error: String(e.message || e) });
+    const raw = Number(e?.status ?? e?.code);
+    const status = raw >= 400 && raw < 600 ? raw : 500;
+    return json(res, status, { success: false, error: String(e.message || e) });
   }
+};
+
+export default async ({ req, res, log, error }) => {
+  if (req.method === "OPTIONS") return json(res, 204, {});
+  const client = getClient();
+  if (!client) {
+    return json(res, 500, {
+      success: false,
+      error: "Missing Appwrite endpoint/project/key",
+    });
+  }
+  return handle({ req, res, log, error, db: new Databases(client), users: new Users(client) });
 };

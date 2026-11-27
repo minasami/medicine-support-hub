@@ -61,11 +61,8 @@ test("after stamping, the proof file is readable by the claimant and reviewers o
 
 test("the browser asks only for the contributor's own access on a new wiki row", () => {
   const perms = contributionDocumentPermissions(CONTRIBUTOR);
-  assert.deepEqual(perms, [
-    `read("user:${CONTRIBUTOR}")`,
-    `update("user:${CONTRIBUTOR}")`,
-    `delete("user:${CONTRIBUTOR}")`,
-  ]);
+  // Read only: no update/delete, so the contributor cannot set review state.
+  assert.deepEqual(perms, [`read("user:${CONTRIBUTOR}")`]);
   // Appwrite answers 401 when a browser session asks for a role it does not hold.
   assert.equal(perms.some((p) => /label:|team:|user:(?!contributor1)/.test(p)), false);
   assert.equal(grantsPublicRead(perms), false);
@@ -76,7 +73,7 @@ test("the browser asks only for the contributor's own access on a new wiki row",
 test("after stamping, pending contributions are readable by reviewers and not world-readable", () => {
   const perms = stampedContributionPermissions(CONTRIBUTOR);
   assert.ok(perms.includes(`read("user:${CONTRIBUTOR}")`));
-  assert.ok(perms.includes(`update("user:${CONTRIBUTOR}")`));
+  assert.equal(perms.some((p) => /^(update|delete)\(/.test(p)), false);
   assert.ok(perms.includes('read("label:reviewer")'));
   assert.ok(perms.includes(TEAM_READ));
   assert.equal(perms.includes(`update("team:${CLAIM_REVIEWER_TEAM_ID}")`), false);
