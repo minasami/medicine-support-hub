@@ -176,13 +176,19 @@ test("trust and plans", () => {
   const http = { userId: "u1", source: "http", trusted: false };
   assert.equal(contributionPlan({ contributor_id: "u2" }, http).mode, "deny");
   // An unverified row in review state is sanitized; a server-written one is left alone.
-  assert.equal(contributionPlan({ contributor_id: "u1", status: "approved" }, http).mode, "sanitize_then_process");
+  const own = ['read("user:u1")'];
+  assert.equal(contributionPlan({ contributor_id: "u1", status: "approved", $permissions: own }, http).mode, "sanitize_then_process");
+  // Without the caller's own read grant, contributor_id is not proof of authorship.
+  assert.equal(contributionPlan({ contributor_id: "u1", status: "pending", $permissions: ['read("any")'] }, http).mode, "deny");
   assert.equal(contributionPlan({ contributor_id: "u1", status: "approved", $permissions: [TEAM_READ] }, http).mode, "noop");
-  assert.equal(contributionPlan({ contributor_id: "u1", status: "pending" }, http).mode, "sanitize_then_process");
+  assert.equal(contributionPlan({ contributor_id: "u1", status: "pending", $permissions: own }, http).mode, "sanitize_then_process");
+  assert.equal(contributionPlan({ contributor_id: "u1", status: "pending", $permissions: ['read("user:u1")', TEAM_READ] }, http).mode, "process");
   const reviewerHttp = { userId: REVIEWER, source: "http", route: "contribution", trusted: true };
   assert.equal(contributionPlan({ contributor_id: "u1", $permissions: [] }, reviewerHttp).mode, "hold");
   assert.equal(contributionPlan({ contributor_id: "u1", $permissions: [TEAM_READ] }, reviewerHttp).mode, "process");
-  assert.equal(contributionPlan({ contributor_id: REVIEWER, status: "pending", $permissions: [] }, reviewerHttp).mode, "sanitize_then_process");
+  assert.equal(contributionPlan({ contributor_id: REVIEWER, status: "pending", $permissions: [`read("user:${REVIEWER}")`] }, reviewerHttp).mode, "sanitize_then_process");
+  // R3#2: a forged row naming the reviewer (no reviewer-granted read) is held.
+  assert.equal(contributionPlan({ contributor_id: REVIEWER, status: "pending", $permissions: ['read("any")'] }, reviewerHttp).mode, "hold");
   assert.equal(isServerOwnedRow({ $permissions: ['read("team:other")'] }), false);
   // Legacy rows with update/delete grants are not trusted as server-written.
   assert.equal(isServerOwnedRow({ $permissions: [TEAM_READ, 'update("user:u1")'] }), false);
@@ -434,4 +440,39 @@ test("schedule trigger runs the queue; contribution_id must be a string", async 
   assert.equal(out.status, 200);
   assert.equal((await w.http("u1", { contribution_id: ["c1"] })).status, 400);
   await assert.rejects(processOne(w.db, w.users, { $id: "c1" }, null), /needs an actor/);
+});
+
+test("R3#1: the contributor's HTTP call on a processed pending row keeps notes and writes nothing new", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1", { $permissions: ['read("user:u1")'] }));
+  await w.drain();
+  w.rows.c1.notes = "reviewer note";
+  const before = structuredClone(w.rows.c1);
+  const out = await w.http("u1", { contribution_id: "c1" });
+  assert.equal(out.status, 200);
+  assert.equal(w.events.length, 0, "no write, no bounce");
+  assert.deepEqual(w.rows.c1, before);
+});
+
+test("R3#2: a forged row naming a reviewer is held when that reviewer opens it", async () => {
+  const w = world(
+    { c1: { $id: "c1", ...forgedRow(REVIEWER, { $permissions: ['read("any")'] }) } },
+    { [REVIEWER]: { createdAt: OLD } },
+  );
+  const out = await w.http(REVIEWER, { contribution_id: "c1" });
+  assert.equal(out.body.result.status, "held");
+  await w.drain();
+  assert.equal(w.medicines.length, 0);
+  assert.equal(w.rows.c1.$permissions.includes('read("any")'), false);
+});
+
+test("status with stray whitespace from the console is still an approval", async () => {
+  const w = world({}, { u1: { createdAt: NEW() } });
+  w.clientWrite("u1", "c1", forgedRow("u1"));
+  await w.drain();
+  w.rows.c1.status = " Approved ";
+  w.events.push({ userId: "", id: "c1", event: evt("c1", "update") });
+  await w.drain();
+  assert.equal(w.medicines.length, 1);
+  assert.equal(w.rows.c1.status, "approved");
 });

@@ -136,6 +136,7 @@ export function routeRequest(ctx, body = {}, method = "POST") {
     return {
       route: "event",
       source: "event",
+      event: ctx.event,
       userId,
       eventKind: ctx.eventKind,
       eventDatabase: ctx.eventDatabase,
@@ -220,16 +221,17 @@ export const HOLD_NOTE = "Held: not processed when created; status and contribut
 export function contributionPlan(contrib, actor) {
   const owned = isServerOwnedRow(contrib);
   const contributor = String(contrib?.contributor_id || "");
+  const perms = Array.isArray(contrib?.$permissions) ? contrib.$permissions.map(String) : [];
+  // Only the user themself can grant read("user:<id>"), so on a row the function
+  // has not written yet this is the proof that the caller created it.
+  const createdByActor = Boolean(actor?.userId) && perms.includes(`read("user:${actor.userId}")`);
+  const freshOwnRow =
+    createdByActor && contributor === actor.userId && !perms.some((p) => /^(update|delete)\(/.test(p));
   if (actor?.trusted) {
     if (actor.source === "event") return { mode: "process" }; // console / API key / our own writes
     if (owned) return { mode: "process" };
     // A reviewer's own fresh web submission (single-row HTTP before its create event).
-    if (
-      actor.route === "contribution" &&
-      actor.userId &&
-      contributor === actor.userId &&
-      !hasClientReviewClaims(contrib)
-    ) {
+    if (actor.route === "contribution" && freshOwnRow && !hasClientReviewClaims(contrib)) {
       return { mode: "sanitize_then_process" };
     }
     return { mode: "hold", reason: "unverified_row" };
@@ -241,6 +243,11 @@ export function contributionPlan(contrib, actor) {
     return { mode: "sanitize_then_process" };
   }
   if (contributor !== actor.userId) return { mode: "deny", reason: "not_contributor" };
-  if (owned && hasClientReviewClaims(contrib)) return { mode: "noop", reason: "not_pending" };
+  if (owned) {
+    // Already written by the function: never rewrite review fields or notes for the contributor.
+    if (hasClientReviewClaims(contrib)) return { mode: "noop", reason: "not_pending" };
+    return { mode: "process" };
+  }
+  if (!createdByActor) return { mode: "deny", reason: "not_contributor" };
   return { mode: "sanitize_then_process" };
 }

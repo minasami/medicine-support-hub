@@ -376,7 +376,7 @@ export async function processOne(db, users, original, log, actor) {
   if (plan.mode === "noop") {
     return {
       id: original.$id,
-      status: String(original.status || "pending").toLowerCase(),
+      status: String(original.status || "pending").trim().toLowerCase(),
       skipped: true,
       reason: plan.reason,
     };
@@ -396,7 +396,7 @@ export async function processOne(db, users, original, log, actor) {
   const sanitize = plan.mode === "sanitize_then_process" ? untrustedFields(actor) : null;
   const contrib = sanitize ? { ...original, ...sanitize } : original;
 
-  const status = String(contrib.status || "pending").toLowerCase();
+  const status = String(contrib.status || "pending").trim().toLowerCase();
   const userId = String(contrib.contributor_id || "");
   const kind = String(contrib.kind || contrib.action || "create_product");
 
@@ -477,6 +477,7 @@ export async function processOne(db, users, original, log, actor) {
     update.applied_at = now;
   }
   if (apply.reason) update.notes = String(apply.reason).slice(0, 512);
+  else if (nextStatus === "approved") update.notes = null; // drop a stale hold note
 
   await updateContribution(db, contrib, update, nextStatus, log);
 
@@ -547,7 +548,7 @@ export async function handle({ req, res, log, error, db, users, env = process.en
     }
 
     if (routeInfo.route === "event") {
-      const eventName = String(requestContext(req.headers).event || "");
+      const eventName = String(routeInfo.event || "");
       if (routeInfo.eventDatabase !== DB || routeInfo.eventCollection !== COL_CONTRIB || !routeInfo.eventDocId) {
         return json(res, 400, { success: false, error: "Unsupported event" });
       }
@@ -563,20 +564,20 @@ export async function handle({ req, res, log, error, db, users, env = process.en
         // Skip update-event loops from our own writes unless admin just approved.
         if (
           isUpdateEvent &&
-          String(latest.status || "").toLowerCase() !== "approved" &&
+          String(latest.status || "").trim().toLowerCase() !== "approved" &&
           latest.applied_at
         ) {
           await ensureContributionPermissions(
             db,
             latest,
-            String(latest.status || "pending").toLowerCase(),
+            String(latest.status || "pending").trim().toLowerCase(),
             log,
           );
           return json(res, 200, { success: true, skipped: true, reason: "already_applied" });
         }
         if (
           isUpdateEvent &&
-          String(latest.status || "pending").toLowerCase() === "pending" &&
+          String(latest.status || "pending").trim().toLowerCase() === "pending" &&
           latest.trust_score_at_submit != null &&
           latest.notes
         ) {
