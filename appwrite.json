@@ -446,6 +446,27 @@
         "documents.read"
       ],
       "autoDeploy": false
+    },
+    {
+      "$id": "mood-indicator-service",
+      "name": "Mood indicator service",
+      "runtime": "node-18.0",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 15,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/mood-indicator-service",
+      "scopes": [
+        "documents.read",
+        "documents.write",
+        "teams.read"
+      ]
     }
   ]
 }
