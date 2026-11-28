@@ -10,6 +10,8 @@ import { ProductActionCard } from "@/components/product-action-card";
 import { FindNearbyAvailability } from "@/components/find-nearby-availability";
 import { ProductQrCard } from "@/components/product-qr-card";
 import { MedicineInteractionsSection } from "@/components/interactions/medicine-interactions-section";
+import { MoodIndicatorPanel } from "@/components/mood-indicator-panel";
+import { ingredientKeysFromScientificName } from "@/lib/mood-indicator/core";
 import { useLanguage } from "@/lib/i18n";
 import { shareDrugLink } from "@/lib/share-links";
 import { PackshotFrame } from "@/components/packshot-frame";
@@ -691,6 +693,14 @@ export default function MedicineDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Renders nothing unless VITE_MOOD_INDICATOR_ENABLED=true. Brand → active ingredient(s) via scientific_name. */}
+      <MoodIndicatorPanel
+        subjectType="medicine_ingredient"
+        subjectKeys={ingredientKeysFromScientificName(product.scientific_name).slice(0, 3)}
+        subjectLabel={title}
+        productRef={product.canonical_id != null ? String(product.canonical_id) : null}
+      />
 
       {id ? <ProductQrCard canonicalId={product ? publicCatalogRouteId({ canonical_id: product.canonical_id, name_en: product.name_en, name_ar: product.name_ar, id_source: typeof product.id_source === "string" ? product.id_source : null }) || decodeCatalogRouteParam(id) : decodeCatalogRouteParam(id)} productName={title} /> : null}
 

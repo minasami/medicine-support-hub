@@ -1,29 +1,16 @@
 /**
- * Subject keys for the interactions checker.
+ * Subject keys for the interactions checker, built on the mood indicator's
+ * `subjectKey` (apps/web/src/lib/mood-indicator/core.ts, merged in #392) so medicine and
+ * food identifiers are shared between both features.
  *
- * `subjectKey` is byte-for-byte the same algorithm as the mood-indicator branch
- * (apps/web/src/lib/mood-indicator/core.ts) so medicine/food identifiers line up.
- * `ingredientKey` adds two things on top: INN/US synonym folding (acetaminophen ->
- * paracetamol) and keeping the cation for mineral salts ("potassium chloride" ->
- * "potassium", which the plain salt stripper would turn into "chloride").
- * Keep `subjectKey` in sync with the mood branch until one shared module is merged.
+ * `ingredientKey` adds two interaction-specific steps on top:
+ *  - INN/US synonym folding (acetaminophen -> paracetamol), because FDA labels use US names;
+ *  - mineral salts fold to the mineral ("potassium_chloride" -> "potassium", "ferrous_sulfate" -> "iron")
+ *    so they meet the supplement vocabulary (see MINERAL_SUPPLEMENT_ALIASES in core.ts).
  */
+import { subjectKey, SUBJECT_KEY_PATTERN } from "../mood-indicator/core.ts";
 
-const SALT_WORDS = /\b(hydrochloride|hcl|sodium|potassium|calcium|magnesium|maleate|mesylate|besylate|besilate|succinate|tartrate|citrate|sulfate|sulphate|phosphate|acetate|fumarate|bromide|monohydrate|dihydrate|trihydrate|anhydrous|as)\b/g;
-
-export const SUBJECT_KEY_PATTERN = /^[a-z][a-z_-]{1,63}$/;
-
-export function subjectKey(raw: string): string {
-  return String(raw || "")
-    .toLowerCase()
-    .replace(/\(.*?\)/g, " ")
-    .replace(/[0-9.]+\s*(mg|mcg|µg|g|ml|iu|%|units?)\b.*$/i, " ")
-    .replace(SALT_WORDS, " ")
-    .replace(/[^a-z\s-]/g, " ")
-    .trim()
-    .replace(/\s+/g, "_")
-    .slice(0, 64);
-}
+export { subjectKey, SUBJECT_KEY_PATTERN };
 
 /** US (USAN/RxNorm) or alternate name -> the name used in the Egyptian catalog (INN). */
 export const INGREDIENT_SYNONYMS: Readonly<Record<string, string>> = {
@@ -44,13 +31,13 @@ export const INGREDIENT_SYNONYMS: Readonly<Record<string, string>> = {
   ethanol: "alcohol",
 } as Record<string, string>;
 
-const CATION_SALT = /^(potassium|sodium|calcium|magnesium|zinc|ferrous|ferric|iron)\s+(chloride|carbonate|bicarbonate|gluconate|oxide|lactate|citrate|sulfate|sulphate|fumarate|phosphate|acetate|aspartate|glycinate|bisglycinate|hydroxide|polymaltose)\b/;
+const MINERAL_SALT = /^(potassium|calcium|magnesium|zinc|ferrous|ferric|iron)(?:_[a-z]+)*$/;
 
 export function ingredientKey(raw: string): string {
-  const lower = String(raw || "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
-  const cation = CATION_SALT.exec(lower);
-  let key = cation ? (cation[1] === "ferrous" || cation[1] === "ferric" ? "iron" : cation[1]) : subjectKey(raw);
+  let key = subjectKey(raw);
   if (!key) return "";
+  const mineral = MINERAL_SALT.exec(key);
+  if (mineral) key = mineral[1] === "ferrous" || mineral[1] === "ferric" ? "iron" : mineral[1];
   key = INGREDIENT_SYNONYMS[key] ?? key;
   return SUBJECT_KEY_PATTERN.test(key) ? key : "";
 }

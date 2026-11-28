@@ -96,3 +96,8 @@ export interface InteractionDataset {
   coverage: Partial<Record<SubjectType, string[]>>;
   records: InteractionRecord[];
 }
+
+/** Compile-time check: every mood-indicator subject type is also an interactions subject type. */
+import type { SubjectType as MoodSubjectType } from "../mood-indicator/core.ts";
+export type MoodSubjectTypesAreCompatible = MoodSubjectType extends SubjectType ? true : never;
+export const MOOD_SUBJECT_TYPES_COMPATIBLE: MoodSubjectTypesAreCompatible = true;

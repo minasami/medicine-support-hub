@@ -23,6 +23,8 @@
     "test:account-deletion": "node --experimental-strip-types --test apps/web/src/lib/account-deletion.test.ts functions/delete-account/src/deletion.test.js && pnpm run test:rx-isolation",
     "test:rx-isolation": "for f in ocr-prescription-parser pharmacy-update-quote submit-annotation; do npm install --prefix functions/$f --no-package-lock --no-audit --no-fund --omit=dev --silent || exit 1; done && node --test scripts/tests/rx-data-isolation.test.mjs scripts/tests/rx-team-recovery.test.mjs",
     "rx:isolation:dry": "node scripts/rx-data-isolation-migration.mjs",
+    "test:mood": "node --experimental-strip-types --test apps/web/src/lib/mood-indicator/core.test.ts apps/web/src/lib/mood-indicator/report.test.ts functions/mood-indicator-service/src/service.test.js scripts/tests/mood-research.test.mjs",
+    "mood:research:dry": "node --experimental-strip-types scripts/mood-research/ingest-label-psychiatric.mjs",
     "test:pwa": "node --experimental-strip-types --test apps/web/src/lib/notification-center-state.test.ts",
     "test:appwrite-auth": "node --experimental-strip-types --test apps/web/src/lib/appwrite-auth-source.test.ts",
     "test:oauth": "node --experimental-strip-types --test apps/web/src/lib/oauth-link.test.ts apps/web/src/lib/oauth-callback.test.ts apps/web/src/lib/appwrite-auth-source.test.ts",
