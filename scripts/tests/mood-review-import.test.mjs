@@ -185,6 +185,8 @@ test("import: unknown decisions, bad ids, duplicate ids and a missing reviewer i
   assert.match(prep(mood, MOOD_COLUMNS, (rows) => { rows[0].decision = "Approved!"; }).errors[0].error, /unknown Decision/);
   assert.match(prep(mood, MOOD_COLUMNS, (rows) => { rows[0].decision = "Approve"; rows[0].id = "X1"; }).errors[0].error, /unrecognised id/);
   assert.match(prep(mood, MOOD_COLUMNS, (rows) => { rows[0].decision = "Approve"; rows[1] = { ...rows[0] }; }).errors[0].error, /duplicate id/);
+  // a repeated id fails even when the earlier copy is a Reject
+  assert.match(prep(mood, MOOD_COLUMNS, (rows) => { rows[0].decision = "Reject"; rows[1] = { ...rows[0], decision: "Approve" }; }).errors[0].error, /duplicate id/);
   for (const bad of ["", undefined, "a b", "x".repeat(37), "../etc"]) {
     assert.throws(() => prepareApproved([], { reviewerId: bad }), /--reviewer-id/);
   }
@@ -312,6 +314,16 @@ test("cli: dry-run by default writes only the local plan; any error exits 2 and 
   fs.writeFileSync(rowsJson, JSON.stringify(fresh()));
   const withRows = cli(["--csv", moodCsv, "--csv", foodCsv, "--reviewer-id", REVIEWER, "--out", path.join(tmp, "plan-rows.json"), "--rows", rowsJson]);
   assert.equal(withRows.status, 0, withRows.stderr);
+
+  // --rows with no value, with "=", or pointing at a non-manifest file is an error, never a silent skip
+  const base = ["--csv", moodCsv, "--reviewer-id", REVIEWER, "--out", path.join(tmp, "plan-x.json")];
+  assert.equal(cli([...base, "--rows"]).status, 1);
+  assert.equal(cli([...base, `--rows=${rowsJson}`]).status, 1);
+  const notManifest = path.join(tmp, "not-manifest.json");
+  fs.writeFileSync(notManifest, JSON.stringify({ hello: 1 }));
+  const nm = cli([...base, "--rows", notManifest]);
+  assert.equal(nm.status, 1);
+  assert.match(nm.stderr, /review-rows\.json/);
 
   // an --apply without --owner-approved is refused
   assert.equal(cli(["--csv", moodCsv, "--reviewer-id", REVIEWER, "--out", out, "--apply"]).status, 1);

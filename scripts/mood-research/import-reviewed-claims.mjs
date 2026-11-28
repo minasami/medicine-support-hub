@@ -73,12 +73,13 @@ export function prepareApproved(objects, { reviewerId, now = new Date(), manifes
     const id = String(o.id ?? "");
     const d = decisionOf(o.decision);
     if (d === "unknown") { fail(id || "(no id)", `unknown Decision "${o.decision}" (use Approve, Reject or Edit)`); continue; }
+    // Any repeated id fails, whatever its Decision, so two exports of one tab can't disagree silently.
+    if (id && seen.has(id)) { fail(id, "duplicate id in the CSV"); continue; }
+    if (id) seen.add(id);
     if (d !== "approve") { counts[d]++; continue; }
     counts.approve++;
     const kind = kindOfId(id);
     if (!kind) { fail(id || "(no id)", "unrecognised id (expected M### or F##)"); continue; }
-    if (seen.has(id)) { fail(id, "duplicate id in the CSV"); continue; }
-    seen.add(id);
 
     const subject_type = o.subject_type;
     const subject_key = o.subject;
@@ -174,7 +175,13 @@ export async function applyClaims(db, rows, { readAny }) {
 function argv(name, all = false) {
   const vals = [];
   const a = process.argv.slice(2);
-  for (let i = 0; i < a.length; i++) if (a[i] === `--${name}`) vals.push(a[i + 1]);
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].startsWith(`--${name}=`)) throw new Error(`use "--${name} <value>" (not "--${name}=value")`);
+    if (a[i] === `--${name}`) {
+      if (a[i + 1] === undefined || a[i + 1].startsWith("--")) throw new Error(`--${name} needs a value`);
+      vals.push(a[i + 1]);
+    }
+  }
   return all ? vals : vals[0];
 }
 
@@ -189,7 +196,8 @@ async function main() {
   const rowsFile = argv("rows");
   if (rowsFile) {
     const m = JSON.parse(fs.readFileSync(rowsFile, "utf8"));
-    manifest = new Map([...(m.mood ?? []), ...(m.food ?? [])].map((r) => [r.id, r.row_hash_do_not_edit]));
+    if (!Array.isArray(m?.mood) || !Array.isArray(m?.food)) throw new Error("--rows must be the review-rows.json written by mood:review:rows (needs mood and food arrays)");
+    manifest = new Map([...m.mood, ...m.food].map((r) => [r.id, r.row_hash_do_not_edit]));
   }
   if (apply && !process.env.APPWRITE_API_KEY) throw new Error("APPWRITE_API_KEY required for --apply");
   const { rows, errors, counts } = prepareApproved(objects, { reviewerId, manifest });
