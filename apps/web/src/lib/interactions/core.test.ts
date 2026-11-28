@@ -33,6 +33,11 @@ test("ingredientKey folds US names and keeps mineral cations", () => {
   assert.equal(ingredientKey("Albuterol sulfate"), "salbutamol");
   assert.equal(ingredientKey("Potassium chloride"), "potassium");
   assert.equal(ingredientKey("Ferrous sulfate"), "iron");
+  assert.equal(ingredientKey("Calcium carbonate"), "calcium");
+  assert.equal(ingredientKey("Magnesium oxide"), "magnesium");
+  for (const drug of ["Calcium folinate", "Magnesium valproate", "Calcium dobesilate", "Zinc bacitracin", "Potassium clavulanate"]) {
+    assert.ok(!["calcium", "magnesium", "zinc", "potassium", "iron"].includes(ingredientKey(drug)), drug);
+  }
   assert.equal(ingredientKey("Rosuvastatin calcium"), "rosuvastatin");
   assert.equal(ingredientKey("'); DROP TABLE"), "drop_table");
   assert.equal(ingredientKey("123"), "");
@@ -131,6 +136,12 @@ test("EXAMPLE DATA: mineral products never produce 'no known interaction' agains
   const r2 = checkInteractions([medicineItem("fe", "Example iron", "Ferrous sulfate"), medicineItem("ca", "Example calcium", "Calcium carbonate")], index);
   assert.equal(r2.pairsChecked, 0);
   assert.equal(r2.noKnownInteraction, false);
+  assert.deepEqual(r1.uncovered, []);
+  assert.deepEqual(r2.uncovered, []);
+  // A non-mineral salt drug is not folded and lands in "not yet in our sources".
+  const r3 = checkInteractions([medicineItem("v", "Example valproate", "Magnesium valproate"), medicineItem("m3", "C", "example_antibiotic")], index);
+  assert.deepEqual(r3.uncovered, ["v"]);
+  assert.equal(r3.noKnownInteraction, false);
 });
 
 test("EXAMPLE DATA: mineral products also match supplement records and count as covered", () => {

@@ -31,7 +31,9 @@ export const INGREDIENT_SYNONYMS: Readonly<Record<string, string>> = {
   ethanol: "alcohol",
 } as Record<string, string>;
 
-const MINERAL_SALT = /^(potassium|calcium|magnesium|zinc|ferrous|ferric|iron)(?:_[a-z]+)*$/;
+// Only the bare mineral or mineral + inorganic/simple anion folds; "zinc_bacitracin", "calcium_folinate",
+// "magnesium_valproate" etc. stay drug keys (mood's subjectKey already strips those cations).
+const MINERAL_SALT = /^(potassium|calcium|magnesium|zinc|ferrous|ferric|iron)(?:_(?:chloride|carbonate|bicarbonate|gluconate|oxide|lactate|citrate|sulfate|sulphate|fumarate|phosphate|acetate|aspartate|glycinate|bisglycinate|hydroxide|polymaltose|orotate|picolinate|succinate|pidolate|iodide))?$/;
 
 export function ingredientKey(raw: string): string {
   let key = subjectKey(raw);

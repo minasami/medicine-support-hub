@@ -69,7 +69,7 @@ const coveredMeds = (ds.coverage?.medicine_ingredient || []).filter((k) => revie
 const usedSources = ds.sources.filter((s) => s.used && (s.id !== "rxclass_atc" || approved.some((r) => r.match_type === "class")));
 const out = { schema_version: 1, generated_at: new Date().toISOString(), sources: usedSources, coverage: { medicine_ingredient: coveredMeds }, records: approved };
 problems.push(...validateDataset(out).map((p) => `${p.id}: ${p.problem}`));
-console.log(JSON.stringify({ candidates: ds.records.length, approved: approved.length, covered_ingredients: coveredMeds.length, not_covered_yet: undecided.size, problems: problems.length }, null, 2));
+console.log(JSON.stringify({ candidates: ds.records.length, approved: approved.length, covered_ingredients: coveredMeds.length, not_covered_yet: (ds.coverage?.medicine_ingredient?.length || 0) - coveredMeds.length, problems: problems.length }, null, 2));
 if (problems.length) { console.error(problems.slice(0, 50).join("\n")); process.exit(1); }
 if (process.argv.includes("--write")) {
   if (!approved.length) { console.error("Nothing approved; refusing to publish an empty dataset (the app would claim coverage with no records)."); process.exit(1); }
