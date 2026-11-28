@@ -107,7 +107,7 @@ export default function AdminMoodModeration() {
         const s = await sweepBanned(reporterId);
         if (!s.success) return setError(s.error || "Failed");
         const seen = new Set(pending.map(key));
-        for (const p of s.pending_recompute ?? []) if (!seen.has(key(p))) pending.push(p);
+        for (const p of s.pending_recompute ?? []) { const k = key(p); if (!seen.has(k)) { seen.add(k); pending.push(p); } }
         if (!s.more_spam_reports) reporterId = undefined;
         save();
       }

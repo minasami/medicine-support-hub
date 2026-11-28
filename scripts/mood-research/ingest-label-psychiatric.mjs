@@ -13,7 +13,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { extractCandidates, topIngredients } from "./label-extract.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -29,9 +29,9 @@ if (!Number.isInteger(LIMIT) || LIMIT < 1 || LIMIT > 500) throw new Error("--lim
 const OUT = arg("out", path.join(root, "artifacts/mood-research/label-psychiatric-dryrun.json"));
 const DELAY_MS = 350; // openFDA without a key: 240 requests/minute
 
-const { ingredientKeysFromScientificName } = await import(path.join(root, "apps/web/src/lib/mood-indicator/core.ts")).catch(async () => {
+const { ingredientKeysFromScientificName } = await import(pathToFileURL(path.join(root, "apps/web/src/lib/mood-indicator/core.ts")).href).catch(async () => {
   // Node without --experimental-strip-types: use the generated JS copy.
-  return import(path.join(root, "functions/mood-indicator-service/src/mood-core.js"));
+  return import(pathToFileURL(path.join(root, "functions/mood-indicator-service/src/mood-core.js")).href);
 });
 
 const dataset = JSON.parse(fs.readFileSync(path.join(root, "apps/web/public/data/egyptian-medicines-dataset.json"), "utf8"));
