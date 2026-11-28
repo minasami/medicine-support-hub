@@ -20,6 +20,7 @@ const MedicinesEncyclopedia = lazy(
   () => import("@/pages/medicines-encyclopedia"),
 );
 const MedicineDetail = lazy(() => import("@/pages/medicine-detail"));
+const InteractionChecker = lazy(() => import("@/pages/interaction-checker"));
 const MedicineWorldSearch = lazy(
   () => import("@/pages/medicine-world-search"),
 );
@@ -247,6 +248,7 @@ export function AppRouter() {
         <Route path="/medicines" component={MedicinesEncyclopedia} />
         <Route path="/medicines/:id" component={MedicineDetail} />
         <Route path="/drug/:id" component={MedicineDetail} />
+        <Route path="/interactions" component={InteractionChecker} />
         <Route path="/rx/upload" component={PrescriptionUploadPage} />
         <Route path="/prescription/review/:id" component={PrescriptionReviewPage} />
         <Route path="/order/chat/:order_id" component={OrderChatPage} />
