@@ -8,20 +8,21 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { MOODS } from "@/lib/mood-indicator/core";
-import { MOOD_LABELS } from "@/lib/mood-indicator/labels";
+import { moodLabel } from "@/lib/mood-indicator/labels";
 import { listModerationQueue, moderateReport, type MoodReportRow, type MoodScoreRow } from "@/lib/mood-indicator/api";
 
 type Decision = "approve" | "reject" | "outlier" | "spam";
 
 /**
- * Reviewer queue for mood reports. The client gate is cosmetic; the function re-checks reviewer status
- * (admin/reviewer label or Management team) on every call and is the only writer.
+ * Reviewer queue for mood reports. The function decides who is a reviewer (admin label or confirmed
+ * Management team member) on every call and is the only writer; this page just reflects its answer.
  */
 export default function AdminMoodModeration() {
   const { t } = useLanguage();
   const { session } = usePatientAuth();
   const signedIn = Boolean(session?.user?.id);
-  const [denied, setDenied] = useState(false);
+  const [authorized, setAuthorized] = useState<boolean | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [reports, setReports] = useState<MoodReportRow[]>([]);
   const [alerts, setAlerts] = useState<MoodScoreRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -34,11 +35,11 @@ export default function AdminMoodModeration() {
     try {
       const r = await listModerationQueue();
       if (!r.success) {
-        if (/reviewers only|sign in/i.test(r.error || "")) setDenied(true);
+        if (/reviewers only|sign in/i.test(r.error || "")) setAuthorized(false);
         else setError(r.error || "Could not load the queue");
         return;
       }
-      setDenied(false);
+      setAuthorized(true);
       setReports(r.reports || []);
       setAlerts(r.divergence_alerts || []);
     } catch {
@@ -49,7 +50,8 @@ export default function AdminMoodModeration() {
     if (signedIn) void load();
   }, [signedIn, load]);
 
-  if (!signedIn || denied) return <div className="p-6"><Alert><AlertDescription>{t("Reviewers only.", "للمراجعين فقط.")}</AlertDescription></Alert></div>;
+  if (signedIn && authorized === null && !error) return <div className="p-6 text-sm text-muted-foreground">{t("Checking access…", "جارٍ التحقق من الصلاحية…")}</div>;
+  if (!signedIn || authorized === false || (authorized === null && error)) return <div className="p-6"><Alert><AlertDescription>{t("Reviewers only.", "للمراجعين فقط.")}</AlertDescription></Alert></div>;
 
   async function decide(id: string, d: Decision) {
     if (d === "spam" && !window.confirm(t("Confirm spam/fake? This bans the reporter and hides all their reports (nothing is deleted).", "تأكيد أنه مزيف؟ سيتم حظر المُبلّغ وإخفاء كل تقاريره (لن يُحذف شيء)."))) return;
@@ -57,8 +59,11 @@ export default function AdminMoodModeration() {
     try {
       const r = await moderateReport(id, d, notes[id]);
       if (!r.success) return setError(r.error || "Failed");
-      if (r.pending_recompute?.length) setError(t(`${r.pending_recompute.length} subjects still need a recompute.`, `${r.pending_recompute.length} عناصر ما زالت تحتاج إعادة حساب.`));
       await load(); // a spam ban hides several reports and can change divergence alerts
+      const left = r.pending_recompute?.map((x) => x.subject_key) ?? [];
+      setWarning(left.length || r.more_spam_reports
+        ? t(`Still to recompute: ${left.join(", ") || "—"}${r.more_spam_reports ? ". This reporter has more reports: run Spam again." : ""}`, `ما زال يحتاج إعادة حساب: ${left.join("، ") || "—"}${r.more_spam_reports ? ". لدى هذا المُبلّغ تقارير أخرى: نفّذ الحظر مرة أخرى." : ""}`)
+        : null);
     } catch {
       setError("Failed");
     } finally {
@@ -71,9 +76,10 @@ export default function AdminMoodModeration() {
       <div className="flex items-center justify-between"><h1 className="text-2xl font-semibold">{t("Mood report moderation", "مراجعة تقارير المزاج")}</h1><Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw className="h-4 w-4" /></Button></div>
       <p className="text-xs text-muted-foreground">{t("Mark outlier hides a report from the score without lowering the reporter's credibility (it may be a rare real reaction). Only confirmed spam/fake lowers credibility.", "تمييز كقيمة شاذة يخفي التقرير من النتيجة دون خفض مصداقية المُبلّغ (قد يكون تفاعلًا نادرًا حقيقيًا). فقط المزيف المؤكد يخفض المصداقية.")}</p>
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
+      {warning ? <Alert><AlertDescription>{warning}</AlertDescription></Alert> : null}
       {alerts.length ? (
         <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="h-4 w-4" />{t("Research vs community divergence (> 2 points)", "تباعد البحث عن المجتمع (> ٢ نقطة)")}</CardTitle></CardHeader>
-          <CardContent><ul className="space-y-1 text-sm">{alerts.map((a) => <li key={a.$id}>{a.subject_key} · {t(...(MOOD_LABELS[a.mood] ?? [a.mood, a.mood]))} · {t("research", "بحث")} {a.research_score ?? "—"} · {a.community_reports} {t("reports", "تقارير")} · {a.hidden_outliers} {t("hidden outliers", "قيم شاذة مخفية")}</li>)}</ul></CardContent></Card>
+          <CardContent><ul className="space-y-1 text-sm">{alerts.map((a) => <li key={a.$id}>{a.subject_key} · {t(...moodLabel(a.mood))} · {t("research", "بحث")} {a.research_score ?? "—"} · {a.community_reports} {t("reports", "تقارير")} · {a.hidden_outliers} {t("hidden outliers", "قيم شاذة مخفية")}</li>)}</ul></CardContent></Card>
       ) : null}
       {!reports.length && !error ? <p className="text-sm text-muted-foreground">{t("Queue is empty.", "قائمة الانتظار فارغة.")}</p> : null}
       {reports.map((r) => (
@@ -86,7 +92,7 @@ export default function AdminMoodModeration() {
             </div>
             {r.flags?.includes("self_harm") ? <p className="text-destructive font-medium">{t("Self-harm language: crisis resources were shown to the reporter. Follow the escalation steps in docs/MOOD_INDICATOR.md.", "لغة إيذاء النفس: عُرضت موارد الأزمات على المُبلّغ. اتبع خطوات التصعيد.")}</p> : null}
             <p>{t("Dose", "الجرعة")}: {r.dose} · {r.duration_days} {t("days", "يوم")} · {r.age_band} · {r.sex} · {t("credibility", "المصداقية")} {r.reporter_credibility}</p>
-            <p>{MOODS.map((m) => `${t(...(MOOD_LABELS[m] ?? [m, m]))}: ${r[`score_${m}`]}`).join(" · ")}</p>
+            <p>{MOODS.map((m) => `${t(...moodLabel(m))}: ${r[`score_${m}`]}`).join(" · ")}</p>
             {r.free_text ? <p className="rounded bg-muted p-2 whitespace-pre-wrap">{r.free_text}</p> : null}
             <Input placeholder={t("Note for the audit log (optional)", "ملاحظة لسجل التدقيق (اختياري)")} maxLength={500} value={notes[r.$id] || ""} onChange={(e) => setNotes({ ...notes, [r.$id]: e.target.value })} />
             <div className="flex flex-wrap gap-2">

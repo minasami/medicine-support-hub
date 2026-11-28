@@ -102,7 +102,8 @@ async function exec<T>(payload: Record<string, unknown>): Promise<Result<T>> {
 }
 
 export const submitMoodReport = (r: MoodReportInput) => exec<{ status?: string; show_crisis_resources?: boolean }>({ action: "submit_report", ...r });
+export const listMyReports = () => exec<{ reports: { $id: string; $createdAt: string; subject_type: SubjectType; subject_key: string; dose: string; duration_days: number; status: string }[] }>({ action: "my_reports" });
 export const listModerationQueue = (cursor?: string) => exec<{ reports: MoodReportRow[]; divergence_alerts: MoodScoreRow[] }>({ action: "list_queue", ...(cursor ? { cursor } : {}) });
 export const moderateReport = (report_id: string, decision: "approve" | "reject" | "outlier" | "spam", note?: string) =>
-  exec<{ status?: string; credibility?: number; banned?: boolean; pending_recompute?: { subject_type: SubjectType; subject_key: string }[] }>({ action: "moderate", report_id, decision, ...(note ? { note } : {}) });
+  exec<{ status?: string; credibility?: number; banned?: boolean; pending_recompute?: { subject_type: SubjectType; subject_key: string }[]; more_spam_reports?: boolean }>({ action: "moderate", report_id, decision, ...(note ? { note } : {}) });
 export const recomputeSubject = (subject_type: SubjectType, subject_key: string) => exec<{ score_changes?: number }>({ action: "recompute", subject_type, subject_key });

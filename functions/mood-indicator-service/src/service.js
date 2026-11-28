@@ -3,11 +3,13 @@
  * score audit log. NOT DEPLOYED: creating the function and its tables needs owner approval
  * (docs/proposals/mood-indicator-appwrite.md).
  *
- * Caller identity comes ONLY from a verified session JWT (x-appwrite-user-jwt header or body.jwt).
+ * Caller identity comes ONLY from the session JWT Appwrite injects (x-appwrite-user-jwt header), verified
+ * against /account. Nothing in the body identifies the caller.
  *
  * POST { action: "submit_report", subject_type, subject_key, product_ref?, dose, duration_days, age_band, sex,
  *        scores: {anxiety, low_mood, irritability, sleep_disruption, euphoria}, onset_days?, stopped_early?,
  *        free_text?, attested: true }                                   (any signed-in user)
+ * POST { action: "my_reports" }                                        (signed-in user; reporter-safe fields only)
  * POST { action: "list_queue", cursor? }                                (reviewer)
  * POST { action: "moderate", report_id, decision: "approve"|"reject"|"outlier"|"spam", note? } (reviewer)
  * POST { action: "recompute", subject_type, subject_key }               (reviewer; after research review)
@@ -17,7 +19,7 @@
 import { createHash } from "node:crypto";
 import {
   CREDIBILITY_START, FOOD_SUBJECTS, MOODS, SUBJECT_KEY_PATTERN, SUBJECT_TYPES, MIN_REPORTS_FOR_COMMUNITY_NUMBER, REPORT_WINDOW_DAYS,
-  calculateFinalScore, flagReport, nextCredibility, redactFreeText, reportBucket, reportPermissions, scoreChangeAudit, validateReport,
+  REPORTER_SAFE_FIELDS, calculateFinalScore, flagReport, reviewerPermissions, nextCredibility, redactFreeText, reportBucket, reportPermissions, scoreChangeAudit, validateReport,
 } from "./mood-core.js";
 
 export const T = Object.freeze({
@@ -35,7 +37,7 @@ export const MAX_REPORTS_PER_DAY = 10;
 const MAX_CLAIMS = 100;
 const MAX_CLAIM_PAGES = 5;
 const MAX_SPAM_PAGES = 10;
-const MAX_RECOMPUTE_SUBJECTS = 100;
+const MAX_RECOMPUTE_SUBJECTS = 10; // keeps a synchronous moderate call well inside the execution timeout
 const REPORT_PAGE = 100;
 const MAX_REPORT_PAGES = 20; // ≤ 2000 reports per subject per recompute
 const PRIORITY_RANK = { urgent: 3, high: 2, normal: 1 };
@@ -212,12 +214,13 @@ export async function recomputeSubject(deps, type, key, reason, actorId, detail 
     ccursor = docs[docs.length - 1].$id;
   }
   const rows = await loadSubjectReports(db, type, key);
-  const changes = [];
-  for (const mood of MOODS) {
+  // One read for the five existing score rows, then the five moods in parallel.
+  const existing = (await db.listDocuments(T.scores, [q.equal("subject_type", type), q.equal("subject_key", key), q.limit(MOODS.length)])).documents || [];
+  const results = await Promise.all(MOODS.map(async (mood) => {
     const reports = rows.map((r) => ({ score: Number(r[`score_${mood}`]), credibility: Number(r.reporter_credibility ?? CREDIBILITY_START), created_at: r.$createdAt, status: r.status }));
     const next = calculateFinalScore(key, mood, { claims, reports, now });
     const id = scoreRowId(type, key, mood);
-    const prev = await getOrNull(db, T.scores, id);
+    const prev = existing.find((r) => r.$id === id) || null;
     const data = {
       subject_type: type,
       subject_key: key,
@@ -237,11 +240,10 @@ export async function recomputeSubject(deps, type, key, reason, actorId, detail 
     };
     await upsert(db, T.scores, id, data, ['read("any")'], !!prev);
     const audit = scoreChangeAudit(prev ? { final_score: prev.final_score ?? null, confidence: Number(prev.confidence || 0), badge: prev.badge || "none" } : null, next, reason, actorId, detail);
-    if (audit) {
-      await db.createDocument(T.audit, "unique()", { ...audit, subject_type: type }, [`read("team:${REVIEWER_TEAM_ID}")`]);
-      changes.push(audit);
-    }
-  }
+    if (audit) await db.createDocument(T.audit, "unique()", { ...audit, subject_type: type }, reviewerPermissions(REVIEWER_TEAM_ID));
+    return audit;
+  }));
+  const changes = results.filter(Boolean);
   return changes;
 }
 
@@ -282,20 +284,18 @@ export async function moderate(deps, caller, body, now = new Date()) {
   await saveCredibility(db, report.reporter_id, cur, next, counters);
 
   const subjects = new Map([[`${report.subject_type}|${report.subject_key}`, [report.subject_type, report.subject_key]]]);
+  let moreSpam = false;
   if (status === "spam") {
     // A confirmed fake account: hide (never delete) its other reports so they stop counting anywhere.
-    let cursor = null;
+    // Every matched row leaves the filter once updated, so each page simply fetches the next batch.
     for (let page = 0; page < MAX_SPAM_PAGES; page++) {
-      const qs = [q.equal("reporter_id", report.reporter_id), q.equal("status", ["pending", "approved", "outlier", "rejected"]), q.limit(100)];
-      if (cursor) qs.push(q.cursorAfter(cursor));
-      const docs = (await db.listDocuments(T.reports, qs)).documents || [];
+      const docs = (await db.listDocuments(T.reports, [q.equal("reporter_id", report.reporter_id), q.equal("status", ["pending", "approved", "outlier", "rejected"]), q.limit(100)])).documents || [];
       for (const o of docs) {
-        if (o.$id === id) continue;
         await db.updateDocument(T.reports, o.$id, { status: "spam", reviewer_id: caller.$id, reviewed_at: now.toISOString(), review_note: "reporter banned", reporter_credibility: 0 });
         subjects.set(`${o.subject_type}|${o.subject_key}`, [o.subject_type, o.subject_key]);
       }
       if (docs.length < 100) break;
-      cursor = docs[docs.length - 1].$id;
+      if (page === MAX_SPAM_PAGES - 1) moreSpam = true;
     }
   }
   const changes = [];
@@ -306,7 +306,7 @@ export async function moderate(deps, caller, body, now = new Date()) {
   }
   // Anything left is returned so a reviewer can run recompute for it; nothing is silently dropped.
   const pending_recompute = list.slice(MAX_RECOMPUTE_SUBJECTS).map(([subject_type, subject_key]) => ({ subject_type, subject_key }));
-  return { report_id: id, status, credibility: next.credibility, banned: next.banned, score_changes: changes.length, pending_recompute };
+  return { report_id: id, status, credibility: next.credibility, banned: next.banned, score_changes: changes.length, pending_recompute, more_spam_reports: moreSpam };
 }
 
 export async function recompute(deps, caller, body, now = new Date()) {
@@ -316,5 +316,11 @@ export async function recompute(deps, caller, body, now = new Date()) {
   return { score_changes: changes.length };
 }
 
-export const ACTIONS = Object.freeze(Object.assign(Object.create(null), { submit_report: submitReport, list_queue: listQueue, moderate, recompute }));
+/** The caller's own recent reports, reporter-safe fields only (never flags, priority, reviewer or notes). */
+export async function myReports(deps, caller) {
+  const r = await deps.db.listDocuments(T.reports, [q.equal("reporter_id", caller.$id), q.orderDesc("$createdAt"), q.limit(25)]);
+  return { reports: (r.documents || []).map((d) => Object.fromEntries(REPORTER_SAFE_FIELDS.map((f) => [f, d[f] ?? null]))) };
+}
+
+export const ACTIONS = Object.freeze(Object.assign(Object.create(null), { submit_report: submitReport, my_reports: myReports, list_queue: listQueue, moderate, recompute }));
 export const hasAction = (name) => has(ACTIONS, name);

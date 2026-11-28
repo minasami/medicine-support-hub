@@ -401,13 +401,10 @@ export function subjectKey(raw: string): string {
   let t = String(raw || "").toLowerCase().replace(/\(.*?\)/g, " ");
   const dose = t.search(DOSE);
   if (dose >= 0) t = t.slice(0, dose);
-  return t
-    .replace(SALT_WORDS, " ")
-    .replace(/[^a-z0-9\s-]/g, " ")
-    .trim()
-    .replace(/\s+/g, "_")
-    .replace(/^[^a-z]+|[_-]+$/g, "")
-    .slice(0, 64);
+  const tidy = (v: string) => v.replace(/[^a-z0-9\s-]/g, " ").trim().replace(/\s+/g, "_").replace(/^[^a-z]+|[_-]+$/g, "").slice(0, 64);
+  const stripped = tidy(t.replace(SALT_WORDS, " "));
+  // "Magnesium citrate" or "Calcium" alone: the "salt" IS the ingredient, so keep the base name.
+  return stripped || tidy(t.replace(/\b(as|anhydrous|monohydrate|dihydrate|trihydrate)\b/g, " "));
 }
 
 /** "Prednisolone 5 mg" → ["prednisolone"]; "Paracetamol(acetaminophen)+Caffeine" → ["paracetamol", "caffeine"]. */

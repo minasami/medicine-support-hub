@@ -9,7 +9,7 @@ import { useLanguage } from "@/lib/i18n";
 import { MOODS, type Mood, type SubjectType } from "@/lib/mood-indicator/core";
 import { AGE_BANDS, CRISIS_RESOURCES, MAX_FREE_TEXT, SEX_OPTIONS, flagReport, validateReport, type AgeBand, type MoodReportInput, type SexOption } from "@/lib/mood-indicator/report";
 import { submitMoodReport } from "@/lib/mood-indicator/api";
-import { MOOD_LABELS } from "@/lib/mood-indicator/labels";
+import { moodLabel } from "@/lib/mood-indicator/labels";
 
 const AGE_LABEL: Record<AgeBand, string> = { under_18: "<18", "18_24": "18–24", "25_34": "25–34", "35_44": "35–44", "45_54": "45–54", "55_64": "55–64", "65_plus": "65+" };
 
@@ -81,7 +81,7 @@ export function MoodReportForm({ subjectType, subjectKey, productRef, onDone }: 
   if (result?.ok) return <div className="space-y-3">{result.crisis ? <CrisisResources /> : null}<p className="text-sm">{result.msg}</p></div>;
 
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!problems.length) void submit(); }}>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!busy && !problems.length) void submit(); }}>
       <p className="text-xs text-muted-foreground">{t("Share how you felt. Do not include names, phone numbers or advice for others. This is not a way to reach a doctor.", "شارك بما شعرت به. لا تكتب أسماء أو أرقام هواتف أو نصائح للآخرين. هذه ليست وسيلة للتواصل مع طبيب.")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><Label htmlFor="mr-dose">{isFood ? t("Amount (e.g. 2 cups a day)", "الكمية (مثلاً كوبين يوميًا)") : t("Dose (e.g. 20 mg once daily)", "الجرعة (مثلاً ٢٠ مجم مرة يوميًا)")} *</Label><Input id="mr-dose" maxLength={80} value={dose} onChange={(e) => setDose(e.target.value)} required /></div>
@@ -99,7 +99,7 @@ export function MoodReportForm({ subjectType, subjectKey, productRef, onDone }: 
         <legend className="text-sm font-medium">{t("How strong was each change? 0 = none, 5 = very strong", "ما مدى قوة كل تغيير؟ ٠ = لا يوجد، ٥ = قوي جدًا")}</legend>
         {MOODS.map((m) => (
           <div key={m} className="flex items-center gap-3">
-            <Label htmlFor={`mr-${m}`} className="w-40 text-sm">{t(...MOOD_LABELS[m])}</Label>
+            <Label htmlFor={`mr-${m}`} className="w-40 text-sm">{t(...moodLabel(m))}</Label>
             <input id={`mr-${m}`} type="range" min={0} max={5} step={1} value={scores[m]} onChange={(e) => setScores({ ...scores, [m]: Number(e.target.value) })} className="flex-1" />
             <span className="w-4 text-sm">{scores[m]}</span>
           </div>

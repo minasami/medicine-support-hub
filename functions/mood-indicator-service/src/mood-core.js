@@ -249,7 +249,9 @@ function subjectKey(raw) {
   let t = String(raw || "").toLowerCase().replace(/\(.*?\)/g, " ");
   const dose = t.search(DOSE);
   if (dose >= 0) t = t.slice(0, dose);
-  return t.replace(SALT_WORDS, " ").replace(/[^a-z0-9\s-]/g, " ").trim().replace(/\s+/g, "_").replace(/^[^a-z]+|[_-]+$/g, "").slice(0, 64);
+  const tidy = (v) => v.replace(/[^a-z0-9\s-]/g, " ").trim().replace(/\s+/g, "_").replace(/^[^a-z]+|[_-]+$/g, "").slice(0, 64);
+  const stripped = tidy(t.replace(SALT_WORDS, " "));
+  return stripped || tidy(t.replace(/\b(as|anhydrous|monohydrate|dihydrate|trihydrate)\b/g, " "));
 }
 function ingredientKeysFromScientificName(scientificName) {
   const out = /* @__PURE__ */ new Set();
@@ -271,12 +273,12 @@ function validateReport(r) {
   const p = [];
   if (!r || typeof r !== "object") return ["body"];
   if (r.attested !== true) p.push("attested");
-  if (!SUBJECT_TYPES.includes(String(r.subject_type))) p.push("subject_type");
-  if (!SUBJECT_KEY_PATTERN.test(String(r.subject_key || ""))) p.push("subject_key");
+  if (typeof r.subject_type !== "string" || !SUBJECT_TYPES.includes(r.subject_type)) p.push("subject_type");
+  if (typeof r.subject_key !== "string" || !SUBJECT_KEY_PATTERN.test(r.subject_key)) p.push("subject_key");
   if (typeof r.dose !== "string" || !r.dose.trim() || r.dose.length > 80) p.push("dose");
   if (!int(r.duration_days, 1, 3650)) p.push("duration_days");
-  if (!AGE_BANDS.includes(String(r.age_band))) p.push("age_band");
-  if (!SEX_OPTIONS.includes(String(r.sex))) p.push("sex");
+  if (typeof r.age_band !== "string" || !AGE_BANDS.includes(r.age_band)) p.push("age_band");
+  if (typeof r.sex !== "string" || !SEX_OPTIONS.includes(r.sex)) p.push("sex");
   const s = r.scores;
   if (!s || typeof s !== "object") p.push("scores");
   else for (const m of MOODS) if (!int(s[m], 0, 5)) p.push(`scores.${m}`);
@@ -287,7 +289,7 @@ function validateReport(r) {
   return p;
 }
 function redactFreeText(text) {
-  return String(text || "").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[removed]").replace(/https?:\/\/\S+/gi, "[removed]").replace(/\+?\d(?:[\s-]?\d){7,14}/g, "[removed]").slice(0, MAX_FREE_TEXT).trim();
+  return String(text || "").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[removed]").replace(/https?:\/\/\S+/gi, "[removed]").replace(/\+?[0-9\u0660-\u0669\u06F0-\u06F9](?:[\s-]?[0-9\u0660-\u0669\u06F0-\u06F9]){7,14}/g, "[removed]").slice(0, MAX_FREE_TEXT).trim();
 }
 function normalizeForMatch(text) {
   return String(text || "").normalize("NFKC").replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ؤ/g, "\u0648").replace(/ئ/g, "\u064A").replace(/ة/g, "\u0647");
@@ -330,9 +332,13 @@ function flagReport(r, researchScores = {}) {
 function reportBucket(now) {
   return Math.floor(now.getTime() / (REPORT_WINDOW_DAYS * 864e5));
 }
-function reportPermissions(ownerId, reviewerTeamId) {
-  return [`read("user:${ownerId}")`, `read("team:${reviewerTeamId}")`, `read("label:admin")`];
+function reportPermissions(_ownerId, reviewerTeamId) {
+  return reviewerPermissions(reviewerTeamId);
 }
+function reviewerPermissions(reviewerTeamId) {
+  return [`read("team:${reviewerTeamId}")`, `read("label:admin")`];
+}
+var REPORTER_SAFE_FIELDS = ["$id", "$createdAt", "subject_type", "subject_key", "dose", "duration_days", "status"];
 var CRISIS_RESOURCES = [
   { id: "eg_mental_health", en: "Egypt mental health hotline (Ministry of Health, 24h)", ar: "\u0627\u0644\u062E\u0637 \u0627\u0644\u0633\u0627\u062E\u0646 \u0644\u0644\u0635\u062D\u0629 \u0627\u0644\u0646\u0641\u0633\u064A\u0629 (\u0648\u0632\u0627\u0631\u0629 \u0627\u0644\u0635\u062D\u0629\u060C \u0662\u0664 \u0633\u0627\u0639\u0629)", phone: "16328" },
   { id: "eg_ambulance", en: "Egypt ambulance (emergency)", ar: "\u0627\u0644\u0625\u0633\u0639\u0627\u0641 (\u0637\u0648\u0627\u0631\u0626)", phone: "123" },
@@ -383,6 +389,7 @@ export {
   MOODS,
   RECENCY_DAYS,
   RECENCY_FACTOR,
+  REPORTER_SAFE_FIELDS,
   REPORT_STATUSES,
   REPORT_WINDOW_DAYS,
   RESEARCH_SOURCE_TYPES,
@@ -402,6 +409,7 @@ export {
   redactFreeText,
   reportBucket,
   reportPermissions,
+  reviewerPermissions,
   scoreChangeAudit,
   searchFoods,
   subjectKey,

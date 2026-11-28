@@ -65,7 +65,8 @@ export const MOOD_TABLES = [
 ];
 
 export const MOOD_FUNCTION = {
-  $id: "mood-indicator-service", name: "Mood indicator service", runtime: "node-18.0", // the live runtime the other functions run on; the code also runs on node-22 execute: ["users"],
+  $id: "mood-indicator-service", name: "Mood indicator service", // node-18.0 = the live runtime the other functions run on; the code also runs on node-22.
+  runtime: "node-18.0", execute: ["users"],
   scopes: ["documents.read", "documents.write", "teams.read"], timeout: 15, enabled: true, logging: true,
   entrypoint: "src/main.js", commands: "npm install", path: "functions/mood-indicator-service",
   env: { MOOD_REVIEWER_TEAM_ID: REVIEWER_TEAM },
@@ -113,7 +114,7 @@ async function main() {
       try {
         await db.createIndex(DB, c.id, key, "key", attrs);
       } catch (e) {
-        if (!/already exists/i.test(e.message || "")) throw e;
+        if (!(e?.code === 409 || /already exists/i.test(e?.message || ""))) throw e;
       }
     }
     console.log("ok", c.id);

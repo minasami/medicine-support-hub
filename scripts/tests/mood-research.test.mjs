@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { bandFromPercent, dailymedUrl, explicitBand, extractCandidates, topIngredients } from "../mood-research/label-extract.mjs";
+import { FOOD_TERM_TYPES, FOOD_TERMS, bandFromPercent, dailymedUrl, explicitBand, extractCandidates, topIngredients } from "../mood-research/label-extract.mjs";
 
 // EXAMPLE label text (not a real label).
 const LABEL = {
@@ -17,6 +17,7 @@ test("explicit band only when the label states it next to the term", () => {
   assert.equal(explicitBand("Common (≥1/100): insomnia, headache.", "insomnia").band, "common");
   assert.equal(bandFromPercent(0.5), "uncommon");
   assert.equal(bandFromPercent(150), "not_stated");
+  assert.equal(bandFromPercent(0), "not_stated");
   assert.equal(explicitBand("Common: nausea, headache, rare: insomnia.", "insomnia").band, "rare");
   assert.equal(explicitBand("Common: insomnia, rare: depression.", "insomnia").band, "common");
   assert.equal(explicitBand("Not known: insomnia.", "insomnia").band, "not_stated");
@@ -45,4 +46,19 @@ test("top ingredients come from the local catalog", () => {
 
 test("generated server copy of the mood core is up to date", () => {
   execFileSync(process.execPath, ["scripts/build-mood-core.mjs", "--check"], { stdio: "pipe" });
+});
+
+test("food interaction terms map to the subject types the food pages use", async () => {
+  const { FOOD_SUBJECTS } = await import("../../functions/mood-indicator-service/src/mood-core.js");
+  for (const key of Object.keys(FOOD_TERMS)) {
+    const f = FOOD_SUBJECTS.find((x) => x.key === key);
+    assert.ok(f, `${key} is on the food list`);
+    assert.equal(FOOD_TERM_TYPES[key], f.type, key);
+  }
+});
+
+test("long sentences are cut around the whole-word match", () => {
+  const long = `${"danger ".repeat(80)}and anger was reported.`;
+  const c = extractCandidates({ ...LABEL, adverse_reactions: [long], warnings: [] }, "k");
+  assert.ok(c.mood.find((x) => x.term === "anger").quote.includes("anger was reported"));
 });

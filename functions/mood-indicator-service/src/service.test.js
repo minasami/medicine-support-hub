@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHandler } from "./main.js";
-import { REVIEWER_TEAM_ID, T, moderate, recompute, reportRowId, submitReport } from "./service.js";
+import { REVIEWER_TEAM_ID, T, listQueue, moderate, myReports, recompute, reportRowId, submitReport } from "./service.js";
 
 /** In-memory fake of the subset of the documents API the service uses. */
 function fakeDb() {
@@ -13,6 +13,7 @@ function fakeDb() {
     if (qy.method === "equal") return qy.values.includes(doc[qy.attribute]);
     if (qy.method === "greaterThan") return String(doc[qy.attribute]) > String(qy.values[0]);
     if (qy.method === "isNull") return doc[qy.attribute] == null;
+    if (qy.method === "orderDesc" || qy.method === "orderAsc" || qy.method === "limit" || qy.method === "cursorAfter") return true;
     if (qy.method === "isNotNull") return doc[qy.attribute] != null;
     return true;
   };
@@ -21,10 +22,18 @@ function fakeDb() {
     async listDocuments(t, queries = []) {
       db.reads++;
       let docs = [...tbl(t).values()].filter((d) => queries.every((x) => match(d, x)));
+      for (const o of queries.map((x) => JSON.parse(x)).filter((x) => x.method === "orderDesc" || x.method === "orderAsc").reverse()) {
+        const dir = o.method === "orderDesc" ? -1 : 1;
+        docs = [...docs].sort((a, b) => (a[o.attribute] > b[o.attribute] ? dir : a[o.attribute] < b[o.attribute] ? -dir : 0));
+      }
       const lim = queries.map((x) => JSON.parse(x)).find((x) => x.method === "limit");
       assert.ok(lim && lim.values[0] <= 100, "every list query is capped at ≤100");
       const cur = queries.map((x) => JSON.parse(x)).find((x) => x.method === "cursorAfter");
-      if (cur) docs = docs.slice(docs.findIndex((d) => d.$id === cur.values[0]) + 1);
+      if (cur) {
+        const at = docs.findIndex((d) => d.$id === cur.values[0]);
+        assert.ok(at >= 0, "cursor row must still match the query");
+        docs = docs.slice(at + 1);
+      }
       return { documents: docs.slice(0, lim.values[0]) };
     },
     async getDocument(t, id) {
@@ -61,7 +70,7 @@ test("submit: stored pending, owner + reviewer read only, minimal fields", async
   assert.equal(r.status, "pending");
   assert.equal(r.show_crisis_resources, false);
   const row = [...db.tbl(T.reports).values()][0];
-  assert.deepEqual(row.$permissions, ['read("user:u1")', `read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")']);
+  assert.deepEqual(row.$permissions, [`read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")'], "reporter reads via my_reports, not the row ACL");
   assert.equal(row.status, "pending");
   assert.equal(row.free_text, "call me [removed]");
   assert.equal(row.reporter_credibility, 50);
@@ -156,7 +165,7 @@ test("recompute: writes public aggregate rows, hides community number under 10 r
   const audit = [...db.tbl(T.audit).values()];
   assert.equal(audit.length, 1);
   assert.equal(audit[0].reason, "research_update");
-  assert.deepEqual(audit[0].$permissions, [`read("team:${REVIEWER_TEAM_ID}")`]);
+  assert.deepEqual(audit[0].$permissions, [`read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")']);
   assert.equal((await recompute(deps(db), rev, { subject_type: "medicine_ingredient", subject_key: "example_prednisolone" })).score_changes, 0, "no change → no audit");
   await assert.rejects(recompute(deps(db), user("u1"), { subject_type: "medicine_ingredient", subject_key: "example_prednisolone" }), (e) => e.status === 403);
 });
@@ -253,4 +262,36 @@ test("recompute: unreviewed drafts and interaction claims never score", async ()
   await db.createDocument(T.claims, "good", { ...base, reviewed_by: "rev" });
   await recompute(deps(db), user("rev", ["admin"]), { subject_type: "medicine_ingredient", subject_key: "example_x" });
   assert.equal([...db.tbl(T.scores).values()].find((r) => r.mood === "anxiety").research_score, 3);
+});
+
+test("my_reports: only reporter-safe fields", async () => {
+  const db = fakeDb();
+  await submitReport(deps(db), user("u1"), body({ free_text: "suicide" }));
+  const { reports } = await myReports(deps(db), user("u1"));
+  assert.equal(reports.length, 1);
+  assert.deepEqual(Object.keys(reports[0]).sort(), ["$createdAt", "$id", "dose", "duration_days", "status", "subject_key", "subject_type"]);
+  assert.equal((await myReports(deps(db), user("u2"))).reports.length, 0);
+});
+
+test("queue is ordered by priority; urgent first", async () => {
+  const db = fakeDb();
+  await submitReport(deps(db), user("u1"), body());
+  await submitReport(deps(db), user("u2"), body({ free_text: "I want to die" }));
+  const { reports } = await listQueue(deps(db), user("rev", ["admin"]), {});
+  assert.equal(reports[0].reporter_id, "u2");
+});
+
+test("recompute keeps the NEWEST reports when a subject passes the cap", async () => {
+  const db = fakeDb();
+  for (let i = 0; i < 2100; i++) {
+    const created = new Date(Date.UTC(2020, 0, 1) + i * 3_600_000).toISOString();
+    await db.createDocument(T.reports, `r${String(i).padStart(5, "0")}`, {
+      $createdAt: created, reporter_id: `u${i}`, subject_type: "medicine_ingredient", subject_key: "example_cap", status: "approved", reporter_credibility: 80,
+      score_anxiety: i >= 100 ? 4 : 0, score_low_mood: 0, score_irritability: 0, score_sleep_disruption: 0, score_euphoria: 0,
+    });
+  }
+  await recompute(deps(db), user("rev", ["admin"]), { subject_type: "medicine_ingredient", subject_key: "example_cap" });
+  const row = [...db.tbl(T.scores).values()].find((r) => r.mood === "anxiety");
+  assert.equal(row.community_reports, 2000);
+  assert.equal(row.community_score, 4, "the 100 oldest (score 0) were the ones dropped");
 });

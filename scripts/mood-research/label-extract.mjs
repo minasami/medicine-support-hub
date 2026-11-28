@@ -18,6 +18,8 @@ export const FOOD_TERMS = {
   grapefruit: ["grapefruit"],
   alcohol: ["alcohol", "ethanol", "alcoholic beverages"],
 };
+/** subject_type per food key; must match apps/web/src/lib/mood-indicator/foods.ts (checked in tests). */
+export const FOOD_TERM_TYPES = { tyramine: "food_ingredient", caffeine: "food_ingredient", grapefruit: "food", alcohol: "food_ingredient" };
 
 export const LABEL_SECTIONS = ["boxed_warning", "warnings_and_cautions", "warnings", "precautions", "adverse_reactions", "drug_interactions", "information_for_patients", "spl_medguide"];
 
@@ -25,7 +27,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** CIOMS band from an explicit percentage. */
 export function bandFromPercent(p) {
-  if (!Number.isFinite(p) || p < 0 || p > 100) return "not_stated";
+  if (!Number.isFinite(p) || p <= 0 || p > 100) return "not_stated";
   if (p >= 10) return "very_common";
   if (p >= 1) return "common";
   if (p >= 0.1) return "uncommon";
@@ -57,7 +59,7 @@ function sentencesWith(text, term) {
   return String(text || "")
     .split(/(?<=\.)\s+(?=[A-Z])|(?<=;)\s+/)
     .filter((s) => re.test(s))
-    .map((s) => (s.length > 400 ? s.slice(Math.max(0, s.toLowerCase().indexOf(term.toLowerCase()) - 150)).slice(0, 400) : s).trim());
+    .map((s) => (s.length > 400 ? s.slice(Math.max(0, s.search(re) - 150)).slice(0, 400) : s).trim());
 }
 
 export function dailymedUrl(setId) {
@@ -93,7 +95,7 @@ export function extractCandidates(label, subjectKey) {
         const hits = sentencesWith(text, term);
         if (!hits.length) continue;
         food.push({
-          subject_type: "food_ingredient", subject_key: f, interaction_with: subjectKey, source_type: "dailymed", citation_url: url,
+          subject_type: FOOD_TERM_TYPES[f], subject_key: f, interaction_with: subjectKey, source_type: "dailymed", citation_url: url,
           title: `${label.openfda?.brand_name?.[0] || subjectKey} label — ${section.replace(/_/g, " ")}`, section, term, quote: hits[0], mood_relevance: "needs_review", reviewed_by: null, needs_review: true,
         });
         break;

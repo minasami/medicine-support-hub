@@ -35,10 +35,10 @@ test("free text: contact details are removed", () => {
   assert.equal(redactFreeText("mail me a@b.com or call +20 100 123 4567 https://x.y/z"), "mail me [removed] or call [removed] [removed]");
 });
 
-test("permissions: owner + reviewer team read only, valid Appwrite strings", () => {
+test("permissions: reviewers only (team + admin label), valid Appwrite strings", () => {
   const p = reportPermissions("u123", "6a69695400002dade84d");
   assertAppwritePermissions(p);
-  assert.deepEqual(p, ['read("user:u123")', 'read("team:6a69695400002dade84d")', 'read("label:admin")']);
+  assert.deepEqual(p, ['read("team:6a69695400002dade84d")', 'read("label:admin")']);
   assert.ok(!p.some((x) => x.includes("any") || x.startsWith("update") || x.startsWith("delete")));
 });
 
@@ -57,4 +57,11 @@ test("Arabic self-harm variants: hamza, feminine, diacritics", () => {
 
 test("food keys with digits validate", () => {
   assert.deepEqual(validateReport({ ...ok, subject_type: "food_ingredient", subject_key: "omega_3" }), []);
+});
+
+test("type confusion and Arabic-Indic phone numbers", () => {
+  assert.ok(validateReport({ ...ok, age_band: ["25_34"] as never }).includes("age_band"));
+  assert.ok(validateReport({ ...ok, sex: ["female"] as never }).includes("sex"));
+  assert.ok(validateReport({ ...ok, subject_key: ["prednisolone"] as never }).includes("subject_key"));
+  assert.equal(redactFreeText("رقمي ٠١٠٠١٢٣٤٥٦٧"), "رقمي [removed]");
 });

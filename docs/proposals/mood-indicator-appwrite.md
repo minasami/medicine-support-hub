@@ -15,10 +15,10 @@ processContribution uses) or accounts with the `admin` label. A generic `reviewe
 | Table | Table permissions | Row security | Row permissions | Who writes |
 | --- | --- | --- | --- | --- |
 | `mood_research_claims` | none | on | `read("any")` only on rows a reviewer has checked; staged rows get none | reviewers (console / reviewed import) |
-| `mood_reports` | none | on | `read("user:<owner>")`, `read("team:6a69695400002dade84d")`, `read("label:admin")` | function only |
+| `mood_reports` | none | on | `read("team:6a69695400002dade84d")`, `read("label:admin")` (the reporter sees their own reports through the function's `my_reports` action, safe fields only) | function only |
 | `mood_reporter_credibility` | none | on | `read("user:<owner>")`, `read("team:6a69695400002dade84d")`, `read("label:admin")` | function only |
 | `mood_scores` | none | on | `read("any")` (aggregates only) | function only |
-| `mood_score_audit` | none | on | `read("team:6a69695400002dade84d")` | function only |
+| `mood_score_audit` | none | on | `read("team:6a69695400002dade84d")`, `read("label:admin")` | function only |
 
 Food subjects use the same tables (`subject_type` = `food` or `food_ingredient`); no extra food table.
 

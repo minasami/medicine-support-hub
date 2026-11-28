@@ -193,4 +193,6 @@ test("subject keys keep digits inside names and drop doses", () => {
   assert.deepEqual(ingredientKeysFromScientificName("Vitamin B12 1000 mcg"), ["vitamin_b12"]);
   assert.deepEqual(ingredientKeysFromScientificName("Omega 3 1000mg"), ["omega_3"]);
   assert.deepEqual(ingredientKeysFromScientificName("Diclofenac Potassium 50 mg/2 g"), ["diclofenac"]);
+  assert.deepEqual(ingredientKeysFromScientificName("Magnesium Citrate 400 mg"), ["magnesium_citrate"]);
+  assert.deepEqual(ingredientKeysFromScientificName("Calcium 500 mg"), ["calcium"]);
 });

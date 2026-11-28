@@ -11,7 +11,7 @@ import { MIN_REPORTS_FOR_COMMUNITY_NUMBER, MOODS, type Mood, type ResearchClaim,
 import { fetchClaims, fetchMoodScores, type MoodScoreRow } from "@/lib/mood-indicator/api";
 import { moodIndicatorEnabled } from "@/lib/mood-indicator/flags";
 import { MoodReportForm } from "@/components/mood-report-form";
-import { MOOD_LABELS } from "@/lib/mood-indicator/labels";
+import { moodLabel } from "@/lib/mood-indicator/labels";
 
 
 const CONF_LABEL: Record<string, [string, string]> = {
@@ -60,7 +60,9 @@ function Citation({ c }: { c: ResearchClaim }) {
 
 function MoodRow({ mood, row, claims }: { mood: Mood; row: MoodScoreRow | undefined; claims: ResearchClaim[] }) {
   const { t } = useLanguage();
-  const [en, ar] = MOOD_LABELS[mood] ?? [mood, mood];
+  const [en, ar] = moodLabel(mood);
+  const labels = row?.labels_count ?? 0;
+  const studies = row?.studies_count ?? 0;
   const rawConf = row?.research_confidence ?? (claims.length ? "low" : "no_data");
   const conf = Object.hasOwn(CONF_LABEL, rawConf) ? rawConf : "no_data";
   const reports = row?.community_reports ?? 0;
@@ -72,7 +74,7 @@ function MoodRow({ mood, row, claims }: { mood: Mood; row: MoodScoreRow | undefi
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Bar value={row?.research_score ?? null} color="blue" label={t("What research says", "ما تقوله الأبحاث")} />
-          <p className="text-xs text-muted-foreground mt-1">{t(...CONF_LABEL[conf])}{row?.studies_count || row?.labels_count ? ` · ${t(`${row.labels_count} labels, ${row.studies_count} studies`, `${row.labels_count} نشرات، ${row.studies_count} دراسات`)}` : ""}</p>
+          <p className="text-xs text-muted-foreground mt-1">{t(...CONF_LABEL[conf])}{studies || labels ? ` · ${t(`${labels} labels, ${studies} studies`, `${labels} نشرات، ${studies} دراسات`)}` : ""}</p>
         </div>
         <div>
           <Bar value={communityShown ? row!.community_score : null} color="purple" label={t(`What ${reports} reviewed reports say`, `ما تقوله ${reports} تقارير تمت مراجعتها`)} />
@@ -85,7 +87,7 @@ function MoodRow({ mood, row, claims }: { mood: Mood; row: MoodScoreRow | undefi
           <Badge variant={row!.badge === "high" ? "default" : "secondary"}>
             {row!.badge === "high"
               ? t("High confidence", "ثقة عالية")
-              : t(`Moderate confidence · based on ${row!.studies_count + row!.labels_count} sources + ${reports} reports`, `ثقة متوسطة · مبني على ${row!.studies_count + row!.labels_count} مصادر و${reports} تقارير`)}
+              : t(`Moderate confidence · based on ${studies + labels} sources + ${reports} reports`, `ثقة متوسطة · مبني على ${studies + labels} مصادر و${reports} تقارير`)}
           </Badge>
         </div>
       ) : (
@@ -170,7 +172,7 @@ export function MoodIndicatorPanel({ subjectType, subjectKeys, subjectLabel, pro
             <p className="text-sm font-semibold">{t("Food–medicine interactions (reviewed sources)", "تداخلات الطعام والدواء (مصادر تمت مراجعتها)")}</p>
             <ul className="space-y-1 pl-4 list-disc">
               {interactions.slice(0, 8).map((c, i) => (
-                <li key={i} className="text-xs"><span className="font-medium">{c.subject_key.replace(/_/g, " ")} + {String(c.interaction_with).replace(/_/g, " ")}</span> · {t(...(MOOD_LABELS[c.mood] ?? [c.mood, c.mood]))} <ul className="pl-2"><Citation c={c} /></ul></li>
+                <li key={i} className="text-xs"><span className="font-medium">{c.subject_key.replace(/_/g, " ")} + {String(c.interaction_with).replace(/_/g, " ")}</span> · {t(...moodLabel(c.mood))} <ul className="pl-2"><Citation c={c} /></ul></li>
               ))}
             </ul>
           </section>
@@ -178,7 +180,7 @@ export function MoodIndicatorPanel({ subjectType, subjectKeys, subjectLabel, pro
       </CardContent>
       <Dialog open={reportKey != null} onOpenChange={(o) => !o && setReportKey(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{t(`Your experience with ${subjectLabel}`, `تجربتك مع ${subjectLabel}`)}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t(`Your experience with ${subjectLabel}`, `تجربتك مع ${subjectLabel}`)}{reportKey && subjectKeys.length > 1 ? ` · ${reportKey.replace(/_/g, " ")}` : ""}</DialogTitle></DialogHeader>
           {reportKey ? <MoodReportForm subjectType={subjectType} subjectKey={reportKey} productRef={productRef ?? null} onDone={() => undefined} /> : null}
         </DialogContent>
       </Dialog>

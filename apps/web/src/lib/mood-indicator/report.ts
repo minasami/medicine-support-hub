@@ -35,12 +35,12 @@ export function validateReport(r: Partial<MoodReportInput> | null | undefined): 
   const p: string[] = [];
   if (!r || typeof r !== "object") return ["body"];
   if (r.attested !== true) p.push("attested");
-  if (!(SUBJECT_TYPES as readonly string[]).includes(String(r.subject_type))) p.push("subject_type");
-  if (!SUBJECT_KEY_PATTERN.test(String(r.subject_key || ""))) p.push("subject_key");
+  if (typeof r.subject_type !== "string" || !(SUBJECT_TYPES as readonly string[]).includes(r.subject_type)) p.push("subject_type");
+  if (typeof r.subject_key !== "string" || !SUBJECT_KEY_PATTERN.test(r.subject_key)) p.push("subject_key");
   if (typeof r.dose !== "string" || !r.dose.trim() || r.dose.length > 80) p.push("dose");
   if (!int(r.duration_days, 1, 3650)) p.push("duration_days");
-  if (!(AGE_BANDS as readonly string[]).includes(String(r.age_band))) p.push("age_band");
-  if (!(SEX_OPTIONS as readonly string[]).includes(String(r.sex))) p.push("sex");
+  if (typeof r.age_band !== "string" || !(AGE_BANDS as readonly string[]).includes(r.age_band)) p.push("age_band");
+  if (typeof r.sex !== "string" || !(SEX_OPTIONS as readonly string[]).includes(r.sex)) p.push("sex");
   const s = r.scores as Record<string, unknown> | undefined;
   if (!s || typeof s !== "object") p.push("scores");
   else for (const m of MOODS) if (!int(s[m], 0, 5)) p.push(`scores.${m}`);
@@ -56,7 +56,7 @@ export function redactFreeText(text: string | null | undefined): string {
   return String(text || "")
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[removed]")
     .replace(/https?:\/\/\S+/gi, "[removed]")
-    .replace(/\+?\d(?:[\s-]?\d){7,14}/g, "[removed]")
+    .replace(/\+?[0-9\u0660-\u0669\u06F0-\u06F9](?:[\s-]?[0-9\u0660-\u0669\u06F0-\u06F9]){7,14}/g, "[removed]")
     .slice(0, MAX_FREE_TEXT)
     .trim();
 }
@@ -125,11 +125,21 @@ export function reportBucket(now: Date): number {
   return Math.floor(now.getTime() / (REPORT_WINDOW_DAYS * 86_400_000));
 }
 
-/** Read access: owner + reviewer team only. No public read, no client update/delete (status is server-owned). */
-export function reportPermissions(ownerId: string, reviewerTeamId: string): string[] {
-  // Platform admins (label "admin") are reviewers too, so the row ACL says so explicitly.
-  return [`read("user:${ownerId}")`, `read("team:${reviewerTeamId}")`, `read("label:admin")`];
+/**
+ * Row read access: reviewers only (Management team + admin label). No public read and no client writes.
+ * The owner sees their own reports through the function's `my_reports` action, which returns only
+ * reporter-safe fields (never flags, priority, reviewer id or review notes).
+ */
+export function reportPermissions(_ownerId: string, reviewerTeamId: string): string[] {
+  return reviewerPermissions(reviewerTeamId);
 }
+
+export function reviewerPermissions(reviewerTeamId: string): string[] {
+  return [`read("team:${reviewerTeamId}")`, `read("label:admin")`];
+}
+
+/** Fields a reporter may see about their own report. */
+export const REPORTER_SAFE_FIELDS = ["$id", "$createdAt", "subject_type", "subject_key", "dose", "duration_days", "status"] as const;
 
 /**
  * Crisis resources shown to a reporter whose text mentions self-harm. Numbers checked 2026-11-28 against

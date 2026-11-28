@@ -56,7 +56,9 @@ duration required, age band (not date of birth), sex optional ("prefer not to sa
 phone numbers and links are stripped from free text. Anonymous sessions are refused, with a cap of 10
 reports per account per 24 hours. Food keys must be on the fixed food list. One report per user per subject per 30 days,
 enforced server-side by a query **and** a deterministic row id per 30-day bucket (concurrent duplicates
-collide). Every report starts `pending` and is readable only by its owner and the Management team.
+collide). Every report starts `pending`. Only reviewers can read the row: the Management team and accounts
+labelled `admin`. The reporter sees their own reports through the function's `my_reports` action, which
+returns safe fields only and never flags, priority, reviewer id or notes.
 
 Flags only order the queue (everything is reviewed): all five scores at 5, a mood more than 3 points from
 research, dose-change advice (EN/AR), and self-harm language (EN/AR). Arabic is matched after removing
