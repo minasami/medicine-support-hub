@@ -206,7 +206,7 @@ export function extractFromLabel(doc: LabelDoc, matchers: readonly Matcher[]): {
 
     if (section === "drug_and_or_laboratory_test_interactions") {
       const sentences = splitSentences(text.replace(/^[\d.\s]*drug\/?\s*laboratory test interactions?\s*/i, ""));
-      if (sentences.length && (LAB_NONE.test(text) || NEGATIVE.test(sentences[0]))) {
+      if (sentences.length && (LAB_NONE.test(sentences[0]) || NEGATIVE.test(sentences[0]))) {
         excluded.push({ label: doc.ingredientKey, other: "lab_test:lab_test_interference", section, reason: "lab_section_none", sentence: windowAround(sentences[0], 0, 300) });
         continue;
       }

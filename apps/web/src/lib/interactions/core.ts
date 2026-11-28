@@ -130,8 +130,18 @@ function isItemCovered(item: CheckerItem, index: InteractionIndex): boolean {
   return item.keys.length > 0 && item.keys.every((k) => index.covered.has(subjectId(item.type, k)) || k in MINERAL_SUPPLEMENT_ALIASES);
 }
 
-function subjectsOf(item: CheckerItem): SubjectRef[] {
-  return [...item.keys.map((key) => ({ type: item.type, key })), ...(item.extraSubjects || [])];
+/**
+ * Subjects an item is compared as. A mineral key that no medicine label covers is compared ONLY as its
+ * supplement alias, so "potassium chloride + kidney disease" or "iron + calcium" compare nothing (and can
+ * never read as "no known interaction"), while "iron + ciprofloxacin" still meets the label record.
+ */
+function subjectsOf(item: CheckerItem, index: InteractionIndex): SubjectRef[] {
+  const out: SubjectRef[] = [];
+  for (const key of item.keys) {
+    const aliasOnly = item.type === "medicine_ingredient" && key in MINERAL_SUPPLEMENT_ALIASES && !index.covered.has(subjectId(item.type, key));
+    if (!aliasOnly) out.push({ type: item.type, key });
+  }
+  return [...out, ...(item.extraSubjects || [])];
 }
 
 export function checkInteractions(items: readonly CheckerItem[], index: InteractionIndex): CheckResult {
@@ -142,8 +152,8 @@ export function checkInteractions(items: readonly CheckerItem[], index: Interact
     for (let j = i + 1; j < items.length; j++) {
       const A = items[i];
       const B = items[j];
-      for (const sa of subjectsOf(A)) {
-        for (const sb of subjectsOf(B)) {
+      for (const sa of subjectsOf(A, index)) {
+        for (const sb of subjectsOf(B, index)) {
           if (!kindFor(sa.type, sb.type)) continue;
           if (sa.type === sb.type && sa.key === sb.key) continue; // same ingredient: reported as duplicate
           pairsChecked += 1;

@@ -9,7 +9,7 @@ import { searchLocalCatalog } from "@/lib/catalog-client";
 import { buildIndex, checkInteractions, medicineItem, type CheckerItem } from "@/lib/interactions/core";
 import { loadInteractions, type LoadedInteractions } from "@/lib/interactions/dataset";
 import { NON_DRUG_VOCAB, vocabEntry, type VocabEntry } from "@/lib/interactions/vocabulary";
-import { ingredientKey } from "@/lib/interactions/keys";
+import { ingredientKeysFromScientificName } from "@/lib/interactions/keys";
 import { SEVERITY_ORDER } from "@/lib/interactions/types";
 import {
   InteractionRecordCard,
@@ -103,8 +103,8 @@ export default function InteractionCheckerPage() {
     return it.label;
   };
   const sep = t(", ", "، ");
-  const freeTextKey = ingredientKey(query.trim());
-  const hasMedicine = items.some((i) => i.type === "medicine_ingredient");
+  const freeTextKey = ingredientKeysFromScientificName(query.trim()).join("+");
+  const nothingCompared = items.length >= 2 && result.pairsChecked === 0 && result.duplicates.length === 0 && result.uncovered.length === 0;
 
   return (
     <main className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4">
@@ -248,7 +248,7 @@ export default function InteractionCheckerPage() {
           {result.uncovered.length > 0 && items.length >= 2 ? (
             <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
               {t("Not yet in our interaction sources: ", "غير موجود بعد في مصادر التفاعلات لدينا: ")}
-              {result.uncovered.map(labelOf).join(sep)}{t(". ", ". ")}
+              {result.uncovered.map(labelOf).join(sep)}{". "}
               {t("We can't say anything about these — ask your pharmacist.", "لا يمكننا قول شيء عنها — اسأل الصيدلي.")}
             </p>
           ) : null}
@@ -264,7 +264,7 @@ export default function InteractionCheckerPage() {
 
           {items.length < 2 ? (
             <p className="text-sm text-muted-foreground">{t("Add at least two items to check.", "أضف عنصرين على الأقل للفحص.")}</p>
-          ) : !hasMedicine ? (
+          ) : nothingCompared ? (
             <p className="text-sm text-muted-foreground">{t("Add at least one medicine — we check medicines against foods, supplements and conditions, not those against each other.", "أضف دواءً واحدًا على الأقل — نحن نفحص الأدوية مع الأطعمة والمكملات والحالات، وليس هذه مع بعضها.")}</p>
           ) : null}
         </section>

@@ -119,6 +119,18 @@ test("non-medicine pairs (food + condition) are skipped", () => {
 
 test("combination synonyms expand to their ingredients", () => {
   assert.deepEqual(ingredientKeysFromScientificName("Co-trimoxazole"), ["sulfamethoxazole", "trimethoprim"]);
+  assert.deepEqual(ingredientKeysFromScientificName("Co-amoxiclav"), ["amoxicillin", "clavulanic_acid"]);
+});
+
+test("EXAMPLE DATA: mineral products never produce 'no known interaction' against conditions or other minerals", () => {
+  const kcl = medicineItem("k", "Example KCl", "Potassium chloride");
+  const kidney = { id: "c", label: "Kidney", type: "condition" as const, keys: ["renal_impairment"] };
+  const r1 = checkInteractions([kcl, kidney], index);
+  assert.equal(r1.pairsChecked, 0);
+  assert.equal(r1.noKnownInteraction, false);
+  const r2 = checkInteractions([medicineItem("fe", "Example iron", "Ferrous sulfate"), medicineItem("ca", "Example calcium", "Calcium carbonate")], index);
+  assert.equal(r2.pairsChecked, 0);
+  assert.equal(r2.noKnownInteraction, false);
 });
 
 test("EXAMPLE DATA: mineral products also match supplement records and count as covered", () => {

@@ -12,8 +12,9 @@
  *   "mechanism"?: "...", "note"?: "..." } }
  * Without --write it only prints what would be published.
  *
- * Coverage: an ingredient is published as "covered" only when EVERY candidate involving it has a
- * decision (approved or rejected). Otherwise the app would say "No known interaction found" for a
+ * Coverage: an ingredient is published as "covered" only when the pharmacist lists it in
+ * "_reviewed_ingredients" (label + excluded mentions checked, including labels that produced no
+ * candidates) AND every candidate involving it has a decision (approved or rejected). Otherwise the app would say "No known interaction found" for a
  * pair whose candidate is still unreviewed.
  * Class matches (match_type "class", ATC-based) are skipped unless --allow-class-matches is passed
  * (confirm WHO ATC terms first; see docs/interactions/README.md).
@@ -39,7 +40,7 @@ const approved = [];
 const problems = [];
 for (const r of ds.records) {
   const d = decisions[r.id];
-  if (!d || d.status !== "approved") continue;
+  if (!d || typeof d !== "object" || d.status !== "approved") continue;
   if (r.match_type === "class" && !ALLOW_CLASS) continue;
   if (!d.reviewed_by || !/^\d{4}-\d{2}-\d{2}$/.test(d.last_reviewed || "")) { problems.push(`${r.id}: approved without reviewed_by/last_reviewed`); continue; }
   if (d.severity && !SEVERITIES.has(d.severity)) { problems.push(`${r.id}: bad severity override`); continue; }
@@ -63,8 +64,10 @@ for (const r of ds.records) {
   if (decided) continue;
   for (const side of [r.a, r.b]) if (side.type === "medicine_ingredient") undecided.add(side.key);
 }
-const coveredMeds = (ds.coverage?.medicine_ingredient || []).filter((k) => !undecided.has(k));
-const out = { schema_version: 1, generated_at: new Date().toISOString(), sources: ds.sources.filter((s) => s.used), coverage: { medicine_ingredient: coveredMeds }, records: approved };
+const reviewedIngredients = new Set(Array.isArray(decisions._reviewed_ingredients) ? decisions._reviewed_ingredients : []);
+const coveredMeds = (ds.coverage?.medicine_ingredient || []).filter((k) => reviewedIngredients.has(k) && !undecided.has(k));
+const usedSources = ds.sources.filter((s) => s.used && (s.id !== "rxclass_atc" || approved.some((r) => r.match_type === "class")));
+const out = { schema_version: 1, generated_at: new Date().toISOString(), sources: usedSources, coverage: { medicine_ingredient: coveredMeds }, records: approved };
 problems.push(...validateDataset(out).map((p) => `${p.id}: ${p.problem}`));
 console.log(JSON.stringify({ candidates: ds.records.length, approved: approved.length, covered_ingredients: coveredMeds.length, not_covered_yet: undecided.size, problems: problems.length }, null, 2));
 if (problems.length) { console.error(problems.slice(0, 50).join("\n")); process.exit(1); }

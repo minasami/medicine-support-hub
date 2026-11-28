@@ -16,13 +16,13 @@ medicine–lab test** interactions.
 - Always shows the disclaimer: educational, not medical advice, ask your pharmacist; never change a dose yourself.
 - Same active ingredient in two products is flagged separately ("can add up — ask your pharmacist").
 
-## Identifiers (compatible with the mood-indicator branch)
-`subjectKey()` is the same algorithm as `mood-indicator/core.ts` (lowercase snake_case, salts and strengths
-stripped). `ingredientKey()` adds INN folding (acetaminophen → paracetamol, albuterol → salbutamol…) and keeps
-the cation for mineral salts (potassium chloride → potassium). Subject types are a superset of the mood
-branch's: `medicine_ingredient | food | food_ingredient | alcohol | supplement | condition | lab_test`.
-Egyptian brands map to ingredients through the catalog's `scientific_name` (`ingredientKeysFromScientificName`).
-When both branches are merged, the key helpers should move to one shared module.
+## Identifiers (shared with the mood indicator, #392)
+`subjectKey()` is imported from `mood-indicator/core.ts`. `ingredientKey()` adds INN folding (acetaminophen →
+paracetamol, albuterol → salbutamol…), folds mineral salts to the mineral (potassium chloride → potassium,
+ferrous sulfate → iron) so they meet the supplement vocabulary, and expands combination names
+(co-trimoxazole → sulfamethoxazole + trimethoprim). Subject types are a superset of the mood indicator's
+(`medicine_ingredient | food | food_ingredient` + `alcohol | supplement | condition | lab_test`), checked at compile time.
+Egyptian brands map to ingredients through the catalog's `scientific_name`.
 
 ## Data pipeline
 1. `pnpm run interactions:dryrun` → `artifacts/interactions/interactions-dryrun.json` (reviewable; nothing written to Appwrite).
@@ -30,7 +30,7 @@ When both branches are merged, the key helpers should move to one shared module.
    - Normalizes with **RxNorm** (RxCUI, IN name) and gets ATC classes from **RxClass**; skips vitamins/minerals/antiseptics/emollients (ATC A11/A12/D02/D08/M02/G02B…) and ingredients without a US label.
    - Fetches one current **FDA label** per ingredient from **openFDA** (Rx label preferred), cites it with its **DailyMed** set id.
    - Extracts candidates with fixed rules (below). Every record is `pending_review`, `last_reviewed: null`.
-2. Pharmacist reviews the JSON and writes `docs/interactions/review-decisions.json` (approve/reject, optional severity/management override, reviewer + date).
+2. Pharmacist reviews the JSON and writes `docs/interactions/review-decisions.json` (approve/reject per record, optional severity/management/effect/mechanism override, reviewer + date, plus `"_reviewed_ingredients": [...]` for ingredients whose label and excluded mentions were checked).
 3. `pnpm run interactions:publish -- --decisions docs/interactions/review-decisions.json --write` publishes **approved records only**, validated (citations, deterministic ids, no dose text, reviewer + date).
    - An ingredient is published as covered only when **every** candidate involving it is approved or rejected, so a pending contraindication can never turn into "No known interaction found".
    - Class matches (`match_type: "class"`) are skipped unless `--allow-class-matches` is passed after the WHO ATC terms are confirmed.

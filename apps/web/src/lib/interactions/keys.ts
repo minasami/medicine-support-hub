@@ -47,6 +47,7 @@ export const COMBINATION_SYNONYMS: Readonly<Record<string, readonly string[]>> =
   "co-trimoxazole": ["sulfamethoxazole", "trimethoprim"],
   cotrimoxazole: ["sulfamethoxazole", "trimethoprim"],
   "co-amoxiclav": ["amoxicillin", "clavulanic_acid"],
+  coamoxiclav: ["amoxicillin", "clavulanic_acid"],
 };
 
 const PLACEHOLDERS = new Set(["active_ingredient", "active_ingredients", "unknown", "n_a", "na", "none"]);
