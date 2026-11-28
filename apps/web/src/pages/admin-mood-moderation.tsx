@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -32,10 +32,13 @@ export default function AdminMoodModeration() {
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   // The function decides who is a reviewer (admin label or confirmed Management team member).
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setError(null);
     try {
       const r = await listModerationQueue();
+      if (seq !== loadSeq.current) return; // a newer load (or a user switch) superseded this one
       if (!r.success) {
         if (/reviewers only|sign in/i.test(r.error || "")) setAuthorized(false);
         else setError(r.error || "Could not load the queue");
@@ -45,10 +48,12 @@ export default function AdminMoodModeration() {
       setReports(r.reports || []);
       setAlerts(r.divergence_alerts || []);
     } catch {
-      setError("Could not load the queue");
+      if (seq === loadSeq.current) setError("Could not load the queue");
     }
   }, []);
   useEffect(() => {
+    loadSeq.current++;
+    setNotes({});
     setAuthorized(null);
     setReports([]);
     setAlerts([]);
@@ -65,7 +70,7 @@ export default function AdminMoodModeration() {
   if (!signedIn || authorized === false) return <div className="p-6"><Alert><AlertDescription>{t("Reviewers only.", "للمراجعين فقط.")}</AlertDescription></Alert></div>;
 
   async function decide(id: string, d: Decision) {
-    if (busy) return;
+    if (busy || followUp) return; // finish the open follow-up first
     if (d === "spam" && !window.confirm(t("Confirm spam/fake? This bans the reporter and hides all their reports (nothing is deleted).", "تأكيد أنه مزيف؟ سيتم حظر المُبلّغ وإخفاء كل تقاريره (لن يُحذف شيء)."))) return;
     setBusy(id);
     try {
@@ -84,29 +89,40 @@ export default function AdminMoodModeration() {
     }
   }
 
+  /** Drains a ban sweep and leftover recomputes. Progress is saved after every step, so nothing is lost on failure. */
   async function continueFollowUp() {
     if (!followUp || busy) return;
     setBusy("follow-up");
+    setError(null);
+    const key = (p: { subject_type: SubjectType; subject_key: string }) => `${p.subject_type}:${p.subject_key}`;
+    let reporterId = followUp.reporterId;
+    let pending = [...followUp.pending];
+    const save = () => {
+      const left = pending.map(key);
+      setFollowUp(reporterId || left.length ? { reporterId, pending } : null);
+      setWarning(reporterId || left.length ? t(`Still to do: ${left.join(", ") || "—"}${reporterId ? ". More reports to hide." : ""}`, `ما زال مطلوبًا: ${left.join("، ") || "—"}${reporterId ? ". تقارير أخرى للإخفاء." : ""}`) : t("Done.", "تم."));
+    };
     try {
-      let more = false;
-      let pending = [...followUp.pending];
-      if (followUp.reporterId) {
-        const s = await sweepBanned(followUp.reporterId);
+      if (reporterId) {
+        const s = await sweepBanned(reporterId);
         if (!s.success) return setError(s.error || "Failed");
-        more = Boolean(s.more_spam_reports);
-        pending = [...pending, ...(s.pending_recompute ?? [])];
+        const seen = new Set(pending.map(key));
+        for (const p of s.pending_recompute ?? []) if (!seen.has(key(p))) pending.push(p);
+        if (!s.more_spam_reports) reporterId = undefined;
+        save();
       }
-      const next = pending.slice(0, 5);
-      for (const p of next) {
+      for (const p of pending.slice(0, 5)) {
         const r = await recomputeSubject(p.subject_type, p.subject_key);
         if (!r.success) return setError(r.error || "Failed");
+        pending = pending.filter((x) => key(x) !== key(p));
+        save();
       }
-      pending = pending.slice(next.length);
-      const left = pending.map((x) => `${x.subject_type}:${x.subject_key}`);
-      setFollowUp(more || left.length ? { reporterId: more ? followUp.reporterId : undefined, pending } : null);
-      setWarning(more || left.length ? t(`Still to do: ${left.join(", ") || "—"}${more ? ". More reports to hide." : ""}`, `ما زال مطلوبًا: ${left.join("، ") || "—"}${more ? ". تقارير أخرى للإخفاء." : ""}`) : t("Done.", "تم."));
+      save();
       await load();
+    } catch {
+      setError("Failed");
     } finally {
+      save();
       setBusy(null);
     }
   }
@@ -142,10 +158,10 @@ export default function AdminMoodModeration() {
             {r.free_text ? <p className="rounded bg-muted p-2 whitespace-pre-wrap">{r.free_text}</p> : null}
             <Input placeholder={t("Note for the audit log (optional)", "ملاحظة لسجل التدقيق (اختياري)")} maxLength={500} value={notes[r.$id] || ""} onChange={(e) => setNotes({ ...notes, [r.$id]: e.target.value })} />
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={busy !== null} onClick={() => void decide(r.$id, "approve")}>{t("Approve", "اعتماد")}</Button>
-              <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void decide(r.$id, "reject")}>{t("Reject", "رفض")}</Button>
-              <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void decide(r.$id, "outlier")}>{t("Mark outlier", "قيمة شاذة")}</Button>
-              <Button size="sm" variant="destructive" disabled={busy !== null} onClick={() => void decide(r.$id, "spam")}>{t("Spam / ban reporter", "مزيف / حظر المُبلّغ")}</Button>
+              <Button size="sm" disabled={busy !== null || followUp !== null} onClick={() => void decide(r.$id, "approve")}>{t("Approve", "اعتماد")}</Button>
+              <Button size="sm" variant="outline" disabled={busy !== null || followUp !== null} onClick={() => void decide(r.$id, "reject")}>{t("Reject", "رفض")}</Button>
+              <Button size="sm" variant="outline" disabled={busy !== null || followUp !== null} onClick={() => void decide(r.$id, "outlier")}>{t("Mark outlier", "قيمة شاذة")}</Button>
+              <Button size="sm" variant="destructive" disabled={busy !== null || followUp !== null} onClick={() => void decide(r.$id, "spam")}>{t("Spam / ban reporter", "مزيف / حظر المُبلّغ")}</Button>
             </div>
           </CardContent>
         </Card>

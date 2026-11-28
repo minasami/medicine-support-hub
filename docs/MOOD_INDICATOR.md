@@ -87,7 +87,7 @@ W_community     = (1 − W_research) × consistency × volume_factor × mean_cre
 final           = (research × W_research + community_avg × W_community) / (W_research + W_community)
 confidence      = (W_research + W_community) × 100
 gate: < 65 no number · 65–84 "Moderate confidence · based on X sources + Y reports" · ≥ 85 "High confidence"
-divergence_alert (reviewers): |mean of approved + hidden-outlier scores − research| > 2, with ≥ 3 reports
+divergence_alert (reviewers): |mean of approved + hidden-outlier scores − research| > 2, with ≥ 10 reports
 ```
 
 Changes from the original prompt, and why:
