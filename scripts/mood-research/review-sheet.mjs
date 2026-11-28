@@ -65,9 +65,10 @@ export const FOOD_COLUMNS = [
 export const normHeader = (h) => String(h ?? "").replace(/^\uFEFF/, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
 /** Hash of the content a reviewer must not change. Mood is part of it for mood rows only (food rows get a reviewer-picked mood). */
+const squash = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
 export function rowHash(kind, f) {
-  const parts = [kind, f.subject_type, f.subject_key, f.interaction_with ?? "", kind === "mood" ? f.mood : "", f.source_type, f.citation_url, String(f.quote ?? "").replace(/\s+/g, " ").trim(), f.section ?? ""];
-  return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12);
+  const parts = [kind, f.subject_type, f.subject_key, f.interaction_with ?? "", kind === "mood" ? f.mood : "", f.source_type, f.citation_url, squash(f.quote), f.section ?? "", squash(f.title)];
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 24);
 }
 
 const FALSE_DEPRESSION = /\b(respiratory|bone marrow|marrow|cns|central nervous system|myocardial|cardiac|cardiovascular|immune|adrenal|hematopoietic)\s+depression\b/i;
@@ -95,7 +96,7 @@ function evidenceText(kind, c) {
 }
 
 /** The dry-run file may predate the food/food_ingredient split; the canonical type comes from FOOD_TERM_TYPES. */
-const foodType = (c) => FOOD_TERM_TYPES[c.subject_key] ?? c.subject_type;
+const foodType = (c) => (Object.hasOwn(FOOD_TERM_TYPES, c.subject_key) ? FOOD_TERM_TYPES[c.subject_key] : c.subject_type);
 const titleCase = (s) => String(s || "").toLowerCase().replace(/\b[a-z]/g, (m) => m.toUpperCase());
 
 /** Dry-run JSON → { mood: rows[], food: rows[] }. Row objects are keyed by machine keys of MOOD_COLUMNS / FOOD_COLUMNS. */
@@ -121,18 +122,19 @@ export function buildReviewRows(dryrun) {
         mood_key_do_not_edit: c.mood,
         source_type_do_not_edit: c.source_type,
         label_section_do_not_edit: c.section ?? "",
-        row_hash_do_not_edit: rowHash("mood", c),
+        row_hash_do_not_edit: rowHash("mood", c), // c.title is the claim title and is part of the hash
       });
     }
     for (const c of ing.food_interaction_candidates ?? []) {
       const n = food.length + 1;
+      const source = `${titleCase(ing.generic_name || c.interaction_with)} label — ${SECTION_LABELS[c.section] ?? c.section ?? "label"}`;
       food.push({
         id: `F${String(n).padStart(2, "0")}`,
         subject_type: foodType(c),
         subject: c.subject_key,
         interacts_with: c.interaction_with,
         label_excerpt: c.quote,
-        source: `${titleCase(ing.generic_name || c.interaction_with)} label — ${SECTION_LABELS[c.section] ?? c.section}`,
+        source,
         citation_link: c.citation_url,
         proposed_evidence_level: evidenceText("food", c),
         auto_note: autoNote("food", c),
@@ -141,7 +143,7 @@ export function buildReviewRows(dryrun) {
         reviewer_note: "",
         source_type_do_not_edit: c.source_type,
         label_section_do_not_edit: c.section ?? "",
-        row_hash_do_not_edit: rowHash("food", { ...c, subject_type: foodType(c) }),
+        row_hash_do_not_edit: rowHash("food", { ...c, subject_type: foodType(c), title: source }),
       });
     }
   }
@@ -163,7 +165,9 @@ export function parseCsv(text) {
     if (inQ) {
       if (ch === '"') {
         if (s[i + 1] === '"') { cell += '"'; i += 2; continue; }
-        inQ = false; i++; continue;
+        inQ = false; i++;
+        if (i < s.length && s[i] !== "," && s[i] !== "\r" && s[i] !== "\n") throw new Error("CSV has text right after a closing quote");
+        continue;
       }
       cell += ch; i++; continue;
     }
@@ -186,5 +190,10 @@ export function csvToObjects(text) {
   const rows = parseCsv(text);
   if (!rows.length) return [];
   const header = rows[0].map((h) => KEY_BY_HEADER.get(normHeader(h)) ?? normHeader(h));
-  return rows.slice(1).map((r) => Object.fromEntries(header.map((h, k) => [h, (r[k] ?? "").trim()])));
+  const dup = header.find((h, k) => h && header.indexOf(h) !== k);
+  if (dup) throw new Error(`CSV has a duplicate column "${dup}"`);
+  return rows.slice(1).map((r, n) => {
+    if (r.length > header.length) throw new Error(`CSV row ${n + 2} has more cells than the header`);
+    return Object.fromEntries(header.map((h, k) => [h, (r[k] ?? "").trim()]));
+  });
 }

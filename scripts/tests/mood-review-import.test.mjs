@@ -77,14 +77,14 @@ test("import: only Approve rows are prepared; Reject, Edit and blank are counted
   assert.equal(a.doc.title, "Example Drug Hydrochloride label — adverse reactions");
   assert.ok(!("effect_score" in a.doc), "a score is never set by the import");
   assert.equal(b.doc.frequency_band, "not_stated", "the label-stated band in the dry-run is not copied; only the reviewer's cell counts");
-  assert.match(a.row_id, /^mc_[0-9a-f]{12}$/);
+  assert.match(a.row_id, /^mc_[0-9a-f]{24}$/);
   assert.notEqual(a.row_id, b.row_id);
   assert.equal(a.row_id, claimRowId(a.doc));
 });
 
 test("import: blank decisions are pending, nothing is prepared", () => {
   const { mood, food } = fresh();
-  const r = prepareApproved(csvToObjects(toCsv(MOOD_COLUMNS, mood) + "\r\n" + toCsv(FOOD_COLUMNS, food).split("\r\n").slice(1).join("\r\n")), { reviewerId: REVIEWER, now: NOW });
+  const r = prepareApproved([...csvToObjects(toCsv(MOOD_COLUMNS, mood)), ...csvToObjects(toCsv(FOOD_COLUMNS, food))], { reviewerId: REVIEWER, now: NOW });
   assert.equal(r.counts.pending, 6);
   assert.equal(r.rows.length, 0);
 });
@@ -120,6 +120,7 @@ test("import: a changed excerpt, link, subject, section or source type is refuse
     ["label_section_do_not_edit", "warnings"],
     ["source_type_do_not_edit", "fda_label"],
     ["mood_key_do_not_edit", "euphoria"],
+    ["source", "Another drug label — boxed warning"],
   ]) {
     const r = prep(mood, MOOD_COLUMNS, (rows) => { rows[0].decision = "Approve"; rows[0][field] = value; });
     assert.equal(r.rows.length, 0, field);
@@ -134,7 +135,7 @@ test("import: the research rules still apply (source host, https, label sources 
   const { mood } = fresh();
   const forged = (patch) => {
     const row = { ...mood[0], decision: "Approve", ...patch.row };
-    row.row_hash_do_not_edit = rowHash("mood", { subject_type: row.subject_type, subject_key: row.subject, mood: row.mood_key_do_not_edit, source_type: row.source_type_do_not_edit, citation_url: row.citation_link, quote: row.label_excerpt, section: row.label_section_do_not_edit });
+    row.row_hash_do_not_edit = rowHash("mood", { subject_type: row.subject_type, subject_key: row.subject, mood: row.mood_key_do_not_edit, source_type: row.source_type_do_not_edit, citation_url: row.citation_link, quote: row.label_excerpt, section: row.label_section_do_not_edit, title: row.source });
     return prepareApproved(csvToObjects(toCsv(MOOD_COLUMNS, [row])), { reviewerId: REVIEWER, now: NOW });
   };
   assert.match(forged({ row: { citation_link: "http://dailymed.nlm.nih.gov/x" } }).errors[0].error, /citation_not_https/);
@@ -174,7 +175,7 @@ test("import: food interaction rows need a reviewer-picked mood and keep interac
 
   const selfRef = prep(food, FOOD_COLUMNS, (rows) => {
     rows[0].decision = "Approve"; rows[0].mood_relevance_reviewer_picks_one = "anxiety"; rows[0].interacts_with = "grapefruit";
-    rows[0].row_hash_do_not_edit = rowHash("food", { subject_type: "food", subject_key: "grapefruit", interaction_with: "grapefruit", source_type: "dailymed", citation_url: rows[0].citation_link, quote: rows[0].label_excerpt, section: rows[0].label_section_do_not_edit });
+    rows[0].row_hash_do_not_edit = rowHash("food", { subject_type: "food", subject_key: "grapefruit", interaction_with: "grapefruit", source_type: "dailymed", citation_url: rows[0].citation_link, quote: rows[0].label_excerpt, section: rows[0].label_section_do_not_edit, title: rows[0].source });
   });
   assert.match(selfRef.errors[0].error, /interaction with itself/);
 });
@@ -218,6 +219,71 @@ test("import: a CSV with missing or renamed columns is refused with a clear mess
   assert.throws(() => prepareApproved(csvToObjects(toCsv(cols, mood)), { reviewerId: REVIEWER }), /row_hash_do_not_edit/);
 });
 
+test("import: a column missing from ANY tab stops the run (food tab without Decision / reviewer note)", () => {
+  const { mood, food } = fresh();
+  const moodObjs = csvToObjects(toCsv(MOOD_COLUMNS, mood));
+  const noDecision = FOOD_COLUMNS.filter(([, k]) => k !== "decision");
+  assert.throws(() => prepareApproved([...moodObjs, ...csvToObjects(toCsv(noDecision, food))], { reviewerId: REVIEWER }), /missing column\(s\): decision/);
+  const noNote = MOOD_COLUMNS.filter(([, k]) => k !== "reviewer_note");
+  assert.throws(() => prepareApproved(csvToObjects(toCsv(noNote, mood)), { reviewerId: REVIEWER }), /reviewer_note/);
+  const noBand = MOOD_COLUMNS.filter(([, k]) => k !== "frequency_band_reviewer");
+  assert.throws(() => prepareApproved(csvToObjects(toCsv(noBand, mood)), { reviewerId: REVIEWER }), /frequency_band_reviewer/);
+  const noPick = FOOD_COLUMNS.filter(([, k]) => k !== "mood_relevance_reviewer_picks_one");
+  assert.throws(() => prepareApproved(csvToObjects(toCsv(noPick, food)), { reviewerId: REVIEWER }), /mood_relevance_reviewer_picks_one/);
+});
+
+test("import: two approved rows for the same claim (e.g. same excerpt in two sections) are an error, not a silent drop", () => {
+  const { mood } = fresh();
+  const dupSection = { ...mood[0], id: "M005", label_section_do_not_edit: "warnings" };
+  dupSection.row_hash_do_not_edit = rowHash("mood", { subject_type: dupSection.subject_type, subject_key: dupSection.subject, mood: dupSection.mood_key_do_not_edit, source_type: dupSection.source_type_do_not_edit, citation_url: dupSection.citation_link, quote: dupSection.label_excerpt, section: "warnings", title: dupSection.source });
+  const rows = [{ ...mood[0], decision: "Approve" }, { ...dupSection, decision: "Approve", frequency_band_reviewer: "common", reviewer_note: "Table 2" }];
+  const r = prepareApproved(csvToObjects(toCsv(MOOD_COLUMNS, rows)), { reviewerId: REVIEWER, now: NOW });
+  assert.equal(r.rows.length, 1);
+  assert.match(r.errors[0].error, /same claim as M001/);
+});
+
+test("import: reviewer notes over 500 characters fail instead of being cut", () => {
+  const { mood } = fresh();
+  const r = prep(mood, MOOD_COLUMNS, (rows) => { rows[0].decision = "Approve"; rows[0].reviewer_note = "n".repeat(501); });
+  assert.match(r.errors[0].error, /reviewer note is longer than 500/);
+  const ok = prep(mood, MOOD_COLUMNS, (rows) => { rows[0].decision = "Approve"; rows[0].reviewer_note = "n".repeat(500); });
+  assert.deepEqual(ok.errors, []);
+});
+
+test("import: stored quote is whitespace-normalised", () => {
+  const { mood } = fresh();
+  const r = prep(mood, MOOD_COLUMNS, (rows) => { rows[0].decision = "Approve"; rows[0].label_excerpt = `${rows[0].label_excerpt.replace(" ", "\r\n  ")}  `; });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.rows[0].doc.quote, mood[0].label_excerpt);
+});
+
+test("import: with --rows manifest, an Approve row must exist in the export with the same hash", () => {
+  const { mood, food } = fresh();
+  const manifest = new Map([...mood, ...food].map((r) => [r.id, r.row_hash_do_not_edit]));
+  const rows = mood.map((r, i) => ({ ...r, decision: i === 0 ? "Approve" : "" }));
+  const ok = prepareApproved(csvToObjects(toCsv(MOOD_COLUMNS, rows)), { reviewerId: REVIEWER, now: NOW, manifest });
+  assert.deepEqual(ok.errors, []);
+  // a row invented in the CSV (valid id, valid hash for its own content, but never exported)
+  const forgedQuote = "EXAMPLE: invented sentence.";
+  const f = { ...mood[0], id: "M900", decision: "Approve", label_excerpt: forgedQuote };
+  f.row_hash_do_not_edit = rowHash("mood", { subject_type: f.subject_type, subject_key: f.subject, mood: f.mood_key_do_not_edit, source_type: f.source_type_do_not_edit, citation_url: f.citation_link, quote: forgedQuote, section: f.label_section_do_not_edit, title: f.source });
+  assert.equal(prepareApproved(csvToObjects(toCsv(MOOD_COLUMNS, [f])), { reviewerId: REVIEWER, now: NOW }).errors.length, 0, "without a manifest the self-consistent hash passes");
+  const forged = prepareApproved(csvToObjects(toCsv(MOOD_COLUMNS, [f])), { reviewerId: REVIEWER, now: NOW, manifest });
+  assert.match(forged.errors[0].error, /not in the exported rows file/);
+});
+
+test("food rows: prototype-chain keys are not foods", () => {
+  const { food } = fresh();
+  const r = prep(food, FOOD_COLUMNS, (rows) => { rows[0].decision = "Approve"; rows[0].subject = "constructor"; rows[0].mood_relevance_reviewer_picks_one = "anxiety"; });
+  assert.match(r.errors[0].error, /unknown food/);
+});
+
+test("csv: text after a closing quote, duplicate headers and over-wide rows are rejected", () => {
+  assert.throws(() => parseCsv('a,b\n"foo"bar,x'), /right after a closing quote/);
+  assert.throws(() => csvToObjects("ID,id\nM001,x"), /duplicate column/);
+  assert.throws(() => csvToObjects("a,b\n1,2,3"), /more cells than the header/);
+});
+
 function cli(args, env = {}) {
   return spawnSync(process.execPath, ["--experimental-strip-types", IMPORTER, ...args], { encoding: "utf8", env: { PATH: process.env.PATH, ...env } });
 }
@@ -242,12 +308,19 @@ test("cli: dry-run by default writes only the local plan; any error exits 2 and 
   assert.equal(plan.dry_run, true);
   assert.equal(plan.rows.length, 2);
 
+  const rowsJson = path.join(tmp, "rows.json");
+  fs.writeFileSync(rowsJson, JSON.stringify(fresh()));
+  const withRows = cli(["--csv", moodCsv, "--csv", foodCsv, "--reviewer-id", REVIEWER, "--out", path.join(tmp, "plan-rows.json"), "--rows", rowsJson]);
+  assert.equal(withRows.status, 0, withRows.stderr);
+
   // an --apply without --owner-approved is refused
   assert.equal(cli(["--csv", moodCsv, "--reviewer-id", REVIEWER, "--out", out, "--apply"]).status, 1);
   // --apply with approval but no API key stops before any network or SDK use
   const noKey = cli(["--csv", moodCsv, "--reviewer-id", REVIEWER, "--out", out, "--apply", "--owner-approved"]);
   assert.equal(noKey.status, 1);
   assert.match(noKey.stderr, /APPWRITE_API_KEY required/);
+  const stale = JSON.parse(fs.readFileSync(out, "utf8"));
+  assert.equal(stale.dry_run, true, "a refused --apply must not leave a non-dry-run plan behind");
 
   // a broken Approve row: exit 2, no plan file written
   mood[0].label_excerpt = "tampered";

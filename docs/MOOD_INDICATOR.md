@@ -130,9 +130,10 @@ The label dry-run (`pnpm run mood:research:dry`) finds mood and food-interaction
 2. The reviewer sets **Decision** (Approve / Reject / Edit) per row. For mood rows the frequency band cell starts empty and is filled only
    from the label table (a note saying where is required). For food rows the reviewer picks the one mood the interaction is relevant to.
 3. Export each tab as CSV, then dry-run the import (default; touches nothing):
-   `pnpm run mood:review:import -- --csv mood.csv --csv food.csv --reviewer-id <appwrite user id>`.
-   Only **Approve** rows are prepared; Reject / Edit / blank are counted and skipped. A row whose subject, excerpt, link or section
-   changed after export is refused; every claim must pass `claimProblem()` (allowed source, https link on the source's own host,
+   `pnpm run mood:review:import -- --csv mood.csv --csv food.csv --reviewer-id <appwrite user id> --rows review-rows.json`
+   (`--rows` is the file from step 1; with it, each Approve row must also exist in the export with the same hash).
+   Only **Approve** rows are prepared; Reject / Edit / blank are counted and skipped. A row whose subject, excerpt, link, section or title
+   changed after export is refused, as is a column deleted or renamed in any tab and two approved rows for the same claim; every claim must pass `claimProblem()` (allowed source, https link on the source's own host,
    reviewer set). Any invalid Approve row ⇒ exit 2 and nothing is written. The plan is written to `artifacts/mood-research/`.
 4. Writing to `mood_research_claims` needs the owner's explicit approval: `APPWRITE_API_KEY=… pnpm run mood:review:import -- … --apply --owner-approved`.
    Row ids are deterministic (`mc_<hash>`), so a re-run skips rows that exist. Scores are never set by the import.
