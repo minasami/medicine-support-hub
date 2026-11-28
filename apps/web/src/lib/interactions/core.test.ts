@@ -191,7 +191,7 @@ test("EXAMPLE DATA: loader refuses files with unreviewed records and accepts app
   resetInteractionsCacheForTesting();
   assert.equal(await loadInteractions(fake(EXAMPLE_DATASET)), null); // contains a pending_review record
   resetInteractionsCacheForTesting();
-  const approvedOnly = { ...EXAMPLE_DATASET, records: EXAMPLE_DATASET.records.filter((r) => r.review_status === "approved") };
+  const approvedOnly = { ...EXAMPLE_DATASET, disclaimer: { en: "EXAMPLE: educational, not medical advice.", ar: "مثال" }, records: EXAMPLE_DATASET.records.filter((r) => r.review_status === "approved") };
   const loaded = await loadInteractions(fake(approvedOnly));
   assert.ok(loaded && loaded.index.byPair.size > 0);
   resetInteractionsCacheForTesting();

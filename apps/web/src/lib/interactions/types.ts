@@ -91,6 +91,8 @@ export interface SourceLicense {
 export interface InteractionDataset {
   schema_version: 1;
   generated_at: string;
+  /** Present on published files; the UI always shows its own disclaimer too. */
+  disclaimer?: { en: string; ar: string };
   sources: SourceLicense[];
   /** Subject keys whose official sources were actually checked (per type). */
   coverage: Partial<Record<SubjectType, string[]>>;

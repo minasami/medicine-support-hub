@@ -30,8 +30,13 @@ Egyptian brands map to ingredients through the catalog's `scientific_name`.
    - Normalizes with **RxNorm** (RxCUI, IN name) and gets ATC classes from **RxClass**; skips vitamins/minerals/antiseptics/emollients (ATC A11/A12/D02/D08/M02/G02B…) and ingredients without a US label.
    - Fetches one current **FDA label** per ingredient from **openFDA** (Rx label preferred), cites it with its **DailyMed** set id.
    - Extracts candidates with fixed rules (below). Every record is `pending_review`, `last_reviewed: null`.
-2. Pharmacist reviews the JSON and writes `docs/interactions/review-decisions.json` (approve/reject per record, optional severity/management/effect/mechanism override, reviewer + date, plus `"_reviewed_ingredients": [...]` for ingredients whose label and excluded mentions were checked).
-3. `pnpm run interactions:publish -- --decisions docs/interactions/review-decisions.json --write` publishes **approved records only**, validated (citations, deterministic ids, no dose text, reviewer + date).
+2. Pharmacist review — two interchangeable ways (see [review-sheet.md](./review-sheet.md)):
+   - **Review sheet (recommended):** `pnpm run interactions:review-sheet` writes `candidates.csv` + `ingredients.csv`; `python3 scripts/interactions/build_review_xlsx.py` builds the workbook for Google Sheets. The pharmacist sets Decision = Approve / Reject / Edit per row and marks fully reviewed ingredients, then exports both tabs as CSV.
+   - **JSON decisions:** `docs/interactions/review-decisions.json` (approve/reject/edit per record id, optional `severity` and `clinical_effect` override, `"_reviewed_ingredients": [...]`).
+3. Publish — **only rows marked Approve are written** (reject, edit and blank never are):
+   - From the sheet CSVs: `pnpm run interactions:publish-csv -- --candidates candidates.csv --ingredients ingredients.csv --reviewed-by "Name" [--review-date YYYY-MM-DD]` (dry run; add `--write` to write `apps/web/public/data/interactions/interactions.v1.json`).
+   - From JSON: `pnpm run interactions:publish -- --decisions docs/interactions/review-decisions.json --write`.
+   - Both validate (citations, deterministic ids, no dose text, no "safe" claims in edited text, reviewer + date, educational disclaimer embedded). Any problem stops the run and nothing is written.
    - An ingredient is published as covered only when **every** candidate involving it is approved or rejected, so a pending contraindication can never turn into "No known interaction found".
    - Class matches (`match_type: "class"`) are skipped unless `--allow-class-matches` is passed after the WHO ATC terms are confirmed.
    - The app refuses a file that contains any non-approved record or no records at all, and fetches it with `cache: "no-cache"`.
