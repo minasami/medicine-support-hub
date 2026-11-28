@@ -9,30 +9,30 @@
  "stats": {
   "ingredients": 100,
   "with_label": 100,
-  "records": 689,
+  "records": 681,
   "by_kind": {
    "drug_alcohol": 27,
-   "drug_condition": 214,
-   "drug_drug": 409,
+   "drug_condition": 212,
+   "drug_drug": 403,
    "drug_food": 17,
    "drug_lab": 15,
    "drug_supplement": 7
   },
   "by_severity": {
-   "moderate": 420,
+   "moderate": 415,
    "major": 175,
-   "contraindicated": 79,
+   "contraindicated": 76,
    "minor": 15
   },
   "by_match_type": {
-   "name": 452,
-   "class": 237
+   "name": 449,
+   "class": 232
   },
-  "excluded_mentions": 2177,
+  "excluded_mentions": 2150,
   "excluded_by_reason": {
-   "condition_without_caution_wording": 872,
-   "population_section_not_restrictive": 601,
-   "no_coadministration_context": 566,
+   "condition_without_caution_wording": 857,
+   "population_section_not_restrictive": 593,
+   "no_coadministration_context": 562,
    "hypersensitivity_statement": 48,
    "negative_statement": 90
   },
@@ -160,7 +160,7 @@
   {
    "key": "caffeine",
    "aliases": [],
-   "products": 248,
+   "products": 246,
    "rxcui": "1886",
    "rxnorm_name": "caffeine",
    "raw_spellings": [
@@ -997,6 +997,63 @@
      "warnings_and_cautions",
      "pregnancy",
      "nursing_mothers"
+    ]
+   }
+  },
+  {
+   "key": "sodium_bicarbonate",
+   "aliases": [],
+   "products": 99,
+   "rxcui": "36676",
+   "rxnorm_name": "sodium bicarbonate",
+   "raw_spellings": [
+    "SODIUM BICARBONATE",
+    "SODIUM BICARBONATE 500MG",
+    "SODIUM BICARBONATE 1680 MG"
+   ],
+   "sample_brands": [
+    {
+     "canonical_id": 10661,
+     "name_en": "ALKA 10 SACHETS",
+     "name_ar": "‫الكا 10 اكياس‬"
+    },
+    {
+     "canonical_id": 10663,
+     "name_en": "ALKA-MISR ALKALINE WASH PD. 12 SACHETS",
+     "name_ar": "‫الكا-مصر غسول قلوي بودرة 12 كيس‬"
+    },
+    {
+     "canonical_id": 10664,
+     "name_en": "ALKALINE WASH (SAP) SACHET. (N/A)",
+     "name_ar": "ألكاليني واش"
+    },
+    {
+     "canonical_id": 10665,
+     "name_en": "ALKAMENT 12 SACHET.",
+     "name_ar": "‫الكامينت 12 كيس‬"
+    },
+    {
+     "canonical_id": 10670,
+     "name_en": "ALKAPOWDER ALKALINE POWDER 12 SACHETS (N/A)",
+     "name_ar": "ألكابوودير ألكاليني"
+    }
+   ],
+   "atc": [
+    "B05CB",
+    "B05XA"
+   ],
+   "label": {
+    "set_id": "5ae65432-04a1-4b6b-8536-2535064fc782",
+    "effective_time": "20261015",
+    "product_type": "rx",
+    "brand": "SODIUM BICARBONATE",
+    "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5ae65432-04a1-4b6b-8536-2535064fc782",
+    "sections": [
+     "contraindications",
+     "drug_interactions",
+     "warnings",
+     "precautions",
+     "pregnancy"
     ]
    }
   },
@@ -5591,78 +5648,53 @@
      "nursing_mothers"
     ]
    }
-  },
-  {
-   "key": "carvedilol",
-   "aliases": [],
-   "products": 33,
-   "rxcui": "20352",
-   "rxnorm_name": "carvedilol",
-   "raw_spellings": [
-    "CARVEDILOL"
-   ],
-   "sample_brands": [
-    {
-     "canonical_id": 13672,
-     "name_en": "CARDILOL 25MG 30 TAB.",
-     "name_ar": "‫كارديلول 25 مجم 30 قرص‬"
-    },
-    {
-     "canonical_id": 13673,
-     "name_en": "CARDILOL 6.25MG 30 TAB.",
-     "name_ar": "‫كارديلول 6.25 مجم 30 قرص‬"
-    },
-    {
-     "canonical_id": 13728,
-     "name_en": "CARIVALAN 12.5/5MG 28 F.C. TABS.",
-     "name_ar": "‫كاريفالان 12.5/5مجم 28 قرص‬"
-    },
-    {
-     "canonical_id": 13729,
-     "name_en": "CARIVALAN 12.5/7.5MG 28 F.C. TABS.",
-     "name_ar": "‫كاريفالان 12.5/7.5مجم 28 قرص‬"
-    },
-    {
-     "canonical_id": 13730,
-     "name_en": "CARIVALAN 6.25/5MG 28 F.C. TABS.",
-     "name_ar": "‫كاريفالان 6.25/5مجم 28 قرص‬"
-    }
-   ],
-   "atc": [
-    "C07AG"
-   ],
-   "label": {
-    "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-    "effective_time": "20261028",
-    "product_type": "rx",
-    "brand": "CARVEDILOL",
-    "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-    "sections": [
-     "contraindications",
-     "drug_interactions",
-     "warnings_and_cautions",
-     "pregnancy",
-     "nursing_mothers"
-    ]
-   }
   }
  ],
  "unresolved_candidates": [
   {
+   "key": "vitamin_d3",
+   "products": 479,
+   "rxcui": "1244014",
+   "reason": "no ATC class"
+  },
+  {
+   "key": "vitamin_b12",
+   "products": 369,
+   "rxcui": "11248",
+   "reason": "no FDA label in openFDA"
+  },
+  {
+   "key": "vitamin_b6",
+   "products": 338,
+   "rxcui": "42954",
+   "reason": "no ATC class"
+  },
+  {
    "key": "lactoferrin",
-   "products": 273,
+   "products": 270,
    "rxcui": "1425933",
    "reason": "no ATC class"
   },
   {
+   "key": "vitamin_b1",
+   "products": 223,
+   "rxcui": "10454",
+   "reason": "non-medicine ATC A11DA"
+  },
+  {
    "key": "glucosamine",
-   "products": 189,
+   "products": 188,
    "rxcui": "4845",
    "reason": "no FDA label in openFDA"
   },
   {
-   "key": "olive_oil",
+   "key": "b12",
    "products": 160,
+   "reason": "no RxNorm IN match"
+  },
+  {
+   "key": "olive_oil",
+   "products": 159,
    "rxcui": "1309250",
    "reason": "no ATC class"
   },
@@ -5694,12 +5726,6 @@
    "key": "eucalyptus",
    "products": 135,
    "rxcui": "319781",
-   "reason": "no ATC class"
-  },
-  {
-   "key": "vitamin_k",
-   "products": 134,
-   "rxcui": "11258",
    "reason": "no ATC class"
   },
   {
@@ -5737,9 +5763,27 @@
    "reason": "no ATC class"
   },
   {
+   "key": "vit_d3",
+   "products": 89,
+   "rxcui": "1244014",
+   "reason": "no ATC class"
+  },
+  {
+   "key": "vitamin_b2",
+   "products": 89,
+   "rxcui": "9346",
+   "reason": "no FDA label in openFDA"
+  },
+  {
    "key": "msm",
    "products": 88,
    "rxcui": "23247",
+   "reason": "no ATC class"
+  },
+  {
+   "key": "omega_3",
+   "products": 88,
+   "rxcui": "4301",
    "reason": "no ATC class"
   },
   {
@@ -5747,11 +5791,6 @@
    "products": 86,
    "rxcui": "1305642",
    "reason": "no ATC class"
-  },
-  {
-   "key": "milk_formula_stage",
-   "products": 85,
-   "reason": "no RxNorm IN match"
   },
   {
    "key": "trypsin",
@@ -5784,7 +5823,7 @@
   },
   {
    "key": "almond_oil",
-   "products": 73,
+   "products": 72,
    "rxcui": "1305638",
    "reason": "no ATC class"
   },
@@ -5894,22 +5933,22 @@
    "reason": "no FDA label in openFDA"
   },
   {
+   "key": "vit_b6",
+   "products": 60,
+   "rxcui": "42954",
+   "reason": "no ATC class"
+  },
+  {
+   "key": "vitamin_k2",
+   "products": 59,
+   "rxcui": "42781",
+   "reason": "no ATC class"
+  },
+  {
    "key": "ginkgo_biloba",
    "products": 57,
    "rxcui": "236809",
    "reason": "no ATC class"
-  },
-  {
-   "key": "alpha_lipoic_acid",
-   "products": 54,
-   "rxcui": "618060",
-   "reason": "no ATC class"
-  },
-  {
-   "key": "pyridoxine",
-   "products": 54,
-   "rxcui": "684879",
-   "reason": "non-medicine ATC A11HA"
   },
   {
    "key": "sulbactam",
@@ -5923,9 +5962,21 @@
    "reason": "no RxNorm IN match"
   },
   {
+   "key": "pyridoxine",
+   "products": 53,
+   "rxcui": "684879",
+   "reason": "non-medicine ATC A11HA"
+  },
+  {
    "key": "shea_butter",
    "products": 53,
    "rxcui": "1310571",
+   "reason": "no ATC class"
+  },
+  {
+   "key": "alpha_lipoic_acid",
+   "products": 52,
+   "rxcui": "618060",
    "reason": "no ATC class"
   },
   {
@@ -5935,15 +5986,10 @@
    "reason": "non-medicine ATC A11DA"
   },
   {
-   "key": "whey_protein",
+   "key": "vit_b12",
    "products": 51,
-   "reason": "no RxNorm IN match"
-  },
-  {
-   "key": "thyme_oil",
-   "products": 49,
-   "rxcui": "90950",
-   "reason": "no ATC class"
+   "rxcui": "11248",
+   "reason": "no FDA label in openFDA"
   },
   {
    "key": "vildagliptin",
@@ -5952,10 +5998,9 @@
    "reason": "no FDA label in openFDA"
   },
   {
-   "key": "folate",
-   "products": 48,
-   "rxcui": "62356",
-   "reason": "no ATC class"
+   "key": "whey_protein",
+   "products": 49,
+   "reason": "no RxNorm IN match"
   },
   {
    "key": "ginger",
@@ -5964,26 +6009,15 @@
    "reason": "no ATC class"
   },
   {
-   "key": "pantothenic_acid",
+   "key": "thyme_oil",
    "products": 48,
-   "rxcui": "7891",
+   "rxcui": "90950",
    "reason": "no ATC class"
-  },
-  {
-   "key": "dapoxetine",
-   "products": 46,
-   "reason": "no RxNorm IN match"
   },
   {
    "key": "glycolic_acid",
    "products": 46,
    "rxcui": "70603",
-   "reason": "no ATC class"
-  },
-  {
-   "key": "alpha_amylase",
-   "products": 45,
-   "rxcui": "560",
    "reason": "no ATC class"
   },
   {
@@ -5998,6 +6032,17 @@
    "reason": "no RxNorm IN match"
   },
   {
+   "key": "alpha_amylase",
+   "products": 44,
+   "rxcui": "560",
+   "reason": "no ATC class"
+  },
+  {
+   "key": "dapoxetine",
+   "products": 44,
+   "reason": "no RxNorm IN match"
+  },
+  {
    "key": "rosemary",
    "products": 44,
    "rxcui": "1314597",
@@ -6008,12 +6053,6 @@
    "products": 43,
    "rxcui": "3289",
    "reason": "no FDA label in openFDA"
-  },
-  {
-   "key": "lactic_acid",
-   "products": 43,
-   "rxcui": "114202",
-   "reason": "no ATC class"
   },
   {
    "key": "peppermint",
@@ -6034,9 +6073,9 @@
    "reason": "no FDA label in openFDA"
   },
   {
-   "key": "vitamins_b",
+   "key": "lactic_acid",
    "products": 42,
-   "rxcui": "11251",
+   "rxcui": "114202",
    "reason": "no ATC class"
   },
   {
@@ -6044,6 +6083,12 @@
    "products": 41,
    "rxcui": "11256",
    "reason": "non-medicine ATC A11HA"
+  },
+  {
+   "key": "folate",
+   "products": 39,
+   "rxcui": "62356",
+   "reason": "no ATC class"
   },
   {
    "key": "green_tea_extract",
@@ -6067,6 +6112,12 @@
    "key": "methylcobalamin",
    "products": 38,
    "rxcui": "29421",
+   "reason": "no FDA label in openFDA"
+  },
+  {
+   "key": "vitamin_k1",
+   "products": 38,
+   "rxcui": "8308",
    "reason": "no FDA label in openFDA"
   },
   {
@@ -6094,10 +6145,10 @@
    "reason": "no FDA label in openFDA"
   },
   {
-   "key": "zinc_pyrithione",
+   "key": "vit_b1",
    "products": 37,
-   "rxcui": "39952",
-   "reason": "non-medicine ATC D11AX"
+   "rxcui": "10454",
+   "reason": "non-medicine ATC A11DA"
   },
   {
    "key": "ambroxol",
@@ -6124,6 +6175,12 @@
    "reason": "no FDA label in openFDA"
   },
   {
+   "key": "pantothenic_acid",
+   "products": 35,
+   "rxcui": "7891",
+   "reason": "no ATC class"
+  },
+  {
    "key": "alfacalcidol",
    "products": 34,
    "rxcui": "12062",
@@ -6148,11 +6205,6 @@
    "reason": "no FDA label in openFDA"
   },
   {
-   "key": "sea_water",
-   "products": 34,
-   "reason": "no RxNorm IN match"
-  },
-  {
    "key": "skimmed_milk",
    "products": 34,
    "rxcui": "1310587",
@@ -6162,6 +6214,12 @@
    "key": "sucrose",
    "products": 34,
    "rxcui": "10159",
+   "reason": "no ATC class"
+  },
+  {
+   "key": "vitamin_k",
+   "products": 34,
+   "rxcui": "11258",
    "reason": "no ATC class"
   }
  ],
@@ -7449,13 +7507,6 @@
   },
   {
    "label": "diclofenac",
-   "other": "medicine_ingredient:carvedilol",
-   "section": "precautions",
-   "reason": "no_coadministration_context",
-   "sentence": "ACE Inhibitors, Angiotensin Receptor Blockers, and Beta-Blockers Clinical Impact: NSAIDs may diminish the antihypertensive effect of angiotensin converting enzyme (ACE) inhibitors, angiotensin receptor blockers (ARBs), or beta-blockers (including propranolol)."
-  },
-  {
-   "label": "diclofenac",
    "other": "condition:renal_impairment",
    "section": "precautions",
    "reason": "condition_without_caution_wording",
@@ -8265,11 +8316,18 @@
    "section": "precautions",
    "reason": "no_coadministration_context",
    "sentence": "However, because bleeding has been reported when ibuprofen tablets and other NSAIDs have been administered to patients on coumarin-type anticoagulants, the physician should be cautious when administering ibuprofen tablets to patients on anticoagulants."
+  },
+  {
+   "label": "ibuprofen",
+   "other": "medicine_ingredient:apixaban",
+   "section": "precautions",
+   "reason": "no_coadministration_context",
+   "sentence": "However, because bleeding has been reported when ibuprofen tablets and other NSAIDs have been administered to patients on coumarin-type anticoagulants, the physician should be cautious when administering ibuprofen tablets to patients on anticoagulants."
   }
  ],
  "dataset": {
   "schema_version": 1,
-  "generated_at": "2026-11-28T13:33:06.342Z",
+  "generated_at": "2026-11-28T13:49:20.754Z",
   "sources": [
    {
     "id": "openfda_label",
@@ -8368,7 +8426,6 @@
     "caffeine",
     "candesartan_cilexetil",
     "carbamazepine",
-    "carvedilol",
     "cefadroxil",
     "cefalexin",
     "cefepime",
@@ -8443,6 +8500,7 @@
     "salbutamol",
     "sildenafil",
     "simvastatin",
+    "sodium_bicarbonate",
     "tadalafil",
     "theophylline",
     "timolol",
@@ -9555,49 +9613,6 @@
       "title": "Budesonide Inhalation Suspension (budesonide) — FDA label",
       "set_id": "c52c5382-1400-44b9-95be-a30e1cf706da",
       "effective": "20260610",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "warnings_and_cautions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "name",
-    "flags": []
-   },
-   {
-    "id": "drug_condition:condition:asthma|medicine_ingredient:carvedilol",
-    "kind": "drug_condition",
-    "a": {
-     "type": "condition",
-     "key": "asthma"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "severity": "contraindicated",
-    "severity_basis": "label_section:contraindications",
-    "mechanism": null,
-    "clinical_effect": "4 CONTRAINDICATIONS Carvedilol is contraindicated in the following conditions: Bronchial asthma or related bronchospastic conditions.",
-    "management": "( 5.2 , 5.3 , 5.4 ) Non-allergic bronchospasm (e.g., chronic bronchitis and emphysema): Avoid β-blockers.",
-    "source_excerpt": "4 CONTRAINDICATIONS Carvedilol is contraindicated in the following conditions: Bronchial asthma or related bronchospastic conditions.",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-      "title": "CARVEDILOL (carvedilol) — FDA label",
-      "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-      "effective": "20261028",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "contraindications"
-     },
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-      "title": "CARVEDILOL (carvedilol) — FDA label",
-      "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-      "effective": "20261028",
       "license": "Public domain (FDA SPL via openFDA, CC0)",
       "section": "warnings_and_cautions"
      }
@@ -12350,49 +12365,6 @@
     "flags": []
    },
    {
-    "id": "drug_condition:condition:heart_failure|medicine_ingredient:carvedilol",
-    "kind": "drug_condition",
-    "a": {
-     "type": "condition",
-     "key": "heart_failure"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "severity": "contraindicated",
-    "severity_basis": "label_section:contraindications",
-    "mechanism": null,
-    "clinical_effect": "Patients with cardiogenic shock or who have decompensated heart failure requiring the use of intravenous inotropic therapy.",
-    "management": "Because coronary artery disease is common and may be unrecognized, it may be prudent not to discontinue therapy with carvedilol abruptly even in patients treated only for hypertension or heart failure.",
-    "source_excerpt": "Patients with cardiogenic shock or who have decompensated heart failure requiring the use of intravenous inotropic therapy.",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-      "title": "CARVEDILOL (carvedilol) — FDA label",
-      "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-      "effective": "20261028",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "contraindications"
-     },
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-      "title": "CARVEDILOL (carvedilol) — FDA label",
-      "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-      "effective": "20261028",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "warnings_and_cautions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "name",
-    "flags": []
-   },
-   {
     "id": "drug_condition:condition:heart_failure|medicine_ingredient:ciprofloxacin",
     "kind": "drug_condition",
     "a": {
@@ -12899,6 +12871,40 @@
     "flags": []
    },
    {
+    "id": "drug_condition:condition:heart_failure|medicine_ingredient:sodium_bicarbonate",
+    "kind": "drug_condition",
+    "a": {
+     "type": "condition",
+     "key": "heart_failure"
+    },
+    "b": {
+     "type": "medicine_ingredient",
+     "key": "sodium_bicarbonate"
+    },
+    "severity": "moderate",
+    "severity_basis": "label_section:precautions (default)",
+    "mechanism": null,
+    "clinical_effect": "The potentially large loads of sodium given with bicarbonate require that caution be exercised in the use of sodium bicarbonate in patients with congestive heart failure or other edematous or sodium- retaining states, as well as in patients with oliguria or anuria.",
+    "management": "The potentially large loads of sodium given with bicarbonate require that caution be exercised in the use of sodium bicarbonate in patients with congestive heart failure or other edematous or sodium- retaining states, as well as in patients with oliguria or anuria.",
+    "source_excerpt": "The potentially large loads of sodium given with bicarbonate require that caution be exercised in the use of sodium bicarbonate in patients with congestive heart failure or other edematous or sodium- retaining states, as well as in patients with oliguria or anuria.",
+    "citations": [
+     {
+      "source": "fda_label",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5ae65432-04a1-4b6b-8536-2535064fc782",
+      "title": "SODIUM BICARBONATE (sodium bicarbonate) — FDA label",
+      "set_id": "5ae65432-04a1-4b6b-8536-2535064fc782",
+      "effective": "20261015",
+      "license": "Public domain (FDA SPL via openFDA, CC0)",
+      "section": "precautions"
+     }
+    ],
+    "last_reviewed": null,
+    "review_status": "pending_review",
+    "reviewed_by": null,
+    "match_type": "name",
+    "flags": []
+   },
+   {
     "id": "drug_condition:condition:heart_failure|medicine_ingredient:tadalafil",
     "kind": "drug_condition",
     "a": {
@@ -13217,40 +13223,6 @@
       "effective": "20260812",
       "license": "Public domain (FDA SPL via openFDA, CC0)",
       "section": "precautions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "name",
-    "flags": []
-   },
-   {
-    "id": "drug_condition:condition:hepatic_impairment|medicine_ingredient:carvedilol",
-    "kind": "drug_condition",
-    "a": {
-     "type": "condition",
-     "key": "hepatic_impairment"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "severity": "contraindicated",
-    "severity_basis": "label_section:contraindications",
-    "mechanism": null,
-    "clinical_effect": "Patients with severe hepatic impairment.",
-    "management": null,
-    "source_excerpt": "Patients with severe hepatic impairment.",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-      "title": "CARVEDILOL (carvedilol) — FDA label",
-      "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-      "effective": "20261028",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "contraindications"
      }
     ],
     "last_reviewed": null,
@@ -14636,42 +14608,6 @@
     "flags": []
    },
    {
-    "id": "drug_condition:condition:pregnancy|medicine_ingredient:carvedilol",
-    "kind": "drug_condition",
-    "a": {
-     "type": "condition",
-     "key": "pregnancy"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "severity": "major",
-    "severity_basis": "label_section:pregnancy restrictive wording",
-    "mechanism": null,
-    "clinical_effect": "In rats, the no-effect level for embryo-fetal toxicity was [dose information omitted — see the official label or ask your pharmacist] per kg per day (10 times the MRHD as mg per m2); in rabbits, it was [dose information omitted — see the official label or ask your pharmacist] per kg per day (5 times the MRHD as mg per m2).",
-    "management": null,
-    "source_excerpt": "In rats, the no-effect level for embryo-fetal toxicity was [dose information omitted — see the official label or ask your pharmacist] per kg per day (10 times the MRHD as mg per m2); in rabbits, it was [dose information omitted — see the official label or ask your pharmacist] per kg per day (5 times the MRHD as mg per m2).",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-      "title": "CARVEDILOL (carvedilol) — FDA label",
-      "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-      "effective": "20261028",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "pregnancy"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "name",
-    "flags": [
-     "dose_text_redacted"
-    ]
-   },
-   {
     "id": "drug_condition:condition:pregnancy|medicine_ingredient:cetirizine",
     "kind": "drug_condition",
     "a": {
@@ -16026,6 +15962,40 @@
       "title": "simvastatin (simvastatin) — FDA label",
       "set_id": "56456210-2db5-4f0d-e054-00144ff8d46c",
       "effective": "20241226",
+      "license": "Public domain (FDA SPL via openFDA, CC0)",
+      "section": "pregnancy"
+     }
+    ],
+    "last_reviewed": null,
+    "review_status": "pending_review",
+    "reviewed_by": null,
+    "match_type": "name",
+    "flags": []
+   },
+   {
+    "id": "drug_condition:condition:pregnancy|medicine_ingredient:sodium_bicarbonate",
+    "kind": "drug_condition",
+    "a": {
+     "type": "condition",
+     "key": "pregnancy"
+    },
+    "b": {
+     "type": "medicine_ingredient",
+     "key": "sodium_bicarbonate"
+    },
+    "severity": "major",
+    "severity_basis": "label_section:pregnancy restrictive wording",
+    "mechanism": null,
+    "clinical_effect": "It is also not known whether sodium bicarbonate can cause fetal harm when administered to a pregnant woman or can affect reproduction capacity.",
+    "management": null,
+    "source_excerpt": "It is also not known whether sodium bicarbonate can cause fetal harm when administered to a pregnant woman or can affect reproduction capacity.",
+    "citations": [
+     {
+      "source": "fda_label",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5ae65432-04a1-4b6b-8536-2535064fc782",
+      "title": "SODIUM BICARBONATE (sodium bicarbonate) — FDA label",
+      "set_id": "5ae65432-04a1-4b6b-8536-2535064fc782",
+      "effective": "20261015",
       "license": "Public domain (FDA SPL via openFDA, CC0)",
       "section": "pregnancy"
      }
@@ -17588,42 +17558,6 @@
      "class:calcium_channel_blockers",
      "dose_text_redacted",
      "sentence_lists_many_drugs"
-    ]
-   },
-   {
-    "id": "drug_drug:medicine_ingredient:amlodipine|medicine_ingredient:carvedilol",
-    "kind": "drug_drug",
-    "a": {
-     "type": "medicine_ingredient",
-     "key": "amlodipine"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "severity": "moderate",
-    "severity_basis": "label_section:drug_interactions (default)",
-    "mechanism": null,
-    "clinical_effect": "( 7.6 ) Verapamil- or diltiazem-type calcium channel blockers may affect ECG and/or blood pressure.",
-    "management": "As with other β -blockers, if is administered with calcium channel blockers of the verapamil or diltiazem type, it is recommended that ECG and blood pressure be monitored.",
-    "source_excerpt": "( 7.6 ) Verapamil- or diltiazem-type calcium channel blockers may affect ECG and/or blood pressure.",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-      "title": "CARVEDILOL (carvedilol) — FDA label",
-      "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-      "effective": "20261028",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "drug_interactions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "class",
-    "flags": [
-     "class:calcium_channel_blockers"
     ]
    },
    {
@@ -23025,300 +22959,6 @@
     ]
    },
    {
-    "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:diclofenac",
-    "kind": "drug_drug",
-    "a": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "diclofenac"
-    },
-    "severity": "moderate",
-    "severity_basis": "label_section:drug_interactions (default)",
-    "mechanism": "ACE Inhibitors, Angiotensin Receptor Blockers, and Beta-Blockers Clinical Impact: NSAIDs may diminish the antihypertensive effect of angiotensin converting enzyme (ACE) inhibitors, angiotensin receptor blockers (ARBs), or beta-blockers (including propranolol).",
-    "clinical_effect": "NSAIDs may diminish the antihypertensive effect of angiotensin converting enzyme (ACE) inhibitors, angiotensin receptor blockers (ARBs), or beta-blockers (including propranolol). In patients who are elderly, volume-depleted (including those on diuretic therapy), or have renal impairment, co-administration of an NSAID with ACE inhibitors or ARBs may result in deterioration of renal function, including possible acute renal failure. These effects are usually reversible",
-    "management": "During concomitant use of diclofenac and ACE-inhibitors, ARBs, or betablockers, monitor blood pressure to ensure that the desired blood pressure is obtained. During concomitant use of diclofenac and ACE-inhibitors or ARBs in patients who are elderly, volume-depleted, or have impaired renal function, monitor for signs of worsening renal function ( see WARNINGS; Renal Toxicity and Hyperkalemia ). When these drugs are administered concomitantly, patients should be adequately hydrated. Assess renal function at the beginning of the concomitant treatment and periodically thereafter. Diuretics",
-    "source_excerpt": "ACE Inhibitors, Angiotensin Receptor Blockers, and Beta-Blockers Clinical Impact: NSAIDs may diminish the antihypertensive effect of angiotensin converting enzyme (ACE) inhibitors, angiotensin receptor blockers (ARBs), or beta-blockers (including propranolol).",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=10991fe6-fafd-49af-9684-83b447c19c67",
-      "title": "Diclofenac Sodium Delayed Release (diclofenac) — FDA label",
-      "set_id": "10991fe6-fafd-49af-9684-83b447c19c67",
-      "effective": "20260629",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "drug_interactions"
-     },
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=10991fe6-fafd-49af-9684-83b447c19c67",
-      "title": "Diclofenac Sodium Delayed Release (diclofenac) — FDA label",
-      "set_id": "10991fe6-fafd-49af-9684-83b447c19c67",
-      "effective": "20260629",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "precautions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "class",
-    "flags": [
-     "class:beta_blockers"
-    ]
-   },
-   {
-    "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:escitalopram",
-    "kind": "drug_drug",
-    "a": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "escitalopram"
-    },
-    "severity": "moderate",
-    "severity_basis": "label_section:drug_interactions (default)",
-    "mechanism": null,
-    "clinical_effect": "7.20 Metoprolol Administration of [dose information omitted — see the official label or ask your pharmacist] escitalopram oxalate for 21 days in healthy volunteers resulted in a 50% increase in C max and 82% increase in AUC of the beta-adrenergic blocker metoprolol (given in a single dose of [dose information omitted — see the official label or ask your pharmacist]).",
-    "management": null,
-    "source_excerpt": "7.20 Metoprolol Administration of [dose information omitted — see the official label or ask your pharmacist] escitalopram oxalate for 21 days in healthy volunteers resulted in a 50% increase in C max and 82% increase in AUC of the beta-adrenergic blocker metoprolol (given in a single dose of [dose information omitted — see the official label or ask your pharmacist]).",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=4a645652-ae1f-3811-e054-00144ff8d46c",
-      "title": "Escitalopram (escitalopram) — FDA label",
-      "set_id": "4a645652-ae1f-3811-e054-00144ff8d46c",
-      "effective": "20240718",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "drug_interactions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "class",
-    "flags": [
-     "class:beta_blockers",
-     "dose_text_redacted"
-    ]
-   },
-   {
-    "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:fluconazole",
-    "kind": "drug_drug",
-    "a": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "fluconazole"
-    },
-    "severity": "moderate",
-    "severity_basis": "label_section:drug_interactions (default)",
-    "mechanism": "The concomitant administration of amiodarone or other CYP2C9 inhibitors such as fluconazole with Carvedilol may enhance the β-blocking activity, resulting in further slowing of the heart rate or cardiac conduction.",
-    "clinical_effect": "The concomitant administration of amiodarone or other CYP2C9 inhibitors such as fluconazole with Carvedilol may enhance the β-blocking activity, resulting in further slowing of the heart rate or cardiac conduction.",
-    "management": null,
-    "source_excerpt": "The concomitant administration of amiodarone or other CYP2C9 inhibitors such as fluconazole with Carvedilol may enhance the β-blocking activity, resulting in further slowing of the heart rate or cardiac conduction.",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-      "title": "CARVEDILOL (carvedilol) — FDA label",
-      "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-      "effective": "20261028",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "drug_interactions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "name",
-    "flags": []
-   },
-   {
-    "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:fluoxetine",
-    "kind": "drug_drug",
-    "a": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "fluoxetine"
-    },
-    "severity": "moderate",
-    "severity_basis": "label_section:drug_interactions (default)",
-    "mechanism": "( 7.8 ) 7.1 CYP2D6 Inhibitors and Poor Metabolizers Interactions of carvedilol with potent inhibitors of CYP2D6 isoenzyme (such as quinidine, fluoxetine, paroxetine, and propafenone) have not been studied, but these drugs would be expected to increase blood levels of the R(+) enantiomer of carvedilol [see Clinical Pharmacology ( 12.3 )] .",
-    "clinical_effect": "( 7.8 ) 7.1 CYP2D6 Inhibitors and Poor Metabolizers Interactions of carvedilol with potent inhibitors of CYP2D6 isoenzyme (such as quinidine, fluoxetine, paroxetine, and propafenone) have not been studied, but these drugs would be expected to increase blood levels of the R(+) enantiomer of carvedilol [see Clinical Pharmacology ( 12.3 )] .",
-    "management": null,
-    "source_excerpt": "( 7.8 ) 7.1 CYP2D6 Inhibitors and Poor Metabolizers Interactions of carvedilol with potent inhibitors of CYP2D6 isoenzyme (such as quinidine, fluoxetine, paroxetine, and propafenone) have not been studied, but these drugs would be expected to increase blood levels of the R(+) enantiomer of carvedilol [see Clinical Pharmacology ( 12.3 )] .",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5eed0213-2953-0d68-e063-6394a90a6084",
-      "title": "CARVEDILOL (carvedilol) — FDA label",
-      "set_id": "5eed0213-2953-0d68-e063-6394a90a6084",
-      "effective": "20261028",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "drug_interactions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "name",
-    "flags": []
-   },
-   {
-    "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:glimepiride",
-    "kind": "drug_drug",
-    "a": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "glimepiride"
-    },
-    "severity": "moderate",
-    "severity_basis": "label_section:drug_interactions (default)",
-    "mechanism": null,
-    "clinical_effect": "Beta-blockers, clonidine, and reserpine may lead to either potentiation or weakening of glimepiride’s glucose-lowering effect.",
-    "management": null,
-    "source_excerpt": "Beta-blockers, clonidine, and reserpine may lead to either potentiation or weakening of glimepiride’s glucose-lowering effect.",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=101cdc41-2131-4425-b550-6a0a60b5f4a4",
-      "title": "Glimepiride (glimepiride) — FDA label",
-      "set_id": "101cdc41-2131-4425-b550-6a0a60b5f4a4",
-      "effective": "20261106",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "drug_interactions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "class",
-    "flags": [
-     "class:beta_blockers"
-    ]
-   },
-   {
-    "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:meloxicam",
-    "kind": "drug_drug",
-    "a": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "meloxicam"
-    },
-    "severity": "moderate",
-    "severity_basis": "label_section:drug_interactions (default)",
-    "mechanism": "Concomitant use of Meloxicam and analgesic doses of aspirin is not generally recommended ( 7 ) ACE Inhibitors, Angiotensin Receptor Blockers (ARBs) or Beta-Blockers : Concomitant use with Meloxicam may diminish the antihypertensive effect of these drugs.",
-    "clinical_effect": "Concomitant use of Meloxicam and analgesic doses of aspirin is not generally recommended ( 7 ) ACE Inhibitors, Angiotensin Receptor Blockers (ARBs) or Beta-Blockers : Concomitant use with Meloxicam may diminish the antihypertensive effect of these drugs.",
-    "management": "During concomitant use of Meloxicam and ACE inhibitors, ARBs, or beta-blockers, monitor blood pressure to ensure that the desired blood pressure is obtained. During concomitant use of Meloxicam and ACE inhibitors or ARBs in patients who are elderly, volume-depleted, or have impaired renal function, monitor for signs of worsening renal function [ see Warnings and Precautions ( 5.6 ) ] . When these drugs are administered concomitantly, patients should be adequately hydrated. Assess renal function at the beginning of the concomitant treatment and periodically thereafter. Diuretics",
-    "source_excerpt": "Concomitant use of Meloxicam and analgesic doses of aspirin is not generally recommended ( 7 ) ACE Inhibitors, Angiotensin Receptor Blockers (ARBs) or Beta-Blockers : Concomitant use with Meloxicam may diminish the antihypertensive effect of these drugs.",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=4acea0aa-973f-40e5-88b4-0e2d85ea624c",
-      "title": "meloxicam (meloxicam) — FDA label",
-      "set_id": "4acea0aa-973f-40e5-88b4-0e2d85ea624c",
-      "effective": "20261113",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "drug_interactions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "class",
-    "flags": [
-     "class:beta_blockers"
-    ]
-   },
-   {
-    "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:piroxicam",
-    "kind": "drug_drug",
-    "a": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "piroxicam"
-    },
-    "severity": "moderate",
-    "severity_basis": "label_section:drug_interactions (default)",
-    "mechanism": "ACE Inhibitors, Angiotensin Receptor Blockers, and Beta-Blockers Clinical Impact: NSAIDs may diminish the antihypertensive effect of ACE inhibitors, ARBs, or beta-blockers (including propranolol).",
-    "clinical_effect": "NSAIDs may diminish the antihypertensive effect of ACE inhibitors, ARBs, or beta-blockers (including propranolol). In patients who are elderly, volume-depleted (including those on diuretic therapy), or have renal impairment, co-administration of an NSAID with ACE inhibitors or ARBs may result in deterioration of renal function, including possible acute renal failure. These effects are usually reversible.",
-    "management": "During concomitant use of piroxicam and ACE inhibitors, ARBs, or beta-blockers, monitor blood pressure to ensure that the desired blood pressure is obtained. During concomitant use of piroxicam and ACE inhibitors or ARBs in patients who are elderly, volume-depleted, or have impaired renal function, monitor for signs of worsening renal function [ see Warnings and Precautions (5.6) ]. When these drugs are administered concomitantly, patients should be adequately hydrated. Assess renal function at the beginning of the concomitant treatment and periodically thereafter. Diuretics",
-    "source_excerpt": "ACE Inhibitors, Angiotensin Receptor Blockers, and Beta-Blockers Clinical Impact: NSAIDs may diminish the antihypertensive effect of ACE inhibitors, ARBs, or beta-blockers (including propranolol).",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8b8eb243-0efb-4777-b627-b7ae042f8823",
-      "title": "PIROXICAM (piroxicam) — FDA label",
-      "set_id": "8b8eb243-0efb-4777-b627-b7ae042f8823",
-      "effective": "20260630",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "drug_interactions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "class",
-    "flags": [
-     "class:beta_blockers"
-    ]
-   },
-   {
-    "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:salbutamol",
-    "kind": "drug_drug",
-    "a": {
-     "type": "medicine_ingredient",
-     "key": "carvedilol"
-    },
-    "b": {
-     "type": "medicine_ingredient",
-     "key": "salbutamol"
-    },
-    "severity": "moderate",
-    "severity_basis": "label_section:drug_interactions (default)",
-    "mechanism": null,
-    "clinical_effect": "Drug Interactions Beta-Blockers: Beta-adrenergic-receptor blocking agents not only block the pulmonary effect of beta-agonists, such as Albuterol Sulfate Inhalation Aerosol, but may produce severe bronchospasm in asthmatic patients.",
-    "management": "Therefore, patients with asthma should not normally be treated with beta-blockers.",
-    "source_excerpt": "Drug Interactions Beta-Blockers: Beta-adrenergic-receptor blocking agents not only block the pulmonary effect of beta-agonists, such as Albuterol Sulfate Inhalation Aerosol, but may produce severe bronchospasm in asthmatic patients.",
-    "citations": [
-     {
-      "source": "fda_label",
-      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=32dbec5e-044a-40b6-9b88-e1396c4b4b6e",
-      "title": "Albuterol Sulfate (albuterol) — FDA label",
-      "set_id": "32dbec5e-044a-40b6-9b88-e1396c4b4b6e",
-      "effective": "20260915",
-      "license": "Public domain (FDA SPL via openFDA, CC0)",
-      "section": "drug_interactions"
-     }
-    ],
-    "last_reviewed": null,
-    "review_status": "pending_review",
-    "reviewed_by": null,
-    "match_type": "class",
-    "flags": [
-     "class:beta_blockers"
-    ]
-   },
-   {
     "id": "drug_drug:medicine_ingredient:cefalexin|medicine_ingredient:metformin",
     "kind": "drug_drug",
     "a": {
@@ -26185,6 +25825,42 @@
     "match_type": "class",
     "flags": [
      "class:anticoagulants"
+    ]
+   },
+   {
+    "id": "drug_drug:medicine_ingredient:dexamethasone|medicine_ingredient:sodium_bicarbonate",
+    "kind": "drug_drug",
+    "a": {
+     "type": "medicine_ingredient",
+     "key": "dexamethasone"
+    },
+    "b": {
+     "type": "medicine_ingredient",
+     "key": "sodium_bicarbonate"
+    },
+    "severity": "moderate",
+    "severity_basis": "label_section:precautions (default)",
+    "mechanism": null,
+    "clinical_effect": "Caution must be exercised in the administration of parenteral fluids, especially those containing sodium ions, to patients receiving corticosteroids or corticotropin.",
+    "management": "Caution must be exercised in the administration of parenteral fluids, especially those containing sodium ions, to patients receiving corticosteroids or corticotropin.",
+    "source_excerpt": "Caution must be exercised in the administration of parenteral fluids, especially those containing sodium ions, to patients receiving corticosteroids or corticotropin.",
+    "citations": [
+     {
+      "source": "fda_label",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5ae65432-04a1-4b6b-8536-2535064fc782",
+      "title": "SODIUM BICARBONATE (sodium bicarbonate) — FDA label",
+      "set_id": "5ae65432-04a1-4b6b-8536-2535064fc782",
+      "effective": "20261015",
+      "license": "Public domain (FDA SPL via openFDA, CC0)",
+      "section": "precautions"
+     }
+    ],
+    "last_reviewed": null,
+    "review_status": "pending_review",
+    "reviewed_by": null,
+    "match_type": "class",
+    "flags": [
+     "class:corticosteroids"
     ]
    },
    {
@@ -34805,6 +34481,42 @@
     ]
    },
    {
+    "id": "drug_drug:medicine_ingredient:prednisolone|medicine_ingredient:sodium_bicarbonate",
+    "kind": "drug_drug",
+    "a": {
+     "type": "medicine_ingredient",
+     "key": "prednisolone"
+    },
+    "b": {
+     "type": "medicine_ingredient",
+     "key": "sodium_bicarbonate"
+    },
+    "severity": "moderate",
+    "severity_basis": "label_section:precautions (default)",
+    "mechanism": null,
+    "clinical_effect": "Caution must be exercised in the administration of parenteral fluids, especially those containing sodium ions, to patients receiving corticosteroids or corticotropin.",
+    "management": "Caution must be exercised in the administration of parenteral fluids, especially those containing sodium ions, to patients receiving corticosteroids or corticotropin.",
+    "source_excerpt": "Caution must be exercised in the administration of parenteral fluids, especially those containing sodium ions, to patients receiving corticosteroids or corticotropin.",
+    "citations": [
+     {
+      "source": "fda_label",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5ae65432-04a1-4b6b-8536-2535064fc782",
+      "title": "SODIUM BICARBONATE (sodium bicarbonate) — FDA label",
+      "set_id": "5ae65432-04a1-4b6b-8536-2535064fc782",
+      "effective": "20261015",
+      "license": "Public domain (FDA SPL via openFDA, CC0)",
+      "section": "precautions"
+     }
+    ],
+    "last_reviewed": null,
+    "review_status": "pending_review",
+    "reviewed_by": null,
+    "match_type": "class",
+    "flags": [
+     "class:corticosteroids"
+    ]
+   },
+   {
     "id": "drug_drug:medicine_ingredient:pregabalin|medicine_ingredient:ramipril",
     "kind": "drug_drug",
     "a": {
@@ -35020,6 +34732,49 @@
      "management_dose_text_removed",
      "dose_text_redacted"
     ]
+   },
+   {
+    "id": "drug_drug:medicine_ingredient:ranitidine|medicine_ingredient:sodium_bicarbonate",
+    "kind": "drug_drug",
+    "a": {
+     "type": "medicine_ingredient",
+     "key": "ranitidine"
+    },
+    "b": {
+     "type": "medicine_ingredient",
+     "key": "sodium_bicarbonate"
+    },
+    "severity": "moderate",
+    "severity_basis": "label_section:drug_interactions (default)",
+    "mechanism": null,
+    "clinical_effect": "Gefitinib: Gefitinib exposure was reduced by 44% with the coadministration of ranitidine and sodium bicarbonate (dosed to maintain gastric pH above 5.0).",
+    "management": null,
+    "source_excerpt": "Gefitinib: Gefitinib exposure was reduced by 44% with the coadministration of ranitidine and sodium bicarbonate (dosed to maintain gastric pH above 5.0).",
+    "citations": [
+     {
+      "source": "fda_label",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=fb67e8c7-b817-4253-a1a1-5ecdcee694cf",
+      "title": "Ranitidine (ranitidine) — FDA label",
+      "set_id": "fb67e8c7-b817-4253-a1a1-5ecdcee694cf",
+      "effective": "20211124",
+      "license": "Public domain (FDA SPL via openFDA, CC0)",
+      "section": "drug_interactions"
+     },
+     {
+      "source": "fda_label",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=fb67e8c7-b817-4253-a1a1-5ecdcee694cf",
+      "title": "Ranitidine (ranitidine) — FDA label",
+      "set_id": "fb67e8c7-b817-4253-a1a1-5ecdcee694cf",
+      "effective": "20211124",
+      "license": "Public domain (FDA SPL via openFDA, CC0)",
+      "section": "precautions"
+     }
+    ],
+    "last_reviewed": null,
+    "review_status": "pending_review",
+    "reviewed_by": null,
+    "match_type": "name",
+    "flags": []
    },
    {
     "id": "drug_drug:medicine_ingredient:ranitidine|medicine_ingredient:vardenafil",
