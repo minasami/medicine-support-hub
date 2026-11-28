@@ -1,0 +1,87 @@
+/** Tests use EXAMPLE DATA label text (invented wording, example.org URLs). Not clinical information. */
+import assert from "node:assert/strict";
+import test from "node:test";
+import { cleanText, extractFromLabel, nameRegex, splitSentences, splitSubsections, type LabelDoc, type Matcher } from "./label-extract.ts";
+import { validateDataset } from "./core.ts";
+
+const DDI = ["contraindications", "boxed_warning", "drug_interactions", "warnings_and_cautions"];
+const COND = ["contraindications", "boxed_warning", "warnings_and_cautions", "pregnancy", "lactation"];
+
+const matchers: Matcher[] = [
+  { subject: { type: "medicine_ingredient", key: "example_beta" }, regex: nameRegex(["example_beta", "examplebeta"]), matchType: "name", sections: DDI },
+  { subject: { type: "medicine_ingredient", key: "example_gamma" }, regex: nameRegex(["example_gamma"]), matchType: "name", sections: DDI },
+  { subject: { type: "medicine_ingredient", key: "example_delta" }, regex: nameRegex(["example_delta"]), matchType: "name", sections: DDI },
+  { subject: { type: "medicine_ingredient", key: "example_omega" }, regex: /\bexample class drugs?\b/i, matchType: "class", classKey: "example_class", sections: DDI },
+  { subject: { type: "medicine_ingredient", key: "example_alpha" }, regex: nameRegex(["example_alpha"]), matchType: "name", sections: DDI },
+  { subject: { type: "alcohol", key: "alcohol" }, regex: /\balcohol\b/i, matchType: "name", sections: DDI },
+  { subject: { type: "food", key: "grapefruit" }, regex: /\bgrapefruit(?: juice)?\b/i, matchType: "name", sections: DDI },
+  { subject: { type: "condition", key: "pregnancy" }, regex: /\bpregnan(?:cy|t)\b/i, matchType: "name", sections: COND },
+  { subject: { type: "condition", key: "breastfeeding" }, regex: /\blactation\b|\bbreast-?feed/i, matchType: "name", sections: COND },
+];
+
+const doc: LabelDoc = {
+  ingredientKey: "example_alpha",
+  citation: { source: "fda_label", url: "https://example.org/EXAMPLE-label", license: "EXAMPLE DATA" },
+  sections: {
+    contraindications: "4 CONTRAINDICATIONS Coadministration with example_beta is contraindicated. Use in pregnancy is contraindicated.",
+    drug_interactions:
+      "7 DRUG INTERACTIONS 7.1 Example Class Drugs Clinical Impact: EXAMPLE DATA increased exposure. Intervention: Monitor patients closely. Examples: example class drugs " +
+      "7.2 Other Drugs Avoid alcohol while taking EXAMPLE. Example_gamma inhibits CYP3A4 and may increase EXAMPLE concentrations. Reduce the dose to 5 mg when used with example_gamma. " +
+      "No clinically significant interaction was observed with example_delta. Dose adjustment is not recommended when used with example_delta. Do not use in patients with hypersensitivity to example class drugs. Grapefruit juice may increase levels; monitor for adverse effects. Example_alpha itself is mentioned here.",
+    warnings_and_cautions: "5.1 Example warning Example_delta was seen in a table of unrelated results. Pregnancy outcomes were recorded in a registry.",
+    lactation: "8.2 Lactation Risk Summary EXAMPLE DATA. Advise women not to breastfeed during treatment.",
+    pregnancy: "8.1 Pregnancy Data are limited in pregnant women.",
+    drug_and_or_laboratory_test_interactions: "7.5 Drug/Laboratory Test Interactions EXAMPLE may cause false-positive results in an example urine test.",
+  },
+};
+
+test("cleanText / splitters", () => {
+  assert.equal(cleanText("<b>a</b>&nbsp; b"), "a b");
+  assert.equal(splitSubsections("7 X 7.1 Alpha one. 7.2 Beta two.").length, 3);
+  assert.deepEqual(splitSentences("One here. Two there; Three."), ["One here.", "Two there;", "Three."]);
+});
+
+test("EXAMPLE DATA: label extraction assigns rule-based severity and never self-matches", () => {
+  const { records, excluded } = extractFromLabel(doc, matchers);
+  const by = Object.fromEntries(records.map((r) => [`${r.kind}:${r.a.key === "example_alpha" ? r.b.key : r.a.key}`, r]));
+  assert.equal(by["drug_drug:example_beta"].severity, "contraindicated");
+  assert.equal(by["drug_drug:example_beta"].severity_basis, "label_section:contraindications");
+  assert.equal(by["drug_alcohol:alcohol"].severity, "major");
+  assert.equal(by["drug_food:grapefruit"].severity, "moderate");
+  assert.match(by["drug_food:grapefruit"].management || "", /monitor/i);
+  assert.equal(by["drug_condition:pregnancy"].severity, "contraindicated");
+  assert.equal(by["drug_condition:breastfeeding"].severity, "major");
+  assert.equal(by["drug_lab:lab_test_interference"].severity, "minor");
+  // Class match uses the PLR Clinical Impact / Intervention chunks.
+  const cls = by["drug_drug:example_omega"];
+  assert.equal(cls.match_type, "class");
+  assert.equal(cls.clinical_effect, "EXAMPLE DATA increased exposure.");
+  assert.equal(cls.management, "Monitor patients closely.");
+  assert.ok(cls.flags?.includes("class:example_class"));
+  // Mechanism text is picked from the source; dose-specific management is removed.
+  const g = by["drug_drug:example_gamma"];
+  assert.match(g.mechanism || "", /CYP3A4/);
+  assert.ok(!/\d+\s*mg/.test(g.management || ""));
+  // Negative statement and non-coadministration warning mention are excluded, not recorded.
+  assert.equal(by["drug_drug:example_delta"], undefined);
+  assert.ok(excluded.some((e) => e.reason === "negative_statement" && e.other.endsWith("example_delta")));
+  assert.ok(excluded.some((e) => e.reason === "no_coadministration_context"));
+  assert.ok(excluded.some((e) => e.reason === "hypersensitivity_statement"));
+  assert.ok(excluded.some((e) => e.reason === "condition_without_caution_wording" && e.section === "warnings_and_cautions"));
+  assert.equal(excluded.filter((e) => e.reason === "negative_statement").length, 2);
+  assert.ok(excluded.some((e) => e.reason === "population_section_not_restrictive" && e.section === "pregnancy"));
+  assert.equal(records.some((r) => r.a.key === r.b.key), false);
+  // Every record is pending review and structurally valid.
+  for (const r of records) {
+    assert.equal(r.review_status, "pending_review");
+    assert.equal(r.last_reviewed, null);
+  }
+  assert.deepEqual(validateDataset({ schema_version: 1, generated_at: "x", sources: [], coverage: {}, records }), []);
+});
+
+test("nameRegex is word-bounded and ignores too-short names", () => {
+  const re = nameRegex(["aspirin", "asa"]);
+  assert.equal(re.test("low-dose aspirin therapy"), true);
+  assert.equal(re.test("aspirinate"), false);
+  assert.equal(re.test("ASA"), false);
+});

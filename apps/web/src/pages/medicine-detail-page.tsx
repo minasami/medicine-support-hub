@@ -9,6 +9,7 @@ import { MedicineWebEnrichmentPanel } from "@/components/medicine-web-enrichment
 import { ProductActionCard } from "@/components/product-action-card";
 import { FindNearbyAvailability } from "@/components/find-nearby-availability";
 import { ProductQrCard } from "@/components/product-qr-card";
+import { MedicineInteractionsSection } from "@/components/interactions/medicine-interactions-section";
 import { useLanguage } from "@/lib/i18n";
 import { shareDrugLink } from "@/lib/share-links";
 import { PackshotFrame } from "@/components/packshot-frame";
@@ -692,6 +693,12 @@ export default function MedicineDetailPage() {
       </Card>
 
       {id ? <ProductQrCard canonicalId={product ? publicCatalogRouteId({ canonical_id: product.canonical_id, name_en: product.name_en, name_ar: product.name_ar, id_source: typeof product.id_source === "string" ? product.id_source : null }) || decodeCatalogRouteParam(id) : decodeCatalogRouteParam(id)} productName={title} /> : null}
+
+      <MedicineInteractionsSection
+        canonicalId={product.canonical_id ?? id}
+        title={title}
+        scientificName={product.scientific_name}
+      />
 
       <FindNearbyAvailability
         medicineId={String(product.canonical_id || id || "")}
