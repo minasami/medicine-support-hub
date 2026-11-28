@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { marketplaceEnabled } from "@/lib/marketplace/flags";
+import { moodIndicatorEnabled } from "@/lib/mood-indicator/flags";
 import { pharmalinkAdminQueueEnabled } from "@/lib/pharmalink/appwrite-flags";
 import { Switch, Route } from "wouter";
 
@@ -58,6 +59,10 @@ const MarketplaceHomePage = lazy(() => import("@/pages/marketplace-home-page"));
 const MarketplaceRequestPage = lazy(() => import("@/pages/marketplace-request-page"));
 const MarketplaceProviderPage = lazy(() => import("@/pages/marketplace-provider-page"));
 const MARKETPLACE_ON = marketplaceEnabled();
+// Mood indicator — routes only exist when VITE_MOOD_INDICATOR_ENABLED=true (tables not created yet).
+const FoodsMoodPage = lazy(() => import("@/pages/foods-mood"));
+const AdminMoodModeration = lazy(() => import("@/pages/admin-mood-moderation"));
+const MOOD_ON = moodIndicatorEnabled();
 
 const AnnotationReview = lazy(() => import("@/pages/annotation-review"));
 const ItemExportDataSource = lazy(
@@ -247,6 +252,13 @@ export function AppRouter() {
         <Route path="/order/chat/:order_id" component={OrderChatPage} />
         <Route path="/order/:order_id" component={OrderTrackingPage} />
         <Route path="/pharmacy/quote/:order_id" component={PharmacyQuotePage} />
+        {MOOD_ON
+          ? [
+              <Route key="mood-foods" path="/foods" component={FoodsMoodPage} />,
+              <Route key="mood-food" path="/foods/:key" component={FoodsMoodPage} />,
+              <Route key="mood-admin" path="/admin/mood-moderation" component={AdminMoodModeration} />,
+            ]
+          : null}
         {MARKETPLACE_ON
           ? [
               <Route key="mkt-home" path="/services" component={MarketplaceHomePage} />,
