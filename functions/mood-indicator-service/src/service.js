@@ -1,0 +1,271 @@
+/**
+ * mood-indicator-service — the ONLY writer of mood reports, reporter credibility, mood scores and the
+ * score audit log. NOT DEPLOYED: creating the function and its tables needs owner approval
+ * (docs/proposals/mood-indicator-appwrite.md).
+ *
+ * Caller identity comes ONLY from a verified session JWT (x-appwrite-user-jwt header or body.jwt).
+ *
+ * POST { action: "submit_report", subject_type, subject_key, product_ref?, dose, duration_days, age_band, sex,
+ *        scores: {anxiety, low_mood, irritability, sleep_disruption, euphoria}, onset_days?, stopped_early?,
+ *        free_text?, attested: true }                                   (any signed-in user)
+ * POST { action: "list_queue", cursor? }                                (reviewer)
+ * POST { action: "moderate", report_id, decision: "approve"|"reject"|"outlier"|"spam", note? } (reviewer)
+ * POST { action: "recompute", subject_type, subject_key }               (reviewer; after research review)
+ *
+ * Reads are always capped and scoped to one subject or one user; never a catalog-wide scan.
+ */
+import { createHash } from "node:crypto";
+import {
+  CREDIBILITY_START, MOODS, SUBJECT_KEY_PATTERN, SUBJECT_TYPES, MIN_REPORTS_FOR_COMMUNITY_NUMBER, REPORT_WINDOW_DAYS,
+  calculateFinalScore, flagReport, nextCredibility, redactFreeText, reportBucket, reportPermissions, scoreChangeAudit, validateReport,
+} from "./mood-core.js";
+
+export const T = Object.freeze({
+  claims: process.env.MOOD_CLAIMS_TABLE || "mood_research_claims",
+  reports: process.env.MOOD_REPORTS_TABLE || "mood_reports",
+  credibility: process.env.MOOD_CREDIBILITY_TABLE || "mood_reporter_credibility",
+  scores: process.env.MOOD_SCORES_TABLE || "mood_scores",
+  audit: process.env.MOOD_AUDIT_TABLE || "mood_score_audit",
+});
+/** Management team (same id processContribution / provision-company-workspace use for reviewers). */
+export const REVIEWER_TEAM_ID = process.env.MOOD_REVIEWER_TEAM_ID || "6a69695400002dade84d";
+export const REVIEWER_LABELS = ["admin", "reviewer", "moodreviewer"];
+const MAX_CLAIMS = 100;
+const REPORT_PAGE = 100;
+const MAX_REPORT_PAGES = 20; // ≤ 2000 reports per subject per recompute
+const PRIORITY_RANK = { urgent: 3, high: 2, normal: 1 };
+
+export class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const q = {
+  equal: (attribute, value) => JSON.stringify({ method: "equal", attribute, values: Array.isArray(value) ? value : [value] }),
+  greaterThan: (attribute, value) => JSON.stringify({ method: "greaterThan", attribute, values: [value] }),
+  orderDesc: (attribute) => JSON.stringify({ method: "orderDesc", attribute }),
+  limit: (n) => JSON.stringify({ method: "limit", values: [n] }),
+  cursorAfter: (id) => JSON.stringify({ method: "cursorAfter", values: [id] }),
+};
+
+const hashId = (prefix, ...parts) => prefix + createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 32);
+export const reportRowId = (userId, type, key, now) => hashId("mr_", userId, type, key, String(reportBucket(now)));
+export const scoreRowId = (type, key, mood) => hashId("ms_", type, key, mood);
+
+export async function isReviewer(account, teams) {
+  const labels = Array.isArray(account?.labels) ? account.labels.map(String) : [];
+  if (labels.some((l) => REVIEWER_LABELS.includes(l))) return true;
+  try {
+    return !!(teams && (await teams.isMember(REVIEWER_TEAM_ID, account.$id)));
+  } catch {
+    return false; // fail closed
+  }
+}
+
+async function getOrNull(db, table, id) {
+  try {
+    return await db.getDocument(table, id);
+  } catch (e) {
+    if (e.status === 404 || e.code === 404) return null;
+    throw e;
+  }
+}
+
+function requireSubject(body) {
+  const type = String(body.subject_type || "");
+  const key = String(body.subject_key || "");
+  if (!SUBJECT_TYPES.includes(type) || !SUBJECT_KEY_PATTERN.test(key)) throw new HttpError(400, "Unknown subject");
+  return { type, key };
+}
+
+async function loadCredibility(db, userId) {
+  const row = await getOrNull(db, T.credibility, userId);
+  return row ? { credibility: Number(row.credibility ?? CREDIBILITY_START), banned: !!row.banned, row } : { credibility: CREDIBILITY_START, banned: false, row: null };
+}
+
+async function saveCredibility(db, userId, cur, next, counters) {
+  const data = { user_id: userId, credibility: next.credibility, banned: next.banned, ...counters };
+  // Owner may read their own credibility; reviewers read all. Nobody but this function writes.
+  const perms = [`read("user:${userId}")`, `read("team:${REVIEWER_TEAM_ID}")`];
+  if (cur.row) await db.updateDocument(T.credibility, userId, data, perms);
+  else await db.createDocument(T.credibility, userId, data, perms);
+}
+
+// ---------------------------------------------------------------------------
+export async function submitReport(deps, caller, body, now = new Date()) {
+  const problems = validateReport(body);
+  if (problems.length) throw new HttpError(400, `Check these fields: ${problems.join(", ")}`);
+  const { type, key } = requireSubject(body);
+  const { db } = deps;
+  const cred = await loadCredibility(db, caller.$id);
+  if (cred.banned) throw new HttpError(403, "Reporting is not available for this account.");
+
+  const since = new Date(now.getTime() - REPORT_WINDOW_DAYS * 86_400_000).toISOString();
+  const recent = await db.listDocuments(T.reports, [
+    q.equal("reporter_id", caller.$id), q.equal("subject_key", key), q.greaterThan("$createdAt", since), q.limit(1),
+  ]);
+  if ((recent.documents || []).length) throw new HttpError(429, "You already reported this in the last 30 days. Thank you!");
+
+  // Research 0–5 per mood for the divergence flag: at most 5 rows for this one subject.
+  const scoreRows = await db.listDocuments(T.scores, [q.equal("subject_key", key), q.equal("subject_type", type), q.limit(MOODS.length)]);
+  const researchScores = {};
+  for (const r of scoreRows.documents || []) if (typeof r.research_score === "number") researchScores[r.mood] = r.research_score;
+
+  const freeText = redactFreeText(body.free_text);
+  const flags = flagReport({ scores: body.scores, free_text: freeText }, researchScores);
+  const data = {
+    reporter_id: caller.$id,
+    subject_type: type,
+    subject_key: key,
+    product_ref: body.product_ref ? String(body.product_ref).slice(0, 64) : null,
+    dose: String(body.dose).trim().slice(0, 80),
+    duration_days: body.duration_days,
+    age_band: body.age_band,
+    sex: body.sex,
+    ...Object.fromEntries(MOODS.map((m) => [`score_${m}`, body.scores[m]])),
+    onset_days: body.onset_days ?? null,
+    stopped_early: body.stopped_early ?? null,
+    free_text: freeText || null,
+    attested: true,
+    status: "pending",
+    flags: flags.flags,
+    priority_rank: PRIORITY_RANK[flags.priority],
+    reporter_credibility: cred.credibility,
+  };
+  try {
+    await db.createDocument(T.reports, reportRowId(caller.$id, type, key, now), data, reportPermissions(caller.$id, REVIEWER_TEAM_ID));
+  } catch (e) {
+    if (e.status === 409 || e.code === 409) throw new HttpError(429, "You already reported this in the last 30 days. Thank you!");
+    throw e;
+  }
+  // The reporter never sees moderation flags; only whether to show crisis resources.
+  return { status: "pending", show_crisis_resources: flags.show_crisis_resources };
+}
+
+export async function listQueue(deps, caller, body) {
+  if (!(await isReviewer(caller, deps.teams))) throw new HttpError(403, "Reviewers only");
+  const queries = [q.equal("status", "pending"), q.orderDesc("priority_rank"), q.limit(25)];
+  if (typeof body.cursor === "string" && /^[A-Za-z0-9_]{1,36}$/.test(body.cursor)) queries.push(q.cursorAfter(body.cursor));
+  const reports = await deps.db.listDocuments(T.reports, queries);
+  const alerts = await deps.db.listDocuments(T.scores, [q.equal("divergence_alert", true), q.limit(25)]);
+  return { reports: reports.documents || [], divergence_alerts: alerts.documents || [] };
+}
+
+async function loadSubjectReports(db, type, key) {
+  const out = [];
+  let cursor = null;
+  for (let page = 0; page < MAX_REPORT_PAGES; page++) {
+    const qs = [q.equal("subject_key", key), q.equal("subject_type", type), q.equal("status", ["approved", "outlier"]), q.limit(REPORT_PAGE)];
+    if (cursor) qs.push(q.cursorAfter(cursor));
+    const r = await db.listDocuments(T.reports, qs);
+    const docs = r.documents || [];
+    out.push(...docs);
+    if (docs.length < REPORT_PAGE) break;
+    cursor = docs[docs.length - 1].$id;
+  }
+  return out;
+}
+
+/** Recompute the 5 mood rows for one subject and write an audit entry for each visible change. */
+export async function recomputeSubject(deps, type, key, reason, actorId, detail = "", now = new Date()) {
+  const { db } = deps;
+  const claimsRes = await db.listDocuments(T.claims, [q.equal("subject_key", key), q.equal("subject_type", type), q.limit(MAX_CLAIMS)]);
+  const claims = claimsRes.documents || [];
+  const rows = await loadSubjectReports(db, type, key);
+  const changes = [];
+  for (const mood of MOODS) {
+    const reports = rows.map((r) => ({ score: Number(r[`score_${mood}`]), credibility: Number(r.reporter_credibility ?? CREDIBILITY_START), created_at: r.$createdAt, status: r.status }));
+    const next = calculateFinalScore(key, mood, { claims, reports, now });
+    const id = scoreRowId(type, key, mood);
+    const prev = await getOrNull(db, T.scores, id);
+    const data = {
+      subject_type: type,
+      subject_key: key,
+      mood,
+      research_score: next.research.score,
+      research_confidence: next.research.confidence,
+      studies_count: next.research.studies,
+      labels_count: next.research.labels,
+      // Aggregate only, and only once there are enough reports that no single person's answer shows.
+      community_score: next.community.reports >= MIN_REPORTS_FOR_COMMUNITY_NUMBER ? next.community.score : null,
+      community_reports: next.community.reports,
+      hidden_outliers: next.community.hidden_outliers,
+      confidence: next.confidence,
+      final_score: next.final_score,
+      badge: next.badge,
+      divergence_alert: next.divergence_alert,
+    };
+    if (prev) await db.updateDocument(T.scores, id, data, ['read("any")']);
+    else await db.createDocument(T.scores, id, data, ['read("any")']);
+    const audit = scoreChangeAudit(prev ? { final_score: prev.final_score ?? null, confidence: Number(prev.confidence || 0), badge: prev.badge || "none" } : null, next, reason, actorId, detail);
+    if (audit) {
+      await db.createDocument(T.audit, "unique()", { ...audit, subject_type: type }, [`read("team:${REVIEWER_TEAM_ID}")`]);
+      changes.push(audit);
+    }
+  }
+  return changes;
+}
+
+const DECISIONS = { approve: ["approved", "approved"], reject: ["rejected", "rejected"], outlier: ["outlier", "outlier"], spam: ["spam", "spam_confirmed"] };
+
+export async function moderate(deps, caller, body, now = new Date()) {
+  if (!(await isReviewer(caller, deps.teams))) throw new HttpError(403, "Reviewers only");
+  const pair = DECISIONS[body.decision];
+  if (!pair) throw new HttpError(400, "Unknown decision");
+  const [status, credEvent] = pair;
+  const { db } = deps;
+  const id = String(body.report_id || "");
+  if (!/^[A-Za-z0-9_]{1,36}$/.test(id)) throw new HttpError(400, "report_id is required");
+  const report = await getOrNull(db, T.reports, id);
+  if (!report) throw new HttpError(404, "Report not found");
+  if (report.reporter_id === caller.$id) throw new HttpError(403, "You cannot moderate your own report");
+  if (report.status === status) throw new HttpError(409, `Report is already ${status}`);
+  if (report.status === "spam") throw new HttpError(409, "Report belongs to a banned reporter");
+
+  const cur = await loadCredibility(db, report.reporter_id);
+  // Credibility moves once per report (its first decision), or on a spam confirmation at any time,
+  // so flipping a decision back and forth cannot farm credibility.
+  const firstDecision = report.status === "pending";
+  const applies = firstDecision || status === "spam";
+  const next = applies ? nextCredibility({ credibility: cur.credibility, banned: cur.banned }, credEvent) : { credibility: cur.credibility, banned: cur.banned };
+  const counters = {
+    approved_count: Number(cur.row?.approved_count || 0) + (applies && status === "approved" ? 1 : 0),
+    rejected_count: Number(cur.row?.rejected_count || 0) + (applies && status === "rejected" ? 1 : 0),
+    spam_count: Number(cur.row?.spam_count || 0) + (status === "spam" ? 1 : 0),
+  };
+  const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : null;
+  await db.updateDocument(T.reports, id, {
+    status, reviewer_id: caller.$id, reviewed_at: now.toISOString(), review_note: note,
+    // Snapshot used by the score. Approval also lifts the snapshot to the reporter's new credibility.
+    reporter_credibility: next.credibility,
+  });
+  await saveCredibility(db, report.reporter_id, cur, next, counters);
+
+  const subjects = new Map([[`${report.subject_type}|${report.subject_key}`, [report.subject_type, report.subject_key]]]);
+  if (status === "spam") {
+    // A confirmed fake account: hide (never delete) its other reports so they stop counting anywhere.
+    const others = await db.listDocuments(T.reports, [q.equal("reporter_id", report.reporter_id), q.limit(100)]);
+    for (const o of others.documents || []) {
+      if (o.$id === id || o.status === "spam") continue;
+      await db.updateDocument(T.reports, o.$id, { status: "spam", reviewer_id: caller.$id, reviewed_at: now.toISOString(), review_note: "reporter banned", reporter_credibility: 0 });
+      subjects.set(`${o.subject_type}|${o.subject_key}`, [o.subject_type, o.subject_key]);
+    }
+  }
+  const changes = [];
+  const reason = status === "spam" ? "credibility_change" : "moderation";
+  for (const [type, key] of [...subjects.values()].slice(0, 25)) {
+    changes.push(...(await recomputeSubject(deps, type, key, reason, caller.$id, `report ${id} → ${status}${note ? `: ${note}` : ""}`, now)));
+  }
+  return { report_id: id, status, credibility: next.credibility, banned: next.banned, score_changes: changes.length };
+}
+
+export async function recompute(deps, caller, body, now = new Date()) {
+  if (!(await isReviewer(caller, deps.teams))) throw new HttpError(403, "Reviewers only");
+  const { type, key } = requireSubject(body);
+  const changes = await recomputeSubject(deps, type, key, "research_update", caller.$id, "manual recompute after research review", now);
+  return { score_changes: changes.length };
+}
+
+export const ACTIONS = { submit_report: submitReport, list_queue: listQueue, moderate, recompute };
