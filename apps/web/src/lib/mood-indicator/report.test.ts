@@ -70,4 +70,12 @@ test("food search: Arabic spelling variants", async () => {
   const { searchFoods } = await import("./foods.ts");
   assert.equal(searchFoods("قهوه")[0]?.key, "coffee");
   assert.equal(searchFoods("grapefruit")[0]?.key, "grapefruit");
+  assert.equal(searchFoods("  القهوة")[0]?.key, "coffee");
+  assert.equal(searchFoods("أوميغا ٣")[0]?.key, "omega_3");
+});
+
+test("self-harm: Egyptian Arabic spellings", () => {
+  for (const t of ["مش عاوز أعيش", "مش عاوزه أعيش", "مش عايز اعيش"]) {
+    assert.ok(flagReport({ free_text: t } as any).flags.includes("self_harm"), t);
+  }
 });

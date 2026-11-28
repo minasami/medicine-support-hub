@@ -179,13 +179,15 @@ export async function submitReport(deps, caller, body, now = new Date()) {
 export async function listQueue(deps, caller, body) {
   if (!(await isReviewer(caller, deps.teams))) throw new HttpError(403, "Reviewers only");
   const queries = [q.equal("status", "pending"), q.orderDesc("priority_rank"), q.limit(25)];
-  const withCursor = typeof body.cursor === "string" && /^[A-Za-z0-9_]{1,36}$/.test(body.cursor);
+  const hasCursor = body.cursor !== undefined && body.cursor !== null && body.cursor !== "";
+  if (hasCursor && !(typeof body.cursor === "string" && /^[A-Za-z0-9_]{1,36}$/.test(body.cursor))) throw new HttpError(400, "Invalid cursor");
+  const withCursor = hasCursor;
   if (withCursor) queries.push(q.cursorAfter(body.cursor));
   let reports;
   try {
     reports = await deps.db.listDocuments(T.reports, queries);
   } catch (e) {
-    if (withCursor && (e.status === 400 || e.code === 400)) throw new HttpError(400, "Invalid cursor");
+    if (withCursor && [400, 404].includes(e.status ?? e.code)) throw new HttpError(400, "Invalid cursor");
     throw e;
   }
   const alerts = await deps.db.listDocuments(T.scores, [q.equal("divergence_alert", true), q.limit(25)]);
@@ -285,12 +287,14 @@ export async function moderate(deps, caller, body, now = new Date()) {
     spam_count: Number(cur.row?.spam_count || 0) + (status === "spam" ? 1 : 0),
   };
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : null;
+  // Spam: ban first (idempotent) so a failed report update can be retried without leaving the reporter unbanned.
+  if (status === "spam") await saveCredibility(db, report.reporter_id, cur, next, counters);
   await db.updateDocument(T.reports, id, {
     status, reviewer_id: caller.$id, reviewed_at: now.toISOString(), review_note: note,
     // Snapshot used by the score. Approval also lifts the snapshot to the reporter's new credibility.
     reporter_credibility: next.credibility,
   });
-  await saveCredibility(db, report.reporter_id, cur, next, counters);
+  if (status !== "spam") await saveCredibility(db, report.reporter_id, cur, next, counters);
 
   // Only subjects whose SCORED set changes need a recompute (approved/outlier in or out).
   const subjects = new Map();

@@ -89,7 +89,7 @@ const SELF_HARM = [
   /(اذي|اوذي|يوذي|هوذي|اذيت|ايذا|ايذاء|اذيه)\s*(ل)?نفسي/,
   /(عايز|عاوز|عايزه|عاوزه|اريد|نفسي|بتمني|اتمني)\s*(ا|ان\s*ا)?موت/,
   /موت\s*نفسي/,
-  /مش\s*عايز(ه)?\s*اعيش/,
+  /مش\s*(عايز|عاوز)ه?\s*اعيش/,
 ];
 const DOSE_ADVICE = [
   /\b(increase|decrease|double|halve|reduce|lower|raise|up|cut)\s+(the\s+|your\s+)?(dose|dosage)\b/i,

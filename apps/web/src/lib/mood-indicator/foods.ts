@@ -23,7 +23,12 @@ export const FOOD_SUBJECTS: readonly FoodSubject[] = [
   { key: "omega_3", type: "food_ingredient", en: "Omega-3 fatty acids", ar: "أحماض أوميغا ٣" },
 ];
 
-const norm = (s: string) => normalizeForMatch(s).toLowerCase().replace(/^ال/, "").trim();
+const norm = (s: string) =>
+  normalizeForMatch(s)
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .toLowerCase()
+    .trim()
+    .replace(/(^|\s)ال/g, "$1");
 
 export function searchFoods(query: string): FoodSubject[] {
   const q = norm(query);

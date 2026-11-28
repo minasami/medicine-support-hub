@@ -279,6 +279,9 @@ test("queue is ordered by priority; urgent first", async () => {
   await submitReport(deps(db), user("u2"), body({ free_text: "I want to die" }));
   const { reports } = await listQueue(deps(db), user("rev", ["admin"]), {});
   assert.equal(reports[0].reporter_id, "u2");
+  for (const cursor of ["bad-cursor!", 42, { x: 1 }]) {
+    await assert.rejects(listQueue(deps(db), user("rev", ["admin"]), { cursor }), (e) => e.status === 400, "malformed cursor is a 400");
+  }
 });
 
 test("recompute keeps the NEWEST reports when a subject passes the cap", async () => {

@@ -310,7 +310,7 @@ var SELF_HARM = [
   /(اذي|اوذي|يوذي|هوذي|اذيت|ايذا|ايذاء|اذيه)\s*(ل)?نفسي/,
   /(عايز|عاوز|عايزه|عاوزه|اريد|نفسي|بتمني|اتمني)\s*(ا|ان\s*ا)?موت/,
   /موت\s*نفسي/,
-  /مش\s*عايز(ه)?\s*اعيش/
+  /مش\s*(عايز|عاوز)ه?\s*اعيش/
 ];
 var DOSE_ADVICE = [
   /\b(increase|decrease|double|halve|reduce|lower|raise|up|cut)\s+(the\s+|your\s+)?(dose|dosage)\b/i,
@@ -364,7 +364,7 @@ var FOOD_SUBJECTS = [
   { key: "added_sugar", type: "food_ingredient", en: "Added sugar", ar: "\u0627\u0644\u0633\u0643\u0631 \u0627\u0644\u0645\u0636\u0627\u0641" },
   { key: "omega_3", type: "food_ingredient", en: "Omega-3 fatty acids", ar: "\u0623\u062D\u0645\u0627\u0636 \u0623\u0648\u0645\u064A\u063A\u0627 \u0663" }
 ];
-var norm = (s) => normalizeForMatch(s).toLowerCase().replace(/^ال/, "").trim();
+var norm = (s) => normalizeForMatch(s).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 1632)).toLowerCase().trim().replace(/(^|\s)ال/g, "$1");
 function searchFoods(query) {
   const q = norm(query);
   if (!q) return [...FOOD_SUBJECTS];
