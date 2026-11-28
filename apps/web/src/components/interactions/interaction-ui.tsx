@@ -42,6 +42,14 @@ export function subjectLabel(s: SubjectRef, t: T): string {
   return v ? t(v.en, v.ar) : s.key.replace(/_/g, " ");
 }
 
+export function adviceFor(kind: InteractionKind, t: T): string {
+  switch (kind) {
+    case "drug_condition": return t("Ask your pharmacist or doctor whether this medicine suits you.", "اسأل الصيدلي أو الطبيب إن كان هذا الدواء مناسبًا لك.");
+    case "drug_lab": return t("Tell the lab and your doctor which medicines you take.", "أخبر المعمل والطبيب بالأدوية التي تتناولها.");
+    default: return t("Ask your pharmacist or doctor before combining these.", "اسأل الصيدلي أو الطبيب قبل الجمع بينهما.");
+  }
+}
+
 export function SeverityBadge({ severity }: { severity: Severity }) {
   const { t } = useLanguage();
   return <Badge className={SEVERITY_CLASS[severity]}>{severityLabel(severity, t)}</Badge>;
@@ -83,7 +91,7 @@ export function InteractionRecordCard({ record, title }: { record: InteractionRe
     <div className="rounded-lg border bg-white p-3 space-y-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <SeverityBadge severity={record.severity} />
-        <span className="font-semibold break-words">{title}</span>
+        <span dir="auto" className="font-semibold break-words">{title}</span>
         <span className="text-xs text-muted-foreground">{kindLabel(record.kind, t)}</span>
         {record.match_type === "class" ? (
           <span className="text-xs text-muted-foreground">{t("(matched by drug class)", "(مطابقة حسب الفئة الدوائية)")}</span>
@@ -92,13 +100,13 @@ export function InteractionRecordCard({ record, title }: { record: InteractionRe
       {record.clinical_effect ? (
         <p><span className="font-medium">{t("What can happen: ", "ما قد يحدث: ")}</span><span dir="ltr" className="inline">{record.clinical_effect}</span></p>
       ) : null}
-      {record.mechanism ? (
+      {record.mechanism && record.mechanism !== record.clinical_effect ? (
         <p className="text-muted-foreground"><span className="font-medium">{t("Why: ", "السبب: ")}</span><span dir="ltr" className="inline">{record.mechanism}</span></p>
       ) : null}
       <p>
         <span className="font-medium">{t("What to do: ", "ماذا تفعل: ")}</span>
-        {record.management ? <span dir="ltr" className="inline">{record.management}</span> : null}{" "}
-        <span>{t("Ask your pharmacist or doctor before combining these.", "اسأل الصيدلي أو الطبيب قبل الجمع بينهما.")}</span>
+        {record.management && record.management !== record.clinical_effect ? <span dir="ltr" className="inline">{record.management} </span> : null}
+        <span>{adviceFor(record.kind, t)}</span>
       </p>
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none">{t("Source text and citations", "النص المصدر والمراجع")}</summary>
@@ -110,7 +118,7 @@ export function InteractionRecordCard({ record, title }: { record: InteractionRe
                 {c.title || c.url}
                 <ExternalLink className="h-3 w-3 shrink-0" />
               </a>
-              {c.section ? <span> · {c.section.replace(/_/g, " ")}</span> : null}
+              {c.section ? <span dir="ltr"> · {c.section.replace(/_/g, " ")}</span> : null}
             </li>
           ))}
         </ul>

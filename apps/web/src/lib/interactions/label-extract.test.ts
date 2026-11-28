@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cleanText, extractFromLabel, nameRegex, splitSentences, splitSubsections, type LabelDoc, type Matcher } from "./label-extract.ts";
-import { validateDataset } from "./core.ts";
+import { containsDoseAdvice, validateDataset } from "./core.ts";
 
 const DDI = ["contraindications", "boxed_warning", "drug_interactions", "warnings_and_cautions"];
-const COND = ["contraindications", "boxed_warning", "warnings_and_cautions", "pregnancy", "lactation"];
+const COND = ["contraindications", "boxed_warning", "warnings_and_cautions", "pregnancy", "lactation", "pregnancy_or_breast_feeding"];
 
 const matchers: Matcher[] = [
   { subject: { type: "medicine_ingredient", key: "example_beta" }, regex: nameRegex(["example_beta", "examplebeta"]), matchType: "name", sections: DDI },
@@ -58,10 +58,10 @@ test("EXAMPLE DATA: label extraction assigns rule-based severity and never self-
   assert.equal(cls.clinical_effect, "EXAMPLE DATA increased exposure.");
   assert.equal(cls.management, "Monitor patients closely.");
   assert.ok(cls.flags?.includes("class:example_class"));
-  // Mechanism text is picked from the source; dose-specific management is removed.
+  // Mechanism text is picked from the source; dose-specific text never survives in any shown field.
   const g = by["drug_drug:example_gamma"];
   assert.match(g.mechanism || "", /CYP3A4/);
-  assert.ok(!/\d+\s*mg/.test(g.management || ""));
+  for (const r of records) for (const f of [r.management, r.clinical_effect, r.mechanism, r.source_excerpt]) assert.ok(!containsDoseAdvice(f), `${r.id}: ${f}`);
   // Negative statement and non-coadministration warning mention are excluded, not recorded.
   assert.equal(by["drug_drug:example_delta"], undefined);
   assert.ok(excluded.some((e) => e.reason === "negative_statement" && e.other.endsWith("example_delta")));
@@ -77,6 +77,25 @@ test("EXAMPLE DATA: label extraction assigns rule-based severity and never self-
     assert.equal(r.last_reviewed, null);
   }
   assert.deepEqual(validateDataset({ schema_version: 1, generated_at: "x", sources: [], coverage: {}, records }), []);
+});
+
+test("EXAMPLE DATA: PLR Intervention wording sets severity; OTC pregnancy/breastfeeding section; lab 'none known'", () => {
+  const d2: LabelDoc = {
+    ingredientKey: "example_alpha",
+    citation: doc.citation,
+    sections: {
+      drug_interactions: "7 DRUG INTERACTIONS 7.1 Example Class Drugs Clinical Impact: EXAMPLE DATA bleeding. Intervention: Avoid concomitant use. Examples: example class drugs",
+      pregnancy_or_breast_feeding: "If pregnant or breast-feeding, ask a health professional before use. Do not use during breast-feeding. Asthma example sentence.",
+      drug_and_or_laboratory_test_interactions: "7.4 Drug/Laboratory Test Interactions None known.",
+    },
+  };
+  const { records, excluded } = extractFromLabel(d2, matchers);
+  const cls = records.find((r) => r.match_type === "class");
+  assert.equal(cls?.severity, "major");
+  const bf = records.find((r) => r.kind === "drug_condition" && (r.a.key === "breastfeeding" || r.b.key === "breastfeeding"));
+  assert.equal(bf?.severity, "contraindicated");
+  assert.equal(records.some((r) => r.kind === "drug_lab"), false);
+  assert.ok(excluded.some((e) => e.reason === "lab_section_none"));
 });
 
 test("nameRegex is word-bounded and ignores too-short names", () => {

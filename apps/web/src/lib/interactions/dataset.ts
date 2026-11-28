@@ -17,12 +17,14 @@ export function loadInteractions(fetchImpl: typeof fetch = fetch): Promise<Loade
   if (cached) return cached;
   cached = (async () => {
     try {
-      const res = await fetchImpl(INTERACTIONS_DATASET_URL, { cache: "force-cache" });
+      const res = await fetchImpl(INTERACTIONS_DATASET_URL, { cache: "no-cache" });
       if (!res.ok) return null;
       const type = res.headers.get("content-type") || "";
       if (!type.includes("json")) return null; // SPA fallback HTML
       const dataset = (await res.json()) as InteractionDataset;
       if (validateDataset(dataset).length) return null;
+      // The published file must contain approved records only; anything else is refused outright.
+      if (!dataset.records?.length || dataset.records.some((r) => r.review_status !== "approved")) return null;
       const index = buildIndex(dataset); // approved records only
       return { dataset, index };
     } catch {

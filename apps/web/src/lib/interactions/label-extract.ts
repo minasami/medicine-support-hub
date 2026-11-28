@@ -8,7 +8,7 @@
  * assigned by fixed, documented rules from the label section and wording, and
  * every candidate starts as `pending_review` for pharmacist sign-off.
  */
-import { containsDoseAdvice, kindFor, recordId, severityRank } from "./core.ts";
+import { containsDoseAdvice, kindFor, recordId, redactDoseText, severityRank } from "./core.ts";
 import type { Citation, InteractionRecord, Severity, SubjectRef } from "./types.ts";
 
 export interface Matcher {
@@ -32,7 +32,7 @@ export interface ExcludedMention {
   label: string;
   other: string;
   section: string;
-  reason: "negative_statement" | "no_coadministration_context" | "population_section_not_restrictive" | "hypersensitivity_statement" | "condition_without_caution_wording";
+  reason: "negative_statement" | "no_coadministration_context" | "population_section_not_restrictive" | "hypersensitivity_statement" | "condition_without_caution_wording" | "lab_section_none";
   sentence: string;
 }
 
@@ -41,17 +41,19 @@ const HYPERSENSITIVITY = /\bhypersensitiv|\ballerg|\banaphyla|\bcross-?(?:reacti
 const COADMIN = /\bconcomit|\bco-?administ|\bin combination\b|\bcombined\b|\btogether\b|\btaking\b|\breceiving\b|\bwith (?:the )?use of\b|\bconcurrent|\bused with\b|\bgiven with\b|\bin patients (?:on|taking|treated)\b/i;
 const CONTRA_WORDS = /\bcontraindicated\b|\bmust not\b|\bdo not (?:co-?administer|use|take|initiate)\b/i;
 const MAJOR_WORDS = /\bavoid\b|\bnot recommended\b|\bserious\b|\bfatal\b|\blife-threatening\b|\bdeath\b/i;
-const POPULATION_RESTRICTIVE = /\bcontraindicated\b|\bfetal harm\b|\bfetal toxicity\b|\bembryo-?fetal toxicity\b|\bnot recommended\b|\bdiscontinue (?:breast|nursing)|\bnot to breast-?feed\b|\bavoid\b|\bdo not breast-?feed\b/i;
+const POPULATION_RESTRICTIVE = /\bcontraindicated\b|\bfetal harm\b|\bfetal toxicity\b|\bembryo-?fetal toxicity\b|\bnot recommended\b|\bdiscontinue (?:breast|nursing)|\bnot to breast-?feed\b|\bavoid\b|\bdo not breast-?feed\b|\bdo not use\b|\bmust not\b/i;
 const CONDITION_CAUTION = /\bcontraindicated\b|\bavoid\b|\bnot recommended\b|\bshould not\b|\bcaution\b|\bdiscontinu|\bdo not\b|\bmust not\b/i;
 const MECHANISM = /\bCYP\s?\d|\bP-?gp\b|\bP-glycoprotein\b|\binhibit|\binduc(?:e|er|ers|tion)\b|\bchelat|\babsorption\b|\bprotein binding\b|\badditive\b|\bsynergis|\bpharmacodynamic|\bpharmacokinetic|\bmetaboli[sz]|\bclearance\b|\bexcretion\b|\bserotonergic\b|\bQT\b|\bOATP|\bUGT\d|\bvitamin K antagonis/i;
 const MANAGEMENT = /\bmonitor|\bavoid\b|\bconsider\b|\bdiscontinu|\bseparate\b|\bcaution\b|\bconsult\b|\bnot recommended\b|\bdo not\b|\bshould not\b|\bwatch for\b|\bcounsel\b|\badvise\b/i;
 
-const POPULATION_SECTIONS: Record<string, string> = {
-  pregnancy: "pregnancy",
-  lactation: "breastfeeding",
-  nursing_mothers: "breastfeeding",
-  pregnancy_or_breast_feeding: "",
+/** Population sections and the condition keys they may produce. */
+const POPULATION_SECTIONS: Record<string, readonly string[]> = {
+  pregnancy: ["pregnancy"],
+  lactation: ["breastfeeding"],
+  nursing_mothers: ["breastfeeding"],
+  pregnancy_or_breast_feeding: ["pregnancy", "breastfeeding"],
 };
+const LAB_NONE = /\bnone (?:known|reported|identified)\b|\bno (?:known )?(?:drug\/)?(?:laboratory|lab) test interactions?\b|\bnot known to (?:interfere|affect)\b/i;
 
 export function cleanText(raw: string | undefined): string {
   return String(raw || "")
@@ -130,9 +132,10 @@ function buildRecord(
   const kind = kindFor(self.type, other.type);
   if (!kind) return null;
   const sentence = sentences[sIdx];
-  const { severity, basis } = severityFor(section, sentence);
   const mentionAt = context.indexOf(sentence);
   const plr = plrChunks(context, mentionAt === -1 ? 0 : mentionAt + sentence.length);
+  // PLR table rows put "Contraindicated"/"Avoid" in the Clinical Impact / Intervention cells.
+  const { severity, basis } = severityFor(section, [sentence, plr.impact, plr.intervention].filter(Boolean).join(" "));
   // Only the sentence that names the pair (or its PLR table row) is used: neighbouring
   // sentences/rows often describe a different drug, especially in flattened tables.
   const mechanism = MECHANISM.test(sentence) ? sentence : null;
@@ -143,7 +146,13 @@ function buildRecord(
     flags.push("management_dose_text_removed");
   }
   if (matchType === "class" && classKey) flags.push(`class:${classKey}`);
-  const excerpt = windowAround(sentence, matchIndexInSentence);
+  // Dose numbers / dose-change instructions are never shown (educational only).
+  const redact = (t: string | null): string | null => {
+    if (!t || !containsDoseAdvice(t)) return t;
+    if (!flags.includes("dose_text_redacted")) flags.push("dose_text_redacted");
+    return redactDoseText(t);
+  };
+  const excerpt = redact(windowAround(sentence, matchIndexInSentence)) as string;
   return {
     id: recordId(kind, self, other),
     kind,
@@ -151,8 +160,8 @@ function buildRecord(
     b: other,
     severity,
     severity_basis: basis,
-    mechanism: trimText(mechanism),
-    clinical_effect: trimText(plr.impact ?? sentence),
+    mechanism: trimText(redact(mechanism)),
+    clinical_effect: trimText(redact(plr.impact ?? sentence)),
     management: trimText(management),
     source_excerpt: excerpt,
     citations: [{ ...doc.citation, section }],
@@ -197,11 +206,15 @@ export function extractFromLabel(doc: LabelDoc, matchers: readonly Matcher[]): {
 
     if (section === "drug_and_or_laboratory_test_interactions") {
       const sentences = splitSentences(text.replace(/^[\d.\s]*drug\/?\s*laboratory test interactions?\s*/i, ""));
+      if (sentences.length && (LAB_NONE.test(text) || NEGATIVE.test(sentences[0]))) {
+        excluded.push({ label: doc.ingredientKey, other: "lab_test:lab_test_interference", section, reason: "lab_section_none", sentence: windowAround(sentences[0], 0, 300) });
+        continue;
+      }
       if (sentences.length) add(buildRecord(doc, { type: "lab_test", key: "lab_test_interference" }, section, text, sentences, 0, 0, "name", undefined));
       continue;
     }
 
-    const population = section in POPULATION_SECTIONS ? POPULATION_SECTIONS[section] : null;
+    const population: readonly string[] | null = section in POPULATION_SECTIONS ? POPULATION_SECTIONS[section] : null;
     for (const context of splitSubsections(text)) {
       const sentences = splitSentences(context);
       sentences.forEach((sentence, sIdx) => {
@@ -211,7 +224,7 @@ export function extractFromLabel(doc: LabelDoc, matchers: readonly Matcher[]): {
           if (!m.sections.includes(section)) continue;
           if (m.subject.type === "medicine_ingredient" && m.subject.key === doc.ingredientKey) continue;
           if (population !== null && m.subject.type !== "condition") continue;
-          if (population && m.subject.key !== population) continue;
+          if (population && !population.includes(m.subject.key)) continue;
           m.regex.lastIndex = 0;
           const hit = m.regex.exec(sentence);
           if (!hit) continue;

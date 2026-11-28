@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, CircleCheck, LoaderCircle, Plus, Search, X } from "lucide-react";
+import { ArrowLeft, Info, LoaderCircle, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,8 @@ import { useLanguage } from "@/lib/i18n";
 import { searchLocalCatalog } from "@/lib/catalog-client";
 import { buildIndex, checkInteractions, medicineItem, type CheckerItem } from "@/lib/interactions/core";
 import { loadInteractions, type LoadedInteractions } from "@/lib/interactions/dataset";
-import { NON_DRUG_VOCAB, type VocabEntry } from "@/lib/interactions/vocabulary";
+import { NON_DRUG_VOCAB, vocabEntry, type VocabEntry } from "@/lib/interactions/vocabulary";
+import { ingredientKey } from "@/lib/interactions/keys";
 import { SEVERITY_ORDER } from "@/lib/interactions/types";
 import {
   InteractionRecordCard,
@@ -55,13 +56,19 @@ export default function InteractionCheckerPage() {
 
   useEffect(() => {
     const term = query.trim();
-    if (term.length < 2) { setSuggestions([]); return; }
+    if (term.length < 2) { setSuggestions([]); setSearching(false); return; }
     let alive = true;
     setSearching(true);
     const handle = window.setTimeout(async () => {
-      const res = await searchLocalCatalog({ term, limit: 8 });
+      let res: Awaited<ReturnType<typeof searchLocalCatalog>> = null;
+      try {
+        res = await searchLocalCatalog({ term, limit: 8 });
+      } catch {
+        res = null;
+      } finally {
+        if (alive) setSearching(false);
+      }
       if (!alive) return;
-      setSearching(false);
       setSuggestions(
         (res?.items || []).map((m: any) => ({
           id: `med:${m.canonical_id ?? m.id ?? m.name_en}`,
@@ -74,6 +81,7 @@ export default function InteractionCheckerPage() {
     return () => { alive = false; window.clearTimeout(handle); };
   }, [query, language]);
 
+  const atLimit = items.length >= MAX_ITEMS;
   const add = (item: CheckerItem) => {
     setItems((prev) => (prev.some((p) => p.id === item.id) || prev.length >= MAX_ITEMS ? prev : [...prev, item]));
     setQuery("");
@@ -83,8 +91,20 @@ export default function InteractionCheckerPage() {
 
   const index = useMemo(() => loaded?.index ?? buildIndex(null), [loaded]);
   const result = useMemo(() => checkInteractions(items, index), [items, index]);
-  const labelOf = (id: string) => items.find((i) => i.id === id)?.label || id;
   const vocabLabel = (v: VocabEntry) => t(v.en, v.ar);
+  // Vocabulary items are labelled at render time so switching language relabels them.
+  const labelOf = (id: string) => {
+    const it = items.find((i) => i.id === id);
+    if (!it) return id;
+    if (it.type !== "medicine_ingredient") {
+      const v = vocabEntry(it.type, it.keys[0] || "");
+      if (v) return vocabLabel(v);
+    }
+    return it.label;
+  };
+  const sep = t(", ", "، ");
+  const freeTextKey = ingredientKey(query.trim());
+  const hasMedicine = items.some((i) => i.type === "medicine_ingredient");
 
   return (
     <main className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4">
@@ -121,7 +141,7 @@ export default function InteractionCheckerPage() {
             <ul className="divide-y rounded-md border">
               {suggestions.map((s) => (
                 <li key={s.id}>
-                  <button type="button" className="flex w-full items-start justify-between gap-2 p-2 text-start hover:bg-slate-50" onClick={() => add(medicineItem(s.id, s.label, s.scientific))}>
+                  <button type="button" className="flex min-h-11 w-full items-start justify-between gap-2 p-2 text-start hover:bg-slate-50" onClick={() => add(medicineItem(s.id, s.label, s.scientific))}>
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{s.label}</span>
                       {s.sub ? <span className="block truncate text-xs text-muted-foreground" dir="ltr">{s.sub}</span> : null}
@@ -131,10 +151,17 @@ export default function InteractionCheckerPage() {
                 </li>
               ))}
               <li>
-                <button type="button" className="flex w-full items-center justify-between gap-2 p-2 text-start text-sm hover:bg-slate-50" onClick={() => add(medicineItem(`ing:${query.trim().toLowerCase()}`, query.trim(), query.trim()))}>
-                  <span>{t("Add as active ingredient: ", "أضف كمادة فعالة: ")}<b dir="ltr">{query.trim()}</b></span>
-                  {searching ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                </button>
+                {freeTextKey ? (
+                  <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 p-2 text-start text-sm hover:bg-slate-50" onClick={() => add(medicineItem(`ing:${freeTextKey}`, query.trim(), query.trim()))}>
+                    <span>{t("Add as active ingredient: ", "أضف كمادة فعالة: ")}<b dir="ltr">{query.trim()}</b></span>
+                    {searching ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                  </button>
+                ) : (
+                  <p className="flex items-center justify-between gap-2 p-2 text-sm text-muted-foreground">
+                    <span>{t("To add an active ingredient, type its English name (e.g. paracetamol).", "لإضافة مادة فعالة، اكتب اسمها بالإنجليزية (مثل paracetamol).")}</span>
+                    {searching ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
+                  </p>
+                )}
               </li>
             </ul>
           ) : null}
@@ -152,7 +179,7 @@ export default function InteractionCheckerPage() {
                       type="button"
                       size="sm"
                       variant={on ? "default" : "outline"}
-                      className="h-auto min-h-8 whitespace-normal py-1 text-start"
+                      className="h-auto min-h-11 whitespace-normal py-1 text-start"
                       aria-pressed={on}
                       onClick={() => (on ? remove(id) : add({ id, label: vocabLabel(v), type: v.type, keys: [v.key] }))}
                     >
@@ -169,14 +196,17 @@ export default function InteractionCheckerPage() {
       {items.length > 0 ? (
         <section aria-label={t("Your list", "قائمتك")} className="flex flex-wrap gap-2">
           {items.map((i) => (
-            <span key={i.id} className="inline-flex max-w-full items-center gap-1 rounded-full border bg-white px-3 py-1 text-sm">
-              <span className="truncate">{i.label}</span>
-              <button type="button" aria-label={t(`Remove ${i.label}`, `إزالة ${i.label}`)} onClick={() => remove(i.id)} className="rounded-full p-0.5 hover:bg-slate-100">
-                <X className="h-3.5 w-3.5" />
+            <span key={i.id} className="inline-flex max-w-full items-center gap-1 rounded-full border bg-white ps-3 text-sm">
+              <span className="truncate">{labelOf(i.id)}</span>
+              <button type="button" aria-label={t(`Remove ${labelOf(i.id)}`, `إزالة ${labelOf(i.id)}`)} onClick={() => remove(i.id)} className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-slate-100">
+                <X className="h-4 w-4" />
               </button>
             </span>
           ))}
         </section>
+      ) : null}
+      {atLimit ? (
+        <p className="text-sm text-amber-800">{t(`You can check up to ${MAX_ITEMS} items at a time. Remove one to add another.`, `يمكنك فحص ${MAX_ITEMS} عنصرًا كحد أقصى. أزل عنصرًا لإضافة آخر.`)}</p>
       ) : null}
 
       {loaded === undefined ? (
@@ -191,7 +221,7 @@ export default function InteractionCheckerPage() {
             <p className="font-semibold">{t("Same active ingredient in more than one item", "نفس المادة الفعالة في أكثر من منتج")}</p>
             {result.duplicates.map((d) => (
               <p key={d.key}>
-                <b dir="ltr">{d.key.replace(/_/g, " ")}</b>: {d.itemIds.map(labelOf).join("، ")}
+                <b dir="ltr">{d.key.replace(/_/g, " ")}</b>: {d.itemIds.map(labelOf).join(sep)}
               </p>
             ))}
             <p className="text-muted-foreground">{t("Taking two products with the same ingredient can add up. Ask your pharmacist.", "تناول منتجين بنفس المادة الفعالة قد يضاعف الكمية. اسأل الصيدلي.")}</p>
@@ -218,7 +248,7 @@ export default function InteractionCheckerPage() {
           {result.uncovered.length > 0 && items.length >= 2 ? (
             <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
               {t("Not yet in our interaction sources: ", "غير موجود بعد في مصادر التفاعلات لدينا: ")}
-              {result.uncovered.map(labelOf).join("، ")}.{" "}
+              {result.uncovered.map(labelOf).join(sep)}{t(". ", ". ")}
               {t("We can't say anything about these — ask your pharmacist.", "لا يمكننا قول شيء عنها — اسأل الصيدلي.")}
             </p>
           ) : null}
@@ -226,7 +256,7 @@ export default function InteractionCheckerPage() {
           {result.noKnownInteraction ? (
             <Card>
               <CardContent className="space-y-1 p-3 text-sm">
-                <p className="flex items-center gap-2 font-semibold"><CircleCheck className="h-4 w-4 text-slate-600" />{t("No known interaction found in our sources", "لم نجد تفاعلًا معروفًا في مصادرنا")}</p>
+                <p className="flex items-center gap-2 font-semibold"><Info className="h-4 w-4 text-slate-600" />{t("No known interaction found in our sources", "لم نجد تفاعلًا معروفًا في مصادرنا")}</p>
                 <p className="text-muted-foreground">{t("This does not mean the combination is safe. Our sources do not list every interaction — confirm with your pharmacist.", "هذا لا يعني أن الجمع آمن. مصادرنا لا تذكر كل التفاعلات — تأكد من الصيدلي.")}</p>
               </CardContent>
             </Card>
@@ -234,6 +264,8 @@ export default function InteractionCheckerPage() {
 
           {items.length < 2 ? (
             <p className="text-sm text-muted-foreground">{t("Add at least two items to check.", "أضف عنصرين على الأقل للفحص.")}</p>
+          ) : !hasMedicine ? (
+            <p className="text-sm text-muted-foreground">{t("Add at least one medicine — we check medicines against foods, supplements and conditions, not those against each other.", "أضف دواءً واحدًا على الأقل — نحن نفحص الأدوية مع الأطعمة والمكملات والحالات، وليس هذه مع بعضها.")}</p>
           ) : null}
         </section>
       ) : null}

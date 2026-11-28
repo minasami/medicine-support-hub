@@ -41,7 +41,6 @@ export const INGREDIENT_SYNONYMS: Readonly<Record<string, string>> = {
   vitamin_d: "cholecalciferol",
   hydrochlorthiazide: "hydrochlorothiazide",
   frusemide: "furosemide",
-  "co-trimoxazole": "sulfamethoxazole_trimethoprim",
   ethanol: "alcohol",
 } as Record<string, string>;
 
@@ -56,6 +55,13 @@ export function ingredientKey(raw: string): string {
   return SUBJECT_KEY_PATTERN.test(key) ? key : "";
 }
 
+/** Combination names that stand for several ingredients. */
+export const COMBINATION_SYNONYMS: Readonly<Record<string, readonly string[]>> = {
+  "co-trimoxazole": ["sulfamethoxazole", "trimethoprim"],
+  cotrimoxazole: ["sulfamethoxazole", "trimethoprim"],
+  "co-amoxiclav": ["amoxicillin", "clavulanic_acid"],
+};
+
 const PLACEHOLDERS = new Set(["active_ingredient", "active_ingredients", "unknown", "n_a", "na", "none"]);
 
 /**
@@ -66,7 +72,8 @@ export function ingredientKeysFromScientificName(scientificName: string | null |
   const out = new Set<string>();
   for (const part of String(scientificName || "").split(/\s*(?:\+|\/|,|&|\band\b)\s*/i)) {
     const k = ingredientKey(part);
-    if (k && k.length >= 3 && !PLACEHOLDERS.has(k)) out.add(k);
+    if (k && COMBINATION_SYNONYMS[k]) for (const c of COMBINATION_SYNONYMS[k]) out.add(c);
+    else if (k && k.length >= 3 && !PLACEHOLDERS.has(k)) out.add(k);
   }
   return [...out].slice(0, 6);
 }

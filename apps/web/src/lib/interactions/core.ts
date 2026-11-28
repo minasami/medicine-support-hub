@@ -23,7 +23,18 @@ export interface CheckerItem {
   type: SubjectType;
   /** Subject keys this item expands to (a combo product has several ingredient keys). */
   keys: string[];
+  /** Extra subjects this item also counts as (e.g. an iron product is also `supplement:iron_supplements`). */
+  extraSubjects?: SubjectRef[];
 }
+
+/** Mineral ingredients in medicine products are matched against the supplement vocabulary. */
+export const MINERAL_SUPPLEMENT_ALIASES: Readonly<Record<string, string>> = {
+  iron: "iron_supplements",
+  calcium: "calcium_supplements",
+  potassium: "potassium_supplements",
+  magnesium: "magnesium_supplements",
+  zinc: "zinc_supplements",
+};
 
 export interface InteractionHit {
   record: InteractionRecord;
@@ -43,7 +54,7 @@ export interface CheckResult {
   /** Item ids with at least one subject key not covered by any source. */
   uncovered: string[];
   pairsChecked: number;
-  /** True only when ≥2 items, every item covered, and no hits/duplicates. */
+  /** True only when ≥2 items, ≥1 medicine pair compared, every item covered, and no hits/duplicates. */
   noKnownInteraction: boolean;
 }
 
@@ -109,10 +120,18 @@ function emptyBySeverity(): Record<Severity, InteractionHit[]> {
   return { contraindicated: [], major: [], moderate: [], minor: [] };
 }
 
-/** Non-medicine subjects (foods, conditions…) are covered when any medicine in the list is covered. */
+/**
+ * Non-medicine subjects (foods, conditions…) are searched for in every covered medicine's label, so
+ * they are covered whenever the medicine on the other side is. Mineral keys count as covered through
+ * their supplement alias.
+ */
 function isItemCovered(item: CheckerItem, index: InteractionIndex): boolean {
   if (item.type !== "medicine_ingredient") return true;
-  return item.keys.length > 0 && item.keys.every((k) => index.covered.has(subjectId(item.type, k)));
+  return item.keys.length > 0 && item.keys.every((k) => index.covered.has(subjectId(item.type, k)) || k in MINERAL_SUPPLEMENT_ALIASES);
+}
+
+function subjectsOf(item: CheckerItem): SubjectRef[] {
+  return [...item.keys.map((key) => ({ type: item.type, key })), ...(item.extraSubjects || [])];
 }
 
 export function checkInteractions(items: readonly CheckerItem[], index: InteractionIndex): CheckResult {
@@ -123,12 +142,12 @@ export function checkInteractions(items: readonly CheckerItem[], index: Interact
     for (let j = i + 1; j < items.length; j++) {
       const A = items[i];
       const B = items[j];
-      if (!kindFor(A.type, B.type)) continue;
-      for (const ka of A.keys) {
-        for (const kb of B.keys) {
-          if (A.type === B.type && ka === kb) continue; // same ingredient: reported as duplicate
+      for (const sa of subjectsOf(A)) {
+        for (const sb of subjectsOf(B)) {
+          if (!kindFor(sa.type, sb.type)) continue;
+          if (sa.type === sb.type && sa.key === sb.key) continue; // same ingredient: reported as duplicate
           pairsChecked += 1;
-          const recs = index.byPair.get(pairIndexKey({ type: A.type, key: ka }, { type: B.type, key: kb })) || [];
+          const recs = index.byPair.get(pairIndexKey(sa, sb)) || [];
           for (const record of recs) {
             const dedupe = `${record.id}|${A.id}|${B.id}`;
             if (seen.has(dedupe)) continue;
@@ -157,7 +176,8 @@ export function checkInteractions(items: readonly CheckerItem[], index: Interact
     .sort((a, b) => a.key.localeCompare(b.key));
 
   const uncovered = items.filter((it) => !isItemCovered(it, index)).map((it) => it.id);
-  const noKnownInteraction = items.length >= 2 && hits.length === 0 && duplicates.length === 0 && uncovered.length === 0;
+  // Never claim "no known interaction" when nothing was actually compared (e.g. only foods/conditions).
+  const noKnownInteraction = items.length >= 2 && pairsChecked > 0 && hits.length === 0 && duplicates.length === 0 && uncovered.length === 0;
   return { hits, bySeverity, duplicates, uncovered, pairsChecked, noKnownInteraction };
 }
 
@@ -187,8 +207,14 @@ export function otherSide(record: InteractionRecord, keys: readonly string[]): S
   return record.a;
 }
 
+/**
+ * A medicine product. When the catalog has no scientific_name the label is parsed instead; a brand name
+ * then yields a key no source covers, so the item is reported as "not yet in our sources" (fail-safe).
+ */
 export function medicineItem(id: string, label: string, scientificName: string | null | undefined): CheckerItem {
-  return { id, label, type: "medicine_ingredient", keys: ingredientKeysFromScientificName(scientificName || label) };
+  const keys = ingredientKeysFromScientificName(scientificName || label);
+  const extraSubjects = keys.filter((k) => k in MINERAL_SUPPLEMENT_ALIASES).map((k) => ({ type: "supplement" as const, key: MINERAL_SUPPLEMENT_ALIASES[k] }));
+  return { id, label, type: "medicine_ingredient", keys, ...(extraSubjects.length ? { extraSubjects } : {}) };
 }
 
 export function recordId(kind: InteractionKind, x: SubjectRef, y: SubjectRef): string {
@@ -197,11 +223,26 @@ export function recordId(kind: InteractionKind, x: SubjectRef, y: SubjectRef): s
   return `${kind}:${a < b ? `${a}|${b}` : `${b}|${a}`}`;
 }
 
-const DOSE_RE = /\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|mL|units?|iu|IU|mEq|mmol)\b|\b(?:dose|dosage) (?:reduction|adjustment) (?:to|of)\b|\bmaximum (?:daily )?dose\b|\breduce the dose\b|\bincrease the dose\b/i;
+const DOSE_NUMBER = /\b\d+(?:[.,]\d+)?\s*(?:-|to|–)?\s*(?:\d+(?:[.,]\d+)?\s*)?(?:mg|mcg|µg|g|ml|mL|units?|iu|IU|mEq|mmol)(?:\s*\/\s*(?:kg|day|dose|m2|m²|h|hour|week))*\b/gi;
+const DOSE_PHRASE = /\b(?:reduce|reducing|adjust|adjusting|lower|lowering|decrease|decreasing|increase|increasing|halve|limit|titrate|titrating)\s+(?:the\s+)?(?:[a-z-]+\s+){0,3}?(?:dose|doses|dosage|dosing)\b|\b(?:dose|dosage|dosing)\s+(?:of\s+[a-z-]+\s+)?(?:should|may|must|might)\s+(?:need\s+to\s+)?(?:be\s+)?(?:reduced|adjusted|lowered|decreased|increased|halved|limited|titrated|modified)\b|\b(?:dose|dosage|dosing)\s+(?:reduction|adjustment|modification|titration)s?\b|\btitrat(?:e|ed|ion)\b|\bmaximum (?:recommended )?(?:daily )?dose\b|\bdo not exceed\b/gi;
 
 /** True when text contains dose-specific instructions we must not show (educational only). */
 export function containsDoseAdvice(text: string | null | undefined): boolean {
-  return DOSE_RE.test(String(text || ""));
+  const t = String(text || "");
+  DOSE_NUMBER.lastIndex = 0;
+  DOSE_PHRASE.lastIndex = 0;
+  return DOSE_NUMBER.test(t) || DOSE_PHRASE.test(t);
+}
+
+export const DOSE_OMITTED = "[dose information omitted — see the official label or ask your pharmacist]";
+
+/** Replace dose numbers and dose-change instructions with a neutral placeholder. */
+export function redactDoseText(text: string): string {
+  return String(text || "")
+    .replace(DOSE_NUMBER, DOSE_OMITTED)
+    .replace(DOSE_PHRASE, DOSE_OMITTED)
+    .replace(new RegExp(`(?:${DOSE_OMITTED.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s,;]*){2,}`, "g"), `${DOSE_OMITTED} `)
+    .trim();
 }
 
 export type DatasetIssue = { id: string; problem: string };
@@ -221,7 +262,9 @@ export function validateDataset(ds: InteractionDataset): DatasetIssue[] {
     if (!r.citations?.length || r.citations.some((c) => !/^https:\/\//.test(c.url) || !c.license)) issues.push({ id, problem: "citation URL (https) and license required" });
     if (!r.source_excerpt) issues.push({ id, problem: "source_excerpt required" });
     if (!r.severity_basis) issues.push({ id, problem: "severity_basis required" });
-    if (containsDoseAdvice(r.management)) issues.push({ id, problem: "management contains dose advice" });
+    for (const f of ["management", "clinical_effect", "mechanism", "source_excerpt"] as const) {
+      if (containsDoseAdvice(r[f])) issues.push({ id, problem: `${f} contains dose advice` });
+    }
     if (r.review_status === "approved" && (!r.last_reviewed || !r.reviewed_by)) issues.push({ id, problem: "approved records need last_reviewed + reviewed_by" });
   }
   return issues;

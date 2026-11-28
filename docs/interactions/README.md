@@ -32,6 +32,9 @@ When both branches are merged, the key helpers should move to one shared module.
    - Extracts candidates with fixed rules (below). Every record is `pending_review`, `last_reviewed: null`.
 2. Pharmacist reviews the JSON and writes `docs/interactions/review-decisions.json` (approve/reject, optional severity/management override, reviewer + date).
 3. `pnpm run interactions:publish -- --decisions docs/interactions/review-decisions.json --write` publishes **approved records only**, validated (citations, deterministic ids, no dose text, reviewer + date).
+   - An ingredient is published as covered only when **every** candidate involving it is approved or rejected, so a pending contraindication can never turn into "No known interaction found".
+   - Class matches (`match_type: "class"`) are skipped unless `--allow-class-matches` is passed after the WHO ATC terms are confirmed.
+   - The app refuses a file that contains any non-approved record or no records at all, and fetches it with `cache: "no-cache"`.
 
 ### Extraction and severity rules (label-derived, documented — no invented interactions)
 A candidate exists only when the FDA label of one ingredient **names** the other subject, or names a **drug class**
@@ -51,8 +54,11 @@ Class phrases for the label drug's own class are ignored for that label.
 Excluded (kept in the dry-run for review, never published): negative statements ("no clinically significant
 interaction", "dose adjustment is not recommended"), hypersensitivity / cross-allergy statements, drug mentions
 in Warnings without a co-administration context, and non-restrictive pregnancy/lactation text.
-Mechanism and management come only from the sentence (or PLR table row) that names the pair; management text
-with doses is removed.
+Mechanism and management come only from the sentence (or PLR table row) that names the pair. Severity wording is
+read from that sentence plus its PLR "Clinical Impact"/"Intervention" cells. Management text with doses is dropped;
+dose numbers and dose-change instructions in the excerpt, effect and mechanism are replaced with
+"[dose information omitted — see the official label or ask your pharmacist]". `validateDataset` rejects any
+shown field that still contains dose advice.
 
 ## Sources and licences
 | Source | Use | Licence | Commercial use |
