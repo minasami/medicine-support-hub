@@ -231,7 +231,7 @@ export function parseReviewedIngredients(csv: string, dataset: InteractionDatase
   const valid = new Set(dataset.coverage?.medicine_ingredient || []);
   for (const row of table(csv, ["Ingredient key", "Reviewed? (Yes)"], "ingredients")) {
     const key = row["Ingredient key"];
-    if (key && seen.has(key)) issues.push(`${key}: duplicate row`);
+    if (key && seen.has(key)) { issues.push(`${key}: duplicate row`); continue; }
     seen.add(key);
     const v = row["Reviewed? (Yes)"].toLowerCase();
     if (!v) continue;

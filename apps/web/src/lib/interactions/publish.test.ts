@@ -122,7 +122,9 @@ test("hardening: plural / qualified safety claims, bad dates, unknown status (EX
   const ds = EXAMPLE_DATASET as InteractionDataset;
   const id = ds.records[0].id;
   const base = { reviewedBy: "EXAMPLE reviewer", reviewDate: "2026-02-30", reviewedIngredients: new Set<string>() };
-  assert.ok(buildPublished(ds, { [id]: { status: "approve" } }, base).problems.some((p) => /real date/.test(p)));
+  for (const d of ["2026-02-30", "2026-13-01", "2026-00-10", "2026-01-32", "26-1-1"]) {
+    assert.ok(buildPublished(ds, { [id]: { status: "approve" } }, { ...base, reviewDate: d }).problems.some((p) => /real date/.test(p)), d);
+  }
   const bad = buildPublished(ds, { [id]: { status: "maybe" as never } }, { ...base, reviewDate: "2026-02-28" });
   assert.ok(bad.problems.some((p) => /unknown decision status/.test(p)));
   const mgmt = { ...ds, records: [{ ...ds.records[0], management: "No known interactions.", review_status: "approved" as const }] };

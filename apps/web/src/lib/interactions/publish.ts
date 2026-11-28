@@ -69,7 +69,11 @@ export function parseSeverity(raw: string): Severity | null {
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const isRealDate = (v: string) => DATE_RE.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+const isRealDate = (v: string) => {
+  if (!DATE_RE.test(v)) return false;
+  const t = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === v;
+};
 
 export function buildPublished(
   dataset: InteractionDataset,
