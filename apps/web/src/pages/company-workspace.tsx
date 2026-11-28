@@ -39,7 +39,14 @@ import {
   findTeamMembershipForEmail,
   listCompanyTeamMembers,
 } from "@/lib/company-team-data";
-import { loadProvisionedCompanyWorkspace } from "@/lib/company-claim-server";
+import {
+  listOrganizationMembersAction,
+  loadProvisionedCompanyWorkspace,
+} from "@/lib/company-claim-server";
+import {
+  canManageOrganizationMembers,
+  countActiveOrganizationMembers,
+} from "@/lib/organization-member-controls";
 
 type Membership = { organization_id: string; role: string };
 type Company = {
@@ -140,11 +147,25 @@ export default function CompanyWorkspace() {
           }
           setActorRole(role);
 
-          const { members } = await listCompanyTeamMembers({
-            companySlug: activeCompany.company_slug,
-            limit: 100,
-          });
-          setTeamCount(members.filter((m) => m.status === "active").length);
+          // Count active organization members when the caller may list them
+          // (company admins); otherwise fall back to the legacy invite list.
+          let counted = false;
+          if (canManageOrganizationMembers({ role: membership?.role ?? activeCompany.role })) {
+            try {
+              const rows = await listOrganizationMembersAction(activeCompany.organization_id);
+              setTeamCount(countActiveOrganizationMembers(rows));
+              counted = true;
+            } catch {
+              counted = false;
+            }
+          }
+          if (!counted) {
+            const { members } = await listCompanyTeamMembers({
+              companySlug: activeCompany.company_slug,
+              limit: 100,
+            });
+            setTeamCount(members.filter((m) => m.status === "active").length);
+          }
         }
       } catch (cause) {
         setError(
@@ -362,6 +383,7 @@ export default function CompanyWorkspace() {
                 selectedCompany.role
               }
               actorIsActive
+              onActiveCountChange={setTeamCount}
             />
             <CompanyTeamInvite
               companySlug={selectedCompany.company_slug}

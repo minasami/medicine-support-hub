@@ -26,6 +26,7 @@ import {
   ALLOWED_ORGANIZATION_MEMBER_ROLES,
   type OrganizationMemberRole,
   canManageOrganizationMembers,
+  countActiveOrganizationMembers,
   isAllowedOrganizationMemberRole,
   findLoadedMemberForInvite,
   isOrganizationMembersListCapped,
@@ -38,6 +39,8 @@ type Props = {
   organizationId: string;
   actorRole?: string | null;
   actorIsActive?: boolean | null;
+  /** Reports the active member count after each successful list load. */
+  onActiveCountChange?: (count: number) => void;
 };
 
 type PendingUpdate = {
@@ -56,6 +59,7 @@ export function OrganizationMemberControls({
   organizationId,
   actorRole,
   actorIsActive,
+  onActiveCountChange,
 }: Props) {
   const { t } = useLanguage();
   const canManage = canManageOrganizationMembers({
@@ -74,6 +78,8 @@ export function OrganizationMemberControls({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingUpdate | null>(null);
   const listRequestIdRef = useRef(0);
+  const onActiveCountChangeRef = useRef(onActiveCountChange);
+  onActiveCountChangeRef.current = onActiveCountChange;
 
   const roleLabel = useCallback(
     (value: string) => {
@@ -97,6 +103,7 @@ export function OrganizationMemberControls({
       const rows = await listOrganizationMembersAction(organizationId);
       if (requestId !== listRequestIdRef.current) return;
       setMembers(rows);
+      onActiveCountChangeRef.current?.(countActiveOrganizationMembers(rows));
       setDraftRoles(
         Object.fromEntries(
           rows
@@ -335,8 +342,9 @@ export function OrganizationMemberControls({
 
         <div className="border-t pt-3">
           <h4 className="mb-2 text-sm font-bold">
-            {t("Organization members", "أعضاء المنظمة")} ({members.length})
-            {loading ? " …" : ""}
+            {t("Organization members", "أعضاء المنظمة")}
+            {loading && members.length === 0 ? " …" : ` (${members.length})`}
+            {loading && members.length > 0 ? " …" : ""}
           </h4>
           {members.length === 0 && !loading ? (
             <p className="text-xs text-muted-foreground">

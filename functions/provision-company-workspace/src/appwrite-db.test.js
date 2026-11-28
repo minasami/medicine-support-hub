@@ -33,7 +33,7 @@ test("listing team memberships by email does not query the userEmail attribute",
   const { client, calls } = clientWith(async (url) => {
     const parsed = new URL(url);
     assert.equal(parsed.pathname, "/v1/teams/cteam123/memberships");
-    assert.equal(parsed.searchParams.get("search"), "rep@eva.example");
+    assert.equal(parsed.searchParams.get("search"), null);
     const queries = queriesOf(url);
     assert.equal(queries.some((query) => query.includes("userEmail")), false);
     assert.equal(queries.some((query) => query.includes('"userId"')), false);
@@ -72,11 +72,11 @@ test("an empty team email lookup still avoids the invalid userEmail query", asyn
   assert.deepEqual(rows, []);
 });
 
-test("email lookup pages past a full first page of same-domain search hits", async () => {
+test("email lookup pages past a full first page of other members", async () => {
   const { client, calls } = clientWith(async (url) => {
     assert.equal(hasUserEmailQuery(url), false);
     const parsed = new URL(url);
-    assert.equal(parsed.searchParams.get("search"), "rep@eva.example");
+    assert.equal(parsed.searchParams.get("search"), null);
     const queries = queriesOf(url);
     const offsetQuery = queries.find((query) => query.includes("offset"));
     const offset = offsetQuery ? JSON.parse(offsetQuery).values[0] : 0;
@@ -109,7 +109,7 @@ test("a whitespace-only email filter returns no memberships and does not call Ap
   assert.equal(calls.length, 0);
 });
 
-test("fuzzy search hits without an exact email match are dropped", async () => {
+test("near-miss addresses without an exact email match are dropped", async () => {
   const { client } = clientWith(async () =>
     ok({
       memberships: [
@@ -120,4 +120,64 @@ test("fuzzy search hits without an exact email match are dropped", async () => {
   );
   const rows = await client.teams.listMemberships("cteam123", { email: "rep@eva.example" });
   assert.deepEqual(rows, []);
+});
+
+test("email lookup fails closed instead of missing a member past the row cap", async () => {
+  let pages = 0;
+  const { client } = clientWith(async () => {
+    pages += 1;
+    const memberships = Array.from({ length: 100 }, (_, index) => ({
+      $id: `m${pages}_${index}`,
+      userId: `u${pages}_${index}`,
+      userEmail: `other${pages}_${index}@eva.example`,
+    }));
+    return ok({ memberships, total: 5000 });
+  });
+  await assert.rejects(
+    () => client.teams.listMemberships("cteam123", { email: "rep@eva.example" }),
+    (error) => error.status === 503 && /too large/.test(error.message),
+  );
+  assert.equal(pages, 10);
+});
+
+test("email lookup stops when the last page is an exact multiple of the page size", async () => {
+  const { client, calls } = clientWith(async (url) => {
+    const offsetQuery = queriesOf(url).find((query) => query.includes("offset"));
+    const offset = offsetQuery ? JSON.parse(offsetQuery).values[0] : 0;
+    const memberships = Array.from({ length: 100 }, (_, index) => ({
+      $id: `m${offset + index}`,
+      userId: `u${offset + index}`,
+      userEmail: offset === 100 && index === 99 ? "rep@eva.example" : `other${offset + index}@eva.example`,
+    }));
+    return ok({ memberships, total: 200 });
+  });
+  const rows = await client.teams.listMemberships("cteam123", { email: "rep@eva.example" });
+  assert.equal(rows.length, 1);
+  assert.equal(calls.length, 2);
+});
+
+test("a missing total does not stop paging early", async () => {
+  const { client, calls } = clientWith(async (url) => {
+    const offsetQuery = queriesOf(url).find((query) => query.includes("offset"));
+    const offset = offsetQuery ? JSON.parse(offsetQuery).values[0] : 0;
+    if (offset === 0) {
+      return ok({
+        memberships: Array.from({ length: 100 }, (_, index) => ({ $id: `m${index}`, userId: `u${index}`, userEmail: `o${index}@eva.example` })),
+        total: null,
+      });
+    }
+    return ok({ memberships: [{ $id: "hit", userId: "u200", userEmail: "rep@eva.example" }], total: null });
+  });
+  const rows = await client.teams.listMemberships("cteam123", { email: "rep@eva.example" });
+  assert.deepEqual(rows.map((row) => row.$id), ["hit"]);
+  assert.equal(calls.length, 2);
+});
+
+test("user id lookups keep the small limit and do not page", async () => {
+  const { client, calls } = clientWith(async (url) => {
+    assert.ok(queriesOf(url).some((query) => query.includes("limit") && query.includes("5")));
+    return ok({ memberships: [], total: 0 });
+  });
+  await client.teams.listMemberships("cteam123", { userId: "u1" });
+  assert.equal(calls.length, 1);
 });
