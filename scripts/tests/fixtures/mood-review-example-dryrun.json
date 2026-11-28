@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-01-01T00:00:00.000Z",
+  "dry_run": true,
+  "source": "EXAMPLE DATA — not a real label (test fixture)",
+  "note": "EXAMPLE DATA. UNREVIEWED CANDIDATES. Not evidence.",
+  "ingredients": [
+    {
+      "key": "example_drug",
+      "status": "ok",
+      "set_id": "00000000-0000-0000-0000-000000000000",
+      "generic_name": "EXAMPLE DRUG HYDROCHLORIDE",
+      "mood_candidates": [
+        {
+          "subject_type": "medicine_ingredient", "subject_key": "example_drug", "mood": "sleep_disruption", "source_type": "dailymed",
+          "citation_url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=00000000-0000-0000-0000-000000000000",
+          "title": "Example Drug Hydrochloride label — adverse reactions", "term": "insomnia", "section": "adverse_reactions",
+          "quote": "EXAMPLE: Psychiatric: insomnia, nervousness.", "frequency_band": "not_stated", "frequency_basis": null,
+          "effect_score": null, "reviewed_by": null, "needs_review": true,
+          "review_hint": "Frequency may be in a flattened table; read the label table before setting a band."
+        },
+        {
+          "subject_type": "medicine_ingredient", "subject_key": "example_drug", "mood": "anxiety", "source_type": "dailymed",
+          "citation_url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=00000000-0000-0000-0000-000000000000",
+          "title": "Example Drug Hydrochloride label — adverse reactions", "term": "nervousness", "section": "adverse_reactions",
+          "quote": "EXAMPLE: Psychiatric: insomnia, nervousness.", "frequency_band": "not_stated", "frequency_basis": null,
+          "effect_score": null, "reviewed_by": null, "needs_review": true,
+          "review_hint": "Frequency may be in a flattened table; read the label table before setting a band."
+        },
+        {
+          "subject_type": "medicine_ingredient", "subject_key": "example_drug", "mood": "low_mood", "source_type": "dailymed",
+          "citation_url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=00000000-0000-0000-0000-000000000000",
+          "title": "Example Drug Hydrochloride label — warnings", "term": "depression", "section": "warnings",
+          "quote": "EXAMPLE: Concomitant opioids may cause respiratory depression, \"quoted, with a comma\".", "frequency_band": "not_stated", "frequency_basis": null,
+          "effect_score": null, "reviewed_by": null, "needs_review": true
+        },
+        {
+          "subject_type": "medicine_ingredient", "subject_key": "example_drug", "mood": "irritability", "source_type": "dailymed",
+          "citation_url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=00000000-0000-0000-0000-000000000000",
+          "title": "Example Drug Hydrochloride label — adverse reactions", "term": "irritability", "section": "adverse_reactions",
+          "quote": "EXAMPLE: irritability (12%).", "frequency_band": "very_common", "frequency_basis": "irritability (12%)",
+          "effect_score": null, "reviewed_by": null, "needs_review": true
+        }
+      ],
+      "food_interaction_candidates": [
+        {
+          "subject_type": "food_ingredient", "subject_key": "grapefruit", "interaction_with": "example_drug", "source_type": "dailymed",
+          "citation_url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=00000000-0000-0000-0000-000000000000",
+          "section": "drug_interactions", "term": "grapefruit",
+          "quote": "EXAMPLE: Avoid grapefruit juice; it may increase drug levels and cause drowsiness.", "mood_relevance": "needs_review", "reviewed_by": null, "needs_review": true
+        },
+        {
+          "subject_type": "food_ingredient", "subject_key": "alcohol", "interaction_with": "example_drug", "source_type": "dailymed",
+          "citation_url": "https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=00000000-0000-0000-0000-000000000000",
+          "section": "precautions", "term": "alcohol",
+          "quote": "EXAMPLE: Alcohol may potentiate orthostatic hypotension.", "mood_relevance": "needs_review", "reviewed_by": null, "needs_review": true
+        }
+      ]
+    },
+    { "key": "example_no_label", "status": "no_label_found" }
+  ],
+  "summary": { "ok": 1, "no_label_found": 1, "mood_candidates": 4, "food_interaction_candidates": 2 }
+}
