@@ -6,7 +6,7 @@
  *
  *   node --experimental-strip-types scripts/interactions/publish-from-csv.mjs \
  *     --candidates path/to/candidates.csv --ingredients path/to/ingredients.csv \
- *     --reviewed-by "Mina Sami Tawfik Saad" [--review-date YYYY-MM-DD] \
+ *     --reviewed-by "<pharmacist name>" [--review-date YYYY-MM-DD] \
  *     [--dryrun artifacts/interactions/interactions-dryrun.json] [--allow-class-matches] [--write]
  *
  * Any problem (unknown decision, bad override, dose advice, "safe" claim, …) stops the run and writes nothing.
@@ -19,7 +19,7 @@ import { parseCandidateDecisions, parseReviewedIngredients } from "../../apps/we
 import { buildPublished } from "../../apps/web/src/lib/interactions/publish.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+const arg = (n, d) => { const i = process.argv.indexOf(n); const v = process.argv[i + 1]; return i > -1 && v && !v.startsWith("--") ? v : d; };
 const need = (n) => { const v = arg(n); if (!v) { console.error(`missing ${n}`); process.exit(2); } return v; };
 const OUT = resolve(ROOT, "apps/web/public/data/interactions/interactions.v1.json");
 

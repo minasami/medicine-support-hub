@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { CANDIDATE_HEADERS, INGREDIENT_HEADERS, candidateRows, ingredientRows, toCsv } from "../../apps/web/src/lib/interactions/review-sheet.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+const arg = (n, d) => { const i = process.argv.indexOf(n); const v = process.argv[i + 1]; return i > -1 && v && !v.startsWith("--") ? v : d; };
 const report = JSON.parse(readFileSync(resolve(ROOT, arg("--dryrun", "artifacts/interactions/interactions-dryrun.json")), "utf8"));
 const outDir = resolve(ROOT, arg("--out-dir", "artifacts/interactions/review-sheet"));
 mkdirSync(outDir, { recursive: true });

@@ -56,7 +56,7 @@ export interface PublishResult {
 
 export const SEVERITIES: readonly Severity[] = ["contraindicated", "major", "moderate", "minor"];
 
-const SAFE_CLAIM = /(?<!\bnot\s)(?<!\bun)\bsafe(?:ly)?\b|\bno (?:known )?(?:risk|interaction|danger)\b|\bnothing to worry\b|\bharmless\b|\bno (?:need|reason) (?:to|for) (?:worry|concern)\b/i;
+const SAFE_CLAIM = /(?<!\bnot\s)(?<!\bun)\bsafe(?:ly)?\b|\bno\s+(?:known\s+|clinically\s+|significant\s+|major\s+|expected\s+)*(?:risks?|interactions?|dangers?)\b|\brisk[- ]free\b|\bnothing to worry\b|\bharmless\b|\bno (?:need|reason) (?:to|for) (?:worry|concern)\b/i;
 
 /** True when pharmacist-written text asserts safety / absence of interaction. We never publish such claims. */
 export function containsSafetyClaim(text: string | null | undefined): boolean {
@@ -69,6 +69,7 @@ export function parseSeverity(raw: string): Severity | null {
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isRealDate = (v: string) => DATE_RE.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 export function buildPublished(
   dataset: InteractionDataset,
@@ -77,7 +78,7 @@ export function buildPublished(
 ): PublishResult {
   const problems: string[] = [];
   if (!String(opts.reviewedBy || "").trim()) problems.push("reviewedBy is required");
-  if (!DATE_RE.test(opts.reviewDate || "")) problems.push("reviewDate must be YYYY-MM-DD");
+  if (!isRealDate(opts.reviewDate || "")) problems.push("reviewDate must be a real date, YYYY-MM-DD");
   const known = new Set(dataset.records.map((r) => r.id));
   for (const id of Object.keys(decisions)) if (!known.has(id)) problems.push(`${id}: decision for unknown record`);
 
@@ -91,6 +92,7 @@ export function buildPublished(
     if (!d) stats.undecided += 1;
     else if (d.status === "reject") { stats.rejected += 1; decided = true; }
     else if (d.status === "edit") stats.edit_pending += 1;
+    else if (d.status !== "approve") problems.push(`${r.id}: unknown decision status "${String(d.status)}"`);
     else if (d.status === "approve") {
       if (r.match_type === "class" && !opts.allowClassMatches) stats.class_approved_skipped += 1;
       else {
@@ -140,7 +142,9 @@ export function validatePublished(ds: InteractionDataset): DatasetIssue[] {
   if (!ds.records?.length) issues.push({ id: "-", problem: "no records" });
   for (const r of ds.records || []) {
     if (r.review_status !== "approved") issues.push({ id: r.id, problem: "published records must be approved" });
-    if (containsSafetyClaim(r.clinical_effect)) issues.push({ id: r.id, problem: "clinical_effect makes a safety claim" });
+    for (const f of ["clinical_effect", "management", "mechanism"] as const) {
+      if (containsSafetyClaim(r[f])) issues.push({ id: r.id, problem: `${f} makes a safety claim` });
+    }
   }
   return issues;
 }

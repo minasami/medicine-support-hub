@@ -149,3 +149,22 @@ test("EXAMPLE DATA: end to end — sheet CSV → decisions → published file wi
   assert.ok(out.published.disclaimer);
   assert.deepEqual(out.published.coverage.medicine_ingredient, []); // example_statin still has undecided candidates
 });
+
+test("hardening: strict CSV, shifted rows, duplicate headers, formula cells (EXAMPLE DATA)", () => {
+  assert.throws(() => parseCsv('a,b"c,d'), /middle of an unquoted field/);
+  assert.throws(() => parseCsv('"a"x,b'), /after a closing quote/);
+  assert.deepEqual(parseCsv('"a",""\r\n"b",c'), [["a", ""], ["b", "c"]]);
+  for (const v of ["=1+1", "+1", "-1", "@x", "\n=1+1", "  =1", "\t=1"]) {
+    const safe = sheetSafe(v);
+    assert.match(safe, /^ [=+\-@]/, JSON.stringify(v));
+    assert.equal(sheetSafe(safe), safe, "idempotent");
+  }
+  assert.ok(toCsv(["h"], [["=SUM(A1)"]]).includes(" =SUM(A1)"));
+  const ds = dataset();
+  assert.throws(() => parseCandidateDecisions("ID,Decision,Decision,Reviewer note,Edited severity,Edited summary\r\n", ds), /duplicate column/);
+  assert.throws(() => parseCandidateDecisions("ID,Decision,Reviewer note,Edited severity,Edited summary\r\nx,approve\r\n", ds), /shifted or truncated/);
+  const blankId = parseCandidateDecisions("ID,Decision,Reviewer note,Edited severity,Edited summary\r\n,approve,,,\r\n", ds);
+  assert.ok(blankId.issues.some((i) => /no ID/.test(i)));
+  const dup = parseReviewedIngredients("Ingredient key,Reviewed? (Yes)\r\nexample_statin,Yes\r\nexample_statin,\r\n", ds);
+  assert.ok(dup.issues.some((i) => /duplicate row/.test(i)));
+});

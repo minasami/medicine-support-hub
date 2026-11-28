@@ -32,7 +32,8 @@ const SUMMARY_MAX = 380;
 
 /** Stop Google Sheets / Excel from evaluating label text that starts with = + - @ as a formula. */
 export function sheetSafe(v: string): string {
-  return /^[=+\-@\t\r]/.test(v) ? ` ${v}` : v;
+  if (/^ [=+\-@]/.test(v)) return v; // already neutralised
+  return /^[ \t\r\n]*[=+\-@]/.test(v) ? ` ${v.replace(/^[ \t\r\n]+/, "")}` : v;
 }
 
 export function subjectText(s: SubjectRef): string {
@@ -98,7 +99,7 @@ export function ingredientRows(ingredients: readonly IngredientInfo[], dataset: 
   const total = new Map<string, number>();
   const cls = new Map<string, number>();
   for (const r of dataset.records) {
-    for (const s of new Set([r.a, r.b])) {
+    for (const s of r.a.key === r.b.key && r.a.type === r.b.type ? [r.a] : [r.a, r.b]) {
       if (s.type !== "medicine_ingredient") continue;
       total.set(s.key, (total.get(s.key) || 0) + 1);
       if (r.match_type === "class") cls.set(s.key, (cls.get(s.key) || 0) + 1);
@@ -113,7 +114,11 @@ export function ingredientRows(ingredients: readonly IngredientInfo[], dataset: 
 // --------------------------------------------------------------------------- CSV
 
 export function toCsv(headers: readonly string[], rows: readonly Row[]): string {
-  const esc = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  // every cell goes through sheetSafe (formula injection); cells with commas, quotes, newlines or edge spaces are quoted
+  const esc = (raw: string) => {
+    const v = sheetSafe(raw);
+    return /[",\r\n]|^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  };
   return [headers, ...rows].map((r) => r.map(esc).join(",")).join("\r\n") + "\r\n";
 }
 
@@ -124,16 +129,21 @@ export function parseCsv(text: string): string[][] {
   let row: string[] = [];
   let field = "";
   let inQuotes = false;
+  let afterQuote = false; // just closed a quoted field: only , CR LF or end may follow
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
     if (inQuotes) {
-      if (c === '"') { if (src[i + 1] === '"') { field += '"'; i++; } else inQuotes = false; }
+      if (c === '"') { if (src[i + 1] === '"') { field += '"'; i++; } else { inQuotes = false; afterQuote = true; } }
       else field += c;
-    } else if (c === '"') inQuotes = true;
-    else if (c === ",") { row.push(field); field = ""; }
+    } else if (afterQuote && c !== "," && c !== "\n" && c !== "\r") {
+      throw new Error("CSV: unexpected character after a closing quote");
+    } else if (c === '"') {
+      if (field !== "") throw new Error("CSV: quote in the middle of an unquoted field");
+      inQuotes = true;
+    } else if (c === ",") { row.push(field); field = ""; afterQuote = false; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && src[i + 1] === "\n") i++;
-      row.push(field); field = "";
+      row.push(field); field = ""; afterQuote = false;
       if (row.some((f) => f.trim() !== "")) rows.push(row);
       row = [];
     } else field += c;
@@ -150,10 +160,14 @@ function table(csv: string, headers: readonly string[], what: string): Record<st
   const head = rows[0].map((h) => h.trim());
   const idx = new Map<string, number>();
   for (const h of headers) {
+    if (head.filter((x) => x === h).length > 1) throw new Error(`${what}: duplicate column "${h}"`);
     const i = head.indexOf(h);
     if (i === -1) throw new Error(`${what}: missing column "${h}"`);
     idx.set(h, i);
   }
+  rows.slice(1).forEach((r, n) => {
+    if (r.length !== head.length) throw new Error(`${what}: row ${n + 2} has ${r.length} columns, expected ${head.length} (shifted or truncated row)`);
+  });
   return rows.slice(1).map((r) => Object.fromEntries(headers.map((h) => [h, (r[idx.get(h)!] ?? "").trim()])));
 }
 
@@ -174,7 +188,10 @@ export function parseCandidateDecisions(csv: string, dataset: InteractionDataset
   const rows = table(csv, ["ID", "Decision", "Reviewer note", "Edited severity", "Edited summary"], "candidates");
   for (const row of rows) {
     const id = row["ID"];
-    if (!id) continue;
+    if (!id) {
+      if (row["Decision"] || row["Edited severity"] || row["Edited summary"]) out.issues.push("a row has no ID but has review columns filled");
+      continue;
+    }
     if (!known.has(id)) { out.issues.push(`${id}: unknown record id`); continue; }
     if (seen.has(id)) { out.issues.push(`${id}: duplicate row`); continue; }
     seen.add(id);
@@ -210,8 +227,12 @@ export function parseCandidateDecisions(csv: string, dataset: InteractionDataset
 export function parseReviewedIngredients(csv: string, dataset: InteractionDataset): { reviewed: Set<string>; issues: string[] } {
   const issues: string[] = [];
   const reviewed = new Set<string>();
+  const seen = new Set<string>();
   const valid = new Set(dataset.coverage?.medicine_ingredient || []);
   for (const row of table(csv, ["Ingredient key", "Reviewed? (Yes)"], "ingredients")) {
+    const key = row["Ingredient key"];
+    if (key && seen.has(key)) issues.push(`${key}: duplicate row`);
+    seen.add(key);
     const v = row["Reviewed? (Yes)"].toLowerCase();
     if (!v) continue;
     if (v !== "yes") { issues.push(`${row["Ingredient key"]}: "Reviewed?" must be "Yes" or blank`); continue; }

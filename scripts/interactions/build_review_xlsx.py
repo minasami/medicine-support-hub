@@ -6,7 +6,7 @@
 Tabs: README, Candidates (one row per candidate), Ingredients. Upload to Google Drive (converts to a Google Sheet).
 Needs openpyxl. Contains public FDA label text only — no secrets, no Rx data.
 """
-import argparse, csv, sys
+import argparse, csv
 from openpyxl import Workbook
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -32,7 +32,7 @@ README = [
     ("", None),
     ("What you are reviewing", "h"),
     (f"Candidates tab: {n-1} rows, one per candidate interaction, sorted contraindicated → major → moderate → minor. Each row quotes the label sentence it came from (dose numbers are removed automatically, but the filter is not perfect — check every row for dose-change advice) and links to the DailyMed label.", None),
-    ("Ingredients tab: the 100 active ingredients (top Egyptian products by count) with a link to the FDA label used.", None),
+    (f"Ingredients tab: the {len(ing)-1} active ingredients (top Egyptian products by count) with a link to the FDA label used.", None),
     ("", None),
     ("How to review a row (Candidates tab)", "h"),
     ("1. Read 'Clinical summary' and 'Label excerpt'. Open 'Citation link' if you need the full label. Check that the label really says this about THIS pair (the extraction is rule-based and can be wrong).", None),
@@ -125,8 +125,9 @@ wi = sheet("Ingredients", ing, {"Ingredient key": 24, "RxNorm name": 24, "RxCUI"
     "Label effective date": 12, "Candidates": 11, "Candidates via WHO-ATC class": 14, "Reviewed? (Yes)": 12, "Reviewer note": 40}, {"Reviewer note"}, ["Reviewed? (Yes)", "Reviewer note"])
 wi.freeze_panes = "B2"
 dvi = DataValidation(type="list", formula1='"Yes"', allow_blank=True, showErrorMessage=True, error='Type Yes or leave blank.')
-wi.add_data_validation(dvi); dvi.add(f"I2:I{len(ing)}")
-wb.move_sheet("README", offset=-2)
+wi.add_data_validation(dvi)
+RL = wi.cell(row=1, column=ing[0].index("Reviewed? (Yes)") + 1).column_letter
+dvi.add(f"{RL}2:{RL}{max(len(ing), 2)}")
 wb.active = 0
 wb.save(a.out)
 print(a.out, "candidates", n - 1, "ingredients", len(ing) - 1)

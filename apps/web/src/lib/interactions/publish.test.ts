@@ -115,3 +115,16 @@ test("EXAMPLE DATA: the app loader accepts a published file and still never says
   resetInteractionsCacheForTesting();
   void buildIndex;
 });
+
+test("hardening: plural / qualified safety claims, bad dates, unknown status (EXAMPLE DATA)", () => {
+  for (const t of ["No known interactions", "No interactions expected", "no risks", "No clinically significant interaction", "risk-free"]) assert.equal(containsSafetyClaim(t), true, t);
+  for (const t of ["Not safe with alcohol", "unsafe in pregnancy", "safety data are limited", "Interactions are possible"]) assert.equal(containsSafetyClaim(t), false, t);
+  const ds = EXAMPLE_DATASET as InteractionDataset;
+  const id = ds.records[0].id;
+  const base = { reviewedBy: "EXAMPLE reviewer", reviewDate: "2026-02-30", reviewedIngredients: new Set<string>() };
+  assert.ok(buildPublished(ds, { [id]: { status: "approve" } }, base).problems.some((p) => /real date/.test(p)));
+  const bad = buildPublished(ds, { [id]: { status: "maybe" as never } }, { ...base, reviewDate: "2026-02-28" });
+  assert.ok(bad.problems.some((p) => /unknown decision status/.test(p)));
+  const mgmt = { ...ds, records: [{ ...ds.records[0], management: "No known interactions.", review_status: "approved" as const }] };
+  assert.ok(validatePublished(mgmt).some((i) => /management makes a safety claim/.test(i.problem)));
+});
