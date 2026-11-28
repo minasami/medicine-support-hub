@@ -3,6 +3,7 @@
  * from reviewed rows in mood_research_claims. Most foods will show "No verified research data".
  */
 import type { SubjectType } from "./core.ts";
+import { normalizeForMatch } from "./report.ts";
 
 export type FoodSubject = { key: string; type: Extract<SubjectType, "food" | "food_ingredient">; en: string; ar: string; aliases?: string[] };
 
@@ -22,7 +23,7 @@ export const FOOD_SUBJECTS: readonly FoodSubject[] = [
   { key: "omega_3", type: "food_ingredient", en: "Omega-3 fatty acids", ar: "أحماض أوميغا ٣" },
 ];
 
-const norm = (s: string) => s.toLowerCase().normalize("NFKC").replace(/[\u064B-\u0652]/g, "").replace(/[أإآ]/g, "ا").trim();
+const norm = (s: string) => normalizeForMatch(s).toLowerCase().replace(/^ال/, "").trim();
 
 export function searchFoods(query: string): FoodSubject[] {
   const q = norm(query);

@@ -12,6 +12,7 @@
  * POST { action: "my_reports" }                                        (signed-in user; reporter-safe fields only)
  * POST { action: "list_queue", cursor? }                                (reviewer)
  * POST { action: "moderate", report_id, decision: "approve"|"reject"|"outlier"|"spam", note? } (reviewer)
+ * POST { action: "sweep_banned", reporter_id }                         (reviewer; next batch of a banned reporter)
  * POST { action: "recompute", subject_type, subject_key }               (reviewer; after research review)
  *
  * Reads are always capped and scoped to one subject or one user; never a catalog-wide scan.
@@ -36,7 +37,8 @@ export const REVIEWER_LABELS = ["admin"];
 export const MAX_REPORTS_PER_DAY = 10;
 const MAX_CLAIMS = 100;
 const MAX_CLAIM_PAGES = 5;
-const MAX_SPAM_PAGES = 10;
+const SPAM_BATCH = 100; // per call; updates run in parallel chunks of 10
+const affects = (st) => st === "approved" || st === "outlier"; // only these statuses are scored
 const MAX_RECOMPUTE_SUBJECTS = 10; // keeps a synchronous moderate call well inside the execution timeout
 const REPORT_PAGE = 100;
 const MAX_REPORT_PAGES = 20; // ≤ 2000 reports per subject per recompute
@@ -177,8 +179,15 @@ export async function submitReport(deps, caller, body, now = new Date()) {
 export async function listQueue(deps, caller, body) {
   if (!(await isReviewer(caller, deps.teams))) throw new HttpError(403, "Reviewers only");
   const queries = [q.equal("status", "pending"), q.orderDesc("priority_rank"), q.limit(25)];
-  if (typeof body.cursor === "string" && /^[A-Za-z0-9_]{1,36}$/.test(body.cursor)) queries.push(q.cursorAfter(body.cursor));
-  const reports = await deps.db.listDocuments(T.reports, queries);
+  const withCursor = typeof body.cursor === "string" && /^[A-Za-z0-9_]{1,36}$/.test(body.cursor);
+  if (withCursor) queries.push(q.cursorAfter(body.cursor));
+  let reports;
+  try {
+    reports = await deps.db.listDocuments(T.reports, queries);
+  } catch (e) {
+    if (withCursor && (e.status === 400 || e.code === 400)) throw new HttpError(400, "Invalid cursor");
+    throw e;
+  }
   const alerts = await deps.db.listDocuments(T.scores, [q.equal("divergence_alert", true), q.limit(25)]);
   return { reports: reports.documents || [], divergence_alerts: alerts.documents || [] };
 }
@@ -283,30 +292,49 @@ export async function moderate(deps, caller, body, now = new Date()) {
   });
   await saveCredibility(db, report.reporter_id, cur, next, counters);
 
-  const subjects = new Map([[`${report.subject_type}|${report.subject_key}`, [report.subject_type, report.subject_key]]]);
+  // Only subjects whose SCORED set changes need a recompute (approved/outlier in or out).
+  const subjects = new Map();
+  if (affects(report.status) || affects(status)) subjects.set(`${report.subject_type}|${report.subject_key}`, [report.subject_type, report.subject_key]);
   let moreSpam = false;
   if (status === "spam") {
-    // A confirmed fake account: hide (never delete) its other reports so they stop counting anywhere.
-    // Every matched row leaves the filter once updated, so each page simply fetches the next batch.
-    for (let page = 0; page < MAX_SPAM_PAGES; page++) {
-      const docs = (await db.listDocuments(T.reports, [q.equal("reporter_id", report.reporter_id), q.equal("status", ["pending", "approved", "outlier", "rejected"]), q.limit(100)])).documents || [];
-      for (const o of docs) {
-        await db.updateDocument(T.reports, o.$id, { status: "spam", reviewer_id: caller.$id, reviewed_at: now.toISOString(), review_note: "reporter banned", reporter_credibility: 0 });
-        subjects.set(`${o.subject_type}|${o.subject_key}`, [o.subject_type, o.subject_key]);
-      }
-      if (docs.length < 100) break;
-      if (page === MAX_SPAM_PAGES - 1) moreSpam = true;
-    }
+    const swept = await sweepBatch(db, report.reporter_id, caller.$id, now, subjects);
+    moreSpam = swept.more;
   }
-  const changes = [];
-  const reason = status === "spam" ? "credibility_change" : "moderation";
+  const { changes, pending_recompute } = await recomputeMany(deps, subjects, status === "spam" ? "credibility_change" : "moderation", caller.$id, `report ${id} → ${status}${note ? `: ${note}` : ""}`, now);
+  return { report_id: id, status, credibility: next.credibility, banned: next.banned, score_changes: changes.length, pending_recompute, more_spam_reports: moreSpam, reporter_id: moreSpam ? report.reporter_id : undefined };
+}
+
+/** Hide (never delete) one bounded batch of a banned reporter's remaining reports. */
+async function sweepBatch(db, reporterId, reviewerId, now, subjects) {
+  const docs = (await db.listDocuments(T.reports, [q.equal("reporter_id", reporterId), q.equal("status", ["pending", "approved", "outlier", "rejected"]), q.limit(SPAM_BATCH)])).documents || [];
+  for (let i = 0; i < docs.length; i += 10) {
+    await Promise.all(docs.slice(i, i + 10).map((o) => {
+      if (affects(o.status)) subjects.set(`${o.subject_type}|${o.subject_key}`, [o.subject_type, o.subject_key]);
+      return db.updateDocument(T.reports, o.$id, { status: "spam", reviewer_id: reviewerId, reviewed_at: now.toISOString(), review_note: "reporter banned", reporter_credibility: 0 });
+    }));
+  }
+  return { swept: docs.length, more: docs.length === SPAM_BATCH };
+}
+
+async function recomputeMany(deps, subjects, reason, actorId, detail, now) {
   const list = [...subjects.values()];
-  for (const [type, key] of list.slice(0, MAX_RECOMPUTE_SUBJECTS)) {
-    changes.push(...(await recomputeSubject(deps, type, key, reason, caller.$id, `report ${id} → ${status}${note ? `: ${note}` : ""}`, now)));
-  }
+  const changes = [];
+  for (const [type, key] of list.slice(0, MAX_RECOMPUTE_SUBJECTS)) changes.push(...(await recomputeSubject(deps, type, key, reason, actorId, detail, now)));
   // Anything left is returned so a reviewer can run recompute for it; nothing is silently dropped.
-  const pending_recompute = list.slice(MAX_RECOMPUTE_SUBJECTS).map(([subject_type, subject_key]) => ({ subject_type, subject_key }));
-  return { report_id: id, status, credibility: next.credibility, banned: next.banned, score_changes: changes.length, pending_recompute, more_spam_reports: moreSpam };
+  return { changes, pending_recompute: list.slice(MAX_RECOMPUTE_SUBJECTS).map(([subject_type, subject_key]) => ({ subject_type, subject_key })) };
+}
+
+/** Continue hiding a BANNED reporter's reports, one bounded batch per call (reviewer). */
+export async function sweepBanned(deps, caller, body, now = new Date()) {
+  if (!(await isReviewer(caller, deps.teams))) throw new HttpError(403, "Reviewers only");
+  const reporterId = String(body.reporter_id || "");
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(reporterId)) throw new HttpError(400, "reporter_id is required");
+  const cred = await loadCredibility(deps.db, reporterId);
+  if (!cred.banned) throw new HttpError(409, "Reporter is not banned");
+  const subjects = new Map();
+  const swept = await sweepBatch(deps.db, reporterId, caller.$id, now, subjects);
+  const { changes, pending_recompute } = await recomputeMany(deps, subjects, "credibility_change", caller.$id, `banned reporter sweep (${swept.swept})`, now);
+  return { swept: swept.swept, more_spam_reports: swept.more, score_changes: changes.length, pending_recompute };
 }
 
 export async function recompute(deps, caller, body, now = new Date()) {
@@ -322,5 +350,5 @@ export async function myReports(deps, caller) {
   return { reports: (r.documents || []).map((d) => Object.fromEntries(REPORTER_SAFE_FIELDS.map((f) => [f, d[f] ?? null]))) };
 }
 
-export const ACTIONS = Object.freeze(Object.assign(Object.create(null), { submit_report: submitReport, my_reports: myReports, list_queue: listQueue, moderate, recompute }));
+export const ACTIONS = Object.freeze(Object.assign(Object.create(null), { submit_report: submitReport, my_reports: myReports, list_queue: listQueue, moderate, sweep_banned: sweepBanned, recompute }));
 export const hasAction = (name) => has(ACTIONS, name);

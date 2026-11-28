@@ -183,7 +183,7 @@ function calculateFinalScore(subjectKey2, mood, data) {
   let divergence = false;
   if (research.score != null) {
     const all = [...usable, ...outliers];
-    if (all.length >= 3) {
+    if (all.length >= MIN_REPORTS_FOR_COMMUNITY_NUMBER) {
       const avgAll = all.reduce((a, r) => a + clamp(r.score, 0, 5), 0) / all.length;
       divergence = Math.abs(avgAll - research.score) > DIVERGENCE_ALERT;
     }
@@ -244,6 +244,7 @@ function scoreChangeAudit(prev, next, reason, actorId, detail = "") {
   };
 }
 var SALT_WORDS = /\b(hydrochloride|hcl|sodium|potassium|calcium|magnesium|maleate|mesylate|besylate|besilate|succinate|tartrate|citrate|sulfate|sulphate|phosphate|acetate|fumarate|bromide|monohydrate|dihydrate|trihydrate|anhydrous|as)\b/g;
+var INORGANIC_ANIONS = /* @__PURE__ */ new Set(["carbonate", "chloride", "oxide", "hydroxide", "gluconate", "lactate", "bicarbonate", "iodide", "fluoride", "glycinate", "aspartate", "orotate", "pidolate"]);
 var DOSE = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|g|ml|iu|%|units?|million|mio)(?![a-z])/i;
 function subjectKey(raw) {
   let t = String(raw || "").toLowerCase().replace(/\(.*?\)/g, " ");
@@ -251,7 +252,8 @@ function subjectKey(raw) {
   if (dose >= 0) t = t.slice(0, dose);
   const tidy = (v) => v.replace(/[^a-z0-9\s-]/g, " ").trim().replace(/\s+/g, "_").replace(/^[^a-z]+|[_-]+$/g, "").slice(0, 64);
   const stripped = tidy(t.replace(SALT_WORDS, " "));
-  return stripped || tidy(t.replace(/\b(as|anhydrous|monohydrate|dihydrate|trihydrate)\b/g, " "));
+  const onlyAnions = !stripped || stripped.split("_").every((w) => INORGANIC_ANIONS.has(w));
+  return onlyAnions ? tidy(t.replace(/\b(as|anhydrous|monohydrate|dihydrate|trihydrate)\b/g, " ")) : stripped;
 }
 function ingredientKeysFromScientificName(scientificName) {
   const out = /* @__PURE__ */ new Set();
@@ -362,7 +364,7 @@ var FOOD_SUBJECTS = [
   { key: "added_sugar", type: "food_ingredient", en: "Added sugar", ar: "\u0627\u0644\u0633\u0643\u0631 \u0627\u0644\u0645\u0636\u0627\u0641" },
   { key: "omega_3", type: "food_ingredient", en: "Omega-3 fatty acids", ar: "\u0623\u062D\u0645\u0627\u0636 \u0623\u0648\u0645\u064A\u063A\u0627 \u0663" }
 ];
-var norm = (s) => s.toLowerCase().normalize("NFKC").replace(/[\u064B-\u0652]/g, "").replace(/[أإآ]/g, "\u0627").trim();
+var norm = (s) => normalizeForMatch(s).toLowerCase().replace(/^ال/, "").trim();
 function searchFoods(query) {
   const q = norm(query);
   if (!q) return [...FOOD_SUBJECTS];

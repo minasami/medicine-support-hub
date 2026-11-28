@@ -6,13 +6,14 @@
  *   node scripts/provision-mood-indicator-tables.mjs     # prints the plan only (default)
  *   APPWRITE_API_KEY=... node scripts/provision-mood-indicator-tables.mjs --apply --owner-approved
  *
- * Access model:
- *   - No table allows client create/update/delete. mood_reports, mood_reporter_credibility, mood_scores and
+ * Access model (all five tables: no table-level permissions, row security on):
+ *   - No client create/update/delete anywhere. mood_reports, mood_reporter_credibility, mood_scores and
  *     mood_score_audit are written ONLY by the mood-indicator-service function (API key).
- *   - mood_research_claims rows are added by reviewers (console / reviewed import) and are public read.
- *   - mood_reports: row-level read for the owner + Management team only. Never public.
- *   - mood_scores: public read of AGGREGATES only (community_score is null under 10 reports).
- *   - mood_score_audit, mood_reporter_credibility: reviewer team read (credibility also owner read).
+ *   - mood_research_claims: reviewers add rows; only reviewed rows get read("any"), staged rows get none.
+ *   - mood_reports: read for the Management team + label:admin only. Reporters use the function's
+ *     my_reports action (safe fields only).
+ *   - mood_scores: read("any") on AGGREGATES only (no community number or weight under 10 reports).
+ *   - mood_score_audit: Management team + label:admin. mood_reporter_credibility: same, plus the owner.
  */
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";

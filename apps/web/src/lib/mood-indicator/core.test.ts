@@ -195,4 +195,12 @@ test("subject keys keep digits inside names and drop doses", () => {
   assert.deepEqual(ingredientKeysFromScientificName("Diclofenac Potassium 50 mg/2 g"), ["diclofenac"]);
   assert.deepEqual(ingredientKeysFromScientificName("Magnesium Citrate 400 mg"), ["magnesium_citrate"]);
   assert.deepEqual(ingredientKeysFromScientificName("Calcium 500 mg"), ["calcium"]);
+  assert.deepEqual(ingredientKeysFromScientificName("Calcium Carbonate 500 mg"), ["calcium_carbonate"]);
+  assert.deepEqual(ingredientKeysFromScientificName("Potassium Chloride"), ["potassium_chloride"]);
+  assert.deepEqual(ingredientKeysFromScientificName("Levothyroxine Sodium 50 mcg"), ["levothyroxine"]);
+});
+
+test("divergence alert needs at least 10 reports", () => {
+  const few: CommunityReport[] = reports(9, 0).map((r) => ({ ...r, status: "outlier" }));
+  assert.equal(calculateFinalScore(K, "sleep_disruption", { claims: EXAMPLE_PREDNISOLONE_CLAIMS, reports: few, now: EXAMPLE_NOW }).divergence_alert, false);
 });

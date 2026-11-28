@@ -65,3 +65,9 @@ test("type confusion and Arabic-Indic phone numbers", () => {
   assert.ok(validateReport({ ...ok, subject_key: ["prednisolone"] as never }).includes("subject_key"));
   assert.equal(redactFreeText("رقمي ٠١٠٠١٢٣٤٥٦٧"), "رقمي [removed]");
 });
+
+test("food search: Arabic spelling variants", async () => {
+  const { searchFoods } = await import("./foods.ts");
+  assert.equal(searchFoods("قهوه")[0]?.key, "coffee");
+  assert.equal(searchFoods("grapefruit")[0]?.key, "grapefruit");
+});

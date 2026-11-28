@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHandler } from "./main.js";
-import { REVIEWER_TEAM_ID, T, listQueue, moderate, myReports, recompute, reportRowId, submitReport } from "./service.js";
+import { REVIEWER_TEAM_ID, T, listQueue, moderate, myReports, recompute, reportRowId, submitReport, sweepBanned } from "./service.js";
 
 /** In-memory fake of the subset of the documents API the service uses. */
 function fakeDb() {
@@ -294,4 +294,33 @@ test("recompute keeps the NEWEST reports when a subject passes the cap", async (
   const row = [...db.tbl(T.scores).values()].find((r) => r.mood === "anxiety");
   assert.equal(row.community_reports, 2000);
   assert.equal(row.community_score, 4, "the 100 oldest (score 0) were the ones dropped");
+});
+
+test("moderation only recomputes subjects whose scored set changes", async () => {
+  const db = fakeDb();
+  await submitReport(deps(db), user("u1"), body());
+  const id = [...db.tbl(T.reports).keys()][0];
+  const r = await moderate(deps(db), user("rev", ["admin"]), { report_id: id, decision: "reject" });
+  assert.equal(r.score_changes, 0);
+  assert.equal(db.tbl(T.scores).size, 0, "rejecting a pending report writes no public rows");
+});
+
+test("spam ban sweeps one bounded batch; sweep_banned continues; only scored subjects recomputed", async () => {
+  const db = fakeDb();
+  for (let i = 0; i < 230; i++) {
+    await db.createDocument(T.reports, `s${i}`, { reporter_id: "bad", subject_type: "medicine_ingredient", subject_key: `example_k${i}`, status: i < 3 ? "approved" : "pending", reporter_credibility: 50,
+      score_anxiety: 5, score_low_mood: 5, score_irritability: 5, score_sleep_disruption: 5, score_euphoria: 5 });
+  }
+  const rev = user("rev", ["admin"]);
+  const r = await moderate(deps(db), rev, { report_id: "s200", decision: "spam" });
+  assert.equal(r.more_spam_reports, true);
+  assert.equal(r.reporter_id, "bad");
+  assert.equal(new Set([...db.tbl(T.scores).values()].map((x) => x.subject_key)).size, 3, "only the 3 approved subjects");
+  const s1 = await sweepBanned(deps(db), rev, { reporter_id: "bad" });
+  const s2 = await sweepBanned(deps(db), rev, { reporter_id: "bad" });
+  assert.equal(s1.swept + s2.swept, 129);
+  assert.equal(s2.more_spam_reports, false);
+  assert.ok([...db.tbl(T.reports).values()].every((x) => x.status === "spam"));
+  await assert.rejects(sweepBanned(deps(db), rev, { reporter_id: "u_not_banned" }), (e) => e.status === 409);
+  await assert.rejects(sweepBanned(deps(db), user("x"), { reporter_id: "bad" }), (e) => e.status === 403);
 });

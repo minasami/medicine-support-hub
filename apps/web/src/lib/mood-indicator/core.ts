@@ -292,7 +292,7 @@ export function calculateFinalScore(
   let divergence = false;
   if (research.score != null) {
     const all = [...usable, ...outliers];
-    if (all.length >= 3) {
+    if (all.length >= MIN_REPORTS_FOR_COMMUNITY_NUMBER) { // same 10-report floor as every public community signal
       const avgAll = all.reduce((a, r) => a + clamp(r.score, 0, 5), 0) / all.length;
       divergence = Math.abs(avgAll - research.score) > DIVERGENCE_ALERT;
     }
@@ -394,6 +394,7 @@ export function scoreChangeAudit(
 // Subject keys. Egyptian brands map to their active ingredient(s) via scientific_name.
 // ---------------------------------------------------------------------------
 const SALT_WORDS = /\b(hydrochloride|hcl|sodium|potassium|calcium|magnesium|maleate|mesylate|besylate|besilate|succinate|tartrate|citrate|sulfate|sulphate|phosphate|acetate|fumarate|bromide|monohydrate|dihydrate|trihydrate|anhydrous|as)\b/g;
+const INORGANIC_ANIONS = new Set(["carbonate", "chloride", "oxide", "hydroxide", "gluconate", "lactate", "bicarbonate", "iodide", "fluoride", "glycinate", "aspartate", "orotate", "pidolate"]);
 const DOSE = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|g|ml|iu|%|units?|million|mio)(?![a-z])/i;
 
 /** Normalised key: lowercase, no salts or doses; digits inside names are kept (vitamin_b12, omega_3). */
@@ -403,8 +404,9 @@ export function subjectKey(raw: string): string {
   if (dose >= 0) t = t.slice(0, dose);
   const tidy = (v: string) => v.replace(/[^a-z0-9\s-]/g, " ").trim().replace(/\s+/g, "_").replace(/^[^a-z]+|[_-]+$/g, "").slice(0, 64);
   const stripped = tidy(t.replace(SALT_WORDS, " "));
-  // "Magnesium citrate" or "Calcium" alone: the "salt" IS the ingredient, so keep the base name.
-  return stripped || tidy(t.replace(/\b(as|anhydrous|monohydrate|dihydrate|trihydrate)\b/g, " "));
+  // "Calcium carbonate", "Potassium chloride", "Magnesium citrate", "Calcium": the mineral IS the ingredient.
+  const onlyAnions = !stripped || stripped.split("_").every((w) => INORGANIC_ANIONS.has(w));
+  return onlyAnions ? tidy(t.replace(/\b(as|anhydrous|monohydrate|dihydrate|trihydrate)\b/g, " ")) : stripped;
 }
 
 /** "Prednisolone 5 mg" → ["prednisolone"]; "Paracetamol(acetaminophen)+Caffeine" → ["paracetamol", "caffeine"]. */
