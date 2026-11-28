@@ -35,7 +35,7 @@ test("ingredientKey folds US names and keeps mineral cations", () => {
   assert.equal(ingredientKey("Ferrous sulfate"), "iron");
   assert.equal(ingredientKey("Calcium carbonate"), "calcium");
   assert.equal(ingredientKey("Magnesium oxide"), "magnesium");
-  for (const drug of ["Calcium folinate", "Magnesium valproate", "Calcium dobesilate", "Zinc bacitracin", "Potassium clavulanate"]) {
+  for (const drug of ["Calcium folinate", "Magnesium valproate", "Calcium dobesilate", "Zinc bacitracin", "Potassium clavulanate", "Potassium iodide"]) {
     assert.ok(!["calcium", "magnesium", "zinc", "potassium", "iron"].includes(ingredientKey(drug)), drug);
   }
   assert.equal(ingredientKey("Rosuvastatin calcium"), "rosuvastatin");
