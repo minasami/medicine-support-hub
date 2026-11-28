@@ -4,7 +4,8 @@
  * `null` and the UI shows a "being reviewed" state — it never falls back to
  * unreviewed or example data.
  */
-import { buildIndex, validateDataset, type InteractionIndex } from "./core.ts";
+import { buildIndex, type InteractionIndex } from "./core.ts";
+import { validatePublished } from "./publish.ts";
 import type { InteractionDataset } from "./types.ts";
 
 export const INTERACTIONS_DATASET_URL = "/data/interactions/interactions.v1.json";
@@ -22,9 +23,8 @@ export function loadInteractions(fetchImpl: typeof fetch = fetch): Promise<Loade
       const type = res.headers.get("content-type") || "";
       if (!type.includes("json")) return null; // SPA fallback HTML
       const dataset = (await res.json()) as InteractionDataset;
-      if (validateDataset(dataset).length) return null;
-      // The published file must contain approved records only; anything else is refused outright.
-      if (!dataset.records?.length || dataset.records.some((r) => r.review_status !== "approved")) return null;
+      // Must be a complete published file: approved-only records, disclaimer, valid citations, no dose text.
+      if (validatePublished(dataset).length) return null;
       const index = buildIndex(dataset); // approved records only
       return { dataset, index };
     } catch {
