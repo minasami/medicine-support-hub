@@ -25,7 +25,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** CIOMS band from an explicit percentage. */
 export function bandFromPercent(p) {
-  if (!Number.isFinite(p)) return "not_stated";
+  if (!Number.isFinite(p) || p < 0 || p > 100) return "not_stated";
   if (p >= 10) return "very_common";
   if (p >= 1) return "common";
   if (p >= 0.1) return "uncommon";
@@ -33,22 +33,29 @@ export function bandFromPercent(p) {
   return "very_rare";
 }
 
-/** Explicit band near the term only: "insomnia (12%)", "Common (≥1/100): insomnia", "very common: insomnia". */
+/**
+ * Explicit band near the term only: "insomnia (12%)", or the LAST band heading before the term in the same
+ * clause list ("Common: nausea; rare: insomnia" → rare). Anything else is "not_stated".
+ */
 export function explicitBand(sentence, term) {
   const t = esc(term);
   const pct = sentence.match(new RegExp(`\\b${t}\\b\\s*\\((\\d+(?:\\.\\d+)?)\\s*%\\)`, "i"));
   if (pct) return { band: bandFromPercent(Number(pct[1])), basis: pct[0] };
-  const words = sentence.match(/\b(very common|common|uncommon|rare|very rare)\b\s*(\([^)]{0,30}\))?\s*:/i);
-  if (words && sentence.toLowerCase().indexOf(term.toLowerCase()) > sentence.toLowerCase().indexOf(words[0].toLowerCase())) {
-    return { band: words[1].toLowerCase().replace(" ", "_"), basis: words[0] };
-  }
-  return { band: "not_stated", basis: null };
+  const idx = sentence.search(new RegExp(`\\b${t}\\b`, "i"));
+  if (idx < 0) return { band: "not_stated", basis: null };
+  const before = sentence.slice(0, idx);
+  const heads = [...before.matchAll(/\b(very common|common|uncommon|very rare|rare|frequency not known|not known)\b\s*(\([^)]{0,30}\))?\s*:/gi)];
+  const last = heads.at(-1);
+  if (!last) return { band: "not_stated", basis: null };
+  const name = last[1].toLowerCase();
+  if (name.includes("not known")) return { band: "not_stated", basis: last[0] };
+  return { band: name.replace(" ", "_"), basis: last[0] };
 }
 
 function sentencesWith(text, term) {
   const re = new RegExp(`\\b${esc(term)}\\b`, "i");
   return String(text || "")
-    .split(/(?<=[.;])\s+(?=[A-Z])/)
+    .split(/(?<=\.)\s+(?=[A-Z])|(?<=;)\s+/)
     .filter((s) => re.test(s))
     .map((s) => (s.length > 400 ? s.slice(Math.max(0, s.toLowerCase().indexOf(term.toLowerCase()) - 150)).slice(0, 400) : s).trim());
 }
@@ -87,7 +94,7 @@ export function extractCandidates(label, subjectKey) {
         if (!hits.length) continue;
         food.push({
           subject_type: "food_ingredient", subject_key: f, interaction_with: subjectKey, source_type: "dailymed", citation_url: url,
-          section, term, quote: hits[0], mood_relevance: "needs_review", reviewed_by: null, needs_review: true,
+          title: `${label.openfda?.brand_name?.[0] || subjectKey} label — ${section.replace(/_/g, " ")}`, section, term, quote: hits[0], mood_relevance: "needs_review", reviewed_by: null, needs_review: true,
         });
         break;
       }

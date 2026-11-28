@@ -8,7 +8,7 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const webDir = path.join(root, "apps/web");
@@ -24,7 +24,7 @@ export async function buildMoodCore() {
   return banner + r.outputFiles[0].text;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const code = await buildMoodCore();
   if (process.argv.includes("--check")) {
     const cur = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";

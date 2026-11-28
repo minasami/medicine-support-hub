@@ -53,12 +53,14 @@ scored as the food's own effect. They are only added where a label or authority 
 
 Signed-in users only, through the function (no client writes). Self-attestation checkbox, dose and
 duration required, age band (not date of birth), sex optional ("prefer not to say" default). E-mails,
-phone numbers and links are stripped from free text. One report per user per subject per 30 days,
+phone numbers and links are stripped from free text. Anonymous sessions are refused, with a cap of 10
+reports per account per 24 hours. Food keys must be on the fixed food list. One report per user per subject per 30 days,
 enforced server-side by a query **and** a deterministic row id per 30-day bucket (concurrent duplicates
 collide). Every report starts `pending` and is readable only by its owner and the Management team.
 
 Flags only order the queue (everything is reviewed): all five scores at 5, a mood more than 3 points from
-research, dose-change advice (EN/AR), and self-harm language (EN/AR). Self-harm makes the report
+research, dose-change advice (EN/AR), and self-harm language (EN/AR). Arabic is matched after removing
+diacritics and unifying hamza, alef maqsura and taa marbuta, and both masculine and feminine forms count. Self-harm makes the report
 **urgent** and immediately shows the reporter crisis resources: Egypt mental health hotline 16328
 (Ministry of Health, 24h), ambulance 123, police 122, and findahelpline.com outside Egypt.
 
@@ -98,7 +100,8 @@ Changes from the original prompt, and why:
 5. Outliers are hidden from the score, never deleted, and feed the divergence alert.
 6. New reporters start at 50, so community-only data cannot pass the gate until reviewers have approved
    enough of those reporters' reports.
-7. The public community number appears only from 10 reviewed reports, so nobody's single answer is visible.
+7. Community reports carry weight, and the public community number appears, only from 10 reviewed reports.
+   That way nobody's single answer can be seen or backed out of the final score.
 
 Every change of final score, confidence or badge writes a `mood_score_audit` row with its reason
 (`research_update`, `moderation`, `credibility_change`, `new_reports`, `recompute`), actor and note.

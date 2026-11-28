@@ -14,6 +14,9 @@
  *   - mood_scores: public read of AGGREGATES only (community_score is null under 10 reports).
  *   - mood_score_audit, mood_reporter_credibility: reviewer team read (credibility also owner read).
  */
+import fs from "node:fs";
+import { pathToFileURL } from "node:url";
+
 const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const APPLY = process.argv.includes("--apply") && process.argv.includes("--owner-approved");
 const REVIEWER_TEAM = "6a69695400002dade84d";
@@ -27,11 +30,12 @@ const SUBJECT = [s("subject_type", 20, true), s("subject_key", 64, true)];
 
 export const MOOD_TABLES = [
   {
-    id: "mood_research_claims", name: "Mood research claims (reviewed)", read: ["any"], rowSecurity: false,
+    // Row security: only rows a reviewer has checked get read("any"); staged rows stay invisible.
+    id: "mood_research_claims", name: "Mood research claims (reviewed)", read: [], rowSecurity: true,
     attrs: [...SUBJECT, s("mood", 24, true), s("source_type", 24, true), s("citation_url", 500, true), s("title", 300, true), s("pmid", 12), s("quote", 1000),
       s("frequency_band", 16), s("study_design", 24), i("sample_size", false, 0), i("year", false, 1900, 2100), d("effect_score"), s("reviewed_by", 36), dt("reviewed_at"),
       s("interaction_with", 64), s("notes", 500)],
-    indexes: [["subject", ["subject_type", "subject_key"]], ["interaction_with", ["interaction_with"]]],
+    indexes: [["subject", ["subject_type", "subject_key"]], ["interaction_with", ["interaction_with"]], ["subject_reviewed", ["subject_type", "subject_key", "reviewed_by"]]],
   },
   {
     id: "mood_reports", name: "Mood reports (private, moderated)", read: [], rowSecurity: true,
@@ -39,7 +43,7 @@ export const MOOD_TABLES = [
       i("score_anxiety", true, 0, 5), i("score_low_mood", true, 0, 5), i("score_irritability", true, 0, 5), i("score_sleep_disruption", true, 0, 5), i("score_euphoria", true, 0, 5),
       i("onset_days", false, 0, 3650), b("stopped_early"), s("free_text", 1000), b("attested", true), s("status", 12, true), s("flags", 24, false, { array: true }),
       i("priority_rank", true, 1, 3), i("reporter_credibility", false, 0, 100), s("reviewer_id", 36), dt("reviewed_at"), s("review_note", 500)],
-    indexes: [["reporter_subject_created", ["reporter_id", "subject_key", "$createdAt"]], ["status_priority", ["status", "priority_rank"]], ["subject_status", ["subject_type", "subject_key", "status"]], ["reporter", ["reporter_id"]]],
+    indexes: [["reporter_subject_created", ["reporter_id", "subject_type", "subject_key", "$createdAt"]], ["reporter_created", ["reporter_id", "$createdAt"]], ["status_priority", ["status", "priority_rank"]], ["subject_status", ["subject_type", "subject_key", "status"]], ["reporter", ["reporter_id"]]],
   },
   {
     id: "mood_reporter_credibility", name: "Mood reporter credibility", read: [], rowSecurity: true,
@@ -61,7 +65,7 @@ export const MOOD_TABLES = [
 ];
 
 export const MOOD_FUNCTION = {
-  $id: "mood-indicator-service", name: "Mood indicator service", runtime: "node-22", execute: ["users"],
+  $id: "mood-indicator-service", name: "Mood indicator service", runtime: "node-18.0", // the live runtime the other functions run on; the code also runs on node-22 execute: ["users"],
   scopes: ["documents.read", "documents.write", "teams.read"], timeout: 15, enabled: true, logging: true,
   entrypoint: "src/main.js", commands: "npm install", path: "functions/mood-indicator-service",
   env: { MOOD_REVIEWER_TEAM_ID: REVIEWER_TEAM },
@@ -78,12 +82,15 @@ async function main() {
   const db = new Databases(new Client().setEndpoint(process.env.APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1").setProject(process.env.APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0").setKey(KEY));
   for (const c of MOOD_TABLES) {
     const perms = c.read.includes("any") ? [Permission.read(Role.any())] : [];
+    let exists = true;
     try {
       await db.getCollection(DB, c.id);
-      await db.updateCollection(DB, c.id, c.name, perms, c.rowSecurity, true);
-    } catch {
-      await db.createCollection(DB, c.id, c.name, perms, c.rowSecurity, true);
+    } catch (e) {
+      if (e?.code !== 404) throw e;
+      exists = false;
     }
+    if (exists) await db.updateCollection(DB, c.id, c.name, perms, c.rowSecurity, true);
+    else await db.createCollection(DB, c.id, c.name, perms, c.rowSecurity, true);
     const have = new Set((await db.listAttributes(DB, c.id, [Query.limit(100)])).attributes.map((a) => a.key));
     for (const a of c.attrs) {
       if (have.has(a.key)) continue;
@@ -93,18 +100,26 @@ async function main() {
       else if (a.type === "datetime") await db.createDatetimeAttribute(DB, c.id, a.key, !!a.required);
       else if (a.type === "boolean") await db.createBooleanAttribute(DB, c.id, a.key, !!a.required);
     }
-    await new Promise((r) => setTimeout(r, 2000));
+    // Attributes are created asynchronously: wait until all are available before indexing.
+    for (let tries = 0; ; tries++) {
+      const list = (await db.listAttributes(DB, c.id, [Query.limit(100)])).attributes;
+      const failed = list.filter((a) => a.status === "failed");
+      if (failed.length) throw new Error(`${c.id}: attribute(s) failed: ${failed.map((a) => a.key).join(", ")}`);
+      if (c.attrs.every((a) => list.some((x) => x.key === a.key && x.status === "available"))) break;
+      if (tries > 60) throw new Error(`${c.id}: attributes not available after 2 minutes`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
     for (const [key, attrs] of c.indexes) {
       try {
         await db.createIndex(DB, c.id, key, "key", attrs);
       } catch (e) {
-        if (!/already exists/i.test(e.message || "")) console.warn("!index", c.id, key, e.message);
+        if (!/already exists/i.test(e.message || "")) throw e;
       }
     }
     console.log("ok", c.id);
   }
 }
-if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => {
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) main().catch((e) => {
   console.error(e);
   process.exit(1);
 });

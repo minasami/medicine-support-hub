@@ -116,6 +116,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Why a claim cannot be used, or null if it is acceptable. */
 export function claimProblem(c: ResearchClaim): string | null {
+  if (!c || typeof c !== "object") return "invalid";
   if (!(RESEARCH_SOURCE_TYPES as readonly string[]).includes(c.source_type)) return "source_not_allowed";
   if (!(MOODS as readonly string[]).includes(c.mood)) return "unknown_mood";
   let host = "";
@@ -129,15 +130,15 @@ export function claimProblem(c: ResearchClaim): string | null {
   if (!ALLOWED_HOSTS[c.source_type].test(host)) return "citation_host_mismatch";
   if (STUDY_SOURCES.includes(c.source_type) && !PMID.test(String(c.pmid ?? ""))) return "pmid_required";
   if (c.source_type === "usda_fdc") return "composition_only";
-  if (!c.reviewed_by) return "not_reviewed";
+  if (typeof c.reviewed_by !== "string" || !c.reviewed_by.trim()) return "not_reviewed";
   return null;
 }
 
 function claimScore(c: ResearchClaim): number | null {
   if (LABEL_SOURCES.includes(c.source_type)) {
     const band = c.frequency_band;
-    if (!band || band === "not_stated") return null;
-    return FREQUENCY_SCORE[band];
+    if (!band || band === "not_stated" || !Object.hasOwn(FREQUENCY_SCORE, band)) return null;
+    return FREQUENCY_SCORE[band as keyof typeof FREQUENCY_SCORE];
   }
   if (typeof c.effect_score === "number" && Number.isFinite(c.effect_score)) return clamp(c.effect_score, 0, 5);
   return null;
@@ -147,7 +148,7 @@ function claimDesign(c: ResearchClaim): StudyDesign {
   if (LABEL_SOURCES.includes(c.source_type)) return "label";
   if (AUTHORITY_SOURCES.includes(c.source_type)) return "authority_opinion";
   if (c.source_type === "cochrane") return c.study_design === "meta_analysis" ? "meta_analysis" : "systematic_review";
-  return c.study_design && c.study_design !== "label" ? c.study_design : "cohort";
+  return c.study_design && c.study_design !== "label" && Object.hasOwn(DESIGN_WEIGHT, c.study_design) ? c.study_design : "cohort";
 }
 
 /** Research layer for ONE subject + mood. No valid claims → score null, "no_data". Never invents a number. */
@@ -250,8 +251,9 @@ export function calculateFinalScore(
   const research = summarizeResearch(data.claims, subjectKey, mood);
   const wR = research.score == null ? 0 : RESEARCH_WEIGHT[research.confidence];
 
-  const usable = data.reports.filter((r) => r.status === "approved" && !r.reporter_banned && Number.isFinite(r.score));
-  const outliers = data.reports.filter((r) => r.status === "outlier" && !r.reporter_banned && Number.isFinite(r.score));
+  const valid = (r: CommunityReport) => !r.reporter_banned && Number.isFinite(r.score) && Number.isFinite(r.credibility);
+  const usable = data.reports.filter((r) => r.status === "approved" && valid(r));
+  const outliers = data.reports.filter((r) => r.status === "outlier" && valid(r));
 
   let volume = 0; // Σ recency
   let wSum = 0; // Σ recency × credibility
@@ -277,7 +279,9 @@ export function calculateFinalScore(
   const effVolume = disagrees ? volume / DISAGREE_VOLUME_DIVISOR : volume;
   const volumeFactor = effVolume >= 1 ? clamp(Math.log10(effVolume) / 2, 0, 1) : 0;
   const meanCred = volume > 0 ? wSum / volume : 0;
-  const wC = cAvg == null ? 0 : (1 - wR) * consistency * volumeFactor * meanCred;
+  // Below MIN_REPORTS_FOR_COMMUNITY_NUMBER the community has NO weight, so the public final score can never
+  // be used to back out a handful of individual answers.
+  const wC = cAvg == null || usable.length < MIN_REPORTS_FOR_COMMUNITY_NUMBER ? 0 : (1 - wR) * consistency * volumeFactor * meanCred;
 
   const total = wR + wC;
   const combined = total > 0 ? ((research.score ?? 0) * wR + (cAvg ?? 0) * wC) / total : null;
@@ -390,16 +394,19 @@ export function scoreChangeAudit(
 // Subject keys. Egyptian brands map to their active ingredient(s) via scientific_name.
 // ---------------------------------------------------------------------------
 const SALT_WORDS = /\b(hydrochloride|hcl|sodium|potassium|calcium|magnesium|maleate|mesylate|besylate|besilate|succinate|tartrate|citrate|sulfate|sulphate|phosphate|acetate|fumarate|bromide|monohydrate|dihydrate|trihydrate|anhydrous|as)\b/g;
+const DOSE = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|g|ml|iu|%|units?|million|mio)(?![a-z])/i;
 
+/** Normalised key: lowercase, no salts or doses; digits inside names are kept (vitamin_b12, omega_3). */
 export function subjectKey(raw: string): string {
-  return String(raw || "")
-    .toLowerCase()
-    .replace(/\(.*?\)/g, " ")
-    .replace(/[0-9.]+\s*(mg|mcg|µg|g|ml|iu|%|units?)\b.*$/i, " ")
+  let t = String(raw || "").toLowerCase().replace(/\(.*?\)/g, " ");
+  const dose = t.search(DOSE);
+  if (dose >= 0) t = t.slice(0, dose);
+  return t
     .replace(SALT_WORDS, " ")
-    .replace(/[^a-z\s-]/g, " ")
+    .replace(/[^a-z0-9\s-]/g, " ")
     .trim()
     .replace(/\s+/g, "_")
+    .replace(/^[^a-z]+|[_-]+$/g, "")
     .slice(0, 64);
 }
 
@@ -413,4 +420,4 @@ export function ingredientKeysFromScientificName(scientificName: string | null |
   return [...out].slice(0, 6);
 }
 
-export const SUBJECT_KEY_PATTERN = /^[a-z][a-z_-]{1,63}$/;
+export const SUBJECT_KEY_PATTERN = /^[a-z][a-z0-9_-]{1,63}$/;

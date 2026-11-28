@@ -1,29 +1,31 @@
-import { ACTIONS, HttpError, q } from "./service.js";
-
-const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
+import { ACTIONS, HttpError, hasAction, q } from "./service.js";
 
 function json(res, status, body) {
   return res.json(body, status, { "content-type": "application/json" });
 }
 function parseBody(req) {
-  if (req.bodyJson && typeof req.bodyJson === "object") return req.bodyJson;
-  if (!req.body) return {};
-  if (typeof req.body === "object") return req.body;
   try {
-    return JSON.parse(req.body);
+    // OpenRuntimes' bodyJson is a getter that throws on malformed JSON.
+    if (req.bodyJson && typeof req.bodyJson === "object") return req.bodyJson;
+    const raw = req.bodyText ?? req.body;
+    if (!raw) return {};
+    if (typeof raw === "object") return raw;
+    return JSON.parse(raw);
   } catch {
     return null;
   }
 }
 const lower = (h) => Object.fromEntries(Object.entries(h || {}).map(([k, v]) => [String(k).toLowerCase(), v]));
 
-export function extractJwt(headers, body) {
-  const jwt = lower(headers)["x-appwrite-user-jwt"] || (body && typeof body === "object" ? body.jwt : "");
+/** The JWT Appwrite injects for the signed-in caller's execution. Never read from the body. */
+export function extractJwt(headers) {
+  const jwt = lower(headers)["x-appwrite-user-jwt"] || "";
   return typeof jwt === "string" && jwt.length >= 20 && jwt.length <= 4096 ? jwt : "";
 }
 
 /** Minimal REST adapter (legacy documents API, which TablesDB still serves). */
 export function restDeps(env = process.env, headers = {}) {
+  const DB = env.APPWRITE_DATABASE_ID || "medicine_support_hub";
   const endpoint = String(env.APPWRITE_FUNCTION_API_ENDPOINT || env.APPWRITE_ENDPOINT || "").replace(/\/$/, "");
   const project = env.APPWRITE_FUNCTION_PROJECT_ID || env.APPWRITE_PROJECT_ID || "";
   const key = env.APPWRITE_API_KEY || lower(headers)["x-appwrite-key"] || "";
@@ -51,7 +53,7 @@ export function restDeps(env = process.env, headers = {}) {
     teams: {
       async isMember(teamId, userId) {
         const r = await call(`/teams/${e(teamId)}/memberships${qs([q.equal("userId", userId), q.limit(1)])}`);
-        return (r.memberships || []).some((m) => m.userId === userId && m.confirm !== false);
+        return (r.memberships || []).some((m) => m.userId === userId && m.confirm === true);
       },
     },
     fetchAccount: async (jwt) => {
@@ -70,7 +72,7 @@ export function createHandler(depsFactory) {
     const deps = typeof depsFactory === "function" ? depsFactory(req) : depsFactory;
     if (!deps) return json(res, 500, { success: false, error: "Service unavailable" });
     try {
-      const jwt = extractJwt(req.headers, body);
+      const jwt = extractJwt(req.headers);
       let caller = null;
       if (jwt) {
         try {
@@ -80,10 +82,9 @@ export function createHandler(depsFactory) {
         }
       }
       if (!caller || typeof caller.$id !== "string") throw new HttpError(401, "Sign in to continue.");
-      const fn = ACTIONS[body.action];
-      if (!fn) throw new HttpError(400, "Unknown action");
-      const { jwt: _drop, ...rest } = body;
-      return json(res, 200, { success: true, ...(await fn(deps, caller, rest)) });
+      if (!hasAction(body.action)) throw new HttpError(400, "Unknown action");
+      const { jwt: _ignored, ...rest } = body;
+      return json(res, 200, { success: true, ...(await ACTIONS[body.action](deps, caller, rest)) });
     } catch (err) {
       if (err instanceof HttpError) return json(res, err.status, { success: false, error: err.message });
       // Never log report contents or credentials.

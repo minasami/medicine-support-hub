@@ -59,6 +59,7 @@ var ALLOWED_HOSTS = {
 var clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 var round2 = (v) => Math.round(v * 100) / 100;
 function claimProblem(c) {
+  if (!c || typeof c !== "object") return "invalid";
   if (!RESEARCH_SOURCE_TYPES.includes(c.source_type)) return "source_not_allowed";
   if (!MOODS.includes(c.mood)) return "unknown_mood";
   let host = "";
@@ -72,13 +73,13 @@ function claimProblem(c) {
   if (!ALLOWED_HOSTS[c.source_type].test(host)) return "citation_host_mismatch";
   if (STUDY_SOURCES.includes(c.source_type) && !PMID.test(String(c.pmid ?? ""))) return "pmid_required";
   if (c.source_type === "usda_fdc") return "composition_only";
-  if (!c.reviewed_by) return "not_reviewed";
+  if (typeof c.reviewed_by !== "string" || !c.reviewed_by.trim()) return "not_reviewed";
   return null;
 }
 function claimScore(c) {
   if (LABEL_SOURCES.includes(c.source_type)) {
     const band = c.frequency_band;
-    if (!band || band === "not_stated") return null;
+    if (!band || band === "not_stated" || !Object.hasOwn(FREQUENCY_SCORE, band)) return null;
     return FREQUENCY_SCORE[band];
   }
   if (typeof c.effect_score === "number" && Number.isFinite(c.effect_score)) return clamp(c.effect_score, 0, 5);
@@ -88,7 +89,7 @@ function claimDesign(c) {
   if (LABEL_SOURCES.includes(c.source_type)) return "label";
   if (AUTHORITY_SOURCES.includes(c.source_type)) return "authority_opinion";
   if (c.source_type === "cochrane") return c.study_design === "meta_analysis" ? "meta_analysis" : "systematic_review";
-  return c.study_design && c.study_design !== "label" ? c.study_design : "cohort";
+  return c.study_design && c.study_design !== "label" && Object.hasOwn(DESIGN_WEIGHT, c.study_design) ? c.study_design : "cohort";
 }
 function summarizeResearch(claims, subjectKey2, mood) {
   const citations = [];
@@ -147,8 +148,9 @@ function calculateFinalScore(subjectKey2, mood, data) {
   const now = data.now ?? /* @__PURE__ */ new Date();
   const research = summarizeResearch(data.claims, subjectKey2, mood);
   const wR = research.score == null ? 0 : RESEARCH_WEIGHT[research.confidence];
-  const usable = data.reports.filter((r) => r.status === "approved" && !r.reporter_banned && Number.isFinite(r.score));
-  const outliers = data.reports.filter((r) => r.status === "outlier" && !r.reporter_banned && Number.isFinite(r.score));
+  const valid = (r) => !r.reporter_banned && Number.isFinite(r.score) && Number.isFinite(r.credibility);
+  const usable = data.reports.filter((r) => r.status === "approved" && valid(r));
+  const outliers = data.reports.filter((r) => r.status === "outlier" && valid(r));
   let volume = 0;
   let wSum = 0;
   let sSum = 0;
@@ -173,7 +175,7 @@ function calculateFinalScore(subjectKey2, mood, data) {
   const effVolume = disagrees ? volume / DISAGREE_VOLUME_DIVISOR : volume;
   const volumeFactor = effVolume >= 1 ? clamp(Math.log10(effVolume) / 2, 0, 1) : 0;
   const meanCred = volume > 0 ? wSum / volume : 0;
-  const wC = cAvg == null ? 0 : (1 - wR) * consistency * volumeFactor * meanCred;
+  const wC = cAvg == null || usable.length < MIN_REPORTS_FOR_COMMUNITY_NUMBER ? 0 : (1 - wR) * consistency * volumeFactor * meanCred;
   const total = wR + wC;
   const combined = total > 0 ? ((research.score ?? 0) * wR + (cAvg ?? 0) * wC) / total : null;
   const confidence = Math.round(clamp(total, 0, 1) * 100);
@@ -242,8 +244,12 @@ function scoreChangeAudit(prev, next, reason, actorId, detail = "") {
   };
 }
 var SALT_WORDS = /\b(hydrochloride|hcl|sodium|potassium|calcium|magnesium|maleate|mesylate|besylate|besilate|succinate|tartrate|citrate|sulfate|sulphate|phosphate|acetate|fumarate|bromide|monohydrate|dihydrate|trihydrate|anhydrous|as)\b/g;
+var DOSE = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|g|ml|iu|%|units?|million|mio)(?![a-z])/i;
 function subjectKey(raw) {
-  return String(raw || "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/[0-9.]+\s*(mg|mcg|µg|g|ml|iu|%|units?)\b.*$/i, " ").replace(SALT_WORDS, " ").replace(/[^a-z\s-]/g, " ").trim().replace(/\s+/g, "_").slice(0, 64);
+  let t = String(raw || "").toLowerCase().replace(/\(.*?\)/g, " ");
+  const dose = t.search(DOSE);
+  if (dose >= 0) t = t.slice(0, dose);
+  return t.replace(SALT_WORDS, " ").replace(/[^a-z0-9\s-]/g, " ").trim().replace(/\s+/g, "_").replace(/^[^a-z]+|[_-]+$/g, "").slice(0, 64);
 }
 function ingredientKeysFromScientificName(scientificName) {
   const out = /* @__PURE__ */ new Set();
@@ -253,7 +259,7 @@ function ingredientKeysFromScientificName(scientificName) {
   }
   return [...out].slice(0, 6);
 }
-var SUBJECT_KEY_PATTERN = /^[a-z][a-z_-]{1,63}$/;
+var SUBJECT_KEY_PATTERN = /^[a-z][a-z0-9_-]{1,63}$/;
 
 // apps/web/src/lib/mood-indicator/report.ts
 var AGE_BANDS = ["under_18", "18_24", "25_34", "35_44", "45_54", "55_64", "65_plus"];
@@ -281,7 +287,10 @@ function validateReport(r) {
   return p;
 }
 function redactFreeText(text) {
-  return String(text || "").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[removed]").replace(/https?:\/\/\S+/gi, "[removed]").replace(/(?:\+?\d[\d\s-]{7,}\d)/g, "[removed]").slice(0, MAX_FREE_TEXT).trim();
+  return String(text || "").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[removed]").replace(/https?:\/\/\S+/gi, "[removed]").replace(/\+?\d(?:[\s-]?\d){7,14}/g, "[removed]").slice(0, MAX_FREE_TEXT).trim();
+}
+function normalizeForMatch(text) {
+  return String(text || "").normalize("NFKC").replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "\u0627").replace(/ى/g, "\u064A").replace(/ؤ/g, "\u0648").replace(/ئ/g, "\u064A").replace(/ة/g, "\u0647");
 }
 var SELF_HARM = [
   /suicid/i,
@@ -291,25 +300,27 @@ var SELF_HARM = [
   /hurt(ing)?\s+my\s?self/i,
   /(want|wanted|wish)\s+(to\s+)?(die|be\s+dead)/i,
   /no\s+reason\s+to\s+live/i,
-  /انتحا?ر/,
-  /(اقتل|أقتل|قتل)\s*نفسي/,
-  /(انهي|أنهي|أنهى|انهى)\s*حياتي/,
-  /(اذي|أذي|أذى|اذى|اءذي)\s*نفسي/,
-  /(عايز|عاوز|اريد|أريد|نفسي)\s*(اموت|أموت)/
+  /انتحا?ر|انتحر|ينتحر|هنتحر/,
+  /(اقتل|قتل|هقتل)\s*نفسي/,
+  /(انهي|هنهي)\s*حياتي/,
+  /(اذي|اوذي|يوذي|هوذي|اذيت|ايذا|ايذاء|اذيه)\s*(ل)?نفسي/,
+  /(عايز|عاوز|عايزه|عاوزه|اريد|نفسي|بتمني|اتمني)\s*(ا|ان\s*ا)?موت/,
+  /موت\s*نفسي/,
+  /مش\s*عايز(ه)?\s*اعيش/
 ];
 var DOSE_ADVICE = [
   /\b(increase|decrease|double|halve|reduce|lower|raise|up|cut)\s+(the\s+|your\s+)?(dose|dosage)\b/i,
   /\b(stop|quit)\s+taking\b/i,
   /\btake\s+\d+(\.\d+)?\s*(mg|mcg|tablets?|pills?)\b/i,
   /\bskip\s+(a\s+|the\s+)?(dose|pill)/i,
-  /(زود|زوّد|زيد|قلل|قلّل|خفض|ضاعف)\s*(ال)?جرع/,
-  /(بطل|أوقف|اوقف|وقف)\s*(ال)?(دوا|علاج)/
+  /(زود|زيد|قلل|خفض|ضاعف|نزل)\s*(ال)?جرع/,
+  /(بطل|اوقف|وقف)\s*(ال)?(دوا|علاج)/
 ];
 function flagReport(r, researchScores = {}) {
   const flags = [];
   if (MOODS.every((m) => r.scores?.[m] === 5)) flags.push("all_max");
   if (MOODS.some((m) => typeof researchScores[m] === "number" && Math.abs((r.scores?.[m] ?? 0) - researchScores[m]) > 3)) flags.push("research_divergence");
-  const text = String(r.free_text || "");
+  const text = normalizeForMatch(r.free_text || "");
   if (DOSE_ADVICE.some((re) => re.test(text))) flags.push("dose_advice");
   const selfHarm = SELF_HARM.some((re) => re.test(text));
   if (selfHarm) flags.push("self_harm");
@@ -320,7 +331,7 @@ function reportBucket(now) {
   return Math.floor(now.getTime() / (REPORT_WINDOW_DAYS * 864e5));
 }
 function reportPermissions(ownerId, reviewerTeamId) {
-  return [`read("user:${ownerId}")`, `read("team:${reviewerTeamId}")`];
+  return [`read("user:${ownerId}")`, `read("team:${reviewerTeamId}")`, `read("label:admin")`];
 }
 var CRISIS_RESOURCES = [
   { id: "eg_mental_health", en: "Egypt mental health hotline (Ministry of Health, 24h)", ar: "\u0627\u0644\u062E\u0637 \u0627\u0644\u0633\u0627\u062E\u0646 \u0644\u0644\u0635\u062D\u0629 \u0627\u0644\u0646\u0641\u0633\u064A\u0629 (\u0648\u0632\u0627\u0631\u0629 \u0627\u0644\u0635\u062D\u0629\u060C \u0662\u0664 \u0633\u0627\u0639\u0629)", phone: "16328" },
@@ -328,6 +339,32 @@ var CRISIS_RESOURCES = [
   { id: "eg_police", en: "Egypt police (emergency)", ar: "\u0634\u0631\u0637\u0629 \u0627\u0644\u0646\u062C\u062F\u0629 (\u0637\u0648\u0627\u0631\u0626)", phone: "122" },
   { id: "intl", en: "Outside Egypt: find a free local helpline", ar: "\u062E\u0627\u0631\u062C \u0645\u0635\u0631: \u0627\u0628\u062D\u062B \u0639\u0646 \u062E\u0637 \u0645\u0633\u0627\u0639\u062F\u0629 \u0645\u062C\u0627\u0646\u064A \u0641\u064A \u0628\u0644\u062F\u0643", url: "https://findahelpline.com" }
 ];
+
+// apps/web/src/lib/mood-indicator/foods.ts
+var FOOD_SUBJECTS = [
+  { key: "coffee", type: "food", en: "Coffee", ar: "\u0627\u0644\u0642\u0647\u0648\u0629", aliases: ["espresso", "\u0642\u0647\u0648\u0629"] },
+  { key: "tea", type: "food", en: "Tea", ar: "\u0627\u0644\u0634\u0627\u064A", aliases: ["black tea", "green tea", "\u0634\u0627\u064A"] },
+  { key: "energy_drinks", type: "food", en: "Energy drinks", ar: "\u0645\u0634\u0631\u0648\u0628\u0627\u062A \u0627\u0644\u0637\u0627\u0642\u0629" },
+  { key: "cola", type: "food", en: "Cola soft drinks", ar: "\u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A \u0627\u0644\u063A\u0627\u0632\u064A\u0629 (\u0643\u0648\u0644\u0627)" },
+  { key: "grapefruit", type: "food", en: "Grapefruit and grapefruit juice", ar: "\u0627\u0644\u062C\u0631\u064A\u0628 \u0641\u0631\u0648\u062A \u0648\u0639\u0635\u064A\u0631\u0647", aliases: ["\u062C\u0631\u064A\u0628 \u0641\u0631\u0648\u062A"] },
+  { key: "aged_cheese", type: "food", en: "Aged cheese", ar: "\u0627\u0644\u062C\u0628\u0646 \u0627\u0644\u0645\u0639\u062A\u0642", aliases: ["rumi", "\u0631\u0648\u0645\u064A", "parmesan"] },
+  { key: "chocolate", type: "food", en: "Chocolate", ar: "\u0627\u0644\u0634\u0648\u0643\u0648\u0644\u0627\u062A\u0629" },
+  { key: "fermented_foods", type: "food", en: "Fermented and cured foods", ar: "\u0627\u0644\u0623\u0637\u0639\u0645\u0629 \u0627\u0644\u0645\u062E\u0645\u0631\u0629 \u0648\u0627\u0644\u0645\u0645\u0644\u062D\u0629", aliases: ["mish", "\u0645\u064A\u0634", "fesikh", "\u0641\u0633\u064A\u062E"] },
+  { key: "caffeine", type: "food_ingredient", en: "Caffeine", ar: "\u0627\u0644\u0643\u0627\u0641\u064A\u064A\u0646" },
+  { key: "tyramine", type: "food_ingredient", en: "Tyramine", ar: "\u0627\u0644\u062A\u064A\u0631\u0627\u0645\u064A\u0646" },
+  { key: "alcohol", type: "food_ingredient", en: "Alcohol (ethanol)", ar: "\u0627\u0644\u0643\u062D\u0648\u0644" },
+  { key: "added_sugar", type: "food_ingredient", en: "Added sugar", ar: "\u0627\u0644\u0633\u0643\u0631 \u0627\u0644\u0645\u0636\u0627\u0641" },
+  { key: "omega_3", type: "food_ingredient", en: "Omega-3 fatty acids", ar: "\u0623\u062D\u0645\u0627\u0636 \u0623\u0648\u0645\u064A\u063A\u0627 \u0663" }
+];
+var norm = (s) => s.toLowerCase().normalize("NFKC").replace(/[\u064B-\u0652]/g, "").replace(/[أإآ]/g, "\u0627").trim();
+function searchFoods(query) {
+  const q = norm(query);
+  if (!q) return [...FOOD_SUBJECTS];
+  return FOOD_SUBJECTS.filter((f) => [f.key.replace(/_/g, " "), f.en, f.ar, ...f.aliases ?? []].some((n) => norm(n).includes(q)));
+}
+function foodByKey(key) {
+  return FOOD_SUBJECTS.find((f) => f.key === key) ?? null;
+}
 export {
   AGE_BANDS,
   AUDIT_REASONS,
@@ -336,6 +373,7 @@ export {
   DISAGREE_THRESHOLD,
   DISAGREE_VOLUME_DIVISOR,
   DIVERGENCE_ALERT,
+  FOOD_SUBJECTS,
   FREQUENCY_BANDS,
   FREQUENCY_SCORE,
   GATE_HIGH,
@@ -357,12 +395,15 @@ export {
   claimProblem,
   communityNumberVisible,
   flagReport,
+  foodByKey,
   ingredientKeysFromScientificName,
   nextCredibility,
+  normalizeForMatch,
   redactFreeText,
   reportBucket,
   reportPermissions,
   scoreChangeAudit,
+  searchFoods,
   subjectKey,
   summarizeResearch,
   validateReport

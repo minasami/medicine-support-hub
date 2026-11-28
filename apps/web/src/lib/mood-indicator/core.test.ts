@@ -168,3 +168,29 @@ test("interaction claims are listed separately, never scored as the food's own e
   const c = { ...EXAMPLE_CAFFEINE_CLAIMS[0], interaction_with: "example_drug" };
   assert.equal(summarizeResearch([c], "example_caffeine", "sleep_disruption").confidence, "no_data");
 });
+
+test("fewer than 10 reviewed reports carry no weight (small groups cannot be backed out of the final score)", () => {
+  const f = calculateFinalScore(K, "sleep_disruption", { claims: EXAMPLE_PREDNISOLONE_CLAIMS, reports: reports(9, 5, 100), now: EXAMPLE_NOW });
+  assert.equal(f.weights.community, 0);
+  assert.equal(f.final_score, 3);
+  assert.equal(communityNumberVisible(f), false);
+});
+
+test("bad database values never poison the score", () => {
+  const weird = [
+    { ...EXAMPLE_PREDNISOLONE_CLAIMS[1], study_design: "toString" as never },
+    { ...EXAMPLE_PREDNISOLONE_CLAIMS[0], frequency_band: "constructor" as never },
+    { ...EXAMPLE_PREDNISOLONE_CLAIMS[0], reviewed_by: "   " },
+  ];
+  const s = summarizeResearch(weird, K, "sleep_disruption");
+  assert.ok(s.score === null || Number.isFinite(s.score));
+  assert.equal(s.rejected.length, 1);
+  const f = calculateFinalScore(K, "anxiety", { claims: [], now: EXAMPLE_NOW, reports: [...reports(20, 2), { score: 2, credibility: NaN, created_at: day(1), status: "approved" }] });
+  assert.equal(f.community.reports, 20);
+});
+
+test("subject keys keep digits inside names and drop doses", () => {
+  assert.deepEqual(ingredientKeysFromScientificName("Vitamin B12 1000 mcg"), ["vitamin_b12"]);
+  assert.deepEqual(ingredientKeysFromScientificName("Omega 3 1000mg"), ["omega_3"]);
+  assert.deepEqual(ingredientKeysFromScientificName("Diclofenac Potassium 50 mg/2 g"), ["diclofenac"]);
+});

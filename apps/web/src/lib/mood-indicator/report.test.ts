@@ -38,11 +38,23 @@ test("free text: contact details are removed", () => {
 test("permissions: owner + reviewer team read only, valid Appwrite strings", () => {
   const p = reportPermissions("u123", "6a69695400002dade84d");
   assertAppwritePermissions(p);
-  assert.deepEqual(p, ['read("user:u123")', 'read("team:6a69695400002dade84d")']);
+  assert.deepEqual(p, ['read("user:u123")', 'read("team:6a69695400002dade84d")', 'read("label:admin")']);
   assert.ok(!p.some((x) => x.includes("any") || x.startsWith("update") || x.startsWith("delete")));
 });
 
 test("crisis resources include the Egypt 24h mental health line and an international option", () => {
   assert.ok(CRISIS_RESOURCES.some((r) => "phone" in r && r.phone === "16328"));
   assert.ok(CRISIS_RESOURCES.some((r) => "url" in r && r.url.startsWith("https://")));
+});
+
+test("Arabic self-harm variants: hamza, feminine, diacritics", () => {
+  for (const text of ["أنتحر", "عايزة أموت", "عاوزه اموت", "إيذاء نفسي", "بفكر أؤذي نفسي", "مش عايزة أعيش", "اِنْتِحَار"]) {
+    assert.equal(flagReport({ ...ok, free_text: text }).show_crisis_resources, true, text);
+  }
+  assert.equal(flagReport({ ...ok, free_text: "نمت كويس الحمد لله" }).show_crisis_resources, false);
+  assert.ok(flagReport({ ...ok, free_text: "زوّد الجرعة" }).flags.includes("dose_advice"));
+});
+
+test("food keys with digits validate", () => {
+  assert.deepEqual(validateReport({ ...ok, subject_type: "food_ingredient", subject_key: "omega_3" }), []);
 });

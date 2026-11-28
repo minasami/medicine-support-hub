@@ -12,6 +12,8 @@ function fakeDb() {
     const qy = JSON.parse(query);
     if (qy.method === "equal") return qy.values.includes(doc[qy.attribute]);
     if (qy.method === "greaterThan") return String(doc[qy.attribute]) > String(qy.values[0]);
+    if (qy.method === "isNull") return doc[qy.attribute] == null;
+    if (qy.method === "isNotNull") return doc[qy.attribute] != null;
     return true;
   };
   const db = {
@@ -47,7 +49,7 @@ function fakeDb() {
   return db;
 }
 const deps = (db, members = []) => ({ db, teams: { isMember: async (team, uid) => team === REVIEWER_TEAM_ID && members.includes(uid) } });
-const user = (id, labels = []) => ({ $id: id, labels });
+const user = (id, labels = [], email = `${id}@example.test`) => ({ $id: id, labels, email });
 const body = (over = {}) => ({
   subject_type: "medicine_ingredient", subject_key: "example_prednisolone", dose: "20 mg", duration_days: 10, age_band: "25_34", sex: "female",
   scores: { anxiety: 1, low_mood: 0, irritability: 1, sleep_disruption: 3, euphoria: 0 }, attested: true, free_text: "Slept badly", ...over,
@@ -59,7 +61,7 @@ test("submit: stored pending, owner + reviewer read only, minimal fields", async
   assert.equal(r.status, "pending");
   assert.equal(r.show_crisis_resources, false);
   const row = [...db.tbl(T.reports).values()][0];
-  assert.deepEqual(row.$permissions, ['read("user:u1")', `read("team:${REVIEWER_TEAM_ID}")`]);
+  assert.deepEqual(row.$permissions, ['read("user:u1")', `read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")']);
   assert.equal(row.status, "pending");
   assert.equal(row.free_text, "call me [removed]");
   assert.equal(row.reporter_credibility, 50);
@@ -115,7 +117,7 @@ test("moderate: outlier keeps credibility; flipping decisions cannot farm credib
   const db = fakeDb();
   await submitReport(deps(db), user("u1"), body());
   const id = [...db.tbl(T.reports).keys()][0];
-  const rev = user("rev", ["reviewer"]);
+  const rev = user("rev", ["admin"]);
   assert.equal((await moderate(deps(db), rev, { report_id: id, decision: "outlier" })).credibility, 50);
   assert.equal((await moderate(deps(db), rev, { report_id: id, decision: "approve" })).credibility, 50);
   assert.equal(db.tbl(T.reports).get(id).status, "approved", "hidden, never deleted");
@@ -161,11 +163,15 @@ test("recompute: writes public aggregate rows, hides community number under 10 r
 
 test("handler: caller only from a verified JWT; body ids ignored", async () => {
   const db = fakeDb();
-  const handler = createHandler({ ...deps(db), fetchAccount: async (jwt) => (jwt === "j".repeat(30) ? { $id: "u1", labels: [] } : Promise.reject(new Error("bad"))) });
+  const handler = createHandler({ ...deps(db), fetchAccount: async (jwt) => (jwt === "j".repeat(30) ? { $id: "u1", labels: [], email: "u1@example.test" } : Promise.reject(new Error("bad"))) });
   const out = [];
   const res = { json: (b, s) => out.push([s, b]) };
   await handler({ req: { method: "POST", headers: {}, bodyJson: { action: "submit_report", ...body() } }, res });
   assert.equal(out[0][0], 401);
+  // A JWT in the body is ignored: only the header Appwrite injects counts.
+  await handler({ req: { method: "POST", headers: {}, bodyJson: { action: "submit_report", jwt: "j".repeat(30), ...body() } }, res });
+  assert.equal(out[1][0], 401);
+  out.length = 1;
   await handler({ req: { method: "POST", headers: { "x-appwrite-user-jwt": "j".repeat(30) }, bodyJson: { action: "submit_report", reporter_id: "victim", ...body() } }, res });
   assert.equal(out[1][0], 200);
   assert.equal([...db.tbl(T.reports).values()][0].reporter_id, "u1");
@@ -188,4 +194,63 @@ test("schema proposal covers every field the service writes", async () => {
     assert.ok(rows.length, `${table} written`);
     for (const row of rows) for (const k of Object.keys(row)) if (!k.startsWith("$")) assert.ok(attrs[table].has(k), `${table}.${k} missing from schema`);
   }
+});
+
+test("handler: prototype keys are not actions; malformed JSON is a 400", async () => {
+  const handler = createHandler({ ...deps(fakeDb()), fetchAccount: async () => ({ $id: "u1", labels: [], email: "a@b.c" }) });
+  const out = [];
+  const res = { json: (b, s) => out.push([s, b]) };
+  const h = { "x-appwrite-user-jwt": "j".repeat(30) };
+  for (const action of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+    await handler({ req: { method: "POST", headers: h, bodyJson: { action } }, res });
+  }
+  assert.ok(out.every(([s]) => s === 400));
+  await handler({ req: { method: "POST", headers: h, get bodyJson() { throw new SyntaxError("bad"); }, body: "{" }, res });
+  assert.equal(out.at(-1)[0], 400);
+  await assert.rejects(moderate(deps(fakeDb()), user("rev", ["admin"]), { report_id: "x", decision: "constructor" }), (e) => e.status === 400);
+});
+
+test("reviewers: admin label or CONFIRMED Management team member only", async () => {
+  const db = fakeDb();
+  await submitReport(deps(db), user("u1"), body());
+  const id = [...db.tbl(T.reports).keys()][0];
+  await assert.rejects(moderate(deps(db), user("r1", ["reviewer"]), { report_id: id, decision: "approve" }), (e) => e.status === 403, "generic reviewer label is not enough");
+  const r = await moderate(deps(db, ["team1"]), user("team1"), { report_id: id, decision: "approve" });
+  assert.equal(r.status, "approved");
+});
+
+test("submit: anonymous sessions, unknown foods and >10 reports a day are refused", async () => {
+  const db = fakeDb();
+  await assert.rejects(submitReport(deps(db), { $id: "anon", labels: [], email: "", phone: "" }, body()), (e) => e.status === 403);
+  await assert.rejects(submitReport(deps(db), user("u1"), body({ subject_type: "food", subject_key: "made_up_food" })), (e) => e.status === 400);
+  await submitReport(deps(db), user("u1"), body({ subject_type: "food", subject_key: "coffee" }));
+  for (let i = 1; i < 10; i++) await submitReport(deps(db), user("u1"), body({ subject_key: `example_drug_${i}` }));
+  await assert.rejects(submitReport(deps(db), user("u1"), body({ subject_key: "example_drug_x" })), (e) => e.status === 429);
+});
+
+test("submit: same key under another subject type is a separate report", async () => {
+  const db = fakeDb();
+  await submitReport(deps(db), user("u1"), body({ subject_type: "medicine_ingredient", subject_key: "caffeine" }));
+  await submitReport(deps(db), user("u1"), body({ subject_type: "food_ingredient", subject_key: "caffeine" }));
+  assert.equal(db.tbl(T.reports).size, 2);
+});
+
+test("moderate: banned reporter's reports cannot be approved", async () => {
+  const db = fakeDb();
+  await submitReport(deps(db), user("u1"), body());
+  await db.createDocument(T.credibility, "u1", { user_id: "u1", credibility: 0, banned: true });
+  const id = [...db.tbl(T.reports).keys()][0];
+  await assert.rejects(moderate(deps(db), user("rev", ["admin"]), { report_id: id, decision: "approve" }), (e) => e.status === 409);
+});
+
+test("recompute: unreviewed drafts and interaction claims never score", async () => {
+  const db = fakeDb();
+  const base = { subject_type: "medicine_ingredient", subject_key: "example_x", mood: "anxiety", source_type: "dailymed", citation_url: "https://dailymed.nlm.nih.gov/dailymed/EXAMPLE-ONLY", title: "EXAMPLE", frequency_band: "common" };
+  for (let i = 0; i < 120; i++) await db.createDocument(T.claims, `draft${i}`, { ...base, reviewed_by: null });
+  await db.createDocument(T.claims, "inter", { ...base, reviewed_by: "rev", interaction_with: "example_food" });
+  await recompute(deps(db), user("rev", ["admin"]), { subject_type: "medicine_ingredient", subject_key: "example_x" });
+  assert.equal([...db.tbl(T.scores).values()].find((r) => r.mood === "anxiety").research_confidence, "no_data");
+  await db.createDocument(T.claims, "good", { ...base, reviewed_by: "rev" });
+  await recompute(deps(db), user("rev", ["admin"]), { subject_type: "medicine_ingredient", subject_key: "example_x" });
+  assert.equal([...db.tbl(T.scores).values()].find((r) => r.mood === "anxiety").research_score, 3);
 });

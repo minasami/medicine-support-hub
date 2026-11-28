@@ -31,7 +31,7 @@ export type MoodScoreRow = {
   divergence_alert: boolean;
 };
 
-export type MoodReportRow = MoodReportInput & {
+export type MoodReportRow = Omit<MoodReportInput, "scores"> & {
   $id: string;
   $createdAt: string;
   reporter_id: string;
@@ -61,38 +61,48 @@ export async function fetchClaims(type: SubjectType, keys: string[]): Promise<{ 
   const ok = (c: ResearchClaim) => claimProblem(c) === null;
   try {
     const [own, mentioned] = await Promise.all([
-      databases.listDocuments(DB, MOOD_TABLES.claims, [Query.equal("subject_type", type), Query.equal("subject_key", k), Query.limit(100)]),
-      databases.listDocuments(DB, MOOD_TABLES.claims, [Query.equal("interaction_with", k), Query.limit(50)]),
+      databases.listDocuments(DB, MOOD_TABLES.claims, [Query.equal("subject_type", type), Query.equal("subject_key", k), Query.isNotNull("reviewed_by"), Query.limit(100)]),
+      databases.listDocuments(DB, MOOD_TABLES.claims, [Query.equal("interaction_with", k), Query.isNotNull("reviewed_by"), Query.limit(50)]),
     ]);
-    const ownDocs = (own.documents as unknown as ResearchClaim[]).filter(ok);
-    return {
-      claims: ownDocs.filter((c) => !c.interaction_with),
-      interactions: [...ownDocs.filter((c) => c.interaction_with), ...(mentioned.documents as unknown as ResearchClaim[]).filter(ok)],
-    };
+    type Row = ResearchClaim & { $id?: string };
+    const ownDocs = (own.documents as unknown as Row[]).filter(ok);
+    const seen = new Set<string>();
+    const interactions = [...ownDocs.filter((c) => c.interaction_with), ...(mentioned.documents as unknown as Row[]).filter(ok)].filter((c) => {
+      const id = c.$id || `${c.subject_key}|${c.interaction_with}|${c.citation_url}`;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    return { claims: ownDocs.filter((c) => !c.interaction_with), interactions };
   } catch {
     return { claims: [], interactions: [] };
   }
 }
 
-async function exec<T>(payload: Record<string, unknown>): Promise<T & { success: boolean; error?: string }> {
-  let jwt: string | undefined;
+type Result<T> = T & { success: boolean; error?: string };
+
+/**
+ * Executes the function as the signed-in user. Appwrite injects x-appwrite-user-jwt for the caller's
+ * session; no credential is ever put in the request body.
+ */
+async function exec<T>(payload: Record<string, unknown>): Promise<Result<T>> {
   try {
-    jwt = (await account.createJWT()).jwt;
+    await account.get();
   } catch {
-    return { success: false, error: "Sign in to continue." } as T & { success: boolean; error?: string };
+    return { success: false, error: "Sign in to continue." } as Result<T>;
   }
   try {
-    const e = await functions.createExecution(FN, JSON.stringify({ ...payload, jwt }), false, "/", ExecutionMethod.POST, { "content-type": "application/json" });
+    const e = await functions.createExecution(FN, JSON.stringify(payload), false, "/", ExecutionMethod.POST, { "content-type": "application/json" });
     const parsed = JSON.parse(e.responseBody || "{}");
-    if (typeof parsed.success !== "boolean") return { success: false, error: "The report service is not available yet." } as T & { success: boolean; error?: string };
+    if (typeof parsed.success !== "boolean") return { success: false, error: "The report service is not available yet." } as Result<T>;
     return parsed;
   } catch {
-    return { success: false, error: "The report service is not available yet." } as T & { success: boolean; error?: string };
+    return { success: false, error: "The report service is not available yet." } as Result<T>;
   }
 }
 
 export const submitMoodReport = (r: MoodReportInput) => exec<{ status?: string; show_crisis_resources?: boolean }>({ action: "submit_report", ...r });
 export const listModerationQueue = (cursor?: string) => exec<{ reports: MoodReportRow[]; divergence_alerts: MoodScoreRow[] }>({ action: "list_queue", ...(cursor ? { cursor } : {}) });
 export const moderateReport = (report_id: string, decision: "approve" | "reject" | "outlier" | "spam", note?: string) =>
-  exec<{ status?: string; credibility?: number; banned?: boolean }>({ action: "moderate", report_id, decision, ...(note ? { note } : {}) });
+  exec<{ status?: string; credibility?: number; banned?: boolean; pending_recompute?: { subject_type: SubjectType; subject_key: string }[] }>({ action: "moderate", report_id, decision, ...(note ? { note } : {}) });
 export const recomputeSubject = (subject_type: SubjectType, subject_key: string) => exec<{ score_changes?: number }>({ action: "recompute", subject_type, subject_key });

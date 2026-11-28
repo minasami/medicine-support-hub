@@ -56,12 +56,25 @@ export function redactFreeText(text: string | null | undefined): string {
   return String(text || "")
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[removed]")
     .replace(/https?:\/\/\S+/gi, "[removed]")
-    .replace(/(?:\+?\d[\d\s-]{7,}\d)/g, "[removed]")
+    .replace(/\+?\d(?:[\s-]?\d){7,14}/g, "[removed]")
     .slice(0, MAX_FREE_TEXT)
     .trim();
 }
 
-// English + Egyptian/MSA Arabic. Deliberately broad: a false positive only means a human reads it sooner.
+/** Arabic-insensitive matching: strip tashkeel/tatweel, unify hamza forms, alef maqsura and taa marbuta. */
+export function normalizeForMatch(text: string): string {
+  return String(text || "")
+    .normalize("NFKC")
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/ة/g, "ه");
+}
+
+// English + Egyptian/MSA Arabic, matched on normalizeForMatch(text). Deliberately broad: a false positive
+// only means a human reads it sooner.
 const SELF_HARM = [
   /suicid/i,
   /kill(ing)?\s+my\s?self/i,
@@ -70,19 +83,21 @@ const SELF_HARM = [
   /hurt(ing)?\s+my\s?self/i,
   /(want|wanted|wish)\s+(to\s+)?(die|be\s+dead)/i,
   /no\s+reason\s+to\s+live/i,
-  /انتحا?ر/,
-  /(اقتل|أقتل|قتل)\s*نفسي/,
-  /(انهي|أنهي|أنهى|انهى)\s*حياتي/,
-  /(اذي|أذي|أذى|اذى|اءذي)\s*نفسي/,
-  /(عايز|عاوز|اريد|أريد|نفسي)\s*(اموت|أموت)/,
+  /انتحا?ر|انتحر|ينتحر|هنتحر/,
+  /(اقتل|قتل|هقتل)\s*نفسي/,
+  /(انهي|هنهي)\s*حياتي/,
+  /(اذي|اوذي|يوذي|هوذي|اذيت|ايذا|ايذاء|اذيه)\s*(ل)?نفسي/,
+  /(عايز|عاوز|عايزه|عاوزه|اريد|نفسي|بتمني|اتمني)\s*(ا|ان\s*ا)?موت/,
+  /موت\s*نفسي/,
+  /مش\s*عايز(ه)?\s*اعيش/,
 ];
 const DOSE_ADVICE = [
   /\b(increase|decrease|double|halve|reduce|lower|raise|up|cut)\s+(the\s+|your\s+)?(dose|dosage)\b/i,
   /\b(stop|quit)\s+taking\b/i,
   /\btake\s+\d+(\.\d+)?\s*(mg|mcg|tablets?|pills?)\b/i,
   /\bskip\s+(a\s+|the\s+)?(dose|pill)/i,
-  /(زود|زوّد|زيد|قلل|قلّل|خفض|ضاعف)\s*(ال)?جرع/,
-  /(بطل|أوقف|اوقف|وقف)\s*(ال)?(دوا|علاج)/,
+  /(زود|زيد|قلل|خفض|ضاعف|نزل)\s*(ال)?جرع/,
+  /(بطل|اوقف|وقف)\s*(ال)?(دوا|علاج)/,
 ];
 
 export type ReportFlag = "all_max" | "research_divergence" | "dose_advice" | "self_harm";
@@ -97,7 +112,7 @@ export function flagReport(r: Pick<MoodReportInput, "scores" | "free_text">, res
   const flags: ReportFlag[] = [];
   if (MOODS.every((m) => r.scores?.[m] === 5)) flags.push("all_max");
   if (MOODS.some((m) => typeof researchScores[m] === "number" && Math.abs((r.scores?.[m] ?? 0) - (researchScores[m] as number)) > 3)) flags.push("research_divergence");
-  const text = String(r.free_text || "");
+  const text = normalizeForMatch(r.free_text || "");
   if (DOSE_ADVICE.some((re) => re.test(text))) flags.push("dose_advice");
   const selfHarm = SELF_HARM.some((re) => re.test(text));
   if (selfHarm) flags.push("self_harm");
@@ -112,7 +127,8 @@ export function reportBucket(now: Date): number {
 
 /** Read access: owner + reviewer team only. No public read, no client update/delete (status is server-owned). */
 export function reportPermissions(ownerId: string, reviewerTeamId: string): string[] {
-  return [`read("user:${ownerId}")`, `read("team:${reviewerTeamId}")`];
+  // Platform admins (label "admin") are reviewers too, so the row ACL says so explicitly.
+  return [`read("user:${ownerId}")`, `read("team:${reviewerTeamId}")`, `read("label:admin")`];
 }
 
 /**

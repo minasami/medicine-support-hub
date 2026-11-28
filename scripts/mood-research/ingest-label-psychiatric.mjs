@@ -19,9 +19,13 @@ import { extractCandidates, topIngredients } from "./label-extract.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const arg = (name, def) => {
   const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : def;
+  if (i < 0) return def;
+  const v = process.argv[i + 1];
+  if (!v || v.startsWith("--")) throw new Error(`--${name} needs a value`);
+  return v;
 };
-const LIMIT = Number(arg("limit", 100));
+const LIMIT = Number(arg("limit", "100"));
+if (!Number.isInteger(LIMIT) || LIMIT < 1 || LIMIT > 500) throw new Error("--limit must be 1–500");
 const OUT = arg("out", path.join(root, "artifacts/mood-research/label-psychiatric-dryrun.json"));
 const DELAY_MS = 350; // openFDA without a key: 240 requests/minute
 
@@ -39,23 +43,31 @@ const targets = explicit ? explicit.split(",").map((key) => ({ key: key.trim(), 
 const US_NAME = { paracetamol: "acetaminophen", acetylsalicylic_acid: "aspirin", salbutamol: "albuterol", cyclosporin: "cyclosporine", vit_c: "ascorbic acid", vitamin_c: "ascorbic acid" };
 
 async function fetchLabel(key) {
-  const name = (US_NAME[key] || key).replace(/_/g, " ");
-  const url = `https://api.fda.gov/drug/label.json?search=${encodeURIComponent(`openfda.generic_name:"${name}"`)}&limit=1`;
-  const res = await fetch(url);
+  const name = (US_NAME[key] || key).replace(/_/g, " ").replace(/[^a-z0-9 -]/gi, "");
+  if (!name.trim()) return null;
+  const url = `https://api.fda.gov/drug/label.json?search=${encodeURIComponent(`openfda.generic_name:"${name}"`)}&limit=5`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`openFDA ${res.status}`);
-  return (await res.json()).results?.[0] || null;
+  const results = (await res.json()).results || [];
+  // Prefer a single-ingredient label so a combination product's effects are not attributed to this key.
+  const single = results.find((r) => {
+    const g = (r.openfda?.generic_name || []).join(" ").toLowerCase();
+    return g && !/,| and |\//.test(g) && g.includes(name.toLowerCase());
+  });
+  return single ? { label: single, combination: false } : results[0] ? { label: results[0], combination: true } : null;
 }
 
 const out = { generated_at: new Date().toISOString(), dry_run: true, source: "openFDA drug label API (FDA SPL / DailyMed)", note: "UNREVIEWED CANDIDATES. Not evidence until a reviewer verifies each quote against the linked label.", ingredients: [] };
 for (const t of targets) {
   let entry = { key: t.key, catalog_products: t.products };
   try {
-    const label = await fetchLabel(t.key);
-    if (!label) entry.status = "no_label_found";
+    const found = await fetchLabel(t.key);
+    if (!found) entry.status = "no_label_found";
     else {
+      const { label, combination } = found;
       const c = extractCandidates(label, t.key);
-      entry = { ...entry, status: "ok", set_id: label.set_id, effective_time: label.effective_time, generic_name: label.openfda?.generic_name?.[0] || null, mood_candidates: c.mood, food_interaction_candidates: c.food };
+      entry = { ...entry, status: "ok", combination_label: combination, set_id: label.set_id, effective_time: label.effective_time, generic_name: label.openfda?.generic_name?.[0] || null, mood_candidates: c.mood, food_interaction_candidates: c.food };
     }
   } catch (e) {
     entry.status = "error";

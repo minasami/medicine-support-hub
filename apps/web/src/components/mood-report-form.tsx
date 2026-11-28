@@ -30,8 +30,18 @@ export function CrisisResources() {
   );
 }
 
+const FIELD_HINT: Record<string, [string, string]> = {
+  attested: ["confirm it is your own experience", "تأكيد أنها تجربتك الشخصية"],
+  dose: ["dose or amount", "الجرعة أو الكمية"],
+  duration_days: ["number of days (whole number)", "عدد الأيام (رقم صحيح)"],
+  age_band: ["age group", "الفئة العمرية"],
+  onset_days: ["start day (whole number)", "يوم البداية (رقم صحيح)"],
+  free_text: ["shorter text", "نص أقصر"],
+};
+
 export function MoodReportForm({ subjectType, subjectKey, productRef, onDone }: { subjectType: SubjectType; subjectKey: string; productRef: string | null; onDone: () => void }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const ar = language === "ar";
   const [dose, setDose] = useState("");
   const [duration, setDuration] = useState("");
   const [age, setAge] = useState<AgeBand | "">("");
@@ -54,10 +64,16 @@ export function MoodReportForm({ subjectType, subjectKey, productRef, onDone }: 
 
   async function submit() {
     setBusy(true);
-    const r = await submitMoodReport(input);
-    setBusy(false);
+    let r: Awaited<ReturnType<typeof submitMoodReport>>;
+    try {
+      r = await submitMoodReport(input);
+    } catch {
+      r = { success: false, error: t("Could not send the report.", "تعذر إرسال التقرير.") };
+    } finally {
+      setBusy(false);
+    }
     if (r.success) {
-      setResult({ ok: true, crisis: r.show_crisis_resources, msg: t("Thank you. Your report is private and waits for review. It is never shown on its own; only reviewed, combined results appear.", "شكرًا. تقريرك خاص وينتظر المراجعة. لا يُعرض منفردًا أبدًا؛ تظهر فقط النتائج المجمعة بعد المراجعة.") });
+      setResult({ ok: true, crisis: Boolean(r.show_crisis_resources || localCrisis), msg: t("Thank you. Your report is private and waits for review. It is never shown on its own; only reviewed, combined results appear.", "شكرًا. تقريرك خاص وينتظر المراجعة. لا يُعرض منفردًا أبدًا؛ تظهر فقط النتائج المجمعة بعد المراجعة.") });
       onDone();
     } else setResult({ ok: false, msg: r.error || t("Could not send the report.", "تعذر إرسال التقرير.") });
   }
@@ -97,6 +113,9 @@ export function MoodReportForm({ subjectType, subjectKey, productRef, onDone }: 
       {localCrisis ? <CrisisResources /> : null}
       <label className="flex items-start gap-2 text-sm"><Checkbox checked={attested} onCheckedChange={(v) => setAttested(v === true)} className="mt-0.5" />
         {isFood ? t("I consumed this myself and I am reporting my own experience.", "تناولت هذا بنفسي وأبلغ عن تجربتي الشخصية.") : t("I took this medicine myself and I am reporting my own experience.", "تناولت هذا الدواء بنفسي وأبلغ عن تجربتي الشخصية.")}</label>
+      {problems.length && (dose || duration || age || attested) ? (
+        <p className="text-xs text-muted-foreground">{t("Still needed: ", "مطلوب أيضًا: ")}{problems.map((p) => FIELD_HINT[p.split(".")[0]]?.[ar ? 1 : 0] ?? p).filter((v, i, a) => a.indexOf(v) === i).join(", ")}</p>
+      ) : null}
       {result && !result.ok ? <p className="text-sm text-destructive">{result.msg}</p> : null}
       <Button type="submit" disabled={busy || problems.length > 0}>{busy ? t("Sending…", "جارٍ الإرسال…") : t("Send for review", "أرسل للمراجعة")}</Button>
     </form>

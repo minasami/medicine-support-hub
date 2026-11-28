@@ -16,6 +16,10 @@ test("explicit band only when the label states it next to the term", () => {
   assert.equal(explicitBand("Insomnia 16 9 28 12.", "insomnia").band, "not_stated");
   assert.equal(explicitBand("Common (≥1/100): insomnia, headache.", "insomnia").band, "common");
   assert.equal(bandFromPercent(0.5), "uncommon");
+  assert.equal(bandFromPercent(150), "not_stated");
+  assert.equal(explicitBand("Common: nausea, headache, rare: insomnia.", "insomnia").band, "rare");
+  assert.equal(explicitBand("Common: insomnia, rare: depression.", "insomnia").band, "common");
+  assert.equal(explicitBand("Not known: insomnia.", "insomnia").band, "not_stated");
 });
 
 test("candidates are unreviewed, unscored and linked to DailyMed", () => {
@@ -29,6 +33,7 @@ test("candidates are unreviewed, unscored and linked to DailyMed", () => {
   assert.equal(c.mood.find((x) => x.mood === "sleep_disruption").frequency_band, "very_common");
   assert.equal(c.food[0].subject_key, "tyramine");
   assert.equal(c.food[0].mood_relevance, "needs_review");
+  assert.ok(c.food[0].title);
   assert.equal(dailymedUrl("not-a-setid"), null);
   assert.deepEqual(extractCandidates({ ...LABEL, set_id: "x" }, "k"), { mood: [], food: [] });
 });

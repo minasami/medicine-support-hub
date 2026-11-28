@@ -26,17 +26,32 @@ function Bar({ value, color, label }: { value: number | null; color: "blue" | "p
   return (
     <div className="space-y-1" role="img" aria-label={value == null ? label : `${label}: ${value} / 5`}>
       <div className="flex justify-between text-xs"><span>{label}</span><span>{value == null ? "—" : `${value.toFixed(1)} / 5`}</span></div>
-      <div className="h-2 w-full rounded bg-muted">{value != null ? <div className={`h-2 rounded ${cls}`} style={{ width: `${Math.min(100, (value / 5) * 100)}%` }} /> : null}</div>
+      <div className="h-2 w-full rounded bg-muted">{value != null ? <div className={`h-2 rounded ${cls}`} style={{ width: `${Math.max(0, Math.min(100, (value / 5) * 100))}%` }} /> : null}</div>
     </div>
   );
 }
 
+function safeHttpsUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function Citation({ c }: { c: ResearchClaim }) {
+  const href = safeHttpsUrl(c.citation_url);
+  const label = `${c.title}${c.pmid ? ` (PMID ${c.pmid})` : ""}`;
   return (
     <li className="text-xs">
-      <a href={c.citation_url} target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-1">
-        {c.title}{c.pmid ? ` (PMID ${c.pmid})` : ""} <ExternalLink className="h-3 w-3" />
-      </a>
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-1">
+          {label} <ExternalLink className="h-3 w-3" />
+        </a>
+      ) : (
+        <span>{label}</span>
+      )}
       {c.frequency_band && c.frequency_band !== "not_stated" ? <span className="text-muted-foreground"> · {c.frequency_band.replace("_", " ")}</span> : null}
       {c.quote ? <p className="text-muted-foreground italic">“{c.quote.slice(0, 240)}”</p> : null}
     </li>
@@ -45,8 +60,9 @@ function Citation({ c }: { c: ResearchClaim }) {
 
 function MoodRow({ mood, row, claims }: { mood: Mood; row: MoodScoreRow | undefined; claims: ResearchClaim[] }) {
   const { t } = useLanguage();
-  const [en, ar] = MOOD_LABELS[mood];
-  const conf = row?.research_confidence ?? (claims.length ? "low" : "no_data");
+  const [en, ar] = MOOD_LABELS[mood] ?? [mood, mood];
+  const rawConf = row?.research_confidence ?? (claims.length ? "low" : "no_data");
+  const conf = Object.hasOwn(CONF_LABEL, rawConf) ? rawConf : "no_data";
   const reports = row?.community_reports ?? 0;
   const communityShown = row?.community_score != null && reports >= MIN_REPORTS_FOR_COMMUNITY_NUMBER;
   const gated = row && row.badge !== "none" && row.final_score != null;
@@ -95,13 +111,22 @@ export function MoodIndicatorPanel({ subjectType, subjectKeys, subjectLabel, pro
     if (!enabled || !subjectKeys.length) return;
     let cancelled = false;
     setLoading(true);
-    void Promise.all([fetchMoodScores(subjectType, subjectKeys), fetchClaims(subjectType, subjectKeys)]).then(([s, c]) => {
-      if (cancelled) return;
-      setRows(s);
-      setClaims(c.claims);
-      setInteractions(c.interactions);
-      setLoading(false);
-    });
+    void Promise.all([fetchMoodScores(subjectType, subjectKeys), fetchClaims(subjectType, subjectKeys)])
+      .then(([s, c]) => {
+        if (cancelled) return;
+        setRows(s);
+        setClaims(c.claims);
+        setInteractions(c.interactions);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRows([]);
+        setClaims([]);
+        setInteractions([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -145,7 +170,7 @@ export function MoodIndicatorPanel({ subjectType, subjectKeys, subjectLabel, pro
             <p className="text-sm font-semibold">{t("Food–medicine interactions (reviewed sources)", "تداخلات الطعام والدواء (مصادر تمت مراجعتها)")}</p>
             <ul className="space-y-1 pl-4 list-disc">
               {interactions.slice(0, 8).map((c, i) => (
-                <li key={i} className="text-xs"><span className="font-medium">{c.subject_key.replace(/_/g, " ")} + {String(c.interaction_with).replace(/_/g, " ")}</span> · {t(...MOOD_LABELS[c.mood])} <ul className="pl-2"><Citation c={c} /></ul></li>
+                <li key={i} className="text-xs"><span className="font-medium">{c.subject_key.replace(/_/g, " ")} + {String(c.interaction_with).replace(/_/g, " ")}</span> · {t(...(MOOD_LABELS[c.mood] ?? [c.mood, c.mood]))} <ul className="pl-2"><Citation c={c} /></ul></li>
               ))}
             </ul>
           </section>

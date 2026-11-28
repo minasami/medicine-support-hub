@@ -16,7 +16,7 @@
  */
 import { createHash } from "node:crypto";
 import {
-  CREDIBILITY_START, MOODS, SUBJECT_KEY_PATTERN, SUBJECT_TYPES, MIN_REPORTS_FOR_COMMUNITY_NUMBER, REPORT_WINDOW_DAYS,
+  CREDIBILITY_START, FOOD_SUBJECTS, MOODS, SUBJECT_KEY_PATTERN, SUBJECT_TYPES, MIN_REPORTS_FOR_COMMUNITY_NUMBER, REPORT_WINDOW_DAYS,
   calculateFinalScore, flagReport, nextCredibility, redactFreeText, reportBucket, reportPermissions, scoreChangeAudit, validateReport,
 } from "./mood-core.js";
 
@@ -29,8 +29,13 @@ export const T = Object.freeze({
 });
 /** Management team (same id processContribution / provision-company-workspace use for reviewers). */
 export const REVIEWER_TEAM_ID = process.env.MOOD_REVIEWER_TEAM_ID || "6a69695400002dade84d";
-export const REVIEWER_LABELS = ["admin", "reviewer", "moodreviewer"];
+/** Only platform admins by label; everyone else must be a confirmed Management team member. */
+export const REVIEWER_LABELS = ["admin"];
+export const MAX_REPORTS_PER_DAY = 10;
 const MAX_CLAIMS = 100;
+const MAX_CLAIM_PAGES = 5;
+const MAX_SPAM_PAGES = 10;
+const MAX_RECOMPUTE_SUBJECTS = 100;
 const REPORT_PAGE = 100;
 const MAX_REPORT_PAGES = 20; // ≤ 2000 reports per subject per recompute
 const PRIORITY_RANK = { urgent: 3, high: 2, normal: 1 };
@@ -48,7 +53,11 @@ export const q = {
   orderDesc: (attribute) => JSON.stringify({ method: "orderDesc", attribute }),
   limit: (n) => JSON.stringify({ method: "limit", values: [n] }),
   cursorAfter: (id) => JSON.stringify({ method: "cursorAfter", values: [id] }),
+  isNull: (attribute) => JSON.stringify({ method: "isNull", attribute }),
+  isNotNull: (attribute) => JSON.stringify({ method: "isNotNull", attribute }),
 };
+const has = (obj, key) => typeof key === "string" && Object.hasOwn(obj, key);
+const isConflict = (e) => e?.status === 409 || e?.code === 409;
 
 const hashId = (prefix, ...parts) => prefix + createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 32);
 export const reportRowId = (userId, type, key, now) => hashId("mr_", userId, type, key, String(reportBucket(now)));
@@ -77,6 +86,8 @@ function requireSubject(body) {
   const type = String(body.subject_type || "");
   const key = String(body.subject_key || "");
   if (!SUBJECT_TYPES.includes(type) || !SUBJECT_KEY_PATTERN.test(key)) throw new HttpError(400, "Unknown subject");
+  // Foods come from a fixed list; medicine ingredient keys come from catalog scientific names.
+  if (type !== "medicine_ingredient" && !FOOD_SUBJECTS.some((f) => f.key === key && f.type === type)) throw new HttpError(400, "Unknown subject");
   return { type, key };
 }
 
@@ -88,9 +99,19 @@ async function loadCredibility(db, userId) {
 async function saveCredibility(db, userId, cur, next, counters) {
   const data = { user_id: userId, credibility: next.credibility, banned: next.banned, ...counters };
   // Owner may read their own credibility; reviewers read all. Nobody but this function writes.
-  const perms = [`read("user:${userId}")`, `read("team:${REVIEWER_TEAM_ID}")`];
-  if (cur.row) await db.updateDocument(T.credibility, userId, data, perms);
-  else await db.createDocument(T.credibility, userId, data, perms);
+  const perms = [`read("user:${userId}")`, `read("team:${REVIEWER_TEAM_ID}")`, `read("label:admin")`];
+  await upsert(db, T.credibility, userId, data, perms, !!cur.row);
+}
+
+/** Create, or update when the row exists (also when a concurrent call created it first). */
+async function upsert(db, table, id, data, perms, exists) {
+  if (exists) return db.updateDocument(table, id, data, perms);
+  try {
+    return await db.createDocument(table, id, data, perms);
+  } catch (e) {
+    if (!isConflict(e)) throw e;
+    return db.updateDocument(table, id, data, perms);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -99,14 +120,21 @@ export async function submitReport(deps, caller, body, now = new Date()) {
   if (problems.length) throw new HttpError(400, `Check these fields: ${problems.join(", ")}`);
   const { type, key } = requireSubject(body);
   const { db } = deps;
+  // Anonymous sessions have neither an e-mail nor a phone: no anonymous reports.
+  if (!caller.email && !caller.phone) throw new HttpError(403, "Sign in with an account to share your experience.");
   const cred = await loadCredibility(db, caller.$id);
   if (cred.banned) throw new HttpError(403, "Reporting is not available for this account.");
 
   const since = new Date(now.getTime() - REPORT_WINDOW_DAYS * 86_400_000).toISOString();
   const recent = await db.listDocuments(T.reports, [
-    q.equal("reporter_id", caller.$id), q.equal("subject_key", key), q.greaterThan("$createdAt", since), q.limit(1),
+    q.equal("reporter_id", caller.$id), q.equal("subject_type", type), q.equal("subject_key", key), q.greaterThan("$createdAt", since), q.limit(1),
   ]);
   if ((recent.documents || []).length) throw new HttpError(429, "You already reported this in the last 30 days. Thank you!");
+  // Global cap so one account cannot flood the queue across many subjects.
+  const today = await db.listDocuments(T.reports, [
+    q.equal("reporter_id", caller.$id), q.greaterThan("$createdAt", new Date(now.getTime() - 86_400_000).toISOString()), q.limit(MAX_REPORTS_PER_DAY),
+  ]);
+  if ((today.documents || []).length >= MAX_REPORTS_PER_DAY) throw new HttpError(429, "Daily report limit reached. Please try again tomorrow.");
 
   // Research 0–5 per mood for the divergence flag: at most 5 rows for this one subject.
   const scoreRows = await db.listDocuments(T.scores, [q.equal("subject_key", key), q.equal("subject_type", type), q.limit(MOODS.length)]);
@@ -137,7 +165,7 @@ export async function submitReport(deps, caller, body, now = new Date()) {
   try {
     await db.createDocument(T.reports, reportRowId(caller.$id, type, key, now), data, reportPermissions(caller.$id, REVIEWER_TEAM_ID));
   } catch (e) {
-    if (e.status === 409 || e.code === 409) throw new HttpError(429, "You already reported this in the last 30 days. Thank you!");
+    if (isConflict(e)) throw new HttpError(429, "You already reported this in the last 30 days. Thank you!");
     throw e;
   }
   // The reporter never sees moderation flags; only whether to show crisis resources.
@@ -157,7 +185,8 @@ async function loadSubjectReports(db, type, key) {
   const out = [];
   let cursor = null;
   for (let page = 0; page < MAX_REPORT_PAGES; page++) {
-    const qs = [q.equal("subject_key", key), q.equal("subject_type", type), q.equal("status", ["approved", "outlier"]), q.limit(REPORT_PAGE)];
+    // Newest first, so the cap drops the oldest reports, never the newest.
+    const qs = [q.equal("subject_key", key), q.equal("subject_type", type), q.equal("status", ["approved", "outlier"]), q.orderDesc("$createdAt"), q.limit(REPORT_PAGE)];
     if (cursor) qs.push(q.cursorAfter(cursor));
     const r = await db.listDocuments(T.reports, qs);
     const docs = r.documents || [];
@@ -171,8 +200,17 @@ async function loadSubjectReports(db, type, key) {
 /** Recompute the 5 mood rows for one subject and write an audit entry for each visible change. */
 export async function recomputeSubject(deps, type, key, reason, actorId, detail = "", now = new Date()) {
   const { db } = deps;
-  const claimsRes = await db.listDocuments(T.claims, [q.equal("subject_key", key), q.equal("subject_type", type), q.limit(MAX_CLAIMS)]);
-  const claims = claimsRes.documents || [];
+  // Only reviewed, non-interaction claims can score; filtering in the query keeps drafts from using up the cap.
+  const claims = [];
+  let ccursor = null;
+  for (let page = 0; page < MAX_CLAIM_PAGES; page++) {
+    const qs = [q.equal("subject_key", key), q.equal("subject_type", type), q.isNotNull("reviewed_by"), q.isNull("interaction_with"), q.limit(MAX_CLAIMS)];
+    if (ccursor) qs.push(q.cursorAfter(ccursor));
+    const docs = (await db.listDocuments(T.claims, qs)).documents || [];
+    claims.push(...docs);
+    if (docs.length < MAX_CLAIMS) break;
+    ccursor = docs[docs.length - 1].$id;
+  }
   const rows = await loadSubjectReports(db, type, key);
   const changes = [];
   for (const mood of MOODS) {
@@ -197,8 +235,7 @@ export async function recomputeSubject(deps, type, key, reason, actorId, detail 
       badge: next.badge,
       divergence_alert: next.divergence_alert,
     };
-    if (prev) await db.updateDocument(T.scores, id, data, ['read("any")']);
-    else await db.createDocument(T.scores, id, data, ['read("any")']);
+    await upsert(db, T.scores, id, data, ['read("any")'], !!prev);
     const audit = scoreChangeAudit(prev ? { final_score: prev.final_score ?? null, confidence: Number(prev.confidence || 0), badge: prev.badge || "none" } : null, next, reason, actorId, detail);
     if (audit) {
       await db.createDocument(T.audit, "unique()", { ...audit, subject_type: type }, [`read("team:${REVIEWER_TEAM_ID}")`]);
@@ -208,12 +245,12 @@ export async function recomputeSubject(deps, type, key, reason, actorId, detail 
   return changes;
 }
 
-const DECISIONS = { approve: ["approved", "approved"], reject: ["rejected", "rejected"], outlier: ["outlier", "outlier"], spam: ["spam", "spam_confirmed"] };
+const DECISIONS = Object.freeze({ approve: ["approved", "approved"], reject: ["rejected", "rejected"], outlier: ["outlier", "outlier"], spam: ["spam", "spam_confirmed"] });
 
 export async function moderate(deps, caller, body, now = new Date()) {
   if (!(await isReviewer(caller, deps.teams))) throw new HttpError(403, "Reviewers only");
+  if (!has(DECISIONS, body.decision)) throw new HttpError(400, "Unknown decision");
   const pair = DECISIONS[body.decision];
-  if (!pair) throw new HttpError(400, "Unknown decision");
   const [status, credEvent] = pair;
   const { db } = deps;
   const id = String(body.report_id || "");
@@ -225,6 +262,7 @@ export async function moderate(deps, caller, body, now = new Date()) {
   if (report.status === "spam") throw new HttpError(409, "Report belongs to a banned reporter");
 
   const cur = await loadCredibility(db, report.reporter_id);
+  if (cur.banned && status !== "spam") throw new HttpError(409, "This reporter is banned; their reports stay hidden");
   // Credibility moves once per report (its first decision), or on a spam confirmation at any time,
   // so flipping a decision back and forth cannot farm credibility.
   const firstDecision = report.status === "pending";
@@ -246,19 +284,29 @@ export async function moderate(deps, caller, body, now = new Date()) {
   const subjects = new Map([[`${report.subject_type}|${report.subject_key}`, [report.subject_type, report.subject_key]]]);
   if (status === "spam") {
     // A confirmed fake account: hide (never delete) its other reports so they stop counting anywhere.
-    const others = await db.listDocuments(T.reports, [q.equal("reporter_id", report.reporter_id), q.limit(100)]);
-    for (const o of others.documents || []) {
-      if (o.$id === id || o.status === "spam") continue;
-      await db.updateDocument(T.reports, o.$id, { status: "spam", reviewer_id: caller.$id, reviewed_at: now.toISOString(), review_note: "reporter banned", reporter_credibility: 0 });
-      subjects.set(`${o.subject_type}|${o.subject_key}`, [o.subject_type, o.subject_key]);
+    let cursor = null;
+    for (let page = 0; page < MAX_SPAM_PAGES; page++) {
+      const qs = [q.equal("reporter_id", report.reporter_id), q.equal("status", ["pending", "approved", "outlier", "rejected"]), q.limit(100)];
+      if (cursor) qs.push(q.cursorAfter(cursor));
+      const docs = (await db.listDocuments(T.reports, qs)).documents || [];
+      for (const o of docs) {
+        if (o.$id === id) continue;
+        await db.updateDocument(T.reports, o.$id, { status: "spam", reviewer_id: caller.$id, reviewed_at: now.toISOString(), review_note: "reporter banned", reporter_credibility: 0 });
+        subjects.set(`${o.subject_type}|${o.subject_key}`, [o.subject_type, o.subject_key]);
+      }
+      if (docs.length < 100) break;
+      cursor = docs[docs.length - 1].$id;
     }
   }
   const changes = [];
   const reason = status === "spam" ? "credibility_change" : "moderation";
-  for (const [type, key] of [...subjects.values()].slice(0, 25)) {
+  const list = [...subjects.values()];
+  for (const [type, key] of list.slice(0, MAX_RECOMPUTE_SUBJECTS)) {
     changes.push(...(await recomputeSubject(deps, type, key, reason, caller.$id, `report ${id} → ${status}${note ? `: ${note}` : ""}`, now)));
   }
-  return { report_id: id, status, credibility: next.credibility, banned: next.banned, score_changes: changes.length };
+  // Anything left is returned so a reviewer can run recompute for it; nothing is silently dropped.
+  const pending_recompute = list.slice(MAX_RECOMPUTE_SUBJECTS).map(([subject_type, subject_key]) => ({ subject_type, subject_key }));
+  return { report_id: id, status, credibility: next.credibility, banned: next.banned, score_changes: changes.length, pending_recompute };
 }
 
 export async function recompute(deps, caller, body, now = new Date()) {
@@ -268,4 +316,5 @@ export async function recompute(deps, caller, body, now = new Date()) {
   return { score_changes: changes.length };
 }
 
-export const ACTIONS = { submit_report: submitReport, list_queue: listQueue, moderate, recompute };
+export const ACTIONS = Object.freeze(Object.assign(Object.create(null), { submit_report: submitReport, list_queue: listQueue, moderate, recompute }));
+export const hasAction = (name) => has(ACTIONS, name);
