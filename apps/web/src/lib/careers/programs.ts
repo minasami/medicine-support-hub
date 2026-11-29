@@ -59,7 +59,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://talent.docs.mercor.com/policies/referrals",
       "https://talent.docs.mercor.com/policies/supported-countries",
     ],
-    lastVerified: "2026-11-22",
+    lastVerified: "2026-11-29",
   },
   {
     id: "mercor_general",
@@ -89,7 +89,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://talent.docs.mercor.com/policies/referrals",
       "https://talent.docs.mercor.com/policies/supported-countries",
     ],
-    lastVerified: "2026-11-22",
+    lastVerified: "2026-11-29",
   },
   {
     id: "micro1",
@@ -117,7 +117,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://refer.micro1.ai/referral/jobs?referralCode=143ae3d7-243c-4400-b5bd-13a47c68586f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
     allowedHosts: ["refer.micro1.ai", "www.micro1.ai", "micro1.ai"],
     sources: ["https://www.micro1.ai/referral-program", "https://library.micro1.ai/more/referral-program"],
-    lastVerified: "2026-11-22",
+    lastVerified: "2026-11-29",
   },
   {
     id: "turing",
@@ -140,15 +140,15 @@ export const PROGRAMS: readonly CareerProgram[] = [
     officialUrl: "https://www.turing.com/",
     allowedHosts: ["www.turing.com", "turing.com", "work.turing.com"],
     sources: ["https://help.turing.com/articles/4517961572-how-do-i-refer-someone"],
-    lastVerified: "2026-11-22",
+    lastVerified: "2026-11-29",
   },
   {
     id: "outlier",
     name: "Outlier",
     category: "ai_training",
     suits: {
-      en: "Graduates (associate degree or higher); some projects need a bachelor's, master's or PhD",
-      ar: "الخريجين (الحاصلين على دبلوم مشارك أو أعلى)؛ بعض المشروعات تتطلب بكالوريوس أو ماجستير أو دكتوراه",
+      en: "Domain experts; some projects need no degree, while others require a bachelor's, master's or PhD",
+      ar: "الخبراء في مجالاتهم؛ بعض المشروعات لا تتطلب شهادة جامعية، بينما يتطلب بعضها الآخر بكالوريوس أو ماجستير أو دكتوراه",
     },
     typicalWork: {
       en: "Writing prompts, ranking and improving AI responses as an independent contractor",
@@ -163,7 +163,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     officialUrl: "https://outlier.ai/",
     allowedHosts: ["outlier.ai", "www.outlier.ai"],
     sources: ["https://outlier.ai/faq"],
-    lastVerified: "2026-11-22",
+    lastVerified: "2026-11-29",
   },
   {
     id: "upwork",
@@ -192,7 +192,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://www.upwork.com/affiliates",
       "https://support.upwork.com/hc/en-us/articles/211063748-How-escrow-works-for-freelancers",
     ],
-    lastVerified: "2026-11-22",
+    lastVerified: "2026-11-29",
   },
   {
     id: "emwa",
@@ -215,7 +215,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     officialUrl: "https://www.emwa.org/",
     allowedHosts: ["www.emwa.org", "emwa.org"],
     sources: ["https://www.emwa.org/"],
-    lastVerified: "2026-11-22",
+    lastVerified: "2026-11-29",
   },
 ];
 
