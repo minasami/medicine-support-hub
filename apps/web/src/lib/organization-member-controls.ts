@@ -28,6 +28,13 @@ export function canManageOrganizationMembers(input: {
   return input.role === "company_admin" && input.isActive !== false;
 }
 
+/** Number of active members in a loaded organization member list (for the header counter). */
+export function countActiveOrganizationMembers(
+  rows: ReadonlyArray<{ is_active?: boolean | null }>,
+): number {
+  return rows.filter((row) => row.is_active !== false).length;
+}
+
 /** Fail-closed: at the cap we cannot know whether more members exist. */
 export function isOrganizationMembersListCapped(
   count: number,

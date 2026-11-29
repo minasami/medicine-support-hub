@@ -157,16 +157,18 @@ export function createAppwriteClient({ endpoint, project, key, fetchImpl = globa
       // userEmail is a membership response field, not a Teams query attribute.
       // Allowed filters are userId, teamId, invited, joined, confirm, and roles.
       // Query.equal("userEmail", ...) returns 400: Attribute not found in schema.
+      // The Teams `search` parameter indexes the membership and user ids, not the
+      // email, so it cannot find a member by address (it returns nothing). An email
+      // lookup therefore pages this one team's memberships and matches userEmail exactly.
       const path = `/teams/${encodeURIComponent(teamId)}/memberships`;
-      const fetchPage = async ({ limit, offset, userId, search }) => {
+      const fetchPage = async ({ limit, offset, userId }) => {
         const queries = [qLimit(limit)];
         if (offset) queries.push(qOffset(offset));
         if (userId) queries.push(qEqual("userId", userId));
-        const params = [queryString(queries)];
-        if (search) params.push(`search=${encodeURIComponent(search.slice(0, 256))}`);
-        const payload = await request(`${path}?${params.filter(Boolean).join("&")}`);
+        const payload = await request(`${path}?${queryString(queries)}`);
         const rows = payload.memberships || payload.documents || [];
-        const total = Number(payload.total);
+        const rawTotal = payload.total;
+        const total = rawTotal == null || rawTotal === "" ? NaN : Number(rawTotal);
         return { rows, total: Number.isFinite(total) ? total : undefined };
       };
       if (!email) {
@@ -177,19 +179,27 @@ export function createAppwriteClient({ endpoint, project, key, fetchImpl = globa
       const pageSize = 100;
       const maxRows = 1000;
       let offset = 0;
+      let reachedEnd = false;
       while (offset < maxRows) {
         const { rows, total } = await fetchPage({
           limit: pageSize,
           offset,
           userId: filter?.userId,
-          search: email,
         });
         matches.push(
           ...rows.filter((row) => String(row.userEmail || "").trim().toLowerCase() === email),
         );
-        if (rows.length < pageSize) break;
-        if (total != null && offset + rows.length >= total) break;
+        if (rows.length < pageSize || (total != null && offset + rows.length >= total)) {
+          reachedEnd = true;
+          break;
+        }
         offset += pageSize;
+      }
+      if (!reachedEnd) {
+        // Fail closed: a silent miss would skip a team removal or create a duplicate membership.
+        const error = new Error("This organization team is too large to look up a member by email.");
+        error.status = 503;
+        throw error;
       }
       return matches;
     },

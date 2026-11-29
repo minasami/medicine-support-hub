@@ -4,6 +4,7 @@ import {
   ALLOWED_ORGANIZATION_MEMBER_ROLES,
   ORGANIZATION_MEMBERS_LIST_CAP,
   canManageOrganizationMembers,
+  countActiveOrganizationMembers,
   isAllowedOrganizationMemberRole,
   isOrganizationMembersListCapped,
   memberUpdateConfirmationCopy,
@@ -172,3 +173,19 @@ describe("organization member workspace controls", () => {
     );
   });
 });
+
+describe("countActiveOrganizationMembers", () => {
+  it("counts active members and ignores inactive ones", () => {
+    assert.equal(countActiveOrganizationMembers([]), 0);
+    assert.equal(
+      countActiveOrganizationMembers([
+        { is_active: true },
+        { is_active: false },
+        { is_active: true },
+        {},
+      ]),
+      3,
+    );
+  });
+});
+
