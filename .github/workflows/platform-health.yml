@@ -1,9 +1,8 @@
 name: Platform Health and Safe Maintenance
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  # Push/PR validation is covered by ci.yml and quality.yml; this workflow now runs on
+  # the schedule (and manually) only, to save GitHub Actions minutes.
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
