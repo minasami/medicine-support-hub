@@ -448,6 +448,27 @@
       "autoDeploy": false
     },
     {
+      "$id": "b2b-service",
+      "name": "B2B order-request pilot (forwards requests to companies; no sale, checkout or payment)",
+      "runtime": "node-22",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 30,
+      "enabled": true,
+      "logging": false,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/b2b-service",
+      "scopes": [
+        "documents.read",
+        "documents.write"
+      ],
+      "autoDeploy": false
+    },
+    {
       "$id": "mood-indicator-service",
       "name": "Mood indicator service",
       "runtime": "node-18.0",

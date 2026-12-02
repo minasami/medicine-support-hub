@@ -1,0 +1,244 @@
+import { createHash } from "node:crypto";
+import { COLLECTIONS, DATABASE_ID, lowerHeaders, safeId } from "./access.js";
+
+const q = {
+  equal: (attribute, value) => JSON.stringify({ method: "equal", attribute, values: Array.isArray(value) ? value : [value] }),
+  limit: (n) => JSON.stringify({ method: "limit", values: [Math.max(1, Math.min(100, Number(n) || 1))] }),
+  orderDesc: (attribute) => JSON.stringify({ method: "orderDesc", attribute }),
+  cursorAfter: (id) => JSON.stringify({ method: "cursorAfter", values: [id] }),
+};
+
+function documentOf(doc) {
+  if (!doc || typeof doc !== "object") return doc;
+  const nested = doc.data && typeof doc.data === "object" && !Array.isArray(doc.data) ? doc.data : null;
+  if (!nested) return doc;
+  return { ...nested, ...doc, $id: doc.$id || nested.$id };
+}
+
+/** In-memory store for unit tests. Mirrors the Appwrite store's method contract. */
+export function createMemoryStore() {
+  const buyers = [];
+  const orders = [];
+  const companies = [];
+  const ledger = [];
+  let seq = 1;
+  let clock = Date.parse("2026-12-01T10:00:00.000Z");
+  const uid = (prefix, seed) => `${prefix}${seq++}${createHash("sha1").update(String(seed)).digest("hex").slice(0, 10)}`;
+  const stamp = () => new Date((clock += 1000)).toISOString();
+  const page = (rows, limit, cursor) => {
+    const sorted = rows.slice().sort((a, b) => b.$createdAt.localeCompare(a.$createdAt));
+    const start = cursor ? sorted.findIndex((row) => row.$id === cursor) + 1 : 0;
+    return sorted.slice(Math.max(0, start), Math.max(0, start) + limit);
+  };
+  return {
+    _buyers: buyers,
+    _orders: orders,
+    _companies: companies,
+    _ledger: ledger,
+    setClock(iso) {
+      clock = Date.parse(iso);
+    },
+    now() {
+      return clock;
+    },
+    seedCompany(row) {
+      companies.push({ $id: uid("cmp", row.company_slug), ...row });
+    },
+    async getCompanyBySlug(slug) {
+      return companies.find((row) => row.company_slug === slug) || null;
+    },
+    async getBuyerByUser(userId) {
+      return buyers.find((row) => row.user_id === userId) || null;
+    },
+    async getBuyer(id) {
+      return buyers.find((row) => row.$id === safeId(id)) || null;
+    },
+    async createBuyer(data, permissions) {
+      if (buyers.some((row) => row.user_id === data.user_id)) {
+        const error = new Error("Document with the requested unique attributes already exists.");
+        error.status = 409;
+        throw error;
+      }
+      const at = stamp();
+      const row = { ...data, $id: uid("buy", data.user_id), $createdAt: at, $updatedAt: at, $permissions: permissions };
+      buyers.push(row);
+      return row;
+    },
+    async updateBuyer(id, data) {
+      const i = buyers.findIndex((row) => row.$id === id);
+      if (i < 0) return null;
+      buyers[i] = { ...buyers[i], ...data, $id: id, $updatedAt: stamp() };
+      return buyers[i];
+    },
+    async listBuyers({ status, limit = 25, cursor } = {}) {
+      return page(buyers.filter((row) => !status || row.status === status), limit, cursor);
+    },
+    async createOrder(data, permissions) {
+      const row = { ...data, $id: uid("ord", data.buyer_id), $createdAt: stamp(), $permissions: permissions };
+      orders.push(row);
+      return row;
+    },
+    async getOrder(id) {
+      return orders.find((row) => row.$id === safeId(id)) || null;
+    },
+    async updateOrder(id, data) {
+      const i = orders.findIndex((row) => row.$id === id);
+      if (i < 0) return null;
+      orders[i] = { ...orders[i], ...data, $id: id, $updatedAt: stamp() };
+      return orders[i];
+    },
+    async listOrdersByBuyer(buyerId, limit = 25) {
+      return page(orders.filter((row) => row.buyer_id === buyerId), limit);
+    },
+    async getLedgers(ids) {
+      const want = new Set((ids || []).map(safeId).filter(Boolean));
+      return ledger.filter((row) => want.has(row.$id));
+    },
+    async upsertLedger(orderId, data, permissions) {
+      const i = ledger.findIndex((row) => row.$id === orderId);
+      if (i >= 0) {
+        ledger[i] = { ...ledger[i], ...data, $id: orderId, $updatedAt: stamp() };
+        return ledger[i];
+      }
+      const row = { ...data, $id: orderId, $createdAt: stamp(), $permissions: permissions };
+      ledger.push(row);
+      return row;
+    },
+    async listOrders({ status, companySlug, limit = 25, cursor } = {}) {
+      return page(
+        orders.filter((row) => (!status || row.status === status) && (!companySlug || row.company_slug === companySlug)),
+        limit,
+        cursor,
+      );
+    },
+  };
+}
+
+/**
+ * Appwrite REST store. Every list is capped (<= 100) and uses an index declared in
+ * scripts/provision-b2b-collections.mjs. No full-collection scans.
+ */
+export function createAppwriteStore(request) {
+  const col = (id) => `/databases/${encodeURIComponent(DATABASE_ID)}/collections/${encodeURIComponent(id)}/documents`;
+  async function list(collection, queries) {
+    const qs = queries.map((query) => `queries[]=${encodeURIComponent(query)}`).join("&");
+    const payload = await request(`${col(collection)}?${qs}&total=false`);
+    return (payload.documents || []).map(documentOf);
+  }
+  async function get(collection, id) {
+    const docId = safeId(id);
+    if (!docId) return null;
+    try {
+      return documentOf(await request(`${col(collection)}/${encodeURIComponent(docId)}`));
+    } catch (error) {
+      if (error?.status === 404) return null;
+      throw error;
+    }
+  }
+  async function create(collection, data, permissions, documentId = "unique()") {
+    return documentOf(await request(col(collection), { method: "POST", data: { documentId, data, permissions } }));
+  }
+  async function update(collection, id, data) {
+    const docId = safeId(id);
+    if (!docId) return null;
+    return documentOf(await request(`${col(collection)}/${encodeURIComponent(docId)}`, { method: "PATCH", data: { data } }));
+  }
+  const paging = (limit, cursor) => {
+    const out = [q.limit(limit)];
+    const after = safeId(cursor);
+    if (after) out.push(q.cursorAfter(after));
+    return out;
+  };
+  return {
+    now() {
+      return Date.now();
+    },
+    async getCompanyBySlug(slug) {
+      const rows = await list(COLLECTIONS.companies, [q.equal("company_slug", slug), q.limit(1)]);
+      return rows[0] || null;
+    },
+    async getBuyerByUser(userId) {
+      const rows = await list(COLLECTIONS.buyers, [q.equal("user_id", userId), q.limit(1)]);
+      return rows[0] || null;
+    },
+    getBuyer: (id) => get(COLLECTIONS.buyers, id),
+    createBuyer: (data, permissions) => create(COLLECTIONS.buyers, data, permissions),
+    updateBuyer: (id, data) => update(COLLECTIONS.buyers, id, data),
+    async listBuyers({ status, limit = 25, cursor } = {}) {
+      const queries = [];
+      if (status) queries.push(q.equal("status", status));
+      queries.push(q.orderDesc("$createdAt"), ...paging(limit, cursor));
+      return list(COLLECTIONS.buyers, queries);
+    },
+    createOrder: (data, permissions) => create(COLLECTIONS.orders, data, permissions),
+    getOrder: (id) => get(COLLECTIONS.orders, id),
+    updateOrder: (id, data) => update(COLLECTIONS.orders, id, data),
+    async listOrdersByBuyer(buyerId, limit = 25) {
+      return list(COLLECTIONS.orders, [q.equal("buyer_id", buyerId), q.orderDesc("$createdAt"), q.limit(limit)]);
+    },
+    /** One capped read for a page of ledger rows (ledger doc id = order request id). */
+    async getLedgers(ids) {
+      const want = [...new Set((ids || []).map(safeId).filter(Boolean))].slice(0, 100);
+      if (!want.length) return [];
+      return list(COLLECTIONS.ledger, [q.equal("$id", want), q.limit(want.length)]);
+    },
+    async upsertLedger(orderId, data, permissions) {
+      const id = safeId(orderId);
+      const existing = await get(COLLECTIONS.ledger, id);
+      if (existing) return update(COLLECTIONS.ledger, id, data);
+      try {
+        return await create(COLLECTIONS.ledger, data, permissions, id);
+      } catch (error) {
+        if (error?.status !== 409) throw error;
+        return update(COLLECTIONS.ledger, id, data); // another admin created it first
+      }
+    },
+    async listOrders({ status, companySlug, limit = 25, cursor } = {}) {
+      const queries = [];
+      if (status) queries.push(q.equal("status", status));
+      if (companySlug) queries.push(q.equal("company_slug", companySlug));
+      queries.push(q.orderDesc("$createdAt"), ...paging(limit, cursor));
+      return list(COLLECTIONS.orders, queries);
+    },
+  };
+}
+
+export function endpointOf(env = process.env) {
+  return String(env.APPWRITE_FUNCTION_API_ENDPOINT || env.APPWRITE_ENDPOINT || "").replace(/\/+$/, "");
+}
+
+export function projectOf(env = process.env) {
+  return env.APPWRITE_FUNCTION_PROJECT_ID || env.APPWRITE_PROJECT_ID || "";
+}
+
+export function apiKeyFrom(headers, env = process.env) {
+  return String(lowerHeaders(headers)["x-appwrite-key"] || env.APPWRITE_API_KEY || env.APPWRITE_FUNCTION_API_KEY || "");
+}
+
+export function createRequester({ endpoint, project, key, fetchImpl = globalThis.fetch }) {
+  return async function request(path, { method = "GET", data } = {}) {
+    if (!endpoint || !project || !key) {
+      const error = new Error("Appwrite function API key is missing.");
+      error.status = 503;
+      throw error;
+    }
+    const response = await fetchImpl(`${endpoint}${path}`, {
+      method,
+      headers: { "X-Appwrite-Project": project, "X-Appwrite-Key": key, "Content-Type": "application/json" },
+      ...(data ? { body: JSON.stringify(data) } : {}),
+    });
+    const text = await response.text();
+    let payload = {};
+    try {
+      payload = text ? JSON.parse(text) : {};
+    } catch {
+      payload = { message: text };
+    }
+    if (!response.ok) {
+      const error = new Error(payload.message || payload.error || `Appwrite ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    return payload;
+  };
+}

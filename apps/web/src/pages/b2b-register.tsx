@@ -1,0 +1,412 @@
+/**
+ * /b2b/register — pharmacy / distributor registration for the B2B pilot, plus "my requests".
+ * Registrations start as pending and are verified only by an admin, one at a time (/admin/b2b).
+ * MedS Hub is not a seller: requests are forwarded to companies; no checkout or payment.
+ */
+import { FormEvent, useEffect, useState } from "react";
+import { Link } from "wouter";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { usePageSeo } from "@/components/route-seo";
+import { useLanguage } from "@/lib/i18n";
+import { usePatientAuth } from "@/lib/patient-auth";
+import {
+  executeB2B,
+  type BuyerAccount,
+  type BuyerRequest,
+} from "@/lib/b2b/client";
+import {
+  BUYER_TYPE_LABELS,
+  FORWARD_NOTICE,
+  STATUS_LABELS,
+  isValidPhone,
+  type BuyerType,
+  type OrderStatus,
+} from "@/lib/b2b/rules";
+
+const BUYER_STATUS: Record<string, [string, string]> = {
+  pending: ["Pending review", "قيد المراجعة"],
+  verified: ["Licence checked by MedS Hub", "تمت مراجعة الترخيص"],
+  rejected: ["Not approved", "لم تتم الموافقة"],
+};
+
+export default function B2BRegisterPage() {
+  const { t, language } = useLanguage();
+  const { isAuthenticated } = usePatientAuth();
+  usePageSeo({
+    title: "B2B registration for pharmacies and distributors | MedS Hub",
+    description:
+      "Register a licensed pharmacy or distributor to send order requests to pharma companies. MedS Hub does not sell medicines.",
+    canonicalPath: "/b2b/register",
+  });
+  const [buyer, setBuyer] = useState<BuyerAccount | null>(null);
+  const [requests, setRequests] = useState<BuyerRequest[]>([]);
+  const emptyForm = () => ({
+    buyer_type: "pharmacy" as BuyerType,
+    buyer_name: "",
+    licence_number: "",
+    phone: "",
+    city: "",
+    licence_declared: false,
+    website: "",
+  });
+  const [form, setForm] = useState(emptyForm);
+  const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function load() {
+    setLoading(true);
+    setLoadFailed(false);
+    setError("");
+    try {
+      const res = await executeB2B<{
+        buyer: BuyerAccount | null;
+        requests: BuyerRequest[];
+      }>("my_b2b_status");
+      setBuyer(res.buyer);
+      setRequests(res.requests || []);
+      if (res.buyer)
+        setForm((f) => ({
+          ...f,
+          buyer_type: res.buyer!.buyer_type as BuyerType,
+          buyer_name: res.buyer!.buyer_name,
+          licence_number: res.buyer!.licence_number,
+          phone: res.buyer!.phone,
+          city: res.buyer!.city,
+        }));
+    } catch (cause) {
+      setLoadFailed(true);
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t("Could not load your registration.", "تعذّر تحميل التسجيل."),
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => {
+    if (!isAuthenticated) {
+      // Signed out: drop the previous user's data so it can never show for the next account.
+      setBuyer(null);
+      setRequests([]);
+      setForm(emptyForm());
+      setLoadFailed(false);
+      setError("");
+      setMessage("");
+      return;
+    }
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    if (
+      form.buyer_name.trim().length < 2 ||
+      form.licence_number.trim().length < 3 ||
+      form.city.trim().length < 2
+    ) {
+      return setError(
+        t(
+          "Fill in the business name, licence number and city.",
+          "أكمل اسم النشاط ورقم الترخيص والمدينة.",
+        ),
+      );
+    }
+    if (!isValidPhone(form.phone))
+      return setError(t("Enter a valid phone number.", "أدخل رقم هاتف صحيح."));
+    if (!form.licence_declared)
+      return setError(
+        t(
+          "Please confirm the licence declaration.",
+          "يرجى تأكيد إقرار الترخيص.",
+        ),
+      );
+    setBusy(true);
+    try {
+      const res = await executeB2B<{ buyer: BuyerAccount }>("register_buyer", {
+        ...form,
+      });
+      setBuyer(res.buyer);
+      setMessage(
+        t(
+          "Registration sent. An admin will review your licence; until then companies see it as not yet checked.",
+          "تم إرسال التسجيل. سيراجع المشرف الترخيص، وحتى ذلك الحين ستظهر للشركات كغير مُراجع.",
+        ),
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t(
+              "Could not save. Nothing was saved.",
+              "تعذّر الحفظ. لم يتم حفظ أي شيء.",
+            ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const verified = buyer?.status === "verified";
+  return (
+    <main
+      className="mx-auto max-w-3xl space-y-4 p-4"
+      dir={language === "ar" ? "rtl" : "ltr"}
+    >
+      <h1 className="text-2xl font-semibold">
+        {t(
+          "B2B registration: pharmacies & distributors",
+          "تسجيل الصيدليات والمخازن (B2B)",
+        )}
+      </h1>
+      <p className="text-sm text-muted-foreground">
+        {language === "ar" ? FORWARD_NOTICE[1] : FORWARD_NOTICE[0]}
+      </p>
+      {!isAuthenticated ? (
+        <p>
+          <Link href="/login" className="text-sky-700 underline">
+            {t(
+              "Sign in to register your business.",
+              "سجّل الدخول لتسجيل نشاطك.",
+            )}
+          </Link>
+        </p>
+      ) : (
+        <>
+          {error ? (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+          {message ? (
+            <p className="text-sm text-emerald-700">{message}</p>
+          ) : null}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                {t("Business details", "بيانات النشاط")}
+                {buyer ? (
+                  <Badge variant={verified ? "default" : "outline"}>
+                    {t(...(BUYER_STATUS[buyer.status] || BUYER_STATUS.pending))}
+                  </Badge>
+                ) : null}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {loading ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("Loading…", "جاري التحميل…")}
+                </p>
+              ) : loadFailed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void load()}
+                >
+                  {t("Try again", "إعادة المحاولة")}
+                </Button>
+              ) : verified ? (
+                <p className="text-sm">
+                  <bdi className="font-medium">{buyer?.buyer_name}</bdi> ·{" "}
+                  {t(
+                    ...(BUYER_TYPE_LABELS[buyer?.buyer_type as BuyerType] ||
+                      BUYER_TYPE_LABELS.pharmacy),
+                  )}{" "}
+                  · <bdi>{buyer?.licence_number}</bdi> ·{" "}
+                  <bdi>{buyer?.city}</bdi>
+                  <br />
+                  <span className="text-xs text-muted-foreground">
+                    {t(
+                      "To change checked details, contact support.",
+                      "لتغيير البيانات المعتمدة تواصل مع الدعم.",
+                    )}
+                  </span>
+                </p>
+              ) : (
+                <form
+                  className="grid gap-3 sm:grid-cols-2"
+                  onSubmit={submit}
+                  noValidate
+                >
+                  <div className="space-y-1">
+                    <Label htmlFor="reg-type">
+                      {t("Buyer type", "نوع المشتري")}
+                    </Label>
+                    <select
+                      id="reg-type"
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      value={form.buyer_type}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          buyer_type: e.target.value as BuyerType,
+                        })
+                      }
+                    >
+                      {(Object.keys(BUYER_TYPE_LABELS) as BuyerType[]).map(
+                        (k) => (
+                          <option key={k} value={k}>
+                            {t(
+                              BUYER_TYPE_LABELS[k][0],
+                              BUYER_TYPE_LABELS[k][1],
+                            )}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="reg-name">
+                      {t(
+                        "Pharmacy / distributor name",
+                        "اسم الصيدلية / المخزن",
+                      )}
+                    </Label>
+                    <Input
+                      id="reg-name"
+                      maxLength={160}
+                      value={form.buyer_name}
+                      onChange={(e) =>
+                        setForm({ ...form, buyer_name: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="reg-licence">
+                      {t("Licence number", "رقم الترخيص")}
+                    </Label>
+                    <Input
+                      id="reg-licence"
+                      maxLength={64}
+                      value={form.licence_number}
+                      onChange={(e) =>
+                        setForm({ ...form, licence_number: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="reg-phone">{t("Phone", "التليفون")}</Label>
+                    <Input
+                      id="reg-phone"
+                      type="tel"
+                      dir="ltr"
+                      maxLength={32}
+                      value={form.phone}
+                      onChange={(e) =>
+                        setForm({ ...form, phone: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="reg-city">{t("City", "المدينة")}</Label>
+                    <Input
+                      id="reg-city"
+                      maxLength={80}
+                      value={form.city}
+                      onChange={(e) =>
+                        setForm({ ...form, city: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="absolute -left-[9999px] h-0 w-0 overflow-hidden"
+                  >
+                    <label htmlFor="reg-website">Website</label>
+                    <input
+                      id="reg-website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={form.website}
+                      onChange={(e) =>
+                        setForm({ ...form, website: e.target.value })
+                      }
+                    />
+                  </div>
+                  <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={form.licence_declared}
+                      onChange={(e) =>
+                        setForm({ ...form, licence_declared: e.target.checked })
+                      }
+                    />
+                    <span>
+                      {t(
+                        "I confirm this business holds a valid licence to purchase medicines and that the details are correct.",
+                        "أقرّ بأن هذا النشاط يحمل ترخيصاً سارياً لشراء الأدوية وأن البيانات صحيحة.",
+                      )}
+                    </span>
+                  </label>
+                  <div className="sm:col-span-2">
+                    <Button type="submit" disabled={busy}>
+                      {busy
+                        ? t("Sending…", "جاري الإرسال…")
+                        : buyer
+                          ? t("Update and resubmit", "تحديث وإعادة الإرسال")
+                          : t("Register", "تسجيل")}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {t("My order requests", "طلباتي")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {loadFailed ? null : requests.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    "No requests yet. Open a company page and use “Request order”.",
+                    "لا توجد طلبات بعد. افتح صفحة شركة واستخدم زر «اطلب».",
+                  )}
+                </p>
+              ) : (
+                requests.map((r) => (
+                  <div key={r.$id} className="rounded-lg border p-3 text-sm">
+                    <p className="font-medium">
+                      <bdi>{r.product_name}</bdi> × {r.quantity}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      <Link
+                        href={`/companies/${encodeURIComponent(r.company_slug)}`}
+                        className="underline"
+                      >
+                        <bdi>{r.company_name}</bdi>
+                      </Link>{" "}
+                      ·{" "}
+                      {new Date(r.$createdAt).toLocaleDateString(
+                        language === "ar" ? "ar-EG" : "en-GB",
+                      )}{" "}
+                      ·{" "}
+                      {t(
+                        ...(STATUS_LABELS[r.status as OrderStatus] ||
+                          STATUS_LABELS.new),
+                      )}
+                    </p>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </main>
+  );
+}

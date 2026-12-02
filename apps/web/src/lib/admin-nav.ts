@@ -3,6 +3,8 @@
  * Used by the command hub and AdminShell side nav.
  */
 
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
+
 export type AdminNavItem = {
   href: string;
   label: string;
@@ -68,6 +70,17 @@ export const ADMIN_NAV: AdminNavItem[] = [
     description: "Listings and commercial moderation",
     category: "operations",
   },
+  ...(b2bPilotEnabled()
+    ? [
+        {
+          href: "/admin/b2b",
+          label: "B2B order requests (pilot)",
+          description: "Requests forwarded to companies, buyer licence checks, 2% ledger, CSV",
+          category: "operations" as const,
+          badge: "Pilot",
+        },
+      ]
+    : []),
   {
     href: "/admin/connector",
     label: "Connector providers",
