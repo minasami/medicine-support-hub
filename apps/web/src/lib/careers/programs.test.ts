@@ -86,3 +86,25 @@ test("micro1 uses its built-in refer.micro1.ai referral link", () => {
   assert.deepEqual(resolveProgramLink(micro1), { href: url, isReferral: true });
   assert.equal(micro1.egyptEligibility, "unknown");
 });
+
+test("begun uses its built-in app.begun.com referral link", () => {
+  const begun = PROGRAMS.find((p) => p.id === "begun")!;
+  const url = "https://app.begun.com/refer/hpddfqdpeiaj";
+  assert.equal(begun.name, "Begun (formerly Ethos)");
+  assert.equal(begun.category, "ai_training");
+  assert.equal(begun.referralUrl, url);
+  assert.deepEqual(resolveProgramLink(begun), { href: url, isReferral: true });
+  assert.equal(begun.egyptEligibility, "unknown");
+  assert.equal(referralEnvKey("begun"), "VITE_REFERRAL_BEGUN");
+  assert.ok(begun.allowedHosts.includes("app.begun.com"));
+  assert.ok(begun.allowedHosts.includes("begun.com"));
+  assert.ok(begun.sources.includes("https://begun.com/referral-terms"));
+  assert.ok(begun.sources.includes("https://app.begun.com/news/begun"));
+  // env override on an allowed host; disallowed host falls back to the built-in referral
+  assert.deepEqual(resolveProgramLink(begun, { VITE_REFERRAL_BEGUN: "https://app.begun.com/refer/other" }), {
+    href: "https://app.begun.com/refer/other",
+    isReferral: true,
+  });
+  assert.equal(resolveProgramLink(begun, { VITE_REFERRAL_BEGUN: "https://evil.com/" })!.href, url);
+});
+
