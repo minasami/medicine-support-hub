@@ -44,7 +44,7 @@ export function B2BOrderRequestCard({
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "failed">(
     "idle",
   );
-  const [form, setForm] = useState({
+  const emptyForm = () => ({
     buyer_type: "pharmacy" as BuyerType,
     buyer_name: "",
     licence_number: "",
@@ -57,6 +57,7 @@ export function B2BOrderRequestCard({
     licence_declared: false,
     website: "",
   });
+  const [form, setForm] = useState(emptyForm);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ company_notified: boolean } | null>(null);
@@ -110,6 +111,9 @@ export function B2BOrderRequestCard({
     setBuyer(null);
     setStatus("idle");
     setDone(null);
+    setError("");
+    setForm(emptyForm());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
   // Covers signing in while the form is already open.

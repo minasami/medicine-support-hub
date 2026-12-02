@@ -288,3 +288,12 @@ test("handler: malformed JSON body returns a clean 400 with CORS, OPTIONS return
   assert.equal(pre.status, 204);
   assert.equal(pre.body, "");
 });
+
+test("handler: non-object JSON bodies are rejected with 400", async () => {
+  const { default: handler } = await import("./main.js");
+  const res = { json: (body, status) => ({ body, status }), send: (body, status) => ({ body, status }) };
+  for (const value of [123, "x", true, []]) {
+    const out = await handler({ req: { method: "POST", headers: {}, bodyJson: value, body: JSON.stringify(value) }, res });
+    assert.equal(out.status, 400, `body ${JSON.stringify(value)}`);
+  }
+});

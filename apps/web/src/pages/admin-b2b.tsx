@@ -478,8 +478,8 @@ export default function AdminB2BPage() {
                           {preview == null || preview === undefined
                             ? "—"
                             : egp(
-                                // Saved row: show the stored ledger figure; unsaved edit: preview at 2%.
-                                !drafts[row.$id] &&
+                                // Agreed value unchanged: show the stored ledger figure; edited value: preview at 2%.
+                                preview === row.agreed_value_egp &&
                                   row.commission_due_egp != null
                                   ? row.commission_due_egp
                                   : commissionDue(preview),

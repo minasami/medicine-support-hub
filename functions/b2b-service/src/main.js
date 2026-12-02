@@ -13,19 +13,26 @@ async function fetchAccount(endpoint, project, jwt) {
   }
 }
 
+const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
 function parseBody(req) {
+  let parsed;
   try {
-    // req.bodyJson is a getter that throws on malformed JSON in the node-22 runtime.
-    if (req.bodyJson && typeof req.bodyJson === "object") return req.bodyJson;
+    // req.bodyJson is a getter that throws on malformed JSON in the node-22 runtime; read it once.
+    parsed = req.bodyJson;
   } catch {
     return null;
   }
-  if (req.body && typeof req.body === "object") return req.body;
-  try {
-    return JSON.parse(req.body || "{}");
-  } catch {
-    return null;
+  if (parsed === undefined || parsed === null || parsed === "") {
+    if (isPlainObject(req.body)) return req.body;
+    try {
+      parsed = JSON.parse(req.body || "{}");
+    } catch {
+      return null;
+    }
   }
+  // Only a JSON object is a valid request; numbers, strings, booleans and arrays are rejected.
+  return isPlainObject(parsed) ? parsed : null;
 }
 
 export default async ({ req, res, log, error }) => {

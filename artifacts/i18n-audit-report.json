@@ -1,7 +1,7 @@
 {
-  "scanned": 231,
-  "localized": 187,
-  "gaps": 44,
+  "scanned": 187,
+  "localized": 147,
+  "gaps": 40,
   "criticalListed": 63,
   "criticalFailures": 0,
   "criticalFailureItems": [],
@@ -33,35 +33,35 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 461,
+          "line": 435,
           "sample": "Compare"
         },
         {
-          "line": 480,
+          "line": 454,
           "sample": "Clear selection"
         },
         {
-          "line": 486,
+          "line": 460,
           "sample": "Suggested duplicate reviews"
         },
         {
-          "line": 507,
+          "line": 481,
           "sample": "Related but separate"
         },
         {
-          "line": 530,
+          "line": 504,
           "sample": "Compare, merge, or edit selected companies"
         },
         {
-          "line": 534,
+          "line": 508,
           "sample": "Canonical target"
         },
         {
-          "line": 541,
+          "line": 515,
           "sample": "Clear comparison"
         },
         {
-          "line": 559,
+          "line": 533,
           "sample": "WhatsApp number"
         }
       ],
@@ -74,40 +74,27 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 172,
+          "line": 216,
           "sample": "Reviewer notes or refusal reason"
         },
         {
-          "line": 219,
+          "line": 263,
           "sample": "User ID"
         },
         {
-          "line": 223,
+          "line": 267,
           "sample": "Confirmed platform user UUID"
         },
         {
-          "line": 227,
+          "line": 271,
           "sample": "Delegation reason"
         },
         {
-          "line": 231,
+          "line": 275,
           "sample": "Role and scope"
         }
       ],
       "hardUiCount": 5,
-      "needsWork": true
-    },
-    {
-      "file": "apps/web/src/components/admin-company-product-review.tsx",
-      "hasUseLanguage": false,
-      "tCalls": 0,
-      "hardUiSamples": [
-        {
-          "line": 75,
-          "sample": "Optional reviewer note"
-        }
-      ],
-      "hardUiCount": 1,
       "needsWork": true
     },
     {
@@ -116,31 +103,31 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 596,
+          "line": 600,
           "sample": "Search & auto-filter medicines (e.g. Congestal, Cataflam, Tussles)..."
         },
         {
-          "line": 770,
+          "line": 774,
           "sample": "https://..."
         },
         {
-          "line": 782,
+          "line": 786,
           "sample": "e.g. ORGANIX"
         },
         {
-          "line": 791,
+          "line": 795,
           "sample": "e.g. SOUL PHARMA"
         },
         {
-          "line": 855,
+          "line": 859,
           "sample": "Search & filter company profiles (e.g. Soul Pharma, Organix, Eipico)..."
         },
         {
-          "line": 958,
+          "line": 962,
           "sample": "e.g. ORGANIX"
         },
         {
-          "line": 971,
+          "line": 975,
           "sample": "e.g. SOUL PHARMA"
         }
       ],
@@ -298,35 +285,35 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 212,
+          "line": 201,
           "sample": "Your verified company"
         },
         {
-          "line": 231,
+          "line": 220,
           "sample": "Relationship"
         },
         {
-          "line": 238,
+          "line": 227,
           "sample": "Duplicate profile"
         },
         {
-          "line": 239,
+          "line": 228,
           "sample": "Same legal entity"
         },
         {
-          "line": 240,
+          "line": 229,
           "sample": "Legacy or former name"
         },
         {
-          "line": 250,
+          "line": 239,
           "sample": "Company to merge with"
         },
         {
-          "line": 271,
+          "line": 260,
           "sample": "Search by company name, alias, or identifier…"
         },
         {
-          "line": 274,
+          "line": 263,
           "sample": "No matching company found."
         }
       ],
@@ -339,35 +326,35 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 34,
+          "line": 28,
           "sample": "Partnership"
         },
         {
-          "line": 37,
+          "line": 31,
           "sample": "Product data"
         },
         {
-          "line": 39,
+          "line": 33,
           "sample": "Marketplace"
         },
         {
-          "line": 40,
+          "line": 34,
           "sample": "Institutional"
         },
         {
-          "line": 155,
+          "line": 149,
           "sample": "Talk to the Founder"
         },
         {
-          "line": 172,
+          "line": 166,
           "sample": "Close contact card"
         },
         {
-          "line": 302,
+          "line": 296,
           "sample": "Message"
         },
         {
-          "line": 309,
+          "line": 303,
           "sample": "What should Mina know? (need, org, product data, pilot…)"
         }
       ],
@@ -404,39 +391,39 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 27,
+          "line": 22,
           "sample": "Medicine Support Hub | Connected Healthcare and Medicines Platform"
         },
         {
-          "line": 34,
+          "line": 29,
           "sample": "Medicine Support Hub Manifesto | Connected Healthcare by Design"
         },
         {
+          "line": 37,
+          "sample": "Delete Your Account | Medicine Support Hub"
+        },
+        {
           "line": 42,
-          "sample": "Medical AI & Freelance Opportunities | Medicine Support Hub"
-        },
-        {
-          "line": 49,
           "sample": "Delete Your Account | Medicine Support Hub"
         },
         {
-          "line": 54,
-          "sample": "Delete Your Account | Medicine Support Hub"
-        },
-        {
-          "line": 61,
+          "line": 48,
           "sample": "Privacy Policy | Medicine Support Hub"
         },
         {
-          "line": 66,
+          "line": 53,
           "sample": "Privacy Policy | Medicine Support Hub"
         },
         {
-          "line": 73,
+          "line": 59,
           "sample": "Vision | Medicine Support Hub"
+        },
+        {
+          "line": 64,
+          "sample": "Connected Healthcare Platform | Medicine Support Hub"
         }
       ],
-      "hardUiCount": 59,
+      "hardUiCount": 44,
       "needsWork": true
     },
     {
@@ -469,11 +456,11 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 69,
+          "line": 76,
           "sample": "New prescription request"
         },
         {
-          "line": 92,
+          "line": 99,
           "sample": "Nearest"
         }
       ],
@@ -486,11 +473,11 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 131,
+          "line": 136,
           "sample": "Notes to patient (alternatives, stock delays…)"
         },
         {
-          "line": 142,
+          "line": 147,
           "sample": "No quotes yet"
         }
       ],
@@ -519,35 +506,35 @@
       "tCalls": 0,
       "hardUiSamples": [
         {
-          "line": 293,
+          "line": 291,
           "sample": "Pending applications"
         },
         {
-          "line": 295,
+          "line": 293,
           "sample": "Approved profiles"
         },
         {
-          "line": 302,
+          "line": 300,
           "sample": "Public profiles"
         },
         {
-          "line": 305,
+          "line": 303,
           "sample": "Provider contracts"
         },
         {
-          "line": 331,
+          "line": 329,
           "sample": "Work email"
         },
         {
-          "line": 334,
+          "line": 332,
           "sample": "Authority"
         },
         {
-          "line": 335,
+          "line": 333,
           "sample": "License expiry"
         },
         {
-          "line": 337,
+          "line": 335,
           "sample": "Submitted"
         }
       ],
@@ -555,39 +542,48 @@
       "needsWork": true
     },
     {
-      "file": "apps/web/src/pages/alternatives-route.tsx",
+      "file": "apps/web/src/pages/admin-industry-contributions.tsx",
       "hasUseLanguage": false,
       "tCalls": 0,
-      "hardUiSamples": [],
-      "hardUiCount": 0,
+      "hardUiSamples": [
+        {
+          "line": 407,
+          "sample": "Pending claims"
+        },
+        {
+          "line": 409,
+          "sample": "Ready for admin review"
+        },
+        {
+          "line": 418,
+          "sample": "High-risk claims"
+        },
+        {
+          "line": 428,
+          "sample": "Pending company knowledge"
+        },
+        {
+          "line": 432,
+          "sample": "Pending medicine knowledge"
+        },
+        {
+          "line": 435,
+          "sample": "All claims"
+        },
+        {
+          "line": 438,
+          "sample": "Duplicate Merger"
+        },
+        {
+          "line": 441,
+          "sample": "Company Merge Requests"
+        }
+      ],
+      "hardUiCount": 13,
       "needsWork": true
     },
     {
       "file": "apps/web/src/pages/annotation-dashboard-page.tsx",
-      "hasUseLanguage": false,
-      "tCalls": 0,
-      "hardUiSamples": [],
-      "hardUiCount": 0,
-      "needsWork": true
-    },
-    {
-      "file": "apps/web/src/pages/marketplace-home-page.tsx",
-      "hasUseLanguage": false,
-      "tCalls": 0,
-      "hardUiSamples": [],
-      "hardUiCount": 0,
-      "needsWork": true
-    },
-    {
-      "file": "apps/web/src/pages/marketplace-provider-page.tsx",
-      "hasUseLanguage": false,
-      "tCalls": 0,
-      "hardUiSamples": [],
-      "hardUiCount": 0,
-      "needsWork": true
-    },
-    {
-      "file": "apps/web/src/pages/marketplace-request-page.tsx",
       "hasUseLanguage": false,
       "tCalls": 0,
       "hardUiSamples": [],

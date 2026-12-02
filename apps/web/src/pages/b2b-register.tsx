@@ -45,7 +45,7 @@ export default function B2BRegisterPage() {
   });
   const [buyer, setBuyer] = useState<BuyerAccount | null>(null);
   const [requests, setRequests] = useState<BuyerRequest[]>([]);
-  const [form, setForm] = useState({
+  const emptyForm = () => ({
     buyer_type: "pharmacy" as BuyerType,
     buyer_name: "",
     licence_number: "",
@@ -54,6 +54,7 @@ export default function B2BRegisterPage() {
     licence_declared: false,
     website: "",
   });
+  const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,6 +97,9 @@ export default function B2BRegisterPage() {
       // Signed out: drop the previous user's data so it can never show for the next account.
       setBuyer(null);
       setRequests([]);
+      setForm(emptyForm());
+      setLoadFailed(false);
+      setError("");
       setMessage("");
       return;
     }
