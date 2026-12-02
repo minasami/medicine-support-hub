@@ -1,0 +1,246 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handleAction } from "./actions.js";
+import {
+  REVIEWER_TEAM_ID,
+  checkRateLimit,
+  commissionDue,
+  companyContact,
+  corsHeadersFor,
+  isB2BAdmin,
+  jwtFromHeaders,
+  normalizePhone,
+  orderPermissions,
+  parseAgreedValue,
+  parseQuantity,
+} from "./access.js";
+import { escapeHtml, orderEmailHtml, orderEmailSubject } from "./notify.js";
+import { createMemoryStore } from "./store.js";
+
+const admin = { $id: "6a6c9bf7001a0db7fa4e", email: "x@example.com", labels: [] };
+const buyer = { $id: "user_buyer", email: "pharmacy@example.com", labels: [] };
+const other = { $id: "user_other", email: "other@example.com", labels: [] };
+const fakeAdminClaim = { $id: "user_fake", email: "jesussavedmina@gmail.com", emailVerification: false, labels: [] };
+
+const identity = {
+  buyer_type: "pharmacy",
+  buyer_name: "Test Pharmacy",
+  licence_number: "PH-0001",
+  phone: "+20 100 000 0000",
+  city: "Cairo",
+  licence_declared: true,
+};
+const orderBody = (extra = {}) => ({
+  ...identity,
+  company_slug: "acme-pharma",
+  company_name: "Acme Pharma",
+  product_name: "Example 500 mg tablets",
+  product_source: "portfolio",
+  product_canonical_id: "12345",
+  quantity: "20",
+  ...extra,
+});
+
+function mailer() {
+  const sent = [];
+  const fetchImpl = async (url, init) => {
+    sent.push({ url, body: JSON.parse(init.body) });
+    return { ok: true, json: async () => ({ id: "m" }) };
+  };
+  return { sent, fetchImpl };
+}
+const mailEnv = { RESEND_API_KEY: "re_test_key_1234567890", B2B_FROM_EMAIL: "MedS Hub <b2b@example.com>", B2B_ADMIN_EMAIL: "admin@example.com" };
+
+function storeWithCompany(profile = {}) {
+  const store = createMemoryStore();
+  store.seedCompany({ company_slug: "acme-pharma", display_name: "Acme Pharma", verification_status: "verified", contact_email: "orders@acme.example", team_id: "team_acme", ...profile });
+  return store;
+}
+
+test("submit requires a signed-in user", async () => {
+  await assert.rejects(() => handleAction(storeWithCompany(), "submit_order_request", orderBody(), null), { status: 401 });
+});
+
+test("submit saves a new request, files a pending registration, emails admin + verified company", async () => {
+  const store = storeWithCompany();
+  const { sent, fetchImpl } = mailer();
+  const out = await handleAction(store, "submit_order_request", orderBody({ buyer_id: "spoofed", status: "fulfilled", buyer_verified: true }), buyer, mailEnv, fetchImpl);
+  assert.equal(out.ok, true);
+  assert.equal(out.request.status, "new");
+  assert.equal(out.company_notified, true);
+  assert.equal(out.admin_notified, true);
+  const row = store._orders[0];
+  assert.equal(row.buyer_id, "user_buyer");
+  assert.equal(row.buyer_verified, false);
+  assert.equal(row.status, "new");
+  assert.equal(row.quantity, 20);
+  assert.equal(row.buyer_phone, "+201000000000");
+  assert.equal(row.email_company_sent, true);
+  assert.deepEqual(row.$permissions, ['read("user:user_buyer")', `read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")', 'read("team:team_acme")']);
+  assert.ok(!row.$permissions.some((p) => /any|users|guests|update|delete/.test(p)));
+  assert.equal(store._buyers.length, 1);
+  assert.equal(store._buyers[0].status, "pending");
+  assert.deepEqual(sent.map((m) => m.body.to[0]).sort(), ["admin@example.com", "orders@acme.example"]);
+  // Request shape returned to the buyer has no commission/admin fields.
+  assert.equal("commission_due_egp" in out.request, false);
+});
+
+test("unverified company: no company email and no company team read", async () => {
+  const store = storeWithCompany({ verification_status: "pending" });
+  const { sent, fetchImpl } = mailer();
+  const out = await handleAction(store, "submit_order_request", orderBody(), buyer, mailEnv, fetchImpl);
+  assert.equal(out.company_notified, false);
+  assert.deepEqual(sent.map((m) => m.body.to[0]), ["admin@example.com"]);
+  assert.equal(store._orders[0].$permissions.length, 3);
+});
+
+test("missing email configuration never blocks the saved request", async () => {
+  const store = storeWithCompany();
+  const out = await handleAction(store, "submit_order_request", orderBody(), buyer, {});
+  assert.equal(out.ok, true);
+  assert.equal(out.admin_notified, false);
+  assert.equal(store._orders.length, 1);
+});
+
+test("validation: quantity, phone, licence declaration, product, company, honeypot", async () => {
+  const store = storeWithCompany();
+  for (const bad of [
+    { quantity: "0" },
+    { quantity: "1.5" },
+    { quantity: true },
+    { quantity: "=1+1" },
+    { phone: "call me" },
+    { licence_declared: false },
+    { product_name: "" },
+    { company_slug: "../etc" },
+    { buyer_type: "patient" },
+    { website: "http://spam.example" },
+  ]) {
+    await assert.rejects(() => handleAction(store, "submit_order_request", orderBody(bad), buyer, {}), { status: 400 }, JSON.stringify(bad));
+  }
+  assert.equal(store._orders.length, 0);
+});
+
+test("rate limit: duplicate within 10 minutes and max 5 per day", async () => {
+  const store = storeWithCompany();
+  await handleAction(store, "submit_order_request", orderBody(), buyer, {});
+  await assert.rejects(() => handleAction(store, "submit_order_request", orderBody(), buyer, {}), { status: 409 });
+  for (let i = 0; i < 4; i += 1) {
+    await handleAction(store, "submit_order_request", orderBody({ product_name: `Product ${i}` }), buyer, {});
+  }
+  await assert.rejects(() => handleAction(store, "submit_order_request", orderBody({ product_name: "Another" }), buyer, {}), { status: 429 });
+});
+
+test("verified buyer identity comes from the admin-checked registration, not the body", async () => {
+  const store = storeWithCompany();
+  await handleAction(store, "register_buyer", identity, buyer);
+  const reg = store._buyers[0];
+  await handleAction(store, "admin_review_buyer", { buyer_account_id: reg.$id, decision: "approve", confirm_licence: "PH-0001" }, admin);
+  await handleAction(store, "submit_order_request", orderBody({ buyer_name: "Someone Else", licence_number: "XX-9" }), buyer, {});
+  const row = store._orders[0];
+  assert.equal(row.buyer_verified, true);
+  assert.equal(row.buyer_name, "Test Pharmacy");
+  assert.equal(row.buyer_licence, "PH-0001");
+});
+
+test("rejected buyers cannot submit; they can re-register (back to pending)", async () => {
+  const store = storeWithCompany();
+  await handleAction(store, "register_buyer", identity, buyer);
+  const reg = store._buyers[0];
+  await handleAction(store, "admin_review_buyer", { buyer_account_id: reg.$id, decision: "reject", note: "Licence not found" }, admin);
+  await assert.rejects(() => handleAction(store, "submit_order_request", orderBody(), buyer, {}), { status: 403 });
+  const again = await handleAction(store, "register_buyer", { ...identity, licence_number: "PH-0002" }, buyer);
+  assert.equal(again.buyer.status, "pending");
+  assert.equal(store._buyers[0].reviewed_by, "");
+});
+
+test("registration is never auto-verified and verified details cannot be self-edited", async () => {
+  const store = storeWithCompany();
+  const out = await handleAction(store, "register_buyer", { ...identity, status: "verified" }, buyer);
+  assert.equal(out.buyer.status, "pending");
+  await handleAction(store, "admin_review_buyer", { buyer_account_id: store._buyers[0].$id, decision: "approve", confirm_licence: "PH-0001" }, admin);
+  await assert.rejects(() => handleAction(store, "register_buyer", identity, buyer), { status: 409 });
+});
+
+test("review: admin only, one id at a time, licence must match, reject needs a reason", async () => {
+  const store = storeWithCompany();
+  await handleAction(store, "register_buyer", identity, buyer);
+  const id = store._buyers[0].$id;
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "approve", confirm_licence: "PH-0001" }, other), { status: 403 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "approve", confirm_licence: "PH-0001" }, fakeAdminClaim), { status: 403 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: [id], decision: "approve" }, admin), { status: 400 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { all: true, buyer_account_id: id, decision: "approve" }, admin), { status: 400 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "approve", confirm_licence: "OTHER" }, admin), { status: 409 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "reject" }, admin), { status: 400 });
+  const ok = await handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "approve", confirm_licence: "PH-0001" }, admin);
+  assert.equal(ok.buyer.status, "verified");
+  assert.equal(ok.buyer.reviewed_by, admin.$id);
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "reject", note: "again" }, admin), { status: 409 });
+});
+
+test("admin order table: list, filter, update status + agreed value -> 2% commission", async () => {
+  const store = storeWithCompany();
+  await handleAction(store, "submit_order_request", orderBody(), buyer, {});
+  await assert.rejects(() => handleAction(store, "admin_list_orders", {}, buyer), { status: 403 });
+  const listed = await handleAction(store, "admin_list_orders", { status: "new" }, admin);
+  assert.equal(listed.requests.length, 1);
+  assert.equal(listed.requests[0].commission_due_egp, null);
+  const id = listed.requests[0].$id;
+  await assert.rejects(() => handleAction(store, "admin_update_order", { request_id: id, status: "paid" }, admin), { status: 400 });
+  await assert.rejects(() => handleAction(store, "admin_update_order", { request_id: id, agreed_value_egp: "-5" }, admin), { status: 400 });
+  await assert.rejects(() => handleAction(store, "admin_update_order", { request_id: id, status: "agreed" }, buyer), { status: 403 });
+  const updated = await handleAction(store, "admin_update_order", { request_id: id, status: "agreed", agreed_value_egp: "12500.50" }, admin);
+  assert.equal(updated.request.status, "agreed");
+  assert.equal(updated.request.agreed_value_egp, 12500.5);
+  assert.equal(updated.request.commission_due_egp, 250.01);
+  assert.equal(store._orders[0].commission_due_egp, 250.01);
+  const cleared = await handleAction(store, "admin_update_order", { request_id: id, agreed_value_egp: "" }, admin);
+  assert.equal(cleared.request.commission_due_egp, null);
+  const none = await handleAction(store, "admin_list_orders", { status: "fulfilled" }, admin);
+  assert.equal(none.requests.length, 0);
+  const byCompany = await handleAction(store, "admin_list_orders", { company_slug: "acme-pharma" }, admin);
+  assert.equal(byCompany.requests.length, 1);
+});
+
+test("buyer sees only own requests via my_b2b_status", async () => {
+  const store = storeWithCompany();
+  await handleAction(store, "submit_order_request", orderBody(), buyer, {});
+  const mine = await handleAction(store, "my_b2b_status", {}, buyer);
+  const theirs = await handleAction(store, "my_b2b_status", {}, other);
+  assert.equal(mine.requests.length, 1);
+  assert.equal(theirs.requests.length, 0);
+  assert.equal(mine.buyer.status, "pending");
+});
+
+test("pure helpers", () => {
+  assert.equal(commissionDue(null), null);
+  assert.equal(commissionDue(1000), 20);
+  assert.equal(commissionDue(0), 0);
+  assert.equal(parseQuantity("007"), 7);
+  assert.equal(parseQuantity("1e3"), null);
+  assert.equal(parseAgreedValue(""), null);
+  assert.throws(() => parseAgreedValue("1e9"));
+  assert.equal(normalizePhone("010-0000-0000"), "01000000000");
+  assert.equal(normalizePhone("12"), "");
+  assert.equal(isB2BAdmin({ $id: "u", labels: ["admin"] }), true);
+  assert.equal(isB2BAdmin({ $id: "u", labels: ["reviewer"] }), false);
+  assert.equal(isB2BAdmin({ $id: "u", labels: [] }, { B2B_ADMIN_USER_IDS: "a, u" }), true);
+  assert.equal(jwtFromHeaders({ "X-Appwrite-User-JWT": "short" }), "");
+  assert.equal(corsHeadersFor({ headers: { origin: "https://evil.example" } })["access-control-allow-origin"], "https://medicinesupport.app");
+  assert.deepEqual(companyContact({ verification_status: "verified", contact_email: "bad", team_id: "t1" }), { email: "", teamId: "t1", verified: true });
+  assert.deepEqual(companyContact(null), { email: "", teamId: "", verified: false });
+  assert.ok(!orderPermissions("u", "../x").some((p) => p.includes("..")));
+  const now = Date.parse("2026-12-02T12:00:00Z");
+  const old = Array.from({ length: 9 }, () => ({ $createdAt: "2026-11-30T12:00:00Z", company_slug: "a", product_name: "b" }));
+  assert.doesNotThrow(() => checkRateLimit(old, { company_slug: "a", product_name: "b" }, now));
+});
+
+test("emails escape buyer text, keep subject single-line, and state MedS Hub is not a seller", () => {
+  const order = { $id: "o1", buyer_type: "pharmacy", buyer_name: "<script>x</script>", buyer_licence: "L1", buyer_phone: "+20", buyer_city: "Giza", company_slug: "acme", company_name: "Acme", product_name: "A\r\nBcc: evil@example.com", quantity: 3, buyer_verified: false };
+  const html = orderEmailHtml(order, "company");
+  assert.ok(!html.includes("<script>"));
+  assert.ok(html.includes("does not sell medicines"));
+  assert.ok(html.includes("لا تبيع الأدوية"));
+  assert.ok(!/[\r\n]/.test(orderEmailSubject(order, "admin")));
+  assert.equal(escapeHtml(`"'&`), "&quot;&#039;&amp;");
+});

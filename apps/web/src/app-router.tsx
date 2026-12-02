@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { marketplaceEnabled } from "@/lib/marketplace/flags";
 import { moodIndicatorEnabled } from "@/lib/mood-indicator/flags";
 import { pharmalinkAdminQueueEnabled } from "@/lib/pharmalink/appwrite-flags";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import { Switch, Route } from "wouter";
 
 /** Full route table (from main App.tsx) plus /combinations and /regimens. */
@@ -154,6 +155,10 @@ const ConnectorB2BPage = lazy(() => import("@/pages/connector-b2b"));
 // Pharmalink admin onboarding queue — only registered when VITE_PHARMALINK_ADMIN_QUEUE_ENABLED=true.
 const AdminPharmalinkOnboarding = lazy(() => import("@/pages/admin-pharmalink-onboarding"));
 const PHARMALINK_ADMIN_QUEUE_ON = pharmalinkAdminQueueEnabled();
+// B2B order-request pilot — new routes only, registered when VITE_B2B_PILOT_ENABLED=true.
+const B2BRegisterPage = lazy(() => import("@/pages/b2b-register"));
+const AdminB2BPage = lazy(() => import("@/pages/admin-b2b"));
+const B2B_PILOT_ON = b2bPilotEnabled();
 const AdminNotifications = lazy(() => import("@/pages/admin-notifications"));
 const AdminCommunity = lazy(() => import("@/pages/admin-community"));
 const MappingAccuracyDashboard = lazy(
@@ -288,6 +293,7 @@ export function AppRouter() {
         <Route path="/connector/stock" component={ConnectorStockPage} />
         <Route path="/connector/inquiries" component={ConnectorInquiriesPage} />
         <Route path="/connector/business" component={ConnectorB2BPage} />
+        {B2B_PILOT_ON ? <Route path="/b2b/register" component={B2BRegisterPage} /> : null}
         <Route path="/combinations" component={CombinationAnalyticsPage} />
         <Route path="/regimens" component={CombinationAnalyticsPage} />
         <Route path="/scan" component={BarcodeScanPage} />
@@ -345,6 +351,7 @@ export function AppRouter() {
         <Route path="/admin/marketplace" component={AdminMarketplace} />
         <Route path="/admin/connector" component={AdminConnectorProviders} />
         {PHARMALINK_ADMIN_QUEUE_ON ? <Route path="/admin/pharmalink/onboarding" component={AdminPharmalinkOnboarding} /> : null}
+        {B2B_PILOT_ON ? <Route path="/admin/b2b" component={AdminB2BPage} /> : null}
         <Route
           path="/admin/healthcare-network"
           component={AdminHealthcareNetwork}

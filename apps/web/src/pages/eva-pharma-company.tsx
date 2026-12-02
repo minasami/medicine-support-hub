@@ -13,6 +13,8 @@ import {
   Search,
 } from "lucide-react";
 import { EntitySocialPanel } from "@/components/entity-social-panel";
+import { B2BOrderRequestCard } from "@/components/b2b-order-request-card";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import { PublicKnowledgePanel } from "@/components/public-knowledge-panel";
 import { ShareContributeActions } from "@/components/share-contribute-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -36,6 +38,8 @@ import {
   companyProductsFilterUrl,
   encyclopediaProductUrl,
 } from "@/lib/catalog-links";
+
+const B2B_PILOT_ON = b2bPilotEnabled();
 
 type ProductRow = {
   id: string;
@@ -322,6 +326,16 @@ export default function EvaPharmaCompanyPage() {
           {t("Claim and verify this profile", "المطالبة بهذا الملف وتوثيقه")}
         </a>
       </section>
+
+      {B2B_PILOT_ON ? (
+        <div className="mt-8">
+          <B2BOrderRequestCard
+            companySlug="eva-pharma"
+            companyName={official.display_name}
+            products={products.map((p) => ({ id: String(p.id || ""), name: p.product_name }))}
+          />
+        </div>
+      ) : null}
 
       <EntitySocialPanel
         entityType="company"

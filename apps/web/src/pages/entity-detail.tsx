@@ -15,6 +15,8 @@ import {
 import { useLocation, useRoute } from "wouter";
 import { EntitySocialPanel } from "@/components/entity-social-panel";
 import { CompanyDistributionNetwork } from "@/components/company-distribution-network";
+import { B2BOrderRequestCard } from "@/components/b2b-order-request-card";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import { PublicKnowledgePanel } from "@/components/public-knowledge-panel";
 import { ShareContributeActions } from "@/components/share-contribute-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -49,6 +51,8 @@ import {
   type MedicineCompanyRole,
 } from "@/lib/medicine-companies";
 import { encyclopediaProductUrl } from "@/lib/catalog-links";
+
+const B2B_PILOT_ON = b2bPilotEnabled();
 
 interface CompanyProfile {
   id: string;
@@ -1031,6 +1035,14 @@ export default function EntityDetail() {
               </div>
             )}
           </section>
+
+          {type === "company" && B2B_PILOT_ON ? (
+            <B2BOrderRequestCard
+              companySlug={entity.slug}
+              companyName={officialProfile?.display_name || entity.name}
+              products={products.map((p) => ({ id: String(p.id || ""), name: p.product_name }))}
+            />
+          ) : null}
 
           <EntitySocialPanel
             entityType={type === "company" ? "company" : "medicine"}
