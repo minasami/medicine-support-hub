@@ -10,11 +10,13 @@ export const B2B_FUNCTION_ID =
 
 type ExecutionLike = { responseStatusCode?: number; responseBody?: string };
 
-export async function executeB2B<T = Record<string, unknown>>(
-  action: string,
-  body: Record<string, unknown> = {},
-): Promise<T> {
-  const jwt = (await account.createJWT()).jwt;
+// A fresh JWT per call (same as connector-service). Not cached: a cached token could outlive a
+// sign-out / account switch in this tab, which matters more than one extra /account/jwts request.
+async function sessionJwt(): Promise<string> {
+  return (await account.createJWT()).jwt;
+}
+
+async function run(action: string, body: Record<string, unknown>, jwt: string) {
   const exec = (await functions.createExecution(
     B2B_FUNCTION_ID,
     JSON.stringify({ ...body, action }),
@@ -29,7 +31,15 @@ export async function executeB2B<T = Record<string, unknown>>(
   } catch {
     parsed = {};
   }
-  if (Number(exec.responseStatusCode || 0) !== 200 || parsed.ok !== true) {
+  return { status: Number(exec.responseStatusCode || 0), parsed };
+}
+
+export async function executeB2B<T = Record<string, unknown>>(
+  action: string,
+  body: Record<string, unknown> = {},
+): Promise<T> {
+  const { status, parsed } = await run(action, body, await sessionJwt());
+  if (status !== 200 || parsed.ok !== true) {
     throw new Error(
       typeof parsed.error === "string"
         ? parsed.error

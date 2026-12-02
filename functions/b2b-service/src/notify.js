@@ -83,6 +83,8 @@ export async function sendOrderEmail(env, order, audience, to, fetchImpl = globa
   try {
     const response = await fetchImpl("https://api.resend.com/emails", {
       method: "POST",
+      // Bounded so a slow provider cannot push the function past its 30 s timeout after the request is saved.
+      ...(typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}),
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from,

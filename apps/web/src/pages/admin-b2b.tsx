@@ -32,6 +32,7 @@ import {
 type AdminBuyer = {
   $id: string;
   $createdAt: string;
+  $updatedAt: string;
   user_id: string;
   buyer_type: string;
   buyer_name: string;
@@ -73,20 +74,34 @@ export default function AdminB2BPage() {
   const [companySlug, setCompanySlug] = useState("");
   const [orders, setOrders] = useState<AdminOrderRow[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
+  // Filters actually used for the loaded rows; "Load more" always continues with these.
+  const [applied, setApplied] = useState<{
+    status: string;
+    companySlug: string;
+  }>({ status: "", companySlug: "" });
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [loading, setLoading] = useState(false);
 
   const loadOrders = useCallback(
     async (append = false, after: string | null = null) => {
+      const filters = append
+        ? applied
+        : { status, companySlug: companySlug.trim() };
       setLoading(true);
       setError("");
+      if (!append) {
+        setOrders([]);
+        setCursor(null);
+        setDrafts({});
+        setApplied(filters);
+      }
       try {
         const res = await executeB2B<{
           requests: AdminOrderRow[];
           next_cursor: string | null;
         }>("admin_list_orders", {
-          status: status || undefined,
-          company_slug: companySlug.trim() || undefined,
+          status: filters.status || undefined,
+          company_slug: filters.companySlug || undefined,
           cursor: append ? after : undefined,
           limit: 25,
         });
@@ -102,7 +117,7 @@ export default function AdminB2BPage() {
         setLoading(false);
       }
     },
-    [status, companySlug],
+    [status, companySlug, applied],
   );
 
   // Buyers
@@ -110,17 +125,24 @@ export default function AdminB2BPage() {
   const [buyers, setBuyers] = useState<AdminBuyer[]>([]);
   const [buyerCursor, setBuyerCursor] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [appliedBuyerStatus, setAppliedBuyerStatus] = useState("pending");
 
   const loadBuyers = useCallback(
     async (append = false, after: string | null = null) => {
+      const filter = append ? appliedBuyerStatus : buyerStatus;
       setLoading(true);
       setError("");
+      if (!append) {
+        setBuyers([]);
+        setBuyerCursor(null);
+        setAppliedBuyerStatus(filter);
+      }
       try {
         const res = await executeB2B<{
           buyers: AdminBuyer[];
           next_cursor: string | null;
         }>("admin_list_buyers", {
-          status: buyerStatus,
+          status: filter,
           cursor: append ? after : undefined,
           limit: 25,
         });
@@ -136,7 +158,7 @@ export default function AdminB2BPage() {
         setLoading(false);
       }
     },
-    [buyerStatus],
+    [buyerStatus, appliedBuyerStatus],
   );
 
   useEffect(() => {
@@ -160,8 +182,8 @@ export default function AdminB2BPage() {
     if (agreed === undefined)
       return setError(
         t(
-          "Agreed value must be a positive number (up to 2 decimals).",
-          "القيمة المتفق عليها يجب أن تكون رقماً موجباً (حتى خانتين عشريتين).",
+          "Agreed value must be zero or more, with up to 2 decimals.",
+          "القيمة المتفق عليها يجب أن تكون صفراً أو أكثر (حتى خانتين عشريتين).",
         ),
       );
     setBusy(row.$id);
@@ -192,14 +214,23 @@ export default function AdminB2BPage() {
   }
 
   async function review(row: AdminBuyer, decision: "approve" | "reject") {
+    if (decision === "reject" && (reasons[row.$id] || "").trim().length < 3) {
+      return setError(
+        t(
+          "Add a short reason before rejecting.",
+          "أضف سبباً مختصراً قبل الرفض.",
+        ),
+      );
+    }
     setBusy(row.$id);
     setError("");
     try {
-      // One registration per call; the licence shown on screen must still match on the server.
+      // One registration per call; what is shown on screen must still match on the server.
       await executeB2B("admin_review_buyer", {
         buyer_account_id: row.$id,
         decision,
         confirm_licence: row.licence_number,
+        confirm_updated_at: row.$updatedAt,
         note: reasons[row.$id] || "",
       });
       setBuyers((prev) => prev.filter((b) => b.$id !== row.$id));
@@ -465,7 +496,7 @@ export default function AdminB2BPage() {
                         <td className="p-2">
                           <Button
                             size="sm"
-                            disabled={busy === row.$id || !drafts[row.$id]}
+                            disabled={Boolean(busy) || !drafts[row.$id]}
                             onClick={() => void saveOrder(row)}
                           >
                             {t("Save", "حفظ")}
@@ -561,7 +592,7 @@ export default function AdminB2BPage() {
                       />
                       <Button
                         size="sm"
-                        disabled={busy === row.$id}
+                        disabled={Boolean(busy)}
                         onClick={() => void review(row, "approve")}
                       >
                         <Check className="h-4 w-4" /> {t("Approve", "موافقة")}
@@ -569,7 +600,7 @@ export default function AdminB2BPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={busy === row.$id}
+                        disabled={Boolean(busy)}
                         onClick={() => void review(row, "reject")}
                       >
                         <X className="h-4 w-4" /> {t("Reject", "رفض")}

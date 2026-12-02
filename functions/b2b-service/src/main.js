@@ -25,7 +25,7 @@ function parseBody(req) {
 
 export default async ({ req, res, log, error }) => {
   const CORS = corsHeadersFor(req);
-  if (req.method === "OPTIONS") return res.json({ ok: true }, 204, CORS);
+  if (req.method === "OPTIONS") return res.send("", 204, CORS);
   const body = parseBody(req) || {};
   const endpoint = endpointOf(process.env);
   const project = projectOf(process.env);
@@ -37,7 +37,8 @@ export default async ({ req, res, log, error }) => {
     return res.json(result, 200, CORS);
   } catch (err) {
     const status = Number(err?.status || 500);
-    const message = err instanceof B2BError || status < 500 ? err.message : "B2B request failed.";
+    // Only our own validation messages reach the client; raw Appwrite/provider errors stay in logs.
+    const message = err instanceof B2BError ? err.message : "B2B request failed.";
     // Log the action and status only; never log buyer phone or licence data.
     if (status >= 500) error?.(`b2b-service ${String(body.action || "").slice(0, 40)} failed: ${err?.message || message}`);
     else log?.(`b2b-service ${String(body.action || "").slice(0, 40)} -> ${status}`);

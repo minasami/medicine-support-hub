@@ -4,7 +4,7 @@ import {
   COMMISSION_RATE,
   ORDER_STATUSES,
   buyerAccountView,
-  buyerPermissions,
+  adminOnlyPermissions,
   buyerView,
   checkRateLimit,
   clip,
@@ -25,8 +25,8 @@ import { adminInbox, sendOrderEmail } from "./notify.js";
 
 const pageSize = (value, max = 50) => Math.max(1, Math.min(max, Number.parseInt(String(value ?? ""), 10) || 25));
 
-function adminOrderView(row) {
-  const agreed = row.agreed_value_egp ?? null;
+function adminOrderView(row, ledger = null) {
+  const agreed = ledger?.agreed_value_egp ?? null;
   return {
     $id: row.$id,
     $createdAt: row.$createdAt,
@@ -47,8 +47,9 @@ function adminOrderView(row) {
     note: row.note || "",
     status: row.status,
     agreed_value_egp: agreed,
-    commission_due_egp: commissionDue(agreed),
-    admin_note: row.admin_note || "",
+    // Prefer the stored ledger figure so a future rate change never rewrites history.
+    commission_due_egp: agreed == null ? null : (ledger?.commission_due_egp ?? commissionDue(agreed)),
+    admin_note: ledger?.admin_note || "",
     email_admin_sent: Boolean(row.email_admin_sent),
     email_company_sent: Boolean(row.email_company_sent),
   };
@@ -59,6 +60,7 @@ function adminBuyerView(row) {
     ...buyerAccountView(row),
     user_id: row.user_id,
     $createdAt: row.$createdAt,
+    $updatedAt: row.$updatedAt || row.$createdAt,
     reviewed_by: row.reviewed_by || "",
     reviewed_at: row.reviewed_at || null,
     review_note: row.review_note || "",
@@ -73,42 +75,42 @@ async function submitOrder(store, body, account, env, fetchImpl) {
   checkRateLimit(recent, order, store.now());
 
   let buyer = await store.getBuyerByUser(user.$id);
-  if (buyer?.status === "rejected") {
-    throw new B2BError(403, "Your business registration was not approved. Update it on the B2B registration page or contact support.");
-  }
-  let identity;
-  if (buyer?.status === "verified") {
-    // Verified buyers always send their admin-checked identity; body identity fields are ignored.
-    identity = {
-      buyer_type: buyer.buyer_type,
-      buyer_name: buyer.buyer_name,
-      licence_number: buyer.licence_number,
-      phone: buyer.phone,
-      city: buyer.city,
-    };
-  } else {
-    identity = validateBuyer(body);
-    if (!buyer) {
-      // First request also files a pending registration for admin review (never auto-verified).
-      buyer = await store.createBuyer(
-        { user_id: user.$id, ...identity, licence_declared: true, status: "pending" },
-        buyerPermissions(user.$id),
-      );
+  if (!buyer) {
+    // First request also files a pending registration for admin review (never auto-verified).
+    const typed = validateBuyer(body);
+    try {
+      buyer = await store.createBuyer({ user_id: user.$id, ...typed, licence_declared: true, status: "pending" }, adminOnlyPermissions());
+    } catch (error) {
+      if (error?.status !== 409) throw error;
+      buyer = await store.getBuyerByUser(user.$id); // concurrent first request won the unique user_id index
+      if (!buyer) throw error;
     }
   }
+  if (buyer.status === "rejected") {
+    throw new B2BError(403, "Your business registration was not approved. Update it on the B2B registration page or contact support.");
+  }
+  // The order always carries the identity stored on the registration (pending or verified), so what
+  // companies receive matches what the admin reviews. Changes go through register_buyer.
+  const identity = {
+    buyer_type: buyer.buyer_type,
+    buyer_name: buyer.buyer_name,
+    licence_number: buyer.licence_number,
+    phone: buyer.phone,
+    city: buyer.city,
+  };
 
   const profile = await store.getCompanyBySlug(order.company_slug);
   const contact = companyContact(profile);
   const saved = await store.createOrder(
     {
       buyer_id: user.$id,
-      buyer_account_id: buyer?.$id || "",
+      buyer_account_id: buyer.$id,
       buyer_type: identity.buyer_type,
       buyer_name: identity.buyer_name,
       buyer_licence: identity.licence_number,
       buyer_phone: identity.phone,
       buyer_city: identity.city,
-      buyer_verified: buyer?.status === "verified",
+      buyer_verified: buyer.status === "verified",
       company_slug: order.company_slug,
       company_name: clip(profile?.display_name, 160) || order.company_name_hint || order.company_slug,
       company_verified: contact.verified,
@@ -124,10 +126,12 @@ async function submitOrder(store, body, account, env, fetchImpl) {
     orderPermissions(user.$id, contact.teamId),
   );
 
-  const adminMail = await sendOrderEmail(env, saved, "admin", adminInbox(env), fetchImpl);
-  const companyMail = contact.email
-    ? await sendOrderEmail(env, saved, "company", contact.email, fetchImpl)
-    : { sent: false, reason: contact.verified ? "missing_recipient" : "company_not_verified" };
+  const [adminMail, companyMail] = await Promise.all([
+    sendOrderEmail(env, saved, "admin", adminInbox(env), fetchImpl),
+    contact.email
+      ? sendOrderEmail(env, saved, "company", contact.email, fetchImpl)
+      : Promise.resolve({ sent: false, reason: contact.verified ? "missing_recipient" : "company_not_verified" }),
+  ]);
   if (adminMail.sent || companyMail.sent) {
     try {
       await store.updateOrder(saved.$id, { email_admin_sent: adminMail.sent, email_company_sent: companyMail.sent });
@@ -138,7 +142,7 @@ async function submitOrder(store, body, account, env, fetchImpl) {
   return {
     ok: true,
     request: buyerView(saved),
-    buyer_status: buyer?.status || "pending",
+    buyer_status: buyer.status,
     company_notified: companyMail.sent,
     admin_notified: adminMail.sent,
   };
@@ -166,7 +170,7 @@ async function registerBuyer(store, body, account) {
   }
   const created = await store.createBuyer(
     { user_id: user.$id, ...identity, licence_declared: true, status: "pending" },
-    buyerPermissions(user.$id),
+    adminOnlyPermissions(),
   );
   return { ok: true, buyer: buyerAccountView(created) };
 }
@@ -184,9 +188,13 @@ async function reviewBuyer(store, body, account, env) {
   const row = await store.getBuyer(id);
   if (!row) throw new B2BError(404, "Registration not found.");
   if (row.status !== "pending") throw new B2BError(409, "Only pending registrations can be reviewed.");
-  if (decision === "approve" && clip(body.confirm_licence, 64) !== row.licence_number) {
+  if (
+    decision === "approve" &&
+    (clip(body.confirm_licence, 64) !== row.licence_number ||
+      clip(body.confirm_updated_at, 40) !== String(row.$updatedAt || row.$createdAt || ""))
+  ) {
     // Guards against approving details that changed after the admin loaded the queue.
-    throw new B2BError(409, "The licence number changed since you loaded the queue. Reload and check again.");
+    throw new B2BError(409, "This registration changed since you loaded the queue. Reload and check again.");
   }
   const note = clip(body.note, 500);
   if (decision === "reject" && note.length < 3) throw new B2BError(400, "Add a short reason when rejecting.");
@@ -206,6 +214,7 @@ async function updateOrder(store, body, account, env) {
   const row = await store.getOrder(id);
   if (!row) throw new B2BError(404, "Request not found.");
   const patch = {};
+  const ledgerPatch = {};
   if (body.status !== undefined) {
     const status = clip(body.status, 20);
     if (!ORDER_STATUSES.has(status)) throw new B2BError(400, "Unknown status.");
@@ -213,15 +222,18 @@ async function updateOrder(store, body, account, env) {
   }
   if (body.agreed_value_egp !== undefined) {
     const value = parseAgreedValue(body.agreed_value_egp);
-    patch.agreed_value_egp = value;
-    patch.commission_rate = value == null ? null : COMMISSION_RATE;
-    patch.commission_due_egp = commissionDue(value);
+    ledgerPatch.agreed_value_egp = value;
+    ledgerPatch.commission_rate = value == null ? null : COMMISSION_RATE;
+    ledgerPatch.commission_due_egp = commissionDue(value);
   }
-  if (body.admin_note !== undefined) patch.admin_note = clip(body.admin_note, 1000);
-  if (!Object.keys(patch).length) throw new B2BError(400, "Nothing to update.");
-  patch.updated_by = admin.$id;
-  const updated = await store.updateOrder(id, patch);
-  return { ok: true, request: adminOrderView(updated) };
+  if (body.admin_note !== undefined) ledgerPatch.admin_note = clip(body.admin_note, 1000);
+  if (!Object.keys(patch).length && !Object.keys(ledgerPatch).length) throw new B2BError(400, "Nothing to update.");
+  const updated = Object.keys(patch).length ? await store.updateOrder(id, patch) : row;
+  let ledger = (await store.getLedgers([id]))[0] || null;
+  if (Object.keys(ledgerPatch).length) {
+    ledger = await store.upsertLedger(id, { ...ledgerPatch, updated_by: admin.$id }, adminOnlyPermissions());
+  }
+  return { ok: true, request: adminOrderView(updated, ledger) };
 }
 
 export async function handleAction(store, action, body = {}, account = null, env = {}, fetchImpl = globalThis.fetch) {
@@ -245,7 +257,8 @@ export async function handleAction(store, action, body = {}, account = null, env
     if (body.company_slug && !companySlug) throw new B2BError(400, "Unknown company.");
     const limit = pageSize(body.limit);
     const rows = await store.listOrders({ status, companySlug, limit, cursor: body.cursor });
-    return { ok: true, requests: rows.map(adminOrderView), next_cursor: rows.length === limit ? rows[rows.length - 1].$id : null };
+    const ledgers = new Map((await store.getLedgers(rows.map((row) => row.$id))).map((row) => [row.$id, row]));
+    return { ok: true, requests: rows.map((row) => adminOrderView(row, ledgers.get(row.$id) || null)), next_cursor: rows.length === limit ? rows[rows.length - 1].$id : null };
   }
   if (name === "admin_update_order") return updateOrder(store, body, account, env);
 

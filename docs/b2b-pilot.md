@@ -46,26 +46,32 @@ No existing route is changed. The two new routes and the card exist only when th
 |---|---|---|
 | `my_b2b_status` | signed-in | own registration + last 25 own requests (no commission/admin fields) |
 | `register_buyer` | signed-in | creates/updates own registration → always `pending` |
-| `submit_order_request` | signed-in | validates, honeypot, ≤5/day, no duplicate in 10 min; rejected buyers blocked; verified buyers' identity comes from the checked registration |
+| `submit_order_request` | signed-in | validates, honeypot, ≤5/day, no duplicate in 10 min; rejected buyers blocked; the first request files a pending registration, afterwards every request carries the identity stored on the registration (edit it via `register_buyer`) |
 | `admin_list_orders` | admin | filters status / company_slug, 25 per page, cursor |
-| `admin_update_order` | admin | status, agreed value (EGP), admin note; commission = value × 0.02 computed server-side |
+| `admin_update_order` | admin | status on the request; agreed value (EGP), admin note and commission = value × 0.02 (computed server-side) in the admin-only `b2b_order_ledger` |
 | `admin_list_buyers` | admin | by status, 25 per page |
-| `admin_review_buyer` | admin | **one** registration per call; approve requires the licence shown on screen to still match; reject needs a reason. No bulk/auto path |
+| `admin_review_buyer` | admin | **one** registration per call; approve requires the licence and `$updatedAt` shown on screen to still match; reject needs a reason. No bulk/auto path |
 
 Admins: labels `admin` / `platform_admin` / `super_admin`, founder user ids, verified founder emails,
 or `B2B_ADMIN_USER_IDS`.
 
 ## Permissions
 
-Both collections: collection permissions `[]`, `documentSecurity: true`. Documents get read-only ACLs:
-`user:<buyer>`, `team:6a69695400002dade84d` (Management), `label:admin`, and — for order requests to a
-**verified** company with a `team_id` in `industry_company_profiles` — `team:<company team>`.
-Never `any` / `users` / `guests`; no client update/delete.
+All three collections: collection permissions `[]`, `documentSecurity: true`, read-only document ACLs.
+
+| Collection | Document read |
+|---|---|
+| `b2b_order_requests` (buyer-typed fields + status only) | `user:<buyer>`, `team:6a69695400002dade84d` (Management), `label:admin`, and `team:<company team>` only for a **verified** company with a `team_id` |
+| `b2b_buyer_accounts` | Management team + `label:admin` (buyers see theirs through `my_b2b_status`) |
+| `b2b_order_ledger` (agreed value, commission, admin note; doc id = request id) | Management team + `label:admin` |
+
+Never `any` / `users` / `guests`; no client create/update/delete.
 
 ## Manual steps (owner approval required for each)
 
-1. **Provision collections**: `node scripts/provision-b2b-collections.mjs` (dry run), then
-   `APPWRITE_API_KEY=… node scripts/provision-b2b-collections.mjs --apply`.
+1. **Provision collections** (`b2b_buyer_accounts`, `b2b_order_requests`, `b2b_order_ledger`):
+   `node scripts/provision-b2b-collections.mjs` (dry run), then
+   `APPWRITE_API_KEY=… node scripts/provision-b2b-collections.mjs --apply` (waits for attributes, exits non-zero if an index fails).
 2. **Create + deploy the function** (it is `autoDeploy:false`, so merging does not deploy it):
    `node scripts/deploy-appwrite-functions.mjs --only b2b-service --ensure` (or the Deploy Appwrite
    Functions workflow with `only=b2b-service`). Scopes: `documents.read`, `documents.write`.

@@ -20,6 +20,7 @@ export function createMemoryStore() {
   const buyers = [];
   const orders = [];
   const companies = [];
+  const ledger = [];
   let seq = 1;
   let clock = Date.parse("2026-12-01T10:00:00.000Z");
   const uid = (prefix, seed) => `${prefix}${seq++}${createHash("sha1").update(String(seed)).digest("hex").slice(0, 10)}`;
@@ -33,6 +34,7 @@ export function createMemoryStore() {
     _buyers: buyers,
     _orders: orders,
     _companies: companies,
+    _ledger: ledger,
     setClock(iso) {
       clock = Date.parse(iso);
     },
@@ -52,7 +54,13 @@ export function createMemoryStore() {
       return buyers.find((row) => row.$id === safeId(id)) || null;
     },
     async createBuyer(data, permissions) {
-      const row = { ...data, $id: uid("buy", data.user_id), $createdAt: stamp(), $permissions: permissions };
+      if (buyers.some((row) => row.user_id === data.user_id)) {
+        const error = new Error("Document with the requested unique attributes already exists.");
+        error.status = 409;
+        throw error;
+      }
+      const at = stamp();
+      const row = { ...data, $id: uid("buy", data.user_id), $createdAt: at, $updatedAt: at, $permissions: permissions };
       buyers.push(row);
       return row;
     },
@@ -81,6 +89,20 @@ export function createMemoryStore() {
     },
     async listOrdersByBuyer(buyerId, limit = 25) {
       return page(orders.filter((row) => row.buyer_id === buyerId), limit);
+    },
+    async getLedgers(ids) {
+      const want = new Set((ids || []).map(safeId).filter(Boolean));
+      return ledger.filter((row) => want.has(row.$id));
+    },
+    async upsertLedger(orderId, data, permissions) {
+      const i = ledger.findIndex((row) => row.$id === orderId);
+      if (i >= 0) {
+        ledger[i] = { ...ledger[i], ...data, $id: orderId, $updatedAt: stamp() };
+        return ledger[i];
+      }
+      const row = { ...data, $id: orderId, $createdAt: stamp(), $permissions: permissions };
+      ledger.push(row);
+      return row;
     },
     async listOrders({ status, companySlug, limit = 25, cursor } = {}) {
       return page(
@@ -113,8 +135,8 @@ export function createAppwriteStore(request) {
       throw error;
     }
   }
-  async function create(collection, data, permissions) {
-    return documentOf(await request(col(collection), { method: "POST", data: { documentId: "unique()", data, permissions } }));
+  async function create(collection, data, permissions, documentId = "unique()") {
+    return documentOf(await request(col(collection), { method: "POST", data: { documentId, data, permissions } }));
   }
   async function update(collection, id, data) {
     const docId = safeId(id);
@@ -153,6 +175,17 @@ export function createAppwriteStore(request) {
     updateOrder: (id, data) => update(COLLECTIONS.orders, id, data),
     async listOrdersByBuyer(buyerId, limit = 25) {
       return list(COLLECTIONS.orders, [q.equal("buyer_id", buyerId), q.orderDesc("$createdAt"), q.limit(limit)]);
+    },
+    /** One capped read for a page of ledger rows (ledger doc id = order request id). */
+    async getLedgers(ids) {
+      const want = [...new Set((ids || []).map(safeId).filter(Boolean))].slice(0, 100);
+      if (!want.length) return [];
+      return list(COLLECTIONS.ledger, [q.equal("$id", want), q.limit(want.length)]);
+    },
+    async upsertLedger(orderId, data, permissions) {
+      const existing = await get(COLLECTIONS.ledger, orderId);
+      if (existing) return update(COLLECTIONS.ledger, orderId, data);
+      return create(COLLECTIONS.ledger, data, permissions, safeId(orderId));
     },
     async listOrders({ status, companySlug, limit = 25, cursor } = {}) {
       const queries = [];

@@ -1038,6 +1038,7 @@ export default function EntityDetail() {
 
           {type === "company" && B2B_PILOT_ON ? (
             <B2BOrderRequestCard
+              key={entity.slug}
               companySlug={entity.slug}
               companyName={officialProfile?.display_name || entity.name}
               products={products.map((p) => ({ id: String(p.id || ""), name: p.product_name }))}

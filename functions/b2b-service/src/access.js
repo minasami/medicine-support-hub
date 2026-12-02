@@ -15,6 +15,7 @@ export const DATABASE_ID = "medicine_support_hub";
 export const COLLECTIONS = {
   buyers: "b2b_buyer_accounts",
   orders: "b2b_order_requests",
+  ledger: "b2b_order_ledger",
   companies: "industry_company_profiles",
 };
 
@@ -236,8 +237,10 @@ export function checkRateLimit(recent, order, now = Date.now()) {
 }
 
 /**
- * Document read permissions. Buyer reads own; reviewers/admins read; the company's
+ * Document read permissions. Order requests carry only what the buyer typed and what the company
+ * is emailed anyway, plus the status: the buyer reads their own; reviewers/admins read; the company's
  * Appwrite team reads only when the company profile is verified and has a team.
+ * Internal fields (agreed value, commission, admin notes) live in b2b_order_ledger (admin-only).
  * Never `any`, `users` or `guests`. No client update/delete: all writes go through this function.
  */
 export function orderPermissions(buyerId, companyTeamId) {
@@ -247,8 +250,9 @@ export function orderPermissions(buyerId, companyTeamId) {
   return perms;
 }
 
-export function buyerPermissions(buyerId) {
-  return [`read("user:${buyerId}")`, `read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")'];
+/** Admin-only documents: buyer registrations (buyers read theirs through my_b2b_status) and the ledger. */
+export function adminOnlyPermissions() {
+  return [`read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")'];
 }
 
 /** A company is only emailed / given team read when its public profile is verified. */

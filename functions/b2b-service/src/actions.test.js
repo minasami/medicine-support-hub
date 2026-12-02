@@ -80,6 +80,8 @@ test("submit saves a new request, files a pending registration, emails admin + v
   assert.ok(!row.$permissions.some((p) => /any|users|guests|update|delete/.test(p)));
   assert.equal(store._buyers.length, 1);
   assert.equal(store._buyers[0].status, "pending");
+  // Registrations are admin-only documents; buyers read theirs through my_b2b_status.
+  assert.deepEqual(store._buyers[0].$permissions, [`read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")']);
   assert.deepEqual(sent.map((m) => m.body.to[0]).sort(), ["admin@example.com", "orders@acme.example"]);
   // Request shape returned to the buyer has no commission/admin fields.
   assert.equal("commission_due_egp" in out.request, false);
@@ -135,12 +137,23 @@ test("verified buyer identity comes from the admin-checked registration, not the
   const store = storeWithCompany();
   await handleAction(store, "register_buyer", identity, buyer);
   const reg = store._buyers[0];
-  await handleAction(store, "admin_review_buyer", { buyer_account_id: reg.$id, decision: "approve", confirm_licence: "PH-0001" }, admin);
+  await handleAction(store, "admin_review_buyer", { buyer_account_id: reg.$id, decision: "approve", confirm_licence: "PH-0001", confirm_updated_at: reg.$updatedAt }, admin);
   await handleAction(store, "submit_order_request", orderBody({ buyer_name: "Someone Else", licence_number: "XX-9" }), buyer, {});
   const row = store._orders[0];
   assert.equal(row.buyer_verified, true);
   assert.equal(row.buyer_name, "Test Pharmacy");
   assert.equal(row.buyer_licence, "PH-0001");
+});
+
+test("pending buyer: orders carry the stored registration, not a different identity in the body", async () => {
+  const store = storeWithCompany();
+  await handleAction(store, "register_buyer", identity, buyer);
+  await handleAction(store, "submit_order_request", orderBody({ buyer_name: "Other Name", licence_number: "ZZ-1", phone: "0111111111" }), buyer, {});
+  const row = store._orders[0];
+  assert.equal(row.buyer_verified, false);
+  assert.equal(row.buyer_name, "Test Pharmacy");
+  assert.equal(row.buyer_licence, "PH-0001");
+  assert.equal(store._buyers.length, 1);
 });
 
 test("rejected buyers cannot submit; they can re-register (back to pending)", async () => {
@@ -158,23 +171,31 @@ test("registration is never auto-verified and verified details cannot be self-ed
   const store = storeWithCompany();
   const out = await handleAction(store, "register_buyer", { ...identity, status: "verified" }, buyer);
   assert.equal(out.buyer.status, "pending");
-  await handleAction(store, "admin_review_buyer", { buyer_account_id: store._buyers[0].$id, decision: "approve", confirm_licence: "PH-0001" }, admin);
+  await handleAction(store, "admin_review_buyer", { buyer_account_id: store._buyers[0].$id, decision: "approve", confirm_licence: "PH-0001", confirm_updated_at: store._buyers[0].$updatedAt }, admin);
   await assert.rejects(() => handleAction(store, "register_buyer", identity, buyer), { status: 409 });
 });
 
-test("review: admin only, one id at a time, licence must match, reject needs a reason", async () => {
+test("review: admin only, one id at a time, details must be unchanged, reject needs a reason", async () => {
   const store = storeWithCompany();
   await handleAction(store, "register_buyer", identity, buyer);
   const id = store._buyers[0].$id;
-  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "approve", confirm_licence: "PH-0001" }, other), { status: 403 });
-  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "approve", confirm_licence: "PH-0001" }, fakeAdminClaim), { status: 403 });
-  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: [id], decision: "approve" }, admin), { status: 400 });
-  await assert.rejects(() => handleAction(store, "admin_review_buyer", { all: true, buyer_account_id: id, decision: "approve" }, admin), { status: 400 });
-  await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "approve", confirm_licence: "OTHER" }, admin), { status: 409 });
+  const seen = store._buyers[0].$updatedAt;
+  const ok = { buyer_account_id: id, decision: "approve", confirm_licence: "PH-0001", confirm_updated_at: seen };
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", ok, other), { status: 403 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", ok, fakeAdminClaim), { status: 403 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { ...ok, buyer_account_id: [id] }, admin), { status: 400 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { ...ok, all: true }, admin), { status: 400 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { ...ok, confirm_licence: "OTHER" }, admin), { status: 409 });
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", { ...ok, confirm_updated_at: undefined }, admin), { status: 409 });
   await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "reject" }, admin), { status: 400 });
-  const ok = await handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "approve", confirm_licence: "PH-0001" }, admin);
-  assert.equal(ok.buyer.status, "verified");
-  assert.equal(ok.buyer.reviewed_by, admin.$id);
+  // The buyer edits the pending registration after the admin loaded the queue: approval must fail.
+  await handleAction(store, "register_buyer", { ...identity, buyer_name: "Changed Name" }, buyer);
+  await assert.rejects(() => handleAction(store, "admin_review_buyer", ok, admin), { status: 409 });
+  const fresh = await handleAction(store, "admin_list_buyers", {}, admin);
+  const row = fresh.buyers[0];
+  const done = await handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "approve", confirm_licence: row.licence_number, confirm_updated_at: row.$updatedAt }, admin);
+  assert.equal(done.buyer.status, "verified");
+  assert.equal(done.buyer.reviewed_by, admin.$id);
   await assert.rejects(() => handleAction(store, "admin_review_buyer", { buyer_account_id: id, decision: "reject", note: "again" }, admin), { status: 409 });
 });
 
@@ -193,7 +214,15 @@ test("admin order table: list, filter, update status + agreed value -> 2% commis
   assert.equal(updated.request.status, "agreed");
   assert.equal(updated.request.agreed_value_egp, 12500.5);
   assert.equal(updated.request.commission_due_egp, 250.01);
-  assert.equal(store._orders[0].commission_due_egp, 250.01);
+  // Internal figures live in the admin-only ledger, not on the buyer/company-readable request.
+  assert.equal("commission_due_egp" in store._orders[0], false);
+  assert.equal("agreed_value_egp" in store._orders[0], false);
+  assert.equal(store._ledger[0].$id, id);
+  assert.equal(store._ledger[0].commission_due_egp, 250.01);
+  assert.deepEqual(store._ledger[0].$permissions, [`read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")']);
+  const relisted = await handleAction(store, "admin_list_orders", {}, admin);
+  assert.equal(relisted.requests[0].agreed_value_egp, 12500.5);
+  assert.equal(relisted.requests[0].commission_due_egp, 250.01);
   const cleared = await handleAction(store, "admin_update_order", { request_id: id, agreed_value_egp: "" }, admin);
   assert.equal(cleared.request.commission_due_egp, null);
   const none = await handleAction(store, "admin_list_orders", { status: "fulfilled" }, admin);

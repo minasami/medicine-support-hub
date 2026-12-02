@@ -3,8 +3,9 @@
  * A licensed pharmacy or distributor sends a supply request that is FORWARDED to the company.
  * MedS Hub is not a seller: no price, cart, checkout or payment.
  * Nothing is loaded until the user opens the form, to keep Appwrite executions/reads low.
+ * Render with key={companySlug} so state resets when navigating between companies.
  */
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { PackageSearch } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -40,7 +41,9 @@ export function B2BOrderRequestCard({
   const { isAuthenticated } = usePatientAuth();
   const [open, setOpen] = useState(false);
   const [buyer, setBuyer] = useState<BuyerAccount | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "failed">(
+    "idle",
+  );
   const [form, setForm] = useState({
     buyer_type: "pharmacy" as BuyerType,
     buyer_name: "",
@@ -64,28 +67,22 @@ export function B2BOrderRequestCard({
       .filter((p) => p.id && p.name && !seen.has(p.id) && seen.add(p.id))
       .slice(0, 200);
   }, [products]);
-  const verified = buyer?.status === "verified";
+  const registered =
+    buyer?.status === "verified" || buyer?.status === "pending";
   const usingFreeText = options.length === 0 || form.product === FREE_TEXT;
 
-  async function openForm() {
-    setOpen(true);
+  const loadingRef = useRef(false);
+  async function load() {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setStatus("loading");
     setError("");
-    if (!isAuthenticated || loaded) return;
     try {
       const res = await executeB2B<{ buyer: BuyerAccount | null }>(
         "my_b2b_status",
       );
       setBuyer(res.buyer);
-      if (res.buyer) {
-        setForm((f) => ({
-          ...f,
-          buyer_type: (res.buyer!.buyer_type as BuyerType) || "pharmacy",
-          buyer_name: res.buyer!.buyer_name,
-          licence_number: res.buyer!.licence_number,
-          phone: res.buyer!.phone,
-          city: res.buyer!.city,
-        }));
-      }
+      setStatus("ready");
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -95,13 +92,27 @@ export function B2BOrderRequestCard({
               "تعذّر تحميل بيانات نشاطك.",
             ),
       );
+      setStatus("failed");
     } finally {
-      setLoaded(true);
+      loadingRef.current = false;
     }
   }
 
+  function openForm() {
+    setOpen(true);
+    if (isAuthenticated && (status === "idle" || status === "failed"))
+      void load();
+  }
+
+  // Covers signing in while the form is already open.
+  useEffect(() => {
+    if (open && isAuthenticated && status === "idle") void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isAuthenticated]);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (status !== "ready") return;
     setError("");
     const quantity = parseQuantity(form.quantity);
     const selected = options.find((p) => p.id === form.product);
@@ -119,7 +130,7 @@ export function B2BOrderRequestCard({
           "أدخل عدد عبوات صحيح (1 أو أكثر).",
         ),
       );
-    if (!verified) {
+    if (!buyer) {
       if (
         form.buyer_name.trim().length < 2 ||
         form.licence_number.trim().length < 3 ||
@@ -151,12 +162,18 @@ export function B2BOrderRequestCard({
         {
           company_slug: companySlug,
           company_name: companyName,
-          buyer_type: form.buyer_type,
-          buyer_name: form.buyer_name,
-          licence_number: form.licence_number,
-          phone: form.phone,
-          city: form.city,
-          licence_declared: verified ? true : form.licence_declared,
+          // Identity fields are used only for a first request (they file a pending registration);
+          // afterwards the server always uses the stored registration.
+          ...(buyer
+            ? {}
+            : {
+                buyer_type: form.buyer_type,
+                buyer_name: form.buyer_name,
+                licence_number: form.licence_number,
+                phone: form.phone,
+                city: form.city,
+                licence_declared: form.licence_declared,
+              }),
           product_name: productName,
           product_source: usingFreeText ? "free_text" : "portfolio",
           product_canonical_id: usingFreeText ? "" : selected?.id || "",
@@ -180,11 +197,8 @@ export function B2BOrderRequestCard({
     }
   }
 
-  const notice = (
-    <p className="text-xs text-muted-foreground">
-      {language === "ar" ? FORWARD_NOTICE[1] : FORWARD_NOTICE[0]}
-    </p>
-  );
+  const selectClass =
+    "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
 
   return (
     <Card className="border-sky-500/30" dir={language === "ar" ? "rtl" : "ltr"}>
@@ -197,10 +211,12 @@ export function B2BOrderRequestCard({
           )}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
-        {notice}
+      <CardContent className="relative space-y-3">
+        <p className="text-xs text-muted-foreground">
+          {language === "ar" ? FORWARD_NOTICE[1] : FORWARD_NOTICE[0]}
+        </p>
         {!open ? (
-          <Button type="button" onClick={() => void openForm()}>
+          <Button type="button" onClick={openForm}>
             {t("Request order", "اطلب")}
           </Button>
         ) : !isAuthenticated ? (
@@ -212,6 +228,21 @@ export function B2BOrderRequestCard({
               )}
             </Link>
           </p>
+        ) : status === "loading" || status === "idle" ? (
+          <p className="text-sm text-muted-foreground">
+            {t("Loading…", "جاري التحميل…")}
+          </p>
+        ) : status === "failed" ? (
+          <div className="space-y-2">
+            {error ? (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
+            <Button type="button" variant="outline" onClick={() => void load()}>
+              {t("Try again", "إعادة المحاولة")}
+            </Button>
+          </div>
         ) : done ? (
           <Alert>
             <AlertDescription>
@@ -229,33 +260,39 @@ export function B2BOrderRequestCard({
               </Link>
             </AlertDescription>
           </Alert>
+        ) : buyer?.status === "rejected" ? (
+          <Alert>
+            <AlertDescription>
+              {t(
+                "Your business registration was not approved. Update it before sending requests.",
+                "لم تتم الموافقة على تسجيل نشاطك. حدّث بياناتك قبل إرسال الطلبات.",
+              )}{" "}
+              <Link href="/b2b/register" className="underline">
+                {t("Update registration", "تحديث التسجيل")}
+              </Link>
+            </AlertDescription>
+          </Alert>
         ) : (
           <form
             className="grid gap-3 sm:grid-cols-2"
             onSubmit={submit}
             noValidate
           >
-            {buyer?.status === "rejected" ? (
-              <Alert className="sm:col-span-2">
-                <AlertDescription>
-                  {t(
-                    "Your business registration was not approved. Update it before sending requests.",
-                    "لم تتم الموافقة على تسجيل نشاطك. حدّث بياناتك قبل إرسال الطلبات.",
-                  )}{" "}
-                  <Link href="/b2b/register" className="underline">
-                    {t("Update registration", "تحديث التسجيل")}
-                  </Link>
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {verified ? (
+            {registered ? (
               <p className="text-sm sm:col-span-2">
                 {t("Sending as", "الإرسال باسم")}:{" "}
                 <bdi className="font-medium">{buyer?.buyer_name}</bdi> ·{" "}
-                {t(
-                  "licence checked by MedS Hub",
-                  "تمت مراجعة الترخيص من MedS Hub",
-                )}
+                <bdi>{buyer?.licence_number}</bdi> ·{" "}
+                {buyer?.status === "verified"
+                  ? t(
+                      "licence checked by MedS Hub",
+                      "تمت مراجعة الترخيص من MedS Hub",
+                    )
+                  : t("licence pending review", "الترخيص قيد المراجعة")}{" "}
+                ·{" "}
+                <Link href="/b2b/register" className="underline">
+                  {t("edit registration", "تعديل التسجيل")}
+                </Link>
               </p>
             ) : (
               <>
@@ -265,7 +302,7 @@ export function B2BOrderRequestCard({
                   </Label>
                   <select
                     id="b2b-type"
-                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    className={selectClass}
                     value={form.buyer_type}
                     onChange={(e) =>
                       setForm({
@@ -343,7 +380,7 @@ export function B2BOrderRequestCard({
               {options.length > 0 ? (
                 <select
                   id="b2b-product"
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  className={selectClass}
                   value={form.product}
                   onChange={(e) =>
                     setForm({ ...form, product: e.target.value })
@@ -368,6 +405,7 @@ export function B2BOrderRequestCard({
               {usingFreeText ? (
                 <Input
                   id={options.length ? "b2b-product-text" : "b2b-product"}
+                  aria-label={t("Product name", "اسم المنتج")}
                   maxLength={200}
                   placeholder={t(
                     "Product name, strength, pack",
@@ -423,7 +461,7 @@ export function B2BOrderRequestCard({
                 onChange={(e) => setForm({ ...form, website: e.target.value })}
               />
             </div>
-            {!verified ? (
+            {!buyer ? (
               <label className="flex items-start gap-2 text-sm sm:col-span-2">
                 <input
                   type="checkbox"
@@ -447,10 +485,7 @@ export function B2BOrderRequestCard({
               </Alert>
             ) : null}
             <div className="flex flex-wrap gap-2 sm:col-span-2">
-              <Button
-                type="submit"
-                disabled={busy || buyer?.status === "rejected"}
-              >
+              <Button type="submit" disabled={busy}>
                 {busy
                   ? t("Sending…", "جاري الإرسال…")
                   : t("Send request to the company", "إرسال الطلب للشركة")}

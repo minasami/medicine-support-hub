@@ -68,7 +68,7 @@ export function parseAgreedValueInput(
 
 export function isValidPhone(value: string): boolean {
   const raw = String(value ?? "").trim();
-  if (!/^\+?[0-9\s-]+$/.test(raw)) return false;
+  if (!/^\+?[0-9 -]+$/.test(raw)) return false;
   const digits = raw.replace(/\D/g, "").length;
   return digits >= 7 && digits <= 15;
 }
@@ -77,7 +77,7 @@ export type CsvCell = string | number | boolean | null | undefined;
 
 /**
  * CSV cell escaping with spreadsheet formula-injection protection (OWASP):
- * text starting with = + - @ TAB or CR is prefixed with a single quote so Excel /
+ * text starting (after optional whitespace) with = + - @ TAB CR or LF is prefixed with a single quote so Excel /
  * Sheets / LibreOffice treat it as text. Finite numbers are written as numbers.
  */
 export function csvCell(value: CsvCell): string {
@@ -85,7 +85,7 @@ export function csvCell(value: CsvCell): string {
   if (typeof value === "number")
     return Number.isFinite(value) ? String(value) : "";
   let text = String(value);
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/^\s*[=+\-@\t\r\n]/.test(text)) text = `'${text}`;
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -154,7 +154,9 @@ export function orderCsvRows(rows: AdminOrderRow[]): CsvCell[][] {
     row.quantity,
     row.status,
     row.agreed_value_egp ?? null,
-    commissionDue(row.agreed_value_egp),
+    row.agreed_value_egp == null
+      ? null
+      : (row.commission_due_egp ?? commissionDue(row.agreed_value_egp)),
     row.admin_note || "",
   ]);
 }

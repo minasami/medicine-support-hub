@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { assertAppwritePermissions } from "./appwrite-permission-rules.mjs";
 import { B2B_COLLECTIONS } from "../provision-b2b-collections.mjs";
 import { handleAction } from "../../functions/b2b-service/src/actions.js";
-import { COLLECTIONS, orderPermissions, buyerPermissions } from "../../functions/b2b-service/src/access.js";
+import { COLLECTIONS, orderPermissions, adminOnlyPermissions } from "../../functions/b2b-service/src/access.js";
 import { createMemoryStore } from "../../functions/b2b-service/src/store.js";
 
 const byId = Object.fromEntries(B2B_COLLECTIONS.map((c) => [c.id, c]));
@@ -14,7 +14,7 @@ const admin = { $id: "6a6c9bf7001a0db7fa4e", labels: [] };
 const buyer = { $id: "user_buyer", labels: [] };
 
 test("collections are function-only with document security and no seed data", () => {
-  assert.deepEqual(Object.keys(byId).sort(), [COLLECTIONS.buyers, COLLECTIONS.orders].sort());
+  assert.deepEqual(Object.keys(byId).sort(), [COLLECTIONS.buyers, COLLECTIONS.orders, COLLECTIONS.ledger].sort());
   for (const c of B2B_COLLECTIONS) {
     assert.deepEqual(c.permissions, [], `${c.id} must have no collection-level permissions`);
     assert.equal("seed" in c, false);
@@ -25,7 +25,7 @@ test("collections are function-only with document security and no seed data", ()
 });
 
 test("document permissions are valid Appwrite roles and never public", () => {
-  for (const perms of [orderPermissions("user_buyer", "team_acme"), orderPermissions("user_buyer", ""), buyerPermissions("user_buyer")]) {
+  for (const perms of [orderPermissions("user_buyer", "team_acme"), orderPermissions("user_buyer", ""), adminOnlyPermissions()]) {
     assertAppwritePermissions(perms);
     assert.ok(perms.every((p) => p.startsWith("read(")), "documents are read-only for clients");
     assert.ok(!perms.some((p) => /"(any|users|guests)"/.test(p)));
@@ -41,7 +41,7 @@ test("every field the service writes exists in the schema", async () => {
   }, buyer, {});
   const order = store._orders[0];
   await handleAction(store, "admin_update_order", { request_id: order.$id, status: "agreed", agreed_value_egp: "100", admin_note: "x" }, admin);
-  await handleAction(store, "admin_review_buyer", { buyer_account_id: store._buyers[0].$id, decision: "approve", confirm_licence: "W-1" }, admin);
+  await handleAction(store, "admin_review_buyer", { buyer_account_id: store._buyers[0].$id, decision: "approve", confirm_licence: "W-1", confirm_updated_at: store._buyers[0].$updatedAt }, admin);
   const check = (collection, row) => {
     const keys = new Set(byId[collection].attrs.map((a) => a.key));
     for (const key of Object.keys(row)) {
@@ -54,6 +54,10 @@ test("every field the service writes exists in the schema", async () => {
   };
   check(COLLECTIONS.orders, store._orders[0]);
   check(COLLECTIONS.buyers, store._buyers[0]);
+  check(COLLECTIONS.ledger, store._ledger[0]);
+  const internal = ["agreed_value_egp", "commission_rate", "commission_due_egp", "admin_note", "updated_by"];
+  const orderKeys = new Set(byId[COLLECTIONS.orders].attrs.map((a) => a.key));
+  for (const key of internal) assert.equal(orderKeys.has(key), false, `${key} must not be on the buyer/company-readable collection`);
 });
 
 test("appwrite.json registers b2b-service with autoDeploy:false, no schedule, minimal scopes", () => {

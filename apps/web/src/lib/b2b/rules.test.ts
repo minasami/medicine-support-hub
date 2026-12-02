@@ -45,6 +45,8 @@ test("CSV escapes quotes, commas, newlines and blocks formula injection", () => 
   ]) {
     assert.ok(csvCell(evil).replace(/^"/, "").startsWith("'"), evil);
   }
+  assert.ok(csvCell("  =1+1").startsWith("'"));
+  assert.ok(csvCell("\n=1").replace(/^"/, "").startsWith("'"));
   assert.equal(csvCell(-5), "-5");
   assert.equal(csvCell(Number.NaN), "");
   assert.equal(csvCell(null), "");
@@ -79,4 +81,7 @@ test("CSV escapes quotes, commas, newlines and blocks formula injection", () => 
   );
   assert.ok(row.includes('"Acme, Inc"'));
   assert.ok(row.endsWith(",1000,20,"));
+  // Stored ledger figure wins over recomputation.
+  const stored = orderCsvRows([{ $id: "o2", $createdAt: "", buyer_type: "pharmacy", buyer_name: "B", buyer_licence: "L", buyer_phone: "1", buyer_city: "C", buyer_verified: true, company_slug: "a", company_name: "A", product_name: "P", quantity: 1, status: "agreed", agreed_value_egp: 1000, commission_due_egp: 15 }]);
+  assert.equal(stored[0][14], 15);
 });
