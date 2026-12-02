@@ -96,15 +96,15 @@ test("begun uses its built-in app.begun.com referral link", () => {
   assert.deepEqual(resolveProgramLink(begun), { href: url, isReferral: true });
   assert.equal(begun.egyptEligibility, "unknown");
   assert.equal(referralEnvKey("begun"), "VITE_REFERRAL_BEGUN");
-  assert.ok(begun.allowedHosts.includes("app.begun.com"));
-  assert.ok(begun.allowedHosts.includes("begun.com"));
+  assert.deepEqual(begun.allowedHosts, ["app.begun.com", "begun.com", "www.begun.com"]);
   assert.ok(begun.sources.includes("https://begun.com/referral-terms"));
   assert.ok(begun.sources.includes("https://app.begun.com/news/begun"));
+  assert.ok(begun.sources.every((s) => !s.includes("/opportunities/")));
   // env override on an allowed host; disallowed host falls back to the built-in referral
   assert.deepEqual(resolveProgramLink(begun, { VITE_REFERRAL_BEGUN: "https://app.begun.com/refer/other" }), {
     href: "https://app.begun.com/refer/other",
     isReferral: true,
   });
-  assert.equal(resolveProgramLink(begun, { VITE_REFERRAL_BEGUN: "https://evil.com/" })!.href, url);
+  assert.deepEqual(resolveProgramLink(begun, { VITE_REFERRAL_BEGUN: "https://evil.com/" }), { href: url, isReferral: true });
 });
 

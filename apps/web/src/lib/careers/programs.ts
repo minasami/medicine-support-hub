@@ -96,8 +96,8 @@ export const PROGRAMS: readonly CareerProgram[] = [
     name: "Begun (formerly Ethos)",
     category: "ai_training",
     suits: {
-      en: "Healthcare professionals (including pharmacists and physicians) and other domain experts; each opportunity sets its own requirements. Experts must be at least 18 and legally able to work as independent contractors.",
-      ar: "المهنيين الصحيين (بمن فيهم الصيادلة والأطباء) وغيرهم من الخبراء في مجالاتهم؛ تضع كل فرصة متطلباتها الخاصة. يجب أن يكون الخبير في سن الثامنة عشرة على الأقل وقادرًا قانونًا على العمل كمتعاقد مستقل.",
+      en: "Healthcare professionals and other domain experts; each opportunity sets its own requirements. Experts must be at least 18 and legally able to work as independent contractors.",
+      ar: "المهنيين الصحيين وغيرهم من الخبراء في مجالاتهم؛ تضع كل فرصة متطلباتها الخاصة. يجب أن يكون الخبير في سن الثامنة عشرة على الأقل وقادرًا قانونًا على العمل كمتعاقد مستقل.",
     },
     typicalWork: {
       en: "Paid project work matched from one profile: training AI, market research, advising companies, and part-time or full-time roles.",
@@ -110,7 +110,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     egyptEligibility: "unknown",
     payoutMethods: {
       en: "Wise is Begun's primary payment processor; where Wise cannot pay, Begun may use bank transfer or Revolut. You enter your country of residence on the payout setup page, and Begun checks it against the jurisdictions its processors support. Begun may change supported payment jurisdictions at any time.",
-      ar: "Wise هو معالج الدفع الأساسي لدى Begun؛ وإذا تعذّر الدفع عبر Wise، قد تستخدم Begun التحويل البنكي أو Revolut. تُدخل بلد إقامتك في صفحة إعداد الدفع، وتتحقق Begun منها وفق الولايات القضائية التي يدعمها معالجوها. ويجوز لـ Begun تغيير الولايات القضائية المدعومة للدفع في أي وقت.",
+      ar: "Wise هو معالج الدفع الأساسي لدى Begun؛ وإذا تعذّر الدفع عبر Wise، قد تستخدم Begun التحويل البنكي أو Revolut. تُدخل بلد إقامتك في صفحة إعداد الدفع، وتتحقق Begun منه وفق الولايات القضائية التي يدعمها معالجوها. ويجوز لـ Begun تغيير الولايات القضائية المدعومة للدفع في أي وقت.",
     },
     officialUrl: "https://begun.com/experts",
     referralUrl: "https://app.begun.com/refer/hpddfqdpeiaj",
@@ -122,8 +122,6 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://begun.com/privacy",
       "https://begun.com/referral-terms",
       "https://app.begun.com/news/begun",
-      "https://app.begun.com/opportunities/medical-science-liaison-expert",
-      "https://app.begun.com/opportunities/expert-opportunity-medication-safety-clinician-125-150-hr",
     ],
     lastVerified: "2026-12-02",
   },
