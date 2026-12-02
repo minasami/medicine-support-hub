@@ -20,6 +20,10 @@ const REFERRAL_ENV: ReferralEnv = {
   VITE_REFERRAL_MICRO1: import.meta.env.VITE_REFERRAL_MICRO1 as string | undefined,
   VITE_REFERRAL_TURING: import.meta.env.VITE_REFERRAL_TURING as string | undefined,
   VITE_REFERRAL_OUTLIER: import.meta.env.VITE_REFERRAL_OUTLIER as string | undefined,
+  VITE_REFERRAL_OPENTRAIN: import.meta.env.VITE_REFERRAL_OPENTRAIN as string | undefined,
+  VITE_REFERRAL_HANDSHAKE_AI: import.meta.env.VITE_REFERRAL_HANDSHAKE_AI as string | undefined,
+  VITE_REFERRAL_MINDRIFT: import.meta.env.VITE_REFERRAL_MINDRIFT as string | undefined,
+  VITE_REFERRAL_PROLIFIC: import.meta.env.VITE_REFERRAL_PROLIFIC as string | undefined,
   VITE_REFERRAL_UPWORK: import.meta.env.VITE_REFERRAL_UPWORK as string | undefined,
   VITE_REFERRAL_EMWA: import.meta.env.VITE_REFERRAL_EMWA as string | undefined,
 };
@@ -109,8 +113,8 @@ export default function CareersAiPage() {
         </h1>
         <p className="text-muted-foreground">
           {t(
-            "Remote AI-training, freelance and medical-writing options for pharmacists, doctors, nurses and medical writers in Egypt and MENA. Facts are taken from each program's official pages; \"Unknown\" means the official page did not say.",
-            "خيارات عن بُعد لتدريب الذكاء الاصطناعي والعمل الحر والكتابة الطبية للصيادلة والأطباء والممرضين وكتّاب المحتوى الطبي في مصر والشرق الأوسط وشمال أفريقيا. المعلومات مأخوذة من الصفحات الرسمية لكل برنامج؛ \"غير معروف\" تعني أن الصفحة الرسمية لم تذكر ذلك.",
+            "Remote AI-training, freelance and medical-writing options for pharmacists, doctors, nurses and medical writers in Egypt and MENA. Facts are taken from each program's official pages; \"Unknown\" means the official page did not say, and \"No\" means the official page excludes Egypt or requires another country.",
+            "خيارات عن بُعد لتدريب الذكاء الاصطناعي والعمل الحر والكتابة الطبية للصيادلة والأطباء والممرضين وكتّاب المحتوى الطبي في مصر والشرق الأوسط وشمال أفريقيا. المعلومات مأخوذة من الصفحات الرسمية لكل برنامج؛ \"غير معروف\" تعني أن الصفحة الرسمية لم تذكر ذلك، و\"لا\" تعني أن الصفحة الرسمية تستبعد مصر أو تشترط بلدًا آخر.",
           )}
         </p>
       </header>
@@ -176,6 +180,12 @@ export default function CareersAiPage() {
     </main>
   );
 
+  function egyptLabel(eligibility: CareerProgram["egyptEligibility"]): string {
+    if (eligibility === "yes") return t("Yes (per official page)", "نعم (حسب الصفحة الرسمية)");
+    if (eligibility === "no") return t("No (per official page)", "لا (حسب الصفحة الرسمية)");
+    return t("Unknown", "غير معروف");
+  }
+
   function renderCard(p: CareerProgram) {
     const link = resolveProgramLink(p, REFERRAL_ENV);
     return (
@@ -188,7 +198,7 @@ export default function CareersAiPage() {
           {row(t("Suits", "مناسب لـ"), pick(p.suits))}
           {row(t("Typical work", "طبيعة العمل"), pick(p.typicalWork))}
           {row(t("Pay & referral notes", "الأجر والإحالة"), pick(p.payNotes))}
-          {row(t("Available in Egypt", "متاح في مصر"), p.egyptEligibility === "yes" ? t("Yes (per official page)", "نعم (حسب الصفحة الرسمية)") : t("Unknown", "غير معروف"))}
+          {row(t("Available in Egypt", "متاح في مصر"), egyptLabel(p.egyptEligibility))}
           {row(t("Payout methods", "طرق الدفع"), pick(p.payoutMethods))}
           {row(t("Last verified", "آخر تحقق"), formatDate(p.lastVerified))}
         </dl>
