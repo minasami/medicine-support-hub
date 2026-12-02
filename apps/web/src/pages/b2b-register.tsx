@@ -55,12 +55,14 @@ export default function B2BRegisterPage() {
     website: "",
   });
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   async function load() {
     setLoading(true);
+    setLoadFailed(false);
     setError("");
     try {
       const res = await executeB2B<{
@@ -79,6 +81,7 @@ export default function B2BRegisterPage() {
           city: res.buyer!.city,
         }));
     } catch (cause) {
+      setLoadFailed(true);
       setError(
         cause instanceof Error
           ? cause.message
@@ -89,7 +92,14 @@ export default function B2BRegisterPage() {
     }
   }
   useEffect(() => {
-    if (isAuthenticated) void load();
+    if (!isAuthenticated) {
+      // Signed out: drop the previous user's data so it can never show for the next account.
+      setBuyer(null);
+      setRequests([]);
+      setMessage("");
+      return;
+    }
+    void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
@@ -194,6 +204,14 @@ export default function B2BRegisterPage() {
                 <p className="text-sm text-muted-foreground">
                   {t("Loading…", "جاري التحميل…")}
                 </p>
+              ) : loadFailed ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void load()}
+                >
+                  {t("Try again", "إعادة المحاولة")}
+                </Button>
               ) : verified ? (
                 <p className="text-sm">
                   <bdi className="font-medium">{buyer?.buyer_name}</bdi> ·{" "}
@@ -348,7 +366,7 @@ export default function B2BRegisterPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {requests.length === 0 ? (
+              {loadFailed ? null : requests.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {t(
                     "No requests yet. Open a company page and use “Request order”.",

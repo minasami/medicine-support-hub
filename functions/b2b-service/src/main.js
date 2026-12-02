@@ -14,7 +14,12 @@ async function fetchAccount(endpoint, project, jwt) {
 }
 
 function parseBody(req) {
-  if (req.bodyJson && typeof req.bodyJson === "object") return req.bodyJson;
+  try {
+    // req.bodyJson is a getter that throws on malformed JSON in the node-22 runtime.
+    if (req.bodyJson && typeof req.bodyJson === "object") return req.bodyJson;
+  } catch {
+    return null;
+  }
   if (req.body && typeof req.body === "object") return req.body;
   try {
     return JSON.parse(req.body || "{}");
@@ -26,7 +31,8 @@ function parseBody(req) {
 export default async ({ req, res, log, error }) => {
   const CORS = corsHeadersFor(req);
   if (req.method === "OPTIONS") return res.send("", 204, CORS);
-  const body = parseBody(req) || {};
+  const body = parseBody(req);
+  if (!body) return res.json({ ok: false, error: "Invalid request body." }, 400, CORS);
   const endpoint = endpointOf(process.env);
   const project = projectOf(process.env);
   const key = apiKeyFrom(req.headers, process.env);

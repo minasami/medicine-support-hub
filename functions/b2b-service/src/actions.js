@@ -229,10 +229,9 @@ async function updateOrder(store, body, account, env) {
   if (body.admin_note !== undefined) ledgerPatch.admin_note = clip(body.admin_note, 1000);
   if (!Object.keys(patch).length && !Object.keys(ledgerPatch).length) throw new B2BError(400, "Nothing to update.");
   const updated = Object.keys(patch).length ? await store.updateOrder(id, patch) : row;
-  let ledger = (await store.getLedgers([id]))[0] || null;
-  if (Object.keys(ledgerPatch).length) {
-    ledger = await store.upsertLedger(id, { ...ledgerPatch, updated_by: admin.$id }, adminOnlyPermissions());
-  }
+  const ledger = Object.keys(ledgerPatch).length
+    ? await store.upsertLedger(id, { ...ledgerPatch, updated_by: admin.$id }, adminOnlyPermissions())
+    : (await store.getLedgers([id]))[0] || null;
   return { ok: true, request: adminOrderView(updated, ledger) };
 }
 

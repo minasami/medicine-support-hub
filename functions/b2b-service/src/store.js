@@ -185,7 +185,12 @@ export function createAppwriteStore(request) {
     async upsertLedger(orderId, data, permissions) {
       const existing = await get(COLLECTIONS.ledger, orderId);
       if (existing) return update(COLLECTIONS.ledger, orderId, data);
-      return create(COLLECTIONS.ledger, data, permissions, safeId(orderId));
+      try {
+        return await create(COLLECTIONS.ledger, data, permissions, safeId(orderId));
+      } catch (error) {
+        if (error?.status !== 409) throw error;
+        return update(COLLECTIONS.ledger, orderId, data); // another admin created it first
+      }
     },
     async listOrders({ status, companySlug, limit = 25, cursor } = {}) {
       const queries = [];

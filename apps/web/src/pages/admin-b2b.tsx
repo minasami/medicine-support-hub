@@ -477,7 +477,13 @@ export default function AdminB2BPage() {
                         <td className="p-2 whitespace-nowrap">
                           {preview == null || preview === undefined
                             ? "—"
-                            : egp(commissionDue(preview))}
+                            : egp(
+                                // Saved row: show the stored ledger figure; unsaved edit: preview at 2%.
+                                !drafts[row.$id] &&
+                                  row.commission_due_egp != null
+                                  ? row.commission_due_egp
+                                  : commissionDue(preview),
+                              )}
                         </td>
                         <td className="p-2">
                           <Input

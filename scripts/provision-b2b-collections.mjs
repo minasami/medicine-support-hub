@@ -6,7 +6,7 @@
  *   node scripts/provision-b2b-collections.mjs            # prints the plan only (no network)
  *   APPWRITE_API_KEY=... node scripts/provision-b2b-collections.mjs --apply
  *
- * documentSecurity=true. Collection-level permissions are [] on both collections: NO client
+ * documentSecurity=true. Collection-level permissions are [] on all three collections: NO client
  * create/read/update/delete. The `b2b-service` function (API key) is the only writer and sets
  * per-document read only (functions/b2b-service/src/access.js orderPermissions/adminOnlyPermissions):
  *   - b2b_order_requests: the buyer reads their own; the Management team (6a69695400002dade84d) and

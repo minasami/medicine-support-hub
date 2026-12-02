@@ -104,6 +104,14 @@ export function B2BOrderRequestCard({
       void load();
   }
 
+  // Signed out: forget the previous user's registration so a new sign-in reloads it.
+  useEffect(() => {
+    if (isAuthenticated) return;
+    setBuyer(null);
+    setStatus("idle");
+    setDone(null);
+  }, [isAuthenticated]);
+
   // Covers signing in while the form is already open.
   useEffect(() => {
     if (open && isAuthenticated && status === "idle") void load();

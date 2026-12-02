@@ -273,3 +273,18 @@ test("emails escape buyer text, keep subject single-line, and state MedS Hub is 
   assert.ok(!/[\r\n]/.test(orderEmailSubject(order, "admin")));
   assert.equal(escapeHtml(`"'&`), "&quot;&#039;&amp;");
 });
+
+test("handler: malformed JSON body returns a clean 400 with CORS, OPTIONS returns empty 204", async () => {
+  const { default: handler } = await import("./main.js");
+  const res = {
+    json: (body, status, headers) => ({ body, status, headers }),
+    send: (body, status, headers) => ({ body, status, headers }),
+  };
+  const bad = await handler({ req: { method: "POST", headers: {}, get bodyJson() { throw new SyntaxError("bad"); }, body: "{" }, res });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.body.ok, false);
+  assert.ok(bad.headers["access-control-allow-origin"]);
+  const pre = await handler({ req: { method: "OPTIONS", headers: {} }, res });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.body, "");
+});
