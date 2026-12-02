@@ -12,7 +12,7 @@ test("data is valid", () => {
     assert.ok(!ids.has(p.id), `duplicate ${p.id}`);
     ids.add(p.id);
     assert.ok(CATEGORIES.includes(p.category), p.id);
-    assert.ok(p.egyptEligibility === "yes" || p.egyptEligibility === "unknown", p.id);
+    assert.ok(p.egyptEligibility === "yes" || p.egyptEligibility === "no" || p.egyptEligibility === "unknown", p.id);
     assert.match(p.lastVerified, /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(!Number.isNaN(Date.parse(p.lastVerified)));
     assert.ok(Date.parse(p.lastVerified) <= Date.now());
@@ -108,3 +108,75 @@ test("begun uses its built-in app.begun.com referral link", () => {
   assert.deepEqual(resolveProgramLink(begun, { VITE_REFERRAL_BEGUN: "https://evil.com/" }), { href: url, isReferral: true });
 });
 
+test("opentrain, handshake, mindrift, and prolific use official signup URLs with no built-in referral", () => {
+  const opentrain = PROGRAMS.find((p) => p.id === "opentrain")!;
+  const handshake = PROGRAMS.find((p) => p.id === "handshake_ai")!;
+  const mindrift = PROGRAMS.find((p) => p.id === "mindrift")!;
+  const prolific = PROGRAMS.find((p) => p.id === "prolific")!;
+
+  assert.equal(opentrain.name, "OpenTrain AI");
+  assert.equal(opentrain.egyptEligibility, "yes");
+  assert.equal(opentrain.officialUrl, "https://www.opentrain.ai/become-freelancer/");
+  assert.equal(opentrain.referralUrl, undefined);
+  assert.deepEqual(resolveProgramLink(opentrain), {
+    href: "https://www.opentrain.ai/become-freelancer/",
+    isReferral: false,
+  });
+  assert.equal(referralEnvKey("opentrain"), "VITE_REFERRAL_OPENTRAIN");
+  assert.ok(opentrain.sources.includes("https://www.opentrain.ai/docs/payments/payout-country-availability/"));
+
+  assert.equal(handshake.name, "Handshake AI Fellowship");
+  assert.equal(handshake.egyptEligibility, "no");
+  assert.equal(handshake.officialUrl, "https://joinhandshake.com/ai/");
+  assert.equal(handshake.referralUrl, undefined);
+  assert.deepEqual(resolveProgramLink(handshake), { href: "https://joinhandshake.com/ai/", isReferral: false });
+  assert.equal(referralEnvKey("handshake_ai"), "VITE_REFERRAL_HANDSHAKE_AI");
+  assert.ok(handshake.sources.includes("https://support.joinhandshake.com/hc/en-us/articles/32263614087575-Handshake-AI-payments-processing"));
+  assert.ok(handshake.sources.every((s) => !s.includes("/opportunities/")));
+  assert.ok(!/\$\d/.test(handshake.payNotes.en), "no listing-specific rates");
+  assert.ok(!/\d+\s*دولار|\$\d/.test(handshake.payNotes.ar), "no listing-specific rates in Arabic");
+
+  assert.equal(mindrift.name, "Mindrift (by Toloka)");
+  assert.equal(mindrift.egyptEligibility, "unknown");
+  assert.equal(mindrift.officialUrl, "https://mindrift.ai/apply");
+  assert.equal(mindrift.referralUrl, undefined);
+  assert.deepEqual(resolveProgramLink(mindrift), { href: "https://mindrift.ai/apply", isReferral: false });
+  assert.equal(referralEnvKey("mindrift"), "VITE_REFERRAL_MINDRIFT");
+  assert.ok(mindrift.sources.includes("https://mindrift.ai/project/medicine"));
+  assert.ok(mindrift.typicalWork.en.includes("on hold"));
+  assert.ok(mindrift.typicalWork.ar.includes("معلَّق"));
+
+  assert.equal(prolific.name, "Prolific");
+  assert.equal(prolific.egyptEligibility, "yes");
+  assert.equal(prolific.officialUrl, "https://www.prolific.com/participants");
+  assert.equal(prolific.referralUrl, undefined);
+  assert.deepEqual(resolveProgramLink(prolific), {
+    href: "https://www.prolific.com/participants",
+    isReferral: false,
+  });
+  assert.equal(referralEnvKey("prolific"), "VITE_REFERRAL_PROLIFIC");
+  assert.ok(prolific.sources.includes("https://participant-help.prolific.com/en/articles/445007-who-can-participate-in-studies-on-prolific"));
+
+  // env override on an allowed host is treated as a referral; a disallowed host falls back to the official URL
+  assert.deepEqual(resolveProgramLink(opentrain, { VITE_REFERRAL_OPENTRAIN: "https://www.opentrain.ai/app" }), {
+    href: "https://www.opentrain.ai/app",
+    isReferral: true,
+  });
+  assert.deepEqual(resolveProgramLink(opentrain, { VITE_REFERRAL_OPENTRAIN: "https://evil.com/" }), {
+    href: "https://www.opentrain.ai/become-freelancer/",
+    isReferral: false,
+  });
+});
+
+test("page renders a distinct label for each Egypt eligibility value", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../../pages/careers-ai.tsx", import.meta.url), "utf8");
+  assert.ok(src.includes('"Yes (per official page)"'));
+  assert.ok(src.includes('"نعم (حسب الصفحة الرسمية)"'));
+  assert.ok(src.includes('"No (per official page)"'));
+  assert.ok(src.includes('"لا (حسب الصفحة الرسمية)"'));
+  assert.ok(src.includes('"Unknown"'));
+  assert.ok(src.includes('"غير معروف"'));
+  assert.ok(src.includes('eligibility === "no"'));
+  assert.ok(PROGRAMS.some((p) => p.egyptEligibility === "no"));
+});
