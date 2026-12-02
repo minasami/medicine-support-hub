@@ -11,16 +11,16 @@ export function createPharmalinkClient(getToken: () => Promise<string>, options:
   const base = options.baseUrl ?? import.meta.env.VITE_PHARMALINK_API_URL ?? '';
   const fetchImpl = options.fetchImpl ?? fetch;
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    if (!enabled) throw new Error('Pharmalink AWS is disabled');
+    if (!enabled) throw new Error('MedS Hub Jobs AWS is disabled');
     const url = new URL(base);
-    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Invalid Pharmalink API URL');
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Invalid MedS Hub Jobs API URL');
     const token = await getToken();
     if (!token) throw new Error('Authentication required');
     const response = await fetchImpl(`${base.replace(/\/$/, '')}/pharmalink${path}`, {
       method, headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       body: body === undefined ? undefined : JSON.stringify(body), credentials: 'omit', redirect: 'error',
     });
-    if (!response.ok) throw new Error(`Pharmalink request failed (${response.status})`);
+    if (!response.ok) throw new Error(`MedS Hub Jobs request failed (${response.status})`);
     return (await response.json()).data as T;
   }
   return {

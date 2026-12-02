@@ -11,7 +11,7 @@ Draft steps 1–3, stacked on #299 (`core/unified-contract`). Reuses the real co
 | crm_inventory | No | No | Yes | Yes |
 | crm_hr | No | No | No | No |
 
-Pharmalink recruiter, membership alone, anonymous users, revoked grants, inactive users and unverified companies get no CRM access. Company-scoped module permissions are checked in both the handler and forced RLS.
+MedS Hub Jobs recruiter, membership alone, anonymous users, revoked grants, inactive users and unverified companies get no CRM access. Company-scoped module permissions are checked in both the handler and forced RLS.
 
 ## Routes
 

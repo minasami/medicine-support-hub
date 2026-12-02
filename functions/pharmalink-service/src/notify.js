@@ -1,5 +1,5 @@
 /**
- * Pharmalink P2 notifications. Behind PHARMALINK_NOTIFICATIONS_ENABLED (default OFF): when off, nothing is sent.
+ * MedS Hub Jobs P2 notifications. Behind PHARMALINK_NOTIFICATIONS_ENABLED (default OFF): when off, nothing is sent.
  * Mailer helpers mirror scripts/careers-alerts/lib.ts (plain, escapeHtml, BiDi isolates, 24h throttle, link allowlist,
  * 100-user email batches). Copied, not imported, because Appwrite deploys each function directory on its own.
  *
@@ -83,7 +83,7 @@ export function statusMessages(applicationId, status, userId) {
   const t = STATUS_TEMPLATES[status];
   if (!t) return null;
   const id = stableId("ps", applicationId, status);
-  const footer = { en: "You get this because you applied for a job on Pharmalink.", ar: "تصلك هذه الرسالة لأنك تقدمت لوظيفة على فارمالينك." };
+  const footer = { en: "You get this because you applied for a job on MedS Hub Jobs.", ar: "تصلك هذه الرسالة لأنك تقدمت لوظيفة على MedS Hub Jobs." };
   return {
     key: id,
     push: bilingualPush(`${id.slice(0, 34)}-p`, STATUS_TITLE, t, APPLICATIONS_URL, { users: [userId] }),
@@ -114,7 +114,7 @@ export const REMINDER_TEMPLATES = Object.freeze({
 export function reminderMessages(kind, jobId, users) {
   const t = REMINDER_TEMPLATES[kind];
   const id = stableId("pr", kind, jobId);
-  const footer = { en: "You get this because you are a recruiter on Pharmalink.", ar: "تصلك هذه الرسالة لأنك مسؤول توظيف على فارمالينك." };
+  const footer = { en: "You get this because you are a recruiter on MedS Hub Jobs.", ar: "تصلك هذه الرسالة لأنك مسؤول توظيف على MedS Hub Jobs." };
   return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, t.title, t.line, RECRUITER_URL, { users }), email: bilingualEmail(`${id.slice(0, 34)}-e`, t.title, [t.line], RECRUITER_URL, users, footer) };
 }
 
@@ -148,23 +148,23 @@ export function restNotifier(env = process.env) {
 
 // ---- P3: job suggestions and incomplete-profile reminders (fixed EN/AR text only) ----
 const SUGGEST = { title: { en: "A new job may suit you", ar: "وظيفة جديدة قد تناسبك" }, line: { en: "A new job matches some of your profile details. Have a look and decide whether to apply.", ar: "وظيفة جديدة تتوافق مع بعض بيانات ملفك. اطّلع عليها وقرّر إن كنت تريد التقديم." } };
-const PROFILE = { title: { en: "Complete your profile", ar: "أكمل ملفك الشخصي" }, line: { en: "Your Pharmalink profile is missing some details. Completing it helps employers understand your experience.", ar: "ينقص ملفك على فارمالينك بعض البيانات. إكماله يساعد أصحاب العمل على فهم خبرتك." } };
+const PROFILE = { title: { en: "Complete your profile", ar: "أكمل ملفك الشخصي" }, line: { en: "Your MedS Hub Jobs profile is missing some details. Completing it helps employers understand your experience.", ar: "ينقص ملفك على MedS Hub Jobs بعض البيانات. إكماله يساعد أصحاب العمل على فهم خبرتك." } };
 export const PROFILE_URL = "https://medicinesupport.app/pharmalink/profile";
 /** At most one suggestion per candidate per day: the key does not include the job. */
 export function suggestionMessages(userId, dayKey) {
   const id = stableId("pj", userId, dayKey);
-  const footer = { en: "You get this because you are open to work on Pharmalink. Turn suggestions off in your profile.", ar: "تصلك هذه الرسالة لأنك متاح للعمل على فارمالينك. يمكنك إيقاف الاقتراحات من ملفك." };
+  const footer = { en: "You get this because you are open to work on MedS Hub Jobs. Turn suggestions off in your profile.", ar: "تصلك هذه الرسالة لأنك متاح للعمل على MedS Hub Jobs. يمكنك إيقاف الاقتراحات من ملفك." };
   return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, SUGGEST.title, SUGGEST.line, JOBS_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, SUGGEST.title, [SUGGEST.line], JOBS_URL, [userId], footer, JOBS_LINK) };
 }
 const PROFILE_LINK = { en: "Complete profile", ar: "أكمل ملفك" };
 export function profileReminderMessages(userId, weekKey) {
   const id = stableId("pi", userId, weekKey);
-  const footer = { en: "You get this because you have a Pharmalink profile. We send at most 3 of these reminders.", ar: "تصلك هذه الرسالة لأن لديك ملفًا على فارمالينك. نرسل 3 تذكيرات كحد أقصى." };
+  const footer = { en: "You get this because you have a MedS Hub Jobs profile. We send at most 3 of these reminders.", ar: "تصلك هذه الرسالة لأن لديك ملفًا على MedS Hub Jobs. نرسل 3 تذكيرات كحد أقصى." };
   return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, PROFILE.title, PROFILE.line, PROFILE_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, PROFILE.title, [PROFILE.line], PROFILE_URL, [userId], footer, PROFILE_LINK) };
 }
 
 // ---- P4 (PHARMALINK_P4_ENABLED): fixed EN/AR templates. Only counts are interpolated; no user-entered text. ----
-const RECRUITER_FOOTER = { en: "You get this because you are a recruiter on Pharmalink.", ar: "تصلك هذه الرسالة لأنك مسؤول توظيف على فارمالينك." };
+const RECRUITER_FOOTER = { en: "You get this because you are a recruiter on MedS Hub Jobs.", ar: "تصلك هذه الرسالة لأنك مسؤول توظيف على MedS Hub Jobs." };
 const SAVED = { title: { en: "New jobs match your saved search", ar: "وظائف جديدة تطابق بحثك المحفوظ" } };
 const savedLine = (n) => ({ en: `${n} new job post${n === 1 ? "" : "s"} match${n === 1 ? "es" : ""} a search you saved. Have a look and decide whether to apply.`, ar: `${n} من إعلانات الوظائف الجديدة تطابق بحثًا حفظته. اطّلع عليها وقرّر إن كنت تريد التقديم.` });
 /** At most one saved-search alert per candidate per day (the key has no search or job id). */
@@ -201,6 +201,6 @@ export function candidateDigestMessages(userId, { updated, open }, weekKey) {
     { en: `Applications with a status update this week: ${updated}`, ar: `طلبات تم تحديث حالتها هذا الأسبوع: ${updated}` },
     { en: `Applications still open: ${open}`, ar: `طلبات ما زالت مفتوحة: ${open}` },
   ];
-  const footer = { en: "You get this because you applied for jobs on Pharmalink. Turn status alerts off in your profile.", ar: "تصلك هذه الرسالة لأنك تقدمت لوظائف على فارمالينك. يمكنك إيقاف تنبيهات الحالة من ملفك." };
+  const footer = { en: "You get this because you applied for jobs on MedS Hub Jobs. Turn status alerts off in your profile.", ar: "تصلك هذه الرسالة لأنك تقدمت لوظائف على MedS Hub Jobs. يمكنك إيقاف تنبيهات الحالة من ملفك." };
   return { key: id, push: bilingualPush(`${id.slice(0, 34)}-p`, WEEK_C.title, { en: lines.map((l) => l.en).join(" · "), ar: lines.map((l) => l.ar).join(" · ") }, APPLICATIONS_URL, { users: [userId] }), email: bilingualEmail(`${id.slice(0, 34)}-e`, WEEK_C.title, lines, APPLICATIONS_URL, [userId], footer) };
 }

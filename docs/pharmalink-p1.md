@@ -1,4 +1,6 @@
-# Pharmalink P1 (Appwrite)
+# MedS Hub Jobs P1 (Appwrite)
+
+> **Naming:** the product name shown to users is **MedS Hub Jobs** (formerly "Pharmalink"). Internal identifiers keep the old name on purpose so nothing breaks: the `pharmalink/` source folders, the `pharmalink-service` / `pharmalink-cron` function ids, `pl_*` collections, `PHARMALINK_*` / `VITE_PHARMALINK_*` env vars, and the `/pharmalink/*` and `/admin/pharmalink/*` routes.
 
 Backend decided by the owner on 3 Nov 2026: Appwrite (overrides the 16 Oct AWS direction in #298).
 **Nothing in this PR is provisioned or deployed.** Collections, function and flag are inert until the owner approves.

@@ -59,7 +59,7 @@ export default function AdminPharmalinkOnboarding() {
   return (
     <main className="container mx-auto max-w-3xl px-4 py-8" aria-labelledby="pl-queue-title">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h1 id="pl-queue-title" className="text-2xl font-semibold">{t("Pharmalink employer onboarding", "تسجيل أصحاب العمل في فارمالينك")}</h1>
+        <h1 id="pl-queue-title" className="text-2xl font-semibold">{t("MedS Hub Jobs employer onboarding", "تسجيل أصحاب العمل في MedS Hub Jobs")}</h1>
         <Button variant="outline" size="sm" disabled={loading || busy !== ""} onClick={() => void load()}><RefreshCw className="me-1 h-4 w-4" aria-hidden />{t("Refresh", "تحديث")}</Button>
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
