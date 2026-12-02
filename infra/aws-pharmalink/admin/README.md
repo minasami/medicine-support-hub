@@ -28,7 +28,7 @@ Migration: `infra/aws-core/migrations/001-employer-onboarding.sql` (owned by the
 The module Lambda/template receives no admin permissions. A separately approved
 operator IAM principal would need `rds-db:connect` to the exact RDS resource's
 `dbuser:<resource-id>/core_employer_admin`; never attach this permission to the
-Pharmalink API, browser, payment worker or general application role. Do not grant
+MedS Hub Jobs API, browser, payment worker or general application role. Do not grant
 other database roles membership in `core_employer_admin`.
 
 ## Operator workflow (for a separately authorized future environment)

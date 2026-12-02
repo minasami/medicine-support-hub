@@ -50,7 +50,7 @@ export interface KV {
   removeItem(k: string): void;
 }
 
-/** Optional interest for the Pharmalink new-jobs daily digest (P2). Absent = careers updates only. */
+/** Optional interest for the MedS Hub Jobs new-jobs daily digest (P2). Absent = careers updates only. */
 export const CAREERS_JOBS_INTEREST = "jobs" as const;
 export type OptInInterest = typeof CAREERS_JOBS_INTEREST;
 export type OptInDoc = { user_id: string; channel: "account"; locale: string; platform: string; source: string; interests?: OptInInterest[] };

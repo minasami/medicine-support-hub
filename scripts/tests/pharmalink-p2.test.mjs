@@ -257,3 +257,23 @@ test("provisioning declares P2 state collection and the optional jobs interest",
   assert.equal(x.attrs[0].key, "interests");
   assert.equal(x.attrs[0].required, false);
 });
+
+test("user-facing message copy uses the MedS Hub Jobs name (EN + AR) and never the old brand", () => {
+  const strip = (o) => JSON.stringify(o).replace(/https:\/\/medicinesupport\.app\/pharmalink[^\s"'<>\\]*/g, ""); // routes stay /pharmalink/*
+  const builders = {
+    ...Object.fromEntries(Object.keys(nt.STATUS_TEMPLATES).map((st) => [`status:${st}`, nt.statusMessages("app1", st, "u1")])),
+    profile: nt.profileReminderMessages("u1", "w1"),
+    suggestions: nt.suggestionMessages("u1", "d1"),
+    slaNudge: nt.slaNudgeMessages("c1", ["u1"], 2, 3, "w1"),
+    employerDigest: nt.employerDigestMessages("c1", ["u1"], { received: 1, awaiting: 1, inProgress: 1 }, "w1"),
+    candidateDigest: nt.candidateDigestMessages("u1", { updated: 1, open: 1 }, "w1"),
+  };
+  for (const [name, msg] of Object.entries(builders)) {
+    assert.ok(msg, `${name} builds`);
+    const text = strip(msg);
+    assert.ok(!/pharma[\s-]?link/i.test(text), `${name}: old EN brand absent`);
+    assert.ok(!/فارما[\s-]?لينك/.test(text), `${name}: old AR brand absent`);
+    const email = msg.email?.content;
+    assert.match(email, /<div lang="en"[^>]*>[\s\S]*MedS Hub Jobs[\s\S]*<div lang="ar"[^>]*>[\s\S]*MedS Hub Jobs/, `${name}: brand in EN and AR email blocks`);
+  }
+});

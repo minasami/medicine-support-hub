@@ -3,7 +3,7 @@ import { withActor, requireModuleRole } from '../aws-core/lambda/auth.mjs';
 // API Gateway HTTP API v2. Identity comes only from the configured Lambda authorizer.
 export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED === 'true' }) => async event => {
   const response = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
-  if (!enabled) return response(503, { error: 'Pharmalink is disabled' });
+  if (!enabled) return response(503, { error: 'MedS Hub Jobs is disabled' });
   const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
   const uuid = value => { if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value ?? '')) fail(400, 'Invalid identifier'); return value; };
   const body = allowed => {

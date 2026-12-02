@@ -1,4 +1,4 @@
-# Pharmalink P3 — fit signals, suggestions, checks, points, flags
+# MedS Hub Jobs P3 — fit signals, suggestions, checks, points, flags
 
 Everything here is **off by default**: `PHARMALINK_P3_ENABLED=true` turns it on (P3 actions return 404 otherwise).
 Messages additionally need the P2 notify flag; the cron is dry-run by default. Nothing was provisioned or deployed.

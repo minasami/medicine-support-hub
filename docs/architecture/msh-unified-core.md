@@ -16,7 +16,7 @@ Files:
 |---|---|---|---|
 | Patients / pharmacies (catalog, search, Rx/quotes) | `patient` | **Live** (Appwrite + AWS search aliases) | existing app |
 | Traklly — company sales CRM (accounts, products, visits, invoices, payments, stock movements, attendance, audit) | `crm` | PR #278 on Appwrite (staging only) → port to AWS schema `crm` | Traklly chat |
-| Pharmalink — jobs (vacancies, applications, review); later trainers/courses | `pharmalink` | PR #298 (AWS, draft) | Pharmalink chat |
+| MedS Hub Jobs — jobs (vacancies, applications, review); later trainers/courses | `pharmalink` | PR #298 (AWS, draft) | Pharmalink chat (ChatGPT conversation title; rename manually) |
 
 Every module gets its own schema (`crm`, `pharmalink`, …), its own NOLOGIN owner role and its own
 LOGIN runtime role (`<module>_api`, IAM auth only, NOSUPERUSER, **NOBYPASSRLS**, NOINHERIT). Modules never
@@ -49,8 +49,8 @@ COMMIT/ROLLBACK. Authorization: `core.has_module_role(company, module, roles[])`
 ## 3. Module permission separation (hard rules)
 
 1. A role belongs to exactly one module. `has_module_role` checks the module explicitly; there is no
-   cross-module or "super" role. **A Pharmalink recruiter gets no CRM access**, and a CRM manager gets no
-   Pharmalink recruiter rights, even inside the same company.
+   cross-module or "super" role. **A MedS Hub Jobs recruiter gets no CRM access**, and a CRM manager gets no
+   MedS Hub Jobs recruiter rights, even inside the same company.
 2. Membership alone grants nothing in a module; it is a precondition.
 3. **Payment never grants roles.** Subscriptions/checkouts (Whop, Stripe, CRM invoices/payments) may at most
    flip a module *feature flag/entitlement*; role rows are written only by the trusted admin path with a human
@@ -85,7 +85,7 @@ COMMIT/ROLLBACK. Authorization: `core.has_module_role(company, module, roles[])`
 | Company `team_id` (Appwrite Team) | same company | `external_ids(kind='team')` → company id |
 | Team membership (confirmed) | `core.memberships` (confirmed) | `external_ids(kind='membership')`; unconfirmed/owner-only memberships are not imported |
 | Team roles `crm_*` | `core.module_roles(module='crm')` | `granted_by` = migration actor; no other roles inferred |
-| Pharmalink legacy recruiter flags | `core.module_roles(module='pharmalink', role='recruiter')` | explicit list reviewed by a human |
+| MedS Hub Jobs legacy recruiter flags | `core.module_roles(module='pharmalink', role='recruiter')` | explicit list reviewed by a human |
 | CRM docs (`crm_accounts` … `crm_audit_events`, `company_profile_id`) | `crm.*` with `company_id` | new uuid per doc, old `$id` kept in a `legacy_id` column per module table |
 
 Imports are idempotent (upsert on `external_ids`), dry-run first, and never copy secrets/sessions.
@@ -97,7 +97,7 @@ Imports are idempotent (upsert on `external_ids`), dry-run first, and never copy
   membership/role grant/revoke (audited, human `granted_by`). C3 Appwrite → core ID import (dry-run, then apply
   with approval). C4 Cognito authorizer option.
 
-**Pharmalink (PR #298)** — P1 align to core (use `core.module_roles`, `msh.user_id`, `withActor`), CI tests;
+**MedS Hub Jobs (PR #298)** — P1 align to core (use `core.module_roles`, `msh.user_id`, `withActor`), CI tests;
 P2 close/reopen vacancy + applicant withdraw; P3 employer company onboarding via admin path; P4 trainers/courses;
 P5 frontend wiring behind `VITE_PHARMALINK_AWS`; payments (#129) last and entitlement-only.
 

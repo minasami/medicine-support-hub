@@ -1,4 +1,4 @@
-# Pharmalink AWS milestone 1
+# MedS Hub Jobs AWS milestone 1
 
 Review-only foundation for Medicine Support Hub's jobs module in AWS us-east-1,
 following PR #287's separate API/authorizer Lambdas, IAM RDS connection, SQL migration,
@@ -39,7 +39,7 @@ Do not grant the runtime additional role memberships or ownership later.
 Published jobs are discoverable to all active signed-in users across companies.
 Company isolation applies to publishing and recruiter application access, not job
 discovery. Applicants can see only their own applications; recruiters can access
-applications only for companies with an active Pharmalink recruiter membership.
+applications only for companies with an active MedS Hub Jobs recruiter membership.
 Composite foreign keys prevent applications being attached to another company's
 job. Column privileges prevent rewriting applicant or company scope.
 
@@ -120,6 +120,6 @@ Amplify are unchanged by this PR.
 
 The [administrator command](admin/README.md) onboards employers through shared
 core only. It requires a validated shared identity and separate administrator IAM
-DB credentials, grants only Pharmalink recruiter, and records approval audit data
+DB credentials, grants only MedS Hub Jobs recruiter, and records approval audit data
 atomically. No public self-enrolment or payment-triggered role grant is exposed.
 Apply the additional core migration only during a separately authorized rollout.

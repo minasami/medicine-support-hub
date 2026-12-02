@@ -16,4 +16,4 @@ The actor must hold an explicit `core.platform_roles` grant
 (`platform`/`employer_admin`, written only by migration/DB admin). The function is owned by a dedicated
 NOLOGIN `core_onboarding_owner`; its INSERT policies target only that role, so `core_owner` gains no
 write surface. Module runtime privileges remain unchanged; covered by `tests/employer-onboarding.test.mjs`.
-The Pharmalink operator command/workflow lives in `infra/aws-pharmalink/admin/` (PR #298).
+The MedS Hub Jobs operator command/workflow lives in `infra/aws-pharmalink/admin/` (PR #298).

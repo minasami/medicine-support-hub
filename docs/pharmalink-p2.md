@@ -1,4 +1,4 @@
-# Pharmalink P2 — notifications, job expiry, recruiter reminders
+# MedS Hub Jobs P2 — notifications, job expiry, recruiter reminders
 
 Status: code only. Nothing is provisioned, no function is deployed and no message is sent by this PR.
 
