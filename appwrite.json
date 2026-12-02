@@ -263,7 +263,7 @@
     },
     {
       "$id": "pharmalink-service",
-      "name": "Pharmalink Service (employer onboarding, jobs, applications, audit)",
+      "name": "MedS Hub Jobs Service (employer onboarding, jobs, applications, audit)",
       "runtime": "node-22",
       "execute": [
         "users"
@@ -284,7 +284,7 @@
     },
     {
       "$id": "pharmalink-cron",
-      "name": "Pharmalink cron (job expiry, recruiter reminders, daily job alerts; dry run by default)",
+      "name": "MedS Hub Jobs cron (job expiry, recruiter reminders, daily job alerts; dry run by default)",
       "runtime": "node-22",
       "execute": [],
       "events": [],
