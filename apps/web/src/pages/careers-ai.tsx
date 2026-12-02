@@ -16,6 +16,7 @@ import { CareersAlertsToggle, CareersAppBanner } from "@/components/careers-app-
 const REFERRAL_ENV: ReferralEnv = {
   VITE_REFERRAL_MERCOR_MEDICAL: import.meta.env.VITE_REFERRAL_MERCOR_MEDICAL as string | undefined,
   VITE_REFERRAL_MERCOR_GENERAL: import.meta.env.VITE_REFERRAL_MERCOR_GENERAL as string | undefined,
+  VITE_REFERRAL_BEGUN: import.meta.env.VITE_REFERRAL_BEGUN as string | undefined,
   VITE_REFERRAL_MICRO1: import.meta.env.VITE_REFERRAL_MICRO1 as string | undefined,
   VITE_REFERRAL_TURING: import.meta.env.VITE_REFERRAL_TURING as string | undefined,
   VITE_REFERRAL_OUTLIER: import.meta.env.VITE_REFERRAL_OUTLIER as string | undefined,

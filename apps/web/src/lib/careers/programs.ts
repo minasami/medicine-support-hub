@@ -92,6 +92,40 @@ export const PROGRAMS: readonly CareerProgram[] = [
     lastVerified: "2026-11-29",
   },
   {
+    id: "begun",
+    name: "Begun (formerly Ethos)",
+    category: "ai_training",
+    suits: {
+      en: "Healthcare professionals and other domain experts; each opportunity sets its own requirements. Experts must be at least 18 and legally able to work as independent contractors.",
+      ar: "المهنيين الصحيين وغيرهم من الخبراء في مجالاتهم؛ تضع كل فرصة متطلباتها الخاصة. يجب أن يكون الخبير في سن الثامنة عشرة على الأقل وقادرًا قانونًا على العمل كمتعاقد مستقل.",
+    },
+    typicalWork: {
+      en: "Paid project work matched from one profile: training AI, market research, advising companies, and part-time or full-time roles.",
+      ar: "عمل مدفوع بالمشروع يُطابَق من ملف واحد: تدريب الذكاء الاصطناعي، وأبحاث السوق، وتقديم المشورة للشركات، بالإضافة إلى أدوار بدوام جزئي أو كامل.",
+    },
+    payNotes: {
+      en: "Pay is set per project and confirmed in writing before you start; rates can change during a project only with your consent. Referral: the referrer earns 20% of the referred user's gross earnings from their first paid project only, after that project is complete and payment is processed. The referred user must be new, verify their account, and complete the first paid project within 12 months of signing up.",
+      ar: "يُحدَّد الأجر لكل مشروع ويُؤكَّد كتابةً قبل البدء؛ ولا تتغير الأجور أثناء المشروع إلا بموافقتك. الإحالة: يحصل المُحيل على 20% من إجمالي أرباح المستخدم المُحال من أول مشروع مدفوع فقط، بعد اكتمال ذلك المشروع ومعالجة الدفع. يجب أن يكون المُحال جديدًا، وأن يتحقق من حسابه، وأن يُتم أول مشروع مدفوع خلال 12 شهرًا من التسجيل.",
+    },
+    egyptEligibility: "unknown",
+    payoutMethods: {
+      en: "Wise is Begun's primary payment processor; where Wise cannot pay, Begun may use bank transfer or Revolut. You enter your country of residence on the payout setup page, and Begun checks it against the jurisdictions its processors support. Begun may change supported payment jurisdictions at any time.",
+      ar: "Wise هو معالج الدفع الأساسي لدى Begun؛ وإذا تعذّر الدفع عبر Wise، قد تستخدم Begun التحويل البنكي أو Revolut. تُدخل بلد إقامتك في صفحة إعداد الدفع، وتتحقق Begun منه وفق الولايات القضائية التي يدعمها معالجوها. ويجوز لـ Begun تغيير الولايات القضائية المدعومة للدفع في أي وقت.",
+    },
+    officialUrl: "https://begun.com/experts",
+    referralUrl: "https://app.begun.com/refer/hpddfqdpeiaj",
+    allowedHosts: ["app.begun.com", "begun.com", "www.begun.com"],
+    sources: [
+      "https://begun.com/",
+      "https://begun.com/experts",
+      "https://begun.com/expert-terms",
+      "https://begun.com/privacy",
+      "https://begun.com/referral-terms",
+      "https://app.begun.com/news/begun",
+    ],
+    lastVerified: "2026-12-02",
+  },
+  {
     id: "micro1",
     name: "micro1",
     category: "ai_training",
