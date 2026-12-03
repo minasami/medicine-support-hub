@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { handleAction } from "./actions.js";
 import { ACKNOWLEDGEABLE_STATUSES, companyOrderView } from "./company.js";
 import { createMemoryStore } from "./store.js";
+import { CONSENT_VERSION } from "./access.js";
 import { B2B_COLLECTIONS } from "../../../scripts/provision-b2b-collections.mjs";
 
 const admin = { $id: "6a6c9bf7001a0db7fa4e", labels: [] };
@@ -15,7 +16,7 @@ const outsider = { $id: "user_outsider", labels: [] };
 const teamsOf = { user_acme_rep: ["team_acme"], user_beta_rep: ["team_beta"], user_outsider: [], user_buyer: [] };
 const ctxFor = (user) => ({ callerTeamIds: async () => teamsOf[user.$id] || [] });
 
-const identity = { buyer_type: "pharmacy", buyer_name: "Test Pharmacy", licence_number: "PH-0001", phone: "+20 100 000 0000", city: "Cairo", licence_declared: true, data_consent: true };
+const identity = { buyer_type: "pharmacy", buyer_name: "Test Pharmacy", licence_number: "PH-0001", phone: "+20 100 000 0000", city: "Cairo", licence_declared: true, data_consent: true, consent_version: CONSENT_VERSION };
 
 async function setup() {
   const store = createMemoryStore();

@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { assertAppwritePermissions } from "./appwrite-permission-rules.mjs";
 import { B2B_COLLECTIONS } from "../provision-b2b-collections.mjs";
 import { handleAction } from "../../functions/b2b-service/src/actions.js";
-import { COLLECTIONS, orderPermissions, adminOnlyPermissions } from "../../functions/b2b-service/src/access.js";
+import { COLLECTIONS, CONSENT_VERSION, orderPermissions, adminOnlyPermissions } from "../../functions/b2b-service/src/access.js";
+import { B2B_CONSENT_VERSION } from "../../apps/web/src/lib/b2b/rules.ts";
 import { createMemoryStore } from "../../functions/b2b-service/src/store.js";
 
 const byId = Object.fromEntries(B2B_COLLECTIONS.map((c) => [c.id, c]));
@@ -38,7 +39,7 @@ test("every field the service writes exists in the schema", async () => {
   store.seedCatalog("medicines", { canonical_id: 12345, company_slug: "acme-pharma", name_en: "Example", is_hidden: false });
   await handleAction(store, "submit_order_request", {
     buyer_type: "distributor", buyer_name: "Test Store", licence_number: "W-1", phone: "01000000000", city: "Alexandria",
-    licence_declared: true, data_consent: true, company_slug: "acme-pharma", product_canonical_id: "12345", quantity: 2,
+    licence_declared: true, data_consent: true, consent_version: CONSENT_VERSION, company_slug: "acme-pharma", product_canonical_id: "12345", quantity: 2,
   }, buyer, {});
   const order = store._orders[0];
   await handleAction(store, "admin_update_order", { request_id: order.$id, status: "agreed", agreed_value_egp: "100", admin_note: "x" }, admin);
@@ -69,4 +70,25 @@ test("appwrite.json registers b2b-service with autoDeploy:false, no schedule, mi
   assert.equal(fn.schedule, "");
   assert.deepEqual(fn.execute, ["users"]);
   assert.deepEqual([...fn.scopes].sort(), ["documents.read", "documents.write"]);
+});
+
+test("consent version matches between the web copy and the function, and the schema stores consent evidence", () => {
+  assert.equal(CONSENT_VERSION, B2B_CONSENT_VERSION);
+  const attrs = Object.fromEntries(byId[COLLECTIONS.buyers].attrs.map((a) => [a.key, a]));
+  assert.equal(attrs.consented_at.type, "datetime");
+  assert.equal(attrs.consent_version.type, "string");
+  assert.ok(!attrs.consented_at.required && !attrs.consent_version.required, "optional so existing rows stay valid");
+});
+
+test("account deletion anonymization only writes fields the order schema can hold", async () => {
+  const { B2B_ANON } = await import("../../functions/delete-account/src/deletion.js");
+  const attrs = Object.fromEntries(byId[COLLECTIONS.orders].attrs.map((a) => [a.key, a]));
+  for (const [key, value] of Object.entries(B2B_ANON)) {
+    assert.ok(attrs[key], `${key} exists on the order collection`);
+    assert.ok(value.length > 0 && value.length <= attrs[key].size, `${key} marker fits the attribute`);
+  }
+  // Written as empty strings by the deletion flow, so they must be optional.
+  for (const key of ["buyer_account_id", "note"]) assert.ok(attrs[key] && !attrs[key].required, `${key} is optional`);
+  const ledger = Object.fromEntries(byId[COLLECTIONS.ledger].attrs.map((a) => [a.key, a]));
+  assert.ok(ledger.admin_note && !ledger.admin_note.required, "ledger admin_note is optional");
 });

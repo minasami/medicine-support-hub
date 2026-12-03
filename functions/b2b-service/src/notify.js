@@ -20,6 +20,7 @@ const BUYER_TYPE_LABEL = {
 };
 
 export function oneLine(value, max = 180) {
+  // eslint-disable-next-line no-control-regex -- strip C0 controls and DEL so email bodies stay single-line
   return String(value ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
