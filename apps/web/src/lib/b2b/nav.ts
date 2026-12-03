@@ -6,6 +6,7 @@
  * pointing at the legacy unavailable page.
  */
 export const B2B_REGISTER_PATH = "/b2b/register";
+export const COMPANY_B2B_PATH = "/company/b2b";
 export const CONNECTOR_BUSINESS_PATH = "/connector/business";
 export const DEAD_MARKETPLACE_PATH = "/marketplace";
 export const DEAD_ADMIN_MARKETPLACE_PATH = "/admin/marketplace";
@@ -33,6 +34,17 @@ export const B2B_DISCOVERY_COPY = {
 
 export function publicB2bNavItem(enabled: boolean) {
   return enabled ? { ...B2B_PUBLIC_NAV } : null;
+}
+
+/** Company-team inbox. Not for the public top nav — only account / workspace. */
+export const COMPANY_B2B_NAV = {
+  href: COMPANY_B2B_PATH,
+  labelEn: "Company order requests",
+  labelAr: "طلبات توريد الشركة",
+} as const;
+
+export function companyB2bNavItem(enabled: boolean) {
+  return enabled ? { ...COMPANY_B2B_NAV } : null;
 }
 
 /**

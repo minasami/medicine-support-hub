@@ -29,7 +29,7 @@ import { DeleteAccountCard } from "@/components/delete-account-card";
 import { LinkGoogleCard } from "@/components/link-google-card";
 import { WithdrawConsentCard } from "@/components/withdraw-consent-card";
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
-import { B2B_REGISTER_PATH } from "@/lib/b2b/nav";
+import { B2B_REGISTER_PATH, COMPANY_B2B_PATH } from "@/lib/b2b/nav";
 
 export default function AccountPage() {
   const { t } = useLanguage();
@@ -342,14 +342,25 @@ export default function AccountPage() {
                     )}
                   </CardTitle>
                 </div>
-                <Button
-                  size="sm"
-                  className="bg-white/20 hover:bg-white/30 text-white border border-white/30 rounded-xl text-xs"
-                  onClick={() => setLocation(`/companies/${repMembership.companySlug}`)}
-                >
-                  <Globe className="h-3.5 w-3.5 mr-1" />
-                  {t("View Public Page", "عرض الصفحة العامة")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    className="bg-white/20 hover:bg-white/30 text-white border border-white/30 rounded-xl text-xs"
+                    onClick={() => setLocation(`/companies/${repMembership.companySlug}`)}
+                  >
+                    <Globe className="h-3.5 w-3.5 mr-1" />
+                    {t("View Public Page", "عرض الصفحة العامة")}
+                  </Button>
+                  {b2bPilotEnabled() ? (
+                    <Button
+                      size="sm"
+                      className="bg-white/20 hover:bg-white/30 text-white border border-white/30 rounded-xl text-xs"
+                      onClick={() => setLocation(COMPANY_B2B_PATH)}
+                    >
+                      {t("Company order requests", "طلبات توريد الشركة")}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
               <CardDescription className="text-emerald-100 text-xs mt-2">
                 {t(

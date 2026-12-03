@@ -151,6 +151,12 @@ const seoByPath: Record<string, SeoDefinition> = {
       "pharmacy order request, distributor registration, B2B medicine request, Egypt pharmacies",
     robots: "noindex,follow",
   },
+  "/company/b2b": {
+    title: "Order requests for your company | Medicine Support Hub",
+    description:
+      "Order requests sent to your company by licensed pharmacies and distributors. Medicine Support Hub does not sell or dispense medicines.",
+    robots: "noindex,follow",
+  },
   "/connector": {
     title: "Availability Connector | Medicine Support Hub",
     description:
@@ -388,6 +394,7 @@ const privatePrefixes = [
   "/profiles",
   "/patient-auth",
   "/company-workspace",
+  "/company/b2b",
   "/industry/workspace",
   "/reset-password",
   "/coordinator",

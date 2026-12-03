@@ -26,6 +26,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { COMPANY_B2B_PATH } from "@/lib/b2b/nav";
 import { CompanyProfileUpdateForm } from "@/components/company-profile-update-form";
 import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { OrganizationMemberControls } from "@/components/organization-member-controls";
@@ -366,6 +368,14 @@ export default function CompanyWorkspace() {
             {t(labelEn, labelAr)}
           </button>
         ))}
+        {b2bPilotEnabled() ? (
+          <a
+            href={COMPANY_B2B_PATH}
+            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition hover:bg-muted"
+          >
+            {t("Company order requests", "طلبات توريد الشركة")}
+          </a>
+        ) : null}
       </nav>
 
       <section className="space-y-6">

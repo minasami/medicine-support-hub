@@ -14,6 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { loginNextHref } from "@/lib/auth-return";
+import { COMPANY_B2B_PATH } from "@/lib/b2b/nav";
 import { executeB2B } from "@/lib/b2b/client";
 import {
   BUYER_TYPE_LABELS,
@@ -161,7 +163,7 @@ export default function CompanyB2BPage() {
       </p>
       {!isAuthenticated ? (
         <p>
-          <Link href="/login" className="text-sky-700 underline">
+          <Link href={loginNextHref(COMPANY_B2B_PATH)} className="text-sky-700 underline">
             {t(
               "Sign in with your company team account.",
               "سجّل الدخول بحساب فريق شركتك.",
