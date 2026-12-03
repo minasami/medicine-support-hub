@@ -50,6 +50,7 @@ export const SECTIONS: Section[] = [
       ["Prescriptions and orders (health data, which is sensitive): only if you use the optional prescription feature. Prescription photos; the medicines, doses, frequency and duration read from them; your edits; the pharmacy you choose; quotes, prices and order status; and chat messages and attachments in an order. The medicine catalog works without this feature.", "الروشتات والطلبات (بيانات صحية، وهي حساسة): فقط إذا استخدمت خاصية الروشتة الاختيارية. صور الروشتات، والأدوية والجرعات وعدد المرات والمدة المستخرجة منها، وتعديلاتك، والصيدلية التي تختارها، وعروض الأسعار والأسعار وحالة الطلب، ورسائل المحادثة والمرفقات داخل الطلب. يعمل دليل الأدوية بدون هذه الخاصية."],
       ["Pharmacy team members: name, email, the pharmacy you work for, and the quotes and messages you send.", "أعضاء فرق الصيدليات: الاسم والبريد الإلكتروني والصيدلية التي تعمل بها وعروض الأسعار والرسائل التي ترسلها."],
       ["B2B pilot (pharmacies and distributors): see section 3f.", "تجربة B2B (الصيدليات والمخازن): راجع القسم ٣و."],
+      ["Employer job posts (MedS Hub Jobs): see section 3g.", "منشورات وظائف أصحاب العمل (وظائف MedS Hub): انظر القسم ٣ز."],
       ["Support email you send us, and security logs of the service (for example IP address and time of requests).", "رسائل الدعم التي ترسلها إلينا، وسجلات أمان الخدمة (مثل عنوان IP ووقت الطلبات)."],
       ["Text reading: the app reads text from a prescription photo on your phone (Google ML Kit) or in your browser (Tesseract.js) before the photo is uploaded.", "قراءة النص: يقرأ التطبيق نص الروشتة من الصورة على هاتفك (Google ML Kit) أو في متصفحك (Tesseract.js) قبل رفع الصورة."],
     ] }],
@@ -202,8 +203,42 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    id: "jobs",
+    title: ["3g. MedS Hub Jobs: Employers", "٣ز. وظائف MedS Hub: أصحاب العمل"],
+    blocks: [
+      p(
+        "This section applies only if you post a job through MedS Hub Jobs (employer posting, when it is open). Browsing /jobs needs no account and shows only approved posts.",
+        "ينطبق هذا القسم فقط إذا نشرت وظيفة عبر وظائف MedS Hub (نشر الوظائف لأصحاب العمل، عندما يكون متاحاً). تصفح /jobs لا يحتاج حساباً ولا يعرض إلا الوظائف المعتمدة.",
+      ),
+      p(
+        "What we collect when you post a job: company name, your contact name and contact email, job title, city, up to 8 requirements, employment type and workplace type, and your signed-in account (including its email). We also record that you ticked the consent box, with the time and the version of the notice, and the hiring terms you accepted (15% of the hired person's first month's salary, only after a confirmed hire).",
+        "ما نجمعه عند نشرك وظيفة: اسم الشركة، واسم المسؤول وبريده الإلكتروني، والمسمى الوظيفي، والمدينة، وحتى ٨ متطلبات، ونوع التوظيف ونوع مكان العمل، وحسابك المسجَّل دخوله (بما فيه بريده الإلكتروني). ونسجّل أيضاً أنك علّمت مربع الموافقة، مع الوقت ونسخة الإشعار، وشروط التوظيف التي قبلتها (١٥٪ من راتب الشهر الأول للشخص الذي يتم توظيفه، وبعد تأكيد التوظيف فقط).",
+      ),
+      p(
+        "Who sees it: your contact name and email are visible only to MedS Hub administrators, who use them to review the post and follow up about it. They are not shown on /jobs, and you cannot read them back in the app. Nothing is published until an administrator approves it, one post at a time.",
+        "من يراها: اسم المسؤول وبريده لا يراهما إلا مديرو MedS Hub، ويستخدمونهما لمراجعة الوظيفة والتواصل بشأنها. ولا يظهران في /jobs، ولا يمكنك قراءتهما مرة أخرى داخل التطبيق. ولا يُنشر أي شيء حتى يوافق عليه أحد المديرين، وظيفة بوظيفة.",
+      ),
+      p(
+        "What becomes public if a post is approved: company name, job title, city, requirements, employment type and workplace type. It shows on /jobs for 60 days, then it stops showing. We keep the record after that. We do not delete it automatically.",
+        "ما يصبح عاماً إذا اعتُمدت الوظيفة: اسم الشركة والمسمى الوظيفي والمدينة والمتطلبات ونوع التوظيف ونوع مكان العمل. وتظهر في /jobs لمدة ٦٠ يوماً ثم تتوقف عن الظهور. ونحتفظ بالسجل بعد ذلك. ولا نحذفه تلقائياً.",
+      ),
+      p(
+        "If a post is rejected, it is not published. We keep your contact details for up to 12 months, then remove them on request or in our next manual cleanup. There is no automatic deletion yet.",
+        "إذا رُفضت الوظيفة فلا تُنشر. ونحتفظ ببيانات التواصل حتى ١٢ شهراً، ثم نزيلها عند الطلب أو في أول تنظيف يدوي. ولا يوجد حذف تلقائي حتى الآن.",
+      ),
+      p(
+        "Candidates: applying through MedS Hub is not open. We do not collect applications or candidate data for these posts. We take no payment for posting, and no invoice or charge is created; the hiring terms are stored as text on your post.",
+        "المرشحون: التقديم عبر MedS Hub غير متاح. ولا نجمع طلبات تقديم أو بيانات مرشحين لهذه الوظائف. ولا نأخذ أي مقابل على نشر الوظيفة، ولا تُنشأ أي فاتورة أو خصم؛ وتُحفظ شروط التوظيف كنص على وظيفتك.",
+      ),
+      p(
+        "Our provider for this data is Appwrite Cloud in Frankfurt, Germany. We rely on your consent (the box on the form). To withdraw consent, ask us to remove your details, or have a post taken off /jobs, email minasamitawfiksaad@gmail.com. We answer within 30 days.",
+        "مقدّم الخدمة لهذه البيانات هو Appwrite Cloud في فرانكفورت بألمانيا. ونعتمد على موافقتك (المربع في النموذج). ولسحب الموافقة أو طلب إزالة بياناتك أو إزالة وظيفة من /jobs راسلنا على minasamitawfiksaad@gmail.com. ونرد خلال ٣٠ يوماً.",
+      ),
+    ],
+  },
+  {
     id: "security",
-    title: ["3g. Security and Breaches", "٣ز. الأمان والاختراقات"],
+    title: ["3h. Security and Breaches", "٣ح. الأمان والاختراقات"],
     blocks: [
       p(
         "Data is encrypted in transit (HTTPS/TLS). Each user can reach only their own records, pharmacy teams can reach only their own orders, and only MedS Hub administrators can reach more, and only as needed to run the service. No method of storage or transfer is completely safe, so we cannot promise absolute security.",
