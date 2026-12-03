@@ -116,7 +116,8 @@ test("publish_contact_phones is opt-in (strict true) and defaults to hidden", as
     profile: { publish_contact_phones: "true", mobile_phone: "+201000000000" },
   });
   let saved = await db.getDocument(COLLECTIONS.profiles, workspace.profile_id);
-  assert.equal(saved.publish_contact_phones, false);
+  // A non-true value is ignored when the document does not already have the flag (pre-migration safe).
+  assert.equal(saved.publish_contact_phones === true, false);
   assert.equal(saved.mobile_phone, "+201000000000");
   await updateCompanyProfile(db, { $id: "user-claimant", email: "rep@eva.example" }, {
     profileId: workspace.profile_id,
@@ -124,10 +125,33 @@ test("publish_contact_phones is opt-in (strict true) and defaults to hidden", as
   });
   saved = await db.getDocument(COLLECTIONS.profiles, workspace.profile_id);
   assert.equal(saved.publish_contact_phones, true);
+  await updateCompanyProfile(db, { $id: "user-claimant", email: "rep@eva.example" }, {
+    profileId: workspace.profile_id,
+    profile: { publish_contact_phones: false },
+  });
+  saved = await db.getDocument(COLLECTIONS.profiles, workspace.profile_id);
+  assert.equal(saved.publish_contact_phones, false);
   const attrs = COMPANY_WORKSPACE_COLLECTIONS.find((c) => c.id === "industry_company_profiles").attrs;
   const flag = attrs.find((a) => a.key === "publish_contact_phones");
   assert.equal(flag.type, "boolean");
   assert.equal(flag.default, false);
+});
+
+test("a false publish_contact_phones payload is omitted when the document does not already have the flag", async () => {
+  const db = createMemoryDatabase();
+  const teams = createMemoryTeams();
+  const workspace = await provisionWorkspace(db, teams, fields, {});
+  const before = await db.getDocument(COLLECTIONS.profiles, workspace.profile_id);
+  const raw = { ...before };
+  delete raw.publish_contact_phones;
+  db.collections.get(COLLECTIONS.profiles).set(workspace.profile_id, raw);
+  await updateCompanyProfile(db, { $id: "user-claimant", email: "rep@eva.example" }, {
+    profileId: workspace.profile_id,
+    profile: { display_name: "Eva Pharma Ltd", publish_contact_phones: false },
+  });
+  const saved = await db.getDocument(COLLECTIONS.profiles, workspace.profile_id);
+  assert.equal("publish_contact_phones" in saved, false);
+  assert.equal(saved.display_name, "Eva Pharma Ltd");
 });
 
 test("workspace collections keep a unique company slug and product identity, with no client writes", () => {

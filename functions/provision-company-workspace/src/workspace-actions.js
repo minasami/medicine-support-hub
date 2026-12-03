@@ -272,7 +272,13 @@ export async function updateCompanyProfile(db, account, body) {
     patch.whatsapp_same_as_mobile = source.whatsapp_same_as_mobile === true;
   }
   if (Object.prototype.hasOwnProperty.call(source, "publish_contact_phones")) {
-    patch.publish_contact_phones = source.publish_contact_phones === true;
+    const next = source.publish_contact_phones === true;
+    // Skip writing false on documents that never had the attribute, so a pre-migration
+    // save does not fail with "Unknown attribute". Opt-out still writes false once the
+    // document already has the flag set to true.
+    if (next || profile.publish_contact_phones === true) {
+      patch.publish_contact_phones = next;
+    }
   }
   for (const key of LIST_FIELDS) {
     if (!Object.prototype.hasOwnProperty.call(source, key)) continue;

@@ -33,6 +33,7 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
   const [whatsappPhone, setWhatsappPhone] = useState("");
   const [whatsappSameAsMobile, setWhatsappSameAsMobile] = useState(false);
   const [publishContactPhones, setPublishContactPhones] = useState(false);
+  const [loadedPublishContactPhones, setLoadedPublishContactPhones] = useState(false);
   const [country, setCountry] = useState("Egypt");
   const [city, setCity] = useState("Cairo");
   const [logoUrl, setLogoUrl] = useState("");
@@ -70,6 +71,7 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
           setWhatsappPhone(p.whatsapp_phone || "");
           setWhatsappSameAsMobile(p.whatsapp_same_as_mobile === true);
           setPublishContactPhones(p.publish_contact_phones === true);
+          setLoadedPublishContactPhones(p.publish_contact_phones === true);
           setCountry(p.country || "Egypt");
           setCity(p.city || "Cairo");
           setLogoUrl(p.logo_url || "");
@@ -100,16 +102,15 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
 
     const parseList = (str: string) => str.split(",").map(s => s.trim()).filter(Boolean);
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       display_name: displayName.trim(),
       company_type: companyType,
       description: description.trim(),
       website_url: websiteUrl.trim(),
       contact_email: contactEmail.trim(),
-      mobile_phone: mobilePhone.trim(),
-      whatsapp_phone: whatsappSameAsMobile ? "" : whatsappPhone.trim(),
+      mobile_phone: mobilePhone.trim().slice(0, 32),
+      whatsapp_phone: (whatsappSameAsMobile ? "" : whatsappPhone.trim()).slice(0, 32),
       whatsapp_same_as_mobile: whatsappSameAsMobile,
-      publish_contact_phones: publishContactPhones,
       country: country.trim(),
       city: city.trim(),
       logo_url: logoUrl.trim() || null,
@@ -121,6 +122,11 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
       support_programs: parseList(supportPrograms),
       updated_at: new Date().toISOString(),
     };
+    // Only send the new attribute when the checkbox changed, so a normal save
+    // does not write an unprovisioned field and break profile edits before --apply.
+    if (publishContactPhones !== loadedPublishContactPhones) {
+      payload.publish_contact_phones = publishContactPhones;
+    }
 
     try {
       const targetSlug = companySlug || "soulpharma";
@@ -132,6 +138,7 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
       }
       await updateCompanyWorkspaceProfile(profileId, targetSlug, payload);
 
+      setLoadedPublishContactPhones(publishContactPhones);
       setMessage(t("Company profile updated successfully!", "تم تحديث الملف التعريفي للشركة بنجاح!"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not update company profile.", "تعذر تحديث الملف التعريفي للشركة."));
@@ -211,6 +218,7 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
                 type="tel"
                 value={mobilePhone}
                 onChange={e => setMobilePhone(e.target.value)}
+                maxLength={32}
                 autoComplete="tel"
               />
             </div>

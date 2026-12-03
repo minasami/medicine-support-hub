@@ -60,11 +60,15 @@ Behind the same flag. `apps/web/src/lib/b2b/company-profile-view.ts` (pure, test
   stays enabled. `unknown` (read failed) and `loading` → neutral wording with no claim about the company. Non-verified
   states relabel the button "Send request to MedS Hub team". The server response (`company_notified`) still decides the
   post-submit message, and the "not sent" message gives no reason.
-- **Manual step:** add the `publish_contact_phones` boolean (default `false`) on `industry_company_profiles` by running
-  `node scripts/provision-company-workspace-collections.mjs` (dry run), then with `--apply`. Until that attribute
-  exists, the profile form cannot save the opt-in (the update will fail on that field). Existing profiles stay hidden.
-  The `companyContact()` `is_public` check is code-only until `b2b-service` is redeployed; until then a verified but
-  non-public profile with an email may still be emailed.
+- **Manual steps (do not run until approved; order matters):**
+  1. Add the `publish_contact_phones` boolean (default `false`) on `industry_company_profiles`:
+     `node scripts/provision-company-workspace-collections.mjs` (dry run), then with `--apply`.
+  2. Redeploy `provision-company-workspace` (code only) so the function can persist the opt-in. Until this
+     redeploy, checking the box and saving will succeed but the flag will be dropped (the numbers stay hidden).
+  3. Redeploy `b2b-service` (code only) so `companyContact()` requires `is_public`. Until this redeploy, a
+     verified but non-public profile with an email may still be emailed.
+  The profile form only sends `publish_contact_phones` when the checkbox changed, so ordinary profile saves
+  keep working before step 1. Existing profiles stay hidden until a company opts in after steps 1–2.
 - Lookup is by the exact page slug (same slug the card sends and the server looks up), one `limit(1)` read. A directory
   slug with a hash suffix that differs from the profile's `company_slug` therefore shows the unverified copy, consistent
   with the server; alias matching is a separate change.
