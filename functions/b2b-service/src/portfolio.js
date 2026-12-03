@@ -8,11 +8,11 @@
  * The bundled static dataset (/data/egyptian-medicines-dataset.json) is a browser-only fallback and
  * cannot be checked here: a product that exists only there is rejected (see docs/b2b-pilot.md).
  *
- * Every lookup is ONE capped read (limit <= 2) on attributes that already have an Appwrite index
+ * Every lookup is ONE capped read (limit <= 5) on attributes that already have an Appwrite index
  * (canonical_id and company_slug on all three collections). No scans, no pagination.
  * The company and product name stored on the order come from these rows, never from client text.
  */
-import { B2BError, clip, productError } from "./access.js";
+import { B2BError, clip, parseCanonicalId, productError } from "./access.js";
 
 const LISTED_LIFECYCLES = new Set(["", "active", "published"]);
 const text = (value) => String(value ?? "").trim();
@@ -26,7 +26,7 @@ export function isListedMedicine(doc, slug) {
   return Boolean(text(doc.name_en) || text(doc.name_ar) || text(doc.product_name));
 }
 
-const sameId = (doc, canonicalId) => Number(doc?.canonical_id) === canonicalId;
+const sameId = (doc, canonicalId) => parseCanonicalId(doc?.canonical_id) === canonicalId;
 
 function fromMedicine(doc) {
   return { name: clip(text(doc.name_en) || text(doc.product_name) || text(doc.name_ar), 200), source: "medicines" };
@@ -56,7 +56,7 @@ export async function findPortfolioProduct(reader, companySlug, canonicalId) {
     if (!sameId(doc, canonicalId) || text(doc.company_slug).toLowerCase() !== slug) continue;
     let name = clip(text(doc.product_name), 200);
     if (!name) {
-      const [row] = await reader.listMedicineById(canonicalId);
+      const row = (await reader.listMedicineById(canonicalId)).find((doc) => sameId(doc, canonicalId));
       name = row ? fromMedicine(row).name : "";
     }
     if (name) return { name, canonical_id: canonicalId, source: "relationships" };
@@ -85,7 +85,8 @@ export async function resolveOrderProduct(store, order, env = {}) {
     if (!found) exists = (await store.listMedicineById(request.canonical_id)).some((doc) => sameId(doc, request.canonical_id));
   } catch (error) {
     if (error instanceof B2BError) throw error;
-    throw productError("PRODUCT_CHECK_UNAVAILABLE"); // fail closed: never accept an unverified product
+    // Fail closed: never accept an unverified product. The cause is kept so main.js can log it (never sent to the client).
+    throw Object.assign(productError("PRODUCT_CHECK_UNAVAILABLE"), { cause: error });
   }
   if (found) {
     return { product_name: found.name, product_source: "portfolio", product_canonical_id: String(found.canonical_id) };

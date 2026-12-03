@@ -69,11 +69,16 @@ Portfolio = what the company page lists, read from Appwrite, first hit wins:
 2. `company_verified_medicine_products` (`status = "active"`)
 3. `medicine_company_relationships` (empty in production today; kept for parity with the page)
 
-Each lookup is one capped read (`limit <= 2`) on attributes that are already indexed in production
-(`canonical_id` and `company_slug` on all three collections, checked read-only on 2026-12-03). No scan,
-no pagination, **no new index needed**. Reads per request: 1 for a medicines hit, up to 3 on a miss, plus 1
-on a miss to tell "no such product" from "another company's product". If Appwrite cannot be read the order is
-refused (fail closed, `503`).
+Each lookup is one capped read (`limit <= 5`, `canonical_id` + `company_slug`, `total=false`) on attributes
+that are already indexed in production (`canonical_id` and `company_slug` on all three collections, checked
+read-only on 2026-12-03). No scan, no pagination, **no new index needed**. Reads per request: 1 for a
+`medicines` hit; on a miss 3 (one per source) plus 1 to tell "no such product" (`PRODUCT_NOT_FOUND`) from
+"another company's product in `medicines`" (`PRODUCT_NOT_IN_PORTFOLIO`); +1 for a relationship row without a
+product name. If Appwrite cannot be read the order is refused (fail closed, `503`; the cause goes to the
+function log only).
+
+Parity note: the company page uses `medicine_company_relationships` *else* `medicines`; the server accepts a
+product found in **any** of the three sources. Same listing rules for `medicines` (see above).
 
 | Code | HTTP | When |
 |---|---|---|

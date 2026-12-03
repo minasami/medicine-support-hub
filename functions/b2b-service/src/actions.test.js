@@ -397,6 +397,39 @@ test("portfolio: approved company workspace products and relationship links coun
   await rejectsWith(submit(store, { product_canonical_id: "403" }), 422, "PRODUCT_NOT_FOUND");
 });
 
+test("portfolio: several retired workspace rows ahead of the active one do not hide the active product", async () => {
+  const store = storeWithCompany();
+  for (let i = 0; i < 3; i += 1) store.seedCatalog("verified", { canonical_id: 410, company_slug: "acme-pharma", commercial_name_en: `Old ${i}`, status: "retired" });
+  store.seedCatalog("verified", { canonical_id: 410, company_slug: "acme-pharma", commercial_name_en: "Current", status: "active" });
+  await submit(store, { product_canonical_id: "410" });
+  assert.equal(store._orders[0].product_name, "Current");
+});
+
+test("portfolio: odd JSON values for the product id never reach the catalog as anything but a plain id", async () => {
+  const store = storeWithCompany();
+  for (const bad of [0, false, true, null, {}, "12345 OR 1=1", "12345,777", "١٢٣٤٥"]) {
+    await assert.rejects(() => submit(store, { product_canonical_id: bad, product_name: "x y" }), (error) => ["PRODUCT_NOT_FOUND", "PRODUCT_REQUIRED", "PRODUCT_FREE_TEXT_DISABLED"].includes(error.code), JSON.stringify(bad));
+  }
+  assert.equal(store._orders.length, 0);
+});
+
+test("portfolio: a catalog outage on a later lookup also fails closed, and the cause is kept for logging only", async () => {
+  for (const method of ["listCompanyVerifiedProduct", "listCompanyRelationship", "listMedicineById"]) {
+    const store = storeWithCompany();
+    store[method] = async () => {
+      throw new Error("boom detail");
+    };
+    await assert.rejects(() => submit(store, { product_canonical_id: "99999" }), (error) => {
+      assert.equal(error.code, "PRODUCT_CHECK_UNAVAILABLE");
+      assert.equal(error.status, 503);
+      assert.equal(error.cause.message, "boom detail");
+      assert.ok(!error.message.includes("boom"));
+      return true;
+    }, method);
+    assert.equal(store._orders.length, 0);
+  }
+});
+
 test("portfolio: typed (free-text) products are rejected by default, with and without a portfolio", async () => {
   const store = storeWithCompany();
   const typed = { product_canonical_id: "", product_source: "free_text", product_name: "Some typed product 10 mg" };
@@ -429,7 +462,7 @@ test("portfolio: fails closed when the catalog cannot be read (503, nothing save
   assert.equal(store._orders.length, 0);
 });
 
-test("portfolio: Appwrite store runs one capped, indexed lookup (canonical_id + company_slug, limit <= 2), never a scan", async () => {
+test("portfolio: Appwrite store runs one capped, indexed lookup (canonical_id + company_slug, limit <= 5), never a scan", async () => {
   const calls = [];
   const request = async (path) => {
     calls.push(decodeURIComponent(path));
@@ -444,7 +477,7 @@ test("portfolio: Appwrite store runs one capped, indexed lookup (canonical_id + 
     const queries = [...path.matchAll(/queries\[\]=(\{[^&]*\})/g)].map((m) => JSON.parse(m[1]));
     assert.deepEqual(queries.filter((x) => x.method === "equal").map((x) => [x.attribute, x.values[0]]), [["canonical_id", 12345], ["company_slug", "acme-pharma"]]);
     const limit = queries.find((x) => x.method === "limit");
-    assert.ok(limit && limit.values[0] <= 2, "capped");
+    assert.ok(limit && limit.values[0] <= 5, "capped");
     assert.ok(!queries.some((x) => ["offset", "cursorAfter", "search", "contains", "startsWith"].includes(x.method)), "no pagination or unindexed search");
     assert.match(path, /total=false/);
   }

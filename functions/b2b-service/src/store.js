@@ -54,13 +54,13 @@ export function createMemoryStore() {
       return companies.find((row) => row.company_slug === slug) || null;
     },
     async listCompanyMedicine(slug, canonicalId) {
-      return catalog.medicines.filter((row) => row.company_slug === slug && Number(row.canonical_id) === canonicalId).slice(0, 2);
+      return catalog.medicines.filter((row) => row.company_slug === slug && Number(row.canonical_id) === canonicalId).slice(0, 5);
     },
     async listCompanyVerifiedProduct(slug, canonicalId) {
-      return catalog.verified.filter((row) => row.company_slug === slug && Number(row.canonical_id) === canonicalId).slice(0, 2);
+      return catalog.verified.filter((row) => row.company_slug === slug && Number(row.canonical_id) === canonicalId).slice(0, 5);
     },
     async listCompanyRelationship(slug, canonicalId) {
-      return catalog.relationships.filter((row) => row.company_slug === slug && Number(row.canonical_id) === canonicalId).slice(0, 2);
+      return catalog.relationships.filter((row) => row.company_slug === slug && Number(row.canonical_id) === canonicalId).slice(0, 5);
     },
     async listMedicineById(canonicalId) {
       return catalog.medicines.filter((row) => Number(row.canonical_id) === canonicalId).slice(0, 1);
@@ -178,14 +178,16 @@ export function createAppwriteStore(request) {
     /**
      * Portfolio reads: one capped list each, filtered by canonical_id (+ company_slug), both indexed
      * on medicines (idx_canonical_id, idx_key_company_slug), company_verified_medicine_products and
-     * medicine_company_relationships. Not scans: limit <= 2 and no offset/pagination.
+     * medicine_company_relationships. Not scans: limit <= 5 and no offset/pagination. (status is not indexed
+     * on company_verified_medicine_products, so non-active rows are filtered in code; the small limit leaves
+     * room for a few retired rows ahead of an active one.)
      */
     listCompanyMedicine: (slug, id) =>
-      list(PORTFOLIO_COLLECTIONS.medicines, [q.equal("canonical_id", id), q.equal("company_slug", slug), q.limit(2)]),
+      list(PORTFOLIO_COLLECTIONS.medicines, [q.equal("canonical_id", id), q.equal("company_slug", slug), q.limit(5)]),
     listCompanyVerifiedProduct: (slug, id) =>
-      list(PORTFOLIO_COLLECTIONS.verified, [q.equal("canonical_id", id), q.equal("company_slug", slug), q.limit(2)]),
+      list(PORTFOLIO_COLLECTIONS.verified, [q.equal("canonical_id", id), q.equal("company_slug", slug), q.limit(5)]),
     listCompanyRelationship: (slug, id) =>
-      list(PORTFOLIO_COLLECTIONS.relationships, [q.equal("canonical_id", id), q.equal("company_slug", slug), q.limit(2)]),
+      list(PORTFOLIO_COLLECTIONS.relationships, [q.equal("canonical_id", id), q.equal("company_slug", slug), q.limit(5)]),
     listMedicineById: (id) => list(PORTFOLIO_COLLECTIONS.medicines, [q.equal("canonical_id", id), q.limit(1)]),
     async getBuyerByUser(userId) {
       const rows = await list(COLLECTIONS.buyers, [q.equal("user_id", userId), q.limit(1)]);
