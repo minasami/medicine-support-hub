@@ -35,7 +35,8 @@ function makeApi(endpoint, project, key) {
       return (await call(`${docs(db, col)}?${qs}`)).documents || [];
     },
     deleteDoc: (db, col, id) => call(`${docs(db, col)}/${encodeURIComponent(id)}`, "DELETE"),
-    updateDoc: (db, col, id, data) => call(`${docs(db, col)}/${encodeURIComponent(id)}`, "PATCH", { data }),
+    updateDoc: (db, col, id, data, permissions) =>
+      call(`${docs(db, col)}/${encodeURIComponent(id)}`, "PATCH", { data, ...(Array.isArray(permissions) ? { permissions } : {}) }),
     getFile: (bucket, id) => call(`/storage/buckets/${encodeURIComponent(bucket)}/files/${encodeURIComponent(id)}`),
     deleteFile: (bucket, id) => call(`/storage/buckets/${encodeURIComponent(bucket)}/files/${encodeURIComponent(id)}`, "DELETE"),
     deleteUser: (id) => call(`/users/${encodeURIComponent(id)}`, "DELETE"),

@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   ACCOUNT_DELETION_URL,
   CONFIRM_WORD,
+  B2B_DELETED_ITEMS,
+  B2B_RETAINED_ITEMS,
   DELETED_ITEMS,
   DELETE_ACCOUNT_FUNCTION_ID,
   PRIVACY_EMAIL,
@@ -19,7 +21,7 @@ const card = readFileSync(new URL("../components/delete-account-card.tsx", impor
 
 test("every deleted/retained item and the retention text has English and Arabic", () => {
   assert.ok(DELETED_ITEMS.length >= 5 && RETAINED_ITEMS.length >= 3);
-  for (const item of [...DELETED_ITEMS, ...RETAINED_ITEMS, retentionText()]) {
+  for (const item of [...DELETED_ITEMS, ...RETAINED_ITEMS, ...B2B_DELETED_ITEMS, ...B2B_RETAINED_ITEMS, retentionText()]) {
     assert.ok(item.en.trim() && !ARABIC.test(item.en), item.en);
     assert.ok(ARABIC.test(item.ar), `missing Arabic for: ${item.en}`);
   }
@@ -130,4 +132,9 @@ test("public route, footer and privacy policy link to /account-deletion", () => 
   assert.match(layout, /href="\/account-deletion"/);
   assert.match(privacy, /href="\/account-deletion"/);
   assert.match(account, /<DeleteAccountCard/);
+});
+
+test("B2B pilot deletion items appear on the public page only behind the pilot flag", () => {
+  assert.match(page, /b2bPilotEnabled\(\) \? B2B_DELETED_ITEMS/);
+  assert.match(page, /b2bPilotEnabled\(\) \? B2B_RETAINED_ITEMS/);
 });

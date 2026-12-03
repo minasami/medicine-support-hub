@@ -41,6 +41,15 @@ export const RETAINED_ITEMS: Bilingual[] = [
   { en: "Public pharmacy listings and organization donation or stock records stay, unlinked from your account", ar: "قوائم الصيدليات العامة وسجلات التبرعات أو المخزون الخاصة بالمؤسسات تبقى بعد فصلها عن حسابك" },
 ];
 
+/** Shown on /account-deletion only while the B2B pilot flag is on (see pages/account-deletion.tsx). */
+export const B2B_DELETED_ITEMS: Bilingual[] = [
+  { en: "B2B pilot registration: business name, licence number, phone, city and your data-use consent record", ar: "تسجيل تجربة B2B: اسم النشاط ورقم الترخيص والهاتف والمدينة وسجل موافقتك على استخدام البيانات" },
+];
+
+export const B2B_RETAINED_ITEMS: Bilingual[] = [
+  { en: "B2B pilot order requests stay for accounting with your name, licence, phone, city, account and note removed; the company, product, quantity, status, agreed value and commission remain. A company that already received a request keeps its own copy", ar: "طلبات التوريد في تجربة B2B تبقى لأغراض المحاسبة بعد إزالة اسمك وترخيصك وهاتفك ومدينتك وحسابك وملاحظتك؛ وتبقى الشركة والمنتج والكمية والحالة والقيمة المتفق عليها والعمولة. والشركة التي استلمت الطلب بالفعل تحتفظ بنسختها" },
+];
+
 export function retentionText(): Bilingual {
   return {
     en: `Deletion from our live systems happens immediately when you use the in-app button, and within ${EMAIL_REQUEST_DAYS} days of verifying an emailed request. Residual copies in encrypted backups and security logs are kept for up to ${BACKUP_RETENTION_DAYS} days and then removed.`,

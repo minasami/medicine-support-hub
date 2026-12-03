@@ -18,6 +18,13 @@ export const DB = "medicine_support_hub";
 export const RX_BUCKET = "prescription-images";
 export const CONFIRM_WORD = "DELETE";
 export const DELETED_USER = "deleted-user";
+/** Replacement values for B2B order rows kept for accounting. Required attributes cannot be empty, so use markers. */
+export const B2B_ANON = Object.freeze({
+  buyer_name: "[deleted buyer]",
+  buyer_licence: "[deleted]",
+  buyer_phone: "[deleted]",
+  buyer_city: "[deleted]",
+});
 const PAGE = 100;
 const MAX_PAGES = 500;
 
@@ -35,6 +42,7 @@ export const DELETION_PLAN = Object.freeze({
     "platform_permissions role grants (user_id)",
     "professional_records (owner)",
     "drug_contributions not yet applied to the catalog (contributor_id, status other than approved/applied)",
+    "b2b_buyer_accounts B2B pilot registrations (user_id): business name, licence, phone, city, consent record",
     "the Appwrite user: email, name, password, sessions, OAuth identities, push targets and team memberships",
   ],
   anonymized: [
@@ -44,6 +52,7 @@ export const DELETION_PLAN = Object.freeze({
     "order_messages the user sent in other people's orders (for example as a pharmacist): sender_id replaced so the other party keeps their order history",
     "pharmacies owner_user_id / user_id / notify_user_id cleared; the public pharmacy listing stays",
     "donation_listings, donation_lots and manufacturer_stock_batches created_by cleared; organization records stay",
+    "b2b_order_requests B2B pilot order requests (buyer_id): buyer name, licence, phone, city, account id and note replaced; company, product, quantity and status stay, and the admin ledger row (agreed value, commission) stays with its free-text note cleared, for accounting",
   ],
 });
 
@@ -122,9 +131,9 @@ async function deleteDoc(api, collection, id, summary) {
   }
 }
 
-async function anonymize(api, collection, id, data, summary) {
+async function anonymize(api, collection, id, data, summary, permissions) {
   try {
-    await api.updateDoc(DB, collection, id, data);
+    await api.updateDoc(DB, collection, id, data, permissions);
     count(summary, collection, "anonymized");
   } catch (err) {
     if (!isNotFound(err)) throw err;
@@ -226,6 +235,31 @@ export async function deleteAccountData(api, userId) {
     await drain(api, collection, attribute, userId,
       (doc) => anonymize(api, collection, doc.$id, { [attribute]: "" }, summary), summary);
   }
+
+  // B2B pilot (collections exist only after the owner provisions them; drain skips a missing collection).
+  // Order rows are kept for accounting with the buyer identity replaced, and the user's read permission removed.
+  // The admin ledger row (same id) keeps agreed value and commission; its free-text admin note may name the buyer, so it is cleared.
+  await drain(api, "b2b_order_requests", "buyer_id", userId, async (order) => {
+    // Ledger first: once the order row no longer carries buyer_id a retry could not find it again.
+    try {
+      await api.updateDoc(DB, "b2b_order_ledger", order.$id, { admin_note: "" });
+      count(summary, "b2b_order_ledger", "anonymized");
+    } catch (err) {
+      if (!isNotFound(err)) throw err;
+    }
+    const perms = (Array.isArray(order.$permissions) ? order.$permissions : []).filter(
+      (p) => !(typeof p === "string" && p.includes(`"user:${userId}"`)),
+    );
+    await anonymize(
+      api,
+      "b2b_order_requests",
+      order.$id,
+      { buyer_id: DELETED_USER, buyer_account_id: "", ...B2B_ANON, note: "" },
+      summary,
+      perms,
+    );
+  }, summary);
+  await drain(api, "b2b_buyer_accounts", "user_id", userId, del("b2b_buyer_accounts"), summary);
 
   // Last: the Appwrite user (sessions, identities, targets, memberships go with it).
   try {
