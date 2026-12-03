@@ -46,7 +46,7 @@ No existing route is changed. The two new routes and the card exist only when th
 |---|---|---|
 | `my_b2b_status` | signed-in | own registration + last 25 own requests (no commission/admin fields) |
 | `register_buyer` | signed-in | creates/updates own registration → always `pending` |
-| `submit_order_request` | signed-in | validates, honeypot, ≤5/day, no duplicate in 10 min; rejected buyers blocked; the first request files a pending registration, afterwards every request carries the identity stored on the registration (edit it via `register_buyer`) |
+| `submit_order_request` | signed-in | validates, **verifies the product is in the company's portfolio (see below)**, honeypot, ≤5/day, no duplicate in 10 min; rejected buyers blocked; the first request files a pending registration, afterwards every request carries the identity stored on the registration (edit it via `register_buyer`) |
 | `admin_list_orders` | admin | filters status / company_slug, 25 per page, cursor |
 | `admin_update_order` | admin | status on the request; agreed value (EGP), admin note and commission = value × 0.02 (computed server-side) in the admin-only `b2b_order_ledger` |
 | `admin_list_buyers` | admin | by status, 25 per page |
@@ -54,6 +54,50 @@ No existing route is changed. The two new routes and the card exist only when th
 
 Admins: labels `admin` / `platform_admin` / `super_admin`, founder user ids, verified founder emails,
 or `B2B_ADMIN_USER_IDS`.
+
+## Product must belong to the company's portfolio (server-side)
+
+`submit_order_request` checks the product **before anything is saved** (a rejected request does not even
+file a buyer registration). The client sends a catalog id (`product_canonical_id`); the server looks it up
+for the target company and stores **its own** product name and id, never the client's text
+(`functions/b2b-service/src/portfolio.js`).
+
+Portfolio = what the company page lists, read from Appwrite, first hit wins:
+
+1. `medicines` where `canonical_id` = id **and** `company_slug` = company, and the row is listed
+   (not hidden, not merged, lifecycle empty/`active`/`published`; same rule as `company-portfolio.ts`)
+2. `company_verified_medicine_products` (`status = "active"`)
+3. `medicine_company_relationships` (empty in production today; kept for parity with the page)
+
+Each lookup is one capped read (`limit <= 5`, `canonical_id` + `company_slug`, `total=false`) on attributes
+that are already indexed in production (`canonical_id` and `company_slug` on all three collections, checked
+read-only on 2026-12-03). No scan, no pagination, **no new index needed**. Reads per request: 1 for a
+`medicines` hit; on a miss 3 (one per source) plus 1 to tell "no such product" (`PRODUCT_NOT_FOUND`) from
+"another company's product in `medicines`" (`PRODUCT_NOT_IN_PORTFOLIO`); +1 for a relationship row without a
+product name. If Appwrite cannot be read the order is refused (fail closed, `503`; the cause goes to the
+function log only).
+
+Parity note: the company page uses `medicine_company_relationships` *else* `medicines`; the server accepts a
+product found in **any** of the three sources. Same listing rules for `medicines` (see above).
+
+| Code | HTTP | When |
+|---|---|---|
+| `PRODUCT_REQUIRED` | 400 | no product id and no usable product |
+| `PRODUCT_NOT_FOUND` | 422 | id is malformed or not in the catalog |
+| `PRODUCT_NOT_IN_PORTFOLIO` | 422 | product exists but is not in this company's portfolio |
+| `PRODUCT_FREE_TEXT_DISABLED` | 400 | typed product name while typed names are not enabled |
+| `PRODUCT_CHECK_UNAVAILABLE` | 503 | the catalog lookup itself failed |
+
+Responses carry `error` (English), `error_ar` (Arabic) and `error_code`; the card shows the one for the
+current UI language.
+
+**Typed ("free text") products:** rejected by default. `B2B_ALLOW_FREE_TEXT_PRODUCTS=true` on the
+function enables them (stored with `product_source = "free_text"`, no id); the web card only shows
+"Other (type the name)" when `VITE_B2B_ALLOW_FREE_TEXT_PRODUCTS=true` (UI hint only, the server decides).
+
+**Known gap:** the bundled static dataset (`/data/egyptian-medicines-dataset.json`) is a browser-only
+fallback for the company page. A product that exists only there is not in Appwrite and is rejected.
+The card offers only products with a numeric catalog id.
 
 ## Permissions
 

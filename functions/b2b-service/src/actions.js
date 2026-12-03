@@ -22,6 +22,7 @@ import {
   validateOrder,
 } from "./access.js";
 import { adminInbox, sendOrderEmail } from "./notify.js";
+import { resolveOrderProduct } from "./portfolio.js";
 
 const pageSize = (value, max = 50) => Math.max(1, Math.min(max, Number.parseInt(String(value ?? ""), 10) || 25));
 
@@ -70,7 +71,10 @@ function adminBuyerView(row) {
 async function submitOrder(store, body, account, env, fetchImpl) {
   const user = requireUser(account);
   if (isHoneypotTripped(body)) throw new B2BError(400, "The request could not be sent.");
-  const order = validateOrder(body);
+  const shape = validateOrder(body);
+  // Server-side portfolio check before anything is saved (including the first-time registration):
+  // the stored product name and id come from the company's portfolio in Appwrite, not from the client.
+  const order = { ...shape, ...(await resolveOrderProduct(store, shape, env)) };
   const recent = await store.listOrdersByBuyer(user.$id, 10);
   checkRateLimit(recent, order, store.now());
 
