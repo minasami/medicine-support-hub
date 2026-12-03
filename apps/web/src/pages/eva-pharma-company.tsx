@@ -14,7 +14,10 @@ import {
 } from "lucide-react";
 import { EntitySocialPanel } from "@/components/entity-social-panel";
 import { B2BOrderRequestCard } from "@/components/b2b-order-request-card";
+import { CompanyContactCard } from "@/components/company-contact-card";
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { toPublicCompanyContact, type CompanyProfileState, type PublicCompanyContact } from "@/lib/b2b/company-profile-view";
+import { lookupPublicCompanyProfile } from "@/lib/company-workspace-catalog";
 import { PublicKnowledgePanel } from "@/components/public-knowledge-panel";
 import { ShareContributeActions } from "@/components/share-contribute-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -62,6 +65,21 @@ export default function EvaPharmaCompanyPage() {
   const source = getFallbackSourceProfile("eva-pharma")!;
   const official = getFallbackOfficialProfile("eva-pharma")!;
   const [products, setProducts] = useState<ProductRow[]>([]);
+  // B2B pilot only: one capped Appwrite read of the verified + public profile (never the static fallback above).
+  const [profileState, setProfileState] = useState<CompanyProfileState>("unknown");
+  const [publicContact, setPublicContact] = useState<PublicCompanyContact | null>(null);
+  useEffect(() => {
+    if (!B2B_PILOT_ON) return;
+    let cancelled = false;
+    void lookupPublicCompanyProfile("eva-pharma").then((lookup) => {
+      if (cancelled) return;
+      setProfileState(lookup.state);
+      setPublicContact(toPublicCompanyContact(lookup.profile));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -328,10 +346,12 @@ export default function EvaPharmaCompanyPage() {
       </section>
 
       {B2B_PILOT_ON ? (
-        <div className="mt-8">
+        <div className="mt-8 space-y-6">
+          <CompanyContactCard contact={publicContact} state={profileState} />
           <B2BOrderRequestCard
             companySlug="eva-pharma"
             companyName={official.display_name}
+            companyState={profileState}
             products={products.map((p) => ({ id: String(p.id || ""), name: p.product_name }))}
           />
         </div>

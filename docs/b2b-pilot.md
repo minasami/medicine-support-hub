@@ -40,6 +40,25 @@ contract with each company.
 
 No existing route is changed. The two new routes and the card exist only when the flag is `true`.
 
+## Company contact block and unverified-company copy
+
+Behind the same flag. `apps/web/src/lib/b2b/company-profile-view.ts` (pure, tested with `pnpm run test:b2b-company-profile`).
+
+- **Contact block** (`company-contact-card.tsx`, on `/companies/:slug` and `/companies/eva-pharma`): address, email, phone, WhatsApp
+  and website from the Appwrite `industry_company_profiles` row, **only** when `verification_status === "verified"` AND
+  `is_public === true`. Each field is validated (email shape, 7-15 digit phone, http(s) website without credentials);
+  an absent or invalid field is omitted, never replaced by a placeholder. No row, or nothing publishable → an empty-state message.
+  The built-in fallback profiles and browser-stored profile edits are never used for contact data.
+- **Order card copy** follows what `b2b-service` really does: it emails the company only when the profile is verified
+  (`companyContact()` in `functions/b2b-service/src/access.js`). `verified` → existing copy. `unverified` (read worked, no
+  verified public profile for that exact slug) → "goes to the MedS Hub team only, not sent to the company automatically",
+  button "Send request to MedS Hub team". `unknown` (read failed) → neutral wording that makes no claim about the company.
+  The server response (`company_notified`) still decides the post-submit message. Submit stays enabled: the request is
+  saved and the admin is told, exactly as before.
+- Lookup is by the exact page slug (same slug the card sends and the server looks up), one `limit(1)` read. A directory
+  slug with a hash suffix that differs from the profile's `company_slug` therefore shows the unverified copy, consistent
+  with the server; alias matching is a separate change.
+
 ## Actions (`b2b-service`)
 
 | Action | Who | Notes |

@@ -76,6 +76,7 @@
     "test:organization-member-controls": "node --experimental-strip-types --test apps/web/src/lib/organization-member-controls.test.ts",
     "test:company-portfolio": "node --experimental-strip-types --test apps/web/src/lib/company-portfolio.test.ts",
     "test:company-directory": "node --experimental-strip-types --test apps/web/src/lib/company-directory.test.ts",
+    "test:b2b-company-profile": "node --experimental-strip-types --test apps/web/src/lib/b2b/company-profile-view.test.ts",
     "test:company-directory-admin": "node --experimental-strip-types --test functions/company-directory-admin/src/actions.test.js apps/web/src/lib/company-directory.test.ts",
     "test:connector": "node --experimental-strip-types --test functions/connector-service/src/actions.test.js",
     "test:b2b": "node --experimental-strip-types --test functions/b2b-service/src/actions.test.js apps/web/src/lib/b2b/rules.test.ts scripts/tests/b2b-pilot.test.mjs",
