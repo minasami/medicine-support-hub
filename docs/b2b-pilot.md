@@ -97,7 +97,16 @@ function enables them (stored with `product_source = "free_text"`, no id); the w
 
 **Known gap:** the bundled static dataset (`/data/egyptian-medicines-dataset.json`) is a browser-only
 fallback for the company page. A product that exists only there is not in Appwrite and is rejected.
-The card offers only products with a numeric catalog id.
+The card offers only products with a numeric catalog id, and (with the pilot on) never offers rows that
+came from the bundled dataset (their ids can collide with other live products).
+
+**What the order picker lists (pilot on).** The company page (`entity-detail.tsx`) and the EVA page list, in
+this order: (1) the company's own approved products (`company_verified_medicine_products`, `status = active`,
+read by the indexed `company_slug`, 100 per page, "Load more" pages on), then (2) the live public catalog
+(`medicine_company_relationships`, else `medicines` by `company_slug`, unchanged). A product that is in both
+is listed once, by `canonical_id` (the identity the server check uses), as the company's own row (it keeps the
+public price). The public catalog is the fallback when the own portfolio is empty. With the pilot off the page
+makes no extra read and shows what it showed before. The server check is unchanged.
 
 ## Permissions
 
