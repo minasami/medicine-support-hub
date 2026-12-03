@@ -464,7 +464,8 @@
       "path": "functions/b2b-service",
       "scopes": [
         "documents.read",
-        "documents.write"
+        "documents.write",
+        "messages.write"
       ],
       "autoDeploy": false
     },

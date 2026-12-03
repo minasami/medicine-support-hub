@@ -1,11 +1,31 @@
 /**
- * Order-request emails through Resend (same provider path as provision-company-workspace/notify-email.js).
- * RESEND_API_KEY is an Appwrite function variable. A missing key or provider error returns
- * { sent:false } and never throws, so the saved request is never lost because of email.
+ * Order-request emails through Appwrite Messaging, same REST path as
+ * functions/pharmalink-service/src/notify.js `restNotifier`
+ * (POST /messaging/messages/email with the function's scoped API key).
+ *
+ * Recipients use the official `emails[]` field so the admin inbox and company
+ * contact can be raw addresses (they are not necessarily Appwrite user ids;
+ * pharmalink sends to `users[]` because those recipients already have accounts).
+ * `emails[]` and `replyToEmail` are documented on Appwrite Cloud 2.7.2
+ * (this project's endpoint reports that version).
+ *
+ * From-address: createEmail has no per-message `from`. The sender is the enabled
+ * Messaging email provider in the Appwrite Console. `B2B_FROM_EMAIL` is still
+ * required (same gate as before) and must match that provider's sender
+ * (b2b@medicinesupport.app). It is not sent in the API body.
+ *
+ * Reply-To: createEmail accepts `replyToEmail`. `B2B_REPLY_TO_EMAIL` (fallback
+ * `CARE_NETWORK_SUPPORT_EMAIL`) is passed there — same value as the old Resend
+ * `reply_to`.
+ *
+ * A missing endpoint/project/key/from or a provider error returns { sent:false }
+ * and never throws, so the saved request is never lost because of email.
  *
  * Fixed EN/AR templates. Buyer-typed text is escaped, single-lined and length-capped.
  * Copy states clearly that MedS Hub does not sell, price or invoice medicines.
  */
+
+import { randomBytes } from "node:crypto";
 
 const SITE = "https://medicinesupport.app";
 
@@ -73,27 +93,51 @@ export function orderEmailSubject(order, audience) {
   return oneLine(`${base} — ${order.product_name} × ${order.quantity}`, 160);
 }
 
+/** Bare address from "Name <email>" or a raw email. Empty if it is not a usable address. */
+export function bareEmail(value) {
+  const raw = oneLine(value, 254);
+  const angled = raw.match(/<([^>]+)>/);
+  const candidate = (angled ? angled[1] : raw).trim().toLowerCase();
+  // Same shape as companyContact(): local-part @ domain with a dot, no spaces or quotes.
+  if (!/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(candidate) || candidate.length > 254) return "";
+  return candidate;
+}
+
+function messagingMessageId() {
+  return `b2b${randomBytes(16).toString("hex")}`.slice(0, 36);
+}
+
 export async function sendOrderEmail(env, order, audience, to, fetchImpl = globalThis.fetch) {
-  const key = String(env.RESEND_API_KEY || "");
-  const from = String(env.B2B_FROM_EMAIL || env.COMPANY_APPROVAL_FROM_EMAIL || "");
-  const replyTo = String(env.B2B_REPLY_TO_EMAIL || env.CARE_NETWORK_SUPPORT_EMAIL || "");
-  const recipient = oneLine(to, 254).toLowerCase();
-  if (!recipient || !recipient.includes("@")) return { sent: false, reason: "missing_recipient" };
-  if (!key || !from) return { sent: false, reason: "email_not_configured" };
+  const recipient = bareEmail(to);
+  if (!recipient) return { sent: false, reason: "missing_recipient" };
+  const endpoint = (String(env.APPWRITE_FUNCTION_API_ENDPOINT || "").trim() || String(env.APPWRITE_ENDPOINT || "").trim()).replace(/\/+$/, "");
+  const project = String(env.APPWRITE_FUNCTION_PROJECT_ID || "").trim() || String(env.APPWRITE_PROJECT_ID || "").trim();
+  // Prefer the dynamic scoped key (forwarded from x-appwrite-key by main.js) over a static APPWRITE_API_KEY.
+  const key = String(env.APPWRITE_FUNCTION_API_KEY || "").trim() || String(env.APPWRITE_API_KEY || "").trim();
+  const from = String(env.B2B_FROM_EMAIL || "").trim() || String(env.COMPANY_APPROVAL_FROM_EMAIL || "").trim();
+  const replyTo = bareEmail(env.B2B_REPLY_TO_EMAIL || "") || bareEmail(env.CARE_NETWORK_SUPPORT_EMAIL || "");
+  // `from` is a configuration gate only — createEmail has no per-message from field.
+  if (!endpoint || !project || !key || !from) return { sent: false, reason: "email_not_configured" };
   const siteUrl = String(env.PUBLIC_SITE_URL || SITE).replace(/\/+$/, "");
+  const body = {
+    messageId: messagingMessageId(),
+    subject: orderEmailSubject(order, audience),
+    content: orderEmailHtml(order, audience, siteUrl),
+    html: true,
+    emails: [recipient],
+    ...(replyTo ? { replyToEmail: replyTo } : {}),
+  };
   try {
-    const response = await fetchImpl("https://api.resend.com/emails", {
+    const response = await fetchImpl(`${endpoint}/messaging/messages/email`, {
       method: "POST",
       // Bounded so a slow provider cannot push the function past its 30 s timeout after the request is saved.
       ...(typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {}),
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from,
-        to: [recipient],
-        ...(replyTo ? { reply_to: replyTo } : {}),
-        subject: orderEmailSubject(order, audience),
-        html: orderEmailHtml(order, audience, siteUrl),
-      }),
+      headers: {
+        "content-type": "application/json",
+        "x-appwrite-project": project,
+        "x-appwrite-key": key,
+      },
+      body: JSON.stringify(body),
     });
     return response.ok ? { sent: true } : { sent: false, reason: "email_failed" };
   } catch {

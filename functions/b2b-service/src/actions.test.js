@@ -54,7 +54,13 @@ function mailer() {
   };
   return { sent, fetchImpl };
 }
-const mailEnv = { RESEND_API_KEY: "re_test_key_1234567890", B2B_FROM_EMAIL: "MedS Hub <b2b@example.com>", B2B_ADMIN_EMAIL: "admin@example.com" };
+const mailEnv = {
+  APPWRITE_ENDPOINT: "https://example.cloud.appwrite.io/v1",
+  APPWRITE_PROJECT_ID: "proj_test",
+  APPWRITE_API_KEY: "fn_test_key",
+  B2B_FROM_EMAIL: "b2b@medicinesupport.app",
+  B2B_ADMIN_EMAIL: "admin@example.com",
+};
 
 function storeWithCompany(profile = {}) {
   const store = createMemoryStore();
@@ -92,7 +98,8 @@ test("submit saves a new request, files a pending registration, emails admin + v
   assert.equal(store._buyers[0].status, "pending");
   // Registrations are admin-only documents; buyers read theirs through my_b2b_status.
   assert.deepEqual(store._buyers[0].$permissions, [`read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")']);
-  assert.deepEqual(sent.map((m) => m.body.to[0]).sort(), ["admin@example.com", "orders@acme.example"]);
+  assert.deepEqual(sent.map((m) => m.body.emails[0]).sort(), ["admin@example.com", "orders@acme.example"]);
+  assert.ok(sent.every((m) => m.url.endsWith("/messaging/messages/email") && !/resend/i.test(m.url) && m.body.from === undefined));
   // Request shape returned to the buyer has no commission/admin fields.
   assert.equal("commission_due_egp" in out.request, false);
 });
@@ -102,7 +109,7 @@ test("unverified company: no company email and no company team read", async () =
   const { sent, fetchImpl } = mailer();
   const out = await handleAction(store, "submit_order_request", orderBody(), buyer, mailEnv, fetchImpl);
   assert.equal(out.company_notified, false);
-  assert.deepEqual(sent.map((m) => m.body.to[0]), ["admin@example.com"]);
+  assert.deepEqual(sent.map((m) => m.body.emails[0]), ["admin@example.com"]);
   assert.equal(store._orders[0].$permissions.length, 3);
 });
 

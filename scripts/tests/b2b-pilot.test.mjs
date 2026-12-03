@@ -69,7 +69,7 @@ test("appwrite.json registers b2b-service with autoDeploy:false, no schedule, mi
   assert.equal(fn.autoDeploy, false);
   assert.equal(fn.schedule, "");
   assert.deepEqual(fn.execute, ["users"]);
-  assert.deepEqual([...fn.scopes].sort(), ["documents.read", "documents.write"]);
+  assert.deepEqual([...fn.scopes].sort(), ["documents.read", "documents.write", "messages.write"]);
 });
 
 test("consent version matches between the web copy and the function, and the schema stores consent evidence", () => {

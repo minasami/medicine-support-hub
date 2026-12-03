@@ -1,6 +1,6 @@
 import { handleAction } from "./actions.js";
 import { B2BError, corsHeadersFor, jwtFromHeaders } from "./access.js";
-import { apiKeyFrom, createAppwriteStore, createRequester, endpointOf, projectOf } from "./store.js";
+import { apiKeyFrom, createAppwriteStore, createRequester, endpointOf, envWithFunctionKey, projectOf } from "./store.js";
 
 async function fetchAccount(endpoint, project, jwt) {
   if (!jwt || !endpoint || !project) return null;
@@ -73,7 +73,8 @@ export default async ({ req, res, log, error }) => {
     const store = createAppwriteStore(createRequester({ endpoint, project, key }));
     // Caller teams are fetched lazily: only the company_* actions call this.
     const ctx = { callerTeamIds: () => fetchCallerTeamIds(endpoint, project, jwt, log) };
-    const result = await handleAction(store, body.action, body, account, process.env, globalThis.fetch, ctx);
+    // The scoped key arrives on x-appwrite-key, not always as APPWRITE_FUNCTION_API_KEY.
+    const result = await handleAction(store, body.action, body, account, envWithFunctionKey(process.env, req.headers), globalThis.fetch, ctx);
     return res.json(result, 200, CORS);
   } catch (err) {
     const status = Number(err?.status || 500);

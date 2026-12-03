@@ -262,6 +262,13 @@ export function apiKeyFrom(headers, env = process.env) {
   return String(lowerHeaders(headers)["x-appwrite-key"] || env.APPWRITE_API_KEY || env.APPWRITE_FUNCTION_API_KEY || "");
 }
 
+/** Copy the request's scoped key into env so Messaging can use it without seeing request headers.
+ *  Only the header is copied; existing APPWRITE_FUNCTION_API_KEY is left alone when the header is absent. */
+export function envWithFunctionKey(env, headers) {
+  const headerKey = String(lowerHeaders(headers)["x-appwrite-key"] || "").trim();
+  return headerKey ? { ...env, APPWRITE_FUNCTION_API_KEY: headerKey } : env;
+}
+
 export function createRequester({ endpoint, project, key, fetchImpl = globalThis.fetch }) {
   return async function request(path, { method = "GET", data } = {}) {
     if (!endpoint || !project || !key) {

@@ -118,10 +118,26 @@ Never `any` / `users` / `guests`; no client create/update/delete.
    `APPWRITE_API_KEY=… node scripts/provision-b2b-collections.mjs --apply` (waits for attributes, exits non-zero if an index fails).
 2. **Create + deploy the function** (it is `autoDeploy:false`, so merging does not deploy it):
    `node scripts/deploy-appwrite-functions.mjs --only b2b-service --ensure` (or the Deploy Appwrite
-   Functions workflow with `only=b2b-service`). Scopes: `documents.read`, `documents.write`.
-3. **Function variables** in Appwrite: `RESEND_API_KEY`, `B2B_FROM_EMAIL` (a Resend-verified sender on
-   the MedS Hub domain), `B2B_ADMIN_EMAIL`, optional `B2B_REPLY_TO_EMAIL`, `B2B_ADMIN_USER_IDS`.
-   Without them requests are still saved; emails report `sent:false` and the admin table shows "not emailed".
+   Functions workflow with `only=b2b-service`). Scopes: `documents.read`, `documents.write`,
+   `messages.write` (`messages.write` is required to create Messaging emails; no `users.read` /
+   `targets.write` — recipients go in `emails[]`, not as Appwrite users or targets). Updating
+   scopes takes effect only when the function is next deployed (do not deploy from this PR).
+3. **Function variables** in Appwrite: `B2B_FROM_EMAIL` (must be `b2b@medicinesupport.app` and
+   must match the sender on the enabled Appwrite Messaging email provider — createEmail has no
+   per-message `from`; falls back to `COMPANY_APPROVAL_FROM_EMAIL`), `B2B_ADMIN_EMAIL`, optional `B2B_REPLY_TO_EMAIL` (sent as Messaging
+   `replyToEmail`; falls back to `CARE_NETWORK_SUPPORT_EMAIL`), `B2B_ADMIN_USER_IDS`.
+   `RESEND_API_KEY` is no longer used by `b2b-service` and can be removed from this function after
+   the Messaging redeploy. The runtime supplies `APPWRITE_FUNCTION_API_ENDPOINT` and
+   `APPWRITE_FUNCTION_PROJECT_ID`. The scoped API key (`messages.write`) arrives on the
+   `x-appwrite-key` request header; `main.js` copies it into `APPWRITE_FUNCTION_API_KEY` before
+   sending mail (it is not always present as an env var). Without the variables, the key, or a
+   configured provider, requests are still saved; emails report `sent:false` and the admin table
+   shows "not emailed".
+3b. **Messaging provider** (Console, not a function variable): Messaging → Providers → add or
+    edit an email provider (SMTP, Resend, Mailgun, Sendgrid, SES, or Bird). Set the sender email
+    to `b2b@medicinesupport.app` and verify the domain with that provider. If another enabled
+    email provider already exists with a different sender, confirm which one Appwrite will use —
+    createEmail cannot pick a provider or override `from` per message.
 4. **Company contacts**: only companies with `verification_status = "verified"` and a valid
    `contact_email` in `industry_company_profiles` are emailed. Others are forwarded manually by the admin.
 5. **Web flag**: set `VITE_B2B_PILOT_ENABLED=true` in the Appwrite Site build env and rebuild.
