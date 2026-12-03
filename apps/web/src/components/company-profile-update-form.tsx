@@ -240,6 +240,7 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
                     type="tel"
                     value={whatsappPhone}
                     onChange={e => setWhatsappPhone(e.target.value)}
+                    maxLength={32}
                   />
                 </div>
               )}
