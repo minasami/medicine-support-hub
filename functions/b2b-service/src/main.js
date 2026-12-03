@@ -55,6 +55,7 @@ export default async ({ req, res, log, error }) => {
     // Log the action and status only; never log buyer phone or licence data.
     if (status >= 500) error?.(`b2b-service ${String(body.action || "").slice(0, 40)} failed: ${err?.message || message}`);
     else log?.(`b2b-service ${String(body.action || "").slice(0, 40)} -> ${status}`);
-    return res.json({ ok: false, error: message }, status, CORS);
+    const coded = err instanceof B2BError && err.code ? { error_code: err.code, error_ar: err.messageAr } : {};
+    return res.json({ ok: false, error: message, ...coded }, status, CORS);
   }
 };
