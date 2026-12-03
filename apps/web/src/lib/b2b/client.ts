@@ -30,16 +30,34 @@ async function run(action: string, body: Record<string, unknown>) {
   return { status: Number(exec.responseStatusCode || 0), parsed };
 }
 
+/** Error from b2b-service. `code` is a stable machine code (e.g. PRODUCT_NOT_IN_PORTFOLIO) when the server set one. */
+export class B2BRequestError extends Error {
+  code: string;
+  messageAr: string;
+  constructor(message: string, code = "", messageAr = "") {
+    super(message);
+    this.name = "B2BRequestError";
+    this.code = code;
+    this.messageAr = messageAr;
+  }
+  /** Localized text for the UI: Arabic when the server sent one and the UI is Arabic. */
+  localized(language: string): string {
+    return language === "ar" && this.messageAr ? this.messageAr : this.message;
+  }
+}
+
 export async function executeB2B<T = Record<string, unknown>>(
   action: string,
   body: Record<string, unknown> = {},
 ): Promise<T> {
   const { status, parsed } = await run(action, body);
   if (status !== 200 || parsed.ok !== true) {
-    throw new Error(
+    throw new B2BRequestError(
       typeof parsed.error === "string"
         ? parsed.error
         : "Request failed. Nothing was saved.",
+      typeof parsed.error_code === "string" ? parsed.error_code : "",
+      typeof parsed.error_ar === "string" ? parsed.error_ar : "",
     );
   }
   return parsed as T;

@@ -158,6 +158,7 @@ const PHARMALINK_ADMIN_QUEUE_ON = pharmalinkAdminQueueEnabled();
 // B2B order-request pilot — new routes only, registered when VITE_B2B_PILOT_ENABLED=true.
 const B2BRegisterPage = lazy(() => import("@/pages/b2b-register"));
 const AdminB2BPage = lazy(() => import("@/pages/admin-b2b"));
+const CompanyB2BPage = lazy(() => import("@/pages/company-b2b"));
 const B2B_PILOT_ON = b2bPilotEnabled();
 const AdminNotifications = lazy(() => import("@/pages/admin-notifications"));
 const AdminCommunity = lazy(() => import("@/pages/admin-community"));
@@ -294,6 +295,7 @@ export function AppRouter() {
         <Route path="/connector/inquiries" component={ConnectorInquiriesPage} />
         <Route path="/connector/business" component={ConnectorB2BPage} />
         {B2B_PILOT_ON ? <Route path="/b2b/register" component={B2BRegisterPage} /> : null}
+        {B2B_PILOT_ON ? <Route path="/company/b2b" component={CompanyB2BPage} /> : null}
         <Route path="/combinations" component={CombinationAnalyticsPage} />
         <Route path="/regimens" component={CombinationAnalyticsPage} />
         <Route path="/scan" component={BarcodeScanPage} />
