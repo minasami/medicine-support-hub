@@ -1,5 +1,5 @@
 /**
- * "3e. B2B pilot" section of /privacy. Rendered only when VITE_B2B_PILOT_ENABLED=true, so the
+ * "3f. B2B pilot" section of /privacy. Rendered only when VITE_B2B_PILOT_ENABLED=true, so the
  * public policy never describes a pilot that is not live. Every paragraph is the SAME text shown on
  * the registration and order forms (lib/b2b/rules.ts), so the notice, the consent and the policy cannot drift.
  * The retention period in that text NEEDS LEGAL REVIEW (see rules.ts).
@@ -24,8 +24,8 @@ export function B2BPrivacySection() {
     <section className="space-y-3">
       <h2 className="text-lg font-bold text-foreground">
         {t(
-          "3e. B2B Pilot: Pharmacies and Distributors",
-          "٣هـ. تجربة B2B: الصيدليات والمخازن",
+          "3f. B2B Pilot: Pharmacies and Distributors",
+          "٣و. تجربة B2B: الصيدليات والمخازن",
         )}
       </h2>
       <p>{t(...B2B_DATA_USE_COLLECT)}</p>

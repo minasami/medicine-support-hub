@@ -230,8 +230,6 @@ export default function PrivacyPolicyPage() {
           </p>
         </section>
 
-        <B2BPrivacySection />
-
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-foreground">
             {t("3e. Children", "٣هـ. الأطفال")}
@@ -243,6 +241,8 @@ export default function PrivacyPolicyPage() {
             )}
           </p>
         </section>
+
+        <B2BPrivacySection />
 
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-foreground">

@@ -196,7 +196,7 @@ Law 151/2020 rights (access, correction, deletion, withdraw, object), retention,
 contact. MedS Hub is stated as not a seller. The licence-declaration checkbox is
 separate from data-use consent.
 
-The same paragraphs are rendered as section 3e of `/privacy` (`B2BPrivacySection`) and as extra items on
+The same paragraphs are rendered as section 3f of `/privacy` (after 3e Children) (`B2BPrivacySection`) and as extra items on
 `/account-deletion`, **only while `VITE_B2B_PILOT_ENABLED=true`**, so the public policy never describes a pilot
 that is not live and the three places cannot drift.
 
