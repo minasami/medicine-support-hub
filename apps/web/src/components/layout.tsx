@@ -12,6 +12,8 @@ import {
   PlatformDiscovery,
 } from "@/components/platform-discovery";
 import { prefetchCanonicalIdMap } from "@/lib/canonical-id-map";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { publicB2bNavItem } from "@/lib/b2b/nav";
 import { CanonicalMapStatusBanner } from "@/components/canonical-map-status-banner";
 import { platformLogoUrl } from "@/lib/brand-assets";
 import {
@@ -85,6 +87,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isPublicPage = !isStaffPage;
   const roleHome = role ? ROLE_HOME[role] : undefined;
   // Horizontal strip: consumer-critical only (full set remains in sidebar drawer).
+  // Dead /marketplace is omitted when the B2B pilot is off (it shows LegacyUnavailable).
+  const b2bNav = publicB2bNavItem(b2bPilotEnabled());
   const publicNav = [
     { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية" },
     { href: "/scan", labelEn: "Scan", labelAr: "مسح" },
@@ -92,7 +96,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/world-search", labelEn: "World", labelAr: "عالمي" },
     { href: "/formulas", labelEn: "Formulas", labelAr: "حليب" },
     { href: "/companies", labelEn: "Companies", labelAr: "الشركات" },
-    { href: "/marketplace", labelEn: "Marketplace", labelAr: "السوق" },
+    ...(b2bNav ? [b2bNav] : []),
     { href: "/request", labelEn: "Request", labelAr: "طلب دعم" },
   ];
 

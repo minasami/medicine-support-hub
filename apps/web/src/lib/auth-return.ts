@@ -53,3 +53,17 @@ export function authHref(
     ? `${authPath}?next=${encodeURIComponent(safeDestination)}`
     : authPath;
 }
+
+/** Sign-in entry used by public pages (`/login` is PatientAuthPage). */
+export function loginNextHref(destination?: string | null) {
+  const raw =
+    destination === undefined
+      ? typeof window !== "undefined"
+        ? currentInternalPath()
+        : null
+      : destination;
+  const safeDestination = safeInternalPath(raw);
+  return safeDestination
+    ? `/login?next=${encodeURIComponent(safeDestination)}`
+    : "/login";
+}

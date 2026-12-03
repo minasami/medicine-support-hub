@@ -48,6 +48,8 @@ import {
 import { FALLBACK_OFFICIAL_VERIFICATION_STATUS, getFallbackOfficialProfile, isSoulPharmaSlug } from "@/lib/company-profile-fallbacks";
 import { lookupPublicCompanyProfile, loadCompanyMedicinesPage, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
 import { filterCompanyPortfolioRows, shouldUseCatalogMedicines } from "@/lib/company-portfolio";
+import { combinedPortfolioTotal, mergePortfolioRows } from "@/lib/company-verified-portfolio";
+import { loadCompanyVerifiedProductsPage } from "@/lib/company-verified-portfolio-cloud";
 import {
   medicineCompanyRoleLabel,
   type MedicineCompanyRole,
@@ -146,6 +148,8 @@ interface Product {
   name_ar?: string | null;
   drug_content_summary?: string | null;
   total_count?: number;
+  /** Company page only: where the row's canonical id comes from. Only live rows can pass the server portfolio check. */
+  id_source?: "live_db" | "static_dataset";
 }
 
 interface CanonicalGenericProduct {
@@ -169,6 +173,8 @@ interface CanonicalDiseaseFacet {
 }
 
 const PAGE_SIZE = 60;
+/** One capped read of the company's own approved products (company_verified_medicine_products). */
+const VERIFIED_PAGE_SIZE = 100;
 const encode = (value: string) => encodeURIComponent(value);
 const list = (value: string[] | null | undefined) =>
   Array.isArray(value) ? value.filter(Boolean) : [];
@@ -261,6 +267,10 @@ export default function EntityDetail() {
   const [hasMoreProducts, setHasMoreProducts] = useState(false);
   const [portfolioOffset, setPortfolioOffset] = useState(0);
   const portfolioSourceRef = useRef<"relationships" | "medicines" | "static" | null>(null);
+  // Own approved portfolio (company_verified_medicine_products) is paged separately from the public catalog.
+  const verifiedPageRef = useRef({ offset: 0, more: false, total: 0 });
+  const catalogMoreRef = useRef(false);
+  const duplicatesRef = useRef(0);
 
   async function loadCompanyProducts(
     companySlug: string,
@@ -274,6 +284,12 @@ export default function EntityDetail() {
       let nextOffset = offset;
       let hasMore = false;
       const source = append ? portfolioSourceRef.current : null;
+      if (!append) {
+        verifiedPageRef.current = { offset: 0, more: false, total: 0 };
+        catalogMoreRef.current = false;
+        duplicatesRef.current = 0;
+      }
+      const runCatalog = !append || catalogMoreRef.current;
 
       const toProduct = (row: {
         canonical_id?: number | string | null;
@@ -304,9 +320,28 @@ export default function EntityDetail() {
         company_slug: companySlug,
         generic_name: null,
         total_count: total,
+        id_source: idSource ?? "live_db",
       });
 
-      if (!source || source === "relationships") {
+      // The company's own approved products come first (and are what the B2B order picker lists).
+      let verifiedRows: Product[] = [];
+      // Pilot only: with VITE_B2B_PILOT_ENABLED off the page reads and shows exactly what it did before.
+      if (B2B_PILOT_ON && (!append || verifiedPageRef.current.more)) {
+        try {
+          const vpage = await loadCompanyVerifiedProductsPage(companySlug, verifiedPageRef.current.offset, VERIFIED_PAGE_SIZE);
+          verifiedPageRef.current = {
+            offset: verifiedPageRef.current.offset + vpage.rawFetched,
+            more: vpage.hasMore,
+            total: append ? Math.max(verifiedPageRef.current.total, vpage.total) : vpage.total,
+          };
+          verifiedRows = vpage.products.map((row) => toProduct(row, vpage.total, "live_db"));
+        } catch {
+          /* the public catalog below still loads */
+          verifiedPageRef.current = { ...verifiedPageRef.current, more: false };
+        }
+      }
+
+      if (runCatalog && (!source || source === "relationships")) {
         try {
           const page = await loadCompanyRelationshipPage(companySlug, offset, PAGE_SIZE);
           relationshipCount = page.fetched;
@@ -321,7 +356,7 @@ export default function EntityDetail() {
         }
       }
 
-      if (relationshipCount === 0 && source !== "relationships" && source !== "static") {
+      if (runCatalog && relationshipCount === 0 && source !== "relationships" && source !== "static") {
         try {
           const page = await loadCompanyMedicinesPage(companySlug, offset, PAGE_SIZE);
           if (shouldUseCatalogMedicines(relationshipCount, page.fetched, page.rawFetched)) {
@@ -336,7 +371,8 @@ export default function EntityDetail() {
         }
       }
 
-      if (relationshipCount === 0 && offset === 0) {
+      // The bundled static dataset is only a last resort: not when the company has its own approved products.
+      if (runCatalog && relationshipCount === 0 && offset === 0 && verifiedRows.length === 0) {
         try {
           const res = await fetch("/data/egyptian-medicines-dataset.json");
           const dataset = await res.json();
@@ -376,6 +412,7 @@ export default function EntityDetail() {
               company_slug: companySlug,
               generic_name: m.scientific_name || "",
               total_count: matches.length,
+              id_source: "static_dataset",
             }));
           }
         } catch {}
@@ -416,6 +453,7 @@ export default function EntityDetail() {
                   company_slug: companySlug,
                   generic_name: cItem.scientific_name || "",
                   total_count: merged.length + 1,
+                  id_source: "static_dataset",
                 };
                 if (idx >= 0) merged[idx] = formatted;
                 else merged.unshift(formatted);
@@ -431,18 +469,35 @@ export default function EntityDetail() {
       } else if (relationshipCount === 0 && !append && !portfolioSourceRef.current) {
         portfolioSourceRef.current = safeRows.length ? "static" : null;
       }
+      catalogMoreRef.current = Boolean(
+        runCatalog && hasMore && portfolioSourceRef.current && portfolioSourceRef.current !== "static",
+      );
+      const catalogTotal = Number(
+        safeRows[0]?.total_count ??
+          (append ? offset + safeRows.length : safeRows.length),
+      );
+      // Own approved products first; a product in both lists (same canonical id) is shown once.
+      const merged = verifiedRows.length ? mergePortfolioRows(verifiedRows, safeRows, (own, pub) => ({
+        ...own,
+        // company_verified_medicine_products has no price: keep the public catalog price for the same product
+        final_price: own.final_price ?? pub.final_price,
+        product_url: own.product_url ?? pub.product_url,
+      })) : null;
+      if (merged) {
+        safeRows = merged.rows;
+        duplicatesRef.current += merged.duplicates;
+      }
       setProducts((current) => {
         if (!append) return safeRows;
         const seen = new Set(current.map((row) => row.id));
         return [...current, ...safeRows.filter((row) => !seen.has(row.id))];
       });
-      const listedTotal = Number(
-        safeRows[0]?.total_count ??
-          (append ? offset + safeRows.length : safeRows.length),
-      );
+      const listedTotal = verifiedRows.length > 0 || verifiedPageRef.current.total > 0
+        ? combinedPortfolioTotal(verifiedPageRef.current.total, catalogTotal, duplicatesRef.current, safeRows.length)
+        : catalogTotal;
       setPortfolioTotal((current) => (append ? Math.max(current, listedTotal) : listedTotal));
       setPortfolioOffset(nextOffset);
-      setHasMoreProducts(Boolean(hasMore && portfolioSourceRef.current && portfolioSourceRef.current !== "static"));
+      setHasMoreProducts(Boolean(catalogMoreRef.current || verifiedPageRef.current.more));
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -1062,7 +1117,11 @@ export default function EntityDetail() {
               companyName={officialProfile?.display_name || entity.name}
               companyState={profileState}
               companyHasPublicEmail={Boolean(publicContact?.email)}
-              products={products.map((p) => ({ id: String(p.id || ""), name: p.product_name }))}
+              // Only live rows (company_verified_medicine_products / medicines / relationships) can pass the server
+              // portfolio check. Bundled-dataset rows carry ids that can collide with other live products.
+              products={products
+                .filter((p) => p.id_source !== "static_dataset")
+                .map((p) => ({ id: String(p.id || ""), name: p.product_name }))}
             />
           ) : null}
 

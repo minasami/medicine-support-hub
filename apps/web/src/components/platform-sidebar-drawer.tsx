@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { platformLogoUrl } from "@/lib/brand-assets";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { B2B_PUBLIC_NAV, publicB2bNavItem } from "@/lib/b2b/nav";
 import {
   Pill,
   Baby,
@@ -31,6 +33,7 @@ import {
   FolderHeart,
   Briefcase,
   Upload,
+  Store,
 } from "lucide-react";
 
 export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode }) {
@@ -177,6 +180,15 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
                 {t("Pharmaceutical Industry", "قطاع شركات الدواء")}
               </div>
               {navItem("/industry", <BuildingComplex className="h-4 w-4" />, "Industry Contribution Network", "شبكة مساهمات الشركات")}
+              {publicB2bNavItem(b2bPilotEnabled())
+                ? navItem(
+                    B2B_PUBLIC_NAV.href,
+                    <Store className="h-4 w-4" />,
+                    B2B_PUBLIC_NAV.labelEn,
+                    B2B_PUBLIC_NAV.labelAr,
+                    "Pilot",
+                  )
+                : null}
               {navItem("/careers-ai", <Briefcase className="h-4 w-4" />, "Medical AI & Freelance Opportunities", "فرص الذكاء الاصطناعي الطبي والعمل الحر")}
               {navItem("/manifesto", <FileText className="h-4 w-4" />, "Platform Manifesto & Security", "بيان وسلامة المنصة")}
             </div>

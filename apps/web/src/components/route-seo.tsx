@@ -137,11 +137,25 @@ const seoByPath: Record<string, SeoDefinition> = {
       "medicine encyclopedia, medicine search engine, medicine product intelligence, licensed pharmacy referral",
   },
   "/marketplace": {
-    title: "B2B Supplier Discovery | Medicine Support Hub",
+    title: "Marketplace | Medicine Support Hub",
     description:
-      "Discover reviewed B2B quotation requests between verified suppliers. Medicine Support Hub does not sell or dispense medicines online.",
+      "The previous medicine marketplace is not available. Medicine Support Hub does not sell or dispense medicines online.",
+    keywords: "medicine marketplace, Medicine Support Hub",
+    robots: "noindex,follow",
+  },
+  "/b2b/register": {
+    title: "B2B registration for pharmacies and distributors | Medicine Support Hub",
+    description:
+      "Pharmacies and distributors can register to send an order request to a pharmaceutical company. Medicine Support Hub forwards the request; it does not sell or dispense medicines.",
     keywords:
-      "B2B medicine quotations, pharmacy suppliers, medicine warehouses, medicine distributors",
+      "pharmacy order request, distributor registration, B2B medicine request, Egypt pharmacies",
+    robots: "noindex,follow",
+  },
+  "/company/b2b": {
+    title: "Order requests for your company | Medicine Support Hub",
+    description:
+      "Order requests sent to your company by licensed pharmacies and distributors. Medicine Support Hub does not sell or dispense medicines.",
+    robots: "noindex,follow",
   },
   "/connector": {
     title: "Availability Connector | Medicine Support Hub",
@@ -380,6 +394,7 @@ const privatePrefixes = [
   "/profiles",
   "/patient-auth",
   "/company-workspace",
+  "/company/b2b",
   "/industry/workspace",
   "/reset-password",
   "/coordinator",
