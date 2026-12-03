@@ -25,6 +25,12 @@ import {
   UserRound,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import {
+  B2B_DISCOVERY_COPY,
+  B2B_PUBLIC_NAV,
+  replaceDeadMarketplaceHref,
+} from "@/lib/b2b/nav";
 
 export type DiscoveryTile = {
   id: string;
@@ -113,18 +119,18 @@ export const DISCOVERY_TILES: DiscoveryTile[] = [
     metricAr: "أكثر من 1850 شركة",
   },
   {
-    id: "marketplace",
-    href: "/marketplace",
-    titleEn: "Supply & Needs Exchange",
-    titleAr: "سوق تبادل الإمدادات",
-    descEn: "Direct donation matching and verified pharmacy exchange request hub.",
-    descAr: "منظومة التبرع المباشر وتبادل النواقص بين المستشفيات والصيدليات.",
-    badgeEn: "Live Exchange",
-    badgeAr: "التبادل المباشر",
+    id: B2B_DISCOVERY_COPY.id,
+    href: B2B_DISCOVERY_COPY.href,
+    titleEn: B2B_DISCOVERY_COPY.titleEn,
+    titleAr: B2B_DISCOVERY_COPY.titleAr,
+    descEn: B2B_DISCOVERY_COPY.descEn,
+    descAr: B2B_DISCOVERY_COPY.descAr,
+    badgeEn: B2B_DISCOVERY_COPY.badgeEn,
+    badgeAr: B2B_DISCOVERY_COPY.badgeAr,
     icon: Store,
     accent: "amber",
-    metricEn: "Direct Matching",
-    metricAr: "تطابق مباشر",
+    metricEn: B2B_DISCOVERY_COPY.metricEn,
+    metricAr: B2B_DISCOVERY_COPY.metricAr,
   },
   {
     id: "clinics",
@@ -222,7 +228,10 @@ export function PlatformDiscovery({ currentHref }: { currentHref?: string }) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-          {DISCOVERY_TILES.map((tile) => {
+          {(b2bPilotEnabled()
+            ? DISCOVERY_TILES
+            : DISCOVERY_TILES.filter((tile) => tile.id !== B2B_DISCOVERY_COPY.id)
+          ).map((tile) => {
             const isActive = isSectionActive(activeHref, tile.href);
             const style = ACCENT_STYLES[tile.accent];
             const Icon = tile.icon;
@@ -289,38 +298,61 @@ export function PlatformDiscoveryHeader({
   const path = currentPath || location;
 
   const quickLinks = useMemo(() => {
+    const enabled = b2bPilotEnabled();
+    const retarget = (item: { href: string; labelEn: string; labelAr: string }) => ({
+      ...item,
+      href: B2B_PUBLIC_NAV.href,
+      labelEn: B2B_PUBLIC_NAV.labelEn,
+      labelAr: B2B_PUBLIC_NAV.labelAr,
+    });
     if (path.startsWith("/medicines") || path.startsWith("/catalog")) {
-      return [
-        { href: "/scan", labelEn: "Barcode Scan", labelAr: "مسح الباركود" },
-        { href: "/companies", labelEn: "Companies", labelAr: "الشركات" },
-        { href: "/ngos", labelEn: "NGO Aid", labelAr: "الجمعيات" },
-        { href: "/psps", labelEn: "PSPs Directory", labelAr: "برامج الدعم" },
-        { href: "/marketplace", labelEn: "Exchange Hub", labelAr: "منصة التبادل" },
-      ];
+      return replaceDeadMarketplaceHref(
+        [
+          { href: "/scan", labelEn: "Barcode Scan", labelAr: "مسح الباركود" },
+          { href: "/companies", labelEn: "Companies", labelAr: "الشركات" },
+          { href: "/ngos", labelEn: "NGO Aid", labelAr: "الجمعيات" },
+          { href: "/psps", labelEn: "PSPs Directory", labelAr: "برامج الدعم" },
+          { href: "/marketplace", labelEn: "Exchange Hub", labelAr: "منصة التبادل" },
+        ],
+        enabled,
+        retarget,
+      );
     }
     if (path.startsWith("/companies")) {
-      return [
-        { href: "/medicines", labelEn: "Medicines Catalog", labelAr: "دليل الأدوية" },
-        { href: "/scan", labelEn: "Barcode Scan", labelAr: "مسح الباركود" },
-        { href: "/marketplace", labelEn: "Stock Exchange", labelAr: "تبادل المخزون" },
-        { href: "/industry", labelEn: "Industry Portal", labelAr: "بوابة الصناعة" },
-      ];
+      return replaceDeadMarketplaceHref(
+        [
+          { href: "/medicines", labelEn: "Medicines Catalog", labelAr: "دليل الأدوية" },
+          { href: "/scan", labelEn: "Barcode Scan", labelAr: "مسح الباركود" },
+          { href: "/marketplace", labelEn: "Stock Exchange", labelAr: "تبادل المخزون" },
+          { href: "/industry", labelEn: "Industry Portal", labelAr: "بوابة الصناعة" },
+        ],
+        enabled,
+        retarget,
+      );
     }
     if (path.startsWith("/ngos") || path.startsWith("/request")) {
-      return [
-        { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية" },
-        { href: "/psps", labelEn: "PSPs Directory", labelAr: "برامج الدعم" },
-        { href: "/marketplace", labelEn: "Donations", labelAr: "التبرعات" },
-        { href: "/clinics", labelEn: "Care Network", labelAr: "شبكة الرعاية" },
-      ];
+      return replaceDeadMarketplaceHref(
+        [
+          { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية" },
+          { href: "/psps", labelEn: "PSPs Directory", labelAr: "برامج الدعم" },
+          { href: "/marketplace", labelEn: "Donations", labelAr: "التبرعات" },
+          { href: "/clinics", labelEn: "Care Network", labelAr: "شبكة الرعاية" },
+        ],
+        enabled,
+        retarget,
+      );
     }
-    return [
-      { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية" },
-      { href: "/scan", labelEn: "Barcode Scan", labelAr: "مسح الباركود" },
-      { href: "/companies", labelEn: "Companies", labelAr: "الشركات" },
-      { href: "/marketplace", labelEn: "Exchange", labelAr: "التبادل" },
-      { href: "/learn", labelEn: "Learning", labelAr: "التعلم" },
-    ];
+    return replaceDeadMarketplaceHref(
+      [
+        { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية" },
+        { href: "/scan", labelEn: "Barcode Scan", labelAr: "مسح الباركود" },
+        { href: "/companies", labelEn: "Companies", labelAr: "الشركات" },
+        { href: "/marketplace", labelEn: "Exchange", labelAr: "التبادل" },
+        { href: "/learn", labelEn: "Learning", labelAr: "التعلم" },
+      ],
+      enabled,
+      retarget,
+    );
   }, [path]);
 
   return (

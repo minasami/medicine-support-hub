@@ -4,6 +4,7 @@
  */
 
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { withoutDeadAdminMarketplace } from "@/lib/b2b/nav";
 
 export type AdminNavItem = {
   href: string;
@@ -18,7 +19,7 @@ export type AdminNavItem = {
   badge?: string;
 };
 
-export const ADMIN_NAV: AdminNavItem[] = [
+export const ADMIN_NAV: AdminNavItem[] = withoutDeadAdminMarketplace([
   {
     href: "/admin/hub",
     label: "Command hub",
@@ -64,12 +65,9 @@ export const ADMIN_NAV: AdminNavItem[] = [
     category: "encyclopedia",
     badge: "Quality",
   },
-  {
-    href: "/admin/marketplace",
-    label: "Marketplace",
-    description: "Listings and commercial moderation",
-    category: "operations",
-  },
+  // /admin/marketplace route is kept, but the nav entry is hidden: the page is a
+  // legacy Supabase surface (adminLegacy is off) and would show LegacyUnavailable.
+  // When the B2B pilot is on, /admin/b2b is the live order-request table.
   ...(b2bPilotEnabled()
     ? [
         {
@@ -129,7 +127,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     description: "Talk-to-founder and B2B inbound",
     category: "industry",
   },
-];
+]);
 
 export const ADMIN_CATEGORY_LABELS: Record<AdminNavItem["category"], string> = {
   priority: "Start here",

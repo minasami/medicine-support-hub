@@ -28,6 +28,8 @@ import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { DeleteAccountCard } from "@/components/delete-account-card";
 import { LinkGoogleCard } from "@/components/link-google-card";
 import { WithdrawConsentCard } from "@/components/withdraw-consent-card";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { B2B_REGISTER_PATH } from "@/lib/b2b/nav";
 
 export default function AccountPage() {
   const { t } = useLanguage();
@@ -436,12 +438,41 @@ export default function AccountPage() {
         </Card>
       )}
 
+      {b2bPilotEnabled() ? (
+        <Card className="border-sky-500/20 bg-sky-50/40 dark:bg-sky-950/10">
+          <CardContent className="p-6 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
+            <div className="space-y-1">
+              <h3 className="font-bold text-lg flex items-center gap-2 justify-center md:justify-start">
+                {t("Pharmacy or distributor?", "صيدلية أو مخزن؟")}
+              </h3>
+              <p className="text-xs text-muted-foreground max-w-xl">
+                {t(
+                  "Register to send an order request to a pharmaceutical company. Medicine Support Hub forwards the request; it does not sell or dispense medicines.",
+                  "سجّل لإرسال طلب توريد إلى شركة أدوية. منصة دعم الدواء تمرّر الطلب، ولا تبيع الأدوية ولا تصرفها.",
+                )}
+              </p>
+            </div>
+            <Button
+              className="bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-xl shrink-0"
+              onClick={() => setLocation(B2B_REGISTER_PATH)}
+            >
+              {t("B2B registration", "تسجيل التوريد")}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card className="border-emerald-500/15 bg-muted/20">
         <CardContent className="p-4 flex flex-wrap gap-2 justify-center sm:justify-start">
           <Button variant="outline" className="rounded-xl h-9 text-xs gap-1.5 border-teal-500/40 text-teal-800 dark:text-teal-200" onClick={() => setLocation("/rx/upload")}>
             <Upload className="h-3.5 w-3.5" />
             {t("Upload prescription", "رفع الروشتة")}
           </Button>
+          {b2bPilotEnabled() ? (
+            <Button variant="outline" className="rounded-xl h-9 text-xs" onClick={() => setLocation(B2B_REGISTER_PATH)}>
+              {t("B2B registration", "تسجيل التوريد")}
+            </Button>
+          ) : null}
           <Button variant="outline" className="rounded-xl h-9 text-xs" onClick={() => setLocation("/medicines")}>
             {t("Medicines catalog", "كتالوج الأدوية")}
           </Button>

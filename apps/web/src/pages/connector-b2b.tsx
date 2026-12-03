@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { executeConnector } from "@/lib/connector-service";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { B2B_REGISTER_PATH } from "@/lib/b2b/nav";
 
 export default function ConnectorB2BPage() {
   const { t, language } = useLanguage();
@@ -32,6 +34,16 @@ export default function ConnectorB2BPage() {
     <main className="mx-auto max-w-3xl space-y-4 p-4" dir={ar ? "rtl" : "ltr"}>
       <h1 className="text-xl font-semibold">{t("Business availability search", "بحث التوافر للأعمال")}</h1>
       <p className="text-sm text-muted-foreground">{ar ? EDA_REFERRAL_NOTE_AR : EDA_REFERRAL_NOTE_EN}</p>
+      {b2bPilotEnabled() ? (
+        <p className="text-sm">
+          <Link href={B2B_REGISTER_PATH} className="text-sky-700 underline">
+            {t(
+              "Register your pharmacy or warehouse to send an order request to a company.",
+              "سجّل صيدليتك أو مخزنك لإرسال طلب توريد إلى شركة.",
+            )}
+          </Link>
+        </p>
+      ) : null}
       {!isAuthenticated ? (
         <Link href="/login" className="text-sky-700 underline">{t("Sign in with a pharmacy or retailer account.", "سجّل الدخول بحساب صيدلية أو تاجر تجزئة.")}</Link>
       ) : !checked ? (
