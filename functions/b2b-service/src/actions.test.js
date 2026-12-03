@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleAction } from "./actions.js";
 import {
+  CONSENT_VERSION,
   REVIEWER_TEAM_ID,
   checkRateLimit,
   commissionDue,
@@ -31,9 +32,8 @@ const identity = {
   phone: "+20 100 000 0000",
   city: "Cairo",
   licence_declared: true,
-  // Forward-compatible with PR #409 (server will require data_consent === true).
-  // This branch does not validate the field; it must be accepted as an unknown extra.
   data_consent: true,
+  consent_version: CONSENT_VERSION,
 };
 const orderBody = (extra = {}) => ({
   ...identity,
@@ -114,7 +114,7 @@ test("missing email configuration never blocks the saved request", async () => {
   assert.equal(store._orders.length, 1);
 });
 
-test("validation: quantity, phone, licence declaration, product, company, honeypot", async () => {
+test("validation: quantity, phone, licence declaration, data consent, product, company, honeypot", async () => {
   const store = storeWithCompany();
   for (const bad of [
     { quantity: "0" },
@@ -123,6 +123,9 @@ test("validation: quantity, phone, licence declaration, product, company, honeyp
     { quantity: "=1+1" },
     { phone: "call me" },
     { licence_declared: false },
+    { data_consent: false },
+    { data_consent: undefined },
+    { data_consent: "true" },
     { product_name: "", product_canonical_id: "", product_source: "free_text" },
     { company_slug: "../etc" },
     { buyer_type: "patient" },
@@ -131,19 +134,26 @@ test("validation: quantity, phone, licence declaration, product, company, honeyp
     await assert.rejects(() => handleAction(store, "submit_order_request", orderBody(bad), buyer, {}), { status: 400 }, JSON.stringify(bad));
   }
   assert.equal(store._orders.length, 0);
+  const store2 = storeWithCompany();
+  await assert.rejects(() => handleAction(store2, "register_buyer", { ...identity, data_consent: undefined }, buyer), { status: 400 });
+  await assert.rejects(() => handleAction(store2, "register_buyer", { ...identity, data_consent: "true" }, buyer), { status: 400 });
+  assert.equal(store2._buyers.length, 0);
 });
 
-test("unknown data_consent field is accepted and not stored (forward-compatible with PR #409)", async () => {
+test("the raw data_consent flag is never written; only consent evidence (consented_at, consent_version) is stored", async () => {
   const store = storeWithCompany();
   const registered = await handleAction(store, "register_buyer", { ...identity, data_consent: true }, buyer);
   assert.equal(registered.ok, true);
   assert.equal(store._buyers[0].status, "pending");
-  assert.equal("data_consent" in store._buyers[0], false, "unknown field must not be written to the registration");
+  assert.equal("data_consent" in store._buyers[0], false, "the raw flag must not be written to the registration");
+  assert.equal(store._buyers[0].consent_version, CONSENT_VERSION);
+  assert.match(store._buyers[0].consented_at, /^\d{4}-\d{2}-\d{2}T/);
   const store2 = storeWithCompany();
   const out = await handleAction(store2, "submit_order_request", orderBody({ data_consent: true }), buyer, {});
   assert.equal(out.ok, true);
   assert.equal(store2._orders.length, 1);
-  assert.equal("data_consent" in store2._orders[0], false, "unknown field must not be written to the order");
+  assert.equal("data_consent" in store2._orders[0], false, "the raw flag must not be written to the order");
+  assert.equal("consented_at" in store2._orders[0], false, "consent evidence lives on the buyer, not the order");
   assert.equal("data_consent" in store2._buyers[0], false);
 });
 
@@ -551,4 +561,54 @@ test("handler: a product error reaches the client with status, code and both lan
     globalThis.fetch = realFetch;
     for (const [k, v] of Object.entries(saved)) v === undefined ? delete process.env[k] : (process.env[k] = v);
   }
+});
+
+test("consent evidence: consented_at and the consent version are stored server-side on registration and on the first-time order", async () => {
+  const store = createMemoryStore();
+  store.setClock("2026-12-03T10:00:00.000Z");
+  await handleAction(store, "register_buyer", { ...identity, consent_version: CONSENT_VERSION }, buyer);
+  assert.equal(store._buyers[0].consented_at, "2026-12-03T10:00:00.000Z");
+  assert.equal(store._buyers[0].consent_version, CONSENT_VERSION);
+  // Editing a pending registration asks for consent again and refreshes the record.
+  store.setClock("2026-12-04T10:00:00.000Z");
+  await handleAction(store, "register_buyer", { ...identity, licence_number: "PH-0002" }, buyer);
+  assert.equal(store._buyers[0].consented_at, "2026-12-04T10:00:00.000Z");
+
+  const first = storeWithCompany();
+  first.setClock("2026-12-05T09:30:00.000Z");
+  await handleAction(first, "submit_order_request", orderBody(), other, {});
+  assert.equal(first._buyers[0].consented_at, "2026-12-05T09:30:00.000Z");
+  assert.equal(first._buyers[0].consent_version, CONSENT_VERSION);
+  // A later order by a registered buyer does not rewrite the consent record.
+  first.setClock("2026-12-06T09:30:00.000Z");
+  await handleAction(first, "submit_order_request", orderBody({ product_name: "Another" }), other, {});
+  assert.equal(first._buyers[0].consented_at, "2026-12-05T09:30:00.000Z");
+});
+
+test("consent evidence: a client that saw an older consent text is refused and nothing is stored", async () => {
+  const store = createMemoryStore();
+  await assert.rejects(() => handleAction(store, "register_buyer", { ...identity, consent_version: "b2b-consent-old" }, buyer), { status: 409 });
+  assert.equal(store._buyers.length, 0);
+  const fresh = storeWithCompany();
+  await assert.rejects(() => handleAction(fresh, "submit_order_request", orderBody({ consent_version: "old" }), other, {}), { status: 409 });
+  assert.equal(fresh._orders.length, 0);
+  // A missing version (stale cached page, direct API call) is refused too: the stored version must be the one the user saw.
+  for (const missing of [undefined, ""]) {
+    await assert.rejects(() => handleAction(fresh, "submit_order_request", orderBody({ consent_version: missing }), other, {}), { status: 409 });
+    await assert.rejects(() => handleAction(store, "register_buyer", { ...identity, consent_version: missing }, buyer), { status: 409 });
+  }
+  assert.equal(fresh._orders.length, 0);
+  assert.equal(fresh._buyers.length, 0);
+  assert.equal(store._buyers.length, 0);
+});
+
+test("admin buyer queue shows when and under which text the buyer consented", async () => {
+  const store = createMemoryStore();
+  store.setClock("2026-12-03T10:00:00.000Z");
+  await handleAction(store, "register_buyer", identity, buyer);
+  const out = await handleAction(store, "admin_list_buyers", { status: "pending" }, admin);
+  assert.equal(out.buyers[0].consented_at, "2026-12-03T10:00:00.000Z");
+  assert.equal(out.buyers[0].consent_version, CONSENT_VERSION);
+  const mine = await handleAction(store, "my_b2b_status", {}, buyer);
+  assert.equal("consented_at" in mine.buyer, false, "not echoed back to the buyer view");
 });

@@ -275,7 +275,7 @@ export function createRequester({ endpoint, project, key, fetchImpl = globalThis
       ...(data ? { body: JSON.stringify(data) } : {}),
     });
     const text = await response.text();
-    let payload = {};
+    let payload;
     try {
       payload = text ? JSON.parse(text) : {};
     } catch {

@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { useLanguage } from "@/lib/i18n";
 import { Shield, Lock, FileText, CircleCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { B2BPrivacySection } from "@/components/b2b-privacy-section";
 
 export default function PrivacyPolicyPage() {
   const { t } = useLanguage();
@@ -240,6 +241,8 @@ export default function PrivacyPolicyPage() {
             )}
           </p>
         </section>
+
+        <B2BPrivacySection />
 
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-foreground">

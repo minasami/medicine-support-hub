@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { CircleCheck, Mail, ShieldCheck, Smartphone, Trash, Archive, Clock } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   APP_NAME,
+  B2B_DELETED_ITEMS,
+  B2B_RETAINED_ITEMS,
   CONFIRM_WORD,
   DELETED_ITEMS,
   DEVELOPER_NAME,
@@ -125,7 +128,7 @@ export default function AccountDeletionPage() {
           {t("Data that is deleted", "البيانات التي تُحذف")}
         </h2>
         <ul className="list-disc ps-5 space-y-1.5 text-sm text-muted-foreground">
-          {DELETED_ITEMS.map((item) => <li key={item.en}>{t(item.en, item.ar)}</li>)}
+          {[...DELETED_ITEMS, ...(b2bPilotEnabled() ? B2B_DELETED_ITEMS : [])].map((item) => <li key={item.en}>{t(item.en, item.ar)}</li>)}
         </ul>
       </section>
 
@@ -135,7 +138,7 @@ export default function AccountDeletionPage() {
           {t("Data that is kept without your identity, and why", "البيانات التي تبقى دون هويتك ولماذا")}
         </h2>
         <ul className="list-disc ps-5 space-y-1.5 text-sm text-muted-foreground">
-          {RETAINED_ITEMS.map((item) => <li key={item.en}>{t(item.en, item.ar)}</li>)}
+          {[...RETAINED_ITEMS, ...(b2bPilotEnabled() ? B2B_RETAINED_ITEMS : [])].map((item) => <li key={item.en}>{t(item.en, item.ar)}</li>)}
         </ul>
       </section>
 

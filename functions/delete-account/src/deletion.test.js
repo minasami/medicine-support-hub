@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DB, RX_BUCKET, DELETED_USER, handleDeleteRequest, deleteAccountData, resolveCaller } from "./deletion.js";
+import { DB, RX_BUCKET, DELETED_USER, B2B_ANON, DELETION_PLAN, handleDeleteRequest, deleteAccountData, resolveCaller } from "./deletion.js";
 
 const JWT_A = "jwt-for-user-a-xxxxxxxxxxxxxxxx";
 const JWT_B = "jwt-for-user-b-xxxxxxxxxxxxxxxx";
@@ -32,11 +32,12 @@ function fakeAppwrite(seed) {
       calls.push(["deleteDoc", name, id]);
       if (!col(db, name).delete(id)) throw Object.assign(new Error("nf"), { status: 404 });
     },
-    async updateDoc(db, name, id, data) {
+    async updateDoc(db, name, id, data, permissions) {
       calls.push(["updateDoc", name, id]);
       const doc = col(db, name).get(id);
       if (!doc) throw Object.assign(new Error("nf"), { status: 404 });
       Object.assign(doc, data);
+      if (permissions) doc.$permissions = permissions;
     },
     async getFile(bucket, id) {
       assert.equal(bucket, RX_BUCKET);
@@ -229,4 +230,66 @@ test("resolveCaller rejects empty and oversized tokens and accounts without ids"
   await assert.rejects(resolveCaller(async () => ({}), JWT_A), { status: 401 });
   assert.equal(await resolveCaller(ok, JWT_A), "userA");
   await assert.rejects(deleteAccountData({}, ""), /verified user id/);
+});
+
+test("B2B pilot: registration deleted, order rows kept anonymized, ledger kept without its note, others untouched", async () => {
+  const s = seed();
+  const perms = (uid) => [`read("user:${uid}")`, 'read("team:mgmt")', 'read("label:admin")', 'read("team:acme")'];
+  Object.assign(s.collections, {
+    b2b_buyer_accounts: [
+      { $id: "baA", user_id: "userA", buyer_name: "A Pharmacy", licence_number: "PH-1", phone: "0100", city: "Cairo", consented_at: "2026-12-03T00:00:00.000Z" },
+      { $id: "baB", user_id: "userB", buyer_name: "B Store", licence_number: "PH-2", phone: "0111", city: "Giza" },
+    ],
+    b2b_order_requests: Array.from({ length: 105 }, (_, i) => ({
+      $id: `oA${i}`, buyer_id: "userA", buyer_account_id: "baA", buyer_name: "A Pharmacy", buyer_licence: "PH-1", buyer_phone: "0100",
+      buyer_city: "Cairo", note: "call me", company_slug: "acme", product_name: "Panadol", quantity: 3, status: "agreed", $permissions: perms("userA"),
+    })).concat([
+      { $id: "oB", buyer_id: "userB", buyer_account_id: "baB", buyer_name: "B Store", buyer_licence: "PH-2", buyer_phone: "0111", buyer_city: "Giza", note: "n", company_slug: "acme", product_name: "X", quantity: 1, status: "new", $permissions: perms("userB") },
+    ]),
+    b2b_order_ledger: [
+      { $id: "oA0", agreed_value_egp: 1000, commission_rate: 0.02, commission_due_egp: 20, admin_note: "Dr A asked for credit", updated_by: "admin1" },
+      { $id: "oB", agreed_value_egp: 500, commission_due_egp: 10, admin_note: "B note", updated_by: "admin1" },
+    ],
+  });
+  const fake = fakeAppwrite(s);
+  const res = await handleDeleteRequest({ method: "POST", headers: {}, body: { confirm: "DELETE", jwt: JWT_A } }, fake);
+  assert.equal(res.status, 200);
+  assert.deepEqual(ids(fake, "b2b_buyer_accounts"), ["baB"]);
+  const rows = fake.cols.get("b2b_order_requests");
+  assert.equal(rows.size, 106, "order rows are kept for accounting");
+  const kept = rows.get("oA0");
+  assert.equal(kept.buyer_id, DELETED_USER);
+  assert.equal(kept.buyer_account_id, "");
+  assert.equal(kept.buyer_name, B2B_ANON.buyer_name);
+  assert.equal(kept.buyer_licence, B2B_ANON.buyer_licence);
+  assert.equal(kept.buyer_phone, B2B_ANON.buyer_phone);
+  assert.equal(kept.buyer_city, B2B_ANON.buyer_city);
+  assert.equal(kept.note, "");
+  assert.deepEqual([kept.company_slug, kept.product_name, kept.quantity, kept.status], ["acme", "Panadol", 3, "agreed"]);
+  assert.ok(![...rows.values()].some((d) => d.buyer_id === "userA" || JSON.stringify(d).includes("userA")), "no trace of the user id, even in permissions");
+  assert.deepEqual(kept.$permissions, ['read("team:mgmt")', 'read("label:admin")', 'read("team:acme")']);
+  const ledger = fake.cols.get("b2b_order_ledger");
+  assert.equal(ledger.get("oA0").admin_note, "");
+  assert.deepEqual([ledger.get("oA0").agreed_value_egp, ledger.get("oA0").commission_due_egp], [1000, 20]);
+  // Other users' rows are untouched.
+  assert.equal(rows.get("oB").buyer_id, "userB");
+  assert.equal(rows.get("oB").buyer_name, "B Store");
+  assert.deepEqual(rows.get("oB").$permissions, perms("userB"));
+  assert.equal(ledger.get("oB").admin_note, "B note");
+  assert.equal(res.body.summary.anonymized.b2b_order_requests, 105);
+  assert.equal(res.body.summary.deleted.b2b_buyer_accounts, 1);
+  assert.deepEqual(fake.calls.at(-1), ["deleteUser", "userA"]);
+});
+
+test("B2B pilot collections that are not provisioned yet are skipped, not fatal", async () => {
+  const fake = fakeAppwrite(seed());
+  const res = await handleDeleteRequest({ method: "POST", headers: {}, body: { confirm: "DELETE", jwt: JWT_A } }, fake);
+  assert.equal(res.status, 200);
+  assert.ok(res.body.summary.skipped.includes("b2b_order_requests"));
+  assert.ok(res.body.summary.skipped.includes("b2b_buyer_accounts"));
+});
+
+test("the documented deletion plan mentions the B2B pilot data", () => {
+  assert.ok(DELETION_PLAN.deleted.some((x) => x.includes("b2b_buyer_accounts")));
+  assert.ok(DELETION_PLAN.anonymized.some((x) => x.includes("b2b_order_requests")));
 });
