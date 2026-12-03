@@ -115,12 +115,9 @@ function Item({
         <Icon className="h-4 w-4" aria-hidden="true" />
         {label}
       </span>
-      <bdi
-        className="mt-1 block break-words text-sm font-medium"
-        dir={autoDir ? "auto" : "ltr"}
-      >
-        {value}
-      </bdi>
+      <div className="mt-1 block break-words text-sm font-medium">
+        <bdi dir={autoDir ? "auto" : "ltr"}>{value}</bdi>
+      </div>
     </>
   );
   return href ? (

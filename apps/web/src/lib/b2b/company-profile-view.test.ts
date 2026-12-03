@@ -76,7 +76,8 @@ test("phone rejects letters, injected text and out-of-range lengths", () => {
 test("website allows only http(s) without credentials", () => {
   assert.equal(publicWebsite("https://www.acme.example/about")?.host, "acme.example");
   assert.equal(publicWebsite("acme.example")?.href, "https://acme.example/");
-  for (const bad of ["javascript:alert(1)", "data:text/html,x", "ftp://acme.example", "https://user:pw@acme.example", "https://localhost", "", "http://", "www.", "https://www.", "https://.example", "https://example."]) {
+  assert.equal(publicWebsite("https://www.com/")?.host, "www.com");
+  for (const bad of ["javascript:alert(1)", "data:text/html,x", "ftp://acme.example", "https://user:pw@acme.example", "https://localhost", "http://127.0.0.1", "https://192.168.1.1", "", "http://", "www.", "https://www.", "https://.example", "https://example."]) {
     assert.equal(publicWebsite(bad), null, bad);
   }
 });
@@ -92,7 +93,8 @@ test("email validation is mailto-safe (no parameter injection)", () => {
 });
 
 test("order card copy: verified keeps existing copy; others never promise forwarding to the company", () => {
-  assert.deepEqual(orderCardCopy("verified"), { notice: null, submitLabel: null, savedNotForwarded: null });
+  assert.deepEqual(orderCardCopy("verified", true), { notice: null, submitLabel: null, savedNotForwarded: null });
+  assert.notEqual(orderCardCopy("verified").notice, null);
   assert.equal(orderCardCopy("unverified").notice, UNVERIFIED_COMPANY_NOTICE);
   assert.equal(orderCardCopy("unverified").savedNotForwarded, ADMIN_ONLY_DONE);
   const states = [["unverified", true], ["unknown", true], ["loading", true], ["verified", false]] as const;

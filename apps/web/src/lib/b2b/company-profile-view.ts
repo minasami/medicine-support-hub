@@ -59,7 +59,7 @@ export function publicEmail(value: unknown): string {
   if (rest.length || !local || !domain || local.length > 64) return "";
   if (!/^[a-z0-9._+-]+$/.test(local)) return "";
   if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return "";
-  return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(domain) ? email : "";
+  return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(domain) ? email : "";
 }
 
 /** A phone number only if it looks like one (7-15 digits, digits/space/dash/parentheses, optional +). */
@@ -90,9 +90,9 @@ export function publicWebsite(value: unknown): { href: string; host: string } | 
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
     if (url.username || url.password) return null;
     const hostname = url.hostname.toLowerCase();
-    if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(hostname)) return null;
-    const host = hostname.replace(/^www\./, "");
-    if (!host) return null;
+    if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(hostname)) return null;
+    const host = hostname.startsWith("www.") && hostname.split(".").length > 2 ? hostname.slice(4) : hostname;
+    if (!host.includes(".")) return null;
     return { href: url.toString(), host };
   } catch {
     return null;
@@ -174,7 +174,7 @@ export type OrderCardCopy = {
  * Card copy per profile state. The server decides who is emailed (verified profile + valid contact email);
  * this only describes that truthfully. `hasPublicEmail` matters only for a verified profile.
  */
-export function orderCardCopy(state: CompanyProfileState, hasPublicEmail = true): OrderCardCopy {
+export function orderCardCopy(state: CompanyProfileState, hasPublicEmail = false): OrderCardCopy {
   if (state === "verified" && hasPublicEmail) return { notice: null, submitLabel: null, savedNotForwarded: null };
   const notice =
     state === "verified"
