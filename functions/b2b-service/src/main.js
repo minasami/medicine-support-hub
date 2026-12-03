@@ -13,6 +13,30 @@ async function fetchAccount(endpoint, project, jwt) {
   }
 }
 
+/**
+ * Teams the caller is a confirmed member of, read with the caller's own JWT (no API-key scope).
+ * Any failure yields [] so company actions fail closed.
+ */
+async function fetchCallerTeamIds(endpoint, project, jwt, log) {
+  if (!jwt || !endpoint || !project) return [];
+  try {
+    const query = encodeURIComponent(JSON.stringify({ method: "limit", values: [100] }));
+    const response = await fetch(`${endpoint}/teams?queries[]=${query}&total=false`, {
+      headers: { "X-Appwrite-Project": project, "X-Appwrite-JWT": jwt },
+    });
+    if (!response.ok) {
+      // Status only; never the JWT, headers or body.
+      log?.(`b2b-service teams lookup -> ${response.status}`);
+      return [];
+    }
+    const payload = await response.json();
+    return (payload?.teams || []).map((team) => String(team?.$id || "")).filter(Boolean);
+  } catch (err) {
+    log?.(`b2b-service teams lookup failed: ${String(err?.name || "error").slice(0, 40)}`);
+    return [];
+  }
+}
+
 const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 function parseBody(req) {
@@ -44,17 +68,21 @@ export default async ({ req, res, log, error }) => {
   const project = projectOf(process.env);
   const key = apiKeyFrom(req.headers, process.env);
   try {
-    const account = await fetchAccount(endpoint, project, jwtFromHeaders(req.headers));
+    const jwt = jwtFromHeaders(req.headers);
+    const account = await fetchAccount(endpoint, project, jwt);
     const store = createAppwriteStore(createRequester({ endpoint, project, key }));
-    const result = await handleAction(store, body.action, body, account, process.env);
+    // Caller teams are fetched lazily: only the company_* actions call this.
+    const ctx = { callerTeamIds: () => fetchCallerTeamIds(endpoint, project, jwt, log) };
+    const result = await handleAction(store, body.action, body, account, process.env, globalThis.fetch, ctx);
     return res.json(result, 200, CORS);
   } catch (err) {
     const status = Number(err?.status || 500);
     // Only our own validation messages reach the client; raw Appwrite/provider errors stay in logs.
     const message = err instanceof B2BError ? err.message : "B2B request failed.";
     // Log the action and status only; never log buyer phone or licence data.
-    if (status >= 500) error?.(`b2b-service ${String(body.action || "").slice(0, 40)} failed: ${err?.message || message}`);
+    if (status >= 500) error?.(`b2b-service ${String(body.action || "").slice(0, 40)} failed: ${err?.message || message}${err?.cause?.message ? ` (cause: ${String(err.cause.message).slice(0, 200)})` : ""}`);
     else log?.(`b2b-service ${String(body.action || "").slice(0, 40)} -> ${status}`);
-    return res.json({ ok: false, error: message }, status, CORS);
+    const coded = err instanceof B2BError && err.code ? { error_code: err.code, error_ar: err.messageAr } : {};
+    return res.json({ ok: false, error: message, ...coded }, status, CORS);
   }
 };

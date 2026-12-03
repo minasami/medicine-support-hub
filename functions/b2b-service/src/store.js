@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { COLLECTIONS, DATABASE_ID, lowerHeaders, safeId } from "./access.js";
+import { COLLECTIONS, DATABASE_ID, PORTFOLIO_COLLECTIONS, lowerHeaders, safeId } from "./access.js";
 
 const q = {
   equal: (attribute, value) => JSON.stringify({ method: "equal", attribute, values: Array.isArray(value) ? value : [value] }),
@@ -21,6 +21,7 @@ export function createMemoryStore() {
   const orders = [];
   const companies = [];
   const ledger = [];
+  const catalog = { medicines: [], verified: [], relationships: [] };
   let seq = 1;
   let clock = Date.parse("2026-12-01T10:00:00.000Z");
   const uid = (prefix, seed) => `${prefix}${seq++}${createHash("sha1").update(String(seed)).digest("hex").slice(0, 10)}`;
@@ -35,6 +36,11 @@ export function createMemoryStore() {
     _orders: orders,
     _companies: companies,
     _ledger: ledger,
+    _catalog: catalog,
+    /** Test helper: seed a portfolio row in "medicines" | "verified" | "relationships" (raw Appwrite field names). */
+    seedCatalog(collection, row) {
+      catalog[collection].push({ ...row });
+    },
     setClock(iso) {
       clock = Date.parse(iso);
     },
@@ -46,6 +52,18 @@ export function createMemoryStore() {
     },
     async getCompanyBySlug(slug) {
       return companies.find((row) => row.company_slug === slug) || null;
+    },
+    async listCompanyMedicine(slug, canonicalId) {
+      return catalog.medicines.filter((row) => row.company_slug === slug && Number(row.canonical_id) === canonicalId).slice(0, 5);
+    },
+    async listCompanyVerifiedProduct(slug, canonicalId) {
+      return catalog.verified.filter((row) => row.company_slug === slug && Number(row.canonical_id) === canonicalId).slice(0, 5);
+    },
+    async listCompanyRelationship(slug, canonicalId) {
+      return catalog.relationships.filter((row) => row.company_slug === slug && Number(row.canonical_id) === canonicalId).slice(0, 5);
+    },
+    async listMedicineById(canonicalId) {
+      return catalog.medicines.filter((row) => Number(row.canonical_id) === canonicalId).slice(0, 1);
     },
     async getBuyerByUser(userId) {
       return buyers.find((row) => row.user_id === userId) || null;
@@ -111,6 +129,11 @@ export function createMemoryStore() {
         cursor,
       );
     },
+    async getCompaniesByTeamIds(teamIds, limit = 10) {
+      const want = new Set((teamIds || []).map(safeId).filter(Boolean));
+      // Same contract as the Appwrite store: matched on organization_id (provisioning writes team_id = organization_id).
+      return companies.filter((row) => want.has(row.organization_id)).slice(0, limit);
+    },
   };
 }
 
@@ -157,6 +180,20 @@ export function createAppwriteStore(request) {
       const rows = await list(COLLECTIONS.companies, [q.equal("company_slug", slug), q.limit(1)]);
       return rows[0] || null;
     },
+    /**
+     * Portfolio reads: one capped list each, filtered by canonical_id (+ company_slug), both indexed
+     * on medicines (idx_canonical_id, idx_key_company_slug), company_verified_medicine_products and
+     * medicine_company_relationships. Not scans: limit <= 5 and no offset/pagination. (status is not indexed
+     * on company_verified_medicine_products, so non-active rows are filtered in code; the small limit leaves
+     * room for a few retired rows ahead of an active one.)
+     */
+    listCompanyMedicine: (slug, id) =>
+      list(PORTFOLIO_COLLECTIONS.medicines, [q.equal("canonical_id", id), q.equal("company_slug", slug), q.limit(5)]),
+    listCompanyVerifiedProduct: (slug, id) =>
+      list(PORTFOLIO_COLLECTIONS.verified, [q.equal("canonical_id", id), q.equal("company_slug", slug), q.limit(5)]),
+    listCompanyRelationship: (slug, id) =>
+      list(PORTFOLIO_COLLECTIONS.relationships, [q.equal("canonical_id", id), q.equal("company_slug", slug), q.limit(5)]),
+    listMedicineById: (id) => list(PORTFOLIO_COLLECTIONS.medicines, [q.equal("canonical_id", id), q.limit(1)]),
     async getBuyerByUser(userId) {
       const rows = await list(COLLECTIONS.buyers, [q.equal("user_id", userId), q.limit(1)]);
       return rows[0] || null;
@@ -199,6 +236,16 @@ export function createAppwriteStore(request) {
       if (companySlug) queries.push(q.equal("company_slug", companySlug));
       queries.push(q.orderDesc("$createdAt"), ...paging(limit, cursor));
       return list(COLLECTIONS.orders, queries);
+    },
+    /**
+     * Company profiles owned by any of the given teams (existing organization_id index; capped).
+     * provision-company-workspace writes organization_id = team_id; a profile with only team_id is not
+     * matched, which fails closed (403) rather than open.
+     */
+    async getCompaniesByTeamIds(teamIds, limit = 10) {
+      const want = [...new Set((teamIds || []).map(safeId).filter(Boolean))].slice(0, 100);
+      if (!want.length) return [];
+      return list(COLLECTIONS.companies, [q.equal("organization_id", want), q.limit(Math.min(limit, 25))]);
     },
   };
 }

@@ -1,3 +1,4 @@
+import { acknowledgeOrder, companyListOrders } from "./company.js";
 import {
   B2BError,
   BUYER_STATUSES,
@@ -22,6 +23,7 @@ import {
   validateOrder,
 } from "./access.js";
 import { adminInbox, sendOrderEmail } from "./notify.js";
+import { resolveOrderProduct } from "./portfolio.js";
 
 const pageSize = (value, max = 50) => Math.max(1, Math.min(max, Number.parseInt(String(value ?? ""), 10) || 25));
 
@@ -52,6 +54,7 @@ function adminOrderView(row, ledger = null) {
     admin_note: ledger?.admin_note || "",
     email_admin_sent: Boolean(row.email_admin_sent),
     email_company_sent: Boolean(row.email_company_sent),
+    company_acknowledged_at: row.company_acknowledged_at || null,
   };
 }
 
@@ -70,7 +73,10 @@ function adminBuyerView(row) {
 async function submitOrder(store, body, account, env, fetchImpl) {
   const user = requireUser(account);
   if (isHoneypotTripped(body)) throw new B2BError(400, "The request could not be sent.");
-  const order = validateOrder(body);
+  const shape = validateOrder(body);
+  // Server-side portfolio check before anything is saved (including the first-time registration):
+  // the stored product name and id come from the company's portfolio in Appwrite, not from the client.
+  const order = { ...shape, ...(await resolveOrderProduct(store, shape, env)) };
   const recent = await store.listOrdersByBuyer(user.$id, 10);
   checkRateLimit(recent, order, store.now());
 
@@ -235,7 +241,11 @@ async function updateOrder(store, body, account, env) {
   return { ok: true, request: adminOrderView(updated, ledger) };
 }
 
-export async function handleAction(store, action, body = {}, account = null, env = {}, fetchImpl = globalThis.fetch) {
+/**
+ * ctx.callerTeamIds(): async () => string[] — the caller's confirmed Appwrite team ids, read with the
+ * caller's own JWT in main.js. Only the company_* actions use it; tests pass a stub.
+ */
+export async function handleAction(store, action, body = {}, account = null, env = {}, fetchImpl = globalThis.fetch, ctx = {}) {
   const name = clip(action, 40);
   if (!name) throw new B2BError(400, "Missing action.");
 
@@ -270,6 +280,9 @@ export async function handleAction(store, action, body = {}, account = null, env
     return { ok: true, buyers: rows.map(adminBuyerView), next_cursor: rows.length === limit ? rows[rows.length - 1].$id : null };
   }
   if (name === "admin_review_buyer") return reviewBuyer(store, body, account, env);
+
+  if (name === "company_list_orders") return companyListOrders(store, body, account, ctx);
+  if (name === "company_acknowledge_order") return acknowledgeOrder(store, body, account, ctx);
 
   throw new B2BError(400, "Unknown action.");
 }
