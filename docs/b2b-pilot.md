@@ -142,7 +142,9 @@ Never `any` / `users` / `guests`; no client create/update/delete.
 10. **Retention is not enforced by code.** Nothing deletes B2B rows 12 months after the last request. Until a
     purge job exists (a new function or an admin action: owner decision), the 12-month rule is a manual task.
     Registrations that never send a request have no "last order", so measure those from registration (owner
-    decision: the copy only says "last order or request").
+    decision: the copy only says "last order or request"). The capped, paginated procedure — and how to
+    anonymize ledger rows like account deletion rather than deleting them — is under
+    [Manual retention purge (NEEDS LEGAL REVIEW)](#manual-retention-purge-needs-legal-review).
 
 ## Consent record
 
