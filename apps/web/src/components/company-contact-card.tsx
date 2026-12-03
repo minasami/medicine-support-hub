@@ -44,7 +44,7 @@ export function CompanyContactCard({
                   href={`mailto:${contact.email}`}
                 />
               ) : null}
-              {contact.phone ? (
+              {contact.phone && contact.phoneHref ? (
                 <Item
                   icon={Phone}
                   label={t("Phone", "الهاتف")}

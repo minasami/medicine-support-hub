@@ -41,7 +41,7 @@ export type PublicCompanyContact = {
 };
 
 const clean = (value: unknown, max: number): string =>
-  (typeof value === "string" || typeof value === "number" ? String(value) : "")
+  (typeof value === "string" || (typeof value === "number" && Number.isFinite(value)) ? String(value) : "")
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ")
     .replace(/\s+/g, " ")
@@ -58,6 +58,7 @@ export function publicEmail(value: unknown): string {
   const [local, domain, ...rest] = email.split("@");
   if (rest.length || !local || !domain || local.length > 64) return "";
   if (!/^[a-z0-9._+-]+$/.test(local)) return "";
+  if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return "";
   return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(domain) ? email : "";
 }
 
@@ -72,7 +73,7 @@ export function publicPhone(value: unknown): { text: string; href: string; digit
 
 /** wa.me needs the full international number; a local number (0111...) would open the wrong or no chat. */
 function whatsappInternationalDigits(text: string, digits: string): string {
-  if (text.startsWith("+")) return digits;
+  if (text.startsWith("+")) return digits.startsWith("0") ? "" : digits;
   if (digits.startsWith("00") && digits.length > 9) return digits.slice(2);
   return "";
 }

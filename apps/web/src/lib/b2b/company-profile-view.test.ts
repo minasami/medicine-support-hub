@@ -55,6 +55,7 @@ test("whatsapp follows whatsapp_same_as_mobile; wa.me link only for explicit int
   assert.equal(local?.whatsappDigits, "");
   const zeroZero = toPublicCompanyContact({ ...verified, whatsapp_phone: "0020 100 000 0000", whatsapp_same_as_mobile: false });
   assert.equal(zeroZero?.whatsappDigits, "201000000000");
+  assert.equal(toPublicCompanyContact({ ...verified, whatsapp_phone: "+0020 100 000 0000", whatsapp_same_as_mobile: false })?.whatsappDigits, "");
   const none = toPublicCompanyContact({ ...verified, mobile_phone: "+20 100-000-0000", whatsapp_same_as_mobile: false });
   assert.equal(none?.whatsapp, "");
 });
@@ -85,7 +86,7 @@ test("email validation is mailto-safe (no parameter injection)", () => {
   for (const bad of [
     "a@b", "a b@c.de", "<a>@b.co", "a@b.co, c@d.co", "x".repeat(250) + "@b.co",
     "info@acme.example?bcc=evil@x.co", "info@acme.example&subject=x", "info@acme.example#x", "in?fo@acme.example",
-    "info%40x@acme.example", "info@acme.example;a@b.co", "info@-acme.example", "info@acme..example", "a@b@c.de", "info@acme.example/x",
+    "info%40x@acme.example", "info@acme.example;a@b.co", "info@-acme.example", "info@acme..example", "a@b@c.de", "info@acme.example/x", ".a@b.co", "a.@b.co", "a..b@b.co",
   ]) assert.equal(publicEmail(bad), "", bad);
 });
 
