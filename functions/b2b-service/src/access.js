@@ -70,7 +70,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
  * Version of the consent copy shown on the forms (apps/web/src/lib/b2b/rules.ts B2B_CONSENT_VERSION;
  * scripts/tests/b2b-pilot.test.mjs checks they match). Stored with consented_at on the registration.
  */
-export const CONSENT_VERSION = "b2b-consent-2026-12-v1";
+export const CONSENT_VERSION = "b2b-consent-2026-12-03";
 
 /** Server-side consent evidence, written on registration and on the first-time order. */
 export function consentRecord(nowMs) {

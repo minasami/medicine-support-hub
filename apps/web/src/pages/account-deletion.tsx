@@ -148,6 +148,12 @@ export default function AccountDeletionPage() {
           {t("Retention period", "مدة الاحتفاظ")}
         </h2>
         <p className="text-sm text-muted-foreground">{t(retention.en, retention.ar)}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "If you do not delete your data, how long we keep each kind is set out in section 3c of the Privacy Policy (for example, accounts and prescriptions are kept until you delete them or for 24 months after your last activity, whichever comes first).",
+            "إذا لم تحذف بياناتك، فمدة الاحتفاظ بكل نوع منها مبيّنة في القسم ٣ج من سياسة الخصوصية (مثلاً: تُحفظ الحسابات والروشتات حتى تحذفها أو ٢٤ شهراً بعد آخر نشاط لك، أيهما أسبق).",
+          )}
+        </p>
       </section>
 
       <p className="text-xs text-muted-foreground border-t pt-4">

@@ -56,8 +56,8 @@ export const B2B_ACCOUNT_DELETION_PATH = "/account-deletion";
  */
 export const B2B_RETENTION_NEEDS_LEGAL_REVIEW = true;
 export const B2B_RETENTION_PERIOD: [string, string] = [
-  "12 months after the last order or request, unless the law requires longer",
-  "12 شهراً بعد آخر طلب أو أوردر، إلا إذا كان القانون يتطلب مدة أطول",
+  "12 months after your last request, or 12 months after you registered if you never sent a request",
+  "١٢ شهراً بعد آخر طلب لك، أو ١٢ شهراً بعد تسجيلك إذا لم ترسل أي طلب",
 ];
 
 /**
@@ -65,7 +65,7 @@ export const B2B_RETENTION_PERIOD: [string, string] = [
  * (functions/b2b-service/src/access.js CONSENT_VERSION must match; a test checks it).
  * Bump it whenever the consent text changes; a pinned hash in rules.test.ts forces that.
  */
-export const B2B_CONSENT_VERSION = "b2b-consent-2026-12-v1";
+export const B2B_CONSENT_VERSION = "b2b-consent-2026-12-03";
 
 export const B2B_DATA_USE_TITLE: [string, string] = [
   "How your data is used",
@@ -73,28 +73,28 @@ export const B2B_DATA_USE_TITLE: [string, string] = [
 ];
 
 export const B2B_DATA_USE_COLLECT: [string, string] = [
-  "We collect your business type (pharmacy or distributor/warehouse), business name, licence number, phone number, city, and — with each order request — the product, quantity and any optional note. Your signed-in account is linked to the registration.",
-  "نجمع نوع النشاط (صيدلية أو موزع/مخزن)، واسم النشاط، ورقم الترخيص، ورقم الهاتف، والمدينة، ومع كل طلب توريد: المنتج والكمية وأي ملاحظة اختيارية. ويُربَط التسجيل بحسابك الذي سجّلت الدخول به.",
+  "We collect your business type (pharmacy or distributor/warehouse), business name, licence number, phone number, city, and, with each order request, the product, quantity and any optional note. Your signed-in account is linked to the registration. This data is required to register: if you do not give it, we cannot register you or forward your requests. B2B features are for adults aged 18 or over.",
+  "نجمع نوع النشاط (صيدلية أو موزع/مخزن)، واسم النشاط، ورقم الترخيص، ورقم الهاتف، والمدينة، ومع كل طلب توريد: المنتج والكمية وأي ملاحظة اختيارية. ويُربَط التسجيل بحسابك الذي سجّلت الدخول به. هذه البيانات مطلوبة للتسجيل: وإذا لم تقدّمها فلا نستطيع تسجيلك أو تحويل طلباتك. وخصائص B2B للبالغين من سن ١٨ عاماً فأكثر.",
 ];
 
 export const B2B_DATA_USE_PURPOSE: [string, string] = [
-  "We use this only to register your business, to forward supply requests to the company you choose, and for MedS Hub administrators to review licences and keep an internal 2% commission ledger under the company contract. MedS Hub does not sell medicines, take payment, set prices, or sell your data.",
-  "نستخدم هذه البيانات فقط لتسجيل نشاطك، ولتحويل طلبات التوريد إلى الشركة التي تختارها، ولتمكين مشرفي MedS Hub من مراجعة التراخيص والاحتفاظ بسجل داخلي لعمولة 2% وفقاً لعقد الشركة. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات ولا تحدّد الأسعار ولا تبيع بياناتك.",
+  "We use this to register your business and to forward supply requests to the company you choose, and for MedS Hub administrators to review licences. Your consent covers the registration and the forwarding to the company. We also keep an internal 2% commission ledger; that rests on our contract with the company and on our accounting duty, not on your consent. MedS Hub does not sell medicines, take payment, set prices, or sell your data.",
+  "نستخدم هذه البيانات لتسجيل نشاطك ولتحويل طلبات التوريد إلى الشركة التي تختارها، ولتمكين مشرفي MedS Hub من مراجعة التراخيص. وتغطي موافقتك التسجيل والتحويل إلى الشركة. كما نحتفظ بسجل داخلي لعمولة 2%؛ وهذا يستند إلى عقدنا مع الشركة وإلى واجبنا المحاسبي، وليس إلى موافقتك. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات ولا تحدّد الأسعار ولا تبيع بياناتك.",
 ];
 
 export const B2B_DATA_USE_RECIPIENTS: [string, string] = [
-  "MedS Hub administrators receive every registration and request. When you send a request, the company it is addressed to also receives your business type, business name, licence number, phone, city, product, quantity and note (by email if that company is verified). Other companies do not receive it.",
-  "يستلم مشرفو MedS Hub كل تسجيل وكل طلب. وعند إرسال طلب، تستلم الشركة المُوجَّه إليها أيضاً نوع النشاط واسم النشاط ورقم الترخيص والهاتف والمدينة والمنتج والكمية والملاحظة (بالبريد الإلكتروني إذا كانت الشركة موثّقة). ولا تستلمها الشركات الأخرى.",
+  "MedS Hub administrators receive every registration and request. When you send a request, the company it is addressed to also receives your business type, business name, licence number, phone, city, product, quantity and note (by email if that company is verified). Other companies do not receive it. Our service providers handle the data for us only to store and send it: Appwrite Cloud in Frankfurt, Germany, and Resend (email) in the United States. They do not use it for their own purposes.",
+  "يستلم مشرفو MedS Hub كل تسجيل وكل طلب. وعند إرسال طلب، تستلم الشركة المُوجَّه إليها أيضاً نوع النشاط واسم النشاط ورقم الترخيص والهاتف والمدينة والمنتج والكمية والملاحظة (بالبريد الإلكتروني إذا كانت الشركة موثّقة). ولا تستلمها الشركات الأخرى. ويتعامل مقدّمو الخدمة لدينا مع البيانات لحسابنا فقط لتخزينها وإرسالها: Appwrite Cloud في فرانكفورت بألمانيا، وResend (البريد الإلكتروني) في الولايات المتحدة. ولا يستخدمونها لأغراضهم الخاصة.",
 ];
 
 export const B2B_DATA_USE_RIGHTS: [string, string] = [
-  "We process this data based on your consent, with Egypt's Personal Data Protection Law No. 151 of 2020 in mind. That law gives you the right to know what we hold, get a copy, correct it, request deletion, withdraw consent, and object to processing.",
-  "نعالج هذه البيانات بناءً على موافقتك، مع مراعاة قانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠. ويعطيك هذا القانون حق معرفة ما نحتفظ به، والحصول على نسخة، وتصحيحه، وطلب حذفه، وسحب الموافقة، والاعتراض على المعالجة.",
+  "Registration and forwarding to the company are based on your consent; the commission ledger is based on the company contract and our accounting duty. Egypt's Personal Data Protection Law No. 151 of 2020 gives you the right to know what we hold, get a copy, correct it, request deletion, withdraw consent, and object to processing. You can withdraw consent at any time; then we stop using your data for registration and forwarding, and you can no longer send requests. You can complain to Egypt's Personal Data Protection Center.",
+  "يستند التسجيل والتحويل إلى الشركة إلى موافقتك؛ ويستند سجل العمولة إلى عقد الشركة وواجبنا المحاسبي. ويعطيك قانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠ حق معرفة ما نحتفظ به، والحصول على نسخة، وتصحيحه، وطلب حذفه، وسحب الموافقة، والاعتراض على المعالجة. ويمكنك سحب الموافقة في أي وقت؛ وحينها نتوقف عن استخدام بياناتك للتسجيل والتحويل ولا تستطيع إرسال طلبات بعد ذلك. ويحق لك تقديم شكوى إلى مركز حماية البيانات الشخصية في مصر.",
 ];
 
 export const B2B_DATA_USE_RETENTION: [string, string] = [
-  `How long we keep it: ${B2B_RETENTION_PERIOD[0]}. After that we delete or anonymize these records. If you delete your account, we delete your registration and personal details; only an anonymized request record (company, product, quantity, status, agreed value and commission, with your name, licence, phone, city and account removed) is kept for accounting. After a request is forwarded, the company may already have a copy; withdrawing consent or deleting your account does not erase what a company already received.`,
-  `مدة الاحتفاظ: ${B2B_RETENTION_PERIOD[1]}. وبعدها نحذف هذه السجلات أو نُخفي هويتها. وإذا حذفت حسابك فنحذف تسجيلك وبياناتك الشخصية، ونُبقي فقط سجل طلب مجهول الهوية (الشركة والمنتج والكمية والحالة والقيمة المتفق عليها والعمولة، بعد إزالة اسمك وترخيصك وهاتفك ومدينتك وحسابك) لأغراض المحاسبة. وبعد تحويل الطلب قد تحتفظ الشركة بنسخة؛ وسحب الموافقة أو حذف حسابك لا يمحو ما استلمته الشركة بالفعل.`,
+  `How long we keep it: ${B2B_RETENTION_PERIOD[0]}. After that we delete these records, except the commission ledger, which we keep for 5 years with your identity removed (this accounting period is still being confirmed against Egyptian tax rules). If you delete your account, we delete your registration and personal details; only a request record with your identity removed (company, product, quantity, status, agreed value and commission, without your name, licence, phone, city and account) is kept for accounting. After a request is forwarded, the company may already have a copy, and our email provider may hold one; withdrawing consent or deleting your account does not erase what they already received.`,
+  `مدة الاحتفاظ: ${B2B_RETENTION_PERIOD[1]}. وبعدها نحذف هذه السجلات، فيما عدا سجل العمولة الذي نحتفظ به ٥ سنوات بعد إزالة هويتك (وما زالت مدة المحاسبة هذه قيد التأكيد وفق القواعد الضريبية المصرية). وإذا حذفت حسابك فنحذف تسجيلك وبياناتك الشخصية، ونُبقي فقط سجل طلب بعد إزالة هويتك (الشركة والمنتج والكمية والحالة والقيمة المتفق عليها والعمولة، دون اسمك وترخيصك وهاتفك ومدينتك وحسابك) لأغراض المحاسبة. وبعد تحويل الطلب قد تحتفظ الشركة بنسخة، وقد يحتفظ بها مزوّد البريد لدينا؛ وسحب الموافقة أو حذف حسابك لا يمحو ما استلموه بالفعل.`,
 ];
 
 export const B2B_DATA_USE_CONTACT: [string, string] = [
@@ -103,8 +103,8 @@ export const B2B_DATA_USE_CONTACT: [string, string] = [
 ];
 
 export const B2B_DATA_CONSENT_LABEL: [string, string] = [
-  "I have read the notice above and I consent to MedS Hub collecting and using these business details for the purposes described, including sharing them with MedS Hub administrators and with the company I send a request to.",
-  "قرأت التنويه أعلاه وأوافق على أن تجمع MedS Hub بيانات النشاط هذه وتستخدمها للأغراض الموضحة، بما في ذلك مشاركتها مع مشرفي MedS Hub ومع الشركة التي أرسل إليها طلباً.",
+  "I am 18 or over. I have read the notice above and I consent to MedS Hub using these business details to register me and to forward my requests to the company I choose, including sharing them with MedS Hub administrators and that company. I understand I can withdraw this consent at any time.",
+  "عمري ١٨ عاماً أو أكثر. قرأت التنويه أعلاه وأوافق على أن تستخدم MedS Hub بيانات النشاط هذه لتسجيلي ولتحويل طلباتي إلى الشركة التي أختارها، بما في ذلك مشاركتها مع مشرفي MedS Hub ومع تلك الشركة. وأفهم أنه يمكنني سحب هذه الموافقة في أي وقت.",
 ];
 
 export const B2B_DATA_CONSENT_REQUIRED: [string, string] = [

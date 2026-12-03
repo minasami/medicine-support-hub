@@ -103,8 +103,8 @@ export default function PrescriptionUpload() {
         />
         <label htmlFor="rx-transfer-consent" className="cursor-pointer leading-snug">
           {t(
-            "Required: I consent to my data being transferred outside Egypt: prescription photos are stored with Appwrite in Frankfurt, Germany (EU), and, if the server text reader is switched on, the text read from the prescription may be processed by Google Vertex AI in the USA. You can withdraw this consent from your Account page.",
-            "مطلوب: أوافق على نقل بياناتي خارج مصر: تُخزَّن صور الروشتات لدى Appwrite في فرانكفورت بألمانيا (الاتحاد الأوروبي)، وإذا كان قارئ النصوص على الخادم مُفعّلاً فقد يعالج Google Vertex AI في الولايات المتحدة النص المقروء من الروشتة. يمكنك سحب هذه الموافقة من صفحة حسابك.",
+            "Required: I consent to my data, including health data, being transferred outside Egypt. Prescription photos, the medicines read from them, orders and order messages are stored with Appwrite Cloud in Frankfurt, Germany (EU). Only if the server text reader is switched on, the text read from the prescription (not the photo) is processed by Google Cloud Vertex AI in the United States. Email notices for company and B2B requests go through Resend in the United States; Resend does not receive your prescription. This is a separate consent, you can withdraw it from your Account page at any time, and when you withdraw, uploading prescriptions and sending orders stops working until you consent again.",
+            "مطلوب: أوافق على نقل بياناتي، بما فيها البيانات الصحية، خارج مصر. تُخزَّن صور الروشتات والأدوية المقروءة منها والطلبات ورسائل الطلبات لدى Appwrite Cloud في فرانكفورت بألمانيا (الاتحاد الأوروبي). وفقط إذا كان قارئ النصوص على الخادم مُفعّلاً، يعالج Google Cloud Vertex AI في الولايات المتحدة النص المقروء من الروشتة (وليس الصورة). وتمر رسائل البريد الإلكتروني الخاصة بطلبات الشركات وB2B عبر Resend في الولايات المتحدة، وResend لا تستلم روشتتك. وهذه موافقة مستقلة، ويمكنك سحبها في أي وقت من صفحة حسابك، وعند السحب يتوقف رفع الروشتات وإرسال الطلبات حتى توافق من جديد.",
           )}
         </label>
       </div>

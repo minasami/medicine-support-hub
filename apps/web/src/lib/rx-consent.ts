@@ -5,7 +5,7 @@
  * (Account.updatePrefs) under `rx_consents`, so no new collection is needed
  * and only the user (and server keys) can read them.
  */
-export const RX_CONSENT_VERSION = "2026-10-31";
+export const RX_CONSENT_VERSION = "2026-12-03";
 export const RX_CONSENT_PREF_KEY = "rx_consents";
 
 export type RxConsentType = "prescription_processing" | "cross_border_transfer";

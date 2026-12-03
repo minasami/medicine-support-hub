@@ -1,4 +1,5 @@
 import { AndroidAds } from "@/components/android-ads";
+import { AnalyticsConsent, CookieChoicesButton } from "@/components/analytics-consent";
 import { Link, useLocation } from "wouter";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useLanguage } from "@/lib/i18n";
@@ -309,6 +310,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               "منصة دعم الدواء — المنظومة الوطنية الموحدة للمساعدات والخدمات الدوائية في مصر",
             )}
           </p>
+          <p>
+            <CookieChoicesButton />
+          </p>
           <p className="text-[10px] text-muted-foreground/70">
             {t(
               "Independent non-governmental medical intelligence & social support platform. Information provided is for educational and accessibility purposes.",
@@ -317,6 +321,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </p>
         </div>
       </footer>
+      <AnalyticsConsent />
       <AndroidAds publicPage={isPublicPage} />
       <AfterLoad><PwaExperience /></AfterLoad>
       <Suspense fallback={null}><PlatformFieldStandardizer /></Suspense>

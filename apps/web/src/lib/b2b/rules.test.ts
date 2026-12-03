@@ -250,11 +250,12 @@ test("consent copy (EN+AR) discloses collection, purpose, recipients, consent, r
       text.includes(B2B_RETENTION_PERIOD[label === "en" ? 0 : 1]),
       `${label} retention text must contain the owner-chosen period verbatim`,
     );
-    // The only period/number-of-months in the copy is the owner's 12 months.
-    const withoutPeriod = text.replace(
-      B2B_RETENTION_PERIOD[label === "en" ? 0 : 1],
-      "",
-    );
+    // The only periods in the copy are the 12-month rule and the 5-year ledger.
+    // The ledger keeps 5 years with the identity removed (owner decision 2026-12-03, accounting period to confirm).
+    const withoutPeriod = text
+      .replace(B2B_RETENTION_PERIOD[label === "en" ? 0 : 1], "")
+      .replace(/5 years/g, "")
+      .replace(/٥ سنوات/g, "");
     assert.equal(
       /\b\d+\s*(days?|months?|years?)\b|\d+\s*(يوم|أيام|شهر|شهراً|سنة|سنوات)/i.test(
         withoutPeriod,
@@ -264,8 +265,8 @@ test("consent copy (EN+AR) discloses collection, purpose, recipients, consent, r
     );
     assert.match(
       text,
-      /anonymi|مجهول|نُخفي/,
-      `${label} explains anonymized accounting records`,
+      /identity removed|إزالة هويتك/,
+      `${label} explains identity-removed accounting records`,
     );
     assert.doesNotMatch(
       text,
@@ -275,7 +276,7 @@ test("consent copy (EN+AR) discloses collection, purpose, recipients, consent, r
   }
   assert.match(
     B2B_RETENTION_PERIOD[0],
-    /^12 months after the last order or request, unless the law requires longer$/,
+    /^12 months after your last request, or 12 months after you registered if you never sent a request$/,
   );
   assert.equal(
     B2B_RETENTION_NEEDS_LEGAL_REVIEW,
@@ -297,8 +298,8 @@ test("consent copy (EN+AR) discloses collection, purpose, recipients, consent, r
   assert.deepEqual(
     [B2B_CONSENT_VERSION, hash],
     [
-      "b2b-consent-2026-12-v1",
-      "5944b0ca8c9f394617f7b87ed1febae2192fe0c6a7f659689a18703f871a1db9",
+      "b2b-consent-2026-12-03",
+      "02af2ed3d36f2fb882cc760d5f7fd7755e864207ec259e10aa63bc86662b74b4",
     ],
     "consent text changed: bump B2B_CONSENT_VERSION (here and in functions/b2b-service/src/access.js CONSENT_VERSION) and update this pin",
   );
