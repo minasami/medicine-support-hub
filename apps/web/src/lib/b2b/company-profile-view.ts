@@ -74,7 +74,10 @@ export function publicPhone(value: unknown): { text: string; href: string; digit
 /** wa.me needs the full international number; a local number (0111...) would open the wrong or no chat. */
 function whatsappInternationalDigits(text: string, digits: string): string {
   if (text.startsWith("+")) return digits.startsWith("0") ? "" : digits;
-  if (digits.startsWith("00") && digits.length > 9) return digits.slice(2);
+  if (text.startsWith("00") && digits.startsWith("00") && digits.length > 9) {
+    const international = digits.slice(2);
+    return international.startsWith("0") ? "" : international;
+  }
   return "";
 }
 
@@ -85,8 +88,12 @@ export function publicWebsite(value: unknown): { href: string; host: string } | 
   try {
     const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    if (url.username || url.password || !url.hostname.includes(".")) return null;
-    return { href: url.toString(), host: url.hostname.replace(/^www\./, "") };
+    if (url.username || url.password) return null;
+    const hostname = url.hostname.toLowerCase();
+    if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(hostname)) return null;
+    const host = hostname.replace(/^www\./, "");
+    if (!host) return null;
+    return { href: url.toString(), host };
   } catch {
     return null;
   }

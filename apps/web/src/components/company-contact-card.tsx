@@ -34,7 +34,7 @@ export function CompanyContactCard({
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               {contact.address ? (
-                <Item icon={MapPin} label={t("Address", "العنوان")} value={contact.address} />
+                <Item icon={MapPin} label={t("Address", "العنوان")} value={contact.address} autoDir />
               ) : null}
               {contact.email ? (
                 <Item
@@ -60,7 +60,7 @@ export function CompanyContactCard({
                   href={contact.whatsappDigits ? `https://wa.me/${contact.whatsappDigits}` : undefined}
                 />
               ) : null}
-              {contact.website ? (
+              {contact.website && contact.websiteHost ? (
                 <Item
                   icon={Earth}
                   label={t("Website", "الموقع الإلكتروني")}
@@ -100,11 +100,14 @@ function Item({
   label,
   value,
   href,
+  autoDir = false,
 }: {
   icon: LucideIcon;
   label: string;
   value: string;
   href?: string;
+  /** Address may include Arabic; keep first-strong direction. Phone, email and URLs stay LTR. */
+  autoDir?: boolean;
 }) {
   const body = (
     <>
@@ -112,7 +115,12 @@ function Item({
         <Icon className="h-4 w-4" aria-hidden="true" />
         {label}
       </span>
-      <bdi className="mt-1 block break-words text-sm font-medium">{value}</bdi>
+      <bdi
+        className="mt-1 block break-words text-sm font-medium"
+        dir={autoDir ? "auto" : "ltr"}
+      >
+        {value}
+      </bdi>
     </>
   );
   return href ? (

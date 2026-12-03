@@ -56,6 +56,7 @@ test("whatsapp follows whatsapp_same_as_mobile; wa.me link only for explicit int
   const zeroZero = toPublicCompanyContact({ ...verified, whatsapp_phone: "0020 100 000 0000", whatsapp_same_as_mobile: false });
   assert.equal(zeroZero?.whatsappDigits, "201000000000");
   assert.equal(toPublicCompanyContact({ ...verified, whatsapp_phone: "+0020 100 000 0000", whatsapp_same_as_mobile: false })?.whatsappDigits, "");
+  assert.equal(toPublicCompanyContact({ ...verified, whatsapp_phone: "00020 100 000 0000", whatsapp_same_as_mobile: false })?.whatsappDigits, "");
   const none = toPublicCompanyContact({ ...verified, mobile_phone: "+20 100-000-0000", whatsapp_same_as_mobile: false });
   assert.equal(none?.whatsapp, "");
 });
@@ -75,7 +76,7 @@ test("phone rejects letters, injected text and out-of-range lengths", () => {
 test("website allows only http(s) without credentials", () => {
   assert.equal(publicWebsite("https://www.acme.example/about")?.host, "acme.example");
   assert.equal(publicWebsite("acme.example")?.href, "https://acme.example/");
-  for (const bad of ["javascript:alert(1)", "data:text/html,x", "ftp://acme.example", "https://user:pw@acme.example", "https://localhost", "", "http://"]) {
+  for (const bad of ["javascript:alert(1)", "data:text/html,x", "ftp://acme.example", "https://user:pw@acme.example", "https://localhost", "", "http://", "www.", "https://www.", "https://.example", "https://example."]) {
     assert.equal(publicWebsite(bad), null, bad);
   }
 });

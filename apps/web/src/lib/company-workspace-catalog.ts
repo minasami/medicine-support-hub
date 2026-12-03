@@ -111,7 +111,7 @@ export async function lookupPublicCompanyProfile(companySlug: string): Promise<P
     const doc = result.documents[0] as unknown as Record<string, unknown> | undefined;
     if (!doc) return { state: "unverified", profile: null };
     const profile = mapPublicCompanyProfile(doc);
-    return profile.verification_status === "verified" && profile.is_public
+    return profile.verification_status === "verified" && profile.is_public === true
       ? { state: "verified", profile }
       : { state: "unverified", profile: null };
   } catch {
