@@ -16,7 +16,9 @@ import { useLocation, useRoute } from "wouter";
 import { EntitySocialPanel } from "@/components/entity-social-panel";
 import { CompanyDistributionNetwork } from "@/components/company-distribution-network";
 import { B2BOrderRequestCard } from "@/components/b2b-order-request-card";
+import { CompanyContactCard } from "@/components/company-contact-card";
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { toPublicCompanyContact, type CompanyProfileState, type PublicCompanyContact } from "@/lib/b2b/company-profile-view";
 import { PublicKnowledgePanel } from "@/components/public-knowledge-panel";
 import { ShareContributeActions } from "@/components/share-contribute-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -44,7 +46,7 @@ import {
   type SeoEntityType,
 } from "@/lib/seo-entities";
 import { FALLBACK_OFFICIAL_VERIFICATION_STATUS, getFallbackOfficialProfile, isSoulPharmaSlug } from "@/lib/company-profile-fallbacks";
-import { fetchPublicCompanyProfile, loadCompanyMedicinesPage, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
+import { lookupPublicCompanyProfile, loadCompanyMedicinesPage, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
 import { filterCompanyPortfolioRows, shouldUseCatalogMedicines } from "@/lib/company-portfolio";
 import { combinedPortfolioTotal, mergePortfolioRows } from "@/lib/company-verified-portfolio";
 import { loadCompanyVerifiedProductsPage } from "@/lib/company-verified-portfolio-cloud";
@@ -250,6 +252,10 @@ export default function EntityDetail() {
   );
   const [officialProfile, setOfficialProfile] =
     useState<OfficialProfile | null>(null);
+  // B2B pilot only: contact data and state come straight from the verified + public Appwrite
+  // profile. Never from the built-in fallbacks or the browser-stored edits applied to `official`.
+  const [profileState, setProfileState] = useState<CompanyProfileState>("loading");
+  const [publicContact, setPublicContact] = useState<PublicCompanyContact | null>(null);
   const [contributions, setContributions] = useState<CompanyContribution[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [portfolioTotal, setPortfolioTotal] = useState(0);
@@ -512,6 +518,8 @@ export default function EntityDetail() {
       if (!slug) return;
       setLoading(true);
       setError(null);
+      setProfileState("loading");
+      setPublicContact(null);
       setPortfolioQuery("");
       setProducts([]);
       try {
@@ -652,10 +660,11 @@ export default function EntityDetail() {
           const sourceSelect =
             "id,company_name,company_slug,origin,source_name,source_currency,product_count,active_product_count,archived_product_count,prescription_product_count,disease_area_count,generic_count,min_price,max_price,therapeutic_areas,leading_generics,portfolio_sample,dataset_metadata,latest_source_update";
           void sourceSelect;
-          const [contributionRows, workspaceProfile] = await Promise.all([
+          const [contributionRows, profileLookup] = await Promise.all([
             Promise.resolve([] as CompanyContribution[]),
-            fetchPublicCompanyProfile(resolvedSlug),
+            lookupPublicCompanyProfile(resolvedSlug),
           ]);
+          const workspaceProfile = profileLookup.profile;
           let source: CompanyProfile | null = null;
           let official = officialFromWorkspace(workspaceProfile);
           if (!source && isSoulPharmaSlug(resolvedSlug)) {
@@ -759,6 +768,8 @@ export default function EntityDetail() {
           setEntity(nextEntity);
           setCompanyProfile(source);
           setOfficialProfile(official);
+          setProfileState(profileLookup.state);
+          setPublicContact(toPublicCompanyContact(workspaceProfile));
           setContributions(contributionRows || []);
           const publicPath = companyPublicPath(resolvedSlug);
           if (
@@ -1092,10 +1103,20 @@ export default function EntityDetail() {
           </section>
 
           {type === "company" && B2B_PILOT_ON ? (
+            <CompanyContactCard
+              key={`contact-${entity.slug}`}
+              contact={publicContact}
+              state={profileState}
+            />
+          ) : null}
+
+          {type === "company" && B2B_PILOT_ON ? (
             <B2BOrderRequestCard
               key={entity.slug}
               companySlug={entity.slug}
               companyName={officialProfile?.display_name || entity.name}
+              companyState={profileState}
+              companyHasPublicEmail={Boolean(publicContact?.email)}
               // Only live rows (company_verified_medicine_products / medicines / relationships) can pass the server
               // portfolio check. Bundled-dataset rows carry ids that can collide with other live products.
               products={products

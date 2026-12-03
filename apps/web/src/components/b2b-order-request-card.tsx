@@ -28,6 +28,7 @@ import {
   parseQuantity,
   type BuyerType,
 } from "@/lib/b2b/rules";
+import { orderCardCopy, type CompanyProfileState } from "@/lib/b2b/company-profile-view";
 
 export type B2BPortfolioOption = { id: string; name: string };
 
@@ -39,12 +40,19 @@ export function B2BOrderRequestCard({
   companySlug,
   companyName,
   products,
+  companyState = "loading",
+  companyHasPublicEmail = false,
 }: {
   companySlug: string;
   companyName: string;
   products: B2BPortfolioOption[];
+  /** Whether this company has a verified + public profile. Defaults to "loading" (the cautious, neutral copy). */
+  companyState?: CompanyProfileState;
+  /** True when that profile publishes a valid contact email (the server emails the company only then). */
+  companyHasPublicEmail?: boolean;
 }) {
   const { t, language } = useLanguage();
+  const copy = orderCardCopy(companyState, companyHasPublicEmail);
   const { isAuthenticated } = usePatientAuth();
   const [open, setOpen] = useState(false);
   const [buyer, setBuyer] = useState<BuyerAccount | null>(null);
@@ -248,7 +256,10 @@ export function B2BOrderRequestCard({
       </CardHeader>
       <CardContent className="relative space-y-3">
         <p className="text-xs text-muted-foreground">
-          {language === "ar" ? FORWARD_NOTICE[1] : FORWARD_NOTICE[0]}
+          {(() => {
+            const notice = copy.notice ?? FORWARD_NOTICE;
+            return language === "ar" ? notice[1] : notice[0];
+          })()}
         </p>
         {!open ? (
           <Button type="button" onClick={openForm}>
@@ -286,10 +297,12 @@ export function B2BOrderRequestCard({
                     "Request sent. It was forwarded to the company, which will contact you directly.",
                     "تم إرسال الطلب وتحويله إلى الشركة، وستتواصل معك مباشرة.",
                   )
-                : t(
-                    "Request saved. Our team will forward it to the company, which will contact you directly.",
-                    "تم حفظ الطلب. سيقوم فريقنا بتحويله إلى الشركة، وستتواصل معك مباشرة.",
-                  )}{" "}
+                : copy.savedNotForwarded
+                  ? t(copy.savedNotForwarded[0], copy.savedNotForwarded[1])
+                  : t(
+                      "Request saved. Our team will forward it to the company, which will contact you directly.",
+                      "تم حفظ الطلب. سيقوم فريقنا بتحويله إلى الشركة، وستتواصل معك مباشرة.",
+                    )}{" "}
               <Link href="/b2b/register" className="underline">
                 {t("View my requests", "عرض طلباتي")}
               </Link>
@@ -540,7 +553,9 @@ export function B2BOrderRequestCard({
               <Button type="submit" disabled={busy || noOrderableProducts}>
                 {busy
                   ? t("Sending…", "جاري الإرسال…")
-                  : t("Send request to the company", "إرسال الطلب للشركة")}
+                  : copy.submitLabel
+                    ? t(copy.submitLabel[0], copy.submitLabel[1])
+                    : t("Send request to the company", "إرسال الطلب للشركة")}
               </Button>
               <Button
                 type="button"

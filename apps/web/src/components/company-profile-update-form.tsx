@@ -12,18 +12,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-type CompanyProfile = {
-  id: string;
-  organization_id: string;
-  display_name: string;
-  company_type: string;
-  description: string;
-  website_url: string;
-  contact_email: string;
-  country: string;
-  city: string;
-};
-
 export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string } = {}) {
   const { t } = useLanguage();
   const { session } = usePatientAuth();
@@ -41,6 +29,11 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
   const [description, setDescription] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [mobilePhone, setMobilePhone] = useState("");
+  const [whatsappPhone, setWhatsappPhone] = useState("");
+  const [whatsappSameAsMobile, setWhatsappSameAsMobile] = useState(false);
+  const [publishContactPhones, setPublishContactPhones] = useState(false);
+  const [loadedPublishContactPhones, setLoadedPublishContactPhones] = useState(false);
   const [country, setCountry] = useState("Egypt");
   const [city, setCity] = useState("Cairo");
   const [logoUrl, setLogoUrl] = useState("");
@@ -74,6 +67,11 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
           setDescription(p.description || "");
           setWebsiteUrl(p.website_url || "");
           setContactEmail(p.contact_email || session?.user?.email || "");
+          setMobilePhone(p.mobile_phone || "");
+          setWhatsappPhone(p.whatsapp_phone || "");
+          setWhatsappSameAsMobile(p.whatsapp_same_as_mobile === true);
+          setPublishContactPhones(p.publish_contact_phones === true);
+          setLoadedPublishContactPhones(p.publish_contact_phones === true);
           setCountry(p.country || "Egypt");
           setCity(p.city || "Cairo");
           setLogoUrl(p.logo_url || "");
@@ -104,12 +102,15 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
 
     const parseList = (str: string) => str.split(",").map(s => s.trim()).filter(Boolean);
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       display_name: displayName.trim(),
       company_type: companyType,
       description: description.trim(),
       website_url: websiteUrl.trim(),
       contact_email: contactEmail.trim(),
+      mobile_phone: mobilePhone.trim().slice(0, 32),
+      whatsapp_phone: (whatsappSameAsMobile ? "" : whatsappPhone.trim()).slice(0, 32),
+      whatsapp_same_as_mobile: whatsappSameAsMobile,
       country: country.trim(),
       city: city.trim(),
       logo_url: logoUrl.trim() || null,
@@ -121,6 +122,11 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
       support_programs: parseList(supportPrograms),
       updated_at: new Date().toISOString(),
     };
+    // Only send the new attribute when the checkbox changed, so a normal save
+    // does not write an unprovisioned field and break profile edits before --apply.
+    if (publishContactPhones !== loadedPublishContactPhones) {
+      payload.publish_contact_phones = publishContactPhones;
+    }
 
     try {
       const targetSlug = companySlug || "soulpharma";
@@ -132,6 +138,7 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
       }
       await updateCompanyWorkspaceProfile(profileId, targetSlug, payload);
 
+      setLoadedPublishContactPhones(publishContactPhones);
       setMessage(t("Company profile updated successfully!", "تم تحديث الملف التعريفي للشركة بنجاح!"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Could not update company profile.", "تعذر تحديث الملف التعريفي للشركة."));
@@ -203,6 +210,57 @@ export function CompanyProfileUpdateForm({ companySlug }: { companySlug?: string
                 placeholder="contact@soulpharma.com"
                 required
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label>{t("Mobile phone", "الهاتف المحمول")}</Label>
+              <Input
+                type="tel"
+                value={mobilePhone}
+                onChange={e => setMobilePhone(e.target.value)}
+                maxLength={32}
+                autoComplete="tel"
+              />
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={whatsappSameAsMobile}
+                  onChange={e => setWhatsappSameAsMobile(e.target.checked)}
+                />
+                <span>{t("WhatsApp is the same as the mobile number", "رقم واتساب هو نفسه رقم المحمول")}</span>
+              </label>
+              {whatsappSameAsMobile ? null : (
+                <div className="space-y-2">
+                  <Label>{t("WhatsApp number", "رقم واتساب")}</Label>
+                  <Input
+                    type="tel"
+                    value={whatsappPhone}
+                    onChange={e => setWhatsappPhone(e.target.value)}
+                    maxLength={32}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2 md:col-span-2 rounded-md border border-amber-300/80 bg-amber-50/70 p-3 dark:border-amber-700 dark:bg-amber-950/30">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={publishContactPhones}
+                  onChange={e => setPublishContactPhones(e.target.checked)}
+                />
+                <span>
+                  {t(
+                    "Publish this mobile and WhatsApp number on the public company page. Leave unchecked to keep them private. Checking this makes the numbers visible to anyone who opens the page.",
+                    "انشر رقم المحمول وواتساب على صفحة الشركة العامة. اترك الخيار دون تحديد لإبقائهما خاصّين. تحديد هذا الخيار يجعل الأرقام ظاهرة لأي شخص يفتح الصفحة.",
+                  )}
+                </span>
+              </label>
             </div>
 
             <div className="space-y-2">

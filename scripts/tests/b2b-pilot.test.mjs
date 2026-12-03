@@ -35,7 +35,7 @@ test("document permissions are valid Appwrite roles and never public", () => {
 
 test("every field the service writes exists in the schema", async () => {
   const store = createMemoryStore();
-  store.seedCompany({ company_slug: "acme-pharma", display_name: "Acme", verification_status: "verified", contact_email: "o@acme.example", team_id: "team_acme" });
+  store.seedCompany({ company_slug: "acme-pharma", display_name: "Acme", verification_status: "verified", is_public: true, contact_email: "o@acme.example", team_id: "team_acme" });
   store.seedCatalog("medicines", { canonical_id: 12345, company_slug: "acme-pharma", name_en: "Example", is_hidden: false });
   await handleAction(store, "submit_order_request", {
     buyer_type: "distributor", buyer_name: "Test Store", licence_number: "W-1", phone: "01000000000", city: "Alexandria",
