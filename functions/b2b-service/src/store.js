@@ -47,11 +47,6 @@ export function createMemoryStore() {
     async getCompanyBySlug(slug) {
       return companies.find((row) => row.company_slug === slug) || null;
     },
-    async getCompaniesByTeamIds(teamIds, limit = 10) {
-      const want = new Set((teamIds || []).map(safeId).filter(Boolean));
-      // Same contract as the Appwrite store: matched on organization_id (provisioning writes team_id = organization_id).
-      return companies.filter((row) => want.has(row.organization_id)).slice(0, limit);
-    },
     async getBuyerByUser(userId) {
       return buyers.find((row) => row.user_id === userId) || null;
     },
@@ -116,6 +111,11 @@ export function createMemoryStore() {
         cursor,
       );
     },
+    async getCompaniesByTeamIds(teamIds, limit = 10) {
+      const want = new Set((teamIds || []).map(safeId).filter(Boolean));
+      // Same contract as the Appwrite store: matched on organization_id (provisioning writes team_id = organization_id).
+      return companies.filter((row) => want.has(row.organization_id)).slice(0, limit);
+    },
   };
 }
 
@@ -162,16 +162,6 @@ export function createAppwriteStore(request) {
       const rows = await list(COLLECTIONS.companies, [q.equal("company_slug", slug), q.limit(1)]);
       return rows[0] || null;
     },
-    /**
-     * Company profiles owned by any of the given teams (existing organization_id index; capped).
-     * provision-company-workspace writes organization_id = team_id; a profile with only team_id is not
-     * matched, which fails closed (403) rather than open.
-     */
-    async getCompaniesByTeamIds(teamIds, limit = 10) {
-      const want = [...new Set((teamIds || []).map(safeId).filter(Boolean))].slice(0, 100);
-      if (!want.length) return [];
-      return list(COLLECTIONS.companies, [q.equal("organization_id", want), q.limit(Math.min(limit, 25))]);
-    },
     async getBuyerByUser(userId) {
       const rows = await list(COLLECTIONS.buyers, [q.equal("user_id", userId), q.limit(1)]);
       return rows[0] || null;
@@ -214,6 +204,16 @@ export function createAppwriteStore(request) {
       if (companySlug) queries.push(q.equal("company_slug", companySlug));
       queries.push(q.orderDesc("$createdAt"), ...paging(limit, cursor));
       return list(COLLECTIONS.orders, queries);
+    },
+    /**
+     * Company profiles owned by any of the given teams (existing organization_id index; capped).
+     * provision-company-workspace writes organization_id = team_id; a profile with only team_id is not
+     * matched, which fails closed (403) rather than open.
+     */
+    async getCompaniesByTeamIds(teamIds, limit = 10) {
+      const want = [...new Set((teamIds || []).map(safeId).filter(Boolean))].slice(0, 100);
+      if (!want.length) return [];
+      return list(COLLECTIONS.companies, [q.equal("organization_id", want), q.limit(Math.min(limit, 25))]);
     },
   };
 }
