@@ -15,7 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
-import { executeB2B, type BuyerAccount } from "@/lib/b2b/client";
+import { B2BRequestError, executeB2B, type BuyerAccount } from "@/lib/b2b/client";
+import { b2bFreeTextProductsEnabled } from "@/lib/b2b/flags";
 import { B2BDataUseNotice } from "@/components/b2b-data-use-notice";
 import {
   B2B_CONSENT_VERSION,
@@ -30,6 +31,8 @@ import {
 export type B2BPortfolioOption = { id: string; name: string };
 
 const FREE_TEXT = "__free_text__";
+/** UI hint only; the server decides whether typed products are accepted (see b2b-service portfolio.js). */
+const FREE_TEXT_ALLOWED = b2bFreeTextProductsEnabled();
 
 export function B2BOrderRequestCard({
   companySlug,
@@ -69,12 +72,15 @@ export function B2BOrderRequestCard({
   const options = useMemo(() => {
     const seen = new Set<string>();
     return products
-      .filter((p) => p.id && p.name && !seen.has(p.id) && seen.add(p.id))
+      // Only catalog products (numeric canonical ids) can be verified server-side.
+      .filter((p) => /^[1-9]\d{0,11}$/.test(p.id) && p.name && !seen.has(p.id) && seen.add(p.id))
       .slice(0, 200);
   }, [products]);
   const registered =
     buyer?.status === "verified" || buyer?.status === "pending";
-  const usingFreeText = options.length === 0 || form.product === FREE_TEXT;
+  const usingFreeText =
+    FREE_TEXT_ALLOWED && (options.length === 0 || form.product === FREE_TEXT);
+  const noOrderableProducts = options.length === 0 && !FREE_TEXT_ALLOWED;
 
   const loadingRef = useRef(false);
   async function load() {
@@ -90,9 +96,11 @@ export function B2BOrderRequestCard({
       setStatus("ready");
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : t(
+        cause instanceof B2BRequestError
+          ? cause.localized(language)
+          : cause instanceof Error
+            ? cause.message
+            : t(
               "Could not load your business details.",
               "تعذّر تحميل بيانات نشاطك.",
             ),
@@ -127,7 +135,7 @@ export function B2BOrderRequestCard({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (status !== "ready") return;
+    if (status !== "ready" || noOrderableProducts) return;
     setError("");
     const quantity = parseQuantity(form.quantity);
     const selected = options.find((p) => p.id === form.product);
@@ -136,7 +144,12 @@ export function B2BOrderRequestCard({
       : selected?.name || "";
     if (!productName)
       return setError(
-        t("Choose or type the product.", "اختر المنتج أو اكتب اسمه."),
+        FREE_TEXT_ALLOWED
+          ? t("Choose or type the product.", "اختر المنتج أو اكتب اسمه.")
+          : t(
+              "Choose a product from this company's portfolio.",
+              "اختر منتجاً من قائمة منتجات الشركة.",
+            ),
       );
     if (quantity == null)
       return setError(
@@ -193,6 +206,7 @@ export function B2BOrderRequestCard({
                 consent_version: B2B_CONSENT_VERSION,
               }),
           product_name: productName,
+          // The server re-checks the id against this company's portfolio and stores its own product name.
           product_source: usingFreeText ? "free_text" : "portfolio",
           product_canonical_id: usingFreeText ? "" : selected?.id || "",
           quantity: String(quantity),
@@ -203,12 +217,14 @@ export function B2BOrderRequestCard({
       setDone({ company_notified: Boolean(res.company_notified) });
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : t(
-              "The request could not be sent. Nothing was saved.",
-              "تعذّر إرسال الطلب. لم يتم حفظ أي شيء.",
-            ),
+        cause instanceof B2BRequestError
+          ? cause.localized(language)
+          : cause instanceof Error
+            ? cause.message
+            : t(
+                "The request could not be sent. Nothing was saved.",
+                "تعذّر إرسال الطلب. لم يتم حفظ أي شيء.",
+              ),
       );
     } finally {
       setBusy(false);
@@ -415,10 +431,20 @@ export function B2BOrderRequestCard({
                       {p.name}
                     </option>
                   ))}
-                  <option value={FREE_TEXT}>
-                    {t("Other (type the name)", "منتج آخر (اكتب الاسم)")}
-                  </option>
+                  {FREE_TEXT_ALLOWED ? (
+                    <option value={FREE_TEXT}>
+                      {t("Other (type the name)", "منتج آخر (اكتب الاسم)")}
+                    </option>
+                  ) : null}
                 </select>
+              ) : null}
+              {noOrderableProducts ? (
+                <p className="text-sm text-muted-foreground" role="status">
+                  {t(
+                    "This company has no products listed in its portfolio yet, so an order request cannot be sent.",
+                    "لا توجد منتجات مدرجة في قائمة هذه الشركة حتى الآن، لذلك لا يمكن إرسال طلب.",
+                  )}
+                </p>
               ) : null}
               {usingFreeText ? (
                 <Input
@@ -510,7 +536,7 @@ export function B2BOrderRequestCard({
               </Alert>
             ) : null}
             <div className="flex flex-wrap gap-2 sm:col-span-2">
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" disabled={busy || noOrderableProducts}>
                 {busy
                   ? t("Sending…", "جاري الإرسال…")
                   : t("Send request to the company", "إرسال الطلب للشركة")}

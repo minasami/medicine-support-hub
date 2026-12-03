@@ -19,13 +19,19 @@ export const COLLECTIONS = {
   companies: "industry_company_profiles",
 };
 
+/** Read-only catalog collections that define a company's product portfolio (see portfolio.js). */
+export const PORTFOLIO_COLLECTIONS = {
+  medicines: "medicines",
+  verified: "company_verified_medicine_products",
+  relationships: "medicine_company_relationships",
+};
+
 /** Medicine Support Hub Management team (same reviewer team as company claims and mood moderation). */
 export const REVIEWER_TEAM_ID = "6a69695400002dade84d";
 
 export const BUYER_TYPES = new Set(["pharmacy", "distributor"]);
 export const BUYER_STATUSES = new Set(["pending", "verified", "rejected"]);
 export const ORDER_STATUSES = new Set(["new", "contacted", "agreed", "fulfilled", "cancelled"]);
-export const PRODUCT_SOURCES = new Set(["portfolio", "free_text"]);
 
 export const COMMISSION_RATE = 0.02;
 export const MAX_QUANTITY = 1_000_000;
@@ -66,10 +72,51 @@ export function consentRecord(nowMs) {
 }
 
 export class B2BError extends Error {
-  constructor(status, message) {
+  /**
+   * @param {number} status HTTP status returned to the client.
+   * @param {string} message English message (kept for existing callers).
+   * @param {{ code?: string, messageAr?: string }} [extra] Stable machine code and the Arabic message.
+   */
+  constructor(status, message, extra = {}) {
     super(message);
     this.status = status;
+    this.code = extra.code || "";
+    this.messageAr = extra.messageAr || "";
   }
+}
+
+/** Stable error codes + bilingual messages for product validation (client shows the localized one). */
+export const PRODUCT_ERRORS = {
+  PRODUCT_REQUIRED: {
+    status: 400,
+    en: "Choose a product from this company's portfolio.",
+    ar: "اختر منتجاً من قائمة منتجات الشركة.",
+  },
+  PRODUCT_NOT_FOUND: {
+    status: 422,
+    en: "This product was not found in the medicine catalog. Choose a product from this company's portfolio.",
+    ar: "لم يتم العثور على هذا المنتج في دليل الأدوية. اختر منتجاً من قائمة منتجات الشركة.",
+  },
+  PRODUCT_NOT_IN_PORTFOLIO: {
+    status: 422,
+    en: "This product does not belong to this company's portfolio. Choose a product from the company's list.",
+    ar: "هذا المنتج لا يتبع قائمة منتجات هذه الشركة. اختر منتجاً من قائمة الشركة.",
+  },
+  PRODUCT_FREE_TEXT_DISABLED: {
+    status: 400,
+    en: "Typed product names are not accepted. Choose a product from this company's portfolio.",
+    ar: "لا يتم قبول أسماء المنتجات المكتوبة يدوياً. اختر منتجاً من قائمة منتجات الشركة.",
+  },
+  PRODUCT_CHECK_UNAVAILABLE: {
+    status: 503,
+    en: "The product could not be verified right now. Nothing was saved. Please try again later.",
+    ar: "تعذّر التحقق من المنتج الآن. لم يتم حفظ أي شيء. حاول مرة أخرى لاحقاً.",
+  },
+};
+
+export function productError(code) {
+  const def = PRODUCT_ERRORS[code];
+  return new B2BError(def.status, def.en, { code, messageAr: def.ar });
 }
 
 export function normalizeEmail(email) {
@@ -212,26 +259,46 @@ export function validateBuyer(body) {
   return { buyer_type: buyerType, buyer_name: name, licence_number: licence, phone, city };
 }
 
+/**
+ * Shape check only. Which product the order is for is decided later by resolveOrderProduct
+ * (portfolio.js) against the company's portfolio in Appwrite; client product text is never trusted.
+ *
+ * product:
+ *   { kind: "portfolio", canonical_id }  the client picked a catalog product (id must verify server-side)
+ *   { kind: "free_text", name }          the client typed a name (accepted only when explicitly enabled)
+ *   { kind: "missing" }                  nothing usable was sent
+ */
 export function validateOrder(body) {
   const companySlug = safeSlug(body?.company_slug);
   if (!companySlug) throw new B2BError(400, "Unknown company.");
-  const productName = clip(body?.product_name, 200);
-  if (productName.length < 2) throw new B2BError(400, "Choose or type the product.");
-  const source = PRODUCT_SOURCES.has(clip(body?.product_source, 20)) ? clip(body?.product_source, 20) : "free_text";
-  const canonical = clip(body?.product_canonical_id, 64);
-  const productCanonicalId = source === "portfolio" && /^[A-Za-z0-9_-]{1,64}$/.test(canonical) ? canonical : "";
   const quantity = parseQuantity(body?.quantity);
   if (quantity == null) throw new B2BError(400, `Quantity must be a whole number between 1 and ${MAX_QUANTITY}.`);
   const note = clip(body?.note, 500);
+
+  const rawId = clip(body?.product_canonical_id, 64);
+  const typedName = clip(body?.product_name, 200);
+  let product = { kind: "missing" };
+  if (rawId) {
+    // Present but malformed ids can never match a catalog row: treat as a product that does not exist.
+    product = { kind: "portfolio", canonical_id: parseCanonicalId(rawId) };
+  } else if (clip(body?.product_source, 20) !== "portfolio" && typedName.length >= 2) {
+    product = { kind: "free_text", name: typedName };
+  }
   return {
     company_slug: companySlug,
     company_name_hint: clip(body?.company_name, 160),
-    product_name: productName,
-    product_source: productCanonicalId ? "portfolio" : "free_text",
-    product_canonical_id: productCanonicalId,
+    product,
     quantity,
     note,
   };
+}
+
+/** Catalog ids are positive integers (medicines.canonical_id). Anything else is null. */
+export function parseCanonicalId(value) {
+  const text = String(value ?? "").trim();
+  if (!/^[1-9]\d{0,11}$/.test(text)) return null;
+  const n = Number(text);
+  return Number.isSafeInteger(n) ? n : null;
 }
 
 /** Honeypot: real users never fill the hidden `website` field. */

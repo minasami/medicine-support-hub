@@ -16,7 +16,9 @@ import {
   parseQuantity,
 } from "./access.js";
 import { escapeHtml, orderEmailHtml, orderEmailSubject } from "./notify.js";
-import { createMemoryStore } from "./store.js";
+import { createAppwriteStore, createMemoryStore } from "./store.js";
+import { allowsFreeTextProducts, findPortfolioProduct, isListedMedicine } from "./portfolio.js";
+import { PRODUCT_ERRORS, parseCanonicalId } from "./access.js";
 
 const admin = { $id: "6a6c9bf7001a0db7fa4e", email: "x@example.com", labels: [] };
 const buyer = { $id: "user_buyer", email: "pharmacy@example.com", labels: [] };
@@ -55,6 +57,11 @@ const mailEnv = { RESEND_API_KEY: "re_test_key_1234567890", B2B_FROM_EMAIL: "Med
 
 function storeWithCompany(profile = {}) {
   const store = createMemoryStore();
+  store.seedCatalog("medicines", { canonical_id: 12345, company_slug: "acme-pharma", name_en: "Example 500 mg tablets", name_ar: "إكزامبل ٥٠٠ مجم أقراص", lifecycle_status: null, is_hidden: false });
+  for (let i = 0; i < 5; i += 1) {
+    store.seedCatalog("medicines", { canonical_id: 20000 + i, company_slug: "acme-pharma", name_en: `Acme Product ${i}`, is_hidden: false });
+  }
+  store.seedCatalog("medicines", { canonical_id: 777, company_slug: "other-pharma", name_en: "Other Co Product", is_hidden: false });
   store.seedCompany({ company_slug: "acme-pharma", display_name: "Acme Pharma", verification_status: "verified", contact_email: "orders@acme.example", team_id: "team_acme", ...profile });
   return store;
 }
@@ -118,7 +125,7 @@ test("validation: quantity, phone, licence declaration, data consent, product, c
     { data_consent: false },
     { data_consent: undefined },
     { data_consent: "true" },
-    { product_name: "" },
+    { product_name: "", product_canonical_id: "", product_source: "free_text" },
     { company_slug: "../etc" },
     { buyer_type: "patient" },
     { website: "http://spam.example" },
@@ -132,14 +139,31 @@ test("validation: quantity, phone, licence declaration, data consent, product, c
   assert.equal(store2._buyers.length, 0);
 });
 
+test("the raw data_consent flag is never written; only consent evidence (consented_at, consent_version) is stored", async () => {
+  const store = storeWithCompany();
+  const registered = await handleAction(store, "register_buyer", { ...identity, data_consent: true }, buyer);
+  assert.equal(registered.ok, true);
+  assert.equal(store._buyers[0].status, "pending");
+  assert.equal("data_consent" in store._buyers[0], false, "the raw flag must not be written to the registration");
+  assert.equal(store._buyers[0].consent_version, CONSENT_VERSION);
+  assert.match(store._buyers[0].consented_at, /^\d{4}-\d{2}-\d{2}T/);
+  const store2 = storeWithCompany();
+  const out = await handleAction(store2, "submit_order_request", orderBody({ data_consent: true }), buyer, {});
+  assert.equal(out.ok, true);
+  assert.equal(store2._orders.length, 1);
+  assert.equal("data_consent" in store2._orders[0], false, "the raw flag must not be written to the order");
+  assert.equal("consented_at" in store2._orders[0], false, "consent evidence lives on the buyer, not the order");
+  assert.equal("data_consent" in store2._buyers[0], false);
+});
+
 test("rate limit: duplicate within 10 minutes and max 5 per day", async () => {
   const store = storeWithCompany();
   await handleAction(store, "submit_order_request", orderBody(), buyer, {});
   await assert.rejects(() => handleAction(store, "submit_order_request", orderBody(), buyer, {}), { status: 409 });
   for (let i = 0; i < 4; i += 1) {
-    await handleAction(store, "submit_order_request", orderBody({ product_name: `Product ${i}` }), buyer, {});
+    await handleAction(store, "submit_order_request", orderBody({ product_canonical_id: String(20000 + i) }), buyer, {});
   }
-  await assert.rejects(() => handleAction(store, "submit_order_request", orderBody({ product_name: "Another" }), buyer, {}), { status: 429 });
+  await assert.rejects(() => handleAction(store, "submit_order_request", orderBody({ product_canonical_id: "20004" }), buyer, {}), { status: 429 });
 });
 
 test("verified buyer identity comes from the admin-checked registration, not the body", async () => {
@@ -304,6 +328,237 @@ test("handler: non-object JSON bodies are rejected with 400", async () => {
   for (const value of [123, "x", true, []]) {
     const out = await handler({ req: { method: "POST", headers: {}, bodyJson: value, body: JSON.stringify(value) }, res });
     assert.equal(out.status, 400, `body ${JSON.stringify(value)}`);
+  }
+});
+
+// ---- product portfolio validation -------------------------------------------------------------
+
+const submit = (store, extra = {}, env = {}, who = buyer) => handleAction(store, "submit_order_request", orderBody(extra), who, env);
+const rejectsWith = async (promise, status, code) => {
+  await assert.rejects(promise, (error) => {
+    assert.equal(error.status, status);
+    assert.equal(error.code, code);
+    assert.ok(error.message.length > 10 && /[A-Za-z]/.test(error.message), "English message");
+    assert.ok(/[\u0600-\u06FF]/.test(error.messageAr), "Arabic message");
+    return true;
+  });
+};
+
+test("portfolio: a product in the company's portfolio is accepted and stored from the server row, not client text", async () => {
+  const store = storeWithCompany();
+  const out = await submit(store, { product_name: "TOTALLY DIFFERENT CLIENT TEXT", product_source: "free_text" });
+  assert.equal(out.ok, true);
+  const row = store._orders[0];
+  assert.equal(row.product_name, "Example 500 mg tablets");
+  assert.equal(row.product_canonical_id, "12345");
+  assert.equal(row.product_source, "portfolio");
+  assert.equal(out.request.product_name, "Example 500 mg tablets");
+});
+
+test("portfolio: the client does not even need to send a product name for a catalog product", async () => {
+  const store = storeWithCompany();
+  await submit(store, { product_name: "" });
+  assert.equal(store._orders[0].product_name, "Example 500 mg tablets");
+});
+
+test("portfolio: a product that belongs to another company is rejected (PRODUCT_NOT_IN_PORTFOLIO), nothing saved", async () => {
+  const store = storeWithCompany();
+  await rejectsWith(submit(store, { product_canonical_id: "777", product_name: "Other Co Product" }), 422, "PRODUCT_NOT_IN_PORTFOLIO");
+  assert.equal(store._orders.length, 0);
+  assert.equal(store._buyers.length, 0, "a rejected product must not file a registration either");
+});
+
+test("portfolio: a product id that does not exist is rejected (PRODUCT_NOT_FOUND)", async () => {
+  const store = storeWithCompany();
+  await rejectsWith(submit(store, { product_canonical_id: "99999999" }), 422, "PRODUCT_NOT_FOUND");
+  for (const bad of ["abc", "-5", "0", "1.5", "12345678901234567890", "1e3", "../x"]) {
+    await rejectsWith(submit(store, { product_canonical_id: bad }), 422, "PRODUCT_NOT_FOUND");
+  }
+  assert.equal(store._orders.length, 0);
+});
+
+test("portfolio: no product at all is rejected (PRODUCT_REQUIRED)", async () => {
+  const store = storeWithCompany();
+  await rejectsWith(submit(store, { product_canonical_id: "", product_name: "" }), 400, "PRODUCT_REQUIRED");
+  await rejectsWith(submit(store, { product_canonical_id: "", product_name: "x" }), 400, "PRODUCT_REQUIRED");
+  await rejectsWith(submit(store, { product_canonical_id: "", product_name: "Typed name", product_source: "portfolio" }), 400, "PRODUCT_REQUIRED");
+  assert.equal(store._orders.length, 0);
+});
+
+test("portfolio: the same product id for a company that does not own it cannot be smuggled in via the company slug", async () => {
+  const store = storeWithCompany();
+  store.seedCompany({ company_slug: "other-pharma", display_name: "Other", verification_status: "verified" });
+  await rejectsWith(submit(store, { company_slug: "other-pharma" }), 422, "PRODUCT_NOT_IN_PORTFOLIO"); // 12345 is Acme's
+  await submit(store, { company_slug: "other-pharma", product_canonical_id: "777" });
+  assert.equal(store._orders[0].company_slug, "other-pharma");
+  assert.equal(store._orders[0].product_name, "Other Co Product");
+});
+
+test("portfolio: hidden, merged and non-listed catalog rows are not part of the portfolio", async () => {
+  const store = storeWithCompany();
+  store.seedCatalog("medicines", { canonical_id: 301, company_slug: "acme-pharma", name_en: "Hidden", is_hidden: true });
+  store.seedCatalog("medicines", { canonical_id: 302, company_slug: "acme-pharma", name_en: "Merged", merged_into_id: "med_1" });
+  store.seedCatalog("medicines", { canonical_id: 303, company_slug: "acme-pharma", name_en: "Withdrawn", lifecycle_status: "withdrawn" });
+  store.seedCatalog("medicines", { canonical_id: 304, company_slug: "acme-pharma", name_en: "", name_ar: "" });
+  for (const id of ["301", "302", "303", "304"]) {
+    await rejectsWith(submit(store, { product_canonical_id: id }), 422, "PRODUCT_NOT_IN_PORTFOLIO");
+  }
+  assert.equal(isListedMedicine({ company_slug: "acme-pharma", name_en: "x", lifecycle_status: "published" }, "acme-pharma"), true);
+  assert.equal(isListedMedicine({ company_slug: "acme-pharma", name_ar: "س" }, "acme-pharma"), true);
+});
+
+test("portfolio: approved company workspace products and relationship links count; pending ones do not", async () => {
+  const store = storeWithCompany();
+  store.seedCatalog("verified", { canonical_id: 401, company_slug: "acme-pharma", commercial_name_en: "Workspace Product", status: "active" });
+  store.seedCatalog("verified", { canonical_id: 402, company_slug: "acme-pharma", commercial_name_en: "Retired Product", status: "retired" });
+  store.seedCatalog("verified", { canonical_id: 403, company_slug: "other-pharma", commercial_name_en: "Not Ours", status: "active" });
+  store.seedCatalog("relationships", { canonical_id: 501, company_slug: "acme-pharma", product_name: "Linked Product", relationship_role: "manufacturer" });
+  store.seedCatalog("medicines", { canonical_id: 502, company_slug: "elsewhere", name_en: "Named By Catalog" });
+  store.seedCatalog("relationships", { canonical_id: 502, company_slug: "acme-pharma", product_name: "", relationship_role: "manufacturer" });
+  await submit(store, { product_canonical_id: "401" });
+  await submit(store, { product_canonical_id: "501" });
+  await submit(store, { product_canonical_id: "502" });
+  assert.deepEqual(store._orders.map((row) => [row.product_name, row.product_canonical_id]), [["Workspace Product", "401"], ["Linked Product", "501"], ["Named By Catalog", "502"]]);
+  await rejectsWith(submit(store, { product_canonical_id: "402" }), 422, "PRODUCT_NOT_FOUND");
+  await rejectsWith(submit(store, { product_canonical_id: "403" }), 422, "PRODUCT_NOT_FOUND");
+});
+
+test("portfolio: several retired workspace rows ahead of the active one do not hide the active product", async () => {
+  const store = storeWithCompany();
+  for (let i = 0; i < 3; i += 1) store.seedCatalog("verified", { canonical_id: 410, company_slug: "acme-pharma", commercial_name_en: `Old ${i}`, status: "retired" });
+  store.seedCatalog("verified", { canonical_id: 410, company_slug: "acme-pharma", commercial_name_en: "Current", status: "active" });
+  await submit(store, { product_canonical_id: "410" });
+  assert.equal(store._orders[0].product_name, "Current");
+});
+
+test("portfolio: odd JSON values for the product id never reach the catalog as anything but a plain id", async () => {
+  const store = storeWithCompany();
+  for (const bad of [0, false, true, null, {}, "12345 OR 1=1", "12345,777", "١٢٣٤٥"]) {
+    await assert.rejects(() => submit(store, { product_canonical_id: bad, product_name: "x y" }), (error) => ["PRODUCT_NOT_FOUND", "PRODUCT_REQUIRED", "PRODUCT_FREE_TEXT_DISABLED"].includes(error.code), JSON.stringify(bad));
+  }
+  assert.equal(store._orders.length, 0);
+});
+
+test("portfolio: a catalog outage on a later lookup also fails closed, and the cause is kept for logging only", async () => {
+  for (const method of ["listCompanyVerifiedProduct", "listCompanyRelationship", "listMedicineById"]) {
+    const store = storeWithCompany();
+    store[method] = async () => {
+      throw new Error("boom detail");
+    };
+    await assert.rejects(() => submit(store, { product_canonical_id: "99999" }), (error) => {
+      assert.equal(error.code, "PRODUCT_CHECK_UNAVAILABLE");
+      assert.equal(error.status, 503);
+      assert.equal(error.cause.message, "boom detail");
+      assert.ok(!error.message.includes("boom"));
+      return true;
+    }, method);
+    assert.equal(store._orders.length, 0);
+  }
+});
+
+test("portfolio: typed (free-text) products are rejected by default, with and without a portfolio", async () => {
+  const store = storeWithCompany();
+  const typed = { product_canonical_id: "", product_source: "free_text", product_name: "Some typed product 10 mg" };
+  await rejectsWith(submit(store, typed), 400, "PRODUCT_FREE_TEXT_DISABLED");
+  await rejectsWith(submit(store, { ...typed, company_slug: "no-portfolio-co" }), 400, "PRODUCT_FREE_TEXT_DISABLED");
+  for (const value of ["", "false", "0", "yes", undefined]) {
+    await rejectsWith(submit(store, typed, { B2B_ALLOW_FREE_TEXT_PRODUCTS: value }), 400, "PRODUCT_FREE_TEXT_DISABLED");
+  }
+  assert.equal(store._orders.length, 0);
+});
+
+test("portfolio: typed products are accepted only when B2B_ALLOW_FREE_TEXT_PRODUCTS is explicitly true", async () => {
+  const store = storeWithCompany();
+  const out = await submit(store, { product_canonical_id: "", product_source: "free_text", product_name: "  Some typed\nproduct 10 mg " }, { B2B_ALLOW_FREE_TEXT_PRODUCTS: "true" });
+  assert.equal(out.ok, true);
+  assert.equal(store._orders[0].product_source, "free_text");
+  assert.equal(store._orders[0].product_canonical_id, "");
+  assert.equal(store._orders[0].product_name, "Some typed product 10 mg");
+  assert.equal(allowsFreeTextProducts({ B2B_ALLOW_FREE_TEXT_PRODUCTS: " TRUE " }), true);
+  // Even when enabled, a product id is always verified; it is never downgraded to free text.
+  await rejectsWith(submit(store, { product_canonical_id: "777" }, { B2B_ALLOW_FREE_TEXT_PRODUCTS: "true" }), 422, "PRODUCT_NOT_IN_PORTFOLIO");
+});
+
+test("portfolio: fails closed when the catalog cannot be read (503, nothing saved)", async () => {
+  const store = storeWithCompany();
+  store.listCompanyMedicine = async () => {
+    throw Object.assign(new Error("Appwrite 500: internal detail"), { status: 500 });
+  };
+  await rejectsWith(submit(store), 503, "PRODUCT_CHECK_UNAVAILABLE");
+  assert.equal(store._orders.length, 0);
+});
+
+test("portfolio: Appwrite store runs one capped, indexed lookup (canonical_id + company_slug, limit <= 5), never a scan", async () => {
+  const calls = [];
+  const request = async (path) => {
+    calls.push(decodeURIComponent(path));
+    return { documents: [] };
+  };
+  const store = createAppwriteStore(request);
+  assert.equal(await findPortfolioProduct(store, "acme-pharma", 12345), null);
+  assert.equal(calls.length, 3, "one read per portfolio source, no more");
+  const collections = calls.map((path) => path.match(/collections\/([^/]+)\/documents/)[1]);
+  assert.deepEqual(collections, ["medicines", "company_verified_medicine_products", "medicine_company_relationships"]);
+  for (const path of calls) {
+    const queries = [...path.matchAll(/queries\[\]=(\{[^&]*\})/g)].map((m) => JSON.parse(m[1]));
+    assert.deepEqual(queries.filter((x) => x.method === "equal").map((x) => [x.attribute, x.values[0]]), [["canonical_id", 12345], ["company_slug", "acme-pharma"]]);
+    const limit = queries.find((x) => x.method === "limit");
+    assert.ok(limit && limit.values[0] <= 5, "capped");
+    assert.ok(!queries.some((x) => ["offset", "cursorAfter", "search", "contains", "startsWith"].includes(x.method)), "no pagination or unindexed search");
+    assert.match(path, /total=false/);
+  }
+  calls.length = 0;
+  await store.listMedicineById(12345);
+  assert.equal(calls.length, 1);
+});
+
+test("portfolio: a hit in the first source stops after one read", async () => {
+  let reads = 0;
+  const request = async () => {
+    reads += 1;
+    return { documents: [{ $id: "med_12345", canonical_id: 12345, company_slug: "acme-pharma", name_en: "Example", is_hidden: false }] };
+  };
+  const found = await findPortfolioProduct(createAppwriteStore(request), "acme-pharma", 12345);
+  assert.equal(found.name, "Example");
+  assert.equal(reads, 1);
+});
+
+test("portfolio: canonical id parsing and the error table are bilingual", () => {
+  assert.equal(parseCanonicalId("10157"), 10157);
+  assert.equal(parseCanonicalId(10157), 10157);
+  for (const bad of ["", "0", "-1", "01", "1.5", "abc", " ", null, undefined, "9".repeat(13)]) assert.equal(parseCanonicalId(bad), null, String(bad));
+  for (const [code, def] of Object.entries(PRODUCT_ERRORS)) {
+    assert.ok(code.startsWith("PRODUCT_"));
+    assert.ok(/[A-Za-z]/.test(def.en) && /[\u0600-\u06FF]/.test(def.ar), code);
+  }
+});
+
+test("handler: a product error reaches the client with status, code and both languages; other errors keep their old shape", async () => {
+  const { default: handler } = await import("./main.js");
+  const realFetch = globalThis.fetch;
+  const env = { APPWRITE_ENDPOINT: "https://appwrite.test/v1", APPWRITE_PROJECT_ID: "proj", APPWRITE_API_KEY: "key" };
+  const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  globalThis.fetch = async (url) => {
+    const ok = (body) => ({ ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body });
+    return String(url).endsWith("/account") ? ok({ $id: "user_buyer", labels: [] }) : ok({ documents: [] });
+  };
+  try {
+    const sent = [];
+    const res = { json: (body, status) => sent.push({ body, status }), send() {} };
+    const jwt = "j".repeat(40);
+    await handler({ req: { method: "POST", headers: { "x-appwrite-user-jwt": jwt }, bodyJson: { action: "submit_order_request", ...orderBody({ product_canonical_id: "4242" }) }, body: "" }, res, log() {}, error() {} });
+    assert.equal(sent[0].status, 422);
+    assert.equal(sent[0].body.ok, false);
+    assert.equal(sent[0].body.error_code, "PRODUCT_NOT_FOUND");
+    assert.match(sent[0].body.error, /not found/i);
+    assert.match(sent[0].body.error_ar, /[\u0600-\u06FF]/);
+    await handler({ req: { method: "POST", headers: {}, bodyJson: { action: "submit_order_request" }, body: "" }, res, log() {}, error() {} });
+    assert.equal(sent[1].status, 401);
+    assert.deepEqual(Object.keys(sent[1].body).sort(), ["error", "ok"], "uncoded errors are unchanged");
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const [k, v] of Object.entries(saved)) v === undefined ? delete process.env[k] : (process.env[k] = v);
   }
 });
 
