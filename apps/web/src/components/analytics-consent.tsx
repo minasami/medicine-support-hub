@@ -94,7 +94,14 @@ export function AnalyticsConsent() {
           "With your OK we load Google Tag Manager and Google measurement tags, which set cookies and measure how the site is used. Nothing from Google loads until you accept. You can change your choice at any time from Cookie choices in the footer.",
           "بموافقتك نُحمّل Google Tag Manager ووسوم قياس Google، التي تضع ملفات تعريف ارتباط وتقيس كيفية استخدام الموقع. ولا يُحمَّل أي شيء من Google قبل أن تقبل. ويمكنك تغيير اختيارك في أي وقت من «خيارات ملفات تعريف الارتباط» في أسفل الصفحة.",
         )}{" "}
-        <Link href="/privacy#analytics" className="underline">
+        <Link
+          href="/privacy#analytics"
+          className="underline"
+          onClick={() => {
+            // already on /privacy: the router only pushes the hash, so scroll to the section ourselves
+            if (window.location.pathname === "/privacy") document.getElementById("analytics")?.scrollIntoView({ block: "start" });
+          }}
+        >
           {t("Privacy Policy", "سياسة الخصوصية")}
         </Link>
       </p>

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "wouter";
 import { useLanguage } from "@/lib/i18n";
 import { Shield, Lock } from "lucide-react";
@@ -55,6 +56,15 @@ function renderBlock(block: Block, key: number, t: (en: string, ar: string) => s
 export default function PrivacyPolicyPage() {
   const { t } = useLanguage();
 
+  // Deep links such as /privacy#analytics (used by the cookie consent bar): this page is lazy-loaded and the router
+  // navigates with pushState, so the browser does not scroll to the fragment by itself.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    if (!id) return;
+    const frame = window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
   return (
     <div className="container mx-auto max-w-4xl px-4 py-12 space-y-8">
       <div className="border-b pb-6 space-y-2">
@@ -85,7 +95,7 @@ export default function PrivacyPolicyPage() {
         </Card>
 
         {SECTIONS.map((section) => (
-          <section key={section.id} id={section.id} className="space-y-3">
+          <section key={section.id} id={section.id} className="space-y-3 scroll-mt-28">
             <h2 className="text-lg font-bold text-foreground">{t(...section.title)}</h2>
             {section.blocks.map((block, index) => renderBlock(block, index, t))}
           </section>
