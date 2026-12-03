@@ -19,7 +19,9 @@ import {
   type BuyerAccount,
   type BuyerRequest,
 } from "@/lib/b2b/client";
+import { B2BDataUseNotice } from "@/components/b2b-data-use-notice";
 import {
+  B2B_DATA_CONSENT_REQUIRED,
   BUYER_TYPE_LABELS,
   FORWARD_NOTICE,
   STATUS_LABELS,
@@ -52,6 +54,7 @@ export default function B2BRegisterPage() {
     phone: "",
     city: "",
     licence_declared: false,
+    data_consent: false,
     website: "",
   });
   const [form, setForm] = useState(emptyForm);
@@ -132,10 +135,12 @@ export default function B2BRegisterPage() {
           "يرجى تأكيد إقرار الترخيص.",
         ),
       );
+    if (!form.data_consent) return setError(t(...B2B_DATA_CONSENT_REQUIRED));
     setBusy(true);
     try {
       const res = await executeB2B<{ buyer: BuyerAccount }>("register_buyer", {
         ...form,
+        data_consent: form.data_consent,
       });
       setBuyer(res.buyer);
       setMessage(
@@ -217,22 +222,25 @@ export default function B2BRegisterPage() {
                   {t("Try again", "إعادة المحاولة")}
                 </Button>
               ) : verified ? (
-                <p className="text-sm">
-                  <bdi className="font-medium">{buyer?.buyer_name}</bdi> ·{" "}
-                  {t(
-                    ...(BUYER_TYPE_LABELS[buyer?.buyer_type as BuyerType] ||
-                      BUYER_TYPE_LABELS.pharmacy),
-                  )}{" "}
-                  · <bdi>{buyer?.licence_number}</bdi> ·{" "}
-                  <bdi>{buyer?.city}</bdi>
-                  <br />
-                  <span className="text-xs text-muted-foreground">
+                <div className="space-y-3">
+                  <p className="text-sm">
+                    <bdi className="font-medium">{buyer?.buyer_name}</bdi> ·{" "}
                     {t(
-                      "To change checked details, contact support.",
-                      "لتغيير البيانات المعتمدة تواصل مع الدعم.",
-                    )}
-                  </span>
-                </p>
+                      ...(BUYER_TYPE_LABELS[buyer?.buyer_type as BuyerType] ||
+                        BUYER_TYPE_LABELS.pharmacy),
+                    )}{" "}
+                    · <bdi>{buyer?.licence_number}</bdi> ·{" "}
+                    <bdi>{buyer?.city}</bdi>
+                    <br />
+                    <span className="text-xs text-muted-foreground">
+                      {t(
+                        "To change checked details, contact support.",
+                        "لتغيير البيانات المعتمدة تواصل مع الدعم.",
+                      )}
+                    </span>
+                  </p>
+                  <B2BDataUseNotice showConsent={false} />
+                </div>
               ) : (
                 <form
                   className="grid gap-3 sm:grid-cols-2"
@@ -334,6 +342,12 @@ export default function B2BRegisterPage() {
                       }
                     />
                   </div>
+                  <B2BDataUseNotice
+                    consented={form.data_consent}
+                    onConsentChange={(value) =>
+                      setForm({ ...form, data_consent: value })
+                    }
+                  />
                   <label className="flex items-start gap-2 text-sm sm:col-span-2">
                     <input
                       type="checkbox"

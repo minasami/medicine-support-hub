@@ -68,6 +68,7 @@ export function normalizeEmail(email) {
 /** Trim, strip control characters, collapse whitespace, and cap length. */
 export function clip(value, size) {
   const text = String(value ?? "")
+    // eslint-disable-next-line no-control-regex -- strip C0 controls and DEL from buyer-typed text
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -189,6 +190,10 @@ export function validateBuyer(body) {
   if (city.length < 2) throw new B2BError(400, "Enter the city.");
   if (body?.licence_declared !== true) {
     throw new B2BError(400, "Confirm that you hold a valid licence to purchase medicines for this business.");
+  }
+  // Consent is required but not persisted yet (no consented_at attribute). Owner decision: add a stored timestamp.
+  if (body?.data_consent !== true) {
+    throw new B2BError(400, "Confirm that you consent to MedS Hub using these business details as described.");
   }
   return { buyer_type: buyerType, buyer_name: name, licence_number: licence, phone, city };
 }

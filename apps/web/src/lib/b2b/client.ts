@@ -8,7 +8,10 @@ import { functions } from "@/lib/appwrite";
 export const B2B_FUNCTION_ID =
   import.meta.env.VITE_APPWRITE_FUNCTION_B2B_SERVICE || "b2b-service";
 
-type ExecutionLike = { responseStatusCode?: string | number; responseBody?: string };
+type ExecutionLike = {
+  responseStatusCode?: string | number;
+  responseBody?: string;
+};
 
 /* No custom headers here: Appwrite rejects execution headers whose name starts with x-appwrite
    (400 Headers must contain ...), and it injects the caller user JWT into the function itself
@@ -21,7 +24,7 @@ async function run(action: string, body: Record<string, unknown>) {
     "/",
     ExecutionMethod.POST,
   )) as ExecutionLike;
-  let parsed: Record<string, unknown> = {};
+  let parsed: Record<string, unknown>;
   try {
     parsed = JSON.parse(exec.responseBody || "{}") as Record<string, unknown>;
   } catch {

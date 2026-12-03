@@ -5,11 +5,8 @@
  * b2b-service function and the b2b_* collections are provisioned (docs/b2b-pilot.md).
  * The server (b2b-service) enforces sign-in and admin-only access regardless of this flag.
  */
-const env = () =>
-  ((import.meta as any).env ?? {}) as Record<
-    string,
-    string | boolean | undefined
-  >;
+type ViteEnv = { env?: Record<string, string | boolean | undefined> };
+const env = () => (import.meta as unknown as ViteEnv).env ?? {};
 export function b2bPilotEnabled(): boolean {
   return String(env().VITE_B2B_PILOT_ENABLED ?? "") === "true";
 }

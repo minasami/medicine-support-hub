@@ -16,7 +16,9 @@ import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { executeB2B, type BuyerAccount } from "@/lib/b2b/client";
+import { B2BDataUseNotice } from "@/components/b2b-data-use-notice";
 import {
+  B2B_DATA_CONSENT_REQUIRED,
   BUYER_TYPE_LABELS,
   FORWARD_NOTICE,
   isValidPhone,
@@ -55,6 +57,7 @@ export function B2BOrderRequestCard({
     quantity: "",
     note: "",
     licence_declared: false,
+    data_consent: false,
     website: "",
   });
   const [form, setForm] = useState(emptyForm);
@@ -113,7 +116,6 @@ export function B2BOrderRequestCard({
     setDone(null);
     setError("");
     setForm(emptyForm());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
   // Covers signing in while the form is already open.
@@ -166,6 +168,7 @@ export function B2BOrderRequestCard({
             "يرجى تأكيد إقرار الترخيص.",
           ),
         );
+      if (!form.data_consent) return setError(t(...B2B_DATA_CONSENT_REQUIRED));
     }
     setBusy(true);
     try {
@@ -185,6 +188,7 @@ export function B2BOrderRequestCard({
                 phone: form.phone,
                 city: form.city,
                 licence_declared: form.licence_declared,
+                data_consent: form.data_consent,
               }),
           product_name: productName,
           product_source: usingFreeText ? "free_text" : "portfolio",
@@ -473,6 +477,13 @@ export function B2BOrderRequestCard({
                 onChange={(e) => setForm({ ...form, website: e.target.value })}
               />
             </div>
+            <B2BDataUseNotice
+              showConsent={!buyer}
+              consented={form.data_consent}
+              onConsentChange={(value) =>
+                setForm({ ...form, data_consent: value })
+              }
+            />
             {!buyer ? (
               <label className="flex items-start gap-2 text-sm sm:col-span-2">
                 <input

@@ -17,12 +17,10 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { executeB2B } from "@/lib/b2b/client";
 import {
   BUYER_TYPE_LABELS,
-  ORDER_CSV_HEADERS,
   ORDER_STATUSES,
   STATUS_LABELS,
-  buildCsv,
   commissionDue,
-  orderCsvRows,
+  orderCsvFile,
   parseAgreedValueInput,
   type AdminOrderRow,
   type BuyerType,
@@ -51,7 +49,8 @@ const egp = (n: number | null | undefined) =>
     : `${n.toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP`;
 
 function downloadText(filename: string, text: string) {
-  const blob = new Blob(["\ufeff", text], { type: "text/csv;charset=utf-8" });
+  // `text` from orderCsvFile already starts with a UTF-8 BOM for Excel/Arabic.
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -81,6 +80,8 @@ export default function AdminB2BPage() {
   }>({ status: "", companySlug: "" });
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [loading, setLoading] = useState(false);
+  // Default off: licence, phone and admin notes stay out of the file until opted in.
+  const [includePii, setIncludePii] = useState(false);
 
   const loadOrders = useCallback(
     async (append = false, after: string | null = null) => {
@@ -243,9 +244,10 @@ export default function AdminB2BPage() {
 
   function exportCsv() {
     const stamp = new Date().toISOString().slice(0, 10);
+    const suffix = includePii ? "with-pii" : "minimized";
     downloadText(
-      `meds-hub-b2b-requests-${stamp}.csv`,
-      buildCsv(ORDER_CSV_HEADERS, orderCsvRows(orders)),
+      `meds-hub-b2b-requests-${suffix}-${stamp}.csv`,
+      orderCsvFile(orders, { includePii }),
     );
   }
 
@@ -337,6 +339,20 @@ export default function AdminB2BPage() {
               >
                 <RefreshCw className="h-4 w-4" /> {t("Apply", "تطبيق")}
               </Button>
+              <label className="flex items-start gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={includePii}
+                  onChange={(e) => setIncludePii(e.target.checked)}
+                />
+                <span>
+                  {t(
+                    "Include licence numbers, phone numbers and admin notes (personal data — store the file securely).",
+                    "تضمين أرقام الترخيص والهواتف وملاحظات المشرف (بيانات شخصية — احفظ الملف بأمان).",
+                  )}
+                </span>
+              </label>
               <Button
                 size="sm"
                 variant="outline"
@@ -344,10 +360,15 @@ export default function AdminB2BPage() {
                 disabled={!orders.length}
               >
                 <Download className="h-4 w-4" />{" "}
-                {t(
-                  `Export CSV (${orders.length} loaded rows)`,
-                  `تصدير CSV (${orders.length} صف محمّل)`,
-                )}
+                {includePii
+                  ? t(
+                      `Export CSV with personal data (${orders.length} loaded rows)`,
+                      `تصدير CSV مع بيانات شخصية (${orders.length} صف محمّل)`,
+                    )
+                  : t(
+                      `Export CSV without licence, phone or admin notes (${orders.length} loaded rows)`,
+                      `تصدير CSV بدون الترخيص أو الهاتف أو ملاحظات المشرف (${orders.length} صف محمّل)`,
+                    )}
               </Button>
             </CardTitle>
           </CardHeader>

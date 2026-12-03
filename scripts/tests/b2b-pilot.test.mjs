@@ -37,7 +37,7 @@ test("every field the service writes exists in the schema", async () => {
   store.seedCompany({ company_slug: "acme-pharma", display_name: "Acme", verification_status: "verified", contact_email: "o@acme.example", team_id: "team_acme" });
   await handleAction(store, "submit_order_request", {
     buyer_type: "distributor", buyer_name: "Test Store", licence_number: "W-1", phone: "01000000000", city: "Alexandria",
-    licence_declared: true, company_slug: "acme-pharma", product_name: "Example", quantity: 2,
+    licence_declared: true, data_consent: true, company_slug: "acme-pharma", product_name: "Example", quantity: 2,
   }, buyer, {});
   const order = store._orders[0];
   await handleAction(store, "admin_update_order", { request_id: order.$id, status: "agreed", agreed_value_egp: "100", admin_note: "x" }, admin);

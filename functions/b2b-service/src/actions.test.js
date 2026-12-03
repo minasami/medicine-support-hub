@@ -29,6 +29,7 @@ const identity = {
   phone: "+20 100 000 0000",
   city: "Cairo",
   licence_declared: true,
+  data_consent: true,
 };
 const orderBody = (extra = {}) => ({
   ...identity,
@@ -104,7 +105,7 @@ test("missing email configuration never blocks the saved request", async () => {
   assert.equal(store._orders.length, 1);
 });
 
-test("validation: quantity, phone, licence declaration, product, company, honeypot", async () => {
+test("validation: quantity, phone, licence declaration, data consent, product, company, honeypot", async () => {
   const store = storeWithCompany();
   for (const bad of [
     { quantity: "0" },
@@ -113,6 +114,9 @@ test("validation: quantity, phone, licence declaration, product, company, honeyp
     { quantity: "=1+1" },
     { phone: "call me" },
     { licence_declared: false },
+    { data_consent: false },
+    { data_consent: undefined },
+    { data_consent: "true" },
     { product_name: "" },
     { company_slug: "../etc" },
     { buyer_type: "patient" },
@@ -121,6 +125,10 @@ test("validation: quantity, phone, licence declaration, product, company, honeyp
     await assert.rejects(() => handleAction(store, "submit_order_request", orderBody(bad), buyer, {}), { status: 400 }, JSON.stringify(bad));
   }
   assert.equal(store._orders.length, 0);
+  const store2 = storeWithCompany();
+  await assert.rejects(() => handleAction(store2, "register_buyer", { ...identity, data_consent: undefined }, buyer), { status: 400 });
+  await assert.rejects(() => handleAction(store2, "register_buyer", { ...identity, data_consent: "true" }, buyer), { status: 400 });
+  assert.equal(store2._buyers.length, 0);
 });
 
 test("rate limit: duplicate within 10 minutes and max 5 per day", async () => {

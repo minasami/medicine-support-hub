@@ -82,3 +82,38 @@ Never `any` / `users` / `guests`; no client create/update/delete.
    `contact_email` in `industry_company_profiles` are emailed. Others are forwarded manually by the admin.
 5. **Web flag**: set `VITE_B2B_PILOT_ENABLED=true` in the Appwrite Site build env and rebuild.
 6. **Contracts**: sign a commission agreement with each pilot company before recording commission.
+
+7. **Retention period (owner decision):** the registration and order forms show a clearly marked
+   placeholder instead of a made-up period. Replace `B2B_RETENTION_PERIOD_PLACEHOLDER` in
+   `apps/web/src/lib/b2b/rules.ts` after legal review, and say the same period on `/privacy`.
+   Consider tax/contract needs for the 2% commission ledger before choosing a period.
+8. **Privacy policy:** `/privacy` does not yet describe the B2B pilot (what is collected, who
+   receives it, consent, retention). Add a section after legal review. The forms already link to
+   `/privacy` and use the same contact (`minasamitawfiksaad@gmail.com`).
+9. **Account deletion (owner decision):** `/account-deletion` does not yet remove `b2b_*` records. The consent notice states this honestly; hook B2B into account deletion before or when the pilot is turned on.
+10. **Consent record (owner decision):** the server requires `data_consent: true` on registration
+   and on a first-time order, but does **not** store a consent timestamp (no schema attribute).
+   Add `data_consent` / `consented_at` only if you want an audit trail; that needs a provision
+   rerun if the collections already exist.
+
+## Admin CSV export (privacy)
+
+The default download is minimized: date, request id, buyer type, buyer name, city, whether the
+licence was checked, company, product, quantity, status, agreed value, 2% commission due.
+
+**Omitted unless the admin ticks “Include licence numbers, phone numbers and admin notes”:**
+`buyer_licence`, `buyer_phone`, `admin_note`. Those are personal or may contain personal data.
+The on-screen admin table still shows them for operational review. The opt-in is not remembered
+across page loads. Files include a UTF-8 BOM and cells are guarded against CSV formula injection
+(including after leading whitespace or quotes).
+
+Buyer name and city stay in the default file so a commission ledger can be reconciled offline.
+Whether those should also be opt-in is an owner decision.
+
+## Consent copy
+
+`B2BDataUseNotice` on `/b2b/register` and the company-page order form discloses (EN+AR): what is
+collected, purpose, who receives it (admin and the chosen company), consent as the basis, Egypt
+Law 151/2020 rights (access, correction, deletion, withdraw, object), the retention placeholder,
+and the privacy contact. MedS Hub is stated as not a seller. The licence-declaration checkbox is
+separate from data-use consent.

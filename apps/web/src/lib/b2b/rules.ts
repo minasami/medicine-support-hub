@@ -36,6 +36,69 @@ export const FORWARD_NOTICE: [string, string] = [
   "MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات. يتم تحويل طلبك إلى الشركة، وهي التي تتولى التوريد والتسعير والفواتير معك مباشرة وفقاً للوائح المعمول بها، بما في ذلك التحقق من ترخيصك.",
 ];
 
+/**
+ * Privacy contact on the live Privacy Policy. Used in the B2B consent notice.
+ * Do not invent a different address here.
+ */
+export const B2B_PRIVACY_CONTACT_EMAIL = "minasamitawfiksaad@gmail.com";
+export const B2B_PRIVACY_PATH = "/privacy";
+export const B2B_ACCOUNT_DELETION_PATH = "/account-deletion";
+
+/**
+ * OWNER DECISION NEEDED: replace this placeholder with a real retention period
+ * after legal review. Do not invent a number of days or years. No automatic
+ * deletion of B2B records is enforced in code today.
+ */
+export const B2B_RETENTION_PERIOD_PLACEHOLDER: [string, string] = [
+  "[Retention period not yet set — MedS Hub will confirm this after legal review]",
+  "[مدة الاحتفاظ لم تُحدد بعد — وستؤكدها MedS Hub بعد المراجعة القانونية]",
+];
+
+export const B2B_DATA_USE_TITLE: [string, string] = [
+  "How your data is used",
+  "كيف تُستخدم بياناتك",
+];
+
+export const B2B_DATA_USE_COLLECT: [string, string] = [
+  "We collect your business type (pharmacy or distributor/warehouse), business name, licence number, phone number, city, and — with each order request — the product, quantity and any optional note. Your signed-in account is linked to the registration.",
+  "نجمع نوع النشاط (صيدلية أو موزع/مخزن)، واسم النشاط، ورقم الترخيص، ورقم الهاتف، والمدينة، ومع كل طلب توريد: المنتج والكمية وأي ملاحظة اختيارية. ويُربَط التسجيل بحسابك الذي سجّلت الدخول به.",
+];
+
+export const B2B_DATA_USE_PURPOSE: [string, string] = [
+  "We use this only to register your business, to forward supply requests to the company you choose, and for MedS Hub administrators to review licences and keep an internal 2% commission ledger under the company contract. MedS Hub does not sell medicines, take payment, set prices, or sell your data.",
+  "نستخدم هذه البيانات فقط لتسجيل نشاطك، ولتحويل طلبات التوريد إلى الشركة التي تختارها، ولتمكين مشرفي MedS Hub من مراجعة التراخيص والاحتفاظ بسجل داخلي لعمولة 2% وفقاً لعقد الشركة. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات ولا تحدّد الأسعار ولا تبيع بياناتك.",
+];
+
+export const B2B_DATA_USE_RECIPIENTS: [string, string] = [
+  "MedS Hub administrators receive every registration and request. When you send a request, the company it is addressed to also receives your business type, business name, licence number, phone, city, product, quantity and note (by email if that company is verified). Other companies do not receive it.",
+  "يستلم مشرفو MedS Hub كل تسجيل وكل طلب. وعند إرسال طلب، تستلم الشركة المُوجَّه إليها أيضاً نوع النشاط واسم النشاط ورقم الترخيص والهاتف والمدينة والمنتج والكمية والملاحظة (بالبريد الإلكتروني إذا كانت الشركة موثّقة). ولا تستلمها الشركات الأخرى.",
+];
+
+export const B2B_DATA_USE_RIGHTS: [string, string] = [
+  "We process this data based on your consent, with Egypt's Personal Data Protection Law No. 151 of 2020 in mind. That law gives you the right to know what we hold, get a copy, correct it, request deletion, withdraw consent, and object to processing.",
+  "نعالج هذه البيانات بناءً على موافقتك، مع مراعاة قانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠. ويعطيك هذا القانون حق معرفة ما نحتفظ به، والحصول على نسخة، وتصحيحه، وطلب حذفه، وسحب الموافقة، والاعتراض على المعالجة.",
+];
+
+export const B2B_DATA_USE_RETENTION: [string, string] = [
+  `How long we keep it: ${B2B_RETENTION_PERIOD_PLACEHOLDER[0]}. Until a period is set, these B2B records are not deleted automatically. You can ask us to delete them by email. Account deletion does not yet remove B2B registration and request records — ask us if you need those deleted too. After a request is forwarded, the company may already have a copy; withdrawing consent does not erase what a company already received.`,
+  `مدة الاحتفاظ: ${B2B_RETENTION_PERIOD_PLACEHOLDER[1]}. وحتى تحديد مدة، لا تُحذف سجلات B2B هذه تلقائياً. يمكنك طلب حذفها بالبريد الإلكتروني. حذف الحساب لا يزيل بعد سجلات تسجيل B2B وطلبات التوريد — اطلب منا حذفها إن احتجت. وبعد تحويل الطلب قد تحتفظ الشركة بنسخة؛ وسحب الموافقة لا يمحو ما استلمته الشركة بالفعل.`,
+];
+
+export const B2B_DATA_USE_CONTACT: [string, string] = [
+  "To exercise these rights, or for privacy questions, email",
+  "لممارسة هذه الحقوق أو لأي استفسار عن الخصوصية، راسلنا على",
+];
+
+export const B2B_DATA_CONSENT_LABEL: [string, string] = [
+  "I have read the notice above and I consent to MedS Hub collecting and using these business details for the purposes described, including sharing them with MedS Hub administrators and with the company I send a request to.",
+  "قرأت التنويه أعلاه وأوافق على أن تجمع MedS Hub بيانات النشاط هذه وتستخدمها للأغراض الموضحة، بما في ذلك مشاركتها مع مشرفي MedS Hub ومع الشركة التي أرسل إليها طلباً.",
+];
+
+export const B2B_DATA_CONSENT_REQUIRED: [string, string] = [
+  "Please confirm the data-use consent.",
+  "يرجى تأكيد الموافقة على استخدام البيانات.",
+];
+
 /** 2% commission due; null when no agreed value has been entered. Rounded to piastres. */
 export function commissionDue(
   agreedValue: number | null | undefined,
@@ -76,16 +139,31 @@ export function isValidPhone(value: string): boolean {
 export type CsvCell = string | number | boolean | null | undefined;
 
 /**
+ * A cell is a spreadsheet-formula risk if, after a leading UTF-8 BOM, optional
+ * whitespace, and wrapping quotes/apostrophes, it starts with = + - @ TAB CR LF
+ * or the fullwidth forms of = + - @. Leading quotes must be considered because
+ * Excel unquotes the field and then may execute the formula.
+ */
+const FORMULA_START =
+  /^[\s\uFEFF"']*(?:[=+\-@\t\r\n]|\uFF1D|\uFF0B|\uFF0D|\uFF20)/;
+
+export function needsCsvInjectionGuard(value: string): boolean {
+  return FORMULA_START.test(String(value ?? ""));
+}
+
+/**
  * CSV cell escaping with spreadsheet formula-injection protection (OWASP):
- * text starting (after optional whitespace) with = + - @ TAB CR or LF is prefixed with a single quote so Excel /
- * Sheets / LibreOffice treat it as text. Finite numbers are written as numbers.
+ * dangerous text is prefixed with a single quote so Excel / Sheets /
+ * LibreOffice treat it as text. Finite numbers are written as numbers.
+ * Fields that contain a comma, quote or newline are RFC 4180-quoted.
  */
 export function csvCell(value: CsvCell): string {
   if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value ? "true" : "false";
   if (typeof value === "number")
     return Number.isFinite(value) ? String(value) : "";
   let text = String(value);
-  if (/^\s*[=+\-@\t\r\n]/.test(text)) text = `'${text}`;
+  if (needsCsvInjectionGuard(text)) text = `'${text}`;
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -93,6 +171,14 @@ export function buildCsv(headers: string[], rows: CsvCell[][]): string {
   return [headers, ...rows]
     .map((row) => row.map(csvCell).join(","))
     .join("\r\n");
+}
+
+/** UTF-8 BOM so Excel on Windows opens Arabic columns correctly. */
+export const CSV_UTF8_BOM = "\uFEFF";
+
+/** CSV text with a UTF-8 BOM, ready to save as a .csv file. */
+export function buildCsvFile(headers: string[], rows: CsvCell[][]): string {
+  return CSV_UTF8_BOM + buildCsv(headers, rows);
 }
 
 export type AdminOrderRow = {
@@ -119,13 +205,20 @@ export type AdminOrderRow = {
   email_company_sent?: boolean;
 };
 
-export const ORDER_CSV_HEADERS = [
+/**
+ * Default (minimized) CSV columns. Licence number, phone and admin notes are
+ * omitted: they are personal / potentially personal data and are only added
+ * when the admin explicitly opts in (`includePii: true`).
+ *
+ * Buyer name and city stay in the default export so the commission ledger can
+ * still be reconciled without opening the live admin table. That choice is
+ * flagged as an owner decision in the PR.
+ */
+export const ORDER_CSV_BASE_HEADERS = [
   "date_utc",
   "request_id",
   "buyer_type",
   "buyer",
-  "buyer_licence",
-  "buyer_phone",
   "buyer_city",
   "buyer_licence_checked",
   "company",
@@ -135,28 +228,56 @@ export const ORDER_CSV_HEADERS = [
   "status",
   "agreed_value_egp",
   "commission_2pct_due_egp",
+];
+
+/** Opt-in columns. Not in the default file. */
+export const ORDER_CSV_PII_HEADERS = [
+  "buyer_licence",
+  "buyer_phone",
   "admin_note",
 ];
 
-export function orderCsvRows(rows: AdminOrderRow[]): CsvCell[][] {
-  return rows.map((row) => [
-    row.$createdAt,
-    row.$id,
-    row.buyer_type,
-    row.buyer_name,
-    row.buyer_licence,
-    row.buyer_phone,
-    row.buyer_city,
-    row.buyer_verified ? "yes" : "no",
-    row.company_name,
-    row.company_slug,
-    row.product_name,
-    row.quantity,
-    row.status,
-    row.agreed_value_egp ?? null,
-    row.agreed_value_egp == null
-      ? null
-      : (row.commission_due_egp ?? commissionDue(row.agreed_value_egp)),
-    row.admin_note || "",
-  ]);
+/** @deprecated Use orderCsvHeaders({ includePii }) — kept as the minimized default. */
+export const ORDER_CSV_HEADERS = ORDER_CSV_BASE_HEADERS;
+
+export type CsvExportOptions = { includePii?: boolean };
+
+export function orderCsvHeaders(options: CsvExportOptions = {}): string[] {
+  return options.includePii
+    ? [...ORDER_CSV_BASE_HEADERS, ...ORDER_CSV_PII_HEADERS]
+    : [...ORDER_CSV_BASE_HEADERS];
+}
+
+export function orderCsvRows(
+  rows: AdminOrderRow[],
+  options: CsvExportOptions = {},
+): CsvCell[][] {
+  return rows.map((row) => {
+    const base: CsvCell[] = [
+      row.$createdAt,
+      row.$id,
+      row.buyer_type,
+      row.buyer_name,
+      row.buyer_city,
+      row.buyer_verified ? "yes" : "no",
+      row.company_name,
+      row.company_slug,
+      row.product_name,
+      row.quantity,
+      row.status,
+      row.agreed_value_egp ?? null,
+      row.agreed_value_egp == null
+        ? null
+        : (row.commission_due_egp ?? commissionDue(row.agreed_value_egp)),
+    ];
+    if (!options.includePii) return base;
+    return [...base, row.buyer_licence, row.buyer_phone, row.admin_note || ""];
+  });
+}
+
+export function orderCsvFile(
+  rows: AdminOrderRow[],
+  options: CsvExportOptions = {},
+): string {
+  return buildCsvFile(orderCsvHeaders(options), orderCsvRows(rows, options));
 }
