@@ -19,10 +19,16 @@
  *   { action: "set_commission_terms", company_id, commission_terms }
  *   { action: "revoke_recruiter", recruiter_id }
  *
+ * Employer job-posting pilot (only when PHARMALINK_EMPLOYER_ENABLED=true, else 404; see employer.js):
+ *   { action: "submit_employer_job", company_name, contact_name, contact_email, title, city, requirements[], employment_type?, workplace_type?, consent: true, terms_version }
+ *        (any signed-in user; stored for ADMIN REVIEW only, never published directly)
+ *   Admin: { action: "list_employer_job_queue" }  { action: "review_employer_job", item_id, decision: "approve"|"reject", reason? }
+ *          { action: "close_employer_job", job_id }
+ *
  * P1 has no payments: no action charges anyone, and nothing here grants a role except an admin approval.
  * Recruiter grants are pl_recruiters documents only: no Appwrite team, label or CRM access is created.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { promises as dnsPromises } from "node:dns";
 import { DB, HttpError, extractJwt, q, restDeps, uniqueId } from "./rx-access.js";
 import {
@@ -33,6 +39,10 @@ import {
 } from "./pl-access.js";
 import { MAX_SAVED_SEARCHES, normalizeSavedSearch, p4Enabled } from "./p4.js";
 import { isValidDomain, normalizeDomain, runOnboardingChecks } from "./onboarding-checks.js";
+import {
+  EMPLOYER_COMPANY_ID, EMPLOYER_KIND, EMPLOYER_TERMS, EMPLOYER_TERMS_VERSION, MAX_PENDING_PER_ACCOUNT, QUEUE_LIMIT,
+  approvedJobDoc, approvedJobId, employerEnabled, validateEmployerJob,
+} from "./employer.js";
 import { claim, notificationsEnabled, restNotifier, statusMessages, suggestionMessages } from "./notify.js";
 import {
   applicationFlags, checkLicence, fitSignals, jobFlags, licencePattern, onboardingFlags, p3Enabled, profileCompleteness, publicStanding, SLA_FIRST_UPDATE_DAYS, suggestionFits,
@@ -331,6 +341,8 @@ export async function apply(deps, caller, body) {
   const { db } = deps;
   const job = await getOr404(db, C.jobs, str(body.job_id, 36), "Job");
   if (job.held || job.status !== "published" || (job.closes_at && new Date(job.closes_at).getTime() <= Date.now())) throw new HttpError(409, "This job is not accepting applications");
+  // Employer-pilot jobs have no recruiter who could read applications; applying is not part of the pilot.
+  if (job.company_id === EMPLOYER_COMPANY_ID) throw new HttpError(409, "This job is not accepting applications");
   const profile = await first(db, C.profiles, [q.equal("user_id", caller.$id)]);
   if (!profile) throw new HttpError(400, "Create your profile first");
   const id = applicationId(job.$id, caller.$id);
@@ -590,15 +602,19 @@ export async function publicBadges(deps, caller, body) {
 export async function listReviewQueue(deps, caller, body) {
   requireP3(deps);
   await requireAdmin(deps, caller);
-  const kind = ["licence", "strength", "dispute", "flag", "sla"].includes(body.kind) ? [q.equal("kind", body.kind)] : [];
+  const P3_KINDS = ["licence", "strength", "dispute", "flag", "sla"];
+  // Without a kind filter, query the P3 kinds explicitly so employer submissions can never fill the page.
+  const kind = P3_KINDS.includes(body.kind) ? [q.equal("kind", body.kind)] : [q.equal("kind", P3_KINDS)];
   const r = await deps.db.listDocuments(DB, C.reviewItems, [q.equal("status", "pending"), ...kind, q.orderAsc("created_at"), q.limit(100)]);
-  return { items: (r.documents || []).map((d) => ({ id: d.$id, kind: d.kind, subject_id: d.subject_id, ref_id: d.ref_id, result: d.result || "", payload: JSON.parse(d.payload || "{}"), created_at: d.created_at })) };
+  // Employer submissions carry contact details and have their own queue (list_employer_job_queue).
+  return { items: (r.documents || []).filter((d) => d.kind !== EMPLOYER_KIND).map((d) => ({ id: d.$id, kind: d.kind, subject_id: d.subject_id, ref_id: d.ref_id, result: d.result || "", payload: JSON.parse(d.payload || "{}"), created_at: d.created_at })) };
 }
 export async function reviewQueueItem(deps, caller, body) {
   requireP3(deps);
   await requireAdmin(deps, caller);
   const { db } = deps;
   const item = await getOr404(db, C.reviewItems, str(body.item_id, 36), "Item");
+  if (item.kind === EMPLOYER_KIND) throw new HttpError(409, "Use review_employer_job for employer submissions");
   if (item.status !== "pending") throw new HttpError(409, "Already reviewed");
   if (item.subject_id === caller.$id) throw new HttpError(403, "Admins cannot review their own items");
   const accept = body.decision === "accept";
@@ -629,6 +645,107 @@ export async function reviewQueueItem(deps, caller, body) {
   await db.updateDocument(DB, C.reviewItems, item.$id, { status: accept ? "accepted" : "rejected", reviewed_by: caller.$id });
   await audit(db, caller.$id, `review.${item.kind}.${accept ? "accept" : "reject"}`, "review_item", item.$id, "", out);
   return { item_id: item.$id, status: accept ? "accepted" : "rejected", ...out };
+}
+
+// ---- employer job-posting pilot (PHARMALINK_EMPLOYER_ENABLED). No payment, no invoice, no applications. ----
+function requireEmployer(deps) {
+  if (!deps.employer) throw new HttpError(404, "Not enabled");
+}
+/** Signed-in employer submits a job. Stored for admin review only (admin-readable pl_review_items). */
+export async function submitEmployerJob(deps, caller, body) {
+  requireEmployer(deps);
+  const { db } = deps;
+  const v = validateEmployerJob(body);
+  if (!v.ok) throw new HttpError(400, `Check these fields: ${Object.keys(v.errors).join(", ")}`);
+  const open = await db.listDocuments(DB, C.reviewItems, [q.equal("kind", EMPLOYER_KIND), q.equal("subject_id", caller.$id), q.equal("status", "pending"), q.limit(MAX_PENDING_PER_ACCOUNT + 1)]);
+  if ((open.documents || []).length >= MAX_PENDING_PER_ACCOUNT) throw new HttpError(429, `At most ${MAX_PENDING_PER_ACCOUNT} job posts can wait for review at once`);
+  // A concrete id (not "unique()") so ref_id can point at the submission itself.
+  const id = `ej${randomBytes(9).toString("hex")}`;
+  const submitted_at = nowIso();
+  const payload = {
+    ...v.value,
+    account_email: str(caller.email, 254),
+    consent_version: EMPLOYER_TERMS_VERSION,
+    consented_at: submitted_at,
+    terms: { ...EMPLOYER_TERMS },
+  };
+  // pl_review_items.payload is 4000 chars: refuse instead of letting boundPayload truncate it into an empty card.
+  if (JSON.stringify(payload).length > 4000) throw new HttpError(400, "Check these fields: requirements (too long)");
+  // ref_id is required by the schema; before approval it points at the submission itself.
+  const doc = await db.createDocument(
+    DB, C.reviewItems, id,
+    { kind: EMPLOYER_KIND, subject_id: caller.$id, ref_id: id, payload: JSON.stringify(boundPayload(payload)), result: "", status: "pending", reviewed_by: "", created_at: submitted_at },
+    auditDocPermissions(),
+  );
+  await audit(db, caller.$id, "employer_job.submit", "review_item", doc.$id, "", { title: v.value.title });
+  return { submission_id: doc.$id, status: "pending" };
+}
+function parsePayload(raw) {
+  try {
+    return JSON.parse(raw || "{}");
+  } catch {
+    return {};
+  }
+}
+function employerView(d) {
+  const p = parsePayload(d.payload);
+  return {
+    id: d.$id, created_at: d.created_at, company_name: p.company_name || "", contact_name: p.contact_name || "", contact_email: p.contact_email || "",
+    account_email: p.account_email || "", title: p.title || "", city: p.city || "", requirements: Array.isArray(p.requirements) ? p.requirements : [],
+    employment_type: p.employment_type || "", workplace_type: p.workplace_type || "", consent_version: p.consent_version || "",
+  };
+}
+export async function listEmployerJobQueue(deps, caller) {
+  requireEmployer(deps);
+  await requireAdmin(deps, caller);
+  const r = await deps.db.listDocuments(DB, C.reviewItems, [q.equal("status", "pending"), q.equal("kind", EMPLOYER_KIND), q.orderAsc("created_at"), q.limit(QUEUE_LIMIT)]);
+  return { items: (r.documents || []).filter((d) => d.kind === EMPLOYER_KIND).map(employerView), limit: QUEUE_LIMIT };
+}
+/** Per-item decision only (one item_id per call, no bulk). Approve publishes public fields only. */
+export async function reviewEmployerJob(deps, caller, body) {
+  requireEmployer(deps);
+  await requireAdmin(deps, caller);
+  const { db } = deps;
+  if (Array.isArray(body.item_id) || Array.isArray(body.item_ids)) throw new HttpError(400, "One item at a time");
+  const item = await getOr404(db, C.reviewItems, str(body.item_id, 36), "Submission");
+  if (item.kind !== EMPLOYER_KIND) throw new HttpError(404, "Submission not found");
+  if (item.status !== "pending") throw new HttpError(409, "Already reviewed");
+  if (item.subject_id === caller.$id) throw new HttpError(403, "Admins cannot review their own submissions");
+  if (body.decision === "reject") {
+    await db.updateDocument(DB, C.reviewItems, item.$id, { status: "rejected", reviewed_by: caller.$id });
+    await audit(db, caller.$id, "employer_job.reject", "review_item", item.$id, "", { reason: str(body.reason, 500) });
+    return { item_id: item.$id, status: "rejected" };
+  }
+  if (body.decision !== "approve") throw new HttpError(400, "decision must be approve or reject");
+  // Re-validate the stored payload so an approval can never publish something the form would refuse.
+  const stored = parsePayload(item.payload);
+  const v = validateEmployerJob({ ...stored, consent: true, terms_version: EMPLOYER_TERMS_VERSION });
+  if (!v.ok) throw new HttpError(409, "Stored submission is incomplete; reject it instead");
+  // Job id is derived from the submission id so two concurrent approves cannot create two documents.
+  const jobId = approvedJobId(item.$id);
+  let job;
+  try {
+    job = await db.createDocument(DB, C.jobs, jobId, approvedJobDoc(v.value, { submitterId: item.subject_id, nowMs: Date.now() }), jobDocPermissions());
+  } catch (err) {
+    if (err.status !== 409 && err.code !== 409) throw err;
+    job = await db.getDocument(DB, C.jobs, jobId).catch(() => null);
+    if (!job || job.company_id !== EMPLOYER_COMPANY_ID) throw new HttpError(409, "Already reviewed");
+  }
+  // If the other admin already marked the item accepted, this update is a no-op overwrite of the same status.
+  await db.updateDocument(DB, C.reviewItems, item.$id, { status: "accepted", reviewed_by: caller.$id, result: String(job.$id).slice(0, 20) });
+  await audit(db, caller.$id, "employer_job.approve", "job", job.$id, EMPLOYER_COMPANY_ID, { item_id: item.$id });
+  return { item_id: item.$id, status: "approved", job_id: job.$id };
+}
+/** Admin takes an approved employer job off /jobs (status closed). Nothing is deleted. */
+export async function closeEmployerJob(deps, caller, body) {
+  requireEmployer(deps);
+  await requireAdmin(deps, caller);
+  const job = await getOr404(deps.db, C.jobs, str(body.job_id, 36), "Job");
+  if (job.company_id !== EMPLOYER_COMPANY_ID) throw new HttpError(404, "Job not found");
+  if (job.status !== "published") throw new HttpError(409, `Job already ${job.status}`);
+  await deps.db.updateDocument(DB, C.jobs, job.$id, { status: "closed" });
+  await audit(deps.db, caller.$id, "employer_job.close", "job", job.$id, EMPLOYER_COMPANY_ID);
+  return { job_id: job.$id, status: "closed" };
 }
 
 const ACTIONS = {
@@ -666,6 +783,10 @@ const ACTIONS = {
   list_saved_searches: listSavedSearches,
   set_saved_search_alerts: setSavedSearchAlerts,
   delete_saved_search: deleteSavedSearch,
+  submit_employer_job: submitEmployerJob,
+  list_employer_job_queue: listEmployerJobQueue,
+  review_employer_job: reviewEmployerJob,
+  close_employer_job: closeEmployerJob,
 };
 // ---- P4: saved searches (owner-only; public job filters only; no ranking) ----
 const savedView = (d) => ({ id: d.$id, name: d.name, keywords: d.keywords || [], city: d.city || "", employment_type: d.employment_type || "", workplace_type: d.workplace_type || "", alerts: !!d.alerts, created_at: d.created_at });
@@ -743,5 +864,5 @@ export default createHandler((req) => {
   const d = restDeps(process.env, req.headers || {});
   if (!d) return null;
   const notify = notificationsEnabled(process.env);
-  return { ...d, resolveMx: (domain) => dnsPromises.resolveMx(domain), notify, notifier: notify ? restNotifier(process.env) : null, p3: p3Enabled(process.env), p4: p4Enabled(process.env) };
+  return { ...d, resolveMx: (domain) => dnsPromises.resolveMx(domain), notify, notifier: notify ? restNotifier(process.env) : null, p3: p3Enabled(process.env), p4: p4Enabled(process.env), employer: employerEnabled(process.env) };
 });
