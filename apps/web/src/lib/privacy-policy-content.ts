@@ -1,7 +1,7 @@
 /**
  * Privacy policy text (English + Arabic), rendered by pages/privacy-policy.tsx.
  * Written 2026-12-03 for review by a licensed Egyptian lawyer. It is NOT legally reviewed.
- * Items in [square brackets] are placeholders or facts that still need a human to confirm.
+ * No bracketed placeholders: every statement is either backed by what the code and production setup do on 2026-12-03, or is a plain statement of what we do not have.
  * Keep the Arabic faithful to the English: change both together.
  */
 export type Bi = readonly [string, string];
@@ -9,24 +9,7 @@ export type Bi = readonly [string, string];
 export const POLICY_VERSION = "2026-12-03";
 export const POLICY_UPDATED: Bi = ["3 December 2026", "٣ ديسمبر ٢٠٢٦"];
 
-/** Placeholders: replace before publishing. Do not claim any registration or permit exists until it does. */
-export const PLACEHOLDER_ADDRESS: Bi = [
-  "[postal address of the controller: to be added]",
-  "[العنوان البريدي للمتحكم: يُضاف لاحقاً]",
-];
-export const PLACEHOLDER_PDPC_REGISTRATION: Bi = [
-  "[PDPC registration number: to be added if registration applies]",
-  "[رقم القيد لدى مركز حماية البيانات الشخصية: يُضاف إن كان القيد مطلوباً]",
-];
-export const PLACEHOLDER_PDPC_TRANSFER_LICENCE: Bi = [
-  "[PDPC licence or permit number for transfers outside Egypt: to be added if one is required; none is claimed today]",
-  "[رقم ترخيص أو تصريح المركز لنقل البيانات خارج مصر: يُضاف إن كان مطلوباً؛ ولا ندّعي وجود واحد حالياً]",
-];
 export const PRIVACY_EMAIL_LIVE = "minasamitawfiksaad@gmail.com";
-export const PRIVACY_EMAIL_PLACEHOLDER: Bi = [
-  "[dedicated address privacy@medicinesupport.app: not active yet, to be switched on before it is published here]",
-  "[العنوان المخصص privacy@medicinesupport.app: غير مفعّل بعد، ويُفعَّل قبل نشره هنا]",
-];
 
 export type Block =
   | { kind: "p"; text: Bi }
@@ -47,13 +30,12 @@ export const SECTIONS: Section[] = [
     title: ["0. Who We Are (Data Controller)", "٠. من نحن (المتحكم في البيانات)"],
     blocks: [
       p(
-        "The controller of your personal data is Mena Samy Tawfik Saad (also written Mina Sami Tawfik), an individual, who runs MedS Hub. MedS Hub is not a registered company yet.",
-        "المتحكم في بياناتك الشخصية هو مينا سامي توفيق سعد (ويُكتب أيضاً Mina Sami Tawfik)، وهو شخص طبيعي يدير MedS Hub. وMedS Hub ليست شركة مسجّلة حتى الآن.",
+        "The controller of your personal data is Mina Samy Tawfik Saad, an individual, who runs MedS Hub. MedS Hub is not a registered company yet.",
+        "المتحكم في بياناتك الشخصية هو مينا سامي توفيق سعد، وهو شخص طبيعي يدير MedS Hub. وMedS Hub ليست شركة مسجّلة حتى الآن.",
       ),
       { kind: "ul", items: [
-        ["Address: " + PLACEHOLDER_ADDRESS[0], "العنوان: " + PLACEHOLDER_ADDRESS[1]],
-        ["Privacy contact (works today): " + PRIVACY_EMAIL_LIVE + ". " + PRIVACY_EMAIL_PLACEHOLDER[0], "جهة الاتصال للخصوصية (تعمل حالياً): " + PRIVACY_EMAIL_LIVE + ". " + PRIVACY_EMAIL_PLACEHOLDER[1]],
-        ["Registration with Egypt's Personal Data Protection Center (PDPC): " + PLACEHOLDER_PDPC_REGISTRATION[0], "القيد لدى مركز حماية البيانات الشخصية في مصر: " + PLACEHOLDER_PDPC_REGISTRATION[1]],
+        ["We do not publish a postal address. Contact us by email.", "لا ننشر عنواناً بريدياً. تواصل معنا بالبريد الإلكتروني."],
+        ["Privacy contact: " + PRIVACY_EMAIL_LIVE + ".", "جهة الاتصال للخصوصية: " + PRIVACY_EMAIL_LIVE + "."],
         ["We answer privacy requests within 30 days.", "نردّ على طلبات الخصوصية خلال ٣٠ يوماً."],
       ] },
     ],
@@ -103,8 +85,8 @@ export const SECTIONS: Section[] = [
     title: ["2a. Who Can See Your Prescription", "٢أ. من يمكنه رؤية الروشتة"],
     blocks: [
       p(
-        "Your prescription records are visible to you. When you send an order to a pharmacy, the members of that pharmacy's team can see it: the medicines and doses, quotes, and the messages and attachments in that order. The service providers in section 3 handle the data for us only to store and carry it. Other pharmacies, other users and advertisers cannot see it. In the B2B pilot, MedS Hub administrators and the company you send a request to also receive your request (section 3f). These rules are enforced by per-record permissions in our database, and our own staff access is limited to what each person needs (least privilege).",
-        "سجلات الروشتة مرئية لك. وعند إرسال طلب إلى صيدلية يستطيع أعضاء فريق تلك الصيدلية رؤيته: الأدوية والجرعات وعروض الأسعار والرسائل والمرفقات في ذلك الطلب. ويتعامل مقدّمو الخدمة الواردون في القسم ٣ مع البيانات لحسابنا فقط لتخزينها ونقلها. ولا تستطيع الصيدليات الأخرى ولا المستخدمون الآخرون ولا المعلنون رؤيتها. وفي تجربة B2B يستلم مشرفو MedS Hub والشركة التي ترسل إليها طلباً طلبك أيضاً (القسم ٣و). وتُطبَّق هذه القواعد عبر صلاحيات لكل سجل في قاعدة البيانات، ويقتصر وصول فريقنا على ما يحتاجه كل شخص (أقل صلاحية لازمة).",
+        "Your prescription records are visible to you. When you send an order to a pharmacy, the members of that pharmacy's team can see it: the medicines and doses, quotes, and the messages and attachments in that order. The service providers in section 3 handle the data for us only to store and carry it. Other pharmacies, other users and advertisers cannot see it. In the B2B pilot, MedS Hub administrators and the company you send a request to also receive your request (section 3f). These rules are enforced by per-record permissions in our database, and only MedS Hub administrators can reach data beyond a user's own, and only as needed to run the service.",
+        "سجلات الروشتة مرئية لك. وعند إرسال طلب إلى صيدلية يستطيع أعضاء فريق تلك الصيدلية رؤيته: الأدوية والجرعات وعروض الأسعار والرسائل والمرفقات في ذلك الطلب. ويتعامل مقدّمو الخدمة الواردون في القسم ٣ مع البيانات لحسابنا فقط لتخزينها ونقلها. ولا تستطيع الصيدليات الأخرى ولا المستخدمون الآخرون ولا المعلنون رؤيتها. وفي تجربة B2B يستلم مشرفو MedS Hub والشركة التي ترسل إليها طلباً طلبك أيضاً (القسم ٣و). وتُطبَّق هذه القواعد عبر صلاحيات لكل سجل في قاعدة البيانات، ولا يصل إلى أكثر من ذلك إلا مشرفو MedS Hub، وبقدر ما يلزم لتشغيل الخدمة فقط.",
       ),
     ],
   },
@@ -113,25 +95,22 @@ export const SECTIONS: Section[] = [
     title: ["3. Service Providers (Processors) and Where Data Goes", "٣. مقدّمو الخدمة (المعالجون) ووجهة البيانات"],
     blocks: [
       p(
-        "These providers handle data on our behalf. The table says what each one receives and in which country. Items marked [to confirm] have not been verified yet.",
-        "يتعامل هؤلاء المقدّمون مع البيانات نيابةً عنا. ويوضح الجدول ما يستلمه كل منهم وفي أي دولة. والبنود المعلّمة [للتأكيد] لم يتم التحقق منها بعد.",
+        "These providers handle data on our behalf. The table says what each one receives and in which country.",
+        "يتعامل هؤلاء المقدّمون مع البيانات نيابةً عنا. ويوضح الجدول ما يستلمه كل منهم وفي أي دولة.",
       ),
       { kind: "table",
         head: [["Provider", "الجهة"], ["Purpose", "الغرض"], ["Data", "البيانات"], ["Country", "الدولة"]],
         rows: [
-          [["Appwrite Cloud", "Appwrite Cloud"], ["Accounts, database, file storage, server functions", "الحسابات وقاعدة البيانات وتخزين الملفات والدوال الخادمية"], ["Account data, prescriptions and images, orders, quotes, order messages, B2B registrations and requests", "بيانات الحساب والروشتات وصورها والطلبات وعروض الأسعار ورسائل الطلبات وتسجيلات وطلبات B2B"], ["Germany (Frankfurt, EU)", "ألمانيا (فرانكفورت، الاتحاد الأوروبي)"]],
-          [["Resend", "Resend"], ["Sending emails (B2B request emails to administrators and companies; company workspace notices)", "إرسال رسائل البريد (رسائل طلبات B2B للمشرفين والشركات وإشعارات مساحات الشركات)"], ["Recipient email address and the email content, which for a B2B request includes the business details in section 3f", "عنوان البريد الإلكتروني للمستلم ومحتوى الرسالة، وهو في طلب B2B يشمل بيانات النشاط الواردة في القسم ٣و"], ["United States [to confirm region]", "الولايات المتحدة [تأكيد المنطقة]"]],
-          [["Google (Sign-In, Firebase push)", "Google (تسجيل الدخول، إشعارات Firebase)"], ["Optional Google Sign-In; push notifications on Android", "تسجيل الدخول بـ Google اختيارياً؛ إشعارات الدفع على أندرويد"], ["Your Google account identity (name, email) if you sign in with Google; push token", "هوية حساب Google (الاسم والبريد) إذا سجّلت الدخول به؛ ورمز الإشعارات"], ["Global, including the United States [to confirm]", "عالمي بما في ذلك الولايات المتحدة [للتأكيد]"]],
-          [["Google Cloud Vertex AI (only where switched on)", "Google Cloud Vertex AI (فقط حيث يكون مفعّلاً)"], ["Optional server-side prescription reading assistant. The code supports it when Google credentials are set; [whether it is on in production: to confirm]", "مساعد قراءة الروشتات الاختياري على الخادم. يدعمه الكود عند ضبط بيانات اعتماد Google؛ [هل هو مفعّل في الإنتاج: للتأكيد]"], ["The text read from a prescription, not the photo", "النص المقروء من الروشتة وليس الصورة"], ["United States (us-central1)", "الولايات المتحدة (us-central1)"]],
-          [["Amazon Web Services (AWS)", "Amazon Web Services (AWS)"], ["Serves the public medicine catalog to the website", "تقديم دليل الأدوية العام للموقع"], ["Technical request data such as IP address and browser details. No account, prescription or order data", "بيانات الطلب التقنية مثل عنوان IP وبيانات المتصفح. دون بيانات حسابات أو روشتات أو طلبات"], ["United States (us-east-1)", "الولايات المتحدة (us-east-1)"]],
-          [["Vercel", "Vercel"], ["Website hosting [role to confirm]", "استضافة الموقع [الدور للتأكيد]"], ["Technical request data such as IP address and browser details", "بيانات الطلب التقنية مثل عنوان IP وبيانات المتصفح"], ["[to confirm]", "[للتأكيد]"]],
+          [["Appwrite Cloud", "Appwrite Cloud"], ["Accounts, database, file storage, server functions, and hosting and delivery of the website", "الحسابات وقاعدة البيانات وتخزين الملفات والدوال الخادمية واستضافة الموقع وتقديمه"], ["Account data, prescriptions and images, orders, quotes, order messages, B2B registrations and requests, and technical request data such as IP address and browser details when you load the site", "بيانات الحساب والروشتات وصورها والطلبات وعروض الأسعار ورسائل الطلبات وتسجيلات وطلبات B2B، وبيانات الطلب التقنية مثل عنوان IP وبيانات المتصفح عند تحميل الموقع"], ["Germany (Frankfurt, EU) for stored data. Website requests can be answered from Appwrite's edge servers in other countries", "ألمانيا (فرانكفورت، الاتحاد الأوروبي) للبيانات المخزّنة. وقد تُجاب طلبات الموقع من خوادم Appwrite الطرفية في دول أخرى"]],
+          [["Resend", "Resend"], ["Sending emails (B2B request emails to administrators and companies; company workspace notices)", "إرسال رسائل البريد (رسائل طلبات B2B للمشرفين والشركات وإشعارات مساحات الشركات)"], ["Recipient email address and the email content, which for a B2B request includes the business details in section 3f", "عنوان البريد الإلكتروني للمستلم ومحتوى الرسالة، وهو في طلب B2B يشمل بيانات النشاط الواردة في القسم ٣و"], ["United States (Resend is a US company)", "الولايات المتحدة (Resend شركة أمريكية)"]],
+          [["Google (Sign-In, Firebase push)", "Google (تسجيل الدخول، إشعارات Firebase)"], ["Optional Google Sign-In; push notifications on Android", "تسجيل الدخول بـ Google اختيارياً؛ إشعارات الدفع على أندرويد"], ["Your Google account identity (name, email) if you sign in with Google; push token", "هوية حساب Google (الاسم والبريد) إذا سجّلت الدخول به؛ ورمز الإشعارات"], ["Global, including the United States", "عالمي بما في ذلك الولايات المتحدة"]],
+          [["Google Cloud Vertex AI (switched off today)", "Google Cloud Vertex AI (غير مفعّل حالياً)"], ["Optional server-side prescription reading assistant. The code supports it, but no Google credentials are set on our server, so it is off and nothing from a prescription is sent to Google by our server. If we ever switch it on, this table and the consent text change first", "مساعد قراءة الروشتات الاختياري على الخادم. يدعمه الكود، لكن لا توجد بيانات اعتماد Google مضبوطة على خادمنا، لذلك هو متوقف ولا يرسل خادمنا أي شيء من الروشتات إلى Google. وإذا فعّلناه يوماً فسيتغير هذا الجدول ونص الموافقة أولاً"], ["None today. If it were switched on: the text read from a prescription, not the photo", "لا شيء حالياً. وإذا فُعِّل: النص المقروء من الروشتة وليس الصورة"], ["United States (us-central1), only if switched on", "الولايات المتحدة (us-central1)، فقط إذا فُعِّل"]],
           [["Google Tag Manager and Google measurement tags (web only)", "Google Tag Manager ووسوم قياس Google (للموقع فقط)"], ["Website analytics, only after you press Accept on the analytics notice (section 3d)", "تحليلات الموقع، فقط بعد قبولك ملفات تعريف الارتباط التحليلية (القسم ٣د)"], ["Page addresses, IP address, browser and device details, on-site interactions", "عناوين الصفحات وعنوان IP وبيانات المتصفح والجهاز والتفاعلات داخل الموقع"], ["Global, including the United States", "عالمي بما في ذلك الولايات المتحدة"]],
-          [["Google AdMob and RevenueCat (Android app, where ads are on)", "Google AdMob وRevenueCat (تطبيق أندرويد حيث تكون الإعلانات مفعّلة)"], ["Non-personalized ads on public pages; ad measurement", "إعلانات غير مخصصة في الصفحات العامة؛ وقياس الإعلانات"], ["Device and advertising identifiers, approximate location from IP, ad interactions. No prescription, order or health data", "معرّفات الجهاز والإعلانات والموقع التقريبي من IP والتفاعل مع الإعلانات. دون بيانات روشتات أو طلبات أو بيانات صحية"], ["United States [to confirm for RevenueCat]", "الولايات المتحدة [للتأكيد بالنسبة لـ RevenueCat]"]],
-          [["Payment provider (Stripe)", "مزوّد الدفع (Stripe)"], ["Used only for paid company listings and recruiter plans, not for patients or prescriptions [to confirm whether live]", "يُستخدم فقط لقوائم الشركات المدفوعة وخطط جهات التوظيف، وليس للمرضى أو الروشتات [للتأكيد هل هو مفعّل]"], ["Billing details of the paying company", "بيانات الفوترة للشركة الدافعة"], ["United States [to confirm]", "الولايات المتحدة [للتأكيد]"]],
+          [["Google AdMob and RevenueCat (Android app, where ads are on)", "Google AdMob وRevenueCat (تطبيق أندرويد حيث تكون الإعلانات مفعّلة)"], ["Non-personalized ads on public pages; ad measurement", "إعلانات غير مخصصة في الصفحات العامة؛ وقياس الإعلانات"], ["Device and advertising identifiers, approximate location from IP, ad interactions. No prescription, order or health data", "معرّفات الجهاز والإعلانات والموقع التقريبي من IP والتفاعل مع الإعلانات. دون بيانات روشتات أو طلبات أو بيانات صحية"], ["United States", "الولايات المتحدة"]],
         ] },
       p(
-        "We do not use Sentry and we have not confirmed that Cloudflare sits in front of the site; if either is added this table will be updated first. Text reading on your own phone (Google ML Kit) or in your browser (Tesseract.js) happens on your device and sends nothing to us by itself.",
-        "لا نستخدم Sentry ولم نتأكد من وجود Cloudflare أمام الموقع؛ وإذا أُضيف أي منهما فسيُحدَّث هذا الجدول أولاً. وقراءة النص على هاتفك (Google ML Kit) أو في متصفحك (Tesseract.js) تتم على جهازك ولا ترسل إلينا شيئاً بذاتها.",
+        "We do not use Sentry. We take no payments on this site, so no payment provider receives your data. Text reading on your own phone (Google ML Kit) or in your browser (Tesseract.js) happens on your device and sends nothing to us by itself.",
+        "لا نستخدم Sentry. ولا نتلقى مدفوعات على هذا الموقع، لذلك لا يستلم أي مزوّد دفع بياناتك. وقراءة النص على هاتفك (Google ML Kit) أو في متصفحك (Tesseract.js) تتم على جهازك ولا ترسل إلينا شيئاً بذاتها.",
       ),
     ],
   },
@@ -140,16 +119,16 @@ export const SECTIONS: Section[] = [
     title: ["3a. Transfer Outside Egypt", "٣أ. نقل البيانات خارج مصر"],
     blocks: [
       p(
-        "Our providers are outside Egypt. When you use the app, your data goes to: Appwrite Cloud in Frankfurt, Germany (EU); Resend in the United States (email notices for company and B2B requests only; Resend does not receive prescriptions); and, only where the optional reading assistant is on, Google Cloud Vertex AI in the United States (text read from the prescription, not the photo). Catalog requests, including your IP address, go to AWS in the United States.",
-        "مقدّمو خدماتنا خارج مصر. وعند استخدامك للتطبيق تذهب بياناتك إلى: Appwrite Cloud في فرانكفورت بألمانيا (الاتحاد الأوروبي)؛ وResend في الولايات المتحدة (رسائل إشعارات طلبات الشركات وB2B فقط؛ وResend لا تستلم الروشتات)؛ وفقط حيث يكون مساعد القراءة الاختياري مفعّلاً، Google Cloud Vertex AI في الولايات المتحدة (النص المقروء من الروشتة وليس الصورة). وتذهب طلبات الدليل، بما فيها عنوان IP، إلى AWS في الولايات المتحدة.",
+        "Our providers are outside Egypt. When you use the app, your data goes to: Appwrite Cloud in Frankfurt, Germany (EU), which also serves the website; Resend in the United States (email notices for company and B2B requests only; Resend does not receive prescriptions); and Google if you sign in with Google, receive push notifications, or accept the analytics notice. Our server-side prescription reader is off, so nothing from a prescription goes to Google from our server.",
+        "مقدّمو خدماتنا خارج مصر. وعند استخدامك للتطبيق تذهب بياناتك إلى: Appwrite Cloud في فرانكفورت بألمانيا (الاتحاد الأوروبي)، وهي تقدّم الموقع أيضاً؛ وResend في الولايات المتحدة (رسائل إشعارات طلبات الشركات وB2B فقط؛ وResend لا تستلم الروشتات)؛ وGoogle إذا سجّلت الدخول بحساب Google أو استلمت إشعارات الدفع أو قبلت إشعار التحليلات. وقارئ الروشتات على خادمنا متوقف، لذلك لا يذهب أي شيء من الروشتات إلى Google من خادمنا.",
       ),
       p(
         "This transfer happens only if you give a separate, explicit consent for it. The box is unticked by default and you cannot upload a prescription without ticking it. Using the app or accepting this policy is not that consent. You can withdraw it at any time with Withdraw consent on your Account page, or by email. When you withdraw, we stop transferring new data and the features that need it, such as uploading prescriptions and sending orders, stop working until you consent again. Withdrawing does not delete data already uploaded (use account deletion for that) and does not undo work a pharmacy already did.",
         "لا يتم هذا النقل إلا إذا منحتنا موافقة مستقلة وصريحة عليه. والمربع غير محدد افتراضياً ولا يمكنك رفع روشتة دون تحديده. واستخدام التطبيق أو قبول هذه السياسة ليس هذه الموافقة. ويمكنك سحبها في أي وقت عبر «سحب الموافقة» في صفحة حسابك أو بالبريد الإلكتروني. وعند السحب نتوقف عن نقل البيانات الجديدة وتتوقف الخصائص التي تحتاجها، مثل رفع الروشتات وإرسال الطلبات، حتى توافق من جديد. والسحب لا يحذف البيانات المرفوعة بالفعل (استخدم حذف الحساب لذلك) ولا يلغي ما قامت به الصيدلية بالفعل.",
       ),
       p(
-        "We protect transferred data with encryption in transit and access controls. Transfer permit or licence from Egypt's PDPC: " + PLACEHOLDER_PDPC_TRANSFER_LICENCE[0],
-        "نحمي البيانات المنقولة بالتشفير أثناء النقل وبضوابط الوصول. تصريح أو ترخيص مركز حماية البيانات الشخصية المصري للنقل: " + PLACEHOLDER_PDPC_TRANSFER_LICENCE[1],
+        "We protect transferred data with encryption in transit and access controls. We do not currently hold a permit or licence from Egypt's PDPC for transfers outside Egypt. We rely on your separate, explicit consent for the transfer.",
+        "نحمي البيانات المنقولة بالتشفير أثناء النقل وبضوابط الوصول. ولا نحمل حالياً تصريحاً أو ترخيصاً من مركز حماية البيانات الشخصية المصري لنقل البيانات خارج مصر. ونعتمد على موافقتك المستقلة والصريحة على النقل.",
       ),
     ],
   },
@@ -180,24 +159,24 @@ export const SECTIONS: Section[] = [
     title: ["3c. How Long We Keep Data", "٣ج. مدة الاحتفاظ بالبيانات"],
     blocks: [
       p(
-        "We keep data only as long as its purpose needs. These are the periods we use:",
-        "نحتفظ بالبيانات فقط للمدة التي يتطلبها غرضها. وهذه هي المدد التي نعتمدها:",
+        "We keep data only as long as its purpose needs. We do not delete old data automatically yet, so most of it stays until you delete it or ask us to. This is what applies:",
+        "نحتفظ بالبيانات فقط للمدة التي يتطلبها غرضها. ولا نحذف البيانات القديمة تلقائياً بعد، لذلك يبقى معظمها حتى تحذفه أنت أو تطلب منا ذلك. وهذا ما ينطبق:",
       ),
       { kind: "table",
         head: [["Data", "البيانات"], ["How long", "المدة"]],
         rows: [
-          [["Your account and your prescriptions", "حسابك وروشتاتك"], ["Until you delete them, or 24 months after your last activity, whichever comes first", "حتى تحذفها، أو ٢٤ شهراً بعد آخر نشاط لك، أيهما أسبق"]],
-          [["Prescription images", "صور الروشتات"], ["24 months after upload", "٢٤ شهراً من تاريخ الرفع"]],
-          [["Orders and order chats", "الطلبات ومحادثات الطلبات"], ["Same period as the order they belong to", "نفس مدة الطلب الذي تتبعه"]],
-          [["Support emails", "رسائل الدعم"], ["12 months", "١٢ شهراً"]],
-          [["Security logs and backups", "سجلات الأمان والنسخ الاحتياطية"], ["30 days", "٣٠ يوماً"]],
-          [["B2B records (registration and requests)", "سجلات B2B (التسجيل والطلبات)"], ["12 months after your last request, or 12 months after you registered if you never sent a request", "١٢ شهراً بعد آخر طلب لك، أو ١٢ شهراً بعد تسجيلك إذا لم ترسل أي طلب"]],
-          [["Commission ledger (company, product, quantity, status, agreed value, commission)", "سجل العمولة (الشركة والمنتج والكمية والحالة والقيمة المتفق عليها والعمولة)"], ["5 years, with your identity removed [accounting period: to confirm against Egyptian tax rules]", "٥ سنوات، بعد إزالة هويتك [مدة المحاسبة: للتأكيد وفق القواعد الضريبية المصرية]"]],
-          [["Records kept by a pharmacy about a prescription it filled", "سجلات تحتفظ بها الصيدلية عن روشتة صرفتها"], ["Set by the pharmacy under Egyptian pharmacy rules [period: to confirm]", "تحددها الصيدلية وفق قواعد الصيدلة المصرية [المدة: للتأكيد]"]],
+          [["Your account and your prescriptions", "حسابك وروشتاتك"], ["Until you delete your account. Deleting it removes them from our live systems immediately", "حتى تحذف حسابك. وحذفه يزيلها من أنظمتنا الحية فوراً"]],
+          [["Prescription images", "صور الروشتات"], ["Until you delete your account", "حتى تحذف حسابك"]],
+          [["Orders and order chats", "الطلبات ومحادثات الطلبات"], ["Until you delete your account. The pharmacy that received the order keeps its own copy under the pharmacy row below", "حتى تحذف حسابك. وتحتفظ الصيدلية التي استلمت الطلب بنسختها الخاصة وفق بند الصيدلية أدناه"]],
+          [["Support emails", "رسائل الدعم"], ["As long as needed to answer you. Ask us to delete them any time", "للمدة اللازمة للرد عليك. ويمكنك أن تطلب حذفها في أي وقت"]],
+          [["Security logs and backups", "سجلات الأمان والنسخ الاحتياطية"], ["Kept by our hosting provider (Appwrite) on its own schedule, which we do not control", "يحتفظ بها مزوّد الاستضافة (Appwrite) وفق جدوله الخاص الذي لا نتحكم فيه"]],
+          [["B2B records (registration and requests)", "سجلات B2B (التسجيل والطلبات)"], ["12 months after your last request, or 12 months after you registered if you never sent a request. We remove them by hand, not automatically", "١٢ شهراً بعد آخر طلب لك، أو ١٢ شهراً بعد تسجيلك إذا لم ترسل أي طلب. ونحذفها يدوياً وليس تلقائياً"]],
+          [["Commission ledger (company, product, quantity, status, agreed value, commission)", "سجل العمولة (الشركة والمنتج والكمية والحالة والقيمة المتفق عليها والعمولة)"], ["5 years, with your identity removed", "٥ سنوات، بعد إزالة هويتك"]],
+          [["Records kept by a pharmacy about a prescription it filled", "سجلات تحتفظ بها الصيدلية عن روشتة صرفتها"], ["Set by the pharmacy under Egyptian pharmacy rules. We do not set this period", "تحددها الصيدلية وفق قواعد الصيدلة المصرية. ولا نحدد نحن هذه المدة"]],
         ] },
       p(
-        "Deleting your account removes your data from our live systems immediately. Copies in backups and logs are removed within 30 days. Copies we already sent to a company, to a pharmacy, or that our email provider holds are outside our control, and deleting your account does not erase them.",
-        "حذف حسابك يزيل بياناتك من أنظمتنا الحية فوراً. وتُزال النسخ الموجودة في النسخ الاحتياطية والسجلات خلال ٣٠ يوماً. أما النسخ التي أرسلناها بالفعل إلى شركة أو صيدلية، أو التي يحتفظ بها مزوّد البريد لدينا، فهي خارج سيطرتنا ولا يمحوها حذف حسابك.",
+        "Deleting your account removes your data from our live systems immediately. Copies in backups and logs expire on our hosting provider's own schedule. Copies we already sent to a company, to a pharmacy, or that our email provider holds are outside our control, and deleting your account does not erase them.",
+        "حذف حسابك يزيل بياناتك من أنظمتنا الحية فوراً. وتنتهي النسخ الموجودة في النسخ الاحتياطية والسجلات وفق جدول مزوّد الاستضافة لدينا. أما النسخ التي أرسلناها بالفعل إلى شركة أو صيدلية، أو التي يحتفظ بها مزوّد البريد لدينا، فهي خارج سيطرتنا ولا يمحوها حذف حسابك.",
       ),
     ],
   },
@@ -226,8 +205,8 @@ export const SECTIONS: Section[] = [
     title: ["3g. Security and Breaches", "٣ز. الأمان والاختراقات"],
     blocks: [
       p(
-        "Data is encrypted in transit (HTTPS/TLS). Each user can reach only their own records, pharmacy teams can reach only their own orders, and our staff access is limited to what each person needs. No method of storage or transfer is completely safe, so we cannot promise absolute security.",
-        "تُشفَّر البيانات أثناء النقل (HTTPS/TLS). ولا يصل كل مستخدم إلا إلى سجلاته، ولا تصل فرق الصيدليات إلا إلى طلباتها، ويقتصر وصول فريقنا على ما يحتاجه كل شخص. ولا توجد وسيلة تخزين أو نقل آمنة تماماً، لذلك لا نستطيع وعد بأمان مطلق.",
+        "Data is encrypted in transit (HTTPS/TLS). Each user can reach only their own records, pharmacy teams can reach only their own orders, and only MedS Hub administrators can reach more, and only as needed to run the service. No method of storage or transfer is completely safe, so we cannot promise absolute security.",
+        "تُشفَّر البيانات أثناء النقل (HTTPS/TLS). ولا يصل كل مستخدم إلا إلى سجلاته، ولا تصل فرق الصيدليات إلا إلى طلباتها، ولا يصل إلى أكثر من ذلك إلا مشرفو MedS Hub، وبقدر ما يلزم لتشغيل الخدمة فقط. ولا توجد وسيلة تخزين أو نقل آمنة تماماً، لذلك لا نستطيع وعد بأمان مطلق.",
       ),
       p(
         "If a breach affects your data, we will tell Egypt's Personal Data Protection Center within 72 hours and tell each affected user within 3 days.",

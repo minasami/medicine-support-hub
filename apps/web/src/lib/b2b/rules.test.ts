@@ -299,7 +299,7 @@ test("consent copy (EN+AR) discloses collection, purpose, recipients, consent, r
     [B2B_CONSENT_VERSION, hash],
     [
       "b2b-consent-2026-12-03",
-      "02af2ed3d36f2fb882cc760d5f7fd7755e864207ec259e10aa63bc86662b74b4",
+      "237d35203cec7d9c24c5b65007cb00cf2504948be9a69095d72cb3d720002bf0",
     ],
     "consent text changed: bump B2B_CONSENT_VERSION (here and in functions/b2b-service/src/access.js CONSENT_VERSION) and update this pin",
   );
