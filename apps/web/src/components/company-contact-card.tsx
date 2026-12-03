@@ -57,7 +57,7 @@ export function CompanyContactCard({
                   icon={MessageCircle}
                   label={t("WhatsApp", "واتساب")}
                   value={contact.whatsapp}
-                  href={`https://wa.me/${contact.whatsappDigits}`}
+                  href={contact.whatsappDigits ? `https://wa.me/${contact.whatsappDigits}` : undefined}
                 />
               ) : null}
               {contact.website ? (
@@ -72,7 +72,9 @@ export function CompanyContactCard({
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {state === "unknown"
+            {state === "loading"
+              ? t("Loading…", "جاري التحميل…")
+              : state === "unknown"
               ? t(
                   "Contact details could not be loaded right now.",
                   "تعذّر تحميل بيانات التواصل الآن.",

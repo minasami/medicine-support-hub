@@ -248,7 +248,7 @@ export default function EntityDetail() {
     useState<OfficialProfile | null>(null);
   // B2B pilot only: contact data and state come straight from the verified + public Appwrite
   // profile. Never from the built-in fallbacks or the browser-stored edits applied to `official`.
-  const [profileState, setProfileState] = useState<CompanyProfileState>("unknown");
+  const [profileState, setProfileState] = useState<CompanyProfileState>("loading");
   const [publicContact, setPublicContact] = useState<PublicCompanyContact | null>(null);
   const [contributions, setContributions] = useState<CompanyContribution[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -463,6 +463,8 @@ export default function EntityDetail() {
       if (!slug) return;
       setLoading(true);
       setError(null);
+      setProfileState("loading");
+      setPublicContact(null);
       setPortfolioQuery("");
       setProducts([]);
       try {
@@ -1059,6 +1061,7 @@ export default function EntityDetail() {
               companySlug={entity.slug}
               companyName={officialProfile?.display_name || entity.name}
               companyState={profileState}
+              companyHasPublicEmail={Boolean(publicContact?.email)}
               products={products.map((p) => ({ id: String(p.id || ""), name: p.product_name }))}
             />
           ) : null}

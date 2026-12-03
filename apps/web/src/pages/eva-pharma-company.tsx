@@ -66,7 +66,7 @@ export default function EvaPharmaCompanyPage() {
   const official = getFallbackOfficialProfile("eva-pharma")!;
   const [products, setProducts] = useState<ProductRow[]>([]);
   // B2B pilot only: one capped Appwrite read of the verified + public profile (never the static fallback above).
-  const [profileState, setProfileState] = useState<CompanyProfileState>("unknown");
+  const [profileState, setProfileState] = useState<CompanyProfileState>("loading");
   const [publicContact, setPublicContact] = useState<PublicCompanyContact | null>(null);
   useEffect(() => {
     if (!B2B_PILOT_ON) return;
@@ -352,6 +352,7 @@ export default function EvaPharmaCompanyPage() {
             companySlug="eva-pharma"
             companyName={official.display_name}
             companyState={profileState}
+            companyHasPublicEmail={Boolean(publicContact?.email)}
             products={products.map((p) => ({ id: String(p.id || ""), name: p.product_name }))}
           />
         </div>

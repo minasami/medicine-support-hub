@@ -8,8 +8,11 @@
  * MedS Hub never claims a company is verified unless the profile row says so.
  */
 
-/** "verified": verified + public profile found. "unverified": lookup worked, no such profile. "unknown": lookup failed. */
-export type CompanyProfileState = "verified" | "unverified" | "unknown";
+/**
+ * "loading": lookup not finished. "verified": verified + public profile found. "unverified": lookup worked,
+ * no verified + public profile for that slug. "unknown": lookup failed.
+ */
+export type CompanyProfileState = "loading" | "verified" | "unverified" | "unknown";
 
 export type CompanyProfileFields = {
   verification_status?: unknown;
@@ -31,25 +34,31 @@ export type PublicCompanyContact = {
   /** Digits (with optional leading +) safe for a tel: link. */
   phoneHref: string;
   whatsapp: string;
-  /** Digits only, safe for https://wa.me/<digits>. */
+  /** International digits only (explicit + or 00 prefix), safe for https://wa.me/<digits>; "" = show as plain text. */
   whatsappDigits: string;
   website: string;
   websiteHost: string;
 };
 
 const clean = (value: unknown, max: number): string =>
-  String(value ?? "")
+  (typeof value === "string" || typeof value === "number" ? String(value) : "")
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 
-/** Same shape the server accepts before it emails a company (functions/b2b-service/src/access.js). */
+/**
+ * Stricter than the server's recipient check on purpose: this value goes into a mailto: link, so characters
+ * that can add mailto parameters (? & # % / = , ;) are rejected. Unusual (e.g. IDN) addresses are simply not shown.
+ */
 export function publicEmail(value: unknown): string {
   const email = clean(value, 1000).toLowerCase();
   if (email.length > 254) return "";
-  return /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(email) ? email : "";
+  const [local, domain, ...rest] = email.split("@");
+  if (rest.length || !local || !domain || local.length > 64) return "";
+  if (!/^[a-z0-9._+-]+$/.test(local)) return "";
+  return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(domain) ? email : "";
 }
 
 /** A phone number only if it looks like one (7-15 digits, digits/space/dash/parentheses, optional +). */
@@ -59,6 +68,13 @@ export function publicPhone(value: unknown): { text: string; href: string; digit
   const digits = text.replace(/\D/g, "");
   if (digits.length < 7 || digits.length > 15) return null;
   return { text, href: `${text.startsWith("+") ? "+" : ""}${digits}`, digits };
+}
+
+/** wa.me needs the full international number; a local number (0111...) would open the wrong or no chat. */
+function whatsappInternationalDigits(text: string, digits: string): string {
+  if (text.startsWith("+")) return digits;
+  if (digits.startsWith("00") && digits.length > 9) return digits.slice(2);
+  return "";
 }
 
 /** http(s) only, no embedded credentials. Anything else (javascript:, data:, ...) is dropped. */
@@ -97,7 +113,7 @@ export function toPublicCompanyContact(
     phone: phone?.text ?? "",
     phoneHref: phone?.href ?? "",
     whatsapp: wa?.text ?? "",
-    whatsappDigits: wa?.digits ?? "",
+    whatsappDigits: wa ? whatsappInternationalDigits(wa.text, wa.digits) : "",
     website: site?.href ?? "",
     websiteHost: site?.host ?? "",
   };
@@ -107,13 +123,23 @@ export function toPublicCompanyContact(
 }
 
 export const UNVERIFIED_COMPANY_NOTICE: [string, string] = [
-  "This company does not have a verified public profile on MedS Hub yet, so your request goes to the MedS Hub team only. It is not sent to the company automatically. MedS Hub does not sell medicines and takes no payment.",
-  "هذه الشركة ليس لها ملف عام موثّق على MedS Hub حتى الآن، لذلك يصل طلبك إلى فريق MedS Hub فقط ولا يُرسل إلى الشركة تلقائياً. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
+  "This company does not have a verified public profile on MedS Hub yet. Your request goes to the MedS Hub team, and it is emailed to the company directly only if the company has a verified profile with a contact email. MedS Hub does not sell medicines and takes no payment.",
+  "هذه الشركة ليس لها ملف عام موثّق على MedS Hub حتى الآن. يصل طلبك إلى فريق MedS Hub، ولا يُرسل إلى الشركة مباشرة بالبريد إلا إذا كان لها ملف موثّق وبريد تواصل. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
 ];
 
 export const UNKNOWN_COMPANY_NOTICE: [string, string] = [
-  "We could not check this company's profile status right now. Your request always goes to the MedS Hub team, and it is emailed to the company only if the company has a verified profile. MedS Hub does not sell medicines and takes no payment.",
-  "تعذّر التحقق من حالة ملف هذه الشركة الآن. يصل طلبك دائماً إلى فريق MedS Hub، ولا يُرسل إلى الشركة بالبريد إلا إذا كان لها ملف موثّق. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
+  "We could not check this company's profile status right now. Your request always goes to the MedS Hub team, and it is emailed to the company only if the company has a verified profile with a contact email. MedS Hub does not sell medicines and takes no payment.",
+  "تعذّر التحقق من حالة ملف هذه الشركة الآن. يصل طلبك دائماً إلى فريق MedS Hub، ولا يُرسل إلى الشركة بالبريد إلا إذا كان لها ملف موثّق وبريد تواصل. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
+];
+
+export const LOADING_COMPANY_NOTICE: [string, string] = [
+  "Your request goes to the MedS Hub team, and it is emailed to the company only if the company has a verified profile with a contact email. MedS Hub does not sell medicines and takes no payment.",
+  "يصل طلبك إلى فريق MedS Hub، ولا يُرسل إلى الشركة بالبريد إلا إذا كان لها ملف موثّق وبريد تواصل. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
+];
+
+export const VERIFIED_NO_EMAIL_NOTICE: [string, string] = [
+  "This company's MedS Hub profile does not publish a contact email, so your request may not reach the company directly. The MedS Hub team receives it. MedS Hub does not sell medicines and takes no payment.",
+  "ملف هذه الشركة على MedS Hub لا ينشر بريد تواصل، لذلك قد لا يصل طلبك إلى الشركة مباشرة. يصل الطلب إلى فريق MedS Hub. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
 ];
 
 export const ADMIN_ONLY_SUBMIT_LABEL: [string, string] = [
@@ -121,14 +147,10 @@ export const ADMIN_ONLY_SUBMIT_LABEL: [string, string] = [
   "إرسال الطلب لفريق MedS Hub",
 ];
 
+/** Shown only when the server did NOT email the company; makes no claim about why. */
 export const ADMIN_ONLY_DONE: [string, string] = [
   "Request saved for the MedS Hub team. It was not sent to the company directly.",
   "تم حفظ الطلب لفريق MedS Hub. لم يُرسل إلى الشركة مباشرة.",
-];
-
-export const UNVERIFIED_DONE: [string, string] = [
-  "Request saved for the MedS Hub team. It was not sent to the company because the company does not have a verified public profile on MedS Hub yet.",
-  "تم حفظ الطلب لفريق MedS Hub. لم يُرسل إلى الشركة لأن الشركة ليس لها ملف عام موثّق على MedS Hub حتى الآن.",
 ];
 
 export type OrderCardCopy = {
@@ -140,11 +162,19 @@ export type OrderCardCopy = {
   savedNotForwarded: [string, string] | null;
 };
 
-/** Card copy per profile state. The server decides who is emailed; this only describes it truthfully. */
-export function orderCardCopy(state: CompanyProfileState): OrderCardCopy {
-  if (state === "verified") return { notice: null, submitLabel: null, savedNotForwarded: null };
-  if (state === "unverified") {
-    return { notice: UNVERIFIED_COMPANY_NOTICE, submitLabel: ADMIN_ONLY_SUBMIT_LABEL, savedNotForwarded: UNVERIFIED_DONE };
-  }
-  return { notice: UNKNOWN_COMPANY_NOTICE, submitLabel: ADMIN_ONLY_SUBMIT_LABEL, savedNotForwarded: ADMIN_ONLY_DONE };
+/**
+ * Card copy per profile state. The server decides who is emailed (verified profile + valid contact email);
+ * this only describes that truthfully. `hasPublicEmail` matters only for a verified profile.
+ */
+export function orderCardCopy(state: CompanyProfileState, hasPublicEmail = true): OrderCardCopy {
+  if (state === "verified" && hasPublicEmail) return { notice: null, submitLabel: null, savedNotForwarded: null };
+  const notice =
+    state === "verified"
+      ? VERIFIED_NO_EMAIL_NOTICE
+      : state === "unverified"
+        ? UNVERIFIED_COMPANY_NOTICE
+        : state === "unknown"
+          ? UNKNOWN_COMPANY_NOTICE
+          : LOADING_COMPANY_NOTICE;
+  return { notice, submitLabel: ADMIN_ONLY_SUBMIT_LABEL, savedNotForwarded: ADMIN_ONLY_DONE };
 }

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   ADMIN_ONLY_DONE,
   UNVERIFIED_COMPANY_NOTICE,
-  UNVERIFIED_DONE,
   orderCardCopy,
   publicEmail,
   publicPhone,
@@ -45,16 +44,25 @@ test("address prefers full_address, else city and country, no dangling commas", 
   assert.equal(toPublicCompanyContact({ ...verified, full_address: "x".repeat(500) })?.address.length, 300);
 });
 
-test("whatsapp follows whatsapp_same_as_mobile and is digits-only for wa.me", () => {
+test("whatsapp follows whatsapp_same_as_mobile; wa.me link only for explicit international numbers", () => {
   const same = toPublicCompanyContact({ ...verified, mobile_phone: "+20 100-000-0000", whatsapp_phone: "0111 222 3333", whatsapp_same_as_mobile: true });
   assert.equal(same?.whatsapp, "+20 100-000-0000");
   assert.equal(same?.whatsappDigits, "201000000000");
   assert.equal(same?.phoneHref, "+201000000000");
-  const own = toPublicCompanyContact({ ...verified, mobile_phone: "+20 100-000-0000", whatsapp_phone: "0111 222 3333", whatsapp_same_as_mobile: false });
-  assert.equal(own?.whatsapp, "0111 222 3333");
-  assert.equal(own?.whatsappDigits, "01112223333");
+  // A local number is shown as text but never turned into a (broken) wa.me link.
+  const local = toPublicCompanyContact({ ...verified, mobile_phone: "+20 100-000-0000", whatsapp_phone: "0111 222 3333", whatsapp_same_as_mobile: false });
+  assert.equal(local?.whatsapp, "0111 222 3333");
+  assert.equal(local?.whatsappDigits, "");
+  const zeroZero = toPublicCompanyContact({ ...verified, whatsapp_phone: "0020 100 000 0000", whatsapp_same_as_mobile: false });
+  assert.equal(zeroZero?.whatsappDigits, "201000000000");
   const none = toPublicCompanyContact({ ...verified, mobile_phone: "+20 100-000-0000", whatsapp_same_as_mobile: false });
   assert.equal(none?.whatsapp, "");
+});
+
+test("non-string profile values never render as [object Object] / true", () => {
+  const c = toPublicCompanyContact({ ...verified, full_address: { a: 1 }, city: true, country: ["x"], contact_email: "a@b.co" });
+  assert.equal(c?.address, "");
+  assert.equal(c?.email, "a@b.co");
 });
 
 test("phone rejects letters, injected text and out-of-range lengths", () => {
@@ -71,24 +79,36 @@ test("website allows only http(s) without credentials", () => {
   }
 });
 
-test("email validation mirrors the server's recipient check", () => {
-  assert.equal(publicEmail("a@b.co"), "a@b.co");
-  for (const bad of ["a@b", "a b@c.de", "<a>@b.co", "a@b.co, c@d.co", "x".repeat(250) + "@b.co"]) assert.equal(publicEmail(bad), "", bad);
+test("email validation is mailto-safe (no parameter injection)", () => {
+  assert.equal(publicEmail("Info@Acme.Example "), "info@acme.example");
+  assert.equal(publicEmail("first.last+tag@sub.acme.example"), "first.last+tag@sub.acme.example");
+  for (const bad of [
+    "a@b", "a b@c.de", "<a>@b.co", "a@b.co, c@d.co", "x".repeat(250) + "@b.co",
+    "info@acme.example?bcc=evil@x.co", "info@acme.example&subject=x", "info@acme.example#x", "in?fo@acme.example",
+    "info%40x@acme.example", "info@acme.example;a@b.co", "info@-acme.example", "info@acme..example", "a@b@c.de", "info@acme.example/x",
+  ]) assert.equal(publicEmail(bad), "", bad);
 });
 
 test("order card copy: verified keeps existing copy; others never promise forwarding to the company", () => {
   assert.deepEqual(orderCardCopy("verified"), { notice: null, submitLabel: null, savedNotForwarded: null });
-  const unverified = orderCardCopy("unverified");
-  assert.equal(unverified.notice, UNVERIFIED_COMPANY_NOTICE);
-  assert.equal(unverified.savedNotForwarded, UNVERIFIED_DONE);
-  assert.equal(orderCardCopy("unknown").savedNotForwarded, ADMIN_ONLY_DONE);
-  for (const state of ["unverified", "unknown"] as const) {
-    const copy = orderCardCopy(state);
+  assert.equal(orderCardCopy("unverified").notice, UNVERIFIED_COMPANY_NOTICE);
+  assert.equal(orderCardCopy("unverified").savedNotForwarded, ADMIN_ONLY_DONE);
+  const states = [["unverified", true], ["unknown", true], ["loading", true], ["verified", false]] as const;
+  const seen = new Set<string>();
+  for (const [state, hasEmail] of states) {
+    const copy = orderCardCopy(state, hasEmail);
+    seen.add(copy.notice![0]);
     for (const pair of [copy.notice, copy.submitLabel, copy.savedNotForwarded]) {
       assert.ok(pair && pair[0].length > 5 && pair[1].length > 5, "AR and EN present");
       assert.match(pair[1], /[\u0600-\u06FF]/, "Arabic text");
-      assert.doesNotMatch(pair[0], /will (be )?forward|forwarded to the company|is verified|are verified/i);
+      assert.doesNotMatch(pair[0], /will (be )?forward|forwarded to the company|is verified|are verified|sent to the company automatically/i);
+      assert.doesNotMatch(pair[0], /(buy|purchase|checkout|cart)\b/i);
     }
+    assert.match(copy.notice![0], /does not sell medicines and takes no payment/);
   }
-  assert.match(UNVERIFIED_COMPANY_NOTICE[0], /does not have a verified/);
+  assert.equal(seen.size, 4, "each state has its own notice");
+  // The state the page starts in must make no claim about the company.
+  assert.doesNotMatch(orderCardCopy("loading").notice![0], /does not have a verified|could not check/);
+  // "Not sent automatically" must never be stated unconditionally (server emails verified profiles with an email).
+  assert.match(UNVERIFIED_COMPANY_NOTICE[0], /only if the company has a verified profile/);
 });

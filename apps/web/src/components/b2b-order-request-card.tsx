@@ -36,16 +36,19 @@ export function B2BOrderRequestCard({
   companySlug,
   companyName,
   products,
-  companyState = "unknown",
+  companyState = "loading",
+  companyHasPublicEmail = false,
 }: {
   companySlug: string;
   companyName: string;
   products: B2BPortfolioOption[];
-  /** Whether this company has a verified + public profile. Defaults to "unknown" (the cautious copy). */
+  /** Whether this company has a verified + public profile. Defaults to "loading" (the cautious, neutral copy). */
   companyState?: CompanyProfileState;
+  /** True when that profile publishes a valid contact email (the server emails the company only then). */
+  companyHasPublicEmail?: boolean;
 }) {
   const { t, language } = useLanguage();
-  const copy = orderCardCopy(companyState);
+  const copy = orderCardCopy(companyState, companyHasPublicEmail);
   const { isAuthenticated } = usePatientAuth();
   const [open, setOpen] = useState(false);
   const [buyer, setBuyer] = useState<BuyerAccount | null>(null);
