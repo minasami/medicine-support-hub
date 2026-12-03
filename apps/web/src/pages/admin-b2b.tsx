@@ -40,6 +40,8 @@ type AdminBuyer = {
   status: string;
   reviewed_at: string | null;
   review_note: string;
+  consented_at?: string | null;
+  consent_version?: string;
 };
 type Draft = { status: string; agreed: string; note: string };
 
@@ -348,8 +350,8 @@ export default function AdminB2BPage() {
                 />
                 <span>
                   {t(
-                    "Include licence numbers, phone numbers and admin notes (personal data — store the file securely).",
-                    "تضمين أرقام الترخيص والهواتف وملاحظات المشرف (بيانات شخصية — احفظ الملف بأمان).",
+                    "Include licence numbers, phone numbers, city and admin notes (personal data — store the file securely).",
+                    "تضمين أرقام الترخيص والهواتف والمدينة وملاحظات المشرف (بيانات شخصية — احفظ الملف بأمان).",
                   )}
                 </span>
               </label>
@@ -366,8 +368,8 @@ export default function AdminB2BPage() {
                       `تصدير CSV مع بيانات شخصية (${orders.length} صف محمّل)`,
                     )
                   : t(
-                      `Export CSV without licence, phone or admin notes (${orders.length} loaded rows)`,
-                      `تصدير CSV بدون الترخيص أو الهاتف أو ملاحظات المشرف (${orders.length} صف محمّل)`,
+                      `Export CSV without licence, phone, city or admin notes (${orders.length} loaded rows)`,
+                      `تصدير CSV بدون الترخيص أو الهاتف أو المدينة أو ملاحظات المشرف (${orders.length} صف محمّل)`,
                     )}
               </Button>
             </CardTitle>
@@ -597,6 +599,17 @@ export default function AdminB2BPage() {
                     {t("Licence", "ترخيص")}: <bdi>{row.licence_number}</bdi> ·{" "}
                     <bdi>{row.city}</bdi> · <bdi dir="ltr">{row.phone}</bdi> ·{" "}
                     {date(row.$createdAt)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {row.consented_at
+                      ? t(
+                          `Data-use consent: ${date(row.consented_at)} (${row.consent_version || "version unknown"})`,
+                          `الموافقة على استخدام البيانات: ${date(row.consented_at)} (${row.consent_version || "الإصدار غير معروف"})`,
+                        )
+                      : t(
+                          "Data-use consent: not recorded",
+                          "الموافقة على استخدام البيانات: غير مسجّلة",
+                        )}
                   </p>
                   {row.review_note ? (
                     <p className="text-xs">

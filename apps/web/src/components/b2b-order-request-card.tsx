@@ -18,6 +18,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { executeB2B, type BuyerAccount } from "@/lib/b2b/client";
 import { B2BDataUseNotice } from "@/components/b2b-data-use-notice";
 import {
+  B2B_CONSENT_VERSION,
   B2B_DATA_CONSENT_REQUIRED,
   BUYER_TYPE_LABELS,
   FORWARD_NOTICE,
@@ -189,6 +190,7 @@ export function B2BOrderRequestCard({
                 city: form.city,
                 licence_declared: form.licence_declared,
                 data_consent: form.data_consent,
+                consent_version: B2B_CONSENT_VERSION,
               }),
           product_name: productName,
           product_source: usingFreeText ? "free_text" : "portfolio",

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleAction } from "./actions.js";
 import {
+  CONSENT_VERSION,
   REVIEWER_TEAM_ID,
   checkRateLimit,
   commissionDue,
@@ -304,4 +305,46 @@ test("handler: non-object JSON bodies are rejected with 400", async () => {
     const out = await handler({ req: { method: "POST", headers: {}, bodyJson: value, body: JSON.stringify(value) }, res });
     assert.equal(out.status, 400, `body ${JSON.stringify(value)}`);
   }
+});
+
+test("consent evidence: consented_at and the consent version are stored server-side on registration and on the first-time order", async () => {
+  const store = createMemoryStore();
+  store.setClock("2026-12-03T10:00:00.000Z");
+  await handleAction(store, "register_buyer", { ...identity, consent_version: CONSENT_VERSION }, buyer);
+  assert.equal(store._buyers[0].consented_at, "2026-12-03T10:00:00.000Z");
+  assert.equal(store._buyers[0].consent_version, CONSENT_VERSION);
+  // Editing a pending registration asks for consent again and refreshes the record.
+  store.setClock("2026-12-04T10:00:00.000Z");
+  await handleAction(store, "register_buyer", { ...identity, licence_number: "PH-0002" }, buyer);
+  assert.equal(store._buyers[0].consented_at, "2026-12-04T10:00:00.000Z");
+
+  const first = storeWithCompany();
+  first.setClock("2026-12-05T09:30:00.000Z");
+  await handleAction(first, "submit_order_request", orderBody(), other, {});
+  assert.equal(first._buyers[0].consented_at, "2026-12-05T09:30:00.000Z");
+  assert.equal(first._buyers[0].consent_version, CONSENT_VERSION);
+  // A later order by a registered buyer does not rewrite the consent record.
+  first.setClock("2026-12-06T09:30:00.000Z");
+  await handleAction(first, "submit_order_request", orderBody({ product_name: "Another" }), other, {});
+  assert.equal(first._buyers[0].consented_at, "2026-12-05T09:30:00.000Z");
+});
+
+test("consent evidence: a client that saw an older consent text is refused and nothing is stored", async () => {
+  const store = createMemoryStore();
+  await assert.rejects(() => handleAction(store, "register_buyer", { ...identity, consent_version: "b2b-consent-old" }, buyer), { status: 409 });
+  assert.equal(store._buyers.length, 0);
+  const fresh = storeWithCompany();
+  await assert.rejects(() => handleAction(fresh, "submit_order_request", orderBody({ consent_version: "old" }), other, {}), { status: 409 });
+  assert.equal(fresh._orders.length, 0);
+});
+
+test("admin buyer queue shows when and under which text the buyer consented", async () => {
+  const store = createMemoryStore();
+  store.setClock("2026-12-03T10:00:00.000Z");
+  await handleAction(store, "register_buyer", identity, buyer);
+  const out = await handleAction(store, "admin_list_buyers", { status: "pending" }, admin);
+  assert.equal(out.buyers[0].consented_at, "2026-12-03T10:00:00.000Z");
+  assert.equal(out.buyers[0].consent_version, CONSENT_VERSION);
+  const mine = await handleAction(store, "my_b2b_status", {}, buyer);
+  assert.equal("consented_at" in mine.buyer, false, "not echoed back to the buyer view");
 });

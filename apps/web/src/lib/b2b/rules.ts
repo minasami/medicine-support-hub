@@ -45,14 +45,27 @@ export const B2B_PRIVACY_PATH = "/privacy";
 export const B2B_ACCOUNT_DELETION_PATH = "/account-deletion";
 
 /**
- * OWNER DECISION NEEDED: replace this placeholder with a real retention period
- * after legal review. Do not invent a number of days or years. No automatic
- * deletion of B2B records is enforced in code today.
+ * Retention period chosen by the owner (2026-12-03). NEEDS LEGAL REVIEW: it has NOT been
+ * reviewed by a lawyer and must not be described publicly as legally reviewed. Change the
+ * text here (it feeds the order form, the registration page and /privacy), bump
+ * B2B_CONSENT_VERSION, and update the pinned hash in rules.test.ts.
+ *
+ * NOT ENFORCED IN CODE: nothing deletes B2B records automatically after this period yet.
+ * Until a purge job exists (owner decision, see docs/b2b-pilot.md), deletion after the period
+ * is a manual task.
  */
-export const B2B_RETENTION_PERIOD_PLACEHOLDER: [string, string] = [
-  "[Retention period not yet set — MedS Hub will confirm this after legal review]",
-  "[مدة الاحتفاظ لم تُحدد بعد — وستؤكدها MedS Hub بعد المراجعة القانونية]",
+export const B2B_RETENTION_NEEDS_LEGAL_REVIEW = true;
+export const B2B_RETENTION_PERIOD: [string, string] = [
+  "12 months after the last order or request, unless the law requires longer",
+  "12 شهراً بعد آخر طلب أو أوردر، إلا إذا كان القانون يتطلب مدة أطول",
 ];
+
+/**
+ * Version of the consent copy below. Stored server-side next to `consented_at`
+ * (functions/b2b-service/src/access.js CONSENT_VERSION must match; a test checks it).
+ * Bump it whenever the consent text changes; a pinned hash in rules.test.ts forces that.
+ */
+export const B2B_CONSENT_VERSION = "b2b-consent-2026-12-v1";
 
 export const B2B_DATA_USE_TITLE: [string, string] = [
   "How your data is used",
@@ -80,8 +93,8 @@ export const B2B_DATA_USE_RIGHTS: [string, string] = [
 ];
 
 export const B2B_DATA_USE_RETENTION: [string, string] = [
-  `How long we keep it: ${B2B_RETENTION_PERIOD_PLACEHOLDER[0]}. Until a period is set, these B2B records are not deleted automatically. You can ask us to delete them by email. Account deletion does not yet remove B2B registration and request records — ask us if you need those deleted too. After a request is forwarded, the company may already have a copy; withdrawing consent does not erase what a company already received.`,
-  `مدة الاحتفاظ: ${B2B_RETENTION_PERIOD_PLACEHOLDER[1]}. وحتى تحديد مدة، لا تُحذف سجلات B2B هذه تلقائياً. يمكنك طلب حذفها بالبريد الإلكتروني. حذف الحساب لا يزيل بعد سجلات تسجيل B2B وطلبات التوريد — اطلب منا حذفها إن احتجت. وبعد تحويل الطلب قد تحتفظ الشركة بنسخة؛ وسحب الموافقة لا يمحو ما استلمته الشركة بالفعل.`,
+  `How long we keep it: ${B2B_RETENTION_PERIOD[0]}. After that we delete or anonymize these records. If you delete your account, we delete your registration and personal details; only an anonymized request record (company, product, quantity, status, agreed value and commission, with your name, licence, phone, city and account removed) is kept for accounting. After a request is forwarded, the company may already have a copy; withdrawing consent or deleting your account does not erase what a company already received.`,
+  `مدة الاحتفاظ: ${B2B_RETENTION_PERIOD[1]}. وبعدها نحذف هذه السجلات أو نُخفي هويتها. وإذا حذفت حسابك فنحذف تسجيلك وبياناتك الشخصية، ونُبقي فقط سجل طلب مجهول الهوية (الشركة والمنتج والكمية والحالة والقيمة المتفق عليها والعمولة، بعد إزالة اسمك وترخيصك وهاتفك ومدينتك وحسابك) لأغراض المحاسبة. وبعد تحويل الطلب قد تحتفظ الشركة بنسخة؛ وسحب الموافقة أو حذف حسابك لا يمحو ما استلمته الشركة بالفعل.`,
 ];
 
 export const B2B_DATA_USE_CONTACT: [string, string] = [
@@ -206,20 +219,20 @@ export type AdminOrderRow = {
 };
 
 /**
- * Default (minimized) CSV columns. Licence number, phone and admin notes are
+ * Default (minimized) CSV columns. Licence number, phone, city and admin notes are
  * omitted: they are personal / potentially personal data and are only added
  * when the admin explicitly opts in (`includePii: true`).
  *
- * Buyer name and city stay in the default export so the commission ledger can
- * still be reconciled without opening the live admin table. That choice is
- * flagged as an owner decision in the PR.
+ * Owner decision (2026-12-03): buyer NAME stays in the default export because it is needed to
+ * match commission; CITY moves to the opt-in set (it is only useful for follow-up contact, and
+ * name + city together narrow a small pharmacy down). Rows of deleted accounts are anonymized
+ * server-side (functions/delete-account), so the name column then reads "[deleted buyer]".
  */
 export const ORDER_CSV_BASE_HEADERS = [
   "date_utc",
   "request_id",
   "buyer_type",
   "buyer",
-  "buyer_city",
   "buyer_licence_checked",
   "company",
   "company_slug",
@@ -234,6 +247,7 @@ export const ORDER_CSV_BASE_HEADERS = [
 export const ORDER_CSV_PII_HEADERS = [
   "buyer_licence",
   "buyer_phone",
+  "buyer_city",
   "admin_note",
 ];
 
@@ -258,7 +272,6 @@ export function orderCsvRows(
       row.$id,
       row.buyer_type,
       row.buyer_name,
-      row.buyer_city,
       row.buyer_verified ? "yes" : "no",
       row.company_name,
       row.company_slug,
@@ -271,7 +284,13 @@ export function orderCsvRows(
         : (row.commission_due_egp ?? commissionDue(row.agreed_value_egp)),
     ];
     if (!options.includePii) return base;
-    return [...base, row.buyer_licence, row.buyer_phone, row.admin_note || ""];
+    return [
+      ...base,
+      row.buyer_licence,
+      row.buyer_phone,
+      row.buyer_city,
+      row.admin_note || "",
+    ];
   });
 }
 

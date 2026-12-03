@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { assertAppwritePermissions } from "./appwrite-permission-rules.mjs";
 import { B2B_COLLECTIONS } from "../provision-b2b-collections.mjs";
 import { handleAction } from "../../functions/b2b-service/src/actions.js";
-import { COLLECTIONS, orderPermissions, adminOnlyPermissions } from "../../functions/b2b-service/src/access.js";
+import { COLLECTIONS, CONSENT_VERSION, orderPermissions, adminOnlyPermissions } from "../../functions/b2b-service/src/access.js";
+import { B2B_CONSENT_VERSION } from "../../apps/web/src/lib/b2b/rules.ts";
 import { createMemoryStore } from "../../functions/b2b-service/src/store.js";
 
 const byId = Object.fromEntries(B2B_COLLECTIONS.map((c) => [c.id, c]));
@@ -68,4 +69,12 @@ test("appwrite.json registers b2b-service with autoDeploy:false, no schedule, mi
   assert.equal(fn.schedule, "");
   assert.deepEqual(fn.execute, ["users"]);
   assert.deepEqual([...fn.scopes].sort(), ["documents.read", "documents.write"]);
+});
+
+test("consent version matches between the web copy and the function, and the schema stores consent evidence", () => {
+  assert.equal(CONSENT_VERSION, B2B_CONSENT_VERSION);
+  const attrs = Object.fromEntries(byId[COLLECTIONS.buyers].attrs.map((a) => [a.key, a]));
+  assert.equal(attrs.consented_at.type, "datetime");
+  assert.equal(attrs.consent_version.type, "string");
+  assert.ok(!attrs.consented_at.required && !attrs.consent_version.required, "optional so existing rows stay valid");
 });

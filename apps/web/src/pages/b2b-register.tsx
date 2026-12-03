@@ -21,6 +21,7 @@ import {
 } from "@/lib/b2b/client";
 import { B2BDataUseNotice } from "@/components/b2b-data-use-notice";
 import {
+  B2B_CONSENT_VERSION,
   B2B_DATA_CONSENT_REQUIRED,
   BUYER_TYPE_LABELS,
   FORWARD_NOTICE,
@@ -141,6 +142,7 @@ export default function B2BRegisterPage() {
       const res = await executeB2B<{ buyer: BuyerAccount }>("register_buyer", {
         ...form,
         data_consent: form.data_consent,
+        consent_version: B2B_CONSENT_VERSION,
       });
       setBuyer(res.buyer);
       setMessage(

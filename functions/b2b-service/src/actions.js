@@ -9,6 +9,7 @@ import {
   checkRateLimit,
   clip,
   commissionDue,
+  consentRecord,
   companyContact,
   isB2BAdmin,
   isHoneypotTripped,
@@ -61,6 +62,8 @@ function adminBuyerView(row) {
     user_id: row.user_id,
     $createdAt: row.$createdAt,
     $updatedAt: row.$updatedAt || row.$createdAt,
+    consented_at: row.consented_at || null,
+    consent_version: row.consent_version || "",
     reviewed_by: row.reviewed_by || "",
     reviewed_at: row.reviewed_at || null,
     review_note: row.review_note || "",
@@ -79,7 +82,7 @@ async function submitOrder(store, body, account, env, fetchImpl) {
     // First request also files a pending registration for admin review (never auto-verified).
     const typed = validateBuyer(body);
     try {
-      buyer = await store.createBuyer({ user_id: user.$id, ...typed, licence_declared: true, status: "pending" }, adminOnlyPermissions());
+      buyer = await store.createBuyer({ user_id: user.$id, ...typed, licence_declared: true, ...consentRecord(store.now()), status: "pending" }, adminOnlyPermissions());
     } catch (error) {
       if (error?.status !== 409) throw error;
       buyer = await store.getBuyerByUser(user.$id); // concurrent first request won the unique user_id index
@@ -161,6 +164,7 @@ async function registerBuyer(store, body, account) {
     const updated = await store.updateBuyer(existing.$id, {
       ...identity,
       licence_declared: true,
+      ...consentRecord(store.now()),
       status: "pending",
       reviewed_by: "",
       reviewed_at: null,
@@ -169,7 +173,7 @@ async function registerBuyer(store, body, account) {
     return { ok: true, buyer: buyerAccountView(updated) };
   }
   const created = await store.createBuyer(
-    { user_id: user.$id, ...identity, licence_declared: true, status: "pending" },
+    { user_id: user.$id, ...identity, licence_declared: true, ...consentRecord(store.now()), status: "pending" },
     adminOnlyPermissions(),
   );
   return { ok: true, buyer: buyerAccountView(created) };

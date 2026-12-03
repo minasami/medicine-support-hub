@@ -1,7 +1,7 @@
 /**
  * Shared B2B data-use notice + consent checkbox (registration and order form).
  * Behind VITE_B2B_PILOT_ENABLED, same as the pages that render it.
- * Retention uses an explicit placeholder; do not invent a period here.
+ * Copy comes from lib/b2b/rules.ts (retention period there NEEDS LEGAL REVIEW).
  */
 import { Link } from "wouter";
 import { useLanguage } from "@/lib/i18n";

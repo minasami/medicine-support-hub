@@ -44,7 +44,10 @@ export const B2B_COLLECTIONS = [
     id: "b2b_buyer_accounts", name: "B2B pilot – pharmacy / distributor registrations", permissions: [],
     attrs: [s("user_id", 36, true), s("buyer_type", 20, true), s("buyer_name", 160, true), s("licence_number", 64, true),
       s("phone", 32, true), s("city", 80, true), b("licence_declared", false), s("status", 20, true),
-      s("reviewed_by", 36), dt("reviewed_at"), s("review_note", 500)],
+      s("reviewed_by", 36), dt("reviewed_at"), s("review_note", 500),
+      // Consent evidence (added after the first release): optional so existing rows stay valid. Re-running the
+      // script (manual, owner-approved) adds only the missing attributes.
+      dt("consented_at"), s("consent_version", 64)],
     indexes: [["user_id", ["user_id"], "unique"], ["status_created", ["status", "$createdAt"], "key", ["ASC", "DESC"]]],
   },
   {

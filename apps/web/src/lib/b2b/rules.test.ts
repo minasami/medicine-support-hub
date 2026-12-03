@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
   B2B_ACCOUNT_DELETION_PATH,
   B2B_DATA_CONSENT_LABEL,
@@ -13,7 +14,9 @@ import {
   B2B_DATA_USE_TITLE,
   B2B_PRIVACY_CONTACT_EMAIL,
   B2B_PRIVACY_PATH,
-  B2B_RETENTION_PERIOD_PLACEHOLDER,
+  B2B_CONSENT_VERSION,
+  B2B_RETENTION_NEEDS_LEGAL_REVIEW,
+  B2B_RETENTION_PERIOD,
   CSV_UTF8_BOM,
   ORDER_CSV_BASE_HEADERS,
   ORDER_CSV_HEADERS,
@@ -119,10 +122,15 @@ function sampleOrder(extra: Record<string, unknown> = {}) {
   };
 }
 
-test("default CSV omits licence, phone and admin notes and includes a UTF-8 BOM", () => {
+test("default CSV keeps buyer name but omits licence, phone, city and admin notes, with a UTF-8 BOM", () => {
   assert.deepEqual(ORDER_CSV_HEADERS, ORDER_CSV_BASE_HEADERS);
   assert.ok(!ORDER_CSV_BASE_HEADERS.includes("buyer_licence"));
   assert.ok(!ORDER_CSV_BASE_HEADERS.includes("buyer_phone"));
+  assert.ok(!ORDER_CSV_BASE_HEADERS.includes("buyer_city"));
+  assert.ok(
+    ORDER_CSV_BASE_HEADERS.includes("buyer"),
+    "name stays for commission matching",
+  );
   assert.ok(!ORDER_CSV_BASE_HEADERS.includes("admin_note"));
   assert.deepEqual(orderCsvHeaders(), [...ORDER_CSV_BASE_HEADERS]);
   assert.deepEqual(orderCsvHeaders({ includePii: true }), [
@@ -143,6 +151,7 @@ test("default CSV omits licence, phone and admin notes and includes a UTF-8 BOM"
   assert.ok(!row.includes("LIC-SECRET-99"));
   assert.ok(!row.includes("+201000000000"));
   assert.ok(!row.includes("'+201000000000"));
+  assert.ok(!row.includes("Cairo"), "city is opt-in only");
   assert.ok(!csv.includes("admin_note"));
   assert.ok(!row.includes("'=cmd|note"));
   assert.ok(row.endsWith(",agreed,1000,20"));
@@ -162,15 +171,30 @@ test("default CSV omits licence, phone and admin notes and includes a UTF-8 BOM"
       commission_due_egp: 15,
     }),
   ]);
-  assert.equal(stored[0][12], 15);
+  assert.equal(stored[0][11], 15);
 });
 
-test("opt-in PII CSV adds licence, phone and notes, still injection-safe", () => {
+test("rows of a deleted account export as anonymized (name column keeps the marker, no identity columns by default)", () => {
+  const row = orderCsvRows([
+    sampleOrder({
+      buyer_name: "[deleted buyer]",
+      buyer_licence: "[deleted]",
+      buyer_phone: "[deleted]",
+      buyer_city: "[deleted]",
+    }),
+  ])[0];
+  assert.equal(row[3], "[deleted buyer]");
+  assert.equal(needsCsvInjectionGuard("[deleted buyer]"), false);
+  assert.ok(!row.includes("LIC-SECRET-99"));
+});
+
+test("opt-in PII CSV adds licence, phone, city and notes, still injection-safe", () => {
   const file = orderCsvFile([sampleOrder()], { includePii: true });
   assert.ok(file.startsWith(CSV_UTF8_BOM));
   const csv = file.slice(CSV_UTF8_BOM.length);
   const [header, row] = csv.split("\r\n");
-  assert.ok(header.endsWith("buyer_licence,buyer_phone,admin_note"));
+  assert.ok(header.endsWith("buyer_licence,buyer_phone,buyer_city,admin_note"));
+  assert.ok(row.includes("Cairo"));
   assert.ok(row.includes("LIC-SECRET-99"));
   assert.ok(
     row.includes("'+201000000000"),
@@ -182,7 +206,7 @@ test("opt-in PII CSV adds licence, phone and notes, still injection-safe", () =>
   assert.ok(cells.at(-1)?.replace(/^"/, "").startsWith("'"));
 });
 
-test("consent copy (EN+AR) discloses collection, purpose, recipients, consent, rights, contact and a retention placeholder", () => {
+test("consent copy (EN+AR) discloses collection, purpose, recipients, consent, rights, contact and the owner-chosen retention period", () => {
   const en = [
     B2B_DATA_USE_TITLE[0],
     B2B_DATA_USE_COLLECT[0],
@@ -223,19 +247,64 @@ test("consent copy (EN+AR) discloses collection, purpose, recipients, consent, r
     assert.match(text, /delete|حذف/, label);
     assert.match(text, /does not sell|لا تبيع/, label);
     assert.ok(
-      text.includes(B2B_RETENTION_PERIOD_PLACEHOLDER[label === "en" ? 0 : 1]),
-      `${label} must use the retention placeholder, not a made-up period`,
+      text.includes(B2B_RETENTION_PERIOD[label === "en" ? 0 : 1]),
+      `${label} retention text must contain the owner-chosen period verbatim`,
+    );
+    // The only period/number-of-months in the copy is the owner's 12 months.
+    const withoutPeriod = text.replace(
+      B2B_RETENTION_PERIOD[label === "en" ? 0 : 1],
+      "",
     );
     assert.equal(
-      /\b\d+\s*(days?|months?|years?|يوم|أيام|شهر|سنة|سنوات)\b/i.test(text),
+      /\b\d+\s*(days?|months?|years?)\b|\d+\s*(يوم|أيام|شهر|شهراً|سنة|سنوات)/i.test(
+        withoutPeriod,
+      ),
       false,
-      `${label} must not invent a retention period`,
+      `${label} must not state any other retention period`,
+    );
+    assert.match(
+      text,
+      /anonymi|مجهول|نُخفي/,
+      `${label} explains anonymized accounting records`,
+    );
+    assert.doesNotMatch(
+      text,
+      /legally reviewed|reviewed by (a )?lawyer|تمت المراجعة القانونية/i,
+      label,
     );
   }
+  assert.match(
+    B2B_RETENTION_PERIOD[0],
+    /^12 months after the last order or request, unless the law requires longer$/,
+  );
+  assert.equal(
+    B2B_RETENTION_NEEDS_LEGAL_REVIEW,
+    true,
+    "stays true until a lawyer has reviewed the period",
+  );
+  // Changing the consent text must bump B2B_CONSENT_VERSION (server stores it next to consented_at).
+  const consentText = JSON.stringify([
+    B2B_DATA_USE_TITLE,
+    B2B_DATA_USE_COLLECT,
+    B2B_DATA_USE_PURPOSE,
+    B2B_DATA_USE_RECIPIENTS,
+    B2B_DATA_USE_RIGHTS,
+    B2B_DATA_USE_RETENTION,
+    B2B_DATA_USE_CONTACT,
+    B2B_DATA_CONSENT_LABEL,
+  ]);
+  const hash = createHash("sha256").update(consentText).digest("hex");
+  assert.deepEqual(
+    [B2B_CONSENT_VERSION, hash],
+    [
+      "b2b-consent-2026-12-v1",
+      "5944b0ca8c9f394617f7b87ed1febae2192fe0c6a7f659689a18703f871a1db9",
+    ],
+    "consent text changed: bump B2B_CONSENT_VERSION (here and in functions/b2b-service/src/access.js CONSENT_VERSION) and update this pin",
+  );
   assert.equal(B2B_PRIVACY_CONTACT_EMAIL, "minasamitawfiksaad@gmail.com");
   assert.equal(B2B_PRIVACY_PATH, "/privacy");
   assert.equal(B2B_ACCOUNT_DELETION_PATH, "/account-deletion");
-  assert.ok(B2B_RETENTION_PERIOD_PLACEHOLDER[0].includes("not yet set"));
   // buildCsv still used by older call sites: BOM is only on buildCsvFile.
   assert.equal(buildCsv(["a"], [["b"]]).startsWith(CSV_UTF8_BOM), false);
 });

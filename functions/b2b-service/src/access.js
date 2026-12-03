@@ -54,6 +54,17 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "http://127.0.0.1:5173",
 ];
 
+/**
+ * Version of the consent copy shown on the forms (apps/web/src/lib/b2b/rules.ts B2B_CONSENT_VERSION;
+ * scripts/tests/b2b-pilot.test.mjs checks they match). Stored with consented_at on the registration.
+ */
+export const CONSENT_VERSION = "b2b-consent-2026-12-v1";
+
+/** Server-side consent evidence, written on registration and on the first-time order. */
+export function consentRecord(nowMs) {
+  return { consented_at: new Date(nowMs).toISOString(), consent_version: CONSENT_VERSION };
+}
+
 export class B2BError extends Error {
   constructor(status, message) {
     super(message);
@@ -191,9 +202,12 @@ export function validateBuyer(body) {
   if (body?.licence_declared !== true) {
     throw new B2BError(400, "Confirm that you hold a valid licence to purchase medicines for this business.");
   }
-  // Consent is required but not persisted yet (no consented_at attribute). Owner decision: add a stored timestamp.
   if (body?.data_consent !== true) {
     throw new B2BError(400, "Confirm that you consent to MedS Hub using these business details as described.");
+  }
+  // The client says which consent text the user saw; refuse a stale page so the stored version is true.
+  if (body?.consent_version !== undefined && clip(body.consent_version, 64) !== CONSENT_VERSION) {
+    throw new B2BError(409, "The consent notice was updated. Reload the page and confirm again.");
   }
   return { buyer_type: buyerType, buyer_name: name, licence_number: licence, phone, city };
 }
