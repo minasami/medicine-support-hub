@@ -59,7 +59,12 @@ export default function PrivacyPolicyPage() {
   // Deep links such as /privacy#analytics (used by the cookie consent bar): this page is lazy-loaded and the router
   // navigates with pushState, so the browser does not scroll to the fragment by itself.
   useEffect(() => {
-    const id = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    let id = window.location.hash.replace(/^#/, "");
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      /* malformed percent-encoding in the fragment: use it as typed */
+    }
     if (!id) return;
     const frame = window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
     return () => window.cancelAnimationFrame(frame);

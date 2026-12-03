@@ -98,8 +98,8 @@ export function AnalyticsConsent() {
           href="/privacy#analytics"
           className="underline"
           onClick={() => {
-            // already on /privacy: the router only pushes the hash, so scroll to the section ourselves
-            if (window.location.pathname === "/privacy") document.getElementById("analytics")?.scrollIntoView({ block: "start" });
+            // already on the policy page (/privacy or an alias): the router only pushes the hash, so scroll ourselves
+            document.getElementById("analytics")?.scrollIntoView({ block: "start" });
           }}
         >
           {t("Privacy Policy", "سياسة الخصوصية")}
