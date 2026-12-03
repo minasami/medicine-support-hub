@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
-import { COLLECTIONS, DATABASE_ID, PORTFOLIO_COLLECTIONS, lowerHeaders, safeId } from "./access.js";
+import { COLLECTIONS, DATABASE_ID, DIRECTORY_OVERRIDES_COLLECTION, PORTFOLIO_COLLECTIONS, lowerHeaders, safeId } from "./access.js";
 
 const q = {
   equal: (attribute, value) => JSON.stringify({ method: "equal", attribute, values: Array.isArray(value) ? value : [value] }),
+  startsWithObject: (attribute, value) => ({ method: "startsWith", attribute, values: [value] }),
+  or: (queries) => JSON.stringify({ method: "or", values: queries }),
   limit: (n) => JSON.stringify({ method: "limit", values: [Math.max(1, Math.min(100, Number(n) || 1))] }),
   orderDesc: (attribute) => JSON.stringify({ method: "orderDesc", attribute }),
   cursorAfter: (id) => JSON.stringify({ method: "cursorAfter", values: [id] }),
@@ -21,6 +23,7 @@ export function createMemoryStore() {
   const orders = [];
   const companies = [];
   const ledger = [];
+  const overrides = [];
   const catalog = { medicines: [], verified: [], relationships: [] };
   let seq = 1;
   let clock = Date.parse("2026-12-01T10:00:00.000Z");
@@ -49,6 +52,27 @@ export function createMemoryStore() {
     },
     seedCompany(row) {
       companies.push({ $id: uid("cmp", row.company_slug), ...row });
+    },
+    /** Test helper: a company_directory_overrides row ({ company_slug, canonical_slug, override_kind }). */
+    seedOverride(row) {
+      overrides.push({ $id: uid("ovr", row.company_slug), ...row });
+    },
+    /** Test helper: make the overrides collection unreadable (missing/denied). */
+    breakOverrides(status = true) {
+      overrides.broken = status;
+    },
+    async listCompaniesBySlugs(slugs) {
+      const want = new Set(slugs || []);
+      return companies.filter((row) => want.has(row.company_slug)).slice(0, 25);
+    },
+    async listCompaniesByPrefix(prefixes, limit = 25) {
+      const list = Array.isArray(prefixes) ? prefixes : [prefixes];
+      return companies.filter((row) => list.some((prefix) => String(row.company_slug || "").startsWith(prefix))).slice(0, limit);
+    },
+    async listDirectoryAliasOverrides(slugs) {
+      if (overrides.broken) throw Object.assign(new Error("Collection not found"), { status: overrides.broken === true ? 404 : overrides.broken });
+      const want = new Set(slugs || []);
+      return overrides.filter((row) => want.has(row.company_slug)).slice(0, 5);
     },
     async getCompanyBySlug(slug) {
       return companies.find((row) => row.company_slug === slug) || null;
@@ -179,6 +203,25 @@ export function createAppwriteStore(request) {
     async getCompanyBySlug(slug) {
       const rows = await list(COLLECTIONS.companies, [q.equal("company_slug", slug), q.limit(1)]);
       return rows[0] || null;
+    },
+    /** Slug alias resolution reads (see slug-alias.js). All capped; company_slug has a unique index. */
+    async listCompaniesBySlugs(slugs) {
+      const want = [...new Set((slugs || []).filter(Boolean))].slice(0, 5);
+      if (!want.length) return [];
+      return list(COLLECTIONS.companies, [q.equal("company_slug", want), q.limit(want.length)]);
+    },
+    /** startsWith on the unique company_slug index, OR-ed over the hyphen placements (see prefixVariants). */
+    async listCompaniesByPrefix(prefixes, limit = 25) {
+      const want = [...new Set((Array.isArray(prefixes) ? prefixes : [prefixes]).filter(Boolean))].slice(0, 4);
+      if (!want.length) return [];
+      const match = want.length === 1 ? JSON.stringify(q.startsWithObject("company_slug", want[0])) : q.or(want.map((prefix) => q.startsWithObject("company_slug", prefix)));
+      return list(COLLECTIONS.companies, [match, q.limit(Math.min(limit, 25))]);
+    },
+    /** Admin-governed alias map written by company-directory-admin. Throws when unreadable (caller treats only 404 as none; other errors propagate). */
+    async listDirectoryAliasOverrides(slugs) {
+      const want = [...new Set((slugs || []).filter(Boolean))].slice(0, 5);
+      if (!want.length) return [];
+      return list(DIRECTORY_OVERRIDES_COLLECTION, [q.equal("company_slug", want), q.limit(5)]);
     },
     /**
      * Portfolio reads: one capped list each, filtered by canonical_id (+ company_slug), both indexed

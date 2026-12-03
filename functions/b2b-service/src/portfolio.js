@@ -43,6 +43,24 @@ export function allowsFreeTextProducts(env) {
  */
 export async function findPortfolioProduct(reader, companySlug, canonicalId) {
   const slug = text(companySlug).toLowerCase();
+  return findPortfolioProductForSlug(reader, slug, canonicalId);
+}
+
+/**
+ * Same check across the slugs that denote one resolved company (canonical first, then the alias the
+ * request arrived with and the page slug when the server reproduced that mapping; see slug-alias.js).
+ * One slug in the common case, never more than three.
+ */
+export async function findPortfolioProductForSlugs(reader, companySlugs, canonicalId) {
+  const slugs = [...new Set((companySlugs || []).map((value) => text(value).toLowerCase()).filter(Boolean))].slice(0, 3);
+  for (const slug of slugs) {
+    const found = await findPortfolioProductForSlug(reader, slug, canonicalId);
+    if (found) return found;
+  }
+  return null;
+}
+
+async function findPortfolioProductForSlug(reader, slug, canonicalId) {
   for (const doc of await reader.listCompanyMedicine(slug, canonicalId)) {
     if (sameId(doc, canonicalId) && isListedMedicine(doc, slug)) return { ...fromMedicine(doc), canonical_id: canonicalId };
   }
@@ -80,7 +98,7 @@ export async function resolveOrderProduct(store, order, env = {}) {
   let found;
   let exists = null;
   try {
-    found = await findPortfolioProduct(store, order.company_slug, request.canonical_id);
+    found = await findPortfolioProductForSlugs(store, order.company_slugs || [order.company_slug], request.canonical_id);
     // Only on a miss, to tell "no such product" from "another company's product" (one more capped read).
     if (!found) exists = (await store.listMedicineById(request.canonical_id)).some((doc) => sameId(doc, request.canonical_id));
   } catch (error) {

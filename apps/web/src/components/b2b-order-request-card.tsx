@@ -37,10 +37,13 @@ const FREE_TEXT_ALLOWED = b2bFreeTextProductsEnabled();
 
 export function B2BOrderRequestCard({
   companySlug,
+  pageSlug,
   companyName,
   products,
 }: {
   companySlug: string;
+  /** Slug of the page the buyer is on when it differs from companySlug (an alias); the server re-resolves both. */
+  pageSlug?: string;
   companyName: string;
   products: B2BPortfolioOption[];
 }) {
@@ -191,6 +194,7 @@ export function B2BOrderRequestCard({
         "submit_order_request",
         {
           company_slug: companySlug,
+          ...(pageSlug && pageSlug !== companySlug ? { page_slug: pageSlug } : {}),
           company_name: companyName,
           // Identity fields are used only for a first request (they file a pending registration);
           // afterwards the server always uses the stored registration.

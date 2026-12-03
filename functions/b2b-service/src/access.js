@@ -19,6 +19,12 @@ export const COLLECTIONS = {
   companies: "industry_company_profiles",
 };
 
+/**
+ * Admin-approved company slug aliases (written by company-directory-admin; override_kind "alias").
+ * Read-only here and optional: a missing collection (HTTP 404) means no overrides; any other read error fails the order closed.
+ */
+export const DIRECTORY_OVERRIDES_COLLECTION = "company_directory_overrides";
+
 /** Read-only catalog collections that define a company's product portfolio (see portfolio.js). */
 export const PORTFOLIO_COLLECTIONS = {
   medicines: "medicines",

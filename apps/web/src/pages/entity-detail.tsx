@@ -44,7 +44,8 @@ import {
   type SeoEntityType,
 } from "@/lib/seo-entities";
 import { FALLBACK_OFFICIAL_VERIFICATION_STATUS, getFallbackOfficialProfile, isSoulPharmaSlug } from "@/lib/company-profile-fallbacks";
-import { fetchPublicCompanyProfile, loadCompanyMedicinesPage, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
+import { b2bCardCompany } from "@/lib/b2b/company-slug-alias";
+import { fetchPublicCompanyProfile, fetchPublicCompanyProfileResolved, loadCompanyMedicinesPage, loadCompanyRelationshipPage, type PublicCompanyProfile } from "@/lib/company-workspace-catalog";
 import { filterCompanyPortfolioRows, shouldUseCatalogMedicines } from "@/lib/company-portfolio";
 import {
   medicineCompanyRoleLabel,
@@ -599,7 +600,11 @@ export default function EntityDetail() {
           void sourceSelect;
           const [contributionRows, workspaceProfile] = await Promise.all([
             Promise.resolve([] as CompanyContribution[]),
-            fetchPublicCompanyProfile(resolvedSlug),
+            // B2B pilot: also match a hash-suffixed / compact route slug to the profile's canonical slug
+            // (ambiguous or unmatched = null, never a fallback company). Off: the exact lookup as before.
+            B2B_PILOT_ON
+              ? fetchPublicCompanyProfileResolved(resolvedSlug).then((match) => match?.profile ?? null)
+              : fetchPublicCompanyProfile(resolvedSlug),
           ]);
           let source: CompanyProfile | null = null;
           let official = officialFromWorkspace(workspaceProfile);
@@ -853,6 +858,12 @@ export default function EntityDetail() {
     companyProfile?.source_currency ||
     products.find((product) => product.price_currency)?.price_currency ||
     "EGP";
+  // B2B card: canonical slug of the verified profile (alias-resolved), never a built-in fallback company.
+  const b2bCompany = b2bCardCompany({
+    pageSlug: entity?.slug || "",
+    pageName: entity?.name || "",
+    official: officialProfile,
+  });
 
   return (
     <main className="container mx-auto max-w-6xl px-4 py-8 space-y-8">
@@ -1038,9 +1049,10 @@ export default function EntityDetail() {
 
           {type === "company" && B2B_PILOT_ON ? (
             <B2BOrderRequestCard
-              key={entity.slug}
-              companySlug={entity.slug}
-              companyName={officialProfile?.display_name || entity.name}
+              key={b2bCompany.slug}
+              companySlug={b2bCompany.slug}
+              pageSlug={entity.slug}
+              companyName={b2bCompany.name}
               products={products.map((p) => ({ id: String(p.id || ""), name: p.product_name }))}
             />
           ) : null}
