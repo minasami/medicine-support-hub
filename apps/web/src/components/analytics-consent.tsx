@@ -84,7 +84,7 @@ export function AnalyticsConsent() {
       aria-modal="false"
       aria-labelledby="analytics-consent-title"
       aria-describedby="analytics-consent-text"
-      className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-xl border bg-background p-4 text-sm shadow-lg md:bottom-4"
+      className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto max-w-xl rounded-xl border bg-background p-4 text-sm shadow-lg lg:bottom-4"
     >
       <p id="analytics-consent-title" className="font-semibold text-foreground">
         {t("Analytics cookies", "ملفات تعريف الارتباط التحليلية")}
