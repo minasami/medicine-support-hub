@@ -141,10 +141,38 @@ export function isEvaPharmaSlug(slug: string) {
   return normalized === "eva-pharma" || compact === "evapharma" || compact === "evapharma187";
 }
 
+/**
+ * One public route slug per company.
+ *
+ * `company_profiles.company_slug` is often `{name}-{directory-id}`
+ * (e.g. `pharco-179`, `fresenius-kabi-112`). The catalog that actually
+ * renders products is keyed by the slug without that numeric directory id
+ * (`pharco`, `fresenius-kabi`). Hash-suffixed directory slugs are left
+ * alone here; those are resolved separately.
+ */
+export function canonicalCompanyRouteSlug(slug: string): string {
+  const raw = String(slug || "").trim();
+  if (!raw) return "";
+  if (isEvaPharmaSlug(raw)) return "eva-pharma";
+  const stripped = raw
+    .toLowerCase()
+    .replace(/-\d{1,6}$/, "")
+    .replace(/^-+|-+$/g, "");
+  return stripped || raw.toLowerCase();
+}
+
+/** Path for a stored `company_slug`, including a numeric directory id if present. */
+export function companyStoredPath(slug: string): string | null {
+  const value = String(slug || "").trim();
+  if (!isSafeCompanySlug(value)) return null;
+  return `/companies/${value}`;
+}
+
 export function companyPublicPath(slug: string) {
-  if (isEvaPharmaSlug(slug)) return "/companies/eva-pharma";
-  if (!isSafeCompanySlug(slug)) return null;
-  return `/companies/${String(slug).trim()}`;
+  const canonical = canonicalCompanyRouteSlug(slug);
+  if (isEvaPharmaSlug(slug) || isEvaPharmaSlug(canonical)) return "/companies/eva-pharma";
+  if (!isSafeCompanySlug(canonical)) return null;
+  return `/companies/${canonical}`;
 }
 
 export function seoEntityPath(type: SeoEntityType, slug: string) {

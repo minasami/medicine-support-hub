@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
+import { companyPublicPath } from "../apps/web/src/lib/seo-entities.ts";
 
 const baseUrl = "https://medicinesupport.app";
 const outputDir = path.resolve("apps/web/public/sitemaps");
@@ -103,21 +104,12 @@ const cleanDiseaseEntityName = (value) =>
     .replace(/\s*\(\d+\)\s*$/, "")
     .replace(/\s+/g, " ")
     .trim();
-const cleanCompanyRouteSlug = (slugOrName) =>
-  String(slugOrName || "")
-    .toLowerCase()
-    .replace(/-[a-z0-9]{7,8}$/i, "")
-    .replace(/[^a-z0-9]/g, "");
-
 function entityPath(type, slug) {
-  const prefix =
-    type === "company"
-      ? "companies"
-      : type === "generic"
-        ? "generics"
-        : "diseases";
-  const cleanSlug = type === "company" ? cleanCompanyRouteSlug(slug) || slug : slug;
-  return `/${prefix}/${encodeURIComponent(cleanSlug)}`;
+  if (type === "company") {
+    return companyPublicPath(slug) || "/companies";
+  }
+  const prefix = type === "generic" ? "generics" : "diseases";
+  return `/${prefix}/${encodeURIComponent(slug)}`;
 }
 
 async function fetchJsonWithRetry(url, headers, attempts = 3) {

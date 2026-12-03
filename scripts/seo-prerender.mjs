@@ -58,7 +58,7 @@ import {
 } from "../apps/web/src/lib/medicine-alternatives.ts";
 import {
   companyPublicPath,
-  isSafeCompanySlug,
+  companyStoredPath,
 } from "../apps/web/src/lib/seo-entities.ts";
 import { absolutePublicAssetUrl, canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
 
@@ -684,9 +684,12 @@ export function companyShellSeo(record) {
   const slug = String(record?.company_slug || "").trim();
   const name = String(record?.display_name || "").trim();
   const pathName = companyPublicPath(slug);
+  const storedPath = companyStoredPath(slug);
   if (!pathName || !name || record?.is_public === false) {
     return {
       path: pathName || "/companies",
+      canonicalPath: pathName || "/companies",
+      storedPath: storedPath && storedPath !== pathName ? storedPath : null,
       title: "Company profile | Medicine Support Hub",
       description: "This company profile is not available in the public directory.",
       robots: "noindex,follow,noarchive",
@@ -707,6 +710,8 @@ export function companyShellSeo(record) {
   };
   return {
     path: pathName,
+    canonicalPath: pathName,
+    storedPath: storedPath && storedPath !== pathName ? storedPath : null,
     title: `${name} | Medicine Support Hub`,
     description,
     robots: publicRobots,
@@ -1210,12 +1215,46 @@ export async function prerenderPublicSeo({
 
   const companyUrls = [];
   const seenCompanyPaths = new Set();
+  const seenSitemapPaths = new Set();
   for (const record of companyRecords) {
     const seo = companyShellSeo(record);
-    if (!seo.jsonLd || seenCompanyPaths.has(seo.path)) continue;
-    seenCompanyPaths.add(seo.path);
-    await writeHtmlShell(outputDirectory, seo, templateHtml);
-    companyUrls.push(absoluteUrl(seo.path));
+    if (!seo.jsonLd) continue;
+    let publicPath = seo.path;
+    if (seenSitemapPaths.has(publicPath)) {
+      // Two stored slugs collapsed to the same canonical route. Keep the
+      // original stored path so the companies are not silently merged.
+      if (!seo.storedPath || seenCompanyPaths.has(seo.storedPath)) continue;
+      publicPath = seo.storedPath;
+      await writeHtmlShell(outputDirectory, { ...seo, path: publicPath, canonicalPath: publicPath }, templateHtml);
+      seenCompanyPaths.add(publicPath);
+      seenSitemapPaths.add(publicPath);
+      companyUrls.push(absoluteUrl(publicPath));
+      continue;
+    }
+    seenSitemapPaths.add(publicPath);
+    if (!seenCompanyPaths.has(publicPath)) {
+      seenCompanyPaths.add(publicPath);
+      await writeHtmlShell(outputDirectory, seo, templateHtml);
+    }
+    companyUrls.push(absoluteUrl(publicPath));
+    // Appwrite Sites is a static SPA: true HTTP 301s need site deploy-config
+    // redirects, which this change does not touch. Keep a noindex shell at the
+    // stored id-suffixed path so already-indexed URLs still boot the client
+    // and advertise the canonical slug (fallbackFile=index.html would
+    // otherwise inherit the home canonical).
+    if (seo.storedPath && !seenCompanyPaths.has(seo.storedPath)) {
+      seenCompanyPaths.add(seo.storedPath);
+      await writeHtmlShell(
+        outputDirectory,
+        {
+          ...seo,
+          path: seo.storedPath,
+          canonicalPath: publicPath,
+          robots: "noindex,follow,noarchive",
+        },
+        templateHtml,
+      );
+    }
   }
 
   const alternativesLimit = alternativesLimitFromEnv();

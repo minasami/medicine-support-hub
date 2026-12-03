@@ -186,7 +186,9 @@ describe("product and company shells", () => {
       min_price: 34,
       max_price: 2570,
     });
-    assert.equal(seo.path, "/companies/fresenius-kabi-112");
+    assert.equal(seo.path, "/companies/fresenius-kabi");
+    assert.equal(seo.canonicalPath, "/companies/fresenius-kabi");
+    assert.equal(seo.storedPath, "/companies/fresenius-kabi-112");
     assert.equal(seo.jsonLd?.["@type"], "Organization");
     assert.ok(!("min_price" in (seo.jsonLd || {})));
     assert.doesNotMatch(seo.description, /2570|34/);
@@ -245,7 +247,8 @@ describe("sitemaps and prerender output", () => {
       const home = await readFile(path.join(dir, "index.html"), "utf8");
       const medicines = await readFile(path.join(dir, "medicines", "index.html"), "utf8");
       const drug = await readFile(path.join(dir, "drug", "1002", "index.html"), "utf8");
-      const company = await readFile(path.join(dir, "companies", "kahira-110", "index.html"), "utf8");
+      const company = await readFile(path.join(dir, "companies", "kahira", "index.html"), "utf8");
+      const companyLegacy = await readFile(path.join(dir, "companies", "kahira-110", "index.html"), "utf8");
       const hiddenExists = await readFile(path.join(dir, "drug", "9", "index.html"), "utf8").then(
         () => true,
         () => false,
@@ -259,6 +262,9 @@ describe("sitemaps and prerender output", () => {
       assert.doesNotMatch(drug, /Offer/);
       assert.match(company, /<title>KAHIRA \| Medicine Support Hub<\/title>/);
       assert.match(company, /"@type":"Organization"/);
+      assert.match(company, /rel="canonical" href="https:\/\/medicinesupport\.app\/companies\/kahira\/"/);
+      assert.match(companyLegacy, /rel="canonical" href="https:\/\/medicinesupport\.app\/companies\/kahira\/"/);
+      assert.match(companyLegacy, /noindex,follow,noarchive/);
 
       const index = await readFile(path.join(dir, "sitemap.xml"), "utf8");
       const staticMap = await readFile(path.join(dir, "sitemaps", "static.xml"), "utf8");
@@ -276,7 +282,8 @@ describe("sitemaps and prerender output", () => {
       assert.match(login, /noindex/);
       assert.match(products, /https:\/\/medicinesupport\.app\/drug\/1002\//);
       assert.doesNotMatch(products, /\/drug\/9\/?</);
-      assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/kahira-110\//);
+      assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/kahira\//);
+      assert.doesNotMatch(companies, /\/companies\/kahira-110\//);
       const alternativesExists = await readFile(path.join(dir, "sitemaps", "alternatives.xml"), "utf8").then(
         () => true,
         () => false,
@@ -413,5 +420,94 @@ describe("allowlist, aliases, 404, and fetch caps", () => {
     );
     assert.equal(rows.length, 3);
     assert.ok(calls >= 2);
+  });
+});
+
+
+describe("canonical company route slugs", () => {
+  it("strips numeric directory ids and keeps distinct stems", () => {
+    const pharco = companyShellSeo({
+      company_slug: "pharco-179",
+      display_name: "PHARCO",
+      is_public: true,
+    });
+    assert.equal(pharco.path, "/companies/pharco");
+    assert.equal(pharco.canonicalPath, "/companies/pharco");
+    assert.equal(pharco.storedPath, "/companies/pharco-179");
+    assert.equal(pharco.jsonLd?.url, "https://medicinesupport.app/companies/pharco/");
+
+    const pharcoB = companyShellSeo({
+      company_slug: "pharco-b-507",
+      display_name: "PHARCO B",
+      is_public: true,
+    });
+    assert.equal(pharcoB.path, "/companies/pharco-b");
+    assert.equal(pharcoB.storedPath, "/companies/pharco-b-507");
+
+    const bare = companyShellSeo({
+      company_slug: "maran-assa",
+      display_name: "Maran Assa",
+      is_public: true,
+    });
+    assert.equal(bare.path, "/companies/maran-assa");
+    assert.equal(bare.storedPath, null);
+  });
+
+  it("writes canonical sitemap URLs and noindex shells for id-suffixed aliases", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "seo-company-canonical-"));
+    try {
+      const result = await prerenderPublicSeo({
+        outputDirectory: dir,
+        templateHtml: template,
+        routerSource: "",
+        products: [],
+        companies: [
+          { company_slug: "pharco-179", display_name: "PHARCO", is_public: true },
+          { company_slug: "pharco-b-507", display_name: "PHARCO B", is_public: true },
+          { company_slug: "maran-assa", display_name: "Maran Assa", is_public: true },
+        ],
+        fetchLive: false,
+      });
+      assert.equal(result.companies, 3);
+      const companies = await readFile(path.join(dir, "sitemaps", "companies.xml"), "utf8");
+      assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/pharco\//);
+      assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/pharco-b\//);
+      assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/maran-assa\//);
+      assert.doesNotMatch(companies, /\/companies\/pharco-179\//);
+      assert.doesNotMatch(companies, /\/companies\/pharco-b-507\//);
+
+      const canonical = await readFile(path.join(dir, "companies", "pharco", "index.html"), "utf8");
+      const legacy = await readFile(path.join(dir, "companies", "pharco-179", "index.html"), "utf8");
+      assert.match(canonical, /rel="canonical" href="https:\/\/medicinesupport\.app\/companies\/pharco\/"/);
+      assert.doesNotMatch(canonical, /noindex/);
+      assert.match(legacy, /rel="canonical" href="https:\/\/medicinesupport\.app\/companies\/pharco\/"/);
+      assert.match(legacy, /noindex,follow,noarchive/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a colliding stored slug in the sitemap instead of merging companies", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "seo-company-collision-"));
+    try {
+      const result = await prerenderPublicSeo({
+        outputDirectory: dir,
+        templateHtml: template,
+        routerSource: "",
+        products: [],
+        companies: [
+          { company_slug: "acme-101", display_name: "ACME One", is_public: true },
+          { company_slug: "acme-202", display_name: "ACME Two", is_public: true },
+        ],
+        fetchLive: false,
+      });
+      assert.equal(result.companies, 2);
+      const companies = await readFile(path.join(dir, "sitemaps", "companies.xml"), "utf8");
+      assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/acme\//);
+      assert.match(companies, /https:\/\/medicinesupport\.app\/companies\/acme-202\//);
+      assert.doesNotMatch(companies, /\/companies\/acme-101\//);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
