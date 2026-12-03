@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { Link } from "wouter";
 import { useLanguage } from "@/lib/i18n";
 import { Shield, Lock } from "lucide-react";
@@ -100,13 +100,15 @@ export default function PrivacyPolicyPage() {
         </Card>
 
         {SECTIONS.map((section) => (
-          <section key={section.id} id={section.id} className="space-y-3 scroll-mt-28">
-            <h2 className="text-lg font-bold text-foreground">{t(...section.title)}</h2>
-            {section.blocks.map((block, index) => renderBlock(block, index, t))}
-          </section>
+          <Fragment key={section.id}>
+            {/* 3f (B2B pilot, renders only when the flag is on) sits between 3e and 3g */}
+            {section.id === "security" ? <B2BPrivacySection /> : null}
+            <section id={section.id} className="space-y-3 scroll-mt-28">
+              <h2 className="text-lg font-bold text-foreground">{t(...section.title)}</h2>
+              {section.blocks.map((block, index) => renderBlock(block, index, t))}
+            </section>
+          </Fragment>
         ))}
-
-        <B2BPrivacySection />
 
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-foreground">
