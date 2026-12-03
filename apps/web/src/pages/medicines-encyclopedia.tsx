@@ -24,6 +24,7 @@ import {
   readEncyclopediaQueryFromLocation,
   companyCollectionUrl,
 } from "@/lib/catalog-links";
+import { companyPublicPath } from "@/lib/seo-entities";
 import {
   catalogSliceFromFilters,
   countActiveFilters,
@@ -443,7 +444,8 @@ export default function MedicinesEncyclopediaPage() {
                 key={company.company_slug}
                 href={
                   company.company_slug
-                    ? `/companies/${encodeURIComponent(company.company_slug)}`
+                    ? companyPublicPath(company.company_slug) ||
+                      `/companies/${encodeURIComponent(company.company_slug)}`
                     : companyCollectionUrl(company.display_name)
                 }
                 className="rounded-2xl border bg-card p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-500/30"

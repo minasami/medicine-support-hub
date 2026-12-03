@@ -34,6 +34,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { normalizeCompanyName } from "@/lib/search-engine";
 import {
   cleanCompanyOrigin,
+  canonicalCompanyRouteSlug,
   companyPublicPath,
   cleanDiseaseEntityName,
   fetchSeoEntityDirectory,
@@ -533,7 +534,7 @@ export default function EntityDetail() {
         }
         const resolvedSlug =
           type === "company"
-            ? resolveCompanyRouteSlug(nextDirectory, normalizedSlug)
+            ? canonicalCompanyRouteSlug(resolveCompanyRouteSlug(nextDirectory, normalizedSlug))
             : normalizedSlug;
         let nextEntity =
           nextDirectory?.entities.find(
