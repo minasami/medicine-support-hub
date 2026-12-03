@@ -62,7 +62,7 @@ export function requirementList(v) {
   const out = [];
   for (const item of raw) {
     const s = clean(String(item ?? ""), LIMITS.requirement[1]);
-    if (s && !out.some((x) => x.toLowerCase() === s.toLowerCase())) out.push(s);
+    if (s.length >= LIMITS.requirement[0] && !out.some((x) => x.toLowerCase() === s.toLowerCase())) out.push(s);
   }
   return out;
 }

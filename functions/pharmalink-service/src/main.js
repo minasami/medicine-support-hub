@@ -602,7 +602,9 @@ export async function publicBadges(deps, caller, body) {
 export async function listReviewQueue(deps, caller, body) {
   requireP3(deps);
   await requireAdmin(deps, caller);
-  const kind = ["licence", "strength", "dispute", "flag", "sla"].includes(body.kind) ? [q.equal("kind", body.kind)] : [];
+  const P3_KINDS = ["licence", "strength", "dispute", "flag", "sla"];
+  // Without a kind filter, query the P3 kinds explicitly so employer submissions can never fill the page.
+  const kind = P3_KINDS.includes(body.kind) ? [q.equal("kind", body.kind)] : [q.equal("kind", P3_KINDS)];
   const r = await deps.db.listDocuments(DB, C.reviewItems, [q.equal("status", "pending"), ...kind, q.orderAsc("created_at"), q.limit(100)]);
   // Employer submissions carry contact details and have their own queue (list_employer_job_queue).
   return { items: (r.documents || []).filter((d) => d.kind !== EMPLOYER_KIND).map((d) => ({ id: d.$id, kind: d.kind, subject_id: d.subject_id, ref_id: d.ref_id, result: d.result || "", payload: JSON.parse(d.payload || "{}"), created_at: d.created_at })) };
@@ -667,6 +669,8 @@ export async function submitEmployerJob(deps, caller, body) {
     consented_at: submitted_at,
     terms: { ...EMPLOYER_TERMS },
   };
+  // pl_review_items.payload is 4000 chars: refuse instead of letting boundPayload truncate it into an empty card.
+  if (JSON.stringify(payload).length > 4000) throw new HttpError(400, "Check these fields: requirements (too long)");
   // ref_id is required by the schema; before approval it points at the submission itself.
   const doc = await db.createDocument(
     DB, C.reviewItems, id,

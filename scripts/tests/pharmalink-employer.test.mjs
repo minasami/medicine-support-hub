@@ -75,6 +75,19 @@ test("form validation: required fields, email, requirements, consent and terms v
   assert.equal(v.contact_email, "sara@nile-pharma.example");
 });
 
+test("submit: a payload that would not fit pl_review_items.payload is refused, not truncated", async () => {
+  const w = world();
+  const long = Array.from({ length: 8 }, (_, i) => `${i}"${"\\\"".repeat(140)}`);
+  const r = await submit(w, { requirements: long });
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /too long/);
+  assert.equal(w.raw(pl.C.reviewItems).length, 0);
+});
+
+test("requirements shorter than 2 characters are dropped", () => {
+  assert.deepEqual(em.requirementList(["a", "ok", " b "]), ["ok"]);
+});
+
 test("submit: invalid form is 400 and writes nothing", async () => {
   const w = world();
   const r = await submit(w, { contact_email: "nope", consent: false });
@@ -162,6 +175,11 @@ test("generic P3 review queue neither lists nor decides employer submissions", a
   assert.equal(list.status, 200);
   assert.equal(list.body.items.length, 0);
   assert.equal((await asAdmin({ action: "review_queue_item", item_id: submission_id, decision: "accept" })).status, 409);
+  // Employer items can never starve the P3 queue: the unfiltered query asks for P3 kinds only.
+  w.fa.raw(pl.C.reviewItems).set("p3flag", { $id: "p3flag", kind: "flag", subject_id: "rec9", ref_id: "j9", payload: "{}", status: "pending", created_at: "2099-01-01T00:00:00.000Z", $permissions: [] });
+  for (let i = 0; i < 120; i++) w.fa.raw(pl.C.reviewItems).set(`ej${i}`, { $id: `ej${i}`, kind: em.EMPLOYER_KIND, subject_id: `u${i}`, ref_id: `ej${i}`, payload: "{}", status: "pending", created_at: "2000-01-01T00:00:00.000Z", $permissions: [] });
+  const list2 = await asAdmin({ action: "list_review_queue" });
+  assert.deepEqual(list2.body.items.map((x) => x.id), ["p3flag"]);
   assert.equal(w.raw(pl.C.jobs).length, 0);
 });
 

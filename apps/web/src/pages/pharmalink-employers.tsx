@@ -121,7 +121,7 @@ export default function PharmalinkEmployersPage() {
                     type={k === "contact_email" ? "email" : "text"}
                     dir={k === "contact_email" ? "ltr" : undefined}
                     autoComplete={k === "contact_email" ? "email" : k === "contact_name" ? "name" : k === "company_name" ? "organization" : "off"}
-                    maxLength={k === "title" ? 200 : k === "city" ? 64 : k === "contact_email" ? 254 : 160}
+                    maxLength={k === "title" ? 200 : k === "city" ? 64 : k === "contact_email" ? 254 : k === "contact_name" ? 120 : 160}
                     aria-invalid={invalid(k) || undefined}
                     value={form[k]}
                     onChange={(e) => set({ [k]: e.target.value })}

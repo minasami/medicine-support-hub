@@ -44,7 +44,7 @@ export function requirementLines(text: string): string[] {
   const out: string[] = [];
   for (const line of text.split(/[\n\r]+/)) {
     const s = clean(line, 300);
-    if (s && !out.some((x) => x.toLowerCase() === s.toLowerCase())) out.push(s);
+    if (s.length >= 2 && !out.some((x) => x.toLowerCase() === s.toLowerCase())) out.push(s);
   }
   return out;
 }
