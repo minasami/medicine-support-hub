@@ -109,8 +109,8 @@ export const SECTIONS: Section[] = [
           [["Google AdMob and RevenueCat (Android app, where ads are on)", "Google AdMob وRevenueCat (تطبيق أندرويد حيث تكون الإعلانات مفعّلة)"], ["Non-personalized ads on public pages; ad measurement", "إعلانات غير مخصصة في الصفحات العامة؛ وقياس الإعلانات"], ["Device and advertising identifiers, approximate location from IP, ad interactions. No prescription, order or health data", "معرّفات الجهاز والإعلانات والموقع التقريبي من IP والتفاعل مع الإعلانات. دون بيانات روشتات أو طلبات أو بيانات صحية"], ["United States", "الولايات المتحدة"]],
         ] },
       p(
-        "We do not use Sentry. We take no payments on this site, so no payment provider receives your data. Text reading on your own phone (Google ML Kit) or in your browser (Tesseract.js) happens on your device and sends nothing to us by itself.",
-        "لا نستخدم Sentry. ولا نتلقى مدفوعات على هذا الموقع، لذلك لا يستلم أي مزوّد دفع بياناتك. وقراءة النص على هاتفك (Google ML Kit) أو في متصفحك (Tesseract.js) تتم على جهازك ولا ترسل إلينا شيئاً بذاتها.",
+        "We do not use Sentry. The site does not take payments today, so no payment provider receives your data. Text reading on your own phone (Google ML Kit) or in your browser (Tesseract.js) happens on your device and sends nothing to us by itself.",
+        "لا نستخدم Sentry. ولا يتلقى الموقع مدفوعات اليوم، لذلك لا يستلم أي مزوّد دفع بياناتك. وقراءة النص على هاتفك (Google ML Kit) أو في متصفحك (Tesseract.js) تتم على جهازك ولا ترسل إلينا شيئاً بذاتها.",
       ),
     ],
   },
