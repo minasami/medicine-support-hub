@@ -13,7 +13,7 @@ const mailer = () => {
   const sent = [];
   return { sent, fetchImpl: async (url, init) => (sent.push(JSON.parse(init.body)), { ok: true, json: async () => ({ id: "m" }) }) };
 };
-const profile = (slug, name, extra = {}) => ({ company_slug: slug, display_name: name, verification_status: "verified", contact_email: `orders@${slug}.example`, team_id: `team_${slug}`, ...extra });
+const profile = (slug, name, extra = {}) => ({ is_public: true, company_slug: slug, display_name: name, verification_status: "verified", contact_email: `orders@${slug}.example`, team_id: `team_${slug}`, ...extra });
 const storeWith = (...profiles) => {
   const store = createMemoryStore();
   for (const p of profiles) store.seedCompany(p);
