@@ -4,8 +4,7 @@ name: Deploy web to AWS Amplify (meds-hub-web)
 # deploys to Amplify app meds-hub-web, branch `main` (default domain only; no custom domain attached).
 # Runs on push to main, on manual dispatch, or on aws/phase1 pushes whose commit message contains [amplify-deploy].
 on:
-  push:
-    branches: [main, aws/phase1]
+  # Automatic deploys are off: the Amplify copy is a duplicate of the live site on a host the privacy policy has to name.
   workflow_dispatch:
 
 permissions:
