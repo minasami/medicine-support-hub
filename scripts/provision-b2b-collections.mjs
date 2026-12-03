@@ -29,6 +29,7 @@
  *   orders  order $createdAt desc (no filter)              -> built-in $createdAt index
  *   ledger  $id in [<=100 ids of one admin page]            -> primary key
  *   industry_company_profiles company_slug= (existing)     -> company_slug (already live)
+ *   industry_company_profiles organization_id in [team ids] -> organization_id (already live)
  */
 const DB = process.env.APPWRITE_DATABASE_ID || "medicine_support_hub";
 const APPLY = process.argv.includes("--apply");
@@ -54,7 +55,10 @@ export const B2B_COLLECTIONS = [
       s("company_slug", 120, true), s("company_name", 160, true), b("company_verified", false),
       s("product_name", 200, true), s("product_source", 20, true), s("product_canonical_id", 64),
       int("quantity", 1, 1000000, true), s("note", 500), s("status", 20, true),
-      b("email_admin_sent", false), b("email_company_sent", false)],
+      b("email_admin_sent", false), b("email_company_sent", false),
+      // Company confirmed receipt (company_acknowledge_order). Added after the first provisioning run:
+      // re-running --apply only creates missing attributes.
+      dt("company_acknowledged_at"), s("company_acknowledged_by", 36)],
     indexes: [["buyer_created", ["buyer_id", "$createdAt"], "key", ["ASC", "DESC"]], ["status_created", ["status", "$createdAt"], "key", ["ASC", "DESC"]],
       ["company_created", ["company_slug", "$createdAt"], "key", ["ASC", "DESC"]],
       ["status_company_created", ["status", "company_slug", "$createdAt"], "key", ["ASC", "ASC", "DESC"]]],
