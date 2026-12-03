@@ -334,16 +334,14 @@ export function PlatformDiscoveryHeader({
       );
     }
     if (path.startsWith("/ngos") || path.startsWith("/request")) {
-      return replaceDeadMarketplaceHref(
-        [
-          { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية" },
-          { href: "/psps", labelEn: "PSPs Directory", labelAr: "برامج الدعم" },
-          { href: "/marketplace", labelEn: "Donations", labelAr: "التبرعات" },
-          { href: "/clinics", labelEn: "Care Network", labelAr: "شبكة الرعاية" },
-        ],
-        enabled,
-        retarget,
-      );
+      // Owner decision (PR #410): do not retarget or hide the "Donations" item.
+      // It stays exactly as on main, pointing at /marketplace, regardless of the B2B flag.
+      return [
+        { href: "/medicines", labelEn: "Medicines", labelAr: "الأدوية" },
+        { href: "/psps", labelEn: "PSPs Directory", labelAr: "برامج الدعم" },
+        { href: "/marketplace", labelEn: "Donations", labelAr: "التبرعات" },
+        { href: "/clinics", labelEn: "Care Network", labelAr: "شبكة الرعاية" },
+      ];
     }
     return replaceDeadMarketplaceHref(
       [
