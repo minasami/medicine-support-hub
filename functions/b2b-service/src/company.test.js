@@ -15,7 +15,7 @@ const outsider = { $id: "user_outsider", labels: [] };
 const teamsOf = { user_acme_rep: ["team_acme"], user_beta_rep: ["team_beta"], user_outsider: [], user_buyer: [] };
 const ctxFor = (user) => ({ callerTeamIds: async () => teamsOf[user.$id] || [] });
 
-const identity = { buyer_type: "pharmacy", buyer_name: "Test Pharmacy", licence_number: "PH-0001", phone: "+20 100 000 0000", city: "Cairo", licence_declared: true };
+const identity = { buyer_type: "pharmacy", buyer_name: "Test Pharmacy", licence_number: "PH-0001", phone: "+20 100 000 0000", city: "Cairo", licence_declared: true, data_consent: true };
 
 async function setup() {
   const store = createMemoryStore();
