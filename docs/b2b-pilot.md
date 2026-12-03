@@ -176,8 +176,7 @@ Never `any` / `users` / `guests`; no client create/update/delete.
 8. **Redeploy `delete-account`** (`node scripts/deploy-appwrite-functions.mjs --only delete-account`, owner
    approval needed). Until it is redeployed, deleting an account does **not** touch the `b2b_*` collections.
    It already skips collections that do not exist, so it is safe to deploy before provisioning.
-9. **Legal review of the retention text.** The owner chose "12 months after the last order or request, unless
-   the law requires longer" on 2026-12-03. It has **not** been reviewed by a lawyer, is not presented as
+9. **Legal review of the retention text.** The retention periods (12 months after the last request, or after registration when no request was sent; 5 years for the ledger) were set on 2026-12-03. It has **not** been reviewed by a lawyer, is not presented as
    reviewed anywhere in the UI, and `B2B_RETENTION_NEEDS_LEGAL_REVIEW` in `rules.ts` stays `true` until it is.
    After a review changes any consent text, bump `B2B_CONSENT_VERSION` (web) and `CONSENT_VERSION`
    (`functions/b2b-service/src/access.js`) and update the pinned hash in `rules.test.ts`.
@@ -273,19 +272,17 @@ clear "not set up yet" error; listing works.
 add one without a separate, owner-approved PR. The 12-month period and this procedure have
 **not** been reviewed by a lawyer and must not be described as legally reviewed.
 
-**Period (owner decisions, 2026-12-03):**
+**Period (decisions of 2026-12-03, privacy rewrite, consent version `b2b-consent-2026-12-03`):**
 
-- A buyer who has sent at least one order request: **12 months after the last order or request**,
-  unless the law requires longer.
+- A buyer who has sent at least one order request: **12 months after the last request**.
 - A registrant who has **never** sent a request: **12 months after the registration date**
-  (`$createdAt` on `b2b_buyer_accounts`).
+  (`$createdAt` on `b2b_buyer_accounts`). The public consent and `/privacy` text now say both rules.
+- The commission ledger (agreed value, commission, company, product, quantity, status) is kept
+  **5 years** with the buyer identity removed. The accounting period still needs confirming against
+  Egyptian tax rules.
 
-The public consent / `/privacy` text currently says only “12 months after the last order or
-request, unless the law requires longer.” It does **not** yet mention the registration-date rule.
-Do not change that copy in a docs-only change: the consent text is versioned, and a wording
-change would require bumping `B2B_CONSENT_VERSION` (web) and `CONSENT_VERSION`
-(`functions/b2b-service/src/access.js`). Flag this gap until legal review and a consent-version
-bump are approved.
+The consent text was changed in the same PR that added the registration-date rule, so
+`B2B_CONSENT_VERSION` and `CONSENT_VERSION` were bumped together and the pinned hash updated.
 
 **Reads:** use capped, paginated, indexed queries only. **Never** a full-collection scan
 (`listDocuments` without a limit, or walking every document in one call). The Education plan
@@ -327,8 +324,7 @@ write fails. Companies that already received a request by email keep their own c
 does not recall it.
 
 **After a legal review** that changes any public retention wording, bump the consent versions
-as in the Consent record section and re-run the version-hash test. Until then, leave the live
-consent copy unchanged.
+as in the Consent record section and re-run the version-hash test.
 
 ## Company slug aliases (hashed / compact slugs)
 

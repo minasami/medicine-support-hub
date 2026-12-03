@@ -36,7 +36,7 @@ export const DELETED_ITEMS: Bilingual[] = [
 
 export const RETAINED_ITEMS: Bilingual[] = [
   { en: "Catalog corrections that were already approved stay in the public medicine catalog, with your user ID removed", ar: "تصحيحات الدليل المعتمدة تبقى في دليل الأدوية العام بعد إزالة معرّف المستخدم الخاص بك" },
-  { en: "Search history stays only as anonymous statistics, with your user ID removed", ar: "سجل البحث يبقى فقط كإحصاءات مجهولة الهوية بعد إزالة معرّف المستخدم الخاص بك" },
+  { en: "Search history stays only as statistics with your user ID removed", ar: "سجل البحث يبقى فقط كإحصاءات بعد إزالة معرّف المستخدم الخاص بك" },
   { en: "Messages you sent in another person's order (for example as a pharmacist) stay in that order so the other person keeps their records, with your user ID replaced", ar: "الرسائل التي أرسلتها في طلب شخص آخر (مثلاً كصيدلي) تبقى في ذلك الطلب حفاظاً على سجلاته، مع استبدال معرّف المستخدم الخاص بك" },
   { en: "Public pharmacy listings and organization donation or stock records stay, unlinked from your account", ar: "قوائم الصيدليات العامة وسجلات التبرعات أو المخزون الخاصة بالمؤسسات تبقى بعد فصلها عن حسابك" },
 ];
@@ -47,13 +47,13 @@ export const B2B_DELETED_ITEMS: Bilingual[] = [
 ];
 
 export const B2B_RETAINED_ITEMS: Bilingual[] = [
-  { en: "B2B pilot order requests stay for accounting with your name, licence, phone, city, account and note removed; the company, product, quantity, status, agreed value and commission remain. A company that already received a request keeps its own copy", ar: "طلبات التوريد في تجربة B2B تبقى لأغراض المحاسبة بعد إزالة اسمك وترخيصك وهاتفك ومدينتك وحسابك وملاحظتك؛ وتبقى الشركة والمنتج والكمية والحالة والقيمة المتفق عليها والعمولة. والشركة التي استلمت الطلب بالفعل تحتفظ بنسختها" },
+  { en: "B2B pilot order requests stay for accounting with your identity removed (name, licence, phone, city, account and note); the company, product, quantity, status, agreed value and commission remain, and the commission ledger is kept for 5 years [accounting period to be confirmed]. A company that already received a request keeps its own copy", ar: "طلبات التوريد في تجربة B2B تبقى لأغراض المحاسبة بعد إزالة هويتك (اسمك وترخيصك وهاتفك ومدينتك وحسابك وملاحظتك)؛ وتبقى الشركة والمنتج والكمية والحالة والقيمة المتفق عليها والعمولة، ويُحفظ سجل العمولة ٥ سنوات [مدة المحاسبة قيد التأكيد]. والشركة التي استلمت الطلب بالفعل تحتفظ بنسختها" },
 ];
 
 export function retentionText(): Bilingual {
   return {
-    en: `Deletion from our live systems happens immediately when you use the in-app button, and within ${EMAIL_REQUEST_DAYS} days of verifying an emailed request. Residual copies in encrypted backups and security logs are kept for up to ${BACKUP_RETENTION_DAYS} days and then removed.`,
-    ar: `يتم الحذف من أنظمتنا فوراً عند استخدام زر الحذف داخل التطبيق، وخلال ${EMAIL_REQUEST_DAYS} يوماً من التحقق من الطلب المرسل بالبريد الإلكتروني. قد تبقى نسخ متبقية في النسخ الاحتياطية المشفرة وسجلات الأمان لمدة تصل إلى ${BACKUP_RETENTION_DAYS} يوماً ثم تُحذف.`,
+    en: `Deletion from our live systems happens immediately when you use the in-app button, and within ${EMAIL_REQUEST_DAYS} days of verifying an emailed request. Copies in backups and security logs are removed within ${BACKUP_RETENTION_DAYS} days. Copies we already sent to a company or a pharmacy, or that our email provider holds, are outside our control and are not erased by deleting your account.`,
+    ar: `يتم الحذف من أنظمتنا الحية فوراً عند استخدام زر الحذف داخل التطبيق، وخلال ${EMAIL_REQUEST_DAYS} يوماً من التحقق من الطلب المرسل بالبريد الإلكتروني. وتُزال النسخ الموجودة في النسخ الاحتياطية وسجلات الأمان خلال ${BACKUP_RETENTION_DAYS} يوماً. أما النسخ التي أرسلناها بالفعل إلى شركة أو صيدلية، أو التي يحتفظ بها مزوّد البريد لدينا، فهي خارج سيطرتنا ولا يمحوها حذف حسابك.`,
   };
 }
 

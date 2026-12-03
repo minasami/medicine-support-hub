@@ -23,6 +23,7 @@
     "test:account-deletion": "node --experimental-strip-types --test apps/web/src/lib/account-deletion.test.ts functions/delete-account/src/deletion.test.js && pnpm run test:rx-isolation",
     "test:rx-isolation": "for f in ocr-prescription-parser pharmacy-update-quote submit-annotation; do npm install --prefix functions/$f --no-package-lock --no-audit --no-fund --omit=dev --silent || exit 1; done && node --test scripts/tests/rx-data-isolation.test.mjs scripts/tests/rx-team-recovery.test.mjs",
     "rx:isolation:dry": "node scripts/rx-data-isolation-migration.mjs",
+    "test:analytics-consent": "node --experimental-strip-types --test apps/web/src/lib/analytics-consent.test.ts",
     "test:mood": "node --experimental-strip-types --test apps/web/src/lib/mood-indicator/core.test.ts apps/web/src/lib/mood-indicator/report.test.ts functions/mood-indicator-service/src/service.test.js scripts/tests/mood-research.test.mjs scripts/tests/mood-review-import.test.mjs",
     "mood:review:rows": "node scripts/mood-research/build-review-rows.mjs",
     "mood:review:import": "node scripts/mood-research/import-reviewed-claims.mjs",

@@ -72,9 +72,13 @@
     <script>
       (function () {
         if (window.__MSH_NATIVE_SHELL__) return;
+        // Consent gate (privacy policy 3d): GTM and its cookies load only after the visitor presses Accept
+        // in the consent bar (src/components/analytics-consent.tsx), which stores msh_analytics_consent=granted
+        // and calls window.__mshLoadAnalytics. To restore the old always-on behaviour, call start() directly.
         // Standard GTM snippet, but gtm.js is requested after the page has loaded (window load, then idle
         // with a 2 s cap) so it does not compete with the app's first content on slow links. dataLayer and
         // the gtm.start event are created now, so anything pushed before gtm.js arrives is replayed by GTM.
+        function start(){
         (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
         new Date().getTime(),event:'gtm.js'});var injected=false;function inject(){if(injected)return;injected=true;
         var f=d.getElementsByTagName(s)[0],
@@ -84,6 +88,10 @@
         setTimeout(inject,2000);}
         if(d.readyState==='complete'){afterLoad();}else{w.addEventListener('load',afterLoad,{once:true});setTimeout(afterLoad,10000);}
         })(window,document,'script','dataLayer','GTM-WLV5JX7C');
+        }
+        var started = false;
+        window.__mshLoadAnalytics = function () { if (started) return; started = true; start(); };
+        try { if (window.localStorage.getItem('msh_analytics_consent') === 'granted') window.__mshLoadAnalytics(); } catch (e) { /* no storage: no analytics */ }
       })();
     </script>
     <title>Medicine Support Hub | Connected Healthcare and Medicines Platform</title>

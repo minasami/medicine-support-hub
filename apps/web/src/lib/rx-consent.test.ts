@@ -38,7 +38,7 @@ test("records both consent types with version and timestamp, keeping other prefs
     assert.equal(r.version, RX_CONSENT_VERSION);
     assert.equal(r.timestamp, "2026-10-31T07:00:00.000Z");
   }
-  assert.equal(RX_CONSENT_VERSION, "2026-10-31");
+  assert.equal(RX_CONSENT_VERSION, "2026-12-03");
 });
 
 test("withdraw clears consent records only", async () => {
