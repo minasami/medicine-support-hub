@@ -149,7 +149,7 @@ Never `any` / `users` / `guests`; no client create/update/delete.
 `b2b-service` requires `data_consent: true` on `register_buyer` and on the first-time `submit_order_request`
 (the only places buyer identity is collected). It stores `consented_at` (server clock, ISO) and
 `consent_version` on the buyer registration; editing a pending/rejected registration asks again and refreshes
-both. A client that sends an older `consent_version` gets 409 and nothing is saved. `/admin/b2b` shows the
+both. A client that sends an older `consent_version`, or none, gets 409 and nothing is saved (so a stale cached page cannot create a false consent record). `/admin/b2b` shows the
 time and version in the verification queue. Later orders by a registered buyer do not rewrite the record.
 The full consent text is not stored, only its version; the pinned hash in `rules.test.ts` forces a version
 bump whenever the text changes.

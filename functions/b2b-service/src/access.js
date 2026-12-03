@@ -253,7 +253,7 @@ export function validateBuyer(body) {
     throw new B2BError(400, "Confirm that you consent to MedS Hub using these business details as described.");
   }
   // The client says which consent text the user saw; refuse a stale page so the stored version is true.
-  if (body?.consent_version !== undefined && clip(body.consent_version, 64) !== CONSENT_VERSION) {
+  if (clip(body?.consent_version, 64) !== CONSENT_VERSION) {
     throw new B2BError(409, "The consent notice was updated. Reload the page and confirm again.");
   }
   return { buyer_type: buyerType, buyer_name: name, licence_number: licence, phone, city };

@@ -247,9 +247,10 @@ export async function deleteAccountData(api, userId) {
     } catch (err) {
       if (!isNotFound(err)) throw err;
     }
-    const perms = (Array.isArray(order.$permissions) ? order.$permissions : []).filter(
-      (p) => !(typeof p === "string" && p.includes(`"user:${userId}"`)),
-    );
+    // Only touch permissions when the row reports them; never send an empty list by accident.
+    const perms = Array.isArray(order.$permissions)
+      ? order.$permissions.filter((p) => !(typeof p === "string" && (p.includes(`"user:${userId}"`) || p.includes(`"user:${userId}/`))))
+      : undefined;
     await anonymize(
       api,
       "b2b_order_requests",

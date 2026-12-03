@@ -33,6 +33,7 @@ const identity = {
   city: "Cairo",
   licence_declared: true,
   data_consent: true,
+  consent_version: CONSENT_VERSION,
 };
 const orderBody = (extra = {}) => ({
   ...identity,
@@ -591,6 +592,14 @@ test("consent evidence: a client that saw an older consent text is refused and n
   const fresh = storeWithCompany();
   await assert.rejects(() => handleAction(fresh, "submit_order_request", orderBody({ consent_version: "old" }), other, {}), { status: 409 });
   assert.equal(fresh._orders.length, 0);
+  // A missing version (stale cached page, direct API call) is refused too: the stored version must be the one the user saw.
+  for (const missing of [undefined, ""]) {
+    await assert.rejects(() => handleAction(fresh, "submit_order_request", orderBody({ consent_version: missing }), other, {}), { status: 409 });
+    await assert.rejects(() => handleAction(store, "register_buyer", { ...identity, consent_version: missing }, buyer), { status: 409 });
+  }
+  assert.equal(fresh._orders.length, 0);
+  assert.equal(fresh._buyers.length, 0);
+  assert.equal(store._buyers.length, 0);
 });
 
 test("admin buyer queue shows when and under which text the buyer consented", async () => {
