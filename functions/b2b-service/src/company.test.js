@@ -22,13 +22,31 @@ async function setup() {
   store.seedCompany({ company_slug: "acme-pharma", display_name: "Acme Pharma", verification_status: "verified", contact_email: "o@acme.example", team_id: "team_acme", organization_id: "team_acme" });
   store.seedCompany({ company_slug: "beta-labs", display_name: "Beta Labs", verification_status: "verified", contact_email: "o@beta.example", team_id: "team_beta", organization_id: "team_beta" });
   store.seedCompany({ company_slug: "gamma-unverified", display_name: "Gamma", verification_status: "pending", team_id: "team_gamma", organization_id: "team_gamma" });
-  const send = async (company_slug, product_name) => {
+  // Forward-compatible with PR #407 (portfolio validation, merged first): seed listed catalog
+  // rows when the store supports it. On this branch seedCatalog is a no-op and the request
+  // still carries a product name so tests stay green either way.
+  const catalog = [
+    { canonical_id: 101, company_slug: "acme-pharma", name_en: "Acme product A", is_hidden: false },
+    { canonical_id: 102, company_slug: "acme-pharma", name_en: "Acme product B", is_hidden: false },
+    { canonical_id: 201, company_slug: "beta-labs", name_en: "Beta product", is_hidden: false },
+  ];
+  if (typeof store.seedCatalog === "function") {
+    for (const row of catalog) store.seedCatalog("medicines", row);
+  }
+  const send = async (company_slug, product_name, product_canonical_id) => {
     store.setClock(new Date(store.now() + 11 * 60 * 1000).toISOString());
-    return handleAction(store, "submit_order_request", { ...identity, company_slug, product_name, quantity: 3 }, buyer, {});
+    return handleAction(store, "submit_order_request", {
+      ...identity,
+      company_slug,
+      product_name,
+      product_source: "portfolio",
+      product_canonical_id,
+      quantity: 3,
+    }, buyer, {});
   };
-  const a1 = await send("acme-pharma", "Acme product A");
-  const a2 = await send("acme-pharma", "Acme product B");
-  const b1 = await send("beta-labs", "Beta product");
+  const a1 = await send("acme-pharma", "Acme product A", "101");
+  const a2 = await send("acme-pharma", "Acme product B", "102");
+  const b1 = await send("beta-labs", "Beta product", "201");
   await handleAction(store, "admin_update_order", { request_id: a2.request.$id, agreed_value_egp: "5000", admin_note: "secret note" }, admin);
   return { store, a1: a1.request.$id, a2: a2.request.$id, b1: b1.request.$id };
 }
