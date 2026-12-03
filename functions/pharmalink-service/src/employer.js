@@ -56,7 +56,7 @@ export function clean(v, max) {
     .trim()
     .slice(0, max);
 }
-/** Requirements arrive as an array or a newline/comma separated string. */
+/** Requirements arrive as an array or a newline-separated string (commas stay inside one requirement). */
 export function requirementList(v) {
   const raw = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[\n\r]+/) : [];
   const out = [];

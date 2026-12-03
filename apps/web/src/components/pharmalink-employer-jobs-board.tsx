@@ -52,7 +52,7 @@ export function PharmalinkEmployerJobsBoard() {
       </section>
       <section className="mt-6" aria-live="polite">
         {failed && <p role="alert" className="text-sm text-destructive">{t("Jobs could not be loaded right now. Please try again later.", "تعذّر تحميل الوظائف الآن. حاول مرة أخرى لاحقاً.")}</p>}
-        {!loading && !failed && jobs.length === 0 && (
+        {!loading && !failed && jobs.length === 0 && !cursor && (
           <p role="status" className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
             {t("No approved jobs yet.", "لا توجد وظائف معتمدة حتى الآن.")}
           </p>
