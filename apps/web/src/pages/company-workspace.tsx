@@ -3,7 +3,7 @@
  *
  * Integrity rules:
  * - Reuses CompanyProfileUpdateForm, CompanyTeamInvite, MedicineDataContributionHub,
- *   CompanyDistributionManager, and the live /jobs network.
+ *   CompanyDistributionManager, and the careers board (temporarily /careers-ai while /jobs is unavailable).
  * - Does not invent new tables or dual publish paths for vacancies.
  * - Membership comes from the Appwrite company team created with companyBillingTeamId.
  * - Hierarchy uses company-role-hierarchy + company-team-data as already defined.
@@ -26,6 +26,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { COMPANY_B2B_PATH } from "@/lib/b2b/nav";
 import { CompanyProfileUpdateForm } from "@/components/company-profile-update-form";
 import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { OrganizationMemberControls } from "@/components/organization-member-controls";
@@ -270,7 +272,7 @@ export default function CompanyWorkspace() {
                 </a>
               </Button>
               <Button variant="outline" asChild>
-                <a href="/jobs">{t("Browse jobs network", "تصفح شبكة الوظائف")}</a>
+                <a href="/careers-ai">{t("Browse AI careers (temporary)", "تصفح الوظائف بالذكاء الاصطناعي (مؤقت)")}</a>
               </Button>
             </div>
           </CardContent>
@@ -366,6 +368,14 @@ export default function CompanyWorkspace() {
             {t(labelEn, labelAr)}
           </button>
         ))}
+        {b2bPilotEnabled() ? (
+          <a
+            href={COMPANY_B2B_PATH}
+            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition hover:bg-muted"
+          >
+            {t("Company order requests", "طلبات توريد الشركة")}
+          </a>
+        ) : null}
       </nav>
 
       <section className="space-y-6">
@@ -437,20 +447,15 @@ export default function CompanyWorkspace() {
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
                 {t(
-                  "Vacancy publishing, applications, shortlisting, and employment verification already run on the Pharma Professional Network. This workspace does not duplicate that pipeline — it routes you into the same governed /jobs surface used by verified companies.",
-                  "نشر الوظائف وطلبات التقديم والقائمة المختصرة وتوثيق الخبرة تعمل بالفعل على الشبكة المهنية الدوائية. هذه المساحة لا تكرر ذلك المسار — بل توجّهك إلى نفس سطح /jobs المنضبط الذي تستخدمه الشركات الموثقة.",
+                  "The previous /jobs professional network is not available. These links temporarily open the AI careers board (/careers-ai). Vacancy publishing and application review are not offered there.",
+                  "شبكة الوظائف المهنية السابقة على /jobs غير متاحة. هذه الروابط تفتح مؤقتًا لوحة الوظائف بالذكاء الاصطناعي (/careers-ai). نشر الوظائف ومراجعة الطلبات غير متاحين هناك.",
                 )}
               </p>
               <div className="flex flex-wrap gap-3">
                 <Button asChild>
-                  <a href="/jobs#open-jobs">
-                    {t("Open jobs network", "فتح شبكة الوظائف")}
+                  <a href="/careers-ai">
+                    {t("Browse AI careers (temporary)", "تصفح الوظائف بالذكاء الاصطناعي (مؤقت)")}
                     <ArrowRight className="ml-2 h-4 w-4" />
-                  </a>
-                </Button>
-                <Button variant="outline" asChild>
-                  <a href="/jobs">
-                    {t("Publish vacancy / review applications", "نشر وظيفة / مراجعة الطلبات")}
                   </a>
                 </Button>
               </div>

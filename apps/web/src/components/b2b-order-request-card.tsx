@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { loginNextHref } from "@/lib/auth-return";
 import { B2BRequestError, executeB2B, type BuyerAccount } from "@/lib/b2b/client";
 import { b2bFreeTextProductsEnabled } from "@/lib/b2b/flags";
 import { B2BDataUseNotice } from "@/components/b2b-data-use-notice";
@@ -255,7 +256,7 @@ export function B2BOrderRequestCard({
           </Button>
         ) : !isAuthenticated ? (
           <p className="text-sm">
-            <Link href="/login" className="text-sky-700 underline">
+            <Link href={loginNextHref()} className="text-sky-700 underline">
               {t(
                 "Sign in to send an order request.",
                 "سجّل الدخول لإرسال طلب.",

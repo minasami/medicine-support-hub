@@ -30,6 +30,8 @@ import {
   type BuyerType,
   type OrderStatus,
 } from "@/lib/b2b/rules";
+import { loginNextHref } from "@/lib/auth-return";
+import { B2B_REGISTER_PATH, CONNECTOR_BUSINESS_PATH } from "@/lib/b2b/nav";
 
 const BUYER_STATUS: Record<string, [string, string]> = {
   pending: ["Pending review", "قيد المراجعة"],
@@ -182,7 +184,7 @@ export default function B2BRegisterPage() {
       </p>
       {!isAuthenticated ? (
         <p>
-          <Link href="/login" className="text-sky-700 underline">
+          <Link href={loginNextHref(B2B_REGISTER_PATH)} className="text-sky-700 underline">
             {t(
               "Sign in to register your business.",
               "سجّل الدخول لتسجيل نشاطك.",
@@ -423,6 +425,14 @@ export default function B2BRegisterPage() {
           </Card>
         </>
       )}
+      <p className="text-sm">
+        <Link href={CONNECTOR_BUSINESS_PATH} className="text-sky-700 underline">
+          {t(
+            "Look up availability for your business (licensed providers).",
+            "ابحث عن التوافر لنشاطك لدى مقدمي الخدمة المرخّصين.",
+          )}
+        </Link>
+      </p>
     </main>
   );
 }

@@ -13,6 +13,7 @@ import { Lock, Mail, Phone, User, WifiOff } from "lucide-react";
 import { isBrowserOnline } from "@/lib/network-status";
 import { isNativePlatform } from "@/lib/native-mlkit-barcode";
 import { classifyOAuthReason } from "@/lib/oauth-callback";
+import { safeInternalPath } from "@/lib/auth-return";
 import { OAUTH_CONFLICT_MESSAGE, OAUTH_CONFLICT_RESET_HINT, resetPasswordHref } from "@/lib/oauth-link";
 
 export default function PatientAuthPage() {
@@ -21,7 +22,7 @@ export default function PatientAuthPage() {
   const [, setLocation] = useLocation();
 
   const queryParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
-  const nextPath = queryParams.get("next") || "/account";
+  const nextPath = safeInternalPath(queryParams.get("next")) || "/account";
   const initialTab = queryParams.get("mode") === "signup" ? "signup" : "signin";
   const oauthFlag = queryParams.get("oauth");
   // Raw reason is untrusted URL input: only ever mapped to a fixed code, never rendered.

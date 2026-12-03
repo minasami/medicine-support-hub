@@ -142,7 +142,9 @@ Never `any` / `users` / `guests`; no client create/update/delete.
 10. **Retention is not enforced by code.** Nothing deletes B2B rows 12 months after the last request. Until a
     purge job exists (a new function or an admin action: owner decision), the 12-month rule is a manual task.
     Registrations that never send a request have no "last order", so measure those from registration (owner
-    decision: the copy only says "last order or request").
+    decision: the copy only says "last order or request"). The capped, paginated procedure — and how to
+    anonymize ledger rows like account deletion rather than deleting them — is under
+    [Manual retention purge (NEEDS LEGAL REVIEW)](#manual-retention-purge-needs-legal-review).
 
 ## Consent record
 
@@ -222,3 +224,66 @@ can confirm receipt (`company_list_orders`, `company_acknowledge_order` in `func
 Manual step: re-run `node scripts/provision-b2b-collections.mjs` (dry run) then `--apply` to add the two
 new attributes to the live `b2b_order_requests` collection. Until then, confirming receipt returns a
 clear "not set up yet" error; listing works.
+
+## Manual retention purge (NEEDS LEGAL REVIEW)
+
+**Status:** manual only. There is no purge job, cron, or admin button in this repository. Do not
+add one without a separate, owner-approved PR. The 12-month period and this procedure have
+**not** been reviewed by a lawyer and must not be described as legally reviewed.
+
+**Period (owner decisions, 2026-12-03):**
+
+- A buyer who has sent at least one order request: **12 months after the last order or request**,
+  unless the law requires longer.
+- A registrant who has **never** sent a request: **12 months after the registration date**
+  (`$createdAt` on `b2b_buyer_accounts`).
+
+The public consent / `/privacy` text currently says only “12 months after the last order or
+request, unless the law requires longer.” It does **not** yet mention the registration-date rule.
+Do not change that copy in a docs-only change: the consent text is versioned, and a wording
+change would require bumping `B2B_CONSENT_VERSION` (web) and `CONSENT_VERSION`
+(`functions/b2b-service/src/access.js`). Flag this gap until legal review and a consent-version
+bump are approved.
+
+**Reads:** use capped, paginated, indexed queries only. **Never** a full-collection scan
+(`listDocuments` without a limit, or walking every document in one call). The Education plan
+allows about 1.75M Appwrite reads a month (resets on the 28th at 03:00 Cairo). Suggested page
+size: **25** (hard cap **100**). Always pass `limit` and a cursor/`$createdAt` bound. Useful
+indexes already provisioned:
+
+- `b2b_buyer_accounts.status_created` (`status`, `$createdAt` desc) and the built-in `$createdAt` index
+- `b2b_order_requests.buyer_created` (`buyer_id`, `$createdAt` desc)
+- `b2b_order_requests` built-in `$createdAt` index
+
+**How to decide who is in scope (per page, then stop):**
+
+1. Set `cutoff = now − 12 months`.
+2. List buyer registrations in pages of ≤25, ordered by `$createdAt` ascending, only those with
+   `$createdAt < cutoff` (registrations younger than 12 months cannot be due yet, even with no
+   requests). Do not request the next page until the current page is processed.
+3. For each registration on the page, query `b2b_order_requests` with `buyer_id` equal to that
+   user, `order $createdAt desc`, `limit 1` (uses `buyer_created`). That is the last request.
+4. Due if: (a) there is a last request and its `$createdAt < cutoff`, or (b) there is no request
+   and the registration `$createdAt < cutoff`.
+5. Skip already-anonymized rows (`buyer_id` is `deleted-user`, or buyer name is `[deleted buyer]`).
+
+**What to do when a registration is due — same shape as account deletion in #409**
+(`functions/delete-account/src/deletion.js`), **not** a hard delete of accounting rows:
+
+- `b2b_buyer_accounts` for that user: **delete** the registration document (name, licence, phone,
+  city, consent record).
+- Each in-scope `b2b_order_requests` row: **keep for accounting but anonymize**. Set
+  `buyer_id` to `deleted-user`, clear `buyer_account_id` and `note`, replace name/licence/phone/city
+  with `[deleted buyer]` / `[deleted]` (required attributes cannot be empty), and remove the
+  buyer's user-read permission. Keep company, product, quantity and status.
+- Matching `b2b_order_ledger` row (same document id as the request): **do not delete**. Keep
+  agreed value and commission; **clear** `admin_note` (it may name the buyer). Update the ledger
+  **before** clearing `buyer_id` on the request, so a retry can still find it.
+
+Work one buyer (or one page) at a time, record what was changed, and be prepared to pause if a
+write fails. Companies that already received a request by email keep their own copy; this purge
+does not recall it.
+
+**After a legal review** that changes any public retention wording, bump the consent versions
+as in the Consent record section and re-run the version-hash test. Until then, leave the live
+consent copy unchanged.
