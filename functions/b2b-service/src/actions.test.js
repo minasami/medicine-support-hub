@@ -31,6 +31,9 @@ const identity = {
   phone: "+20 100 000 0000",
   city: "Cairo",
   licence_declared: true,
+  // Forward-compatible with PR #409 (server will require data_consent === true).
+  // This branch does not validate the field; it must be accepted as an unknown extra.
+  data_consent: true,
 };
 const orderBody = (extra = {}) => ({
   ...identity,
@@ -128,6 +131,20 @@ test("validation: quantity, phone, licence declaration, product, company, honeyp
     await assert.rejects(() => handleAction(store, "submit_order_request", orderBody(bad), buyer, {}), { status: 400 }, JSON.stringify(bad));
   }
   assert.equal(store._orders.length, 0);
+});
+
+test("unknown data_consent field is accepted and not stored (forward-compatible with PR #409)", async () => {
+  const store = storeWithCompany();
+  const registered = await handleAction(store, "register_buyer", { ...identity, data_consent: true }, buyer);
+  assert.equal(registered.ok, true);
+  assert.equal(store._buyers[0].status, "pending");
+  assert.equal("data_consent" in store._buyers[0], false, "unknown field must not be written to the registration");
+  const store2 = storeWithCompany();
+  const out = await handleAction(store2, "submit_order_request", orderBody({ data_consent: true }), buyer, {});
+  assert.equal(out.ok, true);
+  assert.equal(store2._orders.length, 1);
+  assert.equal("data_consent" in store2._orders[0], false, "unknown field must not be written to the order");
+  assert.equal("data_consent" in store2._buyers[0], false);
 });
 
 test("rate limit: duplicate within 10 minutes and max 5 per day", async () => {
