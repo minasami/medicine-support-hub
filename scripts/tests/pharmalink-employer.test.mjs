@@ -157,6 +157,51 @@ test("queue, approve, reject and close are admin-only (labels or admin team); pe
   assert.equal((await w.call("admin2", { action: "close_employer_job", job_id: a.job_id })).status, 409);
 });
 
+test("duplicate or concurrent approve of the same submission yields exactly one pl_jobs document", async () => {
+  const w = world();
+  const { submission_id } = w.ok(await submit(w));
+  const expectedId = em.approvedJobId(submission_id);
+  assert.match(expectedId, /^j_ej[0-9a-f]+$/);
+  assert.ok(expectedId.length <= 36);
+
+  // Already-created job + item still pending (the window after create, before the status update, or a retried approve).
+  const first = w.ok(await w.call("admin1", { action: "review_employer_job", item_id: submission_id, decision: "approve" }));
+  assert.equal(first.job_id, expectedId);
+  Object.assign(w.fa.raw(pl.C.reviewItems).get(submission_id), { status: "pending", reviewed_by: "", result: "" });
+  const retry = w.ok(await w.call("admin2", { action: "review_employer_job", item_id: submission_id, decision: "approve" }));
+  assert.equal(retry.status, "approved");
+  assert.equal(retry.job_id, expectedId);
+  assert.equal(w.raw(pl.C.jobs).length, 1);
+  assert.equal(w.fa.raw(pl.C.reviewItems).get(submission_id).status, "accepted");
+
+  // Two in-flight approves: both pass the pending check, then both try to create the same id.
+  const { submission_id: id2 } = w.ok(await submit(w, { title: "Hospital pharmacist" }));
+  const expected2 = em.approvedJobId(id2);
+  const waiters = [];
+  const origCreate = w.fa.server.createDocument.bind(w.fa.server);
+  w.fa.server.createDocument = async (db, col, id, data, perms) => {
+    if (col === pl.C.jobs) {
+      await new Promise((resolve) => {
+        waiters.push(resolve);
+        if (waiters.length >= 2) waiters.splice(0).forEach((fn) => fn());
+      });
+    }
+    return origCreate(db, col, id, data, perms);
+  };
+  const [r1, r2] = await Promise.all([
+    w.call("admin1", { action: "review_employer_job", item_id: id2, decision: "approve" }),
+    w.call("admin2", { action: "review_employer_job", item_id: id2, decision: "approve" }),
+  ]);
+  w.fa.server.createDocument = origCreate;
+  assert.equal(r1.status, 200, JSON.stringify(r1.body));
+  assert.equal(r2.status, 200, JSON.stringify(r2.body));
+  assert.equal(r1.body.job_id, expected2);
+  assert.equal(r2.body.job_id, expected2);
+  const jobs = w.raw(pl.C.jobs).filter((j) => j.title === "Hospital pharmacist");
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].$id, expected2);
+});
+
 test("an admin cannot approve their own submission; reject publishes nothing", async () => {
   const w = world();
   const own = w.ok(await submit(w, {}, "admin1"));

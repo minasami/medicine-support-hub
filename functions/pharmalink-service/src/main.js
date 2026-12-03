@@ -41,7 +41,7 @@ import { MAX_SAVED_SEARCHES, normalizeSavedSearch, p4Enabled } from "./p4.js";
 import { isValidDomain, normalizeDomain, runOnboardingChecks } from "./onboarding-checks.js";
 import {
   EMPLOYER_COMPANY_ID, EMPLOYER_KIND, EMPLOYER_TERMS, EMPLOYER_TERMS_VERSION, MAX_PENDING_PER_ACCOUNT, QUEUE_LIMIT,
-  approvedJobDoc, employerEnabled, validateEmployerJob,
+  approvedJobDoc, approvedJobId, employerEnabled, validateEmployerJob,
 } from "./employer.js";
 import { claim, notificationsEnabled, restNotifier, statusMessages, suggestionMessages } from "./notify.js";
 import {
@@ -721,7 +721,17 @@ export async function reviewEmployerJob(deps, caller, body) {
   const stored = parsePayload(item.payload);
   const v = validateEmployerJob({ ...stored, consent: true, terms_version: EMPLOYER_TERMS_VERSION });
   if (!v.ok) throw new HttpError(409, "Stored submission is incomplete; reject it instead");
-  const job = await db.createDocument(DB, C.jobs, uniqueId(), approvedJobDoc(v.value, { submitterId: item.subject_id, nowMs: Date.now() }), jobDocPermissions());
+  // Job id is derived from the submission id so two concurrent approves cannot create two documents.
+  const jobId = approvedJobId(item.$id);
+  let job;
+  try {
+    job = await db.createDocument(DB, C.jobs, jobId, approvedJobDoc(v.value, { submitterId: item.subject_id, nowMs: Date.now() }), jobDocPermissions());
+  } catch (err) {
+    if (err.status !== 409 && err.code !== 409) throw err;
+    job = await db.getDocument(DB, C.jobs, jobId).catch(() => null);
+    if (!job || job.company_id !== EMPLOYER_COMPANY_ID) throw new HttpError(409, "Already reviewed");
+  }
+  // If the other admin already marked the item accepted, this update is a no-op overwrite of the same status.
   await db.updateDocument(DB, C.reviewItems, item.$id, { status: "accepted", reviewed_by: caller.$id, result: String(job.$id).slice(0, 20) });
   await audit(db, caller.$id, "employer_job.approve", "job", job.$id, EMPLOYER_COMPANY_ID, { item_id: item.$id });
   return { item_id: item.$id, status: "approved", job_id: job.$id };

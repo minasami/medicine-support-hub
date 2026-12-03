@@ -31,7 +31,7 @@ Links from other pages to `/careers-ai` are unchanged; the flag-on `/jobs` page 
    `admin` / `platform_admin` / `super_admin` or team `PHARMALINK_ADMIN_TEAM_ID`). Admins cannot approve their own post.
    The generic P3 review queue does not list or decide these items.
 4. Approve → a **`pl_jobs`** document with `read("any")` and public fields only (company name, title, city, requirements, types),
-   `company_id = "employer_submission"`, `closes_at` = approval + 60 days (pharmalink-cron expires it). Reject → nothing is published.
+   `company_id = "employer_submission"`, `closes_at` = approval + 60 days (agreed default, decided by the owner on 2026-12-03; pharmalink-cron expires it). The `pl_jobs` document id is derived from the submission id (`j_<item id>`), so two concurrent approvals cannot create a second job; a 409 on create is treated as already approved. Reject → nothing is published.
    `close_employer_job` (admin) takes an approved job off `/jobs` (status `closed`); nothing is deleted.
 5. `/jobs` reads `pl_jobs` as a guest: `company_id = "employer_submission"`, `status = "published"`, newest first, 20 per page,
    cursor pagination, `Query.select` of public fields. Held, closed and expired jobs are dropped client-side too.

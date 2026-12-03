@@ -25,8 +25,20 @@ export const EMPLOYER_TERMS_VERSION = "pl-employer-2026-12-v1";
 export const EMPLOYER_TERMS = Object.freeze({ type: "percent_first_month", rate: 15, upfront: 0, charged_only_after: "confirmed_hire" });
 /** Anti-spam: at most this many pending submissions per signed-in account. */
 export const MAX_PENDING_PER_ACCOUNT = 3;
-/** Approved jobs close automatically (pharmalink-cron expiry) after this many days. TODO(owner): adjust. */
+/**
+ * Approved jobs close automatically (pharmalink-cron expiry) after this many days.
+ * TODO(owner): agreed default, decided by the owner on 2026-12-03. Keep as 60 unless the owner changes it.
+ */
 export const APPROVED_JOB_DAYS = 60;
+/**
+ * Deterministic pl_jobs document id for an approved employer submission (Appwrite id, 1–36).
+ * The same submission always maps to the same id, so a concurrent or retried approve cannot create a second job.
+ */
+export function approvedJobId(itemId) {
+  const stem = String(itemId || "").replace(/[^A-Za-z0-9._-]/g, "").replace(/^[^A-Za-z0-9]+/, "").slice(0, 33);
+  if (!stem) throw new Error("invalid submission id");
+  return `j_${stem}`;
+}
 /** Admin queue page size (capped read; no full scan). */
 export const QUEUE_LIMIT = 50;
 
