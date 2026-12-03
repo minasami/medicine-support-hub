@@ -44,21 +44,27 @@ No existing route is changed. The two new routes and the card exist only when th
 
 Behind the same flag. `apps/web/src/lib/b2b/company-profile-view.ts` (pure, tested with `pnpm run test:b2b-company-profile`).
 
-- **Contact block** (`company-contact-card.tsx`, on `/companies/:slug` and `/companies/eva-pharma`): address, email, phone, WhatsApp
+- **Contact block** (`company-contact-card.tsx`, on `/companies/:slug` and `/companies/eva-pharma`): address, email
   and website from the Appwrite `industry_company_profiles` row, **only** when `verification_status === "verified"` AND
-  `is_public === true`. Each field is validated (email shape, 7-15 digit phone, http(s) website without credentials);
-  an absent or invalid field is omitted, never replaced by a placeholder. No row, or nothing publishable → an empty-state message.
-  The built-in fallback profiles and browser-stored profile edits are never used for contact data.
-- **Order card copy** follows what `b2b-service` really does: the admin is always emailed, the company only when its profile is
-  `verified` **and** has a valid `contact_email` (`companyContact()` in `functions/b2b-service/src/access.js`). `verified` + public
-  email → existing copy. `verified` without a public email → "may not reach the company directly". `unverified` (read worked, no
-  verified public profile for that exact slug) → "goes to the MedS Hub team, emailed to the company only if it has a verified profile
-  with a contact email". `unknown` (read failed) and `loading` → neutral wording with no claim about the company. Non-verified
-  states relabel the button "Send request to MedS Hub team". The server response (`company_notified`) still decides the post-submit
-  message, and the "not sent" message gives no reason. Submit stays enabled: the request is saved and the admin is emailed as before.
-- **Known server mismatch:** the server does not check `is_public`; a profile that is verified but not public (with an email) is
-  emailed even though the page shows the unverified copy. The copy is worded conditionally so it stays true; aligning the server
-  would need a `b2b-service` change + redeploy.
+  `is_public === true`. Phone and WhatsApp are hidden unless the company has also set `publish_contact_phones === true`
+  (opt-in checkbox on the company profile form, unchecked by default; existing profiles stay hidden). Each field is
+  validated (email shape, 7-15 digit phone, http(s) website without credentials); an absent or invalid field is omitted,
+  never replaced by a placeholder. No row, or nothing publishable → an empty-state message. The built-in fallback
+  profiles and browser-stored profile edits are never used for contact data.
+- **Order card copy** follows what `b2b-service` really does after this PR (code only; needs a `b2b-service` redeploy
+  to take effect): the admin is always emailed; the company is emailed only when the profile is `verified` AND
+  `is_public === true` AND has a valid `contact_email` (`companyContact()` in `functions/b2b-service/src/access.js`).
+  `verified` + public + email → existing copy. `verified` without a public email → "may not reach the company directly".
+  `unverified` (read worked, no verified public profile for that exact slug) → the company is "not yet verified on
+  MedS Hub (pending verification)"; the request goes to the MedS Hub team only and is not sent to the company. Submit
+  stays enabled. `unknown` (read failed) and `loading` → neutral wording with no claim about the company. Non-verified
+  states relabel the button "Send request to MedS Hub team". The server response (`company_notified`) still decides the
+  post-submit message, and the "not sent" message gives no reason.
+- **Manual step:** add the `publish_contact_phones` boolean (default `false`) on `industry_company_profiles` by running
+  `node scripts/provision-company-workspace-collections.mjs` (dry run), then with `--apply`. Until that attribute
+  exists, the profile form cannot save the opt-in (the update will fail on that field). Existing profiles stay hidden.
+  The `companyContact()` `is_public` check is code-only until `b2b-service` is redeployed; until then a verified but
+  non-public profile with an email may still be emailed.
 - Lookup is by the exact page slug (same slug the card sends and the server looks up), one `limit(1)` read. A directory
   slug with a hash suffix that differs from the profile's `company_slug` therefore shows the unverified copy, consistent
   with the server; alias matching is a separate change.

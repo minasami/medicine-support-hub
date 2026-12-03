@@ -51,6 +51,8 @@ export const COMPANY_WORKSPACE_COLLECTIONS = [
       s("mobile_phone", 32),
       s("whatsapp_phone", 32),
       b("whatsapp_same_as_mobile", false),
+      // Opt-in: publish mobile/WhatsApp on the public company page. Default false = hidden.
+      b("publish_contact_phones", false),
       s("therapeutic_areas", 2000),
       s("product_categories", 2000),
       s("capabilities", 2000),

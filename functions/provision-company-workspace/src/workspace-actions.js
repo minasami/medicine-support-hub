@@ -271,6 +271,9 @@ export async function updateCompanyProfile(db, account, body) {
   if (Object.prototype.hasOwnProperty.call(source, "whatsapp_same_as_mobile")) {
     patch.whatsapp_same_as_mobile = source.whatsapp_same_as_mobile === true;
   }
+  if (Object.prototype.hasOwnProperty.call(source, "publish_contact_phones")) {
+    patch.publish_contact_phones = source.publish_contact_phones === true;
+  }
   for (const key of LIST_FIELDS) {
     if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
     patch[key] = jsonList(source[key]);

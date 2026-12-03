@@ -35,6 +35,7 @@ export type PublicCompanyProfile = {
   mobile_phone: string;
   whatsapp_phone: string;
   whatsapp_same_as_mobile: boolean;
+  publish_contact_phones: boolean;
   therapeutic_areas: string[];
   product_categories: string[];
   capabilities: string[];
@@ -79,6 +80,7 @@ export function mapPublicCompanyProfile(doc: Record<string, unknown>): PublicCom
     mobile_phone: text(doc.mobile_phone),
     whatsapp_phone: text(doc.whatsapp_phone),
     whatsapp_same_as_mobile: doc.whatsapp_same_as_mobile === true,
+    publish_contact_phones: doc.publish_contact_phones === true,
     therapeutic_areas: asList(doc.therapeutic_areas),
     product_categories: asList(doc.product_categories),
     capabilities: asList(doc.capabilities),

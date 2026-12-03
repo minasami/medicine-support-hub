@@ -105,6 +105,31 @@ test("a member cannot change product_limit, status, or role", async () => {
   assert.equal(after.display_name, "Eva Pharma Ltd");
 });
 
+test("publish_contact_phones is opt-in (strict true) and defaults to hidden", async () => {
+  const db = createMemoryDatabase();
+  const teams = createMemoryTeams();
+  const workspace = await provisionWorkspace(db, teams, fields, {});
+  const profile = await db.getDocument(COLLECTIONS.profiles, workspace.profile_id);
+  assert.equal(profile.publish_contact_phones === true, false);
+  await updateCompanyProfile(db, { $id: "user-claimant", email: "rep@eva.example" }, {
+    profileId: workspace.profile_id,
+    profile: { publish_contact_phones: "true", mobile_phone: "+201000000000" },
+  });
+  let saved = await db.getDocument(COLLECTIONS.profiles, workspace.profile_id);
+  assert.equal(saved.publish_contact_phones, false);
+  assert.equal(saved.mobile_phone, "+201000000000");
+  await updateCompanyProfile(db, { $id: "user-claimant", email: "rep@eva.example" }, {
+    profileId: workspace.profile_id,
+    profile: { publish_contact_phones: true },
+  });
+  saved = await db.getDocument(COLLECTIONS.profiles, workspace.profile_id);
+  assert.equal(saved.publish_contact_phones, true);
+  const attrs = COMPANY_WORKSPACE_COLLECTIONS.find((c) => c.id === "industry_company_profiles").attrs;
+  const flag = attrs.find((a) => a.key === "publish_contact_phones");
+  assert.equal(flag.type, "boolean");
+  assert.equal(flag.default, false);
+});
+
 test("workspace collections keep a unique company slug and product identity, with no client writes", () => {
   const profiles = COMPANY_WORKSPACE_COLLECTIONS.find((collection) => collection.id === "industry_company_profiles");
   const members = COMPANY_WORKSPACE_COLLECTIONS.find((collection) => collection.id === "organization_members");

@@ -63,7 +63,7 @@ function storeWithCompany(profile = {}) {
     store.seedCatalog("medicines", { canonical_id: 20000 + i, company_slug: "acme-pharma", name_en: `Acme Product ${i}`, is_hidden: false });
   }
   store.seedCatalog("medicines", { canonical_id: 777, company_slug: "other-pharma", name_en: "Other Co Product", is_hidden: false });
-  store.seedCompany({ company_slug: "acme-pharma", display_name: "Acme Pharma", verification_status: "verified", contact_email: "orders@acme.example", team_id: "team_acme", ...profile });
+  store.seedCompany({ company_slug: "acme-pharma", display_name: "Acme Pharma", verification_status: "verified", is_public: true, contact_email: "orders@acme.example", team_id: "team_acme", ...profile });
   return store;
 }
 
@@ -102,6 +102,17 @@ test("unverified company: no company email and no company team read", async () =
   const { sent, fetchImpl } = mailer();
   const out = await handleAction(store, "submit_order_request", orderBody(), buyer, mailEnv, fetchImpl);
   assert.equal(out.company_notified, false);
+  assert.deepEqual(sent.map((m) => m.body.to[0]), ["admin@example.com"]);
+  assert.equal(store._orders[0].$permissions.length, 3);
+});
+
+test("verified but not public company: no company email and no company team read", async () => {
+  const store = storeWithCompany({ verification_status: "verified", is_public: false, contact_email: "orders@acme.example" });
+  const { sent, fetchImpl } = mailer();
+  const out = await handleAction(store, "submit_order_request", orderBody(), buyer, mailEnv, fetchImpl);
+  assert.equal(out.ok, true);
+  assert.equal(out.company_notified, false);
+  assert.equal(store._orders[0].company_verified, false);
   assert.deepEqual(sent.map((m) => m.body.to[0]), ["admin@example.com"]);
   assert.equal(store._orders[0].$permissions.length, 3);
 });
@@ -290,7 +301,11 @@ test("pure helpers", () => {
   assert.equal(isB2BAdmin({ $id: "u", labels: [] }, { B2B_ADMIN_USER_IDS: "a, u" }), true);
   assert.equal(jwtFromHeaders({ "X-Appwrite-User-JWT": "short" }), "");
   assert.equal(corsHeadersFor({ headers: { origin: "https://evil.example" } })["access-control-allow-origin"], "https://medicinesupport.app");
-  assert.deepEqual(companyContact({ verification_status: "verified", contact_email: "bad", team_id: "t1" }), { email: "", teamId: "t1", verified: true });
+  assert.deepEqual(companyContact({ verification_status: "verified", is_public: true, contact_email: "bad", team_id: "t1" }), { email: "", teamId: "t1", verified: true });
+  assert.deepEqual(companyContact({ verification_status: "verified", is_public: true, contact_email: "orders@acme.example", team_id: "t1" }), { email: "orders@acme.example", teamId: "t1", verified: true });
+  // Verified but not public: do not email or grant team read (matches the company page).
+  assert.deepEqual(companyContact({ verification_status: "verified", is_public: false, contact_email: "orders@acme.example", team_id: "t1" }), { email: "", teamId: "", verified: false });
+  assert.deepEqual(companyContact({ verification_status: "verified", contact_email: "orders@acme.example", team_id: "t1" }), { email: "", teamId: "", verified: false });
   assert.deepEqual(companyContact(null), { email: "", teamId: "", verified: false });
   assert.ok(!orderPermissions("u", "../x").some((p) => p.includes("..")));
   const now = Date.parse("2026-12-02T12:00:00Z");

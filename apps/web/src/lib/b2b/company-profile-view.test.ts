@@ -44,20 +44,35 @@ test("address prefers full_address, else city and country, no dangling commas", 
   assert.equal(toPublicCompanyContact({ ...verified, full_address: "x".repeat(500) })?.address.length, 300);
 });
 
+test("phone and WhatsApp stay hidden unless publish_contact_phones is strictly true", () => {
+  const base = { ...verified, contact_email: "info@acme.example", mobile_phone: "+20 100-000-0000", whatsapp_phone: "+20 111 222 3333" };
+  const hidden = toPublicCompanyContact({ ...base, publish_contact_phones: false });
+  assert.equal(hidden?.email, "info@acme.example");
+  assert.equal(hidden?.phone, "");
+  assert.equal(hidden?.whatsapp, "");
+  const missing = toPublicCompanyContact({ ...base, publish_contact_phones: "true" });
+  assert.equal(missing?.phone, "");
+  const omitted = toPublicCompanyContact(base);
+  assert.equal(omitted?.phone, "");
+  const shown = toPublicCompanyContact({ ...base, publish_contact_phones: true });
+  assert.equal(shown?.phone, "+20 100-000-0000");
+  assert.equal(shown?.whatsapp, "+20 111 222 3333");
+});
+
 test("whatsapp follows whatsapp_same_as_mobile; wa.me link only for explicit international numbers", () => {
-  const same = toPublicCompanyContact({ ...verified, mobile_phone: "+20 100-000-0000", whatsapp_phone: "0111 222 3333", whatsapp_same_as_mobile: true });
+  const same = toPublicCompanyContact({ ...verified, publish_contact_phones: true, mobile_phone: "+20 100-000-0000", whatsapp_phone: "0111 222 3333", whatsapp_same_as_mobile: true });
   assert.equal(same?.whatsapp, "+20 100-000-0000");
   assert.equal(same?.whatsappDigits, "201000000000");
   assert.equal(same?.phoneHref, "+201000000000");
   // A local number is shown as text but never turned into a (broken) wa.me link.
-  const local = toPublicCompanyContact({ ...verified, mobile_phone: "+20 100-000-0000", whatsapp_phone: "0111 222 3333", whatsapp_same_as_mobile: false });
+  const local = toPublicCompanyContact({ ...verified, publish_contact_phones: true, mobile_phone: "+20 100-000-0000", whatsapp_phone: "0111 222 3333", whatsapp_same_as_mobile: false });
   assert.equal(local?.whatsapp, "0111 222 3333");
   assert.equal(local?.whatsappDigits, "");
-  const zeroZero = toPublicCompanyContact({ ...verified, whatsapp_phone: "0020 100 000 0000", whatsapp_same_as_mobile: false });
+  const zeroZero = toPublicCompanyContact({ ...verified, publish_contact_phones: true, whatsapp_phone: "0020 100 000 0000", whatsapp_same_as_mobile: false });
   assert.equal(zeroZero?.whatsappDigits, "201000000000");
-  assert.equal(toPublicCompanyContact({ ...verified, whatsapp_phone: "+0020 100 000 0000", whatsapp_same_as_mobile: false })?.whatsappDigits, "");
-  assert.equal(toPublicCompanyContact({ ...verified, whatsapp_phone: "00020 100 000 0000", whatsapp_same_as_mobile: false })?.whatsappDigits, "");
-  const none = toPublicCompanyContact({ ...verified, mobile_phone: "+20 100-000-0000", whatsapp_same_as_mobile: false });
+  assert.equal(toPublicCompanyContact({ ...verified, publish_contact_phones: true, whatsapp_phone: "+0020 100 000 0000", whatsapp_same_as_mobile: false })?.whatsappDigits, "");
+  assert.equal(toPublicCompanyContact({ ...verified, publish_contact_phones: true, whatsapp_phone: "00020 100 000 0000", whatsapp_same_as_mobile: false })?.whatsappDigits, "");
+  const none = toPublicCompanyContact({ ...verified, publish_contact_phones: true, mobile_phone: "+20 100-000-0000", whatsapp_same_as_mobile: false });
   assert.equal(none?.whatsapp, "");
 });
 
@@ -113,6 +128,12 @@ test("order card copy: verified keeps existing copy; others never promise forwar
   assert.equal(seen.size, 4, "each state has its own notice");
   // The state the page starts in must make no claim about the company.
   assert.doesNotMatch(orderCardCopy("loading").notice![0], /does not have a verified|could not check/);
-  // "Not sent automatically" must never be stated unconditionally (server emails verified profiles with an email).
-  assert.match(UNVERIFIED_COMPANY_NOTICE[0], /only if the company has a verified profile/);
+  assert.match(UNVERIFIED_COMPANY_NOTICE[0], /not yet verified on MedS Hub \(pending verification\)/);
+  assert.match(UNVERIFIED_COMPANY_NOTICE[1], /غير موثّقة بعد/);
+  assert.match(UNVERIFIED_COMPANY_NOTICE[0], /goes to the MedS Hub team only and is not sent to the company/);
+  // Do not imply an in-progress review when we have no evidence of one.
+  assert.doesNotMatch(UNVERIFIED_COMPANY_NOTICE[0], /under review|being verified|verification process|we are verifying/i);
+  // unknown/loading stay conditional because the lookup may later resolve to a verified public profile.
+  assert.match(orderCardCopy("unknown").notice![0], /only if the company has a verified public profile/);
+  assert.match(orderCardCopy("loading").notice![0], /only if the company has a verified public profile/);
 });

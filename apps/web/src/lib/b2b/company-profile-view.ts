@@ -24,6 +24,8 @@ export type CompanyProfileFields = {
   mobile_phone?: unknown;
   whatsapp_phone?: unknown;
   whatsapp_same_as_mobile?: unknown;
+  /** Explicit opt-in to publish phone and WhatsApp on the public company page. Absent/false = hidden. */
+  publish_contact_phones?: unknown;
   website_url?: unknown;
 };
 
@@ -109,8 +111,11 @@ export function toPublicCompanyContact(
 ): PublicCompanyContact | null {
   if (!profile) return null;
   if (profile.verification_status !== "verified" || profile.is_public !== true) return null;
-  const phone = publicPhone(profile.mobile_phone);
-  const wa = publicPhone(profile.whatsapp_same_as_mobile === true ? profile.mobile_phone : profile.whatsapp_phone);
+  const publishPhones = profile.publish_contact_phones === true;
+  const phone = publishPhones ? publicPhone(profile.mobile_phone) : null;
+  const wa = publishPhones
+    ? publicPhone(profile.whatsapp_same_as_mobile === true ? profile.mobile_phone : profile.whatsapp_phone)
+    : null;
   const site = publicWebsite(profile.website_url);
   const address =
     clean(profile.full_address, 300) ||
@@ -131,18 +136,18 @@ export function toPublicCompanyContact(
 }
 
 export const UNVERIFIED_COMPANY_NOTICE: [string, string] = [
-  "This company does not have a verified public profile on MedS Hub yet. Your request goes to the MedS Hub team, and it is emailed to the company directly only if the company has a verified profile with a contact email. MedS Hub does not sell medicines and takes no payment.",
-  "هذه الشركة ليس لها ملف عام موثّق على MedS Hub حتى الآن. يصل طلبك إلى فريق MedS Hub، ولا يُرسل إلى الشركة مباشرة بالبريد إلا إذا كان لها ملف موثّق وبريد تواصل. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
+  "This company is not yet verified on MedS Hub (pending verification). Your request goes to the MedS Hub team only and is not sent to the company. MedS Hub does not sell medicines and takes no payment.",
+  "هذه الشركة غير موثّقة بعد على MedS Hub (بانتظار التوثيق). يصل طلبك إلى فريق MedS Hub فقط ولا يُرسل إلى الشركة. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
 ];
 
 export const UNKNOWN_COMPANY_NOTICE: [string, string] = [
-  "We could not check this company's profile status right now. Your request always goes to the MedS Hub team, and it is emailed to the company only if the company has a verified profile with a contact email. MedS Hub does not sell medicines and takes no payment.",
-  "تعذّر التحقق من حالة ملف هذه الشركة الآن. يصل طلبك دائماً إلى فريق MedS Hub، ولا يُرسل إلى الشركة بالبريد إلا إذا كان لها ملف موثّق وبريد تواصل. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
+  "We could not check this company's profile status right now. Your request goes to the MedS Hub team. It is emailed to the company only if the company has a verified public profile with a contact email. MedS Hub does not sell medicines and takes no payment.",
+  "تعذّر التحقق من حالة ملف هذه الشركة الآن. يصل طلبك إلى فريق MedS Hub، ولا يُرسل إلى الشركة بالبريد إلا إذا كان لها ملف عام موثّق وبريد تواصل. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
 ];
 
 export const LOADING_COMPANY_NOTICE: [string, string] = [
-  "Your request goes to the MedS Hub team, and it is emailed to the company only if the company has a verified profile with a contact email. MedS Hub does not sell medicines and takes no payment.",
-  "يصل طلبك إلى فريق MedS Hub، ولا يُرسل إلى الشركة بالبريد إلا إذا كان لها ملف موثّق وبريد تواصل. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
+  "Your request goes to the MedS Hub team. It is emailed to the company only if the company has a verified public profile with a contact email. MedS Hub does not sell medicines and takes no payment.",
+  "يصل طلبك إلى فريق MedS Hub، ولا يُرسل إلى الشركة بالبريد إلا إذا كان لها ملف عام موثّق وبريد تواصل. MedS Hub لا تبيع الأدوية ولا تحصّل أي مدفوعات.",
 ];
 
 export const VERIFIED_NO_EMAIL_NOTICE: [string, string] = [
