@@ -26,7 +26,7 @@ export function isListedMedicine(doc, slug) {
   return Boolean(text(doc.name_en) || text(doc.name_ar) || text(doc.product_name));
 }
 
-const sameId = (doc, canonicalId) => parseCanonicalId(doc?.canonical_id) === canonicalId;
+const sameId = (doc, canonicalId) => canonicalId != null && parseCanonicalId(doc?.canonical_id) === canonicalId;
 
 function fromMedicine(doc) {
   return { name: clip(text(doc.name_en) || text(doc.product_name) || text(doc.name_ar), 200), source: "medicines" };
@@ -56,7 +56,7 @@ export async function findPortfolioProduct(reader, companySlug, canonicalId) {
     if (!sameId(doc, canonicalId) || text(doc.company_slug).toLowerCase() !== slug) continue;
     let name = clip(text(doc.product_name), 200);
     if (!name) {
-      const row = (await reader.listMedicineById(canonicalId)).find((doc) => sameId(doc, canonicalId));
+      const row = (await reader.listMedicineById(canonicalId)).find((row2) => sameId(row2, canonicalId));
       name = row ? fromMedicine(row).name : "";
     }
     if (name) return { name, canonical_id: canonicalId, source: "relationships" };
