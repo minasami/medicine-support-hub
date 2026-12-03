@@ -347,9 +347,11 @@ export function adminOnlyPermissions() {
   return [`read("team:${REVIEWER_TEAM_ID}")`, 'read("label:admin")'];
 }
 
-/** A company is only emailed / given team read when its public profile is verified. */
+/** A company is only emailed / given team read when its profile is verified AND public. */
 export function companyContact(profile) {
-  if (!profile || profile.verification_status !== "verified") return { email: "", teamId: "", verified: false };
+  if (!profile || profile.verification_status !== "verified" || profile.is_public !== true) {
+    return { email: "", teamId: "", verified: false };
+  }
   const email = normalizeEmail(profile.contact_email);
   return {
     email: /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(email) && email.length <= 254 ? email : "",

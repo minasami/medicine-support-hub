@@ -14,7 +14,13 @@ import {
 } from "lucide-react";
 import { EntitySocialPanel } from "@/components/entity-social-panel";
 import { B2BOrderRequestCard } from "@/components/b2b-order-request-card";
+import { CompanyContactCard } from "@/components/company-contact-card";
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { toPublicCompanyContact, type CompanyProfileState, type PublicCompanyContact } from "@/lib/b2b/company-profile-view";
+import { lookupPublicCompanyProfile } from "@/lib/company-workspace-catalog";
+import { loadCompanyMedicinesPage } from "@/lib/company-workspace-catalog";
+import { mergePortfolioRows } from "@/lib/company-verified-portfolio";
+import { loadCompanyVerifiedProductsPage } from "@/lib/company-verified-portfolio-cloud";
 import { PublicKnowledgePanel } from "@/components/public-knowledge-panel";
 import { ShareContributeActions } from "@/components/share-contribute-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -62,7 +68,24 @@ export default function EvaPharmaCompanyPage() {
   const source = getFallbackSourceProfile("eva-pharma")!;
   const official = getFallbackOfficialProfile("eva-pharma")!;
   const [products, setProducts] = useState<ProductRow[]>([]);
+  // B2B pilot only: one capped Appwrite read of the verified + public profile (never the static fallback above).
+  const [profileState, setProfileState] = useState<CompanyProfileState>("loading");
+  const [publicContact, setPublicContact] = useState<PublicCompanyContact | null>(null);
+  useEffect(() => {
+    if (!B2B_PILOT_ON) return;
+    let cancelled = false;
+    void lookupPublicCompanyProfile("eva-pharma").then((lookup) => {
+      if (cancelled) return;
+      setProfileState(lookup.state);
+      setPublicContact(toPublicCompanyContact(lookup.profile));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [query, setQuery] = useState("");
+  // B2B order picker only: live products that can pass the server portfolio check.
+  const [ownProducts, setOwnProducts] = useState<Array<{ id: string; product_name: string }>>([]);
   const [loading, setLoading] = useState(true);
 
   usePageSeo({
@@ -75,6 +98,31 @@ export default function EvaPharmaCompanyPage() {
     keywords:
       "EVA Pharma, Eva Pharma, Egyptian pharmaceutical company, medicine portfolio",
   });
+
+  useEffect(() => {
+    if (!B2B_PILOT_ON) return;
+    let cancelled = false;
+    // Two capped reads by the indexed company_slug: own approved products + the live public catalog.
+    // (The list shown on this page comes from the bundled dataset, whose ids cannot be verified server-side.)
+    Promise.all([
+      loadCompanyVerifiedProductsPage("eva-pharma", 0, 100).catch(() => null),
+      loadCompanyMedicinesPage("eva-pharma", 0, 100).catch(() => null),
+    ]).then(([own, live]) => {
+      if (cancelled) return;
+      const toRow = (row: { canonical_id: number | null; product_name: string }) => ({
+        canonical_id: row.canonical_id,
+        product_name: row.product_name,
+      });
+      setOwnProducts(
+        mergePortfolioRows((own?.products ?? []).map(toRow), (live?.products ?? []).map(toRow)).rows
+          .filter((row) => row.canonical_id != null)
+          .map((row) => ({ id: String(row.canonical_id), product_name: row.product_name })),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -328,11 +376,14 @@ export default function EvaPharmaCompanyPage() {
       </section>
 
       {B2B_PILOT_ON ? (
-        <div className="mt-8">
+        <div className="mt-8 space-y-6">
+          <CompanyContactCard contact={publicContact} state={profileState} />
           <B2BOrderRequestCard
             companySlug="eva-pharma"
             companyName={official.display_name}
-            products={products.map((p) => ({ id: String(p.id || ""), name: p.product_name }))}
+            companyState={profileState}
+            companyHasPublicEmail={Boolean(publicContact?.email)}
+            products={ownProducts.map((p) => ({ id: p.id, name: p.product_name }))}
           />
         </div>
       ) : null}

@@ -40,6 +40,39 @@ contract with each company.
 
 No existing route is changed. The two new routes and the card exist only when the flag is `true`.
 
+## Company contact block and unverified-company copy
+
+Behind the same flag. `apps/web/src/lib/b2b/company-profile-view.ts` (pure, tested with `pnpm run test:b2b-company-profile`).
+
+- **Contact block** (`company-contact-card.tsx`, on `/companies/:slug` and `/companies/eva-pharma`): address, email
+  and website from the Appwrite `industry_company_profiles` row, **only** when `verification_status === "verified"` AND
+  `is_public === true`. Phone and WhatsApp are hidden unless the company has also set `publish_contact_phones === true`
+  (opt-in checkbox on the company profile form, unchecked by default; existing profiles stay hidden). Each field is
+  validated (email shape, 7-15 digit phone, http(s) website without credentials); an absent or invalid field is omitted,
+  never replaced by a placeholder. No row, or nothing publishable → an empty-state message. The built-in fallback
+  profiles and browser-stored profile edits are never used for contact data.
+- **Order card copy** follows what `b2b-service` really does after this PR (code only; needs a `b2b-service` redeploy
+  to take effect): the admin is always emailed; the company is emailed only when the profile is `verified` AND
+  `is_public === true` AND has a valid `contact_email` (`companyContact()` in `functions/b2b-service/src/access.js`).
+  `verified` + public + email → existing copy. `verified` without a public email → "may not reach the company directly".
+  `unverified` (read worked, no verified public profile for that exact slug) → the company is "not yet verified on
+  MedS Hub (pending verification)"; the request goes to the MedS Hub team only and is not sent to the company. Submit
+  stays enabled. `unknown` (read failed) and `loading` → neutral wording with no claim about the company. Non-verified
+  states relabel the button "Send request to MedS Hub team". The server response (`company_notified`) still decides the
+  post-submit message, and the "not sent" message gives no reason.
+- **Manual steps (do not run until approved; order matters):**
+  1. Add the `publish_contact_phones` boolean (default `false`) on `industry_company_profiles`:
+     `node scripts/provision-company-workspace-collections.mjs` (dry run), then with `--apply`.
+  2. Redeploy `provision-company-workspace` (code only) so the function can persist the opt-in. Until this
+     redeploy, checking the box and saving will succeed but the flag will be dropped (the numbers stay hidden).
+  3. Redeploy `b2b-service` (code only) so `companyContact()` requires `is_public`. Until this redeploy, a
+     verified but non-public profile with an email may still be emailed.
+  The profile form only sends `publish_contact_phones` when the checkbox changed, so ordinary profile saves
+  keep working before step 1. Existing profiles stay hidden until a company opts in after steps 1–2.
+- Lookup is by the exact page slug (same slug the card sends and the server looks up), one `limit(1)` read. A directory
+  slug with a hash suffix that differs from the profile's `company_slug` therefore shows the unverified copy, consistent
+  with the server; alias matching is a separate change.
+
 ## Actions (`b2b-service`)
 
 | Action | Who | Notes |
@@ -97,7 +130,16 @@ function enables them (stored with `product_source = "free_text"`, no id); the w
 
 **Known gap:** the bundled static dataset (`/data/egyptian-medicines-dataset.json`) is a browser-only
 fallback for the company page. A product that exists only there is not in Appwrite and is rejected.
-The card offers only products with a numeric catalog id.
+The card offers only products with a numeric catalog id, and (with the pilot on) never offers rows that
+came from the bundled dataset (their ids can collide with other live products).
+
+**What the order picker lists (pilot on).** The company page (`entity-detail.tsx`) and the EVA page list, in
+this order: (1) the company's own approved products (`company_verified_medicine_products`, `status = active`,
+read by the indexed `company_slug`, 100 per page, "Load more" pages on), then (2) the live public catalog
+(`medicine_company_relationships`, else `medicines` by `company_slug`, unchanged). A product that is in both
+is listed once, by `canonical_id` (the identity the server check uses), as the company's own row (it keeps the
+public price). The public catalog is the fallback when the own portfolio is empty. With the pilot off the page
+makes no extra read and shows what it showed before. The server check is unchanged.
 
 ## Permissions
 

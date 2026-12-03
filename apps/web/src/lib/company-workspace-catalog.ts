@@ -36,6 +36,7 @@ export type PublicCompanyProfile = {
   mobile_phone: string;
   whatsapp_phone: string;
   whatsapp_same_as_mobile: boolean;
+  publish_contact_phones: boolean;
   therapeutic_areas: string[];
   product_categories: string[];
   capabilities: string[];
@@ -80,6 +81,7 @@ export function mapPublicCompanyProfile(doc: Record<string, unknown>): PublicCom
     mobile_phone: text(doc.mobile_phone),
     whatsapp_phone: text(doc.whatsapp_phone),
     whatsapp_same_as_mobile: doc.whatsapp_same_as_mobile === true,
+    publish_contact_phones: doc.publish_contact_phones === true,
     therapeutic_areas: asList(doc.therapeutic_areas),
     product_categories: asList(doc.product_categories),
     capabilities: asList(doc.capabilities),
@@ -91,9 +93,17 @@ export function mapPublicCompanyProfile(doc: Record<string, unknown>): PublicCom
   };
 }
 
-export async function fetchPublicCompanyProfile(companySlug: string): Promise<PublicCompanyProfile | null> {
+export type PublicCompanyProfileLookup =
+  | { state: "verified"; profile: PublicCompanyProfile }
+  /** The read worked and found no verified + public profile for this exact slug. */
+  | { state: "unverified"; profile: null }
+  /** The read failed: nothing is known about the company. */
+  | { state: "unknown"; profile: null };
+
+/** Same read as fetchPublicCompanyProfile (one capped query), but tells "no profile" from "read failed". */
+export async function lookupPublicCompanyProfile(companySlug: string): Promise<PublicCompanyProfileLookup> {
   const slug = companySlug.trim().toLowerCase();
-  if (!slug) return null;
+  if (!slug) return { state: "unverified", profile: null };
   try {
     const result = await databases.listDocuments(DATABASE_ID, WORKSPACE_COLLECTIONS.profiles, [
       Query.equal("company_slug", slug),
@@ -102,11 +112,13 @@ export async function fetchPublicCompanyProfile(companySlug: string): Promise<Pu
       Query.limit(1),
     ]);
     const doc = result.documents[0] as unknown as Record<string, unknown> | undefined;
-    if (!doc) return null;
+    if (!doc) return { state: "unverified", profile: null };
     const profile = mapPublicCompanyProfile(doc);
-    return profile.verification_status === "verified" && profile.is_public ? profile : null;
+    return profile.verification_status === "verified" && profile.is_public === true
+      ? { state: "verified", profile }
+      : { state: "unverified", profile: null };
   } catch {
-    return null;
+    return { state: "unknown", profile: null };
   }
 }
 
@@ -140,6 +152,11 @@ export async function fetchPublicCompanyProfileResolved(companySlug: string): Pr
         .filter((profile) => profile.is_public && profile.verification_status === "verified"),
     };
   });
+}
+
+
+export async function fetchPublicCompanyProfile(companySlug: string): Promise<PublicCompanyProfile | null> {
+  return (await lookupPublicCompanyProfile(companySlug)).profile;
 }
 
 export async function fetchVerifiedCompaniesBySlugs(slugs: string[]): Promise<PublicCompanyProfile[]> {
