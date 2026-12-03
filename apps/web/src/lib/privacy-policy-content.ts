@@ -50,6 +50,7 @@ export const SECTIONS: Section[] = [
       ["Prescriptions and orders (health data, which is sensitive): only if you use the optional prescription feature. Prescription photos; the medicines, doses, frequency and duration read from them; your edits; the pharmacy you choose; quotes, prices and order status; and chat messages and attachments in an order. The medicine catalog works without this feature.", "الروشتات والطلبات (بيانات صحية، وهي حساسة): فقط إذا استخدمت خاصية الروشتة الاختيارية. صور الروشتات، والأدوية والجرعات وعدد المرات والمدة المستخرجة منها، وتعديلاتك، والصيدلية التي تختارها، وعروض الأسعار والأسعار وحالة الطلب، ورسائل المحادثة والمرفقات داخل الطلب. يعمل دليل الأدوية بدون هذه الخاصية."],
       ["Pharmacy team members: name, email, the pharmacy you work for, and the quotes and messages you send.", "أعضاء فرق الصيدليات: الاسم والبريد الإلكتروني والصيدلية التي تعمل بها وعروض الأسعار والرسائل التي ترسلها."],
       ["B2B pilot (pharmacies and distributors): see section 3f.", "تجربة B2B (الصيدليات والمخازن): راجع القسم ٣و."],
+      ["Employer job posts (MedS Hub Jobs): see section 3g.", "منشورات وظائف أصحاب العمل (وظائف MedS Hub): انظر القسم ٣ز."],
       ["Support email you send us, and security logs of the service (for example IP address and time of requests).", "رسائل الدعم التي ترسلها إلينا، وسجلات أمان الخدمة (مثل عنوان IP ووقت الطلبات)."],
       ["Text reading: the app reads text from a prescription photo on your phone (Google ML Kit) or in your browser (Tesseract.js) before the photo is uploaded.", "قراءة النص: يقرأ التطبيق نص الروشتة من الصورة على هاتفك (Google ML Kit) أو في متصفحك (Tesseract.js) قبل رفع الصورة."],
     ] }],
@@ -105,6 +106,7 @@ export const SECTIONS: Section[] = [
           [["Resend", "Resend"], ["Sending emails (B2B request emails to administrators and companies; company workspace notices)", "إرسال رسائل البريد (رسائل طلبات B2B للمشرفين والشركات وإشعارات مساحات الشركات)"], ["Recipient email address and the email content, which for a B2B request includes the business details in section 3f", "عنوان البريد الإلكتروني للمستلم ومحتوى الرسالة، وهو في طلب B2B يشمل بيانات النشاط الواردة في القسم ٣و"], ["United States (Resend is a US company)", "الولايات المتحدة (Resend شركة أمريكية)"]],
           [["Google (Sign-In, Firebase push)", "Google (تسجيل الدخول، إشعارات Firebase)"], ["Optional Google Sign-In; push notifications on Android", "تسجيل الدخول بـ Google اختيارياً؛ إشعارات الدفع على أندرويد"], ["Your Google account identity (name, email) if you sign in with Google; push token", "هوية حساب Google (الاسم والبريد) إذا سجّلت الدخول به؛ ورمز الإشعارات"], ["Global, including the United States", "عالمي بما في ذلك الولايات المتحدة"]],
           [["Google Cloud Vertex AI (switched off today)", "Google Cloud Vertex AI (غير مفعّل حالياً)"], ["Optional server-side prescription reading assistant. The code supports it, but no Google credentials are set on our server, so it is off and nothing from a prescription is sent to Google by our server. If we ever switch it on, this table and the consent text change first", "مساعد قراءة الروشتات الاختياري على الخادم. يدعمه الكود، لكن لا توجد بيانات اعتماد Google مضبوطة على خادمنا، لذلك هو متوقف ولا يرسل خادمنا أي شيء من الروشتات إلى Google. وإذا فعّلناه يوماً فسيتغير هذا الجدول ونص الموافقة أولاً"], ["None today. If it were switched on: the text read from a prescription, not the photo", "لا شيء حالياً. وإذا فُعِّل: النص المقروء من الروشتة وليس الصورة"], ["United States (us-central1), only if switched on", "الولايات المتحدة (us-central1)، فقط إذا فُعِّل"]],
+          [["Amazon Web Services (catalog and search APIs)", "Amazon Web Services (واجهات الكتالوج والبحث)"], ["Medicine catalog and search for the website", "كتالوج الأدوية والبحث للموقع"], ["The medicine search text you type", "نص البحث عن الأدوية الذي تكتبه"], ["United States (us-east-1)", "الولايات المتحدة (us-east-1)"]],
           [["Google Tag Manager and Google measurement tags (web only)", "Google Tag Manager ووسوم قياس Google (للموقع فقط)"], ["Website analytics, only after you press Accept on the analytics notice (section 3d)", "تحليلات الموقع، فقط بعد قبولك ملفات تعريف الارتباط التحليلية (القسم ٣د)"], ["Page addresses, IP address, browser and device details, on-site interactions", "عناوين الصفحات وعنوان IP وبيانات المتصفح والجهاز والتفاعلات داخل الموقع"], ["Global, including the United States", "عالمي بما في ذلك الولايات المتحدة"]],
           [["Google AdMob and RevenueCat (Android app, where ads are on)", "Google AdMob وRevenueCat (تطبيق أندرويد حيث تكون الإعلانات مفعّلة)"], ["Non-personalized ads on public pages; ad measurement", "إعلانات غير مخصصة في الصفحات العامة؛ وقياس الإعلانات"], ["Device and advertising identifiers, approximate location from IP, ad interactions. No prescription, order or health data", "معرّفات الجهاز والإعلانات والموقع التقريبي من IP والتفاعل مع الإعلانات. دون بيانات روشتات أو طلبات أو بيانات صحية"], ["United States", "الولايات المتحدة"]],
         ] },
@@ -119,8 +121,8 @@ export const SECTIONS: Section[] = [
     title: ["3a. Transfer Outside Egypt", "٣أ. نقل البيانات خارج مصر"],
     blocks: [
       p(
-        "Our providers are outside Egypt. When you use the app, your data goes to: Appwrite Cloud in Frankfurt, Germany (EU), which also serves the website; Resend in the United States (email notices for company and B2B requests only; Resend does not receive prescriptions); and Google if you sign in with Google, receive push notifications, or accept the analytics notice. Our server-side prescription reader is off, so nothing from a prescription goes to Google from our server.",
-        "مقدّمو خدماتنا خارج مصر. وعند استخدامك للتطبيق تذهب بياناتك إلى: Appwrite Cloud في فرانكفورت بألمانيا (الاتحاد الأوروبي)، وهي تقدّم الموقع أيضاً؛ وResend في الولايات المتحدة (رسائل إشعارات طلبات الشركات وB2B فقط؛ وResend لا تستلم الروشتات)؛ وGoogle إذا سجّلت الدخول بحساب Google أو استلمت إشعارات الدفع أو قبلت إشعار التحليلات. وقارئ الروشتات على خادمنا متوقف، لذلك لا يذهب أي شيء من الروشتات إلى Google من خادمنا.",
+        "Our providers are outside Egypt. When you use the app, your data goes to: Appwrite Cloud in Frankfurt, Germany (EU), which also serves the website; Resend in the United States (email notices for company and B2B requests only; Resend does not receive prescriptions); Amazon Web Services in the United States (the medicine search text you type); and Google if you sign in with Google, receive push notifications, or accept the analytics notice. Our server-side prescription reader is off, so nothing from a prescription goes to Google from our server.",
+        "مقدّمو خدماتنا خارج مصر. وعند استخدامك للتطبيق تذهب بياناتك إلى: Appwrite Cloud في فرانكفورت بألمانيا (الاتحاد الأوروبي)، وهي تقدّم الموقع أيضاً؛ وResend في الولايات المتحدة (رسائل إشعارات طلبات الشركات وB2B فقط؛ وResend لا تستلم الروشتات)؛ وAmazon Web Services في الولايات المتحدة (نص البحث عن الأدوية الذي تكتبه)؛ وGoogle إذا سجّلت الدخول بحساب Google أو استلمت إشعارات الدفع أو قبلت إشعار التحليلات. وقارئ الروشتات على خادمنا متوقف، لذلك لا يذهب أي شيء من الروشتات إلى Google من خادمنا.",
       ),
       p(
         "This transfer happens only if you give a separate, explicit consent for it. The box is unticked by default and you cannot upload a prescription without ticking it. Using the app or accepting this policy is not that consent. You can withdraw it at any time with Withdraw consent on your Account page, or by email. When you withdraw, we stop transferring new data and the features that need it, such as uploading prescriptions and sending orders, stop working until you consent again. Withdrawing does not delete data already uploaded (use account deletion for that) and does not undo work a pharmacy already did.",
@@ -201,8 +203,42 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    id: "jobs",
+    title: ["3g. MedS Hub Jobs: Employers", "٣ز. وظائف MedS Hub: أصحاب العمل"],
+    blocks: [
+      p(
+        "This section applies only if you post a job through MedS Hub Jobs (employer posting, when it is open). Browsing /jobs needs no account and shows only approved posts.",
+        "ينطبق هذا القسم فقط إذا نشرت وظيفة عبر وظائف MedS Hub (نشر الوظائف لأصحاب العمل، عندما يكون متاحاً). تصفح /jobs لا يحتاج حساباً ولا يعرض إلا الوظائف المعتمدة.",
+      ),
+      p(
+        "What we collect when you post a job: company name, your contact name and contact email, job title, city, up to 8 requirements, employment type and workplace type, and your signed-in account (including its email). We also record that you ticked the consent box, with the time and the version of the notice, and the hiring terms you accepted (15% of the hired person's first month's salary, only after a confirmed hire).",
+        "ما نجمعه عند نشرك وظيفة: اسم الشركة، واسم المسؤول وبريده الإلكتروني، والمسمى الوظيفي، والمدينة، وحتى ٨ متطلبات، ونوع التوظيف ونوع مكان العمل، وحسابك المسجَّل دخوله (بما فيه بريده الإلكتروني). ونسجّل أيضاً أنك علّمت مربع الموافقة، مع الوقت ونسخة الإشعار، وشروط التوظيف التي قبلتها (١٥٪ من راتب الشهر الأول للشخص الذي يتم توظيفه، وبعد تأكيد التوظيف فقط).",
+      ),
+      p(
+        "Who sees it: your contact name and email are visible only to MedS Hub administrators, who use them to review the post and follow up about it. They are not shown on /jobs, and you cannot read them back in the app. Nothing is published until an administrator approves it, one post at a time.",
+        "من يراها: اسم المسؤول وبريده لا يراهما إلا مديرو MedS Hub، ويستخدمونهما لمراجعة الوظيفة والتواصل بشأنها. ولا يظهران في /jobs، ولا يمكنك قراءتهما مرة أخرى داخل التطبيق. ولا يُنشر أي شيء حتى يوافق عليه أحد المديرين، وظيفة بوظيفة.",
+      ),
+      p(
+        "What becomes public if a post is approved: company name, job title, city, requirements, employment type and workplace type. It shows on /jobs for 60 days, then it stops showing. We keep the record after that. We do not delete it automatically.",
+        "ما يصبح عاماً إذا اعتُمدت الوظيفة: اسم الشركة والمسمى الوظيفي والمدينة والمتطلبات ونوع التوظيف ونوع مكان العمل. وتظهر في /jobs لمدة ٦٠ يوماً ثم تتوقف عن الظهور. ونحتفظ بالسجل بعد ذلك. ولا نحذفه تلقائياً.",
+      ),
+      p(
+        "If a post is rejected, it is not published. We keep your contact details for up to 12 months, then remove them on request or in our next manual cleanup. There is no automatic deletion yet.",
+        "إذا رُفضت الوظيفة فلا تُنشر. ونحتفظ ببيانات التواصل حتى ١٢ شهراً، ثم نزيلها عند الطلب أو في أول تنظيف يدوي. ولا يوجد حذف تلقائي حتى الآن.",
+      ),
+      p(
+        "Candidates: applying through MedS Hub is not open. We do not collect applications or candidate data for these posts. We take no payment for posting, and no invoice or charge is created; the hiring terms are stored as text on your post.",
+        "المرشحون: التقديم عبر MedS Hub غير متاح. ولا نجمع طلبات تقديم أو بيانات مرشحين لهذه الوظائف. ولا نأخذ أي مقابل على نشر الوظيفة، ولا تُنشأ أي فاتورة أو خصم؛ وتُحفظ شروط التوظيف كنص على وظيفتك.",
+      ),
+      p(
+        "Our provider for this data is Appwrite Cloud in Frankfurt, Germany. We rely on your consent (the box on the form). To withdraw consent, ask us to remove your details, or have a post taken off /jobs, email minasamitawfiksaad@gmail.com. We answer within 30 days.",
+        "مقدّم الخدمة لهذه البيانات هو Appwrite Cloud في فرانكفورت بألمانيا. ونعتمد على موافقتك (المربع في النموذج). ولسحب الموافقة أو طلب إزالة بياناتك أو إزالة وظيفة من /jobs راسلنا على minasamitawfiksaad@gmail.com. ونرد خلال ٣٠ يوماً.",
+      ),
+    ],
+  },
+  {
     id: "security",
-    title: ["3g. Security and Breaches", "٣ز. الأمان والاختراقات"],
+    title: ["3h. Security and Breaches", "٣ح. الأمان والاختراقات"],
     blocks: [
       p(
         "Data is encrypted in transit (HTTPS/TLS). Each user can reach only their own records, pharmacy teams can reach only their own orders, and only MedS Hub administrators can reach more, and only as needed to run the service. No method of storage or transfer is completely safe, so we cannot promise absolute security.",

@@ -101,8 +101,8 @@ export default function PrivacyPolicyPage() {
 
         {SECTIONS.map((section) => (
           <Fragment key={section.id}>
-            {/* 3f (B2B pilot, renders only when the flag is on) sits between 3e and 3g */}
-            {section.id === "security" ? <B2BPrivacySection /> : null}
+            {/* 3f (B2B pilot, renders only when the flag is on) sits between 3e and 3g (jobs) */}
+            {section.id === "jobs" ? <B2BPrivacySection /> : null}
             <section id={section.id} className="space-y-3 scroll-mt-28">
               <h2 className="text-lg font-bold text-foreground">{t(...section.title)}</h2>
               {section.blocks.map((block, index) => renderBlock(block, index, t))}
