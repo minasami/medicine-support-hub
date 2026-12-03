@@ -10,6 +10,7 @@ import {
   summarizeCompanyMedicinesPage,
   type CompanyPortfolioRow,
 } from "@/lib/company-portfolio";
+import { resolveProfileWithReads, type AliasVia } from "@/lib/b2b/company-slug-alias";
 
 const DATABASE_ID = import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_support_hub";
 
@@ -120,6 +121,39 @@ export async function lookupPublicCompanyProfile(companySlug: string): Promise<P
     return { state: "unknown", profile: null };
   }
 }
+
+export type ResolvedPublicCompanyProfile = { profile: PublicCompanyProfile; via: AliasVia };
+
+/**
+ * Verified public profile for a company page slug that may be an alias of the profile's canonical
+ * `company_slug` (hash-suffixed directory slug, or the compact route slug). B2B pilot only.
+ *
+ * At most two capped reads (exact + hash-stem on the unique company_slug index, then, unless the slug was
+ * exact, a startsWith prefix read capped at 25). Ambiguous matches, full prefix pages and any read error give null:
+ * there is NO fallback company. The result is a UX hint; b2b-service resolves the slug again on the
+ * server and never trusts this value.
+ */
+export async function fetchPublicCompanyProfileResolved(companySlug: string): Promise<ResolvedPublicCompanyProfile | null> {
+  return resolveProfileWithReads<PublicCompanyProfile>(companySlug, async (query) => {
+    const result = await databases.listDocuments(DATABASE_ID, WORKSPACE_COLLECTIONS.profiles, [
+      "slugs" in query
+        ? Query.equal("company_slug", query.slugs)
+        : query.prefixes.length === 1
+          ? Query.startsWith("company_slug", query.prefixes[0])
+          : Query.or(query.prefixes.map((prefix) => Query.startsWith("company_slug", prefix))),
+      Query.equal("verification_status", "verified"),
+      Query.equal("is_public", true),
+      Query.limit("slugs" in query ? query.slugs.length : query.limit),
+    ]);
+    return {
+      fetched: result.documents.length,
+      rows: result.documents
+        .map((doc) => mapPublicCompanyProfile(doc as unknown as Record<string, unknown>))
+        .filter((profile) => profile.is_public && profile.verification_status === "verified"),
+    };
+  });
+}
+
 
 export async function fetchPublicCompanyProfile(companySlug: string): Promise<PublicCompanyProfile | null> {
   return (await lookupPublicCompanyProfile(companySlug)).profile;

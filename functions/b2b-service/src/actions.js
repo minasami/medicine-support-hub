@@ -25,6 +25,7 @@ import {
 } from "./access.js";
 import { adminInbox, sendOrderEmail } from "./notify.js";
 import { resolveOrderProduct } from "./portfolio.js";
+import { resolveOrderCompany, stemMatchEnabled } from "./slug-alias.js";
 
 const pageSize = (value, max = 50) => Math.max(1, Math.min(max, Number.parseInt(String(value ?? ""), 10) || 25));
 
@@ -77,9 +78,18 @@ async function submitOrder(store, body, account, env, fetchImpl) {
   const user = requireUser(account);
   if (isHoneypotTripped(body)) throw new B2BError(400, "The request could not be sent.");
   const shape = validateOrder(body);
+  // The company is resolved here, from Appwrite, whatever slug the browser sent (canonical, hashed
+  // directory slug or compact route slug). Ambiguous or unmatched slugs resolve to no profile, which
+  // means "unverified": the request goes to the MedS Hub admin only (see slug-alias.js).
+  const hasPageSlug = body?.page_slug !== undefined && body?.page_slug !== null && body?.page_slug !== "";
+  if (hasPageSlug && (typeof body.page_slug !== "string" || !safeSlug(body.page_slug))) throw new B2BError(400, "Unknown company. / شركة غير معروفة.");
+  const company = await resolveOrderCompany(store, shape.company_slug, hasPageSlug ? body.page_slug : "", { stemMatch: stemMatchEnabled(env) });
+  const profile = company.profile;
   // Server-side portfolio check before anything is saved (including the first-time registration):
   // the stored product name and id come from the company's portfolio in Appwrite, not from the client.
-  const order = { ...shape, ...(await resolveOrderProduct(store, shape, env)) };
+  const scoped = { ...shape, company_slug: company.slug || shape.company_slug, company_slugs: company.slugs };
+  const { company_slugs: _slugs, ...base } = scoped;
+  const order = { ...base, ...(await resolveOrderProduct(store, scoped, env)) };
   const recent = await store.listOrdersByBuyer(user.$id, 10);
   checkRateLimit(recent, order, store.now());
 
@@ -108,7 +118,6 @@ async function submitOrder(store, body, account, env, fetchImpl) {
     city: buyer.city,
   };
 
-  const profile = await store.getCompanyBySlug(order.company_slug);
   const contact = companyContact(profile);
   const saved = await store.createOrder(
     {

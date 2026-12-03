@@ -329,3 +329,49 @@ does not recall it.
 **After a legal review** that changes any public retention wording, bump the consent versions
 as in the Consent record section and re-run the version-hash test. Until then, leave the live
 consent copy unchanged.
+
+## Company slug aliases (hashed / compact slugs)
+
+A company page can be reached with a slug that is not the profile's canonical
+`industry_company_profiles.company_slug`. Where those slugs come from:
+
+- `seoEntitySlug(name)` (`apps/web/src/lib/seo-entities.ts`) = `<name lower-cased, non letters/digits -> "-">-<FNV-1a(name) base 36, first 7 chars>`
+  (hash-suffixed directory slugs such as `eva-pharma-1a2b3c4`; the hash is 5-7 characters, never 8);
+- the compact SEO route slug (`cleanCompanyRouteSlug`: hash removed, only `[a-z0-9]`, e.g. `evapharma`);
+- admin-approved `company_directory_overrides` rows with `override_kind = "alias"` (`company_slug` -> `canonical_slug`).
+
+`submit_order_request` now resolves the company **on the server** (`functions/b2b-service/src/slug-alias.js`), whatever the
+browser sent. Order of precedence: exact canonical slug (never re-mapped) > admin alias override (single hop, target profile must
+exist) > hash-verified (the slug is exactly `seoEntitySlug(display_name)`; upper/lower-case variants tried; letters-only and short
+hashes included) > key match (same letters/digits; a hash suffix on at most one side, or the same hash on both). For key matching a
+hash suffix is 6-7 chars of `[a-z0-9]` containing a digit.
+
+Fail-safe: two or more matching profiles (collision), a full 25-row prefix page, keys shorter than 3 characters, different hash suffixes,
+substring look-alikes (`soulpharmacy` is not `soul-pharma`), and an alias override that is conflicting, dangling (target profile missing) or
+capped all resolve to **no company**: the request is recorded unverified (`company_verified:false`, admin email only, no company team read
+access). There is no fallback company. A failed Appwrite read of the profiles is not swallowed: the request errors instead of being
+silently recorded as unverified (only a missing overrides collection, HTTP 404, counts as "no overrides"; any other overrides read error also fails the request).
+The card also sends `page_slug` (only when it differs); the server resolves both slugs and keeps the browser's mapping only if it
+reproduces it. Orders are stored under the **canonical** slug, so the company screen and the duplicate guard see one company.
+
+Reads (all capped, no scans): `industry_company_profiles` equal on `company_slug` (unique index) up to 5 slugs; then, unless the slug was
+exact, one `or(startsWith(company_slug, ...))` read limit 25 over the first three letters/digits in all four hyphen placements
+(`eva`, `e-va`, `ev-a`, `e-v-a`, so `al-noor` and `alnoor` are both seen); `company_directory_overrides` equal on `company_slug` limit 5
+(optional). The portfolio check runs for at most 3 slugs: the canonical slug, the alias the request arrived with, and the page slug (the
+last only when the server reproduced the mapping).
+
+Browser: with the B2B flag on, `entity-detail` looks the profile up through `fetchPublicCompanyProfileResolved` (same rules, verified
+public profiles only, at most two capped reads, no admin overrides because that function requires sign-in) and the order card sends the
+profile's canonical slug plus `page_slug` (`b2bCardCompany`). The built-in Soul Pharma / Eva encyclopedia fallbacks are never used as a
+B2B company. The browser result is a hint; the server never trusts it. With the flag off nothing changes.
+
+**Heuristic risk and switch.** Stripping a hash-looking suffix without verifying it against the display name is a heuristic: a code
+such as `eva-pharma-branch1` also looks like a hash and resolves to `eva-pharma`. If the directory contains such slugs, set the function
+variable `B2B_SLUG_ALIAS_STEM_MATCH=false`: overrides, hash-verified and hyphen/compact (no hash) matching keep working, unverified suffix
+stripping stops. Default is on. The browser copy has no such switch: with the switch off the page may still show the matched profile, but the server records the request as unverified (and the portfolio check can reject products it does not find under the page slug).
+
+Known limits: a directory slug that differs from the profile slug by more than hash/hyphens (for example a longer legal name) is not
+guessed; add an alias override for it in the existing company-directory admin. Numeric directory ids (`-112`) are not treated as
+hashes. Two profiles with the same display name under unrelated slugs are not detected by the hash tier. Orders already stored under an
+alias slug are not re-keyed (the company screen lists by canonical slug). Production data could not be sampled: the only public
+profile is `meds-hub-test-co-qa` and `/entity-directory.json` is empty, so real hashed slugs were not observed.
