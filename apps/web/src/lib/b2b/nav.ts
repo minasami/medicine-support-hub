@@ -13,7 +13,7 @@ export const DEAD_ADMIN_MARKETPLACE_PATH = "/admin/marketplace";
 
 export const B2B_PUBLIC_NAV = {
   href: B2B_REGISTER_PATH,
-  labelEn: "B2B orders",
+  labelEn: "B2B order requests",
   labelAr: "طلبات التوريد",
 } as const;
 
@@ -34,6 +34,18 @@ export const B2B_DISCOVERY_COPY = {
 
 export function publicB2bNavItem(enabled: boolean) {
   return enabled ? { ...B2B_PUBLIC_NAV } : null;
+}
+
+/** Insert `extra` after `afterId` when it is provided; otherwise return a copy of items. */
+export function insertAfterId<T extends { id: string }>(
+  items: readonly T[],
+  afterId: string,
+  extra: T | null,
+): T[] {
+  if (!extra) return [...items];
+  const index = items.findIndex((item) => item.id === afterId);
+  if (index < 0) return [...items, extra];
+  return [...items.slice(0, index + 1), extra, ...items.slice(index + 1)];
 }
 
 /** Company-team inbox. Not for the public top nav — only account / workspace. */

@@ -29,6 +29,7 @@ import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import {
   B2B_DISCOVERY_COPY,
   B2B_PUBLIC_NAV,
+  insertAfterId,
   replaceDeadMarketplaceHref,
 } from "@/lib/b2b/nav";
 
@@ -117,20 +118,6 @@ export const DISCOVERY_TILES: DiscoveryTile[] = [
     accent: "indigo",
     metricEn: "1,850+ Entities",
     metricAr: "أكثر من 1850 شركة",
-  },
-  {
-    id: B2B_DISCOVERY_COPY.id,
-    href: B2B_DISCOVERY_COPY.href,
-    titleEn: B2B_DISCOVERY_COPY.titleEn,
-    titleAr: B2B_DISCOVERY_COPY.titleAr,
-    descEn: B2B_DISCOVERY_COPY.descEn,
-    descAr: B2B_DISCOVERY_COPY.descAr,
-    badgeEn: B2B_DISCOVERY_COPY.badgeEn,
-    badgeAr: B2B_DISCOVERY_COPY.badgeAr,
-    icon: Store,
-    accent: "amber",
-    metricEn: B2B_DISCOVERY_COPY.metricEn,
-    metricAr: B2B_DISCOVERY_COPY.metricAr,
   },
   {
     id: "clinics",
@@ -228,9 +215,25 @@ export function PlatformDiscovery({ currentHref }: { currentHref?: string }) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-          {(b2bPilotEnabled()
-            ? DISCOVERY_TILES
-            : DISCOVERY_TILES.filter((tile) => tile.id !== B2B_DISCOVERY_COPY.id)
+          {insertAfterId(
+            DISCOVERY_TILES,
+            "companies",
+            b2bPilotEnabled()
+              ? {
+                  id: B2B_DISCOVERY_COPY.id,
+                  href: B2B_DISCOVERY_COPY.href,
+                  titleEn: B2B_DISCOVERY_COPY.titleEn,
+                  titleAr: B2B_DISCOVERY_COPY.titleAr,
+                  descEn: B2B_DISCOVERY_COPY.descEn,
+                  descAr: B2B_DISCOVERY_COPY.descAr,
+                  badgeEn: B2B_DISCOVERY_COPY.badgeEn,
+                  badgeAr: B2B_DISCOVERY_COPY.badgeAr,
+                  icon: Store,
+                  accent: "amber" as const,
+                  metricEn: B2B_DISCOVERY_COPY.metricEn,
+                  metricAr: B2B_DISCOVERY_COPY.metricAr,
+                }
+              : null,
           ).map((tile) => {
             const isActive = isSectionActive(activeHref, tile.href);
             const style = ACCENT_STYLES[tile.accent];

@@ -6,7 +6,8 @@ import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { executeConnector } from "@/lib/connector-service";
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
-import { B2B_REGISTER_PATH } from "@/lib/b2b/nav";
+import { B2B_REGISTER_PATH, CONNECTOR_BUSINESS_PATH } from "@/lib/b2b/nav";
+import { loginNextHref } from "@/lib/auth-return";
 
 export default function ConnectorB2BPage() {
   const { t, language } = useLanguage();
@@ -45,7 +46,7 @@ export default function ConnectorB2BPage() {
         </p>
       ) : null}
       {!isAuthenticated ? (
-        <Link href="/login" className="text-sky-700 underline">{t("Sign in with a pharmacy or retailer account.", "سجّل الدخول بحساب صيدلية أو تاجر تجزئة.")}</Link>
+        <Link href={loginNextHref(CONNECTOR_BUSINESS_PATH)} className="text-sky-700 underline">{t("Sign in with a pharmacy or retailer account.", "سجّل الدخول بحساب صيدلية أو تاجر تجزئة.")}</Link>
       ) : !checked ? (
         <p className="text-sm text-muted-foreground">{t("Checking access…", "جاري التحقق من الصلاحية…")}</p>
       ) : !allowed ? (

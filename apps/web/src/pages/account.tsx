@@ -28,6 +28,7 @@ import { CompanyTeamInvite } from "@/components/company-team-invite";
 import { DeleteAccountCard } from "@/components/delete-account-card";
 import { LinkGoogleCard } from "@/components/link-google-card";
 import { WithdrawConsentCard } from "@/components/withdraw-consent-card";
+import { safeInternalPath } from "@/lib/auth-return";
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import { B2B_REGISTER_PATH, COMPANY_B2B_PATH } from "@/lib/b2b/nav";
 
@@ -71,7 +72,7 @@ export default function AccountPage() {
   }, [session?.user?.id, session?.user?.email, profile?.role]);
 
   const queryParams = new URLSearchParams(window.location.search);
-  const nextPath = queryParams.get("next");
+  const nextPath = safeInternalPath(queryParams.get("next"));
   const oauthTokenPresent = Boolean(
     queryParams.get("userId") || queryParams.get("user_id") || queryParams.get("secret"),
   );
@@ -90,7 +91,7 @@ export default function AccountPage() {
 
     if (isAuthenticated) {
       const target =
-        nextPath && nextPath !== "/account" && nextPath.startsWith("/")
+        nextPath && nextPath !== "/account"
           ? nextPath
           : "/account";
       window.history.replaceState(null, document.title, "/account");

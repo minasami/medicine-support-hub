@@ -454,13 +454,8 @@ export default function CompanyWorkspace() {
               <div className="flex flex-wrap gap-3">
                 <Button asChild>
                   <a href="/careers-ai">
-                    {t("Open AI careers (temporary)", "فتح وظائف الذكاء الاصطناعي (مؤقت)")}
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </a>
-                </Button>
-                <Button variant="outline" asChild>
-                  <a href="/careers-ai">
                     {t("Browse AI careers (temporary)", "تصفح الوظائف بالذكاء الاصطناعي (مؤقت)")}
+                    <ArrowRight className="ml-2 h-4 w-4" />
                   </a>
                 </Button>
               </div>
