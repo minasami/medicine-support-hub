@@ -126,3 +126,26 @@ Never `any` / `users` / `guests`; no client create/update/delete.
    `contact_email` in `industry_company_profiles` are emailed. Others are forwarded manually by the admin.
 5. **Web flag**: set `VITE_B2B_PILOT_ENABLED=true` in the Appwrite Site build env and rebuild.
 6. **Contracts**: sign a commission agreement with each pilot company before recording commission.
+
+## Company screen (`/company/b2b`)
+
+Members of a **verified** company's Appwrite team see the order requests addressed to their company and
+can confirm receipt (`company_list_orders`, `company_acknowledge_order` in `functions/b2b-service/src/company.js`).
+
+- The caller's teams come from `GET /teams` with the caller's own JWT (Appwrite returns confirmed memberships
+  only), so the function needs **no new API-key scope**. A company counts only when its profile is
+  `verified` and its `team_id`/`organization_id` is one of those teams. A body `company_slug` only picks
+  among those companies; a body team id is ignored. Lookup failures fail closed (403).
+- Companies see buyer name/type/city/licence/phone/note (the same data the company email carries), product,
+  quantity, status and receipt time. Never agreed value, commission, admin notes, buyer user ids or email flags.
+- Confirming receipt is one request at a time, allowed while the status is `new`, `contacted` or `agreed`,
+  idempotent (a second call keeps the first timestamp), stores `company_acknowledged_at` /
+  `company_acknowledged_by`, and does not change the admin-managed status.
+- Another company's request id returns 404 (same as a missing id). A page cursor must be one of the
+  company's own request ids; missing and foreign cursors get the same 400.
+- Company profiles are matched on `organization_id` (existing index; provisioning writes it equal to
+  `team_id`). A profile with only `team_id` set is not matched (fails closed).
+
+Manual step: re-run `node scripts/provision-b2b-collections.mjs` (dry run) then `--apply` to add the two
+new attributes to the live `b2b_order_requests` collection. Until then, confirming receipt returns a
+clear "not set up yet" error; listing works.
