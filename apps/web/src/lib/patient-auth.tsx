@@ -1396,6 +1396,8 @@ export function PatientAuthProvider({
 
   async function signIn(email: string, password: string) {
     const route = signInRoute(authBackend());
+    // Fail closed: no route means nothing can name a backend, so refuse instead of trying the old one.
+    if (!route.cognito && !route.appwriteFallback) throw authUnavailableError();
     if (route.cognito) {
       try {
         const who = await authSession.signInWithCognito(email, password);
@@ -1453,6 +1455,7 @@ export function PatientAuthProvider({
     phone: string = "",
     _redirectTo?: string,
   ) {
+    if (authBackend() === "unavailable") throw authUnavailableError();
     if (authBackend() !== "appwrite") {
       const result = await authSession.signUpWithCognito(email, password);
       if (result.requiresEmailConfirmation) {
