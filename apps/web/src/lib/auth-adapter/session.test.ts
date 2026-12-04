@@ -166,3 +166,21 @@ test("a failed hosted exchange stores nothing", async () => {
   await assert.rejects(s.completeHostedSignIn("code", "https://x/auth/callback"), /Token request failed/);
   assert.equal(s.hasCognitoSession(), false);
 });
+
+test("changePasswordWithCognito refuses when there is no session", async () => {
+  const s = createAuthSession({ backend: () => "cognito", storage: mem(), cognito: cognito(() => ({ json: {} })), appwriteJwt: async () => undefined, now: () => 0 });
+  await assert.rejects(s.changePasswordWithCognito("old", "new"), /Not signed in/);
+});
+
+test("changePasswordWithCognito uses the stored access token", async () => {
+  const storage = mem();
+  storage.setItem(COGNITO_SESSION_KEY, JSON.stringify(tokens()));
+  const seen: string[] = [];
+  const cfg = cognito((t) => {
+    seen.push(t);
+    return { json: {} };
+  });
+  const s = createAuthSession({ backend: () => "cognito", storage, cognito: cfg, appwriteJwt: async () => undefined, now: () => 0 });
+  await s.changePasswordWithCognito("old", "new");
+  assert.deepEqual(seen, ["ChangePassword"]);
+});
