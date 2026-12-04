@@ -25,10 +25,17 @@ Parameters:
     Type: CommaDelimitedList
     Default: 'https://medicinesupport.app/,http://localhost:5173/'
   DomainPrefix: {Type: String, Default: '', Description: 'Hosted UI domain prefix, needed only for Google sign-in. Empty = none.'}
+  PreSignUpLambdaArn:
+    Type: String
+    Default: ''
+    Description: >-
+      ARN of the sign-up pre-sign-up function (meds-hub-phase2-api output PreSignUpFnArn). Empty = no trigger and the pool
+      behaves exactly as before. Set it in a second pass, after that stack exists, so the two stacks never depend on each other.
 Conditions:
   UseSes: !Not [!Equals [!Ref SesFromAddress, '']]
   UseGoogle: !And [!Not [!Equals [!Ref GoogleClientId, '']], !Not [!Equals [!Ref GoogleClientSecret, '']]]
   UseDomain: !Not [!Equals [!Ref DomainPrefix, '']]
+  UsePreSignUp: !Not [!Equals [!Ref PreSignUpLambdaArn, '']]
 Resources:
   UserPool:
     Type: AWS::Cognito::UserPool
@@ -69,6 +76,10 @@ Resources:
 
             Username: {username}
             Temporary password: {####}
+      LambdaConfig: !If
+        - UsePreSignUp
+        - {PreSignUp: !Ref PreSignUpLambdaArn}
+        - !Ref 'AWS::NoValue'
       UserPoolTags: {project: meds-hub}
   WebClient:
     Type: AWS::Cognito::UserPoolClient
