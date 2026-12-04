@@ -157,6 +157,11 @@ export async function confirmReset(cfg: CognitoConfig, email: string, code: stri
   await call(cfg, "ConfirmForgotPassword", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), ConfirmationCode: code.trim(), Password: newPassword });
 }
 
+/** Changes the password of the signed-in user. Needs the access token, never a stored hash. */
+export async function changePassword(cfg: CognitoConfig, accessToken: string, currentPassword: string, newPassword: string): Promise<void> {
+  await call(cfg, "ChangePassword", { AccessToken: accessToken, PreviousPassword: currentPassword, ProposedPassword: newPassword });
+}
+
 /** Revokes the refresh token server-side, then the caller drops its local copy. Failure is not fatal. */
 export async function signOut(cfg: CognitoConfig, accessToken: string): Promise<void> {
   await call(cfg, "GlobalSignOut", { AccessToken: accessToken }).catch(() => undefined);
