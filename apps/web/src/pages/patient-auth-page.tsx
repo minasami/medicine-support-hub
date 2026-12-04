@@ -23,7 +23,8 @@ export default function PatientAuthPage() {
 
   const queryParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
   const nextPath = safeInternalPath(queryParams.get("next")) || "/account";
-  const initialTab = queryParams.get("mode") === "signup" ? "signup" : "signin";
+  const onSignupPath = typeof window !== "undefined" && /\/signup\/?$/.test(window.location.pathname);
+  const initialTab = onSignupPath || queryParams.get("mode") === "signup" ? "signup" : "signin";
   const oauthFlag = queryParams.get("oauth");
   // Raw reason is untrusted URL input: only ever mapped to a fixed code, never rendered.
   const oauthReasonCode = classifyOAuthReason(
