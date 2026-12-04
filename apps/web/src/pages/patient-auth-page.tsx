@@ -15,6 +15,7 @@ import { isNativePlatform } from "@/lib/native-mlkit-barcode";
 import { classifyOAuthReason } from "@/lib/oauth-callback";
 import { safeInternalPath } from "@/lib/auth-return";
 import { OAUTH_CONFLICT_MESSAGE, OAUTH_CONFLICT_RESET_HINT, resetPasswordHref } from "@/lib/oauth-link";
+import { AUTH_UNAVAILABLE } from "@/lib/auth-adapter/patient-session";
 
 export default function PatientAuthPage() {
   const { t } = useLanguage();
@@ -32,6 +33,16 @@ export default function PatientAuthPage() {
   );
 
   const [activeTab, setActiveTab] = useState(initialTab);
+
+  // A refused sign-in or sign-up must never read as anything else. The backend code decides the wording, not the form.
+  const authErrorMessage = (err: { code?: string; message?: string } | null | undefined, action: "signin" | "signup", fallback: string) => {
+    if (err?.code === AUTH_UNAVAILABLE) {
+      return action === "signup"
+        ? t("Sign-up is temporarily unavailable. Nothing was changed.", "إنشاء الحساب غير متاح مؤقتاً. لم يتغيّر أي شيء.")
+        : t("Sign-in is temporarily unavailable. Nothing was changed.", "تسجيل الدخول غير متاح مؤقتاً. لم يتغيّر أي شيء.");
+    }
+    return err?.message || fallback;
+  };
   
   // Sign In state
   const [signInEmail, setSignInEmail] = useState("");
@@ -96,7 +107,7 @@ export default function PatientAuthPage() {
       await signIn(signInEmail.trim(), signInPassword);
       setLocation(nextPath);
     } catch (err: any) {
-      setSignInError(err?.message || t("Sign in failed. Please check your credentials.", "فشل تسجيل الدخول. يرجى التأكد من البيانات."));
+      setSignInError(authErrorMessage(err, "signin", t("Sign in failed. Please check your credentials.", "فشل تسجيل الدخول. يرجى التأكد من البيانات.")));
     } finally {
       setSignInLoading(false);
     }
@@ -116,7 +127,7 @@ export default function PatientAuthPage() {
         setTimeout(() => setLocation(nextPath), 1200);
       }
     } catch (err: any) {
-      setSignUpError(err?.message || t("Failed to register account.", "فشل إنشاء الحساب."));
+      setSignUpError(authErrorMessage(err, "signup", t("Failed to register account.", "فشل إنشاء الحساب.")));
     } finally {
       setSignUpLoading(false);
     }
