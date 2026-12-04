@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CognitoError, claimsFromIdToken, confirmReset, confirmSignUp, exchangeCode, hostedSignInUrl, reasonFor, refresh, signIn, signUp, startReset } from "./cognito-client.ts";
+import { CognitoError, changePassword, claimsFromIdToken, confirmReset, confirmSignUp, exchangeCode, hostedSignInUrl, reasonFor, refresh, signIn, signUp, startReset } from "./cognito-client.ts";
 
 type Call = { target: string; body: Record<string, unknown> };
 const mk = (responder: (c: Call) => { status?: number; json: unknown }) => {
@@ -150,4 +150,18 @@ test("hostedSignInUrl carries the provider, state and redirect; no domain means 
   assert.equal(url.searchParams.get("state"), "st1");
   assert.equal(url.searchParams.get("scope"), "openid email profile");
   assert.throws(() => hostedSignInUrl({ region: "us-east-1", clientId: "cid" }, { redirectUri: "x", state: "y" }), /hosted domain/);
+});
+
+test("changePassword sends the access token and both passwords", async () => {
+  const { cfg, calls } = mk(() => ({ json: {} }));
+  await changePassword(cfg, "acc-token", "old-pass", "new-pass-1");
+  assert.equal(calls[0].target, "ChangePassword");
+  assert.equal(calls[0].body.AccessToken, "acc-token");
+  assert.equal(calls[0].body.PreviousPassword, "old-pass");
+  assert.equal(calls[0].body.ProposedPassword, "new-pass-1");
+});
+
+test("changePassword surfaces a rejected current password", async () => {
+  const { cfg } = mk(() => ({ status: 400, json: { __type: "NotAuthorizedException", message: "Incorrect username or password." } }));
+  await assert.rejects(changePassword(cfg, "acc", "wrong", "new-pass-1"), (e: any) => e instanceof CognitoError && e.code === "NotAuthorizedException");
 });

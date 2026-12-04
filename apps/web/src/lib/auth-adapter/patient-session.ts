@@ -132,3 +132,13 @@ export function clearOAuthState(storage: StateStorage): void {
     /* nothing to clear */
   }
 }
+
+/** Cognito has no client-side path for some Appwrite calls yet. Those must say so, never fall through. */
+export const COGNITO_NOT_AVAILABLE = "cognito_not_available";
+
+export function cognitoUnavailableError(what: string): Error & { code: string } {
+  const error = new Error(`${what} is not available yet while the app runs on Cognito.`) as Error & { code: string };
+  error.name = "CognitoUnavailableError";
+  error.code = COGNITO_NOT_AVAILABLE;
+  return error;
+}

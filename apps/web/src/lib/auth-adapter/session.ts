@@ -9,7 +9,7 @@
  * module is unit tested and survives deleting the Appwrite SDK later. Tokens live in localStorage under one key.
  */
 import { authOrder, type AuthBackend } from "../aws-phase2/runtime-config.ts";
-import { claimsFromIdToken, confirmReset, confirmSignUp, exchangeCode, hostedSignInUrl as buildHostedSignInUrl, refresh, signIn, signOut, signUp, startReset, type CognitoConfig, type CognitoTokens, type Delivery } from "./cognito-client.ts";
+import { changePassword, claimsFromIdToken, confirmReset, confirmSignUp, exchangeCode, hostedSignInUrl as buildHostedSignInUrl, refresh, signIn, signOut, signUp, startReset, type CognitoConfig, type CognitoTokens, type Delivery } from "./cognito-client.ts";
 
 export const COGNITO_SESSION_KEY = "msh.cognitoSession.v1";
 const REFRESH_MARGIN_MS = 60_000;
@@ -105,6 +105,13 @@ export function createAuthSession(deps: SessionDeps) {
         throw new Error("Invalid token");
       }
       return who;
+    },
+    /** Changes the signed-in user's password. Refreshes the token first, and throws when there is no session. */
+    async changePasswordWithCognito(currentPassword: string, newPassword: string): Promise<void> {
+      if (!deps.cognito) throw new Error("Cognito is not configured");
+      const t = await freshCognito();
+      if (!t) throw new Error("Not signed in");
+      await changePassword(deps.cognito, t.accessToken, currentPassword, newPassword);
     },
     /** Where to send the browser for a hosted-UI (Google) sign-in. Throws when no hosted domain is configured. */
     hostedSignInUrl(redirectUri: string, state: string, identityProvider?: string): string {

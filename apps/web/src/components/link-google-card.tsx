@@ -39,8 +39,13 @@ export function LinkGoogleCard() {
     setBusy(true);
     try {
       await linkGoogle();
-    } catch {
-      setError(t("Could not start linking. Please try again.", "تعذّر بدء الربط. حاول مرة أخرى."));
+    } catch (err: unknown) {
+      // A backend that has no linking path says so; anything else gets the retry copy.
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : t("Could not start linking. Please try again.", "تعذّر بدء الربط. حاول مرة أخرى."),
+      );
     } finally {
       setBusy(false);
     }
