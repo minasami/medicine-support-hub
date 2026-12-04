@@ -1,4 +1,4 @@
-import { account } from "@/lib/appwrite";
+import { authSession } from "@/lib/auth-adapter";
 import { PHASE2_CONFIG } from "./backends";
 import { createPhase2Client } from "./client-core";
 
@@ -12,13 +12,7 @@ export function phase2(): ReturnType<typeof createPhase2Client> {
   if (!client) {
     client = createPhase2Client({
       baseUrl: PHASE2_CONFIG.apiUrl,
-      getJwt: async () => {
-        try {
-          return (await account.createJWT()).jwt;
-        } catch {
-          return undefined;
-        }
-      },
+      getJwt: () => authSession.getToken(),
     });
   }
   return client;
