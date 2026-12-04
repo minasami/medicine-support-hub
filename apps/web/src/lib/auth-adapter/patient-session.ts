@@ -80,3 +80,55 @@ export function deliveryUnavailableError(kind: "reset" | "signup"): Error & { co
   error.code = DELIVERY_UNAVAILABLE;
   return error;
 }
+
+/** The one path the hosted UI may return to. Fixed here so a redirect cannot be pointed somewhere else. */
+export function callbackRedirectUri(origin: string): string {
+  return `${origin.replace(/\/+$/, "")}/auth/callback`;
+}
+
+/** What the hosted UI put on the callback URL: a code, an error, or neither. Never trusted beyond this. */
+export function parseCallbackParams(search: string): { code?: string; error?: string; state?: string } {
+  const params = new URLSearchParams(search.startsWith("?") ? search : `?${search}`);
+  const pick = (key: string) => params.get(key)?.trim() || undefined;
+  return { code: pick("code"), error: pick("error"), state: pick("state") };
+}
+
+/** The state has to match the value stored before the redirect; a missing or different one is refused. */
+export function stateMatches(expected: string | null | undefined, received: string | undefined): boolean {
+  return Boolean(expected && received && expected === received);
+}
+
+/** A fresh state value for the hosted-UI redirect. */
+export function newOAuthState(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  return c?.randomUUID ? c.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+/** Where the pre-redirect state value is kept for the round trip. */
+export const OAUTH_STATE_KEY = "msh.hostedOAuthState.v1";
+
+type StateStorage = Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
+
+export function saveOAuthState(storage: StateStorage, state: string): void {
+  try {
+    storage?.setItem(OAUTH_STATE_KEY, state);
+  } catch {
+    /* storage unavailable: the callback then refuses the sign-in instead of guessing */
+  }
+}
+
+export function readOAuthState(storage: StateStorage): string | null {
+  try {
+    return storage?.getItem(OAUTH_STATE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearOAuthState(storage: StateStorage): void {
+  try {
+    storage?.removeItem(OAUTH_STATE_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
