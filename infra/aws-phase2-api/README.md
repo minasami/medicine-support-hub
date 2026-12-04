@@ -111,6 +111,22 @@ cfn-lint template.yaml
 node --experimental-strip-types --test apps/web/src/lib/aws-phase2/*.test.ts   # from the repo root
 ```
 
+## Sign-up while no confirmation email can be delivered
+
+The Cognito pool requires a confirmation code by email, and no mail can leave until a sending domain
+is verified and SES production access is granted. Until then a new visitor can create an account and
+never finish signing up, so the pool gets a PreSignUp trigger that confirms the account at sign-up.
+
+- Code: `lambda/pre-signup.mjs` (pure, tested in `tests/pre-signup.test.mjs`) and
+  `lambda/pre-signup-entry.mjs` (reads the switch). `build.mjs` packages `dist/pre-signup.zip`.
+- Switch: SSM parameter `/meds-hub/signup-confirmation`, `auto` (confirm now) or `email` (Cognito
+  sends the code). `auto` is the deployed default. Flipping back to verified email is one edit to
+  that parameter - no rebuild, no web deploy.
+- The trigger never sets `autoVerifyEmail`: the account is usable, the address stays unverified
+  until something actually verifies it.
+- Wiring: create the stack, then attach `PreSignUpFnArn` (stack output) as the user pool's PreSignUp
+  trigger. Until it is attached, the pool behaves exactly as it does today.
+
 ## Deploying the config Lambda: what it needs
 
 `GET /config` (function `meds-hub-phase2-config`) is the runtime switch for auth and storage. The
