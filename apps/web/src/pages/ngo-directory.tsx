@@ -1,4 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
+import { BackendUnavailableNotice } from "@/components/backend-unavailable";
+import { isBackendUnavailable, type BackendFailure } from "@/lib/backend-availability";
 import { 
   BuildingComplex, Heart, CirclePlus, Search, ShieldCheck, Stethoscope, 
   Pill, Users, Briefcase, GraduationCap, CircleCheck, ChevronRight,
@@ -50,6 +52,8 @@ interface SupportProgram {
   status: "active" | "full" | "paused";
 }
 
+// Demo data, not a live directory: this page does not load NGOs from the backend,
+// so what it shows is this fixed list plus anything added in the visitor's session.
 const INITIAL_NGOS: NgoProfile[] = [
   {
     id: "ngo-misr-el-kheir",
@@ -205,6 +209,7 @@ function NgoDirectoryPageLive() {
   const [applicantIcd11Code, setApplicantIcd11Code] = useState("");
   const [applicantDetails, setApplicantDetails] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitFailure, setSubmitFailure] = useState<BackendFailure | null>(null);
 
   const [availableMedicines, setAvailableMedicines] = useState<string[]>([]);
   useEffect(() => {
@@ -300,8 +305,13 @@ function NgoDirectoryPageLive() {
           submitted_at: new Date().toISOString(),
         }),
       });
-    } catch {}
+    } catch (cause) {
+      // A blocked or offline backend must never look like a saved application.
+      setSubmitFailure(isBackendUnavailable(cause) ? cause.failure : "error");
+      return;
+    }
 
+    setSubmitFailure(null);
     setSubmitSuccess(true);
     setTimeout(() => {
       setSubmitSuccess(false);
@@ -613,6 +623,7 @@ function NgoDirectoryPageLive() {
             </DialogDescription>
           </DialogHeader>
 
+          {submitFailure && <BackendUnavailableNotice failure={submitFailure} className="my-4" />}
           {submitSuccess ? (
             <Alert className="bg-emerald-50 text-emerald-900 border-emerald-200 my-4">
               <CircleCheck className="h-5 w-5 text-emerald-600 mr-2" />
@@ -668,7 +679,10 @@ function NgoDirectoryPageLive() {
                       if (res?.url) {
                         setApplicantDetails((prev) => `${prev ? prev + "\n" : ""}Attached Document (Appwrite): ${res.url}`);
                       }
-                    } catch {}
+                    } catch (cause) {
+                      // Never drop an attachment silently: the visitor would submit without it.
+                      setSubmitFailure(isBackendUnavailable(cause) ? cause.failure : "error");
+                    }
                   }}
                   className="rounded-xl mt-1"
                 />
