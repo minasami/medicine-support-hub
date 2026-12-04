@@ -71,3 +71,54 @@ test('identityFromEvent: only authorizer context or verified JWT claims', () => 
   for (const e of [{}, { headers: { 'x-user-id': 'u1' }, body: '{"user_id":"u1"}' }, { requestContext: { authorizer: { lambda: { authProvider: 'other', authSubject: 'u1' } } } }])
     assert.throws(() => identityFromEvent(e), { status: 401 });
 });
+
+import { parseAuthModes, makeModeProvider, makeDynamicAuthorizer } from '../lambda/auth.mjs';
+
+test('parseAuthModes: both expands, unknown values are rejected', () => {
+  assert.deepEqual(parseAuthModes('both'), ['appwrite', 'cognito']);
+  assert.deepEqual(parseAuthModes(' Cognito '), ['cognito']);
+  assert.deepEqual(parseAuthModes('cognito,appwrite'), ['cognito', 'appwrite']);
+  assert.equal(parseAuthModes('okta'), null);
+  assert.equal(parseAuthModes(''), null);
+  assert.equal(parseAuthModes(undefined), null);
+});
+
+test('mode provider: cached, fails safe to last good value, then to the fallback', async () => {
+  let t = 0, reads = 0, value = 'both', fail = false;
+  const get = makeModeProvider({ readValue: async () => { reads++; if (fail) throw new Error('ssm down'); return value; }, fallback: 'appwrite', ttlMs: 1000, now: () => t });
+  assert.deepEqual(await get(), ['appwrite', 'cognito']);
+  assert.deepEqual(await get(), ['appwrite', 'cognito']);
+  assert.equal(reads, 1, 'cached inside the ttl');
+  t = 2000; value = 'cognito';
+  assert.deepEqual(await get(), ['cognito'], 'flip is picked up after the ttl');
+  t = 4000; fail = true;
+  assert.deepEqual(await get(), ['cognito'], 'read failure keeps the last good value');
+  t = 6000; value = 'garbage'; fail = false;
+  assert.deepEqual(await get(), ['cognito'], 'invalid value keeps the last good value');
+  const first = makeModeProvider({ readValue: async () => { throw new Error('down'); }, fallback: 'both', now: () => 0 });
+  assert.deepEqual(await first(), ['appwrite', 'cognito'], 'before any good read: the env fallback');
+  const bad = makeModeProvider({ readValue: async () => 'x', fallback: 'nonsense', now: () => 0 });
+  assert.deepEqual(await bad(), ['appwrite'], 'unparseable fallback degrades to appwrite');
+});
+
+test('dynamic authorizer in both mode accepts an Appwrite JWT and a Cognito JWT; cognito-only rejects the Appwrite one', async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1' };
+  const issuer = 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_pool';
+  const enc = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const head = enc({ alg: 'RS256', kid: 'k1' });
+  const body = enc({ iss: issuer, token_use: 'id', aud: 'client1', exp: Math.floor(Date.now() / 1000) + 600, sub: 'sub-1', 'custom:appwrite_id': 'user123' });
+  const cognitoJwt = `${head}.${body}.${sign('RSA-SHA256', Buffer.from(`${head}.${body}`), privateKey).toString('base64url')}`;
+  const fetchImpl = async (url, opts) => url.endsWith('/jwks.json')
+    ? { ok: true, json: async () => ({ keys: [jwk] }) }
+    : opts?.headers?.['X-Appwrite-JWT'] === TOKEN ? { ok: true, json: async () => ({ $id: 'user123', status: true }) } : { ok: false };
+  const env = { APPWRITE_ENDPOINT: 'https://appwrite.test/v1', APPWRITE_PROJECT: 'proj', COGNITO_REGION: 'us-east-1', COGNITO_USER_POOL_ID: 'us-east-1_pool', COGNITO_CLIENT_IDS: 'client1' };
+  let mode = ['appwrite', 'cognito'];
+  const auth = makeDynamicAuthorizer({ getModes: async () => mode, env, fetchImpl });
+  assert.equal((await auth(req(`Bearer ${TOKEN}`))).context.authProvider, 'appwrite');
+  assert.equal((await auth(req(`Bearer ${cognitoJwt}`))).context.authProvider, 'cognito');
+  assert.equal((await auth(req(`Bearer ${cognitoJwt}`))).context.authSubject, 'user123');
+  mode = ['cognito'];
+  assert.equal((await auth(req(`Bearer ${TOKEN}`))).isAuthorized, false, 'cognito only: the Appwrite token is no longer accepted');
+  assert.equal((await auth(req(`Bearer ${cognitoJwt}`))).isAuthorized, true);
+});
