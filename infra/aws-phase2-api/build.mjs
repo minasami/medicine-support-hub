@@ -14,6 +14,8 @@ for (const fn of ['api', 'authorizer', 'config', 'pre-signup']) {
   const dir = path.join(dist, fn);
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
   await build({ entryPoints: [path.join(here, 'lambda', fn === 'config' ? 'config-entry.mjs' : fn === 'pre-signup' ? 'pre-signup-entry.mjs' : `${fn}.mjs`)], bundle: true, platform: 'node', target: 'node22', format: 'esm', outfile: path.join(dir, 'index.mjs'),
+    // Provided by the Lambda nodejs22.x runtime, not installed here: the authorizer's dynamic import must stay unresolved at build time.
+    external: ['@aws-sdk/client-ssm'],
     banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" } });
   const files = ['index.mjs'];
   if (fn === 'api') { fs.writeFileSync(path.join(dir, 'rds-ca.pem'), ca); files.push('rds-ca.pem'); }
