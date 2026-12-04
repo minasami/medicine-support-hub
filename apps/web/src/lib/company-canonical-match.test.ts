@@ -51,7 +51,7 @@ test("resolves links and prices, leaves unmatched rows on their search link", as
     row("90103", "Ivymegano-N (Productive Cough)", "/catalog/l~90103~Ivymegano-N", 75),
     row("14218", "CHARCOMEG 30 CAPSULES", "/catalog/14218", 160),
   ];
-  const out = await resolveCompanyPortfolioLinks("valuemed", rows, async () => catalog);
+  const out = await resolveCompanyPortfolioLinks(rows, async () => catalog);
   assert.equal(out[0].product_url, "/catalog/14218");
   assert.equal(out[0].id, "14218");
   assert.equal(out[1].product_url, "/catalog/28869");
@@ -62,7 +62,7 @@ test("resolves links and prices, leaves unmatched rows on their search link", as
 
 test("a failing or empty catalog read returns the rows unchanged", async () => {
   const rows = [row("90101", "Charcomeg", "/catalog/l~90101~Charcomeg", 160)];
-  assert.deepEqual(await resolveCompanyPortfolioLinks("valuemed", rows, async () => null), rows);
-  assert.deepEqual(await resolveCompanyPortfolioLinks("valuemed", rows, async () => { throw new Error("worker down"); }), rows);
-  assert.deepEqual(await resolveCompanyPortfolioLinks("valuemed", rows, async () => []), rows);
+  assert.deepEqual(await resolveCompanyPortfolioLinks(rows, async () => null), rows);
+  assert.deepEqual(await resolveCompanyPortfolioLinks(rows, async () => { throw new Error("worker down"); }), rows);
+  assert.deepEqual(await resolveCompanyPortfolioLinks(rows, async () => []), rows);
 });
