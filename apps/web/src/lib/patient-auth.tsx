@@ -38,7 +38,7 @@ import { fetchCompanyDirectoryPage } from "./company-directory";
 import { backendFor } from "./aws-phase2/backends";
 import { profilesShimViaAws } from "./aws-phase2/profiles";
 import { authBackend, authSession } from "./auth-adapter";
-import { mirrorFromCognitoUser, sessionSource, signInRoute } from "./auth-adapter/patient-session";
+import { deliverySent, deliveryUnavailableError, mirrorFromCognitoUser, resetMode, sessionSource, signInRoute } from "./auth-adapter/patient-session";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider, Permission, Role } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
@@ -985,6 +985,8 @@ export type PatientAuthContextValue = {
   linkGoogle: () => Promise<void>;
   listIdentityProviders: () => Promise<string[]>;
   requestPasswordReset: (email: string) => Promise<void>;
+  /** Which reset form the UI should show: "link" (Appwrite) or "code" (Cognito). */
+  passwordResetMode: () => "link" | "code";
   completePasswordReset: (userId: string, secret: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -1101,6 +1103,10 @@ export function PatientAuthProvider({
     }
     if (backend === "cognito") return null;
     return recoverAppwriteSession();
+  }
+
+  function passwordResetMode(): "link" | "code" {
+    return resetMode(authBackend());
   }
 
   /** Re-read the live Appwrite Account session. Never talks to Supabase. */
@@ -1445,6 +1451,19 @@ export function PatientAuthProvider({
     phone: string = "",
     _redirectTo?: string,
   ) {
+    if (authBackend() !== "appwrite") {
+      const result = await authSession.signUpWithCognito(email, password);
+      if (result.requiresEmailConfirmation) {
+        // Cognito only returns a delivery destination when it actually queued the code. No destination means no
+        // email went out, and the screen must say so instead of asking the user to check an inbox.
+        if (!deliverySent(result.delivery)) throw deliveryUnavailableError("signup");
+        return { requiresEmailConfirmation: true };
+      }
+      // The pool confirmed the address itself: sign in so the caller gets a session, as the Appwrite path does.
+      const who = await authSession.signInWithCognito(email, password);
+      applySession(mirrorFromCognitoUser(who));
+      return { requiresEmailConfirmation: false };
+    }
     if (appwriteClient) {
       try {
         const account = new AppwriteAccount(appwriteClient);
@@ -1546,6 +1565,12 @@ export function PatientAuthProvider({
   }
 
   async function requestPasswordReset(email: string) {
+    if (authBackend() !== "appwrite") {
+      const delivery = await authSession.requestResetWithCognito(email.trim());
+      // No destination means Cognito did not queue an email: report that rather than show a success screen.
+      if (!deliverySent(delivery)) throw deliveryUnavailableError("reset");
+      return;
+    }
     if (!appwriteClient) throw new Error("unavailable");
     await new AppwriteAccount(appwriteClient).createRecovery(
       email.trim(),
@@ -1554,6 +1579,11 @@ export function PatientAuthProvider({
   }
 
   async function completePasswordReset(userId: string, secret: string, password: string) {
+    if (authBackend() !== "appwrite") {
+      // Code mode: the reset form passes the email as userId and the emailed 6-digit code as secret.
+      await authSession.confirmResetWithCognito(userId.trim(), secret, password);
+      return;
+    }
     if (!appwriteClient) throw new Error("unavailable");
     await new AppwriteAccount(appwriteClient).updateRecovery(userId, secret, password);
   }
@@ -1659,6 +1689,7 @@ export function PatientAuthProvider({
       linkGoogle,
       listIdentityProviders,
       requestPasswordReset,
+      passwordResetMode,
       completePasswordReset,
       signOut,
       refreshProfile,
