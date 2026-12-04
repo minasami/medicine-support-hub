@@ -1,0 +1,17 @@
+{
+ "_source": "synthetic CLI smoke-test config",
+ "collections": [
+  {
+   "id": "fixture_alpha",
+   "mode": "export"
+  },
+  {
+   "id": "fixture_beta",
+   "mode": "export"
+  },
+  {
+   "id": "medicines",
+   "mode": "aws"
+  }
+ ]
+}
