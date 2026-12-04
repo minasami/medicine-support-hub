@@ -2,7 +2,8 @@
  * Public Appwrite reads for company workspaces.
  * Queries are filtered and limited. Pending workspace products are not read here.
  */
-import { Query } from "appwrite";
+import { Client, Databases, Query } from "appwrite";
+import { CATALOG_API_IS_AWS, CATALOG_ENDPOINT } from "@/lib/catalog-endpoint";
 import { listCatalogDocumentsFromCloud } from "@/lib/appwrite-db-guard";
 import { databases } from "@/lib/appwrite";
 import {
@@ -13,6 +14,13 @@ import {
 import { resolveProfileWithReads, type AliasVia } from "@/lib/b2b/company-slug-alias";
 
 const DATABASE_ID = import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_support_hub";
+
+// Company portfolio medicines are public catalog reads: use the AWS catalog API when it is configured,
+// so the page does not depend on the Appwrite project (blocked / read-capped).
+const CATALOG_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
+const catalogDatabases: typeof databases = CATALOG_API_IS_AWS
+  ? (new Databases(new Client().setEndpoint(CATALOG_ENDPOINT).setProject(CATALOG_PROJECT_ID)) as typeof databases)
+  : databases;
 
 export const WORKSPACE_COLLECTIONS = {
   profiles: "industry_company_profiles",
@@ -330,7 +338,7 @@ export async function loadCompanyMedicinesPage(
   const empty: CompanyMedicinesPage = { products: [], fetched: 0, rawFetched: 0, total: 0, hasMore: false };
   const spec = companyMedicinesQuerySpec(companySlug, offset, limit);
   if (!spec) return empty;
-  const result = await listFn(databases, DATABASE_ID, WORKSPACE_COLLECTIONS.medicines, [
+  const result = await listFn(catalogDatabases, DATABASE_ID, WORKSPACE_COLLECTIONS.medicines, [
     Query.equal("company_slug", spec.slug),
     Query.limit(spec.limit),
     Query.offset(spec.offset),
@@ -339,4 +347,3 @@ export async function loadCompanyMedicinesPage(
   const resultTotal = typeof result.total === "number" && result.total >= 0 ? result.total : documents.length;
   return summarizeCompanyMedicinesPage(documents, spec.slug, spec.offset, spec.limit, resultTotal);
 }
-
