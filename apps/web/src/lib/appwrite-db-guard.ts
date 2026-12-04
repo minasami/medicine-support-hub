@@ -10,7 +10,7 @@
  * Authentication (Account API) is not a database read and is not affected.
  */
 import { Databases } from "appwrite";
-import { CATALOG_API_IS_AWS } from "./catalog-endpoint";
+import { CATALOG_API_IS_AWS } from "./catalog-endpoint.ts";
 // Same rule as isLocalCatalogEnabled() in local-catalog.ts (kept dependency-free so the guard loads first).
 const isLocalCatalogEnabled = () => (import.meta as any).env?.VITE_LOCAL_CATALOG_ENABLED !== "false";
 
