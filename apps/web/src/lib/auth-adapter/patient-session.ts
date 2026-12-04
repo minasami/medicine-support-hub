@@ -72,6 +72,19 @@ export function deliverySent(delivery: CodeDelivery | null | undefined): boolean
 /** Carried on the error the reset and sign-up screens check, so "we could not send it" is never shown as success. */
 export const DELIVERY_UNAVAILABLE = "delivery_unavailable";
 
+export const AUTH_UNAVAILABLE = "AUTH_UNAVAILABLE";
+
+/**
+ * Raised when the auth backend refused the request and no session exists. Callers must show this, never a success
+ * screen: a fabricated session is the one lie that makes a visitor believe they have an account.
+ */
+export function authUnavailableError(): Error & { code: string } {
+  const error = new Error("Sign-in is temporarily unavailable. Nothing was changed.") as Error & { code: string };
+  error.name = "AuthUnavailableError";
+  error.code = AUTH_UNAVAILABLE;
+  return error;
+}
+
 export function deliveryUnavailableError(kind: "reset" | "signup"): Error & { code: string } {
   const error = new Error(
     kind === "reset" ? "We could not send the reset code email." : "We could not send the confirmation code email.",
