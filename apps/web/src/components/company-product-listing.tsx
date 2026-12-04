@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { ID, Permission, Role } from "appwrite";
+import { Permission, Role } from "appwrite";
 import { CircleExclamationPoint, FileSpreadsheet, PackagePlus, Upload } from "lucide-react";
-import { storage } from "@/lib/appwrite";
+import { getFileView, uploadFile } from "@/lib/storage-client";
 import {
   loadCompanyWorkspaceProducts,
   submitCompanyWorkspaceProducts,
@@ -160,10 +160,8 @@ export function CompanyProductListing({
     }
     setBusy(true);
     try {
-      const created = await storage.createFile(IMAGE_BUCKET, ID.unique(), file, [
-        Permission.read(Role.any()),
-      ]);
-      const viewed: unknown = await Promise.resolve(storage.getFileView(IMAGE_BUCKET, created.$id));
+      const created = await uploadFile(IMAGE_BUCKET, file, [Permission.read(Role.any())]);
+      const viewed: unknown = await getFileView(IMAGE_BUCKET, created.fileId);
       const url = typeof viewed === "string" ? viewed : viewed instanceof URL ? viewed.href : "";
       if (!url.startsWith("https://")) {
         throw new Error(

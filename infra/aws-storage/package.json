@@ -1,0 +1,7 @@
+{
+  "name": "msh-aws-storage",
+  "private": true,
+  "type": "module",
+  "description": "S3 presigned-URL storage API + Appwrite Storage -> S3 migration (no runtime dependencies)",
+  "scripts": { "test": "node --test tests/*.test.mjs" }
+}

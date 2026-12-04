@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Camera, LoaderCircle, Upload } from "lucide-react";
-import { ID } from "appwrite";
-import { storage } from "@/lib/appwrite";
+import { uploadFile } from "@/lib/storage-client";
 import { requireRxConsentAccount, RxConsentNoSessionError } from "@/lib/rx-consent-session";
 import { execRx } from "@/lib/rx-exec";
 import { Button } from "@/components/ui/button";
@@ -47,10 +46,10 @@ export default function PrescriptionUpload() {
       }
       await recordRxConsents(acct);
       const ocr = await recognizeDocumentText(file);
-      const uploaded = await storage.createFile(BUCKET, ID.unique(), file);
+      const uploaded = await uploadFile(BUCKET, file);
       // Owner is derived server-side from the session JWT; no user id is sent.
       const data = await execRx<{ prescription_id?: string }>("ocr-prescription-parser", {
-        imageId: uploaded.$id,
+        imageId: uploaded.fileId,
         text: ocr.text || undefined,
         ocr_source: ocr.source,
         reviewer_optin: reviewerOptIn,

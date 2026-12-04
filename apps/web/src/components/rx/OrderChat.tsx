@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams } from "wouter";
-import { ID, Query } from "appwrite";
+import { Query } from "appwrite";
 import { execRx } from "@/lib/rx-exec";
-import { account, client, databases, storage } from "@/lib/appwrite";
+import { account, client, databases } from "@/lib/appwrite";
+import { uploadFile } from "@/lib/storage-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DB, type OrderDoc, type OrderMessageDoc } from "./rx-types";
@@ -60,8 +61,8 @@ export default function OrderChat() {
     try {
       let attachments = "[]";
       if (file) {
-        const up = await storage.createFile(BUCKET, ID.unique(), file);
-        attachments = JSON.stringify([up.$id]);
+        const up = await uploadFile(BUCKET, file);
+        attachments = JSON.stringify([up.fileId]);
       }
       // Server-side: the message is shared with the patient and the pharmacy
       // team only; sender and role are derived from the verified session.

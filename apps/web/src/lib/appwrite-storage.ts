@@ -1,4 +1,5 @@
 import { Client, Storage, ID } from "appwrite";
+import { awsReference, storageBackendFor, uploadFile as uploadViaAdapter } from "@/lib/storage-client";
 
 const APPWRITE_ENDPOINT = import.meta.env.VITE_APPWRITE_ENDPOINT || "https://fra.cloud.appwrite.io/v1";
 const APPWRITE_PROJECT_ID = import.meta.env.VITE_APPWRITE_PROJECT_ID || "6a54ac3a00272c02d6e0";
@@ -26,6 +27,11 @@ export async function uploadToAppwriteStorage(
   bucketId: string = DEFAULT_BUCKET_ID
 ): Promise<AppwriteUploadResult> {
   try {
+    // VITE_STORAGE_BACKEND=aws (default appwrite): presigned S3 upload; the Appwrite path below is unchanged.
+    if (storageBackendFor(bucketId) === "aws") {
+      const { fileId: awsId } = await uploadViaAdapter(bucketId, file);
+      return { url: awsReference(bucketId, awsId), fileId: awsId, filename: file.name, sizeBytes: file.size };
+    }
     const fileId = ID.unique();
     const result = await storage.createFile(bucketId, fileId, file);
     const url = `${APPWRITE_ENDPOINT}/storage/buckets/${bucketId}/files/${result.$id}/view?project=${APPWRITE_PROJECT_ID}`;
