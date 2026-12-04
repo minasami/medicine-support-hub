@@ -64,6 +64,7 @@
     "interactions:publish": "node --experimental-strip-types scripts/interactions/publish-reviewed.mjs",
     "test:product-qr": "node --experimental-strip-types --test apps/web/src/lib/product-qr.test.ts apps/web/src/lib/scan-payload.test.ts",
     "test:subdomain": "node --experimental-strip-types --test apps/web/src/lib/company-subdomain.test.ts",
+    "test:aws-storage": "node --test infra/aws-storage/tests/*.test.mjs && node --experimental-strip-types --test apps/web/src/lib/storage-adapter.test.ts",
     "test:public-site": "node --experimental-strip-types --test apps/web/src/lib/public-site.test.ts",
     "test:product-jsonld": "node --experimental-strip-types --test apps/web/src/lib/product-jsonld.test.ts",
     "test:catalog-meta": "node --test scripts/tests/catalog-meta.test.mjs",

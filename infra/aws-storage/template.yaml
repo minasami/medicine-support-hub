@@ -1,0 +1,169 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: MedS Hub storage API (us-east-1) - presigned-URL broker in front of the existing private S3 bucket. Review-only; creates no bucket, no NAT, no VPC resources, no CloudFront.
+Parameters:
+  StorageBucketName:
+    Type: String
+    Default: meds-hub-storage-243894880675-us-east-1
+    Description: Existing private bucket (not created or modified here; see bucket-config/ for its settings)
+  StorageKeyArn:
+    Type: String
+    Default: ''
+    Description: KMS CMK ARN of the bucket (phase2.yaml StorageKey). The Lambda role signs presigned URLs, so it needs kms:Decrypt/GenerateDataKey on it. Empty = SSE-S3 bucket.
+  WebOrigins:
+    Type: CommaDelimitedList
+    Default: 'https://medicinesupport.app,https://www.medicinesupport.app,https://main.d3lqo1ub8r4z29.amplifyapp.com'
+    Description: Browser origins allowed by the API CORS config (exact origins, no wildcard)
+  AuthMode:
+    Type: String
+    Default: appwrite
+    AllowedValues: [appwrite, cognito]
+  AppwriteEndpoint:
+    Type: String
+    Default: https://appwrite.medicinesupport.app/v1
+    AllowedPattern: 'https://.*'
+  AppwriteProject:
+    Type: String
+    Default: 6a54ac3a00272c02d6e0
+  CognitoIssuer:
+    Type: String
+    Default: ''
+    Description: Only for AuthMode=cognito, e.g. https://cognito-idp.us-east-1.amazonaws.com/us-east-1_xxxxxxxxx
+  CognitoClientId:
+    Type: String
+    Default: ''
+  AdminSubjects:
+    Type: String
+    Default: ''
+    Description: Comma list of provider-qualified ids that may read/delete any file, e.g. appwrite:<userId>. Stop-gap until the phase 2 role table.
+Conditions:
+  HasKey: !Not [!Equals [!Ref StorageKeyArn, '']]
+Resources:
+  StorageApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: StorageObjectsOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:DeleteObject]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/rx/*
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/docs/*
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/company/*
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/pharmalink/*
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/legacy/*
+              # Presigned PUTs are evaluated with this role: a plain PutObject only, never a server-side copy from another prefix.
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/rx/*
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/docs/*
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/company/*
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/pharmalink/*
+                  - !Sub arn:${AWS::Partition}:s3:::${StorageBucketName}/legacy/*
+                Condition: {'Null': {'s3:x-amz-copy-source': 'true'}}
+        - !If
+          - HasKey
+          - PolicyName: StorageKeyUse
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: [kms:Decrypt, kms:GenerateDataKey]
+                  Resource: !Ref StorageKeyArn
+          - !Ref AWS::NoValue
+      Tags: [{Key: project, Value: meds-hub}]
+  StorageApiFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-storage-api
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: lambda/index.handler
+      Role: !GetAtt StorageApiRole.Arn
+      MemorySize: 128
+      Timeout: 10
+      # Placeholder (the handler path only resolves once the real zip is pushed; until then invocations fail with ImportModuleError).
+      # The real zip (lambda/ + lib/, no dependencies) is pushed with update-function-code, same pattern as phase 1.
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      Environment:
+        Variables:
+          STORAGE_BUCKET: !Ref StorageBucketName
+          STORAGE_REGION: !Ref AWS::Region
+          AUTH_MODE: !Ref AuthMode
+          APPWRITE_ENDPOINT: !Ref AppwriteEndpoint
+          APPWRITE_PROJECT: !Ref AppwriteProject
+          COGNITO_ISSUER: !Ref CognitoIssuer
+          COGNITO_CLIENT_ID: !Ref CognitoClientId
+          STORAGE_ADMIN_SUBJECTS: !Ref AdminSubjects
+          URL_TTL_SECONDS: '300'
+      Tags: [{Key: project, Value: meds-hub}]
+  StorageApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${StorageApiFn}
+      RetentionInDays: 30
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: meds-hub-storage
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: !Ref WebOrigins
+        AllowMethods: [GET, POST, DELETE, OPTIONS]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 3600
+      Tags: {project: meds-hub}
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt StorageApiFn.Arn
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 10000
+  UploadsRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /storage/v1/uploads', Target: !Sub 'integrations/${Integration}'}
+  FileGetRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /storage/v1/files/{bucket}/{fileId}', Target: !Sub 'integrations/${Integration}'}
+  FileDeleteRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'DELETE /storage/v1/files/{bucket}/{fileId}', Target: !Sub 'integrations/${Integration}'}
+  PublicGetRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /storage/v1/public/{bucket}/{fileId}', Target: !Sub 'integrations/${Integration}'}
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      # Abuse brake (there is no per-user quota): keeps a runaway client inside the Lambda / HTTP API free tiers.
+      DefaultRouteSettings: {ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10}
+      # Public image redirects get their own bucket of tokens so image traffic cannot starve uploads/downloads (and vice versa).
+      RouteSettings:
+        'GET /storage/v1/public/{bucket}/{fileId}': {ThrottlingBurstLimit: 50, ThrottlingRateLimit: 25}
+      Tags: {project: meds-hub}
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref StorageApiFn
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/*/storage/v1/*'
+Outputs:
+  StorageApiEndpoint:
+    Description: Set VITE_STORAGE_API_ENDPOINT to this value (no trailing slash)
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com'

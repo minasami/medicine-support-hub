@@ -4,8 +4,7 @@
  * claim is saved. The bucket must exist in Appwrite with file security enabled.
  * This module does not create buckets or change project settings.
  */
-import { ID } from "appwrite";
-import { storage } from "@/lib/appwrite";
+import { getFileView, uploadFile } from "@/lib/storage-client";
 import { proofFilePermissions, proofFileRejection, safeErrorDetail } from "./company-claim-model.ts";
 
 export const CLAIM_PROOF_BUCKET =
@@ -22,14 +21,9 @@ export async function uploadClaimProof(file: File, userId: string): Promise<{ fi
   const rejection = proofFileRejection({ name: file.name, type: file.type, size: file.size });
   if (rejection) throw notStored(rejection);
   try {
-    const created = await storage.createFile(
-      CLAIM_PROOF_BUCKET,
-      ID.unique(),
-      file,
-      proofFilePermissions(userId),
-    );
-    if (!created?.$id) throw notStored("Appwrite did not return a file id.");
-    return { fileId: created.$id, filename: file.name };
+    const created = await uploadFile(CLAIM_PROOF_BUCKET, file, proofFilePermissions(userId));
+    if (!created?.fileId) throw notStored("The storage service did not return a file id.");
+    return { fileId: created.fileId, filename: file.name };
   } catch (err) {
     const detail = safeErrorDetail(err).replace(/^PROOF_NOT_STORED:?\s*/, "");
     console.warn("Company claim proof was not stored.", detail || "upload failed");
@@ -38,9 +32,7 @@ export async function uploadClaimProof(file: File, userId: string): Promise<{ fi
 }
 
 export async function openClaimProof(fileId: string): Promise<void> {
-  const viewed: unknown = await Promise.resolve(
-    storage.getFileView(CLAIM_PROOF_BUCKET, fileId) as unknown,
-  );
+  const viewed: unknown = await getFileView(CLAIM_PROOF_BUCKET, fileId);
   if (typeof viewed === "string") {
     window.open(viewed, "_blank", "noopener,noreferrer");
     return;
