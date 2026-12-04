@@ -5,11 +5,23 @@ import { readFile } from 'node:fs/promises';
 import { ROUTES } from '../handler.mjs';
 const tpl = await readFile(new URL('../template.yaml', import.meta.url), 'utf8');
 
-test('routes in template match handler ROUTES and all use the custom authorizer', () => {
+test('routes in template match handler ROUTES (+ the public GET /config) and all API routes use the custom authorizer', () => {
   const keys = [...tpl.matchAll(/RouteKey: '([^']+)'/g)].map(m => m[1]);
-  assert.deepEqual([...keys].sort(), [...ROUTES].sort());
+  assert.deepEqual(keys.filter(k => k !== 'GET /config').sort(), [...ROUTES].sort());
+  assert.equal(keys.filter(k => k === 'GET /config').length, 1);
   const routeLines = tpl.split('\n').filter(l => l.includes('RouteKey:'));
-  assert.ok(routeLines.every(l => l.includes('AuthorizationType: CUSTOM') && l.includes('AuthorizerId: !Ref Authorizer')));
+  for (const l of routeLines) {
+    if (l.includes("'GET /config'")) assert.ok(l.includes('AuthorizationType: NONE'));
+    else assert.ok(l.includes('AuthorizationType: CUSTOM') && l.includes('AuthorizerId: !Ref Authorizer'));
+  }
+});
+
+test('runtime auth switch: SSM parameter, least-privilege read access, config Lambda has no VPC and no DB env', () => {
+  assert.match(tpl, /Name: \/meds-hub\/auth-backend/);
+  assert.equal((tpl.match(/Action: ssm:GetParameter,/g) || []).length, 2);
+  const cfg = tpl.slice(tpl.indexOf('  ConfigFn:'), tpl.indexOf('  ApiFn:'));
+  assert.ok(!cfg.includes('VpcConfig') && !cfg.includes('DB_HOST'));
+  assert.match(tpl, /AUTH_MODE_PARAM: \/meds-hub\/auth-backend/);
 });
 
 test('no NAT gateway, interface endpoints, RDS Proxy, new DB instance, EIP or secrets', () => {
