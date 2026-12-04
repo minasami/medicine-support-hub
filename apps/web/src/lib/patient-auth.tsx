@@ -37,6 +37,8 @@ import {
 import { fetchCompanyDirectoryPage } from "./company-directory";
 import { backendFor } from "./aws-phase2/backends";
 import { profilesShimViaAws } from "./aws-phase2/profiles";
+import { authBackend, authSession } from "./auth-adapter";
+import { mirrorFromCognitoUser, sessionSource, signInRoute } from "./auth-adapter/patient-session";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider, Permission, Role } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
@@ -1083,11 +1085,29 @@ export function PatientAuthProvider({
   }
 
 
+  /**
+   * Recover the signed-in session from the store the runtime switch selects. In the default appwrite mode this is
+   * exactly recoverAppwriteSession(); in cognito mode it is the Cognito token store and never an Appwrite call.
+   */
+  async function recoverSession(): Promise<SupabaseSession | null> {
+    const backend = authBackend();
+    if (sessionSource(backend, authSession.hasCognitoSession()) === "cognito") {
+      const who = authSession.cognitoUser();
+      if (who) {
+        const cognitoSession = mirrorFromCognitoUser(who);
+        applySession(cognitoSession);
+        return cognitoSession;
+      }
+    }
+    if (backend === "cognito") return null;
+    return recoverAppwriteSession();
+  }
+
   /** Re-read the live Appwrite Account session. Never talks to Supabase. */
   async function refreshSession(
     current: SupabaseSession,
   ): Promise<SupabaseSession> {
-    const recovered = await recoverAppwriteSession();
+    const recovered = await recoverSession();
     if (recovered) return recovered;
     // Keep the local mirror on a transient Appwrite failure so a brief outage
     // does not sign the user out.
@@ -1180,7 +1200,7 @@ export function PatientAuthProvider({
   async function hydrateSession(
     current: SupabaseSession,
   ): Promise<SupabaseSession | null> {
-    const recovered = await recoverAppwriteSession();
+    const recovered = await recoverSession();
     if (recovered) return recovered;
     return current;
   }
@@ -1234,7 +1254,10 @@ export function PatientAuthProvider({
     let cancelled = false;
 
     async function bootstrap() {
-      if (!appwriteClient) return;
+      if (!appwriteClient) {
+        await recoverSession();
+        return;
+      }
 
       // Native deep-link handling (cold start + return from Custom Tabs).
       if (isNativePlatform()) {
@@ -1298,10 +1321,11 @@ export function PatientAuthProvider({
         }
       }
 
-      // Prefer a live Appwrite cookie over a leftover local mirror (including
-      // any pre-Appwrite stored tokens). If Account.get fails, leave the
+      // Prefer a live session over a leftover local mirror (including any
+      // pre-Appwrite stored tokens): the Cognito token store when the switch
+      // selects it, otherwise the Appwrite cookie. If the read fails, leave the
       // existing local session in place so a network blip is not a sign-out.
-      await recoverAppwriteSession();
+      await recoverSession();
     }
 
     void bootstrap();
@@ -1358,6 +1382,24 @@ export function PatientAuthProvider({
   }, [session?.access_token, session?.user?.id]);
 
   async function signIn(email: string, password: string) {
+    const route = signInRoute(authBackend());
+    if (route.cognito) {
+      try {
+        const who = await authSession.signInWithCognito(email, password);
+        const cognitoSession = mirrorFromCognitoUser(who);
+        applySession(cognitoSession);
+        return cognitoSession;
+      } catch (err) {
+        // both mode: the user may still exist only in Appwrite during the cutover.
+        // cognito mode: no fallback, so the caller sees the real error.
+        if (!route.appwriteFallback) throw err;
+        console.warn("Cognito sign-in unavailable, trying Appwrite:", err);
+      }
+    }
+    return signInViaAppwrite(email, password);
+  }
+
+  async function signInViaAppwrite(email: string, password: string) {
     if (appwriteClient) {
       try {
         const account = new AppwriteAccount(appwriteClient);
@@ -1533,6 +1575,10 @@ export function PatientAuthProvider({
         await account.deleteSession("current").catch(() => {});
       } catch {}
     }
+    // Clear the Cognito token store too, so a later load cannot restore the user we just signed out.
+    try {
+      await authSession.signOut();
+    } catch {}
     try {
       localStorage.removeItem(STAFF_STORAGE_KEY);
     } catch {}
