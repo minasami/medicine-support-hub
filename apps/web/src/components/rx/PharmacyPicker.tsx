@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Query, ExecutionMethod } from "appwrite";
-import { databases, functions } from "@/lib/appwrite";
-import { execRx } from "@/lib/rx-exec";
+import { ExecutionMethod } from "appwrite";
+import { functions } from "@/lib/appwrite";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DB, haversineKm, type PharmacyDoc, type PrescriptionItemDoc } from "./rx-types";
+import { haversineKm, type PharmacyDoc, type PrescriptionItemDoc } from "./rx-types";
+import { createRxOrder, listActivePharmacies } from "./rx-data";
 
 type Props = {
   prescriptionId: string;
@@ -28,9 +28,8 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
         { timeout: 4000 },
       );
     }
-    databases
-      .listDocuments(DB, "pharmacies", [Query.equal("is_active", true), Query.limit(100)])
-      .then((r) => setRows(r.documents as unknown as PharmacyDoc[]))
+    listActivePharmacies()
+      .then((r) => setRows(r))
       .catch((e) => setError(String(e.message || e)));
   }, []);
 
@@ -56,8 +55,7 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
     try {
       // Server-side so the order can be shared with the pharmacy team only
       // (a browser session cannot grant read access to a team it is not in).
-      const order = await execRx<{ order_id?: string }>("rx-order-service", {
-        action: "create_order",
+      const order = await createRxOrder({
         prescription_id: prescriptionId,
         pharmacy_id: pharmacy.$id,
         items: items.map((i) => ({ drug_name: i.drug_name, dose: i.suggested_dose, confidence: i.confidence })),

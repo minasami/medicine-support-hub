@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "wouter";
-import { databases, client } from "@/lib/appwrite";
 import { Button } from "@/components/ui/button";
-import { DB, type OrderDoc, type QuoteDoc } from "./rx-types";
+import { type OrderDoc, type QuoteDoc } from "./rx-types";
+import { getOrder, getQuote, rxUsesAws, setOrderStatus, watchOrder } from "./rx-data";
 import { OcrAiDisclaimer } from "@/components/ocr-ai-disclaimer";
 
 const STEPS = ["sent", "quoted", "confirmed", "ready", "delivered"] as const;
@@ -14,13 +14,13 @@ export default function OrderTracking() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function loadQuote(quoteId?: string) {
+  async function loadQuote(orderId: string, quoteId?: string) {
     if (!quoteId) {
       setQuote(null);
       return;
     }
     try {
-      setQuote((await databases.getDocument(DB, "order_quotes", quoteId)) as unknown as QuoteDoc);
+      setQuote(await getQuote(orderId, quoteId));
     } catch {
       setQuote(null);
     }
@@ -30,13 +30,12 @@ export default function OrderTracking() {
     if (!order_id) return;
     let unsub: (() => void) | undefined;
     (async () => {
-      const o = (await databases.getDocument(DB, "orders", order_id)) as unknown as OrderDoc;
+      const o = await getOrder(order_id);
       setOrder(o);
-      await loadQuote(o.current_quote_id);
-      unsub = client.subscribe(`databases.${DB}.collections.orders.documents.${order_id}`, (ev) => {
-        const next = ev.payload as OrderDoc;
+      await loadQuote(order_id, o.current_quote_id);
+      unsub = watchOrder(order_id, (next) => {
         setOrder(next);
-        void loadQuote(next.current_quote_id);
+        void loadQuote(order_id, next.current_quote_id);
       });
     })().catch((e) => setError(String(e.message || e)));
     return () => unsub?.();
@@ -47,7 +46,8 @@ export default function OrderTracking() {
     setBusy(true);
     setError(null);
     try {
-      await databases.updateDocument(DB, "orders", order.$id, { status: "confirmed" });
+      await setOrderStatus(order.$id, "confirmed");
+      if (rxUsesAws()) setOrder(await getOrder(order.$id)); // no realtime on AWS: refresh now
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -59,7 +59,8 @@ export default function OrderTracking() {
     setBusy(true);
     setError(null);
     try {
-      await databases.updateDocument(DB, "orders", order.$id, { status: "cancelled" });
+      await setOrderStatus(order.$id, "cancelled");
+      if (rxUsesAws()) setOrder(await getOrder(order.$id)); // no realtime on AWS: refresh now
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

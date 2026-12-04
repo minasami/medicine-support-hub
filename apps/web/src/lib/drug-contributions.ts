@@ -11,6 +11,8 @@ import {
 } from "@/lib/contribution-review";
 import { fetchMedicinesPage, type MedicineListItem } from "@/lib/medicines-appwrite-page";
 import { computeTrustScore, shouldAutoApprove, accountAgeDaysFrom } from "@/lib/trust-score";
+import { backendFor } from "@/lib/aws-phase2/backends";
+import { createDrugContributionViaAws, readOwnTrustScoreViaAws } from "@/lib/aws-phase2/contributions";
 
 const DATABASE_ID =
   (typeof import.meta !== "undefined" &&
@@ -60,6 +62,8 @@ export async function searchMedicinesForWiki(query: string): Promise<MedicineLis
 }
 
 export async function readTrustScore(userId: string): Promise<number | null> {
+  // AWS: the API only returns the caller's own trust row; callers pass the signed-in user's id.
+  if (backendFor("contributions") === "aws") return readOwnTrustScoreViaAws();
   try {
     const doc = await databases.getDocument(DATABASE_ID, COL_TRUST, userId);
     if (doc?.trust_score != null) return Number(doc.trust_score);
@@ -91,6 +95,23 @@ export async function createDrugContribution(
   }
   if (input.kind === "link_barcode" && !input.medicine_id && !input.canonical_id) {
     throw new Error("Pick an existing medicine");
+  }
+
+  if (backendFor("contributions") === "aws") {
+    return createDrugContributionViaAws({
+      barcode,
+      kind: input.kind,
+      medicine_id: input.medicine_id || undefined,
+      canonical_id:
+        input.canonical_id != null && Number.isFinite(Number(input.canonical_id))
+          ? Number(input.canonical_id)
+          : undefined,
+      name_en: input.name_en?.trim() || undefined,
+      name_ar: input.name_ar?.trim() || undefined,
+      manufacturer: input.manufacturer?.trim() || undefined,
+      scientific_name: input.scientific_name?.trim() || undefined,
+      notes: input.notes?.trim() || undefined,
+    });
   }
 
   const storedTrust = await readTrustScore(userId);

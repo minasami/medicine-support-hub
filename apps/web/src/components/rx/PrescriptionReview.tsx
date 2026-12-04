@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "wouter";
-import { Query } from "appwrite";
-import { databases } from "@/lib/appwrite";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import PharmacyPicker from "./PharmacyPicker";
+import { addManualPrescriptionItem, loadPrescription, removePrescriptionItem, savePrescriptionItem } from "./rx-data";
 import {
-  DB,
   type PrescriptionDoc,
   type PrescriptionItemDoc,
   confidenceBand,
@@ -30,13 +28,9 @@ export default function PrescriptionReview() {
     if (!id) return;
     (async () => {
       try {
-        const doc = await databases.getDocument(DB, "prescriptions", id);
-        setRx(doc as unknown as PrescriptionDoc);
-        const list = await databases.listDocuments(DB, "prescription_items", [
-          Query.equal("prescription_id", id),
-          Query.limit(50),
-        ]);
-        setItems(list.documents as unknown as PrescriptionItemDoc[]);
+        const loaded = await loadPrescription(id);
+        setRx(loaded.rx);
+        setItems(loaded.items);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
@@ -45,32 +39,18 @@ export default function PrescriptionReview() {
 
   async function saveItem(item: PrescriptionItemDoc, patch: Partial<PrescriptionItemDoc>) {
     const next = { ...item, ...patch, user_edited: true };
-    await databases.updateDocument(DB, "prescription_items", item.$id, {
-      drug_name: next.drug_name,
-      suggested_dose: next.suggested_dose || "",
-      user_edited: true,
-      status: next.status,
-    });
+    await savePrescriptionItem(next);
     setItems((rows) => rows.map((r) => (r.$id === item.$id ? next : r)));
   }
 
   async function addManual() {
     if (!id) return;
-    const created = await databases.createDocument(DB, "prescription_items", "unique()", {
-      prescription_id: id,
-      drug_name: "New medicine",
-      suggested_dose: "",
-      frequency: "",
-      duration: "",
-      confidence: 1,
-      user_edited: true,
-      status: "manual",
-    });
-    setItems((rows) => [...rows, created as unknown as PrescriptionItemDoc]);
+    const created = await addManualPrescriptionItem(id);
+    setItems((rows) => [...rows, created]);
   }
 
   async function remove(item: PrescriptionItemDoc) {
-    await databases.deleteDocument(DB, "prescription_items", item.$id);
+    await removePrescriptionItem(item.$id);
     setItems((rows) => rows.filter((r) => r.$id !== item.$id));
   }
 

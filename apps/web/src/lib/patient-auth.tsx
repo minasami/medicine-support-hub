@@ -35,6 +35,8 @@ import {
 } from "./appwrite-members-profiles";
 
 import { fetchCompanyDirectoryPage } from "./company-directory";
+import { backendFor } from "./aws-phase2/backends";
+import { profilesShimViaAws } from "./aws-phase2/profiles";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider, Permission, Role } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
@@ -731,6 +733,10 @@ async function tryAppwriteFetch(path: string, init: RequestInit = {}, sessionUse
 
   // 4b. Session profiles: leftover /rest/v1/profiles -> user_profiles by user_id.
   if (isUserProfilesRestPath(path)) {
+    // VITE_PROFILES_BACKEND=aws: same rules, stored through the AWS Phase 2 API (default: Appwrite below).
+    if (backendFor("profiles") === "aws") {
+      return profilesShimViaAws(path, method, init.body, sessionUserId);
+    }
     if (method === "GET" || method === "HEAD") {
       const query = parseUserProfilesQuery(path);
       if (query.kind !== "by_user") {
