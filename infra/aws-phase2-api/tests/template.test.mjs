@@ -18,7 +18,12 @@ test('routes in template match handler ROUTES (+ the public GET /config) and all
 
 test('runtime auth switch: SSM parameter, least-privilege read access, config Lambda has no VPC and no DB env', () => {
   assert.match(tpl, /Name: \/meds-hub\/auth-backend/);
-  assert.equal((tpl.match(/Action: ssm:GetParameter,/g) || []).length, 2);
+  // One least-privilege read per parameter: auth-backend, storage-config and signup-confirmation. No wildcards.
+  assert.equal((tpl.match(/Action: ssm:GetParameter,/g) || []).length, 3);
+  assert.match(tpl, /Name: \/meds-hub\/signup-confirmation/);
+  assert.match(tpl, /SIGNUP_CONFIRMATION_PARAM: \/meds-hub\/signup-confirmation/);
+  const pre = tpl.slice(tpl.indexOf('  PreSignUpFn:'), tpl.indexOf('  PreSignUpPermission:'));
+  assert.ok(!pre.includes('VpcConfig'));
   const cfg = tpl.slice(tpl.indexOf('  ConfigFn:'), tpl.indexOf('  ApiFn:'));
   assert.ok(!cfg.includes('VpcConfig') && !cfg.includes('DB_HOST'));
   assert.match(tpl, /AUTH_MODE_PARAM: \/meds-hub\/auth-backend/);
