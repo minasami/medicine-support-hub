@@ -4,7 +4,7 @@
 > Static analysis only: no Appwrite call was made. **Every row is a draft to be confirmed against the console after 2026-12-27 02:00 Cairo** (`--compare`).
 
 - Collections found: **77** (declared in scripts: 63, documented in docs only: 6, usage-only: 4, id-only: 4)
-- Attributes: 804 total, 662 declared, 106 documented, 19 inferred, 17 with unknown type
+- Attributes: 803 total, 662 declared, 106 documented, 19 inferred, 16 with unknown type
 - Files scanned: 876; document-API call sites: 404 (381 resolved to a collection id, 23 dynamic)
 - appwrite.json: present, 0 collection/table definitions, 25 functions (functions only: it declares no collections)
 
@@ -86,7 +86,7 @@ Confidence: **declared** = written as data in a provision script or `appwrite.js
 | `platform_permissions` | declared | 3 | 3 | 0 | 0 | 0 | 0 |  |
 | `platform_taxonomy` | usage-only | 6 | 0 | 0 | 3 | 3 | 0 | yes |
 | `prescription_items` | declared | 8 | 8 | 0 | 0 | 0 | 1 |  |
-| `prescriptions` | declared | 10 | 9 | 0 | 0 | 1 | 3 |  |
+| `prescriptions` | declared | 9 | 9 | 0 | 0 | 0 | 3 |  |
 | `search_logs` | declared | 7 | 7 | 0 | 0 | 0 | 3 |  |
 | `user_profiles` | declared | 7 | 7 | 0 | 0 | 0 | 2 |  |
 | `user_trust` | declared | 8 | 8 | 0 | 0 | 0 | 2 |  |
@@ -1561,7 +1561,6 @@ Indexes (declared): `idx_prescription_id` key(prescription_id)
 | `confidence_score` | double | false | declared | scripts/provision-rx-rlaif-collections.mjs:145, apps/mcp-server/src/appwrite-user.mjs:211 +1 |
 | `final_order_json` | string(16384) | false | declared | scripts/provision-rx-rlaif-collections.mjs:145, functions/ocr-prescription-parser/src/main.js:310 |
 | `parse_source` | string(64) | false | declared | scripts/provision-rx-rlaif-collections.mjs:145, apps/mcp-server/src/appwrite-user.mjs:211 +1 |
-| `prescription_id` | unknown | unknown | unknown | functions/rx-order-service/src/main.js:113 |
 
 Indexes (declared): `idx_user_id` key(user_id); `idx_status` key(status); `idx_pharmacy_id` key(pharmacy_id)
 

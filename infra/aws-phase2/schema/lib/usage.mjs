@@ -201,8 +201,11 @@ export function extractUsage(repo) {
         } else c.opaqueWrites++;
       }
       // queries
-      if (!isWrite || kind === "update") {
-        const qArg = objArgs ? objArgs.queries : args[argBase + 1];
+      // Only list / bulk calls take a queries argument (get/update/delete-one take a document id there).
+      const bulk = /Documents$|Rows$/.test(api);
+      if (kind === "list" || (bulk && (kind === "delete" || kind === "update"))) {
+        const qIdx = kind === "update" ? argBase + 2 : argBase + 1;
+        const qArg = objArgs ? objArgs.queries : args[qIdx];
         if (qArg) {
           const qs = queryText(ctx, qArg, m.index);
           for (const q of scanQueries(qs)) {

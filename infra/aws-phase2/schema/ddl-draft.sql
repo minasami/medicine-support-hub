@@ -1692,7 +1692,6 @@ CREATE TABLE msh_draft.prescriptions (
   confidence_score double precision, -- declared
   final_order_json text, -- declared; appwrite string(16384)
   parse_source text, -- declared; appwrite string(64)
-  prescription_id jsonb, -- unknown; required: unknown; TYPE UNKNOWN: confirm in console
   _extra jsonb NOT NULL DEFAULT '{}'::jsonb
 );
 CREATE INDEX prescriptions_idx_user_id ON msh_draft.prescriptions (user_id);

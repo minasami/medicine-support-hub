@@ -121,6 +121,12 @@ test("usage: resolves env/object/imported ids, infers types, never invents requi
   assert.equal(m.unresolved_refs[0].api, "getDocument");
 });
 
+test("update/get/delete-one take a document id, not queries (no attribute attributed from the id variable's history)", () => {
+  const dir = fixture({ "src/u.js": 'export async function f(db, rxId) { const prescriptionId = Query.equal("not_a_field_of_target", rxId); await db.updateDocument(DB, "targets", prescriptionId, { status: "x" }); }\n' });
+  const t = col(extractModel(dir), "targets");
+  assert.deepEqual(t.attributes.map((a) => a.name), ["status"]);
+});
+
 test("declared evidence wins over usage; disagreements are flagged, not overwritten", () => {
   const dir = fixture({
     "scripts/p.mjs": 'await ensureCollection("things", "T", [{ key: "n", type: "integer", required: true }]);\n',

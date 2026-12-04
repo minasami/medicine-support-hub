@@ -16923,7 +16923,7 @@
         "declared": 9,
         "documented": 0,
         "inferred": 0,
-        "unknown_type": 1
+        "unknown_type": 0
       },
       "row_security": "unknown",
       "permissions": "unknown",
@@ -17116,26 +17116,6 @@
             },
             "queried_with": []
           }
-        },
-        {
-          "name": "prescription_id",
-          "type": "unknown",
-          "required": "unknown",
-          "confidence": "unknown",
-          "type_basis": "no typed value seen",
-          "usage": {
-            "writes": {
-              "create": 0,
-              "update": 0,
-              "upsert": 0
-            },
-            "queried_with": [
-              "equal"
-            ]
-          },
-          "sources": [
-            "functions/rx-order-service/src/main.js:113 [query:equal]"
-          ]
         }
       ],
       "indexes": [
