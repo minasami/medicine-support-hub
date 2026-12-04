@@ -1,4 +1,4 @@
-# Medicine Support Hub native distribution
+# MedS Hub native distribution
 
 The website and installed PWA remain the canonical application. Native packages are deliberately thin, signed shells around `https://medicinesupport.app` so authentication, authorization, clinical safeguards, and releases do not diverge across platforms.
 

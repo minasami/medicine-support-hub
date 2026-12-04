@@ -518,7 +518,7 @@ language sql stable security invoker set search_path=public,pg_catalog as $$
     filtered.current_price_egp,case when filtered.current_price_egp is null then null else filtered.current_price_egp::text||' EGP' end,
     coalesce(filtered.price_currency,'EGP'),null::text,coalesce(nullif(filtered.route,''),nullif(filtered.category,'')),
     filtered.company_name,filtered.company_slug,filtered.origin,filtered.scientific_name,filtered.image_url,
-    'Medicine Support Hub canonical encyclopedia',count(*) over()
+    'MedS Hub canonical encyclopedia',count(*) over()
   from filtered order by filtered.current_price_egp desc nulls last,coalesce(filtered.name_en,filtered.name_ar),filtered.canonical_id
   limit greatest(1,least(coalesce(p_limit,60),200)) offset greatest(coalesce(p_offset,0),0);
 $$;

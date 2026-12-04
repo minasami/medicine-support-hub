@@ -1,6 +1,6 @@
 # MCP Phase 1+
 
-Medicine Support Hub exposes a remote MCP server so AI clients can search the catalog, estimate indicative EGP costs, and use generic insurance hints.
+MedS Hub exposes a remote MCP server so AI clients can search the catalog, estimate indicative EGP costs, and use generic insurance hints.
 
 ## Live host
 

@@ -27,8 +27,8 @@ export default function InvitePage() {
         </h1>
         <p className="text-muted-foreground text-sm leading-6">
           {t(
-            "Join Medicine Support Hub for verified medicine intelligence, patient support, and pharmacy tools.",
-            "انضم إلى Medicine Support Hub لمعلومات دوائية موثقة ودعم المرضى وأدوات الصيدليات.",
+            "Join MedS Hub for verified medicine intelligence, patient support, and pharmacy tools.",
+            "انضم إلى MedS Hub لمعلومات دوائية موثقة ودعم المرضى وأدوات الصيدليات.",
           )}
         </p>
         <p className="text-xs text-muted-foreground">

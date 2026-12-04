@@ -1,6 +1,6 @@
 {
   "projectId": "medicine-support-hub",
-  "name": "Medicine Support Hub",
+  "name": "MedS Hub",
   "functions": [
     {
       "$id": "edge-api",

@@ -2,7 +2,7 @@
   "name": "@medicine-support-hub/mcp-server",
   "version": "0.4.2",
   "private": true,
-  "description": "Remote MCP server for Medicine Support Hub \u2014 catalog search, OAuth user tools, cost estimates, INN compare, and price alerts.",
+  "description": "Remote MCP server for MedS Hub \u2014 catalog search, OAuth user tools, cost estimates, INN compare, and price alerts.",
   "type": "module",
   "main": "src/server.mjs",
   "scripts": {

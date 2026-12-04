@@ -87,7 +87,7 @@ jobs:
           script: |
             const title = `Automated platform health failure: ${new Date().toISOString().slice(0, 10)}`;
             const body = [
-              'The scheduled Medicine Support Hub health workflow detected a failure.',
+              'The scheduled MedS Hub health workflow detected a failure.',
               '',
               `Workflow: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
               `Commit: ${context.sha}`,

@@ -169,7 +169,7 @@ function NgoDirectoryPageLive() {
   const [, setLocation] = useLocation();
 
   usePageSeo({
-    title: t("NGO Network & Support Programs | Medicine Support Hub", "شبكة الجمعيات الأهلية وبرامج الدعم | مركز دعم الدواء"),
+    title: t("NGO Network & Support Programs | MedS Hub", "شبكة الجمعيات الأهلية وبرامج الدعم | مركز دعم الدواء"),
     description: t("Discover verified NGOs, publish healthcare support programs, and apply for medicine, medical, and social support.", "اكتشف الجمعيات الأهلية المعتمدة وانشر برامج الدعم الصحي وقدم طلبات الدعم المالي والدوائي."),
   });
 

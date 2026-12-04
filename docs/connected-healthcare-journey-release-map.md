@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document is the operational map for connecting Medicine Support Hub from patient entry through medicine discovery, physician workflows, diagnostics, payer authorization, pharmacy fulfillment, support delivery, training, and governance.
+This document is the operational map for connecting MedS Hub from patient entry through medicine discovery, physician workflows, diagnostics, payer authorization, pharmacy fulfillment, support delivery, training, and governance.
 
 The canonical public status page is `/journey`. It intentionally distinguishes live operational capabilities from planned or security-gated clinical capabilities.
 
@@ -105,4 +105,4 @@ Training completion is onboarding evidence, not a professional license or clinic
 
 ## Release statement
 
-Medicine Support Hub is currently strong in medicine intelligence, medicine-support operations, pharmacy operations, marketplace participation, learning, and governed evidence ingestion. It must not be described as a certified or flawless EMR/EHR until the clinical release gates above are independently validated.
+MedS Hub is currently strong in medicine intelligence, medicine-support operations, pharmacy operations, marketplace participation, learning, and governed evidence ingestion. It must not be described as a certified or flawless EMR/EHR until the clinical release gates above are independently validated.

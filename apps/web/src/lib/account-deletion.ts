@@ -4,7 +4,7 @@
  * Keep DELETION_ITEMS in sync with DELETION_PLAN in functions/delete-account/src/deletion.js.
  */
 
-export const APP_NAME = { en: "Medicine Support Hub", ar: "مركز دعم الأدوية" } as const;
+export const APP_NAME = { en: "MedS Hub", ar: "مركز دعم الأدوية" } as const;
 export const DEVELOPER_NAME = { en: "Mina Samy Tawfik Saad", ar: "مينا سامي توفيق سعد" } as const;
 /**
  * Developer contact already published on the Google Play listing (docs/play-store/LISTING.md).
@@ -59,9 +59,9 @@ export function retentionText(): Bilingual {
 
 /** mailto: link for the no-sign-in request path. Only what the user typed is included. */
 export function deletionRequestMailto(input: { email: string; name?: string; details?: string }): string {
-  const subject = "Account deletion request — Medicine Support Hub";
+  const subject = "Account deletion request — MedS Hub";
   const body = [
-    "Please delete my Medicine Support Hub account and associated data.",
+    "Please delete my MedS Hub account and associated data.",
     "",
     `Account email: ${input.email.trim()}`,
     input.name?.trim() ? `Name: ${input.name.trim()}` : "",

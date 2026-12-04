@@ -1,4 +1,4 @@
-# Medicine Support Hub — Grok / xAI plugin
+# MedS Hub — Grok / xAI plugin
 
 Remote Streamable HTTP MCP for Egyptian medicine catalog search, indicative EGP estimates, and OAuth account tools.
 

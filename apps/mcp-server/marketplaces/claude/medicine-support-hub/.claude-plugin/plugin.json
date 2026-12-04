@@ -1,10 +1,10 @@
 {
   "name": "medicine-support-hub",
-  "displayName": "Medicine Support Hub",
+  "displayName": "MedS Hub",
   "version": "0.3.3",
   "description": "Egyptian medicine catalog search, indicative EGP cost estimates, same-INN price compare, and insurance hints via remote MCP.",
   "author": {
-    "name": "Medicine Support Hub",
+    "name": "MedS Hub",
     "email": "support@medicinesupport.app",
     "url": "https://medicinesupport.app"
   },

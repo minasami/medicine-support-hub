@@ -31,12 +31,12 @@ function catalogFixture({ signWith = KEY, trusted = TRUSTED, pieceText, tamper }
 function site(overrides = {}, catalog = catalogFixture()) {
   const html = { status: 200, type: 'text/html; charset=utf-8', body: '<!doctype html><html><div id="root"></div></html>' };
   const files = {
-    '/llms.txt': { type: 'text/plain; charset=utf-8', body: '# Medicine Support Hub\n\nCanonical website: https://medicinesupport.app/\n' },
-    '/llms-full.txt': { type: 'text/plain; charset=utf-8', body: '# Medicine Support Hub — Extended AI Context\n\nLots of useful text here.\n' },
+    '/llms.txt': { type: 'text/plain; charset=utf-8', body: '# MedS Hub\n\nCanonical website: https://medicinesupport.app/\n' },
+    '/llms-full.txt': { type: 'text/plain; charset=utf-8', body: '# MedS Hub — Extended AI Context\n\nLots of useful text here.\n' },
     '/robots.txt': { type: 'text/plain', body: 'User-agent: *\nAllow: /\n\nSitemap: https://medicinesupport.app/sitemap.xml\n' },
     '/sitemap.xml': { type: 'text/xml', body: '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://medicinesupport.app/sitemaps/static.xml</loc></sitemap></sitemapindex>' },
     '/sitemaps/static.xml': { type: 'text/xml', body: '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://medicinesupport.app/</loc></url></urlset>' },
-    '/manifest.webmanifest': { type: 'application/manifest+json', body: JSON.stringify({ name: 'Medicine Support Hub', start_url: '/medicines', icons: [{ src: './a.png', sizes: '512x512' }] }) },
+    '/manifest.webmanifest': { type: 'application/manifest+json', body: JSON.stringify({ name: 'MedS Hub', start_url: '/medicines', icons: [{ src: './a.png', sizes: '512x512' }] }) },
     '/.well-known/assetlinks.json': { type: 'application/json', body: JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'],
       target: { namespace: 'android_app', package_name: 'com.medicinesupporthub.app', sha256_cert_fingerprints: [Array(32).fill('5E').join(':')] } }]) },
     '/entity-directory.json': { type: 'application/json', body: JSON.stringify({ generatedAt: '2026-09-27T00:00:00Z', entities: [], sellers: [] }) },

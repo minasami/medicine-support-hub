@@ -1,5 +1,5 @@
 /**
- * OAuth 2.1 Authorization Server pieces for Medicine Support Hub MCP.
+ * OAuth 2.1 Authorization Server pieces for MedS Hub MCP.
  * Stateless where possible: access/refresh/auth codes and DCR client_ids are
  * HMAC-signed JWTs (MCP_OAUTH_SIGNING_SECRET). Identity is bridged via Appwrite.
  */

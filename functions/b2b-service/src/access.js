@@ -32,7 +32,7 @@ export const PORTFOLIO_COLLECTIONS = {
   relationships: "medicine_company_relationships",
 };
 
-/** Medicine Support Hub Management team (same reviewer team as company claims and mood moderation). */
+/** MedS Hub Management team (same reviewer team as company claims and mood moderation). */
 export const REVIEWER_TEAM_ID = "6a69695400002dade84d";
 
 export const BUYER_TYPES = new Set(["pharmacy", "distributor"]);

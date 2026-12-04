@@ -12,7 +12,7 @@
         "skills": [
           {
             "name": "msh-catalog",
-            "description": "Search Egyptian medicine catalog and estimate indicative EGP costs via Medicine Support Hub MCP."
+            "description": "Search Egyptian medicine catalog and estimate indicative EGP costs via MedS Hub MCP."
           }
         ]
       }

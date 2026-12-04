@@ -214,7 +214,7 @@ function checkSitemap(text, allowedRoots) {
 /** Each validator returns null when OK or a short reason string. */
 export const RESOURCES = [
   { path: '/llms.txt', type: /text\/plain/, validate: t => t.trim().length < 50 ? 'too short'
-      : !/Medicine Support Hub/i.test(t) ? 'missing site name' : null },
+      : !/MedS Hub/i.test(t) ? 'missing site name' : null },
   { path: '/llms-full.txt', type: /text\/plain/, validate: t => t.trim().length < 50 ? 'too short' : null },
   { path: '/robots.txt', type: /text\/plain/, validate: t =>
       /^\s*Sitemap:\s*https:\/\/medicinesupport\.app\/sitemap\.xml\s*$/mi.test(t) ? null : 'no Sitemap: line for sitemap.xml' },

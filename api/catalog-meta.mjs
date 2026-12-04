@@ -132,7 +132,7 @@ function buildCatalogProductJsonLd(product, canonicalUrl) {
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Medicine Support Hub", item: `${baseUrl}/` },
+          { "@type": "ListItem", position: 1, name: "MedS Hub", item: `${baseUrl}/` },
           { "@type": "ListItem", position: 2, name: "Medicine Search", item: `${baseUrl}/medicines` },
           { "@type": "ListItem", position: 3, name, item: canonicalUrl },
         ],
@@ -152,8 +152,8 @@ function injectMeta(html, product, canonicalUrl, noindex = false) {
   const hidden = Boolean(noindex || product?.is_hidden);
   const indexable = Boolean(name) && !hidden;
   const robots = indexable ? publicRobots : noindexRobots;
-  const title = name ? `${name} | Medicine Support Hub` : "Product not available | Medicine Support Hub";
-  const description = firstNonEmpty(product?.description, name, "Medicine product details on Medicine Support Hub");
+  const title = name ? `${name} | MedS Hub` : "Product not available | MedS Hub";
+  const description = firstNonEmpty(product?.description, name, "Medicine product details on MedS Hub");
   const image = asAbsoluteUrl(product?.image_url);
   html = replaceTag(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
   html = replaceTag(html, /<meta\s+name=["']description["'][^>]*>/i, `<meta name="description" content="${escapeHtml(description)}" />`);
@@ -195,7 +195,7 @@ async function fetchIndexHtml(request) {
       } catch {}
     }
   } catch {}
-  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Medicine Support Hub</title></head><body><div id="root"></div></body></html>';
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>MedS Hub</title></head><body><div id="root"></div></body></html>';
 }
 function supabaseConfig() {
   const url = process.env.VITE_SUPABASE_URL?.replace(/\/+$/, "") || "https://local.invalid";
@@ -256,7 +256,7 @@ export default async function handler(request, response) {
   } catch (error) {
     console.error("catalog-meta", error);
     try { const indexHtml = await fetchIndexHtml(request); response.statusCode = 200; response.setHeader("Content-Type", "text/html; charset=utf-8"); response.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=600"); response.setHeader("X-Robots-Tag", "noindex,follow,noarchive"); response.end(indexHtml); }
-    catch { response.statusCode = 503; response.setHeader("Content-Type", "text/plain; charset=utf-8"); response.setHeader("X-Robots-Tag", "noindex,nofollow"); response.end("Medicine Support Hub is temporarily unavailable."); }
+    catch { response.statusCode = 503; response.setHeader("Content-Type", "text/plain; charset=utf-8"); response.setHeader("X-Robots-Tag", "noindex,nofollow"); response.end("MedS Hub is temporarily unavailable."); }
   }
 }
 

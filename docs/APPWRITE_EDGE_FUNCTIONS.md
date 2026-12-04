@@ -1,4 +1,4 @@
-# Appwrite “Edge” Functions (Medicine Support Hub)
+# Appwrite “Edge” Functions (MedS Hub)
 
 ## Important clarification
 

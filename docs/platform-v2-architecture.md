@@ -1,8 +1,8 @@
-# Medicine Support Hub V2 Architecture
+# MedS Hub V2 Architecture
 
 ## Direction
 
-Medicine Support Hub should evolve from a single medicine-request app into a multi-tenant medicine assistance platform.
+MedS Hub should evolve from a single medicine-request app into a multi-tenant medicine assistance platform.
 
 The platform should support different organization types without duplicating the whole app for each one:
 

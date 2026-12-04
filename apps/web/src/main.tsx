@@ -50,7 +50,7 @@ if ("serviceWorker" in navigator) {
   } else {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => {
-        console.warn("Medicine Support Hub service worker registration failed", error);
+        console.warn("MedS Hub service worker registration failed", error);
       });
     });
   }

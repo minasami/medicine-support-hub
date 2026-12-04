@@ -7,7 +7,7 @@
 
 ---
 
-I am building Medicine Support Hub as a business, and I intend to build it under the teachings of Jesus Christ.
+I am building MedS Hub as a business, and I intend to build it under the teachings of Jesus Christ.
 
 That does not mean the product is a church, or that only Christians are welcome, or that we replace doctors, pharmacists, or regulators. It means the **rules of the business**—who we charge, what we refuse to sell, how we handle truth, and who we protect when growth is tempting—are ordered by His way: truthfulness, service to the vulnerable, refusal to exploit the weak, and accountability.
 
@@ -15,7 +15,7 @@ That does not mean the product is a church, or that only Christians are welcome,
 
 Too many medicine-access efforts still run on scattered spreadsheets, closed chat threads, and unequal information. Patients and caregivers need clear information. NGOs need tools. Pharmaceutical companies that want to do good need trustworthy channels—not theater.
 
-Medicine Support Hub aims to be infrastructure:
+MedS Hub aims to be infrastructure:
 
 - truthful medicine information where we can maintain it,  
 - pathways for programmes and donations that respect dignity,  

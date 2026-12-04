@@ -1,7 +1,7 @@
 {
   "name": "drugeye-refresh",
   "version": "1.0.0",
-  "description": "DrugEye price/composition refresh for Medicine Support Hub",
+  "description": "DrugEye price/composition refresh for MedS Hub",
   "type": "module",
   "main": "src/main.js",
   "dependencies": {}

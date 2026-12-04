@@ -1,6 +1,6 @@
 # MedS Hub Jobs AWS milestone 1
 
-Review-only foundation for Medicine Support Hub's jobs module in AWS us-east-1,
+Review-only foundation for MedS Hub's jobs module in AWS us-east-1,
 following PR #287's separate API/authorizer Lambdas, IAM RDS connection, SQL migration,
 HTTP API and esbuild zip packaging. Nothing here deploys infrastructure, runs a
 production migration, changes Amplify app `d3lqo1ub8r4z29`, or enables the frontend.

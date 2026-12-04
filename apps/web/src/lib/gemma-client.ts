@@ -15,7 +15,7 @@ export type GemmaModelId =
 
 const DEFAULT_MODEL: GemmaModelId = "gemma-4-26b-a4b-it";
 
-const SYSTEM = `You are a careful medicines-information assistant for Medicine Support Hub (Egypt).
+const SYSTEM = `You are a careful medicines-information assistant for MedS Hub (Egypt).
 Rules:
 - Educational only; never diagnose or prescribe.
 - Prefer concise Arabic + English when helpful.

@@ -12,5 +12,5 @@ export const COMPANY_LISTING_STARTER_PLAN = {
   vatExcluded: true,
   priceLockMonths: 12,
   productLimit: 50,
-  sellerName: "Medicine Support Hub",
+  sellerName: "MedS Hub",
 };

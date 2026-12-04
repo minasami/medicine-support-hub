@@ -1,4 +1,4 @@
-# Medicine Support Hub — Claude Code plugin
+# MedS Hub — Claude Code plugin
 
 - MCP: `https://mcp.medicinesupport.app/mcp`
 - Manifest: `.claude-plugin/plugin.json`

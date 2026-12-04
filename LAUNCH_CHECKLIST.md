@@ -1,4 +1,4 @@
-# Medicine Support Hub — Launch Checklist (Closed Pilot)
+# MedS Hub — Launch Checklist (Closed Pilot)
 
 **Target:** Closed pharma pilot (web-only). Not Google Play / App Store.
 

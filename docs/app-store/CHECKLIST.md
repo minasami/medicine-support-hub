@@ -1,4 +1,4 @@
-# App Store launch checklist — Medicine Support Hub
+# App Store launch checklist — MedS Hub
 
 **Bundle ID:** `com.medicinesupporthub.app`  
 **Live web:** https://medicinesupport.app  
@@ -30,7 +30,7 @@ Copy listing text from [`LISTING.md`](./LISTING.md).
 
 1. https://appstoreconnect.apple.com → My Apps → **+** → New App
 2. Platforms: iOS
-3. Name: **Medicine Support Hub** (EN); add العربية localization later
+3. Name: **MedS Hub** (EN); add العربية localization later
 4. Primary language: English (U.S.)
 5. Bundle ID: **`com.medicinesupporthub.app`** (must match Capacitor `appId`)
 6. SKU: e.g. `medicine-support-hub-ios` (internal; not shown on store)
@@ -81,7 +81,7 @@ Sizes commonly required (confirm current ASC UI):
 
 In Appwrite Console → your project → **Platforms** → **Add platform** → **Apple / iOS**:
 
-- Name: e.g. `Medicine Support Hub iOS`
+- Name: e.g. `MedS Hub iOS`
 - Bundle ID: `com.medicinesupporthub.app`
 
 Without this, client SDK calls or OAuth redirect rules that check platform may fail on the native shell even if Android already works.

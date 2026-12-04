@@ -15,9 +15,9 @@ const COLLECTION = process.env.APPWRITE_MEDICINES_COLLECTION_ID || "medicines";
 const API_KEY = process.env.APPWRITE_API_KEY || "";
 
 export const DISCLAIMER_EN =
-  "Indicative catalog estimate from Medicine Support Hub — not a pharmacy quote, prescription, insurance decision, or medical advice. Final price depends on pack, manufacturer, and pharmacy.";
+  "Indicative catalog estimate from MedS Hub — not a pharmacy quote, prescription, insurance decision, or medical advice. Final price depends on pack, manufacturer, and pharmacy.";
 export const DISCLAIMER_AR =
-  "هذا تقدير إرشادي من قاعدة بيانات منصة Medicine Support Hub وليس عرض سعر من صيدلية أو وصفة أو قرار تأمين أو استشارة طبية. السعر النهائي يختلف حسب العبوة والشركة والصيدلية.";
+  "هذا تقدير إرشادي من قاعدة بيانات منصة MedS Hub وليس عرض سعر من صيدلية أو وصفة أو قرار تأمين أو استشارة طبية. السعر النهائي يختلف حسب العبوة والشركة والصيدلية.";
 
 export const POPULAR = [
   { query: "Zurcal", name_ar: "زوركال", name_en: "Zurcal" },

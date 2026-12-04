@@ -27,7 +27,7 @@ with collection-level `create("users")` only. Rollback = restore
 | `team_Med_Care` | Med Care | 1 (same user) | legacy org team |
 | `synth_team_pharm_a` / `synth_team_pharm_b` | Synthetic Pharmacy A/B | 1 each | synthetic; staff already on Nile pharmacy team |
 | `verified_pharmacists` | Verified Pharmacists | 2 (synth_pharm_a/b) | reviewer team ✓ |
-| `6a69695400002dade84d` | Medicine Support Hub Management | 1 | platform |
+| `6a69695400002dade84d` | MedS Hub Management | 1 | platform |
 
 Legacy teams have **no** matching `pharmacies` row. Mapping is owner-supplied
 (see `scripts/rx-team-recovery.mjs --map legacy.json`). Default map is empty;

@@ -2,7 +2,7 @@
 
 **Not** a licensed TPA, not Nextcare/MedNet production, not employer data.
 
-Copied into Medicine Support Hub so recruiters open **one** repo.
+Copied into MedS Hub so recruiters open **one** repo.
 Original standalone copy: [minasami/medical-assistance-system](https://github.com/minasami/medical-assistance-system).
 
 ## Run from this folder

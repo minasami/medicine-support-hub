@@ -1,4 +1,4 @@
-# iOS Mac setup — Medicine Support Hub
+# iOS Mac setup — MedS Hub
 
 **Run these steps only on macOS with Xcode.**  
 Linux / Cloud Agents cannot produce a valid `ios/` tree or App Store archive.  
@@ -45,14 +45,14 @@ Then set **Minimum Deployments → 15.5** on the App target in Xcode (step 6).
 ```bash
 # 4. Camera usage string for barcode scan (Info.plist)
 #    Add key NSCameraUsageDescription, e.g.:
-#    "Medicine Support Hub uses the camera to scan medicine barcodes."
+#    "MedS Hub uses the camera to scan medicine barcodes."
 ```
 
 You can add the key with Xcode (App target → Info → Custom iOS Target Properties) or by editing `ios/App/App/Info.plist`:
 
 ```xml
 <key>NSCameraUsageDescription</key>
-<string>Medicine Support Hub uses the camera to scan medicine barcodes.</string>
+<string>MedS Hub uses the camera to scan medicine barcodes.</string>
 ```
 
 ```bash

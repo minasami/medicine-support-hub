@@ -1,4 +1,4 @@
-# Play Console — Data safety draft (Medicine Support Hub)
+# Play Console — Data safety draft (MedS Hub)
 
 Confirm against live Appwrite collections before submitting. The app now includes an optional prescription (Rx) feature: signed-in patients upload prescriptions and send orders to a pharmacy. Prescription data is personal health data and must be declared (see below). Storage: Appwrite Cloud, Frankfurt (EU).
 

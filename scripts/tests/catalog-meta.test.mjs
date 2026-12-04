@@ -12,7 +12,7 @@ import {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const source = readFileSync(path.join(root, "api/catalog-meta.mjs"), "utf8");
-const stubHtml = `<!DOCTYPE html><html><head><title>Medicine Support Hub</title></head><body><div id="root"></div></body></html>`;
+const stubHtml = `<!DOCTYPE html><html><head><title>MedS Hub</title></head><body><div id="root"></div></body></html>`;
 const GTIN13 = "4006381333931";
 const canonicalUrl = "https://medicinesupport.app/catalog/1002";
 
@@ -157,7 +157,7 @@ test("safeJson escapes </script> so names cannot break out of the JSON-LD tag", 
 });
 
 test("$' and $& in product fields cannot break out of the JSON-LD script tag", () => {
-  const shell = `<!DOCTYPE html><html><head><title>Medicine Support Hub</title></head><body><div id="root"></div><script>window.__BOOT__=1</script></body></html>`;
+  const shell = `<!DOCTYPE html><html><head><title>MedS Hub</title></head><body><div id="root"></div><script>window.__BOOT__=1</script></body></html>`;
   const rendered = injectMeta(
     shell,
     {

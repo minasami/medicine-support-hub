@@ -48,7 +48,7 @@ export default function IndustryEpttsWorkshopPage() {
       </h1>
       <p className="max-w-3xl text-sm text-muted-foreground">
         {t(
-          "Prepare and validate EDA Phase 1 CSV files for commissioning and packing, then upload them yourself in EPTTS. Medicine Support Hub does not submit events to the national system.",
+          "Prepare and validate EDA Phase 1 CSV files for commissioning and packing, then upload them yourself in EPTTS. MedS Hub does not submit events to the national system.",
           "جهّز ملف CSV للمرحلة الأولى من هيئة الدواء ثم ارفعه بنفسك على المنظومة. المنصة لا ترسل الأحداث إلى هيئة الدواء.",
         )}
       </p>

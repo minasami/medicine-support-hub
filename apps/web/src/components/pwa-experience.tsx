@@ -568,8 +568,8 @@ export function PwaExperience() {
       const opened = await openNativeNotificationSettings();
       if (!opened) {
         setMessage(t(
-          "Open your phone Settings → Apps → Medicine Support Hub → Notifications.",
-          "افتح إعدادات الهاتف ← التطبيقات ← Medicine Support Hub ← الإشعارات.",
+          "Open your phone Settings → Apps → MedS Hub → Notifications.",
+          "افتح إعدادات الهاتف ← التطبيقات ← MedS Hub ← الإشعارات.",
         ));
       }
     } finally {
@@ -716,7 +716,7 @@ export function PwaExperience() {
           <div className="flex items-start justify-between gap-4">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Smartphone className="h-5 w-5 text-primary" />
-              {t("Install Medicine Support Hub", "ثبّت منصة دعم الدواء")}
+              {t("Install MedS Hub", "ثبّت منصة دعم الدواء")}
             </CardTitle>
             <button onClick={dismissInstall} aria-label={t("Dismiss install prompt", "إغلاق طلب التثبيت")}>
               <X className="h-4 w-4 text-muted-foreground" />

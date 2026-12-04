@@ -1,4 +1,4 @@
-# Medicine Support Hub — MCP 0.4.2 (catalog + OAuth account tools)
+# MedS Hub — MCP 0.4.2 (catalog + OAuth account tools)
 
 Protocol revisions: **2025-11-25** (latest), 2025-06-18, 2025-03-26, 2024-11-05. `initialize` echoes a supported
 client version, otherwise answers 2025-11-25. Unsupported `MCP-Protocol-Version` headers get HTTP 400; a missing
@@ -109,7 +109,7 @@ codex plugin marketplace add minasami/medicine-support-hub
 ```
 
 ChatGPT Developer Mode: Plugins → + → MCP URL `https://mcp.medicinesupport.app/mcp`  
-ChatGPT desktop: Plugins Directory → marketplace **Medicine Support Hub** (repo `.agents/plugins/marketplace.json`).
+ChatGPT desktop: Plugins Directory → marketplace **MedS Hub** (repo `.agents/plugins/marketplace.json`).
 
 Public universal directory: submit via OpenAI plugin portal (see publish doc).
 

@@ -82,7 +82,7 @@ export default function PrivacyPolicyPage() {
         </h1>
         <p className="text-sm text-muted-foreground">
           {t(
-            `Version ${POLICY_VERSION} • Last updated: ${POLICY_UPDATED[0]} • Medicine Support Hub Platform`,
+            `Version ${POLICY_VERSION} • Last updated: ${POLICY_UPDATED[0]} • MedS Hub Platform`,
             `الإصدار ${POLICY_VERSION} • آخر تحديث: ${POLICY_UPDATED[1]} • منصة دليل الخدمات والأدوية الطبية`,
           )}
         </p>
@@ -117,7 +117,7 @@ export default function PrivacyPolicyPage() {
           <Card className="border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20">
             <CardContent className="p-4 text-amber-900 dark:text-amber-200">
               {t(
-                "The content provided on Medicine Support Hub is for informational and educational purposes only. It is not intended to be a substitute for professional medical advice, diagnosis, or treatment. Always seek the advice of your physician or qualified health provider.",
+                "The content provided on MedS Hub is for informational and educational purposes only. It is not intended to be a substitute for professional medical advice, diagnosis, or treatment. Always seek the advice of your physician or qualified health provider.",
                 "المعلومات المتوفرة على دليل الخدمات والأدوية هي لأغراض إعلامية وتثقيفية فقط، ولا تعتبر بديلاً عن الاستشارة الطبية المتخصصة أو التشخيص أو العلاج. احرص دائماً على استشارة الطبيب أو الصيدلي المختص.",
               )}
             </CardContent>

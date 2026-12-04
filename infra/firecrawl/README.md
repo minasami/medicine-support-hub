@@ -1,6 +1,6 @@
-# Firecrawl deployment for Medicine Support Hub
+# Firecrawl deployment for MedS Hub
 
-Medicine Support Hub supports two Firecrawl modes through the same governed ingestion pipeline.
+MedS Hub supports two Firecrawl modes through the same governed ingestion pipeline.
 
 ## Recommended production mode: Firecrawl Cloud
 
@@ -22,7 +22,7 @@ Firecrawl is a separate multi-service system with API workers, Redis, PostgreSQL
 
 Use the official Firecrawl repository and its self-hosting or Kubernetes guidance. Pin the upstream commit or release, preserve the upstream licensing obligations, use strong database and queue-admin credentials, keep Redis and PostgreSQL private, and expose the API only through HTTPS.
 
-Configure Medicine Support Hub with:
+Configure MedS Hub with:
 
 ```text
 FIRECRAWL_API_BASE_URL=https://firecrawl.example.org

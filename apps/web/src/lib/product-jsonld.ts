@@ -287,8 +287,8 @@ export function buildProductPageSeo(input: ProductPageSeoInput): ProductPageSeo 
   const fallbackPath = trimText(input.fallbackPath) || "/";
   if (input.waiting) {
     return {
-      title: "Medicine Support Hub",
-      description: "Medicine product details on Medicine Support Hub.",
+      title: "MedS Hub",
+      description: "Medicine product details on MedS Hub.",
       robots: PRODUCT_NOINDEX_ROBOTS,
       canonicalPath: fallbackPath,
       jsonLd: null,
@@ -296,7 +296,7 @@ export function buildProductPageSeo(input: ProductPageSeoInput): ProductPageSeo 
   }
   if (input.error || !input.product) {
     return {
-      title: "Product not available | Medicine Support Hub",
+      title: "Product not available | MedS Hub",
       description: "This product is not available in the public catalog.",
       robots: PRODUCT_UNAVAILABLE_ROBOTS,
       canonicalPath: fallbackPath,
@@ -314,7 +314,7 @@ export function buildProductPageSeo(input: ProductPageSeoInput): ProductPageSeo 
 
   if (input.blocked) {
     return {
-      title: `${titleName} | Medicine Support Hub`,
+      title: `${titleName} | MedS Hub`,
       description,
       robots: PRODUCT_NOINDEX_ROBOTS,
       canonicalPath,
@@ -330,7 +330,7 @@ export function buildProductPageSeo(input: ProductPageSeoInput): ProductPageSeo 
   });
 
   return {
-    title: `${titleName} | Medicine Support Hub`,
+    title: `${titleName} | MedS Hub`,
     description,
     canonicalPath,
     type: "product",

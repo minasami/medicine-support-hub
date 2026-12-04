@@ -1,6 +1,6 @@
 # MCP marketplace publish guide
 
-Medicine Support Hub remote MCP packaging for AI plugin marketplaces (2026 layouts).
+MedS Hub remote MCP packaging for AI plugin marketplaces (2026 layouts).
 
 **Preferred MCP URL:** `https://mcp.medicinesupport.app/mcp`  
 **Health:** `https://mcp.medicinesupport.app/health`  
@@ -64,7 +64,7 @@ Inside Claude Code:
 codex plugin marketplace add minasami/medicine-support-hub
 
 # Or clone and use the repo marketplace at .agents/plugins/marketplace.json
-# then restart ChatGPT desktop → Plugins Directory → Medicine Support Hub
+# then restart ChatGPT desktop → Plugins Directory → MedS Hub
 ```
 
 Developer Mode (MCP URL only):
@@ -135,7 +135,7 @@ Test locally:
 
 1. Open the repo in ChatGPT desktop Work / Codex, or run `codex plugin marketplace add minasami/medicine-support-hub`.
 2. Restart ChatGPT desktop if needed.
-3. Plugins Directory → marketplace **Medicine Support Hub** → install.
+3. Plugins Directory → marketplace **MedS Hub** → install.
 4. Confirm MCP tools attach and a catalog search works.
 
 ### Public universal Plugins Directory (Mina console)

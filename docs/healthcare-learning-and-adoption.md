@@ -91,7 +91,7 @@ Field teams learn hospital-channel trends in Egypt, formulary and P&T drivers, m
 
 ## Completion meaning
 
-Course completion confirms Medicine Support Hub onboarding only. It is not:
+Course completion confirms MedS Hub onboarding only. It is not:
 
 - a medical license
 - a pharmacy license

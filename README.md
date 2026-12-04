@@ -1,8 +1,8 @@
-# Medicine Support Hub
+# MedS Hub
 <a href="https://deepwiki.com/minasami/medicine-support-hub"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
 **Digital health infrastructure for medicine access.**
 
-Medicine Support Hub is an AI-ready, multi-tenant platform designed to help NGOs, healthcare providers, pharmacies, pharmaceutical companies, donors, suppliers, and public-sector programs coordinate medicine assistance from request to impact.
+MedS Hub is an AI-ready, multi-tenant platform designed to help NGOs, healthcare providers, pharmacies, pharmaceutical companies, donors, suppliers, and public-sector programs coordinate medicine assistance from request to impact.
 
 **Production:** [https://medicinesupport.app](https://medicinesupport.app)  
 **Encyclopedia:** [https://medicinesupport.app/medicines](https://medicinesupport.app/medicines)  
@@ -23,7 +23,7 @@ To provide a secure, intelligent, transparent, and scalable platform for managin
 
 ## Why this platform exists
 
-Medicine assistance programs often depend on fragmented spreadsheets, emails, manual approvals, disconnected pharmacy workflows, and limited visibility into budgets or outcomes. Medicine Support Hub brings those workflows into one coordinated environment.
+Medicine assistance programs often depend on fragmented spreadsheets, emails, manual approvals, disconnected pharmacy workflows, and limited visibility into budgets or outcomes. MedS Hub brings those workflows into one coordinated environment.
 
 The platform is being developed as an **operating system for medicine access programs**, not only as a medicine request form.
 
@@ -49,7 +49,7 @@ The current application includes dedicated experiences for patients/requesters, 
 
 ## Product direction
 
-Medicine Support Hub is evolving around five enterprise capabilities:
+MedS Hub is evolving around five enterprise capabilities:
 
 1. **Organization Workspace** — a digital headquarters for each participating organization.
 2. **Program Management** — configurable medicine assistance programs, eligibility, budgets, partners, and KPIs.
@@ -188,7 +188,7 @@ Do not submit real patient, beneficiary, clinical, financial, or partner-confide
 
 ## Status
 
-Medicine Support Hub is an evolving independent platform and is not yet represented as a clinically validated medical device, national health system, or substitute for professional healthcare judgment.
+MedS Hub is an evolving independent platform and is not yet represented as a clinically validated medical device, national health system, or substitute for professional healthcare judgment.
 
 ## Creator
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pass-7 Crawl4AI packshot scraper for Medicine Support Hub.
+Pass-7 Crawl4AI packshot scraper for MedS Hub.
 
 Uses open-source Crawl4AI (Playwright) to render JS-heavy Egyptian pharmacy /
 pharma listing pages and extract {name, image_url, price?, source_url}.

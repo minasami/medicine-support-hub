@@ -157,7 +157,7 @@ export function draftPreauthChecklist({ query, payer_id = "private_medical" } = 
       "For chronic: previous approval or chronic-file number if any",
       "For specialty: indication guideline note and designated-center request",
     ],
-    submit_to: "Insurer or FRA-licensed TPA — not Medicine Support Hub",
+    submit_to: "Insurer or FRA-licensed TPA — not MedS Hub",
     disclaimer_en: INSURANCE_DISCLAIMER_EN,
     disclaimer_ar: INSURANCE_DISCLAIMER_AR,
   };

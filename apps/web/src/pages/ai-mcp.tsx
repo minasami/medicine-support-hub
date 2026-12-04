@@ -20,7 +20,7 @@ export default function AiMcpPage() {
           </div>
           <h1 className="mt-6 text-4xl font-bold tracking-tight md:text-5xl">
             {t(
-              "Use Medicine Support Hub from Grok, ChatGPT, or Claude",
+              "Use MedS Hub from Grok, ChatGPT, or Claude",
               "استخدم منصة دعم الدواء من Grok أو ChatGPT أو Claude",
             )}
           </h1>

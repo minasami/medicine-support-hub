@@ -1,4 +1,4 @@
-# Goodstack integration — Medicine Support Hub
+# Goodstack integration — MedS Hub
 
 **Status:** Foundation (Phase 0–1)  
 **Goal:** Help pharmaceutical companies do good by donating to **verified NGOs**, enrich public NGO pages under `/ngos`, and support joint medicine support programs.
@@ -20,8 +20,8 @@ Production routes already in the app:
 |---------|--------|
 | Nonprofit existence + compliance verification | **Goodstack** |
 | Monetary donations, disbursement, tax rails | **Goodstack** |
-| Medicine **in-kind** donations (stock, expiry, fulfillment) | **Medicine Support Hub** |
-| Patient programs, eligibility, clinical workflows | **Medicine Support Hub** |
+| Medicine **in-kind** donations (stock, expiry, fulfillment) | **MedS Hub** |
+| Patient programs, eligibility, clinical workflows | **MedS Hub** |
 | Public NGO story, medicine needs, program listings | **Hub** (enriched with Goodstack IDs/status) |
 
 Goodstack is *not* a substitute for Egyptian medicines regulation or local licensing. A “Goodstack Verified” badge means the organisation passed Goodstack’s nonprofit checks — not that it holds a specific MOH license.

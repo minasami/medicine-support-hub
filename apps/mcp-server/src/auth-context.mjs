@@ -26,7 +26,7 @@ export function authChallengeMeta({ error = "invalid_token", error_description }
         error,
         error_description:
           error_description ||
-          "Sign in with Medicine Support Hub (Appwrite / Google) to use this tool.",
+          "Sign in with MedS Hub (Appwrite / Google) to use this tool.",
       }),
     ],
   };
@@ -42,7 +42,7 @@ export function authRequiredResult(message) {
             error: "authentication_required",
             message:
               message ||
-              "This tool requires a Medicine Support Hub login. Connect the MCP connector and sign in with Google / Appwrite.",
+              "This tool requires a MedS Hub login. Connect the MCP connector and sign in with Google / Appwrite.",
             login: "https://medicinesupport.app/mcp-oauth/",
             site: "https://medicinesupport.app/login",
           },

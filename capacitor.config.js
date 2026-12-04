@@ -1,5 +1,5 @@
 /**
- * Capacitor shell for Medicine Support Hub.
+ * Capacitor shell for MedS Hub.
  * Web build output: apps/web/dist/public (after `pnpm run build`).
  *
  * Package id must match Android applicationId and the Appwrite Android platform:
@@ -22,7 +22,7 @@
  */
 const config = {
   appId: "com.medicinesupporthub.app",
-  appName: "Medicine Support Hub",
+  appName: "MedS Hub",
   webDir: "apps/web/dist/public",
   server: {
     // Local Capacitor origin only — NOT a remote URL.

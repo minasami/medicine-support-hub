@@ -10,8 +10,8 @@
 const SITE = "https://medicinesupport.app";
 
 export const FORWARD_NOTICE = {
-  en: "Medicine Support Hub (MedS Hub) does not sell medicines and takes no payment. This request is forwarded to the company, which handles supply, pricing and invoicing directly with the buyer under applicable regulations, including verifying the buyer's licence.",
-  ar: "منصة Medicine Support Hub (MedS Hub) لا تبيع الأدوية ولا تحصّل أي مدفوعات. يتم تحويل هذا الطلب إلى الشركة، وهي التي تتولى التوريد والتسعير والفواتير مباشرة مع المشتري وفقاً للوائح المعمول بها، بما في ذلك التحقق من ترخيص المشتري.",
+  en: "MedS Hub (MedS Hub) does not sell medicines and takes no payment. This request is forwarded to the company, which handles supply, pricing and invoicing directly with the buyer under applicable regulations, including verifying the buyer's licence.",
+  ar: "منصة MedS Hub (MedS Hub) لا تبيع الأدوية ولا تحصّل أي مدفوعات. يتم تحويل هذا الطلب إلى الشركة، وهي التي تتولى التوريد والتسعير والفواتير مباشرة مع المشتري وفقاً للوائح المعمول بها، بما في ذلك التحقق من ترخيص المشتري.",
 };
 
 const BUYER_TYPE_LABEL = {

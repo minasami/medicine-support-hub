@@ -117,7 +117,7 @@ begin
   )
   select
     company_name, company_slug, origin,
-    'Medicine Support Hub canonical encyclopedia', 'EGP',
+    'MedS Hub canonical encyclopedia', 'EGP',
     product_count, product_count, 0, 0, therapy_count, generic_count,
     min_price, max_price, current_date,
     therapeutic_areas, leading_generics, portfolio_sample,

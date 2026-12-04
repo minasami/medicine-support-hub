@@ -1,6 +1,6 @@
 # Internal testers — first install
 
-Play error: **Can't download Medicine Support Hub** on the first Install tap.
+Play error: **Can't download MedS Hub** on the first Install tap.
 Cause: the store page opened before the tester accepted the **opt-in** on the same Google account the Play Store app uses.
 
 ## Console (you)

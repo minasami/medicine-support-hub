@@ -153,7 +153,7 @@ export default function Manifesto() {
         <div className="relative mx-auto max-w-4xl text-center">
           <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-4 py-2 text-sm font-semibold text-blue-700">
             <Sparkles className="h-4 w-4" />{" "}
-            {t("Medicine Support Hub Manifesto", "بيان منصة Medicine Support Hub")}
+            {t("MedS Hub Manifesto", "بيان منصة MedS Hub")}
           </div>
           <h1 className="text-4xl font-bold tracking-tight md:text-6xl">
             {t(
@@ -211,8 +211,8 @@ export default function Manifesto() {
             </p>
             <p>
               {t(
-                "Medicine Support Hub exists to reduce that fragmentation and help organizations coordinate medicine assistance from request to review, budget, procurement, fulfillment, and impact.",
-                "توجد منصة Medicine Support Hub لتقليل هذا التجزؤ ومساعدة المؤسسات على تنسيق المساعدة الدوائية من الطلب إلى المراجعة والميزانية والمشتريات والتنفيذ وقياس الأثر.",
+                "MedS Hub exists to reduce that fragmentation and help organizations coordinate medicine assistance from request to review, budget, procurement, fulfillment, and impact.",
+                "توجد منصة MedS Hub لتقليل هذا التجزؤ ومساعدة المؤسسات على تنسيق المساعدة الدوائية من الطلب إلى المراجعة والميزانية والمشتريات والتنفيذ وقياس الأثر.",
               )}
             </p>
           </div>

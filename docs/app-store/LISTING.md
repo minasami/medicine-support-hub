@@ -1,4 +1,4 @@
-# App Store — Medicine Support Hub (draft)
+# App Store — MedS Hub (draft)
 
 **Bundle ID:** `com.medicinesupporthub.app`  
 **Privacy:** https://medicinesupport.app/privacy  
@@ -22,7 +22,7 @@ Adapted from [`docs/play-store/LISTING.md`](../play-store/LISTING.md) for App St
 
 ## English
 
-**App name:** Medicine Support Hub  
+**App name:** MedS Hub  
 *(21 / 30)*
 
 **Subtitle (≤30):** Egyptian medicine catalog  
@@ -37,7 +37,7 @@ Search Egypt’s medicine catalog, browse company portfolios, and use pharmacy s
 *(156 / 170)*
 
 **Description:**
-Medicine Support Hub is a connected platform for Egypt’s pharmaceutical ecosystem.
+MedS Hub is a connected platform for Egypt’s pharmaceutical ecosystem.
 
 Find medicines, compare strengths and forms, browse manufacturer portfolios, and use operational tools built for pharmacies, clinics, and industry teams.
 
@@ -50,7 +50,7 @@ What you can do
 This app is for information and operations support. It is not a substitute for professional medical advice, diagnosis, or treatment. Always follow a licensed healthcare professional and official product labeling.
 
 **What’s New (first release draft):**
-Initial App Store release of Medicine Support Hub: Egyptian medicine catalog search, company portfolios, and barcode scan workflows powered by the same platform as medicinesupport.app.
+Initial App Store release of MedS Hub: Egyptian medicine catalog search, company portfolios, and barcode scan workflows powered by the same platform as medicinesupport.app.
 
 ---
 

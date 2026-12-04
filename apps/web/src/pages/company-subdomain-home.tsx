@@ -27,9 +27,9 @@ function CompanyNotFound({ label }: { label: string }) {
   const directoryUrl = canonicalPublicUrl("/companies");
   const apexUrl = canonicalPublicUrl("/");
   usePageSeo({
-    title: t("Company not found | Medicine Support Hub", "الشركة غير موجودة | منصة دعم الدواء"),
+    title: t("Company not found | MedS Hub", "الشركة غير موجودة | منصة دعم الدواء"),
     description: t(
-      "This company subdomain is not in the Medicine Support Hub directory.",
+      "This company subdomain is not in the MedS Hub directory.",
       "نطاق الشركة الفرعي هذا غير موجود في دليل منصة دعم الدواء.",
     ),
     canonicalPath: "/companies",
@@ -42,7 +42,7 @@ function CompanyNotFound({ label }: { label: string }) {
       </h1>
       <p className="text-sm text-muted-foreground leading-relaxed">
         {t(
-          `“${label}” is not a published company on Medicine Support Hub.`,
+          `“${label}” is not a published company on MedS Hub.`,
           `«${label}» ليست شركة منشورة على منصة دعم الدواء.`,
         )}
       </p>

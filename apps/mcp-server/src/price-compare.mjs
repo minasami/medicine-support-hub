@@ -12,7 +12,7 @@ import {
 } from "./product-form.mjs";
 
 export const PRICE_TRACK_DISCLAIMER_EN =
-  "These are Medicine Support Hub catalog snapshots for the same scientific name. They are not live competitor pharmacy shelf prices and packs may differ.";
+  "These are MedS Hub catalog snapshots for the same scientific name. They are not live competitor pharmacy shelf prices and packs may differ.";
 export const PRICE_TRACK_DISCLAIMER_AR =
   "هذه لقطات من كتالوج منصة دعم الدواء لنفس الاسم العلمي. ليست أسعار رف صيدليات منافسة، وقد تختلف العبوات.";
 
@@ -21,7 +21,7 @@ export function listPriceSources() {
     sources: [
       {
         id: "hub_catalog",
-        name: "Medicine Support Hub catalog",
+        name: "MedS Hub catalog",
         live: true,
         license: "platform snapshot",
         note: "current_price_egp on the matched product",

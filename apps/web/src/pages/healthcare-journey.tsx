@@ -62,7 +62,7 @@ function HealthcareJourneyLive() {
   const jsonLd = useMemo(() => ({
     "@context": "https://schema.org",
     "@type": "ItemList",
-    name: "Medicine Support Hub connected healthcare journey",
+    name: "MedS Hub connected healthcare journey",
     description: "A role-aware map of live, training, planned, and security-gated healthcare workflows.",
     itemListElement: stages.map((stage, index) => ({
       "@type": "ListItem",
@@ -74,7 +74,7 @@ function HealthcareJourneyLive() {
   }), [stages]);
 
   usePageSeo({
-    title: "Connected Healthcare Journey | Medicine Support Hub",
+    title: "Connected Healthcare Journey | MedS Hub",
     description: "Navigate the connected patient, physician, diagnostics, insurance, pharmacy, medicine-support, training, and governance journey with transparent release status.",
     canonicalPath: "/journey",
     keywords: "connected healthcare journey, patient journey platform, physician workflow, laboratory workflow, radiology workflow, insurance authorization, pharmacy dispensing, healthcare training",

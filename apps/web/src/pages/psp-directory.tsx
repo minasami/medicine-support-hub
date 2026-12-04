@@ -98,7 +98,7 @@ function PspDirectoryPageLive() {
   const { session, supabaseFetch } = usePatientAuth();
 
   usePageSeo({
-    title: t("Patient Support Programs (PSPs) Directory | Medicine Support Hub", "دليل برامج دعم المرضى PSPs | مركز دعم الدواء"),
+    title: t("Patient Support Programs (PSPs) Directory | MedS Hub", "دليل برامج دعم المرضى PSPs | مركز دعم الدواء"),
     description: t("Directory of Patient Support Programs hosted by pharmaceutical companies and NGOs. Apply directly for co-pay assistance and medicine access.", "دليل برامج دعم المرضى المقدمة من شركات الأدوية والجمعيات. قدم مباشرة للحصول على دعم تكاليف الأدوية والعلاج."),
   });
 

@@ -19,7 +19,7 @@ export default function ConnectorLandingPage() {
         </h1>
         <p className="text-muted-foreground">
           {t(
-            "Medicine Support Hub helps people discover medicines and send availability inquiries to licensed pharmaceutical institutions. It is a referral and availability connector — not an online pharmacy and not a consumer medicine shop.",
+            "MedS Hub helps people discover medicines and send availability inquiries to licensed pharmaceutical institutions. It is a referral and availability connector — not an online pharmacy and not a consumer medicine shop.",
             "تساعد منصة دعم الدواء على اكتشاف الأدوية وإرسال استفسارات التوافر إلى المؤسسات الصيدلية المرخّصة. هذا موصّل إحالة وتوافر — وليست صيدلية إلكترونية ولا متجر أدوية للمستهلك.",
           )}
         </p>

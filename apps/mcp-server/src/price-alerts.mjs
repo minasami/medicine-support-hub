@@ -8,7 +8,7 @@ const SNAPSHOT_PATH = join(ROOT, "data", "price-snapshot.json");
 const WATCHLIST_PATH = join(ROOT, "data", "price-watchlist.json");
 
 export const ALERT_DISCLAIMER_EN =
-  "Alerts compare Medicine Support Hub catalog snapshots only. They are not pharmacy quotes and not a guarantee a shelf price changed.";
+  "Alerts compare MedS Hub catalog snapshots only. They are not pharmacy quotes and not a guarantee a shelf price changed.";
 export const ALERT_DISCLAIMER_AR =
   "التنبيهات تقارن لقطات كتالوج منصة دعم الدواء فقط. ليست عرض صيدلية ولا تأكيد أن سعر الرف تغيّر.";
 

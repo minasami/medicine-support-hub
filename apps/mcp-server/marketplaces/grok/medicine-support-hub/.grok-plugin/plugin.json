@@ -3,7 +3,7 @@
   "version": "0.4.2",
   "description": "Egyptian medicine catalog search, indicative EGP costs, same-INN price compare, insurance hints, and signed-in support, prescription, and personal watchlist tools via remote MCP (OAuth 2.1); catalog tools remain public.",
   "author": {
-    "name": "Medicine Support Hub",
+    "name": "MedS Hub",
     "email": "support@medicinesupport.app",
     "url": "https://medicinesupport.app"
   },

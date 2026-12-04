@@ -54,7 +54,7 @@ as $$
     filtered.origin,
     filtered.scientific_name,
     filtered.image_url,
-    'Medicine Support Hub canonical encyclopedia',
+    'MedS Hub canonical encyclopedia',
     count(*) over()
   from filtered
   order by filtered.current_price_egp desc nulls last, coalesce(filtered.name_en, filtered.name_ar), filtered.canonical_id

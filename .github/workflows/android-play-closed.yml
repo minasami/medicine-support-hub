@@ -329,7 +329,7 @@ jobs:
           mkdir -p "$NOTES_DIR"
           NOTES="${RELEASE_NOTES}"
           if [ -z "$NOTES" ]; then
-            NOTES="Medicine Support Hub ${VERSION_NAME} (${VERSION_CODE}) — bug fixes and improvements."
+            NOTES="MedS Hub ${VERSION_NAME} (${VERSION_CODE}) — bug fixes and improvements."
           fi
           printf '%s\n' "$NOTES" > "$NOTES_DIR/whatsnew-en-US"
           echo "dir=$NOTES_DIR" >> "$GITHUB_OUTPUT"

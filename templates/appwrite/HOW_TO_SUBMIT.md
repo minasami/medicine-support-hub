@@ -14,5 +14,5 @@ cp ../medicine-support-hub/templates/appwrite/node/ocr-prescription-parser/READM
 
 Open a PR titled `feat: add ocr-prescription-parser Node.js template`.
 
-The live Function in Medicine Support Hub stays at `functions/ocr-prescription-parser`.
+The live Function in MedS Hub stays at `functions/ocr-prescription-parser`.
 This folder is only the marketplace README + submit steps.

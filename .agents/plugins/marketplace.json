@@ -1,7 +1,7 @@
 {
   "name": "medicine-support-hub",
   "interface": {
-    "displayName": "Medicine Support Hub"
+    "displayName": "MedS Hub"
   },
   "plugins": [
     {
@@ -16,7 +16,7 @@
       },
       "category": "Productivity",
       "interface": {
-        "displayName": "Medicine Support Hub"
+        "displayName": "MedS Hub"
       }
     }
   ]

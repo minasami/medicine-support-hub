@@ -217,10 +217,10 @@ const companyRelationshipCount = (
 
 function pageTitle(entity: SeoEntity) {
   if (entity.type === "company")
-    return `${entity.name} Medicines, Portfolio and Company Profile | Medicine Support Hub`;
+    return `${entity.name} Medicines, Portfolio and Company Profile | MedS Hub`;
   if (entity.type === "generic")
-    return `${entity.name} Products and Source Evidence | Medicine Support Hub`;
-  return `${entity.name} Medicine Products | Medicine Support Hub`;
+    return `${entity.name} Products and Source Evidence | MedS Hub`;
+  return `${entity.name} Medicine Products | MedS Hub`;
 }
 
 export default function EntityDetail() {

@@ -5,7 +5,7 @@ Candidates browse and apply for free. Do not add a second job table.
 
 Tracked in issue #129.
 
-## Live Stripe catalog (Medicine Support Hub, livemode)
+## Live Stripe catalog (MedS Hub, livemode)
 
 | Object | ID |
 |---|---|

@@ -1,4 +1,4 @@
-# Medicine Support Hub — Gemini CLI extension
+# MedS Hub — Gemini CLI extension
 
 The canonical gallery extension files are at the repository root: `gemini-extension.json` and `GEMINI.md`. This directory remains a synchronized monorepo copy for the MCP marketplace package.
 

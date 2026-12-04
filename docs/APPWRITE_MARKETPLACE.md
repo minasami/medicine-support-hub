@@ -1,4 +1,4 @@
-# Appwrite marketplace — Medicine Support Hub
+# Appwrite marketplace — MedS Hub
 
 Appwrite does not let you self-publish a product onto [Integrations](https://appwrite.io/integrations).
 Submit the partner form, and optionally a Function template PR.
@@ -11,7 +11,7 @@ Submit the partner form, and optionally a Function template PR.
 
 ### Paste block
 
-- Product: Medicine Support Hub
+- Product: MedS Hub
 - Website: https://medicinesupport.app
 - GitHub: https://github.com/minasami/medicine-support-hub
 - Logo: https://medicinesupport.app/medicine-support-hub-logo.png

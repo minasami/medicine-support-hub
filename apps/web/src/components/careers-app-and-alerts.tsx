@@ -74,14 +74,14 @@ export function CareersAppBanner() {
   if (platform !== "android-web" && platform !== "desktop") return null;
   return (
     <aside
-      aria-label={t("Medicine Support Hub Android app", "تطبيق Medicine Support Hub لأندرويد")}
+      aria-label={t("MedS Hub Android app", "تطبيق MedS Hub لأندرويد")}
       className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 p-3 text-sm"
     >
       <Smartphone className="h-5 w-5 shrink-0" aria-hidden="true" />
       <p className="flex-1">
         {platform === "android-web"
           ? t("Open the careers page in the Android app.", "افتح صفحة الفرص في تطبيق أندرويد.")
-          : t("Get the Medicine Support Hub app for Android", "احصل على تطبيق Medicine Support Hub لأندرويد")}
+          : t("Get the MedS Hub app for Android", "احصل على تطبيق MedS Hub لأندرويد")}
       </p>
       {platform === "android-web" && (
         <a href={androidIntentLink()} className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">

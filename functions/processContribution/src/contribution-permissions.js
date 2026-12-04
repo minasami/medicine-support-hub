@@ -22,7 +22,7 @@ const LABEL_ID = /^[A-Za-z0-9]+$/;
 /** Permission labels. Must match /^[A-Za-z0-9]+$/ and apps/web claim-access.ts. */
 export const REVIEWER_LABELS = ["admin", "reviewer"];
 
-/** Medicine Support Hub Management. Same id as CLAIM_REVIEWER_TEAM_ID. */
+/** MedS Hub Management. Same id as CLAIM_REVIEWER_TEAM_ID. */
 export const REVIEWER_TEAM_ID = "6a69695400002dade84d";
 
 export const DEFAULT_REVIEWER_USER_IDS = [

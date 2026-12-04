@@ -2,7 +2,7 @@
 
 ## Current production signal
 
-The latest observed production deployment for Medicine Support Hub is READY.
+The latest observed production deployment for MedS Hub is READY.
 
 Latest observed production commit:
 

@@ -1,6 +1,6 @@
 # Barcode scanning (mobile / PWA)
 
-Medicine Support Hub does not currently ship a separate native iOS/Android binary. The **mobile experience is the responsive web app** at [https://medicinesupport.app](https://medicinesupport.app) (installable as PWA where supported).
+MedS Hub does not currently ship a separate native iOS/Android binary. The **mobile experience is the responsive web app** at [https://medicinesupport.app](https://medicinesupport.app) (installable as PWA where supported).
 
 ## Feature
 

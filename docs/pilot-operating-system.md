@@ -1,6 +1,6 @@
 # Pilot Operating System
 
-The Medicine Support Hub pilot layer provides one connected workflow for defining, launching, governing, measuring, and reporting a medicine-access pilot.
+The MedS Hub pilot layer provides one connected workflow for defining, launching, governing, measuring, and reporting a medicine-access pilot.
 
 ## Production modules
 

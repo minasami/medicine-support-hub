@@ -210,7 +210,7 @@ test("hidden or unpublished products are noindexed and omit Product JSON-LD", ()
   });
   assert.equal(blocked.jsonLd, null);
   assert.match(blocked.robots, /noindex/);
-  assert.equal(blocked.title, "Concor 5mg | Medicine Support Hub");
+  assert.equal(blocked.title, "Concor 5mg | MedS Hub");
 
   const missing = buildProductPageSeo({
     error: "Product not found",

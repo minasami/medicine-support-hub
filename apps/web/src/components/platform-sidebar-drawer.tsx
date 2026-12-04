@@ -90,7 +90,7 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
             </div>
             <div className="hidden sm:block">
               <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white leading-none">
-                {t("Medicine Support Hub", "منصة دعم الدواء")}
+                {t("MedS Hub", "منصة دعم الدواء")}
               </div>
               <div className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5 flex items-center gap-1">
                 <Menu className="h-3 w-3 inline" />
@@ -111,7 +111,7 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="font-extrabold text-sm leading-tight truncate">
-                  {t("Medicine Support Hub", "منصة دعم الدواء")}
+                  {t("MedS Hub", "منصة دعم الدواء")}
                 </h3>
                 <p className="text-[11px] text-blue-100/80 truncate">
                   {t("National Pharmaceutical Platform", "المنصة القومية لدعم الدواء")}
@@ -225,7 +225,7 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
           </div>
 
           <div className="text-center text-[10px] text-slate-400">
-            Medicine Support Hub • v1.0.28
+            MedS Hub • v1.0.28
           </div>
         </div>
       </SheetContent>

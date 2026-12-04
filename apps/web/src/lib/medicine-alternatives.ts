@@ -187,7 +187,7 @@ export function alternativesDisplayName(record: AlternativeRecord | null | undef
 }
 
 export function alternativesPageTitle(name: string): string {
-  return `بدائل ${name} ومثائله | Medicine Support Hub`;
+  return `بدائل ${name} ومثائله | MedS Hub`;
 }
 
 export function alternativesPageDescription(name: string, scientificName?: string | null): string {
@@ -369,8 +369,8 @@ export function buildAlternativesPageSeo(input: {
   if (input.waiting) {
     return {
       path: fallbackPath,
-      title: "Medicine Support Hub",
-      description: "Medicine alternatives on Medicine Support Hub.",
+      title: "MedS Hub",
+      description: "Medicine alternatives on MedS Hub.",
       robots: PRODUCT_NOINDEX_ROBOTS,
       canonicalPath: fallbackPath,
       type: "website",
@@ -393,7 +393,7 @@ export function buildAlternativesPageSeo(input: {
   if (input.unavailable || !subject || !name || id == null) {
     return {
       path: fallbackPath,
-      title: "Alternatives not available | Medicine Support Hub",
+      title: "Alternatives not available | MedS Hub",
       description: "This alternatives page is not available in the public catalog.",
       robots: PRODUCT_UNAVAILABLE_ROBOTS,
       canonicalPath: fallbackPath,

@@ -23,7 +23,7 @@ export const B2B_DISCOVERY_COPY = {
   titleEn: "B2B order requests",
   titleAr: "طلبات التوريد",
   descEn:
-    "Pharmacies and distributors can register and send an order request to a company. Medicine Support Hub does not sell or dispense medicines.",
+    "Pharmacies and distributors can register and send an order request to a company. MedS Hub does not sell or dispense medicines.",
   descAr:
     "يمكن للصيدليات والمخازن التسجيل وإرسال طلب توريد إلى الشركة. منصة دعم الدواء لا تبيع الأدوية ولا تصرفها.",
   badgeEn: "Pilot",
