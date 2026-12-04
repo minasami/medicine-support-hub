@@ -8,6 +8,8 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
 import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
+import { BackendUnavailableNotice } from "@/components/backend-unavailable";
+import { isBackendUnavailable, type BackendFailure } from "@/lib/backend-availability";
 
 interface CommentRow {
   id: string;
@@ -70,25 +72,43 @@ function AdminCommunityLive() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [backendFailure, setBackendFailure] = useState<BackendFailure | null>(null);
 
   async function load() {
     if (!session?.access_token) return;
     setLoading(true);
     setError(null);
+    setBackendFailure(null);
     try {
       const [c, o, r, m] = await Promise.all([
         supabaseFetch<CommentRow[]>(
           "/rest/v1/community_comments?select=*&status=eq.held&order=created_at.desc&limit=50",
-        ).catch(() => []),
+        ).catch((cause) => {
+          // A blocked backend must not read as an empty moderation queue.
+          if (isBackendUnavailable(cause)) setBackendFailure(cause.failure);
+          return [];
+        }),
         supabaseFetch<Observation[]>(
           "/rest/v1/community_safety_observations?select=*&status=eq.submitted&order=created_at.desc&limit=50",
-        ).catch(() => []),
+        ).catch((cause) => {
+          // A blocked backend must not read as an empty moderation queue.
+          if (isBackendUnavailable(cause)) setBackendFailure(cause.failure);
+          return [];
+        }),
         supabaseFetch<Report[]>(
           "/rest/v1/community_content_reports?select=*&status=eq.submitted&order=created_at.desc&limit=50",
-        ).catch(() => []),
+        ).catch((cause) => {
+          // A blocked backend must not read as an empty moderation queue.
+          if (isBackendUnavailable(cause)) setBackendFailure(cause.failure);
+          return [];
+        }),
         supabaseFetch<CompanyMessage[]>(
           "/rest/v1/company_messages?select=*&status=in.(sent,unread)&order=created_at.desc&limit=50",
-        ).catch(() => []),
+        ).catch((cause) => {
+          // A blocked backend must not read as an empty moderation queue.
+          if (isBackendUnavailable(cause)) setBackendFailure(cause.failure);
+          return [];
+        }),
       ]);
       setComments(Array.isArray(c) ? c : []);
       setObservations(Array.isArray(o) ? o : []);
@@ -137,6 +157,7 @@ function AdminCommunityLive() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
+      {backendFailure && <BackendUnavailableNotice failure={backendFailure} />}
       {message && (
         <Alert>
           <AlertDescription>{message}</AlertDescription>
@@ -163,7 +184,7 @@ function AdminCommunityLive() {
                 <p className="text-sm">{row.body}</p>
               </div>
             ))}
-            {comments.length === 0 && (
+            {comments.length === 0 && !backendFailure && (
               <p className="text-sm text-muted-foreground">
                 {t(
                   "No held comments pending moderation.",
