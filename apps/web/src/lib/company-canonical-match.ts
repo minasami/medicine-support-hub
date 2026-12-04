@@ -65,47 +65,57 @@ export function needsCanonicalResolution(id: string, productUrl: string | null |
 }
 
 /**
- * Resolve rows against the catalog's own company page. Rows that already have a real canonical id
- * are returned untouched, and any failure returns the input unchanged, so the page can never get
+ * Resolve rows by searching the signed catalog for the row's own name. Rows that already have a real
+ * canonical id are untouched, and any failure returns the input unchanged, so the page can never get
  * worse than it is today.
  */
 export async function resolveCompanyPortfolioLinks<T extends ResolvableProductRow>(
-  companySlug: string,
   rows: T[],
-  lookup?: (slug: string) => Promise<CatalogNameRow[] | null>,
+  search?: (name: string) => Promise<CatalogNameRow[] | null>,
 ): Promise<T[]> {
   if (!rows.length) return rows;
-  const pending = rows.some((row) => needsCanonicalResolution(row.id, row.product_url));
-  if (!pending) return rows;
-  let catalogRows: CatalogNameRow[] | null = null;
-  try {
-    if (lookup) catalogRows = await lookup(companySlug);
-    else {
-      const { localCatalogCompany } = await import("./catalog-client");
-      const page = await localCatalogCompany(companySlug, "", 100, 0);
-      catalogRows = page ? page.items.map((row) => ({
-        canonical_id: Number(row.canonical_id),
-        name_en: row.name_en ?? null,
-        name_ar: row.name_ar ?? null,
-        current_price_egp: row.current_price_egp ?? null,
-      })) : null;
-    }
-  } catch {
-    return rows;
+  if (!rows.some((row) => needsCanonicalResolution(row.id, row.product_url))) return rows;
+
+  let lookup = search;
+  if (!lookup) {
+    lookup = async (name: string) => {
+      const { searchLocalCatalog } = await import("./catalog-client");
+      const res = await searchLocalCatalog({ term: name, limit: 8 });
+      if (!res || !Array.isArray(res.items)) return null;
+      return res.items.map((item) => ({
+        canonical_id: Number((item as { canonical_id?: number; id?: number | string }).canonical_id ?? (item as { id?: number | string }).id),
+        name_en: (item as { name_en?: string | null }).name_en ?? null,
+        name_ar: (item as { name_ar?: string | null }).name_ar ?? null,
+        current_price_egp: (item as { current_price_egp?: number | null }).current_price_egp ?? null,
+      }));
+    };
   }
-  if (!catalogRows || !catalogRows.length) return rows;
-  const usable = catalogRows.filter((row) => Number.isSafeInteger(row.canonical_id) && row.canonical_id > 0);
-  if (!usable.length) return rows;
-  return rows.map((row) => {
-    if (!needsCanonicalResolution(row.id, row.product_url)) return row;
-    const match = matchCatalogRowByName(usable, row.name_en || row.product_name || row.name_ar || "");
-    if (!match) return row;
+
+  const cache = new Map<string, CatalogNameRow[]>();
+  const out: T[] = [];
+  for (const row of rows) {
+    if (!needsCanonicalResolution(row.id, row.product_url)) { out.push(row); continue; }
+    const name = row.name_en || row.product_name || row.name_ar || "";
+    const key = normalizeProductName(name);
+    let candidates = cache.get(key);
+    if (candidates === undefined) {
+      try {
+        candidates = (await lookup(name)) ?? [];
+      } catch {
+        candidates = [];
+      }
+      cache.set(key, candidates);
+    }
+    const usable = candidates.filter((row2) => Number.isSafeInteger(row2.canonical_id) && row2.canonical_id > 0);
+    const match = usable.length ? matchCatalogRowByName(usable, name) : null;
+    if (!match) { out.push(row); continue; }
     const price = match.current_price_egp == null ? null : Number(match.current_price_egp);
-    return {
+    out.push({
       ...row,
       id: String(match.canonical_id),
       product_url: `/catalog/${match.canonical_id}`,
       final_price: Number.isFinite(price as number) ? (price as number) : row.final_price,
-    };
-  });
+    });
+  }
+  return out;
 }
