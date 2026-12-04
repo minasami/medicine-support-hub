@@ -138,3 +138,31 @@ test("without a Cognito config the reset and sign-up calls fail loudly instead o
   await assert.rejects(s.signUpWithCognito("a@b.c", "pw"), /not configured/);
   await assert.rejects(s.confirmSignUpWithCognito("a@b.c", "123456"), /not configured/);
 });
+
+const hosted = (responder: () => { status?: number; json: unknown }) => ({
+  region: "us-east-1",
+  clientId: "cid",
+  domain: "https://meds.auth.us-east-1.amazoncognito.com",
+  fetchImpl: (async () => {
+    const r = responder();
+    return { ok: (r.status ?? 200) < 400, status: r.status ?? 200, json: async () => r.json };
+  }) as unknown as typeof fetch,
+});
+
+test("hosted sign-in stores the tokens and returns who signed in", async () => {
+  const storage = mem();
+  const idToken = jwt({ sub: "s1", "custom:appwrite_id": "aw1", email: "a@b.c" });
+  const cfg = hosted(() => ({ json: { id_token: idToken, access_token: "acc", refresh_token: "ref", expires_in: 3600 } }));
+  const s = createAuthSession({ backend: () => "cognito", storage, cognito: cfg, appwriteJwt: async () => undefined, now: () => 0 });
+  assert.deepEqual(await s.completeHostedSignIn(" code ", "https://medicinesupport.app/auth/callback"), { id: "aw1", email: "a@b.c" });
+  assert.equal(s.hasCognitoSession(), true);
+  assert.equal(await s.getToken(), idToken);
+});
+
+test("a failed hosted exchange stores nothing", async () => {
+  const storage = mem();
+  const cfg = hosted(() => ({ status: 400, json: { error: "invalid_grant" } }));
+  const s = createAuthSession({ backend: () => "cognito", storage, cognito: cfg, appwriteJwt: async () => undefined, now: () => 0 });
+  await assert.rejects(s.completeHostedSignIn("code", "https://x/auth/callback"), /Token request failed/);
+  assert.equal(s.hasCognitoSession(), false);
+});
