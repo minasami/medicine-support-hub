@@ -493,7 +493,7 @@ export default function EntityDetail() {
       // Seeded live rows can carry ids in the reserved synthetic band, which open nothing on the
       // product page. Point them at the signed catalog record by name (and show its price); rows
       // without a catalog record, and any failure, stay exactly as they are.
-      safeRows = await resolveCompanyPortfolioLinks(companySlug, safeRows);
+      safeRows = await resolveCompanyPortfolioLinks(safeRows);
       setProducts((current) => {
         if (!append) return safeRows;
         const seen = new Set(current.map((row) => row.id));
