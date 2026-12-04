@@ -48,9 +48,9 @@ Then every `git push origin main` builds automatically. CD’s VCS call is a **b
 | Workflow | Role |
 |----------|------|
 | `.github/workflows/ci.yml` | Typecheck + build on PR/`main` |
-| `.github/workflows/cd-deploy.yml` | After green gate → Site VCS deploy + function deploy |
+| `.github/workflows/deploy-functions.yml` | Deploy Appwrite Functions on `functions/**` changes, or manually |
 
-Manual run: **Actions → CD Deploy → Run workflow**.
+Manual run: **Actions → Deploy Appwrite Functions → Run workflow**. Site redeploys are manual in the Appwrite console.
 
 ## Local commands
 

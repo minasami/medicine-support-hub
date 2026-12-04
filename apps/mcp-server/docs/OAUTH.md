@@ -117,7 +117,7 @@ Well-known metadata is served by dedicated API routes (not the catch-all `/api` 
 ## Site deploy (`/mcp-oauth` SPA)
 
 The login bridge lives in `apps/web` (`App.tsx` routes `/mcp-oauth` and `/mcp-oauth/`).
-Pushing to `main` runs `.github/workflows/cd-deploy.yml`, which typechecks/builds the
-web app and triggers an Appwrite Sites VCS redeploy (`scripts/appwrite-deploy.mjs --site`)
-when `APPWRITE_SITE_ID` / API secrets are configured. MCP itself deploys separately via
-the Vercel project for `mcp.medicinesupport.app` (watch health `version` after merge).
+Pushing to `main` runs `.github/workflows/deploy-amplify.yml`, which builds the web app and
+deploys it to the AWS Amplify app `meds-hub-web` (`main.<app-id>.amplifyapp.com` and
+`aws-phase1.<app-id>.amplifyapp.com`). MCP itself deploys separately via the Vercel project
+for `mcp.medicinesupport.app` (watch health `version` after merge).
