@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CognitoError, claimsFromIdToken, confirmReset, confirmSignUp, reasonFor, refresh, signIn, signUp, startReset } from "./cognito-client.ts";
+import { CognitoError, claimsFromIdToken, confirmReset, confirmSignUp, exchangeCode, hostedSignInUrl, reasonFor, refresh, signIn, signUp, startReset } from "./cognito-client.ts";
 
 type Call = { target: string; body: Record<string, unknown> };
 const mk = (responder: (c: Call) => { status?: number; json: unknown }) => {
@@ -109,4 +109,45 @@ test("confirmSignUp sends the trimmed code", async () => {
   await confirmSignUp(cfg, "a@b.c", " 654321 ");
   assert.equal(calls[0].target, "ConfirmSignUp");
   assert.equal(calls[0].body.ConfirmationCode, "654321");
+});
+
+const mkHosted = (responder: () => { status?: number; json: unknown }) => {
+  const calls: Array<{ url: string; body: URLSearchParams }> = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    calls.push({ url, body: new URLSearchParams(String(init.body)) });
+    const r = responder();
+    return { ok: (r.status ?? 200) < 400, status: r.status ?? 200, json: async () => r.json };
+  }) as unknown as typeof fetch;
+  return { cfg: { region: "us-east-1", clientId: "cid", domain: "https://meds.auth.us-east-1.amazoncognito.com", fetchImpl }, calls };
+};
+
+test("exchangeCode posts the code form-encoded and reads snake_case tokens", async () => {
+  const idToken = jwt({ sub: "s1", email: "a@b.c" });
+  const { cfg, calls } = mkHosted(() => ({ json: { id_token: idToken, access_token: "acc", refresh_token: "ref", expires_in: 60 } }));
+  const t = await exchangeCode(cfg, " abc ", "https://medicinesupport.app/auth/callback", 1000);
+  assert.equal(calls[0].url, "https://meds.auth.us-east-1.amazoncognito.com/oauth2/token");
+  assert.equal(calls[0].body.get("grant_type"), "authorization_code");
+  assert.equal(calls[0].body.get("code"), "abc");
+  assert.equal(calls[0].body.get("client_id"), "cid");
+  assert.equal(calls[0].body.get("redirect_uri"), "https://medicinesupport.app/auth/callback");
+  assert.deepEqual(t, { idToken, accessToken: "acc", refreshToken: "ref", expiresAt: 61000 });
+});
+
+test("exchangeCode surfaces the provider error instead of a session", async () => {
+  const { cfg } = mkHosted(() => ({ status: 400, json: { error: "invalid_grant", error_description: "code expired" } }));
+  await assert.rejects(exchangeCode(cfg, "abc", "https://x/auth/callback"), (e: any) => e instanceof CognitoError && e.code === "invalid_grant");
+});
+
+test("hostedSignInUrl carries the provider, state and redirect; no domain means no URL", () => {
+  const url = new URL(hostedSignInUrl(
+    { region: "us-east-1", clientId: "cid", domain: "https://meds.auth.us-east-1.amazoncognito.com/" },
+    { redirectUri: "https://medicinesupport.app/auth/callback", state: "st1", identityProvider: "Google" },
+  ));
+  assert.equal(url.origin + url.pathname, "https://meds.auth.us-east-1.amazoncognito.com/oauth2/authorize");
+  assert.equal(url.searchParams.get("response_type"), "code");
+  assert.equal(url.searchParams.get("client_id"), "cid");
+  assert.equal(url.searchParams.get("identity_provider"), "Google");
+  assert.equal(url.searchParams.get("state"), "st1");
+  assert.equal(url.searchParams.get("scope"), "openid email profile");
+  assert.throws(() => hostedSignInUrl({ region: "us-east-1", clientId: "cid" }, { redirectUri: "x", state: "y" }), /hosted domain/);
 });
