@@ -5,8 +5,8 @@
 | Workflow | Trigger | Purpose |
 |----------|---------|--------|
 | **CI** (`.github/workflows/ci.yml`) | PR + push `main` | pnpm install, typecheck, web build, function syntax checks |
-| **CD Deploy** (`.github/workflows/cd-deploy.yml`) | push `main` + manual | Build gate → deploy Appwrite functions → Site redeploy hook |
-| **Quality** | PR + push `main` | Legacy typecheck/build (kept for compatibility) |
+| **Quality** (`.github/workflows/quality.yml`) | PR + push `main` | Catalog tests, TypeScript gate with diagnostics artifact, production build |
+| **Deploy web to AWS Amplify** (`.github/workflows/deploy-amplify.yml`) | push `main` + manual | Build, then deploy `apps/web` to the Amplify app via GitHub OIDC |
 | **Platform Health** | schedule / PR / main | Validate + production smoke + issue on failure |
 | **Refresh ID map** | weekly + manual | Export Appwrite medicines → refresh static map |
 
@@ -16,9 +16,8 @@
 
 | Secret | Used by | Notes |
 |--------|---------|--------|
-| `APPWRITE_API_KEY` | CD, refresh-id-map | Server API key (rotate if exposed) |
-| `APPWRITE_PROJECT_ID` | CD, refresh-id-map | e.g. `6a54ac3a00272c02d6e0` |
-| `APPWRITE_SITE_DEPLOY_HOOK` | CD | Optional POST URL to force Site rebuild |
+| `APPWRITE_API_KEY` | refresh-id-map, deploy-functions | Server API key (rotate if exposed) |
+| `APPWRITE_PROJECT_ID` | refresh-id-map, deploy-functions | e.g. `6a54ac3a00272c02d6e0` |
 
 ### Variables (optional)
 
@@ -33,7 +32,7 @@
    Appwrite Sites → connect `main` → auto-build on push (uses `build:appwrite` / your Site build command).
 
 2. **Deploy hook**  
-   Create a deploy hook in Appwrite Sites, store URL as `APPWRITE_SITE_DEPLOY_HOOK`. CD workflow POSTs after a green build gate.
+   Create a deploy hook in Appwrite Sites, store the URL as `APPWRITE_SITE_DEPLOY_HOOK`. No workflow calls it now that CD Deploy is retired, so a redeploy is manual.
 
 3. **Manual**  
    Console → Sites → Redeploy.
