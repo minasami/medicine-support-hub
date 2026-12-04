@@ -6,7 +6,7 @@
  * CognitoError code "PasswordResetRequiredException" and the UI sends them to the emailed-code reset flow
  * (startReset -> confirmReset). Tokens are kept by the caller (see session store in the adapter), never logged.
  */
-export type CognitoConfig = { region: string; clientId: string; fetchImpl?: typeof fetch };
+export type CognitoConfig = { region: string; clientId: string; fetchImpl?: typeof fetch; domain?: string };
 export type CognitoTokens = { idToken: string; accessToken: string; refreshToken?: string; expiresAt: number };
 
 export class CognitoError extends Error {
@@ -49,6 +49,55 @@ function tokensFrom(result: Json | undefined, now: number, keepRefresh?: string)
     refreshToken: r.RefreshToken ?? keepRefresh,
     expiresAt: now + (r.ExpiresIn ?? 3600) * 1000,
   };
+}
+
+/** Hosted UI base URL, e.g. https://meds-hub.auth.us-east-1.amazoncognito.com. Empty when the stack has no domain. */
+export function hostedUiBase(cfg: CognitoConfig): string {
+  return (cfg.domain ?? "").replace(/\/+$/, "");
+}
+
+/**
+ * Where to send the browser for a federated (Google) sign-in through the hosted UI. `state` comes back on the
+ * redirect and the caller compares it with the value it stored, so a forged callback cannot sign anyone in.
+ */
+export function hostedSignInUrl(cfg: CognitoConfig, opts: { redirectUri: string; state: string; identityProvider?: string }): string {
+  const base = hostedUiBase(cfg);
+  if (!base) throw new CognitoError("HostedDomainMissing", "Cognito hosted domain is not configured");
+  const url = new URL(`${base}/oauth2/authorize`);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("client_id", cfg.clientId);
+  url.searchParams.set("redirect_uri", opts.redirectUri);
+  url.searchParams.set("scope", "openid email profile");
+  url.searchParams.set("state", opts.state);
+  if (opts.identityProvider) url.searchParams.set("identity_provider", opts.identityProvider);
+  return url.toString();
+}
+
+/**
+ * Exchanges the ?code= the hosted UI returned for tokens. The app client is public, so no secret is involved: the
+ * code is single-use and only valid with the same redirect_uri.
+ */
+export async function exchangeCode(cfg: CognitoConfig, code: string, redirectUri: string, now = Date.now()): Promise<CognitoTokens> {
+  const base = hostedUiBase(cfg);
+  if (!base) throw new CognitoError("HostedDomainMissing", "Cognito hosted domain is not configured");
+  const doFetch = cfg.fetchImpl ?? fetch;
+  let res: Response;
+  try {
+    res = await doFetch(`${base}/oauth2/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "authorization_code", client_id: cfg.clientId, code: code.trim(), redirect_uri: redirectUri }).toString(),
+    });
+  } catch {
+    throw new CognitoError("NetworkError", "Network error");
+  }
+  const data = (await res.json().catch(() => ({}))) as Json;
+  if (!res.ok) {
+    const kind = String((data as { error?: string }).error ?? "Error");
+    throw new CognitoError(kind, String((data as { error_description?: string }).error_description ?? "Token request failed"));
+  }
+  const d = data as { id_token?: string; access_token?: string; refresh_token?: string; expires_in?: number };
+  return tokensFrom({ IdToken: d.id_token, AccessToken: d.access_token, RefreshToken: d.refresh_token, ExpiresIn: d.expires_in }, now);
 }
 
 export async function signIn(cfg: CognitoConfig, email: string, password: string, now = Date.now()): Promise<CognitoTokens> {

@@ -76,6 +76,7 @@ const VerifiedProductDatabase = lazy(
 const CompanyProfiles = lazy(() => import("@/pages/company-profiles"));
 const PatientAuthPage = lazy(() => import("@/pages/patient-auth-page"));
 const ResetPasswordPage = lazy(() => import("@/pages/reset-password"));
+const AuthCallbackPage = lazy(() => import("@/pages/auth-callback"));
 const IndustryEpttsWorkshop = lazy(() => import("@/pages/industry-eptts-workshop"));
 const IndustryContributionNetwork = lazy(
   () => import("@/pages/industry-contribution-network"),
@@ -331,6 +332,7 @@ export function AppRouter() {
         <Route path="/patient-auth" component={PatientAuthPage} />
         <Route path="/login" component={PatientAuthPage} />
         <Route path="/reset-password" component={ResetPasswordPage} />
+        <Route path="/auth/callback" component={AuthCallbackPage} />
         <Route path="/account" component={AccountPage} />
         {PHARMALINK_EMPLOYER_ON ? <Route path="/jobs/employers" component={PharmalinkEmployersPage} /> : null}
         <Route path="/jobs" component={ProfessionalJobs} />

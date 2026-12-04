@@ -9,7 +9,7 @@
  * module is unit tested and survives deleting the Appwrite SDK later. Tokens live in localStorage under one key.
  */
 import { authOrder, type AuthBackend } from "../aws-phase2/runtime-config.ts";
-import { claimsFromIdToken, confirmReset, confirmSignUp, refresh, signIn, signOut, signUp, startReset, type CognitoConfig, type CognitoTokens, type Delivery } from "./cognito-client.ts";
+import { claimsFromIdToken, confirmReset, confirmSignUp, exchangeCode, hostedSignInUrl as buildHostedSignInUrl, refresh, signIn, signOut, signUp, startReset, type CognitoConfig, type CognitoTokens, type Delivery } from "./cognito-client.ts";
 
 export const COGNITO_SESSION_KEY = "msh.cognitoSession.v1";
 const REFRESH_MARGIN_MS = 60_000;
@@ -104,6 +104,23 @@ export function createAuthSession(deps: SessionDeps) {
         write(null);
         throw new Error("Invalid token");
       }
+      return who;
+    },
+    /** Where to send the browser for a hosted-UI (Google) sign-in. Throws when no hosted domain is configured. */
+    hostedSignInUrl(redirectUri: string, state: string, identityProvider?: string): string {
+      if (!deps.cognito) throw new Error("Cognito is not configured");
+      return buildHostedSignInUrl(deps.cognito, { redirectUri, state, identityProvider });
+    },
+    /**
+     * Completes a hosted-UI sign-in from the ?code= the callback received: exchanges it for tokens, stores them, and
+     * returns who signed in. Nothing is stored when the exchange fails or the id token is unusable.
+     */
+    async completeHostedSignIn(code: string, redirectUri: string): Promise<{ id: string; email?: string }> {
+      if (!deps.cognito) throw new Error("Cognito is not configured");
+      const t = await exchangeCode(deps.cognito, code, redirectUri, now());
+      const who = claimsFromIdToken(t.idToken);
+      if (!who) throw new Error("Invalid token");
+      write(t);
       return who;
     },
     /** Store tokens obtained elsewhere (for example after a completed reset and sign-in). */

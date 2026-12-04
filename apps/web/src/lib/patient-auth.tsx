@@ -38,7 +38,7 @@ import { fetchCompanyDirectoryPage } from "./company-directory";
 import { backendFor } from "./aws-phase2/backends";
 import { profilesShimViaAws } from "./aws-phase2/profiles";
 import { authBackend, authSession } from "./auth-adapter";
-import { deliverySent, deliveryUnavailableError, mirrorFromCognitoUser, resetMode, sessionSource, signInRoute } from "./auth-adapter/patient-session";
+import { callbackRedirectUri, clearOAuthState, deliverySent, deliveryUnavailableError, mirrorFromCognitoUser, newOAuthState, readOAuthState, resetMode, saveOAuthState, sessionSource, signInRoute, stateMatches } from "./auth-adapter/patient-session";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider, Permission, Role } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
@@ -981,6 +981,8 @@ export type PatientAuthContextValue = {
     redirectTo?: string,
   ) => Promise<{ requiresEmailConfirmation: boolean }>;
   signInWithGoogle: (nextPath?: string) => void | Promise<void>;
+  /** Completes a Cognito hosted-UI (Google) sign-in from the code and state the callback received. */
+  completeGoogleCallback: (code: string, state: string) => Promise<SupabaseSession>;
   /** Link Google to the signed-in account (web). On native, opens the website's Account page. */
   linkGoogle: () => Promise<void>;
   listIdentityProviders: () => Promise<string[]>;
@@ -1498,10 +1500,36 @@ export function PatientAuthProvider({
     return { requiresEmailConfirmation: false };
   }
 
+  /** OAuth state lives for the round trip only; a missing or mismatched value refuses the sign-in. */
+  const oauthStateStorage = typeof sessionStorage !== "undefined" ? sessionStorage : null;
+
+  async function completeGoogleCallback(code: string, state: string): Promise<SupabaseSession> {
+    const expected = readOAuthState(oauthStateStorage);
+    clearOAuthState(oauthStateStorage);
+    if (!stateMatches(expected, state)) throw new Error("oauth_state_mismatch");
+    const who = await authSession.completeHostedSignIn(code, callbackRedirectUri(window.location.origin));
+    const next = mirrorFromCognitoUser(who);
+    applySession(next);
+    return next;
+  }
+
   async function signInWithGoogle(nextPath?: string) {
     const dest = safeInternalPath(nextPath) || "/account";
     rememberAuthDestination("patient", dest);
     rememberOAuthNext(dest);
+    if (authBackend() !== "appwrite") {
+      // Cognito mode: the hosted UI runs the Google exchange and returns to /auth/callback with a code.
+      try {
+        const state = newOAuthState();
+        saveOAuthState(oauthStateStorage, state);
+        window.location.assign(authSession.hostedSignInUrl(callbackRedirectUri(window.location.origin), state, "Google"));
+      } catch {
+        window.location.assign(
+          `/patient-auth?mode=signin&next=${encodeURIComponent(dest)}&oauth=unavailable`,
+        );
+      }
+      return;
+    }
     if (!appwriteClient) {
       window.location.assign(
         `/patient-auth?mode=signin&next=${encodeURIComponent(dest)}&oauth=unavailable`,
@@ -1686,6 +1714,7 @@ export function PatientAuthProvider({
       signIn,
       signUp,
       signInWithGoogle,
+      completeGoogleCallback,
       linkGoogle,
       listIdentityProviders,
       requestPasswordReset,
