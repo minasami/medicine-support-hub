@@ -101,8 +101,8 @@ export default function CareersAiPage() {
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>
           {t(
-            "Disclosure: Some links are referral links; we may earn a commission at no cost to you. Medicine Support Hub is not affiliated with or endorsed by these companies.",
-            "إفصاح: بعض الروابط روابط إحالة؛ قد نحصل على عمولة دون أي تكلفة عليك. Medicine Support Hub ليست تابعة لهذه الشركات ولا معتمدة منها.",
+            "Disclosure: Some links are referral links; we may earn a commission at no cost to you. MedS Hub is not affiliated with or endorsed by these companies.",
+            "إفصاح: بعض الروابط روابط إحالة؛ قد نحصل على عمولة دون أي تكلفة عليك. MedS Hub ليست تابعة لهذه الشركات ولا معتمدة منها.",
           )}
         </p>
       </aside>

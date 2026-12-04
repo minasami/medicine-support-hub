@@ -14,7 +14,7 @@ if (!(mshAdsMode in ["off", "test", "live"])) throw new GradleException("Invalid
 def mshAdAppId = mshAdsMode == "live" ? "ca-app-pub-1322819973511136~2685304780" : "ca-app-pub-3940256099942544~3347511713"
 def mshAdUnitId = mshAdsMode == "live" ? "ca-app-pub-1322819973511136/5143947165" : "ca-app-pub-3940256099942544/6300978111"
 
-// Public client identifier for the Medicine Support Hub RevenueCat Android app.
+// Public client identifier for the MedS Hub RevenueCat Android app.
 // This is safe to ship in the APK; never put a secret API key here.
 def rcAdsKey = (project.findProperty("mshRevenueCatAndroidKey") ?: "goog_AmcPMJZWljZujPvhgTQzFYOilJB").toString()
 if (rcAdsKey && !(rcAdsKey ==~ /goog_[A-Za-z0-9]+/)) {

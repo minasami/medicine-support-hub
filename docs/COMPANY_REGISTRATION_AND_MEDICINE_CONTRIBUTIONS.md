@@ -1,6 +1,6 @@
 # Company registration, verification, and medicine contributions
 
-Medicine Support Hub gives pharmaceutical and healthcare companies a governed way to claim or create an official company profile and submit attributable medicine knowledge.
+MedS Hub gives pharmaceutical and healthcare companies a governed way to claim or create an official company profile and submit attributable medicine knowledge.
 
 ## Company user journey
 
@@ -42,8 +42,8 @@ Product additions and updates cannot be submitted without the product name and v
 
 ## Training video
 
-The companion video is titled **Medicine Support Hub — Company Registration and Medicine Contributions**. It covers account creation, searchable company matching, verification evidence, administrator review, official-profile management, and evidence-backed medicine contributions. Upload the approved MP4 to the platform's official YouTube or Vimeo account, then add the video URL through the administrator Learning Studio for the company-administrator career path.
+The companion video is titled **MedS Hub — Company Registration and Medicine Contributions**. It covers account creation, searchable company matching, verification evidence, administrator review, official-profile management, and evidence-backed medicine contributions. Upload the approved MP4 to the platform's official YouTube or Vimeo account, then add the video URL through the administrator Learning Studio for the company-administrator career path.
 
 ## Safety boundary
 
-Company verification and publication establish attribution inside Medicine Support Hub only. They do not establish regulatory approval, product registration, clinical suitability, price validity, inventory availability, or batch quality.
+Company verification and publication establish attribution inside MedS Hub only. They do not establish regulatory approval, product registration, clinical suitability, price validity, inventory availability, or batch quality.

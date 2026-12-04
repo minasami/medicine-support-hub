@@ -18,7 +18,7 @@ export default function IndustryPricing() {
   const months = formatListingCount(plan.priceLockMonths, language);
 
   usePageSeo({
-    title: "Company Listing Pricing | Medicine Support Hub",
+    title: "Company Listing Pricing | MedS Hub",
     description: `Starter company listing: ${formatListingMoney(plan.setupFeeEgp)} one-time setup and ${formatListingMoney(plan.monthlyFeeEgp)} per month for up to ${plan.productLimit} products. Prices exclude VAT and stay locked for ${plan.priceLockMonths} months. No online payment.`,
     keywords: "company listing pricing, pharmaceutical company page, product QR codes, Egypt",
     canonicalPath: "/industry/pricing",
@@ -117,7 +117,7 @@ export default function IndustryPricing() {
 
       <p className="mt-6 text-sm leading-6 text-muted-foreground">
         {t(
-          "An administrator records the subscription and invoices after the company is approved. Marking an invoice paid does not grant a role, raise the product limit, or mean Medicine Support Hub endorses a product.",
+          "An administrator records the subscription and invoices after the company is approved. Marking an invoice paid does not grant a role, raise the product limit, or mean MedS Hub endorses a product.",
           "يسجّل المسؤول الاشتراك والفواتير بعد اعتماد الشركة. تعليم الفاتورة مدفوعة لا يمنح دورًا ولا يرفع حد المنتجات ولا يعني أن منصة دعم الدواء تعتمد المنتج.",
         )}
       </p>

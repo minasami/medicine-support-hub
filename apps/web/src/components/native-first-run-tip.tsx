@@ -74,7 +74,7 @@ export function NativeFirstRunTip() {
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
                 <p className="text-sm font-semibold text-foreground">
-                  {t("Medicine Support Hub on your phone", "منصة دعم الدواء على هاتفك")}
+                  {t("MedS Hub on your phone", "منصة دعم الدواء على هاتفك")}
                 </p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {t(

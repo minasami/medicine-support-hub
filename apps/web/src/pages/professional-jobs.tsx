@@ -162,7 +162,7 @@ function ProfessionalJobsLive() {
   } = usePatientAuth();
   usePageSeo({
     title:
-      "Pharma Jobs and Verified Professional Network | Medicine Support Hub",
+      "Pharma Jobs and Verified Professional Network | MedS Hub",
     description:
       "Browse pharmaceutical and healthcare jobs, build a professional profile, publish vacancies through verified companies, and request consent-based employment verification.",
     keywords:
@@ -1593,7 +1593,7 @@ function ProfessionalJobsLive() {
         </h2>
         <p className="mt-3 max-w-4xl leading-7 text-muted-foreground">
           {t(
-            "Medicine Support Hub verifies factual employment records and attributable recommendations. It does not publish dismissal reasons, secret employer scores, anonymous accusations, or private rehire decisions.",
+            "MedS Hub verifies factual employment records and attributable recommendations. It does not publish dismissal reasons, secret employer scores, anonymous accusations, or private rehire decisions.",
             "توثق منصة دعم الدواء حقائق الخبرة والتوصيات المنسوبة، ولا تنشر أسباب الفصل أو درجات أصحاب العمل السرية أو الاتهامات المجهولة أو قرارات إعادة التعيين الخاصة.",
           )}
         </p>

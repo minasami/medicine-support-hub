@@ -1,6 +1,6 @@
 # ClickUp Integration
 
-ClickUp complements Medicine Support Hub as an operational execution layer. It must not become a clinical or beneficiary data store.
+ClickUp complements MedS Hub as an operational execution layer. It must not become a clinical or beneficiary data store.
 
 ## Source of truth
 
@@ -50,4 +50,4 @@ Secrets must never be committed to GitHub or exposed to the browser.
 
 ## Rollout
 
-Phase 1 is one-way synchronization from Medicine Support Hub to ClickUp. Two-way status and due-date synchronization should only be introduced after audit logging, retry handling, and conflict rules are verified.
+Phase 1 is one-way synchronization from MedS Hub to ClickUp. Two-way status and due-date synchronization should only be introduced after audit logging, retry handling, and conflict rules are verified.

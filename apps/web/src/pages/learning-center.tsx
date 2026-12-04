@@ -187,7 +187,7 @@ function LearningCenterLive() {
     () => ({
       "@context": "https://schema.org",
       "@type": "ItemList",
-      name: "Medicine Support Hub Learning Center",
+      name: "MedS Hub Learning Center",
       itemListElement: courses.map((course, index) => ({
         "@type": "ListItem",
         position: index + 1,
@@ -195,7 +195,7 @@ function LearningCenterLive() {
           "@type": "Course",
           name: course.title_en,
           description: course.summary_en,
-          provider: { "@type": "Organization", name: "Medicine Support Hub" },
+          provider: { "@type": "Organization", name: "MedS Hub" },
           educationalLevel: course.level,
           timeRequired: `PT${course.estimated_minutes}M`,
           inLanguage: ["en", "ar"],
@@ -207,7 +207,7 @@ function LearningCenterLive() {
   );
 
   usePageSeo({
-    title: "Healthcare Learning Center | Medicine Support Hub",
+    title: "Healthcare Learning Center | MedS Hub",
     description:
       "Role-based bilingual healthcare learning videos, career paths, platform experience points, progress, and onboarding certificates.",
     canonicalPath: "/learn",
@@ -451,7 +451,7 @@ function LearningCenterLive() {
         </section>
       )}
 
-      <Alert className="mt-8"><ShieldCheck className="h-4 w-4" /><AlertDescription>{t("Points, levels and certificates show Medicine Support Hub learning and platform experience only. They are not medical licenses, regulatory credentials, academic degrees, or substitutes for employer competency assessment.", "توضح النقاط والمستويات والشهادات التعلم والخبرة داخل منصة دعم الدواء فقط، وليست تراخيص طبية أو اعتمادات تنظيمية أو درجات أكاديمية أو بديلًا لتقييم جهة العمل للكفاءة.")}</AlertDescription></Alert>
+      <Alert className="mt-8"><ShieldCheck className="h-4 w-4" /><AlertDescription>{t("Points, levels and certificates show MedS Hub learning and platform experience only. They are not medical licenses, regulatory credentials, academic degrees, or substitutes for employer competency assessment.", "توضح النقاط والمستويات والشهادات التعلم والخبرة داخل منصة دعم الدواء فقط، وليست تراخيص طبية أو اعتمادات تنظيمية أو درجات أكاديمية أو بديلًا لتقييم جهة العمل للكفاءة.")}</AlertDescription></Alert>
     </main>
   );
 }

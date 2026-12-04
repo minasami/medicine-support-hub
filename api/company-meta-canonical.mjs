@@ -45,7 +45,7 @@ async function shell(request) {
       } catch {}
     }
   } catch {}
-  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Medicine Support Hub</title></head><body><div id="root"></div></body></html>';
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>MedS Hub</title></head><body><div id="root"></div></body></html>';
 }
 function config() {
   const url = process.env.VITE_SUPABASE_URL?.replace(/\/+$/, "") || "https://local.invalid";
@@ -168,7 +168,7 @@ function buildCompanyGraph(slug, data) {
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Medicine Support Hub", item: `${baseUrl}/` },
+          { "@type": "ListItem", position: 1, name: "MedS Hub", item: `${baseUrl}/` },
           { "@type": "ListItem", position: 2, name: "Companies", item: `${baseUrl}/companies` },
           { "@type": "ListItem", position: 3, name, item: canonical },
         ],
@@ -183,8 +183,8 @@ function render(html, slug, data) {
   const hidden = Boolean(data.official?.is_hidden || data.generated?.is_hidden);
   const indexable = Boolean(name) && !hidden;
   const pageRobots = indexable ? robots : noindexRobots;
-  const title = name ? `${name} | Medicine Support Hub` : "Page not available | Medicine Support Hub";
-  const description = firstNonEmpty(data.official?.description, name, "Medicine Support Hub");
+  const title = name ? `${name} | MedS Hub` : "Page not available | MedS Hub";
+  const description = firstNonEmpty(data.official?.description, name, "MedS Hub");
   const image = firstImage(data.products, data.official);
   for (const [pattern, tag] of [
     [/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`],
@@ -215,7 +215,7 @@ export default async function handler(request, response) {
     const [html, data] = await Promise.all([shell(request), load(slug)]);
     if (!data.generated && !data.official) { response.statusCode = 404; response.setHeader("Content-Type", "text/html; charset=utf-8"); response.setHeader("X-Robots-Tag", "noindex,nofollow,noarchive"); response.end(html.replace("</head>", () => '    <meta name="robots" content="noindex,nofollow,noarchive" />\n  </head>')); return; }
     response.statusCode = 200; response.setHeader("Content-Type", "text/html; charset=utf-8"); response.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400"); const rendered = render(html, slug, data); response.setHeader("X-Robots-Tag", rendered.robots); response.end(rendered.html);
-  } catch (error) { console.error("company-meta-canonical", error); response.statusCode = 503; response.setHeader("Content-Type", "text/plain; charset=utf-8"); response.setHeader("X-Robots-Tag", "noindex,nofollow,noarchive"); response.end("Medicine Support Hub is temporarily unavailable."); }
+  } catch (error) { console.error("company-meta-canonical", error); response.statusCode = 503; response.setHeader("Content-Type", "text/plain; charset=utf-8"); response.setHeader("X-Robots-Tag", "noindex,nofollow,noarchive"); response.end("MedS Hub is temporarily unavailable."); }
 }
 
 export { render, buildCompanyGraph, buildCompanyProductItem, jsonLd, firstNonEmpty, asAbsoluteUrl };

@@ -1,6 +1,6 @@
 # Faithful Business Covenant
 
-**Medicine Support Hub**  
+**MedS Hub**  
 **Status:** Founding covenant (living document)  
 **Date:** 2026-08-16  
 **Steward:** Mina Samy Tawfik Saad
@@ -8,13 +8,13 @@
 > “Whatever you did for one of the least of these brothers and sisters of mine, you did for me.”  
 > — Matthew 25:40
 
-This covenant states how Medicine Support Hub is to be built, funded, and governed as a business ordered under the teachings and example of Jesus Christ. It is not marketing religion. It is an operating rule for decisions when money, growth, and the vulnerable are in tension.
+This covenant states how MedS Hub is to be built, funded, and governed as a business ordered under the teachings and example of Jesus Christ. It is not marketing religion. It is an operating rule for decisions when money, growth, and the vulnerable are in tension.
 
 ---
 
 ## 1. Purpose
 
-Medicine Support Hub exists to help the sick and those who serve them find **truthful** medicine information and **fair paths to access**—especially where systems fail—while inviting companies and NGOs to do good with integrity.
+MedS Hub exists to help the sick and those who serve them find **truthful** medicine information and **fair paths to access**—especially where systems fail—while inviting companies and NGOs to do good with integrity.
 
 We build digital infrastructure for medicine access. We do not replace clinicians, regulators, or the Church. We refuse to monetize desperation.
 
@@ -136,7 +136,7 @@ Our hope is not that a startup saves the world. Our hope is that Christ is faith
 **Signature of steward**
 
 Name: Mina Samy Tawfik Saad  
-Role: Founder / Builder, Medicine Support Hub  
+Role: Founder / Builder, MedS Hub  
 Date: 2026-08-16  
 
 *This document may be refined; the priority order in Section 2 may not be inverted without explicit public acknowledgment.*

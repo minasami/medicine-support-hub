@@ -1,11 +1,11 @@
 ---
 name: msh-catalog
-description: Search Egyptian medicine catalog, estimate indicative EGP costs, compare same-INN prices, and use insurance hints via Medicine Support Hub MCP. Use when the user asks about Egyptian pharmacy brands, prices in EGP, formulary hints, or medicine cost estimates.
+description: Search Egyptian medicine catalog, estimate indicative EGP costs, compare same-INN prices, and use insurance hints via MedS Hub MCP. Use when the user asks about Egyptian pharmacy brands, prices in EGP, formulary hints, or medicine cost estimates.
 ---
 
-# Medicine Support Hub catalog
+# MedS Hub catalog
 
-Prefer the Medicine Support Hub MCP tools for Egyptian catalog work.
+Prefer the MedS Hub MCP tools for Egyptian catalog work.
 
 ## When to use
 - Brand / Arabic / scientific name search in Egypt

@@ -43,21 +43,21 @@ export async function shareDrugLink(opts: {
       ? window.location.href.split("#")[0]
       : "";
   const url = fromLocation || drugDeepLink(opts.canonicalId);
-  const title = opts.name || "Medicine Support Hub";
-  const text = opts.name ? `${opts.name} — Medicine Support Hub` : title;
+  const title = opts.name || "MedS Hub";
+  const text = opts.name ? `${opts.name} — MedS Hub` : title;
   return sharePayload(title, text, url);
 }
 
 export async function shareRxLink(prescriptionId: string): Promise<boolean> {
   const url = rxDeepLink(prescriptionId);
-  return sharePayload("Prescription", "Open prescription in Medicine Support Hub", url);
+  return sharePayload("Prescription", "Open prescription in MedS Hub", url);
 }
 
 export async function shareInviteLink(ref: string): Promise<boolean> {
   const url = inviteDeepLink(ref);
   return sharePayload(
-    "Join Medicine Support Hub",
-    "You're invited to Medicine Support Hub",
+    "Join MedS Hub",
+    "You're invited to MedS Hub",
     url,
   );
 }

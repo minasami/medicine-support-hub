@@ -95,7 +95,7 @@ grant select on public.platform_public_settings_v1 to anon, authenticated;
 
 insert into public.platform_settings(setting_key, category, label, description, value, value_type, is_public)
 values
-  ('identity.platform_name','identity','Platform name','Public product name.',to_jsonb('Medicine Support Hub'::text),'string',true),
+  ('identity.platform_name','identity','Platform name','Public product name.',to_jsonb('MedS Hub'::text),'string',true),
   ('identity.support_email','identity','Support email','Public support and partnership email.',to_jsonb('jesussavedmina@gmail.com'::text),'string',true),
   ('experience.default_language','experience','Default language','Default public interface language.',to_jsonb('en'::text),'string',true),
   ('experience.allow_public_registration','experience','Public registration','Allow public patient and stakeholder account registration.','true'::jsonb,'boolean',false),

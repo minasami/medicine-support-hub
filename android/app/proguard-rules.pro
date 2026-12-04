@@ -1,4 +1,4 @@
-# R8 rules for the Medicine Support Hub release build.
+# R8 rules for the MedS Hub release build.
 #
 # Most dependencies ship their own consumer rules, which R8 applies
 # automatically and which we rely on rather than duplicating:

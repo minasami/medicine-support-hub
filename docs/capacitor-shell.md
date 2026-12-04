@@ -1,6 +1,6 @@
 # Capacitor shell (Android / iOS)
 
-Medicine Support Hub ships primarily as a **web / PWA**. Capacitor wraps the same Vite build into native store binaries so camera, offline, and home-screen install behave like a native app.
+MedS Hub ships primarily as a **web / PWA**. Capacitor wraps the same Vite build into native store binaries so camera, offline, and home-screen install behave like a native app.
 
 ## Already in the monorepo
 

@@ -15,14 +15,14 @@
  *
  * Appwrite Role.label identifiers are alphanumeric only. `platform_admin` and
  * `super_admin` are not permission roles (checks that read a user's labels may
- * still look for them). Reviewer access also includes the Medicine Support Hub
+ * still look for them). Reviewer access also includes the MedS Hub
  * Management team, the same team on company_profile_claims.
  */
 
 /** Permission labels. Must match /^[A-Za-z0-9]+$/. */
 export const CLAIM_REVIEWER_LABELS = ["admin", "reviewer"] as const;
 
-/** Medicine Support Hub Management. */
+/** MedS Hub Management. */
 export const CLAIM_REVIEWER_TEAM_ID = "6a69695400002dade84d";
 
 /**

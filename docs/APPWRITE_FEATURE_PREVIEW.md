@@ -1,6 +1,6 @@
 # Appwrite expanded deployment
 
-The expanded Medicine Support Hub feature set is deployed through the branch used by the public Appwrite preview domain while Vercel remains the production fallback.
+The expanded MedS Hub feature set is deployed through the branch used by the public Appwrite preview domain while Vercel remains the production fallback.
 
 ## Branch
 

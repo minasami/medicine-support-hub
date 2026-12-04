@@ -111,7 +111,7 @@ export default function McpOAuthPage() {
             {t("MCP connector login", "تسجيل دخول وصلة MCP")}
           </div>
           <h1 className="mt-4 text-2xl font-bold">
-            {t("Connect Medicine Support Hub", "ربط منصة دعم الدواء")}
+            {t("Connect MedS Hub", "ربط منصة دعم الدواء")}
           </h1>
           <p className="mt-3 text-sm leading-6 text-slate-600">
             {t(

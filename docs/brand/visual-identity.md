@@ -1,8 +1,8 @@
-# Medicine Support Hub Visual Identity Kit
+# MedS Hub Visual Identity Kit
 
 ## Brand idea
 
-Medicine Support Hub represents connected medicine access: healthcare, coordination, trust, and intelligent infrastructure working together around the patient.
+MedS Hub represents connected medicine access: healthcare, coordination, trust, and intelligent infrastructure working together around the patient.
 
 ## Logo concept
 
@@ -49,7 +49,7 @@ For Arabic interfaces, use a modern, highly legible Arabic sans-serif with visua
 
 ## Brand voice
 
-Medicine Support Hub should sound:
+MedS Hub should sound:
 
 - clear,
 - credible,

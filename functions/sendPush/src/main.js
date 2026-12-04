@@ -83,7 +83,7 @@ export default async ({ req, res, log, error }) => {
     eventData.userId ||
     eventData.patient_id ||
     null;
-  const title = body.title || eventData.title || "Medicine Support Hub";
+  const title = body.title || eventData.title || "MedS Hub";
   const message =
     body.body || body.message || eventData.body || eventData.message || "";
   const data =

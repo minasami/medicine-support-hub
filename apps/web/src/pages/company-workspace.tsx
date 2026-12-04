@@ -95,7 +95,7 @@ export default function CompanyWorkspace() {
   const openJobsCount = 0;
 
   usePageSeo({
-    title: "Company Workspace | Medicine Support Hub",
+    title: "Company Workspace | MedS Hub",
     description:
       "Manage verified company profile, organization hierarchy, medicine contributions, distribution availability, and vacancies in one place.",
     keywords:
@@ -299,7 +299,7 @@ export default function CompanyWorkspace() {
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               {t(
-                "One place to update your official profile, invite line managers, contribute medicines, publish availability, and post vacancies. All actions use the governed systems already running on Medicine Support Hub.",
+                "One place to update your official profile, invite line managers, contribute medicines, publish availability, and post vacancies. All actions use the governed systems already running on MedS Hub.",
                 "مكان واحد لتحديث الملف الرسمي ودعوة مديري الخطوط والمساهمة بالأدوية ونشر التوافر والوظائف. كل الإجراءات تستخدم الأنظمة المنضبطة القائمة على منصة دعم الدواء.",
               )}
             </p>

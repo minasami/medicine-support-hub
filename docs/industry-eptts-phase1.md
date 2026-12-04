@@ -5,7 +5,7 @@ Route: `/industry/eptts`
 ## Purpose
 
 Help pharmaceutical manufacturers and importers prepare EDA EPTTS Phase 1
-CSV files for commissioning and packing without turning Medicine Support Hub
+CSV files for commissioning and packing without turning MedS Hub
 into a national reporting gateway.
 
 Reference: Egyptian Drug Authority `EDREX:NP.CIP.004/2026` version 2/0.

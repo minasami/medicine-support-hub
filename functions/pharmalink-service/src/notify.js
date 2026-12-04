@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 export const CAREERS_TOPIC_ID = "careers_updates";
 export const CAREERS_OPTIN_COLLECTION_ID = "careers_alert_optins";
 export const JOBS_INTEREST = "jobs";
-export const SENDER_IDENTITY = "Medicine Support Hub (MedS Hub), Cairo, Egypt";
+export const SENDER_IDENTITY = "MedS Hub (MedS Hub), Cairo, Egypt";
 export const THROTTLE_MS = 24 * 60 * 60 * 1000;
 export const EMAIL_BATCH = 100;
 

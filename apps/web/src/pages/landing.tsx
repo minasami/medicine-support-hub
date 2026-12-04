@@ -49,7 +49,7 @@ export default function Landing() {
           <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-lg shadow-emerald-900/10 ring-1 ring-emerald-500/15 dark:bg-white dark:ring-emerald-400/20 sm:h-24 sm:w-24">
             <img
               src={platformLogoUrl()}
-              alt={t("Medicine Support Hub", "منصة دعم الدواء")}
+              alt={t("MedS Hub", "منصة دعم الدواء")}
               width={96}
               height={96}
               decoding="async"
@@ -362,7 +362,7 @@ export default function Landing() {
       <footer className="border-t bg-muted/20 px-4 py-8 text-center text-xs text-muted-foreground">
         <p>
           {t(
-            "Medicine Support Hub — independent public information & coordination platform for Egyptian medicines access.",
+            "MedS Hub — independent public information & coordination platform for Egyptian medicines access.",
             "منصة دعم الدواء — منصة أهلية مستقلة للمعلومات وتنسيق إتاحة الأدوية في مصر.",
           )}
         </p>

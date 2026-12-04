@@ -76,7 +76,7 @@ async function fetchPublicAsset(request, pathname, json = false) {
     }
   } catch {}
   if (json) return [];
-  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Medicine Support Hub</title></head><body><div id="root"></div></body></html>';
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>MedS Hub</title></head><body><div id="root"></div></body></html>';
 }
 
 function supabaseConfig() {
@@ -116,9 +116,9 @@ function entityPath(type, slug) {
 
 function entityTitle(entity, officialProfile) {
   const name = officialProfile?.display_name || entity.name;
-  if (entity.type === "company") return `${name} Medicines and Healthcare Profile | Medicine Support Hub`;
-  if (entity.type === "generic") return `${name} Products and Source Evidence | Medicine Support Hub`;
-  return `${name} Medicine Products | Medicine Support Hub`;
+  if (entity.type === "company") return `${name} Medicines and Healthcare Profile | MedS Hub`;
+  if (entity.type === "generic") return `${name} Products and Source Evidence | MedS Hub`;
+  return `${name} Medicine Products | MedS Hub`;
 }
 
 function entityDescription(entity, officialProfile) {
@@ -218,7 +218,7 @@ function buildEntityGraph(entity, products, officialProfile, contributions, cano
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Medicine Support Hub", item: `${baseUrl}/` },
+          { "@type": "ListItem", position: 1, name: "MedS Hub", item: `${baseUrl}/` },
           { "@type": "ListItem", position: 2, name: entity?.type === "company" ? "Companies" : entity?.type === "generic" ? "Generics" : "Disease areas", item: `${baseUrl}/${entity?.type === "company" ? "companies" : entity?.type === "generic" ? "generics" : "diseases"}` },
           { "@type": "ListItem", position: 3, name: organizationName, item: canonicalUrl },
         ],
@@ -233,8 +233,8 @@ function injectMeta(html, entity, products, sourceProfile, officialProfile, cont
   const indexable = Boolean(name) && !hidden;
   const robots = indexable ? publicRobots : noindexRobots;
   const canonicalUrl = `${baseUrl}${entityPath(entity?.type || "company", entity?.slug || "unknown")}`;
-  const title = name ? entityTitle(entity, officialProfile) : "Page not available | Medicine Support Hub";
-  const description = firstNonEmpty(entityDescription(entity || {}, officialProfile), name, "Medicine Support Hub");
+  const title = name ? entityTitle(entity, officialProfile) : "Page not available | MedS Hub";
+  const description = firstNonEmpty(entityDescription(entity || {}, officialProfile), name, "MedS Hub");
   const image = firstImage(products || [], officialProfile, entity || {});
   html = replaceTag(html, /<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
   html = replaceTag(html, /<meta\s+name=["']description["'][^>]*>/i, `<meta name="description" content="${escapeHtml(description)}" />`);
@@ -348,7 +348,7 @@ export default async function handler(request, response) {
       response.statusCode = 503;
       response.setHeader("Content-Type", "text/plain; charset=utf-8");
       response.setHeader("X-Robots-Tag", "noindex,nofollow");
-      response.end("Medicine Support Hub is temporarily unavailable.");
+      response.end("MedS Hub is temporarily unavailable.");
     }
   }
 }

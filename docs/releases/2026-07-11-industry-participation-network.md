@@ -4,7 +4,7 @@ Released on 2026-07-11 through PRs #81 and #82.
 
 ## Product capability
 
-Medicine Support Hub now supports governed participation by pharmaceutical, medical-product, medical-device, diagnostics, biotechnology, supplier, distributor, and healthcare companies.
+MedS Hub now supports governed participation by pharmaceutical, medical-product, medical-device, diagnostics, biotechnology, supplier, distributor, and healthcare companies.
 
 Companies can request or claim a profile, receive verified organization-backed ownership, maintain official public information, and submit attributable knowledge contributions for evidence review.
 

@@ -29,13 +29,13 @@ const template = `<!DOCTYPE html>
     <link rel="canonical" href="https://medicinesupport.app/" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./medicine-support-hub-logo.png" />
-    <title>Medicine Support Hub | Connected Healthcare and Medicines Platform</title>
+    <title>MedS Hub | Connected Healthcare and Medicines Platform</title>
     <meta name="description" content="Home description." />
     <script type="module" crossorigin src="/assets/index-test.js"></script>
     <link rel="stylesheet" href="/assets/index-test.css" />
   </head>
   <body>
-    <div id="root"><div id="msh-boot">Loading Medicine Support Hub…</div></div>
+    <div id="root"><div id="msh-boot">Loading MedS Hub…</div></div>
     <script>window.__MSH_BOOT__=true;</script>
   </body>
 </html>
@@ -62,23 +62,23 @@ describe("applySeoShell", () => {
   it("writes distinct titles, canonicals, and Open Graph tags per route", () => {
     const home = applySeoShell(template, {
       path: "/",
-      title: "Medicine Support Hub | Connected Healthcare and Medicines Platform",
+      title: "MedS Hub | Connected Healthcare and Medicines Platform",
       description: "Home description for crawlers.",
     });
     const medicines = applySeoShell(template, {
       path: "/medicines",
-      title: "Medicine Encyclopedia | Medicine Support Hub",
+      title: "Medicine Encyclopedia | MedS Hub",
       description: "Encyclopedia description for crawlers.",
     });
-    assert.match(home, /<title>Medicine Support Hub \| Connected Healthcare and Medicines Platform<\/title>/);
-    assert.match(medicines, /<title>Medicine Encyclopedia \| Medicine Support Hub<\/title>/);
+    assert.match(home, /<title>MedS Hub \| Connected Healthcare and Medicines Platform<\/title>/);
+    assert.match(medicines, /<title>Medicine Encyclopedia \| MedS Hub<\/title>/);
     assert.notEqual(home.includes("<title>Medicine Encyclopedia"), true);
     assert.match(home, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
     assert.match(medicines, /rel="canonical" href="https:\/\/medicinesupport\.app\/medicines\/"/);
     assert.doesNotMatch(medicines, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
-    assert.match(medicines, /property="og:title" content="Medicine Encyclopedia \| Medicine Support Hub"/);
+    assert.match(medicines, /property="og:title" content="Medicine Encyclopedia \| MedS Hub"/);
     assert.match(medicines, /property="og:url" content="https:\/\/medicinesupport\.app\/medicines\/"/);
-    assert.match(medicines, /name="twitter:title" content="Medicine Encyclopedia \| Medicine Support Hub"/);
+    assert.match(medicines, /name="twitter:title" content="Medicine Encyclopedia \| MedS Hub"/);
     assert.match(home, /id="msh-boot"/);
     assert.match(medicines, /src="\/assets\/index-test\.js"/);
   });
@@ -86,7 +86,7 @@ describe("applySeoShell", () => {
   it("absolutizes document-relative assets so nested shells do not break", () => {
     const html = applySeoShell(template, {
       path: "/medicines",
-      title: "Medicine Encyclopedia | Medicine Support Hub",
+      title: "Medicine Encyclopedia | MedS Hub",
       description: "Encyclopedia",
     });
     assert.match(html, /href="\/manifest\.webmanifest"/);
@@ -97,7 +97,7 @@ describe("applySeoShell", () => {
   it("does not expand $', $&, $`, or $$ from product fields into the HTML", () => {
     const html = applySeoShell(template, {
       path: "/drug/9",
-      title: "Price $' $& $` $$ tablet | Medicine Support Hub",
+      title: "Price $' $& $` $$ tablet | MedS Hub",
       description: "Contains $' and $& and $` and $$ in the description.",
       type: "product",
       jsonLd: {
@@ -106,8 +106,8 @@ describe("applySeoShell", () => {
         name: "Price $' $& $` $$ tablet",
       },
     });
-    assert.match(html, /<title>Price \$' \$&amp; \$` \$\$ tablet \| Medicine Support Hub<\/title>/);
-    assert.match(html, /content="Price \$' \$&amp; \$` \$\$ tablet \| Medicine Support Hub"/);
+    assert.match(html, /<title>Price \$' \$&amp; \$` \$\$ tablet \| MedS Hub<\/title>/);
+    assert.match(html, /content="Price \$' \$&amp; \$` \$\$ tablet \| MedS Hub"/);
     assert.doesNotMatch(html, /<\/head> tablet/);
     assert.doesNotMatch(html, /<body>.*\$&amp;/s);
     assert.match(html, /<script type="application\/ld\+json" data-route-seo="true">/);
@@ -257,10 +257,10 @@ describe("sitemaps and prerender output", () => {
       assert.match(home, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
       assert.match(medicines, /rel="canonical" href="https:\/\/medicinesupport\.app\/medicines\/"/);
       assert.notEqual(home, medicines);
-      assert.match(drug, /<title>Concor 5mg Film-Coated Tablets \| Medicine Support Hub<\/title>/);
+      assert.match(drug, /<title>Concor 5mg Film-Coated Tablets \| MedS Hub<\/title>/);
       assert.match(drug, /"@type":"Product"/);
       assert.doesNotMatch(drug, /Offer/);
-      assert.match(company, /<title>KAHIRA \| Medicine Support Hub<\/title>/);
+      assert.match(company, /<title>KAHIRA \| MedS Hub<\/title>/);
       assert.match(company, /"@type":"Organization"/);
       assert.match(company, /rel="canonical" href="https:\/\/medicinesupport\.app\/companies\/kahira\/"/);
       assert.match(companyLegacy, /rel="canonical" href="https:\/\/medicinesupport\.app\/companies\/kahira\/"/);

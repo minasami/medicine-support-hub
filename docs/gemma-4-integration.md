@@ -1,6 +1,6 @@
 # Gemma 4 integration
 
-## Role in Medicine Support Hub
+## Role in MedS Hub
 
 | Layer | Technology |
 |-------|------------|

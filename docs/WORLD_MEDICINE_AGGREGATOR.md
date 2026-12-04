@@ -1,6 +1,6 @@
 # World medicine aggregator
 
-Medicine Support Hub aims to be the **best place to start** a medicine search on the internet:
+MedS Hub aims to be the **best place to start** a medicine search on the internet:
 Egypt-complete where we can, and **connected to every major open encyclopedia** when data is missing.
 
 ## Product promise

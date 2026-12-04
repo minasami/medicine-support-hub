@@ -1,6 +1,6 @@
 # MCP marketplace packages
 
-Cross-ecosystem packaging for the Medicine Support Hub remote MCP server.
+Cross-ecosystem packaging for the MedS Hub remote MCP server.
 
 | Ecosystem | Package | Discovery file |
 |---|---|---|

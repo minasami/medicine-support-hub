@@ -39,12 +39,12 @@ const template = `<!DOCTYPE html>
   <head>
     <meta charset="UTF-8" />
     <link rel="canonical" href="https://medicinesupport.app/" />
-    <title>Medicine Support Hub | Connected Healthcare and Medicines Platform</title>
+    <title>MedS Hub | Connected Healthcare and Medicines Platform</title>
     <meta name="description" content="Home description." />
     <script type="module" crossorigin src="/assets/index-test.js"></script>
   </head>
   <body>
-    <div id="root"><div id="msh-boot">Loading Medicine Support Hub…</div></div>
+    <div id="root"><div id="msh-boot">Loading MedS Hub…</div></div>
   </body>
 </html>
 `;
@@ -209,7 +209,7 @@ describe("alternatives SEO shells", () => {
     const alt2 = product({ canonical_id: 102, name_en: "Biso B", name_ar: "بيسو ب" });
     const name = alternativesDisplayName(subject);
     assert.equal(name, "كونكور $' 5مجم");
-    assert.equal(alternativesPageTitle(name), "بدائل كونكور $' 5مجم ومثائله | Medicine Support Hub");
+    assert.equal(alternativesPageTitle(name), "بدائل كونكور $' 5مجم ومثائله | MedS Hub");
 
     const thin = alternativesShellSeo(subject, [alt1]);
     assert.equal(thin, null);
@@ -220,7 +220,7 @@ describe("alternatives SEO shells", () => {
     const seo = alternativesShellSeo(subject, [alt1, alt2]);
     assert.ok(seo);
     assert.equal(seo.path, "/alternatives/100");
-    assert.equal(seo.title, "بدائل كونكور $' 5مجم ومثائله | Medicine Support Hub");
+    assert.equal(seo.title, "بدائل كونكور $' 5مجم ومثائله | MedS Hub");
     assert.match(seo.description, /بدائل ومثائل/);
     assert.match(seo.description, /same recorded active ingredient/i);
     assert.match(seo.description, /EDA/);
@@ -236,7 +236,7 @@ describe("alternatives SEO shells", () => {
     assert.doesNotMatch(types, /availability/);
 
     const html = applySeoShell(template, seo);
-    assert.match(html, /<title>بدائل كونكور \$' 5مجم ومثائله \| Medicine Support Hub<\/title>/);
+    assert.match(html, /<title>بدائل كونكور \$' 5مجم ومثائله \| MedS Hub<\/title>/);
     assert.match(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/alternatives\/100\/"/);
     assert.match(html, /application\/ld\+json/);
     assert.doesNotMatch(html, /\$`/);
@@ -308,7 +308,7 @@ describe("alternatives SEO shells", () => {
       assert.doesNotMatch(alternativesMap, /\/alternatives\/3003\/?</);
 
       const html = await readFile(path.join(dir, "alternatives", "1002", "index.html"), "utf8");
-      assert.match(html, /<title>بدائل كونكور 5 مجم ومثائله \| Medicine Support Hub<\/title>/);
+      assert.match(html, /<title>بدائل كونكور 5 مجم ومثائله \| MedS Hub<\/title>/);
       assert.match(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/alternatives\/1002\/"/);
       assert.match(html, /"@type":"ItemList"/);
       assert.doesNotMatch(html, /Offer/);
@@ -409,7 +409,7 @@ describe("indexed scientific_name expansion", () => {
       assert.doesNotMatch(alternativesMap, /\/alternatives\/2000\/?</);
 
       const html = await readFile(path.join(dir, "alternatives", "1002", "index.html"), "utf8");
-      assert.match(html, /<title>بدائل كونكور 5 مجم ومثائله \| Medicine Support Hub<\/title>/);
+      assert.match(html, /<title>بدائل كونكور 5 مجم ومثائله \| MedS Hub<\/title>/);
       assert.match(html, /"@type":"ItemList"/);
       assert.doesNotMatch(html, /Offer/);
       const siblingPage = await readFile(path.join(dir, "alternatives", "8001", "index.html"), "utf8").then(

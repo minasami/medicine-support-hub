@@ -1,6 +1,6 @@
 # Medicine data aggregator
 
-Medicine Support Hub is **local-first** (Appwrite `medicines`) and **federated on miss**:
+MedS Hub is **local-first** (Appwrite `medicines`) and **federated on miss**:
 when a field or product is missing, adapters query external encyclopedias/search engines,
 score matches, and optionally enrich Appwrite with **provenance**.
 

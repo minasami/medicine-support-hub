@@ -7,7 +7,7 @@ Package the production PWA as a Trusted Web Activity (TWA). This preserves the e
 Provisional application values:
 
 ```text
-Application name: Medicine Support Hub
+Application name: MedS Hub
 Package ID: app.medicinesupport.hub
 Host: medicinesupport.app
 Start URL: /medicines?source=android

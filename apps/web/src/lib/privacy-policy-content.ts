@@ -197,8 +197,8 @@ export const SECTIONS: Section[] = [
     title: ["3e. Children", "٣هـ. الأطفال"],
     blocks: [
       p(
-        "Medicine Support Hub is for people aged 18 or over. Accounts, prescription uploads and all B2B features are for adults only. If a person under 18 is ever allowed to use the service, a parent or legal guardian must manage the account and any prescription. If you believe a child under 18 has given us personal data, email us and we will delete it.",
-        "منصة Medicine Support Hub مخصصة لمن بلغ ١٨ عاماً فأكثر. والحسابات ورفع الروشتات وجميع خصائص B2B للبالغين فقط. وإذا سُمح يوماً لمن هم دون ١٨ عاماً باستخدام الخدمة فيجب أن يدير أحد الوالدين أو الولي القانوني الحساب وأي روشتة. وإذا كنت تعتقد أن طفلاً دون ١٨ عاماً قدّم لنا بيانات شخصية فراسلنا وسنحذفها.",
+        "MedS Hub is for people aged 18 or over. Accounts, prescription uploads and all B2B features are for adults only. If a person under 18 is ever allowed to use the service, a parent or legal guardian must manage the account and any prescription. If you believe a child under 18 has given us personal data, email us and we will delete it.",
+        "منصة MedS Hub مخصصة لمن بلغ ١٨ عاماً فأكثر. والحسابات ورفع الروشتات وجميع خصائص B2B للبالغين فقط. وإذا سُمح يوماً لمن هم دون ١٨ عاماً باستخدام الخدمة فيجب أن يدير أحد الوالدين أو الولي القانوني الحساب وأي روشتة. وإذا كنت تعتقد أن طفلاً دون ١٨ عاماً قدّم لنا بيانات شخصية فراسلنا وسنحذفها.",
       ),
     ],
   },

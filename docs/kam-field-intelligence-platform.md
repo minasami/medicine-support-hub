@@ -1,6 +1,6 @@
 # KAM & Medical Rep Field Intelligence Platform
 
-Design note for making Medicine Support Hub useful as a professional knowledge-sharing platform for Key Account Managers, sales, and marketing teams.
+Design note for making MedS Hub useful as a professional knowledge-sharing platform for Key Account Managers, sales, and marketing teams.
 
 Related toolkit: `docs/hospital-channel-toolkit/`
 

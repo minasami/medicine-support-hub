@@ -32,7 +32,7 @@ export default function ManufacturerTermsPage() {
             </h2>
             <p>
               {t(
-                "These terms govern pharmaceutical manufacturers, brand holders, and contract manufacturers updating product monographs, official list prices, clinical notes, and brand images on Medicine Support Hub.",
+                "These terms govern pharmaceutical manufacturers, brand holders, and contract manufacturers updating product monographs, official list prices, clinical notes, and brand images on MedS Hub.",
                 "تنظم هذه الشروط قيام الشركات المصنعة، أصحاب العلامات التجارية، وشركات التصنيع لدى الغير بتحديث النشرات الدوائية، الأسعار الرسمية، والملاحظات الطبية وصور المستحضرات على المنصة.",
               )}
             </p>

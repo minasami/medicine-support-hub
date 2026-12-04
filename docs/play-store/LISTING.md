@@ -1,4 +1,4 @@
-# Google Play — Medicine Support Hub (draft)
+# Google Play — MedS Hub (draft)
 
 Package: `com.medicinesupporthub.app`
 Privacy: https://medicinesupport.app/privacy
@@ -7,11 +7,11 @@ Website: https://medicinesupport.app
 
 ## English
 
-**App name:** Medicine Support Hub  
+**App name:** MedS Hub  
 **Short (≤80):** Egyptian medicine catalog, company portfolios, and pharmacy tools in one app.
 
 **Full:**
-Medicine Support Hub is a connected platform for Egypt’s pharmaceutical ecosystem.
+MedS Hub is a connected platform for Egypt’s pharmaceutical ecosystem.
 
 Find medicines, compare strengths and forms, browse manufacturer portfolios, and use operational tools built for pharmacies, clinics, and industry teams.
 

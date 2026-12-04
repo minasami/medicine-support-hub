@@ -23,7 +23,7 @@ import {
   retentionText,
 } from "@/lib/account-deletion";
 
-/** Public page (no sign-in): how to delete a Medicine Support Hub account and its data. */
+/** Public page (no sign-in): how to delete a MedS Hub account and its data. */
 export default function AccountDeletionPage() {
   const { t, language } = useLanguage();
   const justDeleted = new URLSearchParams(window.location.search).get("deleted") === "1";

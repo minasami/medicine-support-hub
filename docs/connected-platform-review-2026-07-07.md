@@ -2,11 +2,11 @@
 
 ## Scope
 
-This review checked the public repository, Vercel deployment context and Supabase advisor status for Medicine Support Hub.
+This review checked the public repository, Vercel deployment context and Supabase advisor status for MedS Hub.
 
 ## Confirmed
 
-- Vercel project was found for Medicine Support Hub.
+- Vercel project was found for MedS Hub.
 - Supabase project was found and is active healthy.
 - The latest production Vercel deployment observed from the main branch is ready.
 - A recent development dependency preview deployment failed, so PR 41 should not be merged without review.

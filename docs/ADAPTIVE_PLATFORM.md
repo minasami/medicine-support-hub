@@ -1,6 +1,6 @@
 # Adaptive, Self-Healing Platform Layer
 
-Medicine Support Hub includes a **client-side evolutionary control plane** that adapts ranking and data-path healing from real user needs — without autonomously rewriting production source code (unsafe for a medicine catalog).
+MedS Hub includes a **client-side evolutionary control plane** that adapts ranking and data-path healing from real user needs — without autonomously rewriting production source code (unsafe for a medicine catalog).
 
 ## What “self-evolving” means here
 

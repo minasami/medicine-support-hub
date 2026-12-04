@@ -1,6 +1,6 @@
 # MCP OAuth 2.1 — connect & login
 
-Medicine Support Hub MCP **0.3.3** mixes public catalog tools with OAuth-protected account tools.
+MedS Hub MCP **0.3.3** mixes public catalog tools with OAuth-protected account tools.
 
 ## Endpoints
 
@@ -51,7 +51,7 @@ query strings truncated and produced `invalid_ticket`.
 
 ### ChatGPT / Codex
 
-Plugins → + → MCP URL → when prompted, complete the Medicine Support Hub login.  
+Plugins → + → MCP URL → when prompted, complete the MedS Hub login.  
 Or install the repo marketplace plugin, then use an account tool to trigger linking.
 
 ### Grok / xAI

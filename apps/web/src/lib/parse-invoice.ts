@@ -48,7 +48,7 @@ export function parseInvoiceText(raw: string): InvoiceDraft {
 export function claimPacketText(d: InvoiceDraft): string {
   const items = d.lines.map((l) => `- ${l.description}${l.amount != null ? ` · ${l.amount} ${d.currency}` : ""}`).join("\n");
   return [
-    "Medicine Support Hub — insurance / TPA claim draft",
+    "MedS Hub — insurance / TPA claim draft",
     `Provider: ${d.provider || "—"}`,
     `Invoice: ${d.invoice_no || "—"}`,
     `Date: ${d.date || "—"}`,

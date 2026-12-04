@@ -4,7 +4,7 @@
 
 This agent cannot open a PR on `xai-org/plugin-marketplace` unless Mina forks it and grants access.
 
-1. Merge the Medicine Support Hub PR that adds `apps/mcp-server/marketplaces/grok/medicine-support-hub`.
+1. Merge the MedS Hub PR that adds `apps/mcp-server/marketplaces/grok/medicine-support-hub`.
 2. Pin SHA:
    ```bash
    git ls-remote https://github.com/minasami/medicine-support-hub.git HEAD

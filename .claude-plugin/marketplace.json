@@ -1,8 +1,8 @@
 {
   "name": "medicine-support-hub",
-  "description": "Medicine Support Hub plugins for Claude Code — Egyptian medicine catalog MCP.",
+  "description": "MedS Hub plugins for Claude Code — Egyptian medicine catalog MCP.",
   "owner": {
-    "name": "Medicine Support Hub",
+    "name": "MedS Hub",
     "email": "support@medicinesupport.app",
     "url": "https://medicinesupport.app"
   },
@@ -17,7 +17,7 @@
       "description": "Egyptian medicine catalog search, indicative EGP cost estimates, same-INN price compare, and insurance hints via remote MCP.",
       "version": "0.3.3",
       "author": {
-        "name": "Medicine Support Hub",
+        "name": "MedS Hub",
         "email": "support@medicinesupport.app"
       },
       "homepage": "https://medicinesupport.app",

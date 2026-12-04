@@ -1,6 +1,6 @@
 # Appwrite-only platform
 
-Medicine Support Hub production uses **Appwrite Auth + Appwrite Database** only.
+MedS Hub production uses **Appwrite Auth + Appwrite Database** only.
 
 Supabase is **not** used at runtime for auth, roles, claims, medicines, donations, or stock.
 

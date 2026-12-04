@@ -276,7 +276,7 @@ function MedicineMarketplaceLive() {
   usePageSeo({
     title: sellerSlug
       ? `${sellers.find((seller) => seller.seller_slug === sellerSlug)?.display_name || "Verified medicine seller"} | Medicine Marketplace`
-      : "Verified B2B Medicine Marketplace | Medicine Support Hub",
+      : "Verified B2B Medicine Marketplace | MedS Hub",
     description:
       "Compare approved medicine offers from verified pharmacies, warehouses, and distribution companies, then request accountable B2B quotations linked to the medicine encyclopedia.",
     canonicalPath: sellerSlug

@@ -7,7 +7,7 @@ Add a dedicated NGO module for non-profits that manage chronic medicine support 
 ## Platform structure
 
 ```text
-Medicine Support Hub
+MedS Hub
 ├─ Patient / requester portal
 ├─ Pharmacy / operations portal
 └─ NGO chronic medicine support portal

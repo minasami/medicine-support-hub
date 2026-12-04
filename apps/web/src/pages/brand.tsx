@@ -34,7 +34,7 @@ export default function BrandPage() {
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600">
               {t(
-                "The Medicine Support Hub identity combines a medicine capsule, healthcare cross, and connected network to represent trusted digital infrastructure linking organizations around the people they serve.",
+                "The MedS Hub identity combines a medicine capsule, healthcare cross, and connected network to represent trusted digital infrastructure linking organizations around the people they serve.",
                 "تجمع هوية منصة دعم الدواء بين كبسولة الدواء وصليب الرعاية الصحية وشبكة مترابطة لتمثيل بنية رقمية موثوقة تربط المنظمات حول من تخدمهم.",
               )}
             </p>
@@ -55,12 +55,12 @@ export default function BrandPage() {
           <div className="rounded-[2rem] border bg-white p-8 shadow-xl shadow-slate-200/60">
             <img
               src={platformLogoUrl()}
-              alt={t("Medicine Support Hub logo mark", "علامة شعار منصة دعم الدواء")}
+              alt={t("MedS Hub logo mark", "علامة شعار منصة دعم الدواء")}
               className="mx-auto w-56 max-w-full object-contain"
             />
             <div className="mt-6 text-center">
               <h2 className="text-3xl font-bold tracking-tight text-[#0B1F33]">
-                {t("Medicine Support Hub", "منصة دعم الدواء")}
+                {t("MedS Hub", "منصة دعم الدواء")}
               </h2>
               <p className="mt-2 text-sm font-medium text-cyan-700">
                 {t(
@@ -91,7 +91,7 @@ export default function BrandPage() {
               <img
                 src={publicAssetUrl("brand/logo-horizontal.svg")}
                 alt={t(
-                  "Medicine Support Hub horizontal logo",
+                  "MedS Hub horizontal logo",
                   "شعار منصة دعم الدواء الأفقي",
                 )}
                 className="w-full"
@@ -100,7 +100,7 @@ export default function BrandPage() {
             <div className="rounded-2xl border bg-[#0B1F33] p-8">
               <img
                 src={platformLogoUrl()}
-                alt={t("Medicine Support Hub icon", "أيقونة منصة دعم الدواء")}
+                alt={t("MedS Hub icon", "أيقونة منصة دعم الدواء")}
                 className="mx-auto w-40 rounded-2xl bg-white object-contain p-1 shadow-sm ring-1 ring-slate-200/80"
               />
               <p className="mt-5 text-center text-sm font-medium text-white">

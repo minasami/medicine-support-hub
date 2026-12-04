@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Medicine Support Hub — Arabic i18n audit pipeline
+ * MedS Hub — Arabic i18n audit pipeline
  *
  * Usage:
  *   node scripts/i18n-audit.mjs
@@ -137,7 +137,7 @@ const payload = {
 if (asJson) {
   console.log(JSON.stringify(payload, null, 2));
 } else {
-  console.log("Arabic i18n audit — Medicine Support Hub");
+  console.log("Arabic i18n audit — MedS Hub");
   console.log(`Scanned: ${reports.length} files`);
   console.log(`OK (useLanguage + light chrome): ${ok.length}`);
   console.log(`Gaps (heuristic): ${gaps.length}`);

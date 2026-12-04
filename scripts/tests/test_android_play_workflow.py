@@ -47,7 +47,7 @@ class AndroidPlayWorkflowTests(unittest.TestCase):
                 folder = Path(tmp)
                 self.run_script(notes['run'], folder, RELEASE_NOTES=value,
                                 VERSION_NAME=payload, VERSION_CODE='42')
-                expected = value or f'Medicine Support Hub {payload} (42) — bug fixes and improvements.'
+                expected = value or f'MedS Hub {payload} (42) — bug fixes and improvements.'
                 self.assertEqual((folder / 'play-whatsnew/whatsnew-en-US').read_text(), expected + '\n')
                 self.assertEqual((folder / 'output').read_text(), 'dir=play-whatsnew\n')
 

@@ -1,5 +1,5 @@
 /**
- * Canonical public URLs for Medicine Support Hub.
+ * Canonical public URLs for MedS Hub.
  * Pure (no Capacitor) so node tests and QR generation share one origin.
  *
  * Appwrite Sites serves prerendered {path}/index.html documents at the

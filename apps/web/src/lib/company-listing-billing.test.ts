@@ -18,7 +18,7 @@ test("starter prices live in one config", () => {
   assert.equal(plan.vatExcluded, true);
   assert.equal(plan.priceLockMonths, 12);
   assert.equal(plan.productLimit, 50);
-  assert.equal(plan.sellerName, "Medicine Support Hub");
+  assert.equal(plan.sellerName, "MedS Hub");
   assert.equal(formatListingMoney(plan.setupFeeEgp, "en"), "2,000 EGP");
   assert.equal(formatListingMoney(plan.monthlyFeeEgp, "en"), "300 EGP");
   assert.match(formatListingMoney(plan.setupFeeEgp, "ar"), /ج\.م/);
@@ -32,7 +32,7 @@ test("starter prices live in one config", () => {
   assert.match(functionPlan, /productLimit:\s*50/);
   assert.match(functionPlan, /priceLockMonths:\s*12/);
   assert.match(functionPlan, /currency:\s*"EGP"/);
-  assert.match(functionPlan, /sellerName:\s*"Medicine Support Hub"/);
+  assert.match(functionPlan, /sellerName:\s*"MedS Hub"/);
 });
 
 test("billing collections are Appwrite document-security reads, not Supabase", () => {
@@ -120,7 +120,7 @@ test("a printable invoice names the seller, excludes VAT, and has no pay button"
     paymentReference: "TRX-1",
     vatExcluded: true,
   });
-  assert.match(html, /Medicine Support Hub/);
+  assert.match(html, /MedS Hub/);
   assert.match(html, /Prices exclude VAT/);
   assert.match(html, /2,000 EGP/);
   assert.match(html, /MSH-2026-0001/);

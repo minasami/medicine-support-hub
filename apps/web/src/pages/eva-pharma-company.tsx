@@ -90,10 +90,10 @@ export default function EvaPharmaCompanyPage() {
 
   usePageSeo({
     title:
-      "EVA Pharma Medicines, Portfolio and Company Profile | Medicine Support Hub",
+      "EVA Pharma Medicines, Portfolio and Company Profile | MedS Hub",
     description:
       official.description ||
-      "EVA Pharma company profile and medicine portfolio on Medicine Support Hub.",
+      "EVA Pharma company profile and medicine portfolio on MedS Hub.",
     canonicalPath: "/companies/eva-pharma",
     keywords:
       "EVA Pharma, Eva Pharma, Egyptian pharmaceutical company, medicine portfolio",

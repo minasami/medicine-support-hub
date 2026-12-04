@@ -26,12 +26,12 @@ import { authRequiredResult } from "./auth-context.mjs";
 
 export const SERVER_INFO = {
   name: "medicine-support-hub",
-  title: "Medicine Support Hub",
+  title: "MedS Hub",
   version: "0.4.2",
   description: "Egyptian medicine catalog search, indicative EGP cost estimates, same-INN catalog comparisons and generic insurance hints. Information only, not medical advice.",
 };
 export const INSTRUCTIONS = [
-  "Medicine Support Hub provides Egyptian medicine catalog search, indicative EGP cost estimates, same-INN price comparisons, catalog price alerts, and generic insurance HINTS.",
+  "MedS Hub provides Egyptian medicine catalog search, indicative EGP cost estimates, same-INN price comparisons, catalog price alerts, and generic insurance HINTS.",
   "Public catalog tools work without login. Account tools (support requests, prescriptions, contributions, personal watchlist) require OAuth — sign in via medicinesupport.app / Google (Appwrite).",
   "Always include tool disclaimers when discussing prices or coverage.",
   "Never invent a price if unit_egp or current_price_egp is null.",
@@ -60,7 +60,7 @@ const PUBLIC_TOOLS = [
     annotations: toolAnnotations({ title: "Search medicines", openWorldHint: true }),
     securitySchemes: NOAUTH,
     description:
-      "Search the Medicine Support Hub Egyptian catalog by brand, Arabic name, or scientific name. Multi-word queries match products containing every word (e.g. brand + strength: \"controloc 40mg\"); small brand typos are corrected and reported in corrected_brand.",
+      "Search the MedS Hub Egyptian catalog by brand, Arabic name, or scientific name. Multi-word queries match products containing every word (e.g. brand + strength: \"controloc 40mg\"); small brand typos are corrected and reported in corrected_brand.",
     inputSchema: {
       type: "object",
       properties: {

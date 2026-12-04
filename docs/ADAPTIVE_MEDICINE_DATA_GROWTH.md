@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Medicine Support Hub continuously identifies high-value medicine data gaps, schedules approved sources according to their observed usefulness, stores attributed evidence as private review candidates, and refreshes the public search layer without allowing unreviewed web content to publish automatically.
+MedS Hub continuously identifies high-value medicine data gaps, schedules approved sources according to their observed usefulness, stores attributed evidence as private review candidates, and refreshes the public search layer without allowing unreviewed web content to publish automatically.
 
 This design is adaptive and self-maintaining, but it is not autonomous clinical truth generation. Canonical public records remain review-controlled.
 

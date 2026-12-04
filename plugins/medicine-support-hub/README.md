@@ -1,4 +1,4 @@
-# Medicine Support Hub — ChatGPT / Codex plugin
+# MedS Hub — ChatGPT / Codex plugin
 
 Portable Agent Plugins package + Codex compatibility overlay.
 

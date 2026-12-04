@@ -1,6 +1,6 @@
 # Windows desktop wrapper with Xojo
 
-Create a 64-bit Xojo Desktop project named **Medicine Support Hub**.
+Create a 64-bit Xojo Desktop project named **MedS Hub**.
 
 ## Window
 

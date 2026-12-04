@@ -3,7 +3,7 @@
 **Purpose**  
 Practical knowledge base and field tools for Key Account Managers, Sales, and Marketing teams working the hospital / institutional channel in Egypt.
 
-This toolkit supports the Medicine Support Hub mission of making medicine information, access, and support easier for everyone — by equipping the professionals who influence formulary decisions, institutional access, and product availability in hospitals.
+This toolkit supports the MedS Hub mission of making medicine information, access, and support easier for everyone — by equipping the professionals who influence formulary decisions, institutional access, and product availability in hospitals.
 
 ## Who This Is For
 - Key Account Managers (Hospital / Institutional line)
@@ -44,5 +44,5 @@ This is living content. Teams are encouraged to suggest updates based on real ac
 
 ---
 
-*Medicine Support Hub – Professional Tools*  
+*MedS Hub – Professional Tools*  
 *Last updated: August 2026*

@@ -122,7 +122,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <button
                 className="flex min-h-11 shrink-0 items-center gap-2.5 cursor-pointer group rounded-xl px-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
                 aria-label={t(
-                  "Medicine Support Hub navigation menu",
+                  "MedS Hub navigation menu",
                   "قائمة تنقل منصة دعم الدواء",
                 )}
               >
@@ -150,7 +150,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <span
                   className={`hidden max-w-[11rem] truncate text-sm font-semibold tracking-tight sm:block sm:max-w-none sm:text-base ${isStaffPage ? "text-white" : "text-foreground"}`}
                 >
-                  {t("Medicine Support Hub", "منصة دعم الدواء")}
+                  {t("MedS Hub", "منصة دعم الدواء")}
                 </span>
               </button>
             </PlatformSidebarDrawer>
@@ -306,7 +306,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           <p>
             {t(
-              "Medicine Support Hub — Unified Egyptian Healthcare Intelligence & Assistance Network",
+              "MedS Hub — Unified Egyptian Healthcare Intelligence & Assistance Network",
               "منصة دعم الدواء — المنظومة الوطنية الموحدة للمساعدات والخدمات الدوائية في مصر",
             )}
           </p>

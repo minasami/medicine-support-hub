@@ -29,7 +29,7 @@ export const USER_TOOLS = [
     name: "whoami",
     annotations: toolAnnotations({ title: "Who am I", openWorldHint: false, readOnlyHint: true }),
     securitySchemes: OAUTH2,
-    description: "Return the signed-in Medicine Support Hub (Appwrite) user bound to the MCP access token.",
+    description: "Return the signed-in MedS Hub (Appwrite) user bound to the MCP access token.",
     inputSchema: { type: "object", properties: {} },
   },
   {

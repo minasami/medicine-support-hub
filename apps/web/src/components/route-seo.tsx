@@ -24,14 +24,14 @@ type SeoDefinition = {
 
 const seoByPath: Record<string, SeoDefinition> = {
   "/": {
-    title: "Medicine Support Hub | Connected Healthcare and Medicines Platform",
+    title: "MedS Hub | Connected Healthcare and Medicines Platform",
     description:
       "A connected healthcare platform for medicine discovery, verified product intelligence, company profiles, patient support, pharmacy operations, NGO programs, and impact reporting.",
     keywords:
       "medicine support platform, medicine encyclopedia, healthcare platform, NGO healthcare, pharmacy management",
   },
   "/manifesto": {
-    title: "Medicine Support Hub Manifesto | Connected Healthcare by Design",
+    title: "MedS Hub Manifesto | Connected Healthcare by Design",
     description:
       "Read the principles behind a connected, evidence-led platform for medicines, patient support, pharmacies, NGOs, and healthcare programs.",
     keywords:
@@ -39,192 +39,192 @@ const seoByPath: Record<string, SeoDefinition> = {
     type: "article",
   },
   "/careers-ai": {
-    title: "Medical AI & Freelance Opportunities | Medicine Support Hub",
+    title: "Medical AI & Freelance Opportunities | MedS Hub",
     description:
       "Remote AI-training, freelance and medical-writing opportunities for pharmacists, doctors, nurses and medical writers in Egypt and MENA, with verified pay and payout notes.",
     keywords:
       "medical AI jobs, pharmacist remote work Egypt, AI training medical experts, medical writing freelance, Mercor, Outlier",
   },
   "/account-deletion": {
-    title: "Delete Your Account | Medicine Support Hub",
+    title: "Delete Your Account | MedS Hub",
     description:
-      "How to delete your Medicine Support Hub account and data in the app or by email, what is deleted, what is kept, and for how long.",
+      "How to delete your MedS Hub account and data in the app or by email, what is deleted, what is kept, and for how long.",
   },
   "/delete-account": {
-    title: "Delete Your Account | Medicine Support Hub",
+    title: "Delete Your Account | MedS Hub",
     description:
-      "How to delete your Medicine Support Hub account and data in the app or by email, what is deleted, what is kept, and for how long.",
+      "How to delete your MedS Hub account and data in the app or by email, what is deleted, what is kept, and for how long.",
     canonicalPath: "/account-deletion",
     robots: privateRobots,
   },
   "/privacy": {
-    title: "Privacy Policy | Medicine Support Hub",
+    title: "Privacy Policy | MedS Hub",
     description:
-      "How Medicine Support Hub collects, uses, protects and deletes personal data.",
+      "How MedS Hub collects, uses, protects and deletes personal data.",
   },
   "/privacy-policy": {
-    title: "Privacy Policy | Medicine Support Hub",
+    title: "Privacy Policy | MedS Hub",
     description:
-      "How Medicine Support Hub collects, uses, protects and deletes personal data.",
+      "How MedS Hub collects, uses, protects and deletes personal data.",
     canonicalPath: "/privacy",
     robots: privateRobots,
   },
   "/vision": {
-    title: "Vision | Medicine Support Hub",
+    title: "Vision | MedS Hub",
     description:
       "See the vision for an interconnected healthcare platform joining medicines, patients, pharmacies, NGOs, programs, evidence, and impact.",
   },
   "/platform": {
-    title: "Connected Healthcare Platform | Medicine Support Hub",
+    title: "Connected Healthcare Platform | MedS Hub",
     description:
       "Explore the platform connecting medicine intelligence, patient support, pharmacy operations, NGO programs, procurement, and reporting.",
   },
   "/solutions": {
-    title: "Healthcare Solutions | Medicine Support Hub",
+    title: "Healthcare Solutions | MedS Hub",
     description:
       "Discover connected solutions for medicine search, patient assistance, pharmacy operations, NGO delivery, procurement, and impact reporting.",
   },
   "/security": {
-    title: "Security and Data Protection | Medicine Support Hub",
+    title: "Security and Data Protection | MedS Hub",
     description:
-      "Review the security, privacy, authorization, source attribution, and data-protection principles used by Medicine Support Hub.",
+      "Review the security, privacy, authorization, source attribution, and data-protection principles used by MedS Hub.",
   },
   "/research": {
-    title: "Healthcare Research and Evidence | Medicine Support Hub",
+    title: "Healthcare Research and Evidence | MedS Hub",
     description:
-      "Explore the evidence, source methodology, medicine data quality, and research foundations behind Medicine Support Hub.",
+      "Explore the evidence, source methodology, medicine data quality, and research foundations behind MedS Hub.",
     type: "article",
   },
   "/contact": {
-    title: "Contact Medicine Support Hub",
+    title: "Contact MedS Hub",
     description:
-      "Contact Medicine Support Hub about healthcare partnerships, medicine data, NGO programs, pharmacy operations, and platform collaboration.",
+      "Contact MedS Hub about healthcare partnerships, medicine data, NGO programs, pharmacy operations, and platform collaboration.",
   },
   "/brand": {
-    title: "Medicine Support Hub Brand",
+    title: "MedS Hub Brand",
     description:
-      "Learn about the Medicine Support Hub identity, mission, positioning, and connected healthcare platform brand.",
+      "Learn about the MedS Hub identity, mission, positioning, and connected healthcare platform brand.",
   },
   "/learn": {
-    title: "Healthcare Learning Center | Medicine Support Hub",
+    title: "Healthcare Learning Center | MedS Hub",
     description:
       "Role-based bilingual onboarding for patients, physicians, pharmacies, laboratories, radiology centers, payers, institutions, and platform administrators.",
     keywords:
       "healthcare training, physician workflow training, pharmacy training, patient portal training, laboratory workflow, insurance authorization training",
   },
   "/journey": {
-    title: "Connected Healthcare Journey | Medicine Support Hub",
+    title: "Connected Healthcare Journey | MedS Hub",
     description:
       "Navigate the patient, physician, diagnostics, insurance, pharmacy, medicine-support, training, and governance journey with transparent release status and direct access paths.",
     keywords:
       "connected healthcare journey, patient journey platform, physician workflow, laboratory workflow, radiology workflow, insurance authorization, pharmacy dispensing, healthcare training",
   },
   "/invite": {
-    title: "Invite | Medicine Support Hub",
-    description: "Join Medicine Support Hub via referral invite for medicine intelligence and patient support.",
+    title: "Invite | MedS Hub",
+    description: "Join MedS Hub via referral invite for medicine intelligence and patient support.",
     robots: privateRobots,
   },
   "/prescription-ocr": {
-    title: "Prescription OCR Assist | Medicine Support Hub",
+    title: "Prescription OCR Assist | MedS Hub",
     description: "AI-assistive prescription text parsing. Licensed pharmacist must verify all results.",
     robots: "noindex,follow",
   },
   "/medicines": {
-    title: "Medicine Encyclopedia | Medicine Support Hub",
+    title: "Medicine Encyclopedia | MedS Hub",
     description:
       "Search the medicine encyclopedia for verified product intelligence, company portfolios, and referral-based availability — not an online pharmacy or consumer medicine shop.",
     keywords:
       "medicine encyclopedia, medicine search engine, medicine product intelligence, licensed pharmacy referral",
   },
   "/marketplace": {
-    title: "Marketplace | Medicine Support Hub",
+    title: "Marketplace | MedS Hub",
     description:
-      "The previous medicine marketplace is not available. Medicine Support Hub does not sell or dispense medicines online.",
-    keywords: "medicine marketplace, Medicine Support Hub",
+      "The previous medicine marketplace is not available. MedS Hub does not sell or dispense medicines online.",
+    keywords: "medicine marketplace, MedS Hub",
     robots: "noindex,follow",
   },
   "/b2b/register": {
-    title: "B2B registration for pharmacies and distributors | Medicine Support Hub",
+    title: "B2B registration for pharmacies and distributors | MedS Hub",
     description:
-      "Pharmacies and distributors can register to send an order request to a pharmaceutical company. Medicine Support Hub forwards the request; it does not sell or dispense medicines.",
+      "Pharmacies and distributors can register to send an order request to a pharmaceutical company. MedS Hub forwards the request; it does not sell or dispense medicines.",
     keywords:
       "pharmacy order request, distributor registration, B2B medicine request, Egypt pharmacies",
     robots: "noindex,follow",
   },
   "/company/b2b": {
-    title: "Order requests for your company | Medicine Support Hub",
+    title: "Order requests for your company | MedS Hub",
     description:
-      "Order requests sent to your company by licensed pharmacies and distributors. Medicine Support Hub does not sell or dispense medicines.",
+      "Order requests sent to your company by licensed pharmacies and distributors. MedS Hub does not sell or dispense medicines.",
     robots: "noindex,follow",
   },
   "/connector": {
-    title: "Availability Connector | Medicine Support Hub",
+    title: "Availability Connector | MedS Hub",
     description:
-      "Ask licensed providers about medicine availability. Medicine Support Hub does not sell or dispense medicines; any sale happens only at a licensed pharmacy.",
+      "Ask licensed providers about medicine availability. MedS Hub does not sell or dispense medicines; any sale happens only at a licensed pharmacy.",
     keywords:
       "medicine availability, licensed pharmacy referral, find nearby medicine, EDA",
   },
   "/about": {
-    title: "About Medicine Support Hub",
+    title: "About MedS Hub",
     description:
-      "Learn about Medicine Support Hub, a connected healthcare and medicine platform for discovery, company intelligence, and referral-based availability.",
+      "Learn about MedS Hub, a connected healthcare and medicine platform for discovery, company intelligence, and referral-based availability.",
   },
   "/jobs": {
-    title: "Jobs and Opportunities | Medicine Support Hub",
+    title: "Jobs and Opportunities | MedS Hub",
     description:
-      "Explore professional and medical AI opportunities related to Medicine Support Hub.",
+      "Explore professional and medical AI opportunities related to MedS Hub.",
   },
   "/ai": {
-    title: "MCP and AI Integrations | Medicine Support Hub",
+    title: "MCP and AI Integrations | MedS Hub",
     description:
-      "Connect AI assistants to public Medicine Support Hub medicine intelligence through the Model Context Protocol.",
+      "Connect AI assistants to public MedS Hub medicine intelligence through the Model Context Protocol.",
     canonicalPath: "/mcp",
     robots: privateRobots,
   },
   "/mcp": {
-    title: "MCP and AI Integrations | Medicine Support Hub",
+    title: "MCP and AI Integrations | MedS Hub",
     description:
-      "Connect AI assistants to public Medicine Support Hub medicine intelligence through the Model Context Protocol.",
+      "Connect AI assistants to public MedS Hub medicine intelligence through the Model Context Protocol.",
   },
   "/categories": {
-    title: "Therapeutic Categories and Medicine Classes | Medicine Support Hub",
+    title: "Therapeutic Categories and Medicine Classes | MedS Hub",
     description:
       "Explore medicine classes and therapeutic-category profiles connected to canonical medicines and attributed public knowledge.",
   },
   "/formulas": {
-    title: "Baby Formulas | Medicine Support Hub",
+    title: "Baby Formulas | MedS Hub",
     description:
-      "Browse baby formula product information in the Medicine Support Hub encyclopedia.",
+      "Browse baby formula product information in the MedS Hub encyclopedia.",
   },
   "/terms": {
-    title: "Manufacturer Terms | Medicine Support Hub",
+    title: "Manufacturer Terms | MedS Hub",
     description:
-      "Review manufacturer and platform terms for Medicine Support Hub.",
+      "Review manufacturer and platform terms for MedS Hub.",
   },
   "/manufacturer-terms": {
-    title: "Manufacturer Terms | Medicine Support Hub",
+    title: "Manufacturer Terms | MedS Hub",
     description:
-      "Review manufacturer and platform terms for Medicine Support Hub.",
+      "Review manufacturer and platform terms for MedS Hub.",
     canonicalPath: "/terms",
     robots: privateRobots,
   },
   "/combinations": {
-    title: "Combination Medicines | Medicine Support Hub",
+    title: "Combination Medicines | MedS Hub",
     description:
-      "Explore combination medicine analytics and product relationships in Medicine Support Hub.",
+      "Explore combination medicine analytics and product relationships in MedS Hub.",
   },
   "/world-search": {
-    title: "World Medicine Search | Medicine Support Hub",
+    title: "World Medicine Search | MedS Hub",
     description:
-      "Search international medicine information through Medicine Support Hub.",
+      "Search international medicine information through MedS Hub.",
   },
   "/companies/eva-pharma": {
-    title: "EVA Pharma | Medicine Support Hub",
+    title: "EVA Pharma | MedS Hub",
     description:
-      "EVA Pharma company profile, medicine portfolio, and official information on Medicine Support Hub.",
+      "EVA Pharma company profile, medicine portfolio, and official information on MedS Hub.",
   },
   "/verified-products": {
-    title: "Verified Medicine Products Database | Medicine Support Hub",
+    title: "Verified Medicine Products Database | MedS Hub",
     description:
       "Search verified medicine products by name, generic, company, disease area, prescription status, specification, and highest verified price.",
     keywords:
@@ -232,135 +232,135 @@ const seoByPath: Record<string, SeoDefinition> = {
   },
   "/companies": {
     title:
-      "Pharmaceutical and Healthcare Company Profiles | Medicine Support Hub",
+      "Pharmaceutical and Healthcare Company Profiles | MedS Hub",
     description:
       "Explore connected pharmaceutical and healthcare company profiles, official capabilities, product portfolios, generics, disease areas, support programs, and reviewed contributions.",
     keywords:
       "pharmaceutical company profiles, medical product companies, healthcare companies, drug manufacturers",
   },
   "/industry": {
-    title: "Healthcare Industry Contribution Network | Medicine Support Hub",
+    title: "Healthcare Industry Contribution Network | MedS Hub",
     description:
       "Pharmaceutical, medical-product, device, diagnostics, biotech, supplier, distributor, and healthcare companies can claim verified profiles and contribute reviewed evidence, products, resources, and patient-support programs.",
     keywords:
       "pharmaceutical company profile, medical device company profile, medicine data contribution, healthcare industry platform, patient support programs",
   },
   "/industry/eptts": {
-    title: "EPTTS CSV Workshop | Medicine Support Hub",
+    title: "EPTTS CSV Workshop | MedS Hub",
     description: "Prepare and check commissioning and packing CSV files locally in your browser.",
   },
   "/industry/pricing": {
-    title: "Company Listing Pricing | Medicine Support Hub",
+    title: "Company Listing Pricing | MedS Hub",
     description: `Starter company listing: ${formatListingMoney(COMPANY_LISTING_STARTER_PLAN.setupFeeEgp)} one-time setup and ${formatListingMoney(COMPANY_LISTING_STARTER_PLAN.monthlyFeeEgp)} per month for up to ${COMPANY_LISTING_STARTER_PLAN.productLimit} products. Prices exclude VAT and stay locked for ${COMPANY_LISTING_STARTER_PLAN.priceLockMonths} months.`,
     keywords:
       "company listing pricing, pharmaceutical company page, product QR codes, Egypt",
   },
   "/industry/opportunities": {
     title:
-      "Healthcare Industry Opportunities and Company Growth | Medicine Support Hub",
+      "Healthcare Industry Opportunities and Company Growth | MedS Hub",
     description:
       "Explore reviewed patient-support, education, and partnership opportunities from verified healthcare companies, while company teams strengthen profile readiness, product connections, and stakeholder visibility.",
     keywords:
       "healthcare partnerships, pharmaceutical company opportunities, patient support programs, medical education partnerships, industry marketplace",
   },
   "/generics": {
-    title: "Generic Medicine Directory | Medicine Support Hub",
+    title: "Generic Medicine Directory | MedS Hub",
     description:
       "Browse canonical generic medicine pages connecting verified source products, pharmaceutical companies, disease areas, prescription signals, and observed source-market prices.",
     keywords:
       "generic medicine directory, active ingredients, generic drug products",
   },
   "/diseases": {
-    title: "Medicine Disease-Area Directory | Medicine Support Hub",
+    title: "Medicine Disease-Area Directory | MedS Hub",
     description:
       "Browse canonical disease-area pages connecting verified source products, generics, pharmaceutical companies, prescription signals, and observed source-market prices.",
     keywords:
       "medicine disease areas, therapeutic areas, disease medicine products",
   },
   "/therapeutic-categories": {
-    title: "Therapeutic Categories and Medicine Classes | Medicine Support Hub",
+    title: "Therapeutic Categories and Medicine Classes | MedS Hub",
     description:
       "Explore medicine classes and therapeutic-category profiles connected to canonical medicines and attributed public knowledge.",
     keywords: "therapeutic categories, medicine classes, drug class directory",
   },
   "/clinics": {
-    title: "Clinics, Physicians, and Hospitals | Medicine Support Hub",
+    title: "Clinics, Physicians, and Hospitals | MedS Hub",
     description:
       "Discover reviewed clinics, physicians, polyclinics, and hospitals, request appointments, and submit licensed entities for administrator approval.",
     keywords:
       "clinic search, physician directory, hospital directory, book healthcare appointment",
   },
   "/pharmacies": {
-    title: "Reviewed Pharmacy Directory | Medicine Support Hub",
+    title: "Reviewed Pharmacy Directory | MedS Hub",
     description:
       "Discover reviewed pharmacies and coordinate consented prescription fulfillment with selected, connected, nearby, or contracted providers.",
     keywords: "pharmacy directory, prescription fulfillment, nearby pharmacy",
   },
   "/labs": {
-    title: "Laboratory Directory | Medicine Support Hub",
+    title: "Laboratory Directory | MedS Hub",
     description:
       "Discover reviewed medical laboratories and coordinate consented diagnostic orders and structured results.",
     keywords: "medical laboratory directory, lab tests, diagnostic results",
   },
   "/radiology": {
-    title: "Radiology and Examination Centers | Medicine Support Hub",
+    title: "Radiology and Examination Centers | MedS Hub",
     description:
       "Discover reviewed radiology and diagnostic centers and coordinate consented examination orders and reports.",
     keywords:
       "radiology center directory, diagnostic imaging, examination center",
   },
   "/search": {
-    title: "Medicine Encyclopedia | Medicine Support Hub",
+    title: "Medicine Encyclopedia | MedS Hub",
     description:
       "Search the medicine encyclopedia for verified product intelligence, company portfolios, and referral-based availability — not an online pharmacy or consumer medicine shop.",
     canonicalPath: "/medicines",
     robots: privateRobots,
   },
   "/notifications": {
-    title: "Platform Notifications | Medicine Support Hub",
+    title: "Platform Notifications | MedS Hub",
     description:
-      "Review Medicine Support Hub announcements and manage medicine, company, learning, and favorite update preferences.",
+      "Review MedS Hub announcements and manage medicine, company, learning, and favorite update preferences.",
     robots: privateRobots,
   },
   "/disclosures": {
-    title: "Advertising and Affiliate Disclosure | Medicine Support Hub",
+    title: "Advertising and Affiliate Disclosure | MedS Hub",
     description:
-      "Review Medicine Support Hub advertising, Google AdSense, Amazon affiliate, commercial-content separation, and safety disclosures.",
+      "Review MedS Hub advertising, Google AdSense, Amazon affiliate, commercial-content separation, and safety disclosures.",
     type: "article",
   },
   "/network": {
-    title: "Healthcare Knowledge Graph | Medicine Support Hub",
+    title: "Healthcare Knowledge Graph | MedS Hub",
     description:
       "Explore a live graph linking medicines, verified products, companies, generics, disease areas, sources, pharmacy operations, programs, and reports.",
   },
   "/integrations": {
-    title: "Healthcare Platform Integration Hub | Medicine Support Hub",
+    title: "Healthcare Platform Integration Hub | MedS Hub",
     description:
       "Navigate the command center connecting medicine discovery, product intelligence, industry contributions, pharmacy operations, healthcare programs, reporting, and staff workflows.",
   },
   "/data-sources/item-export-20260501": {
-    title: "Medicine Data Source Record | Medicine Support Hub",
+    title: "Medicine Data Source Record | MedS Hub",
     description:
-      "Review the provenance, verification rules, and public-safe fields for a medicine source dataset used by Medicine Support Hub.",
+      "Review the provenance, verification rules, and public-safe fields for a medicine source dataset used by MedS Hub.",
     type: "article",
   },
   "/impact": {
-    title: "Healthcare Impact Reporting | Medicine Support Hub",
+    title: "Healthcare Impact Reporting | MedS Hub",
     description:
       "Connect medicine support, beneficiary outcomes, program delivery, partnerships, and evidence into clear healthcare impact reporting.",
   },
   "/request": {
-    title: "Request Medicine Support | Medicine Support Hub",
+    title: "Request Medicine Support | MedS Hub",
     description:
-      "Submit a medicine-support request using the connected Medicine Support Hub patient assistance workflow.",
+      "Submit a medicine-support request using the connected MedS Hub patient assistance workflow.",
   },
   "/clinical-assistant": {
-    title: "Clinical Assistant | Medicine Support Hub",
+    title: "Clinical Assistant | MedS Hub",
     description:
       "Use a source-aware clinical support workspace connected to medicine records, evidence, and healthcare workflows.",
   },
   "/ngo": {
-    title: "NGO Healthcare Operations | Medicine Support Hub",
+    title: "NGO Healthcare Operations | MedS Hub",
     description:
       "Coordinate beneficiaries, medicine requests, budgets, procurement, partners, alternatives, and impact through one connected NGO healthcare platform.",
   },
@@ -479,14 +479,14 @@ export function applySeo(definition: SeoDefinition) {
   setMeta(
     "keywords",
     definition.keywords ||
-      "Medicine Support Hub, healthcare platform, medicine information",
+      "MedS Hub, healthcare platform, medicine information",
   );
   setMeta("robots", robots);
   setMeta("og:title", definition.title, true);
   setMeta("og:description", definition.description, true);
   setMeta("og:type", definition.type || "website", true);
   setMeta("og:url", canonicalUrl, true);
-  setMeta("og:site_name", "Medicine Support Hub", true);
+  setMeta("og:site_name", "MedS Hub", true);
   const image = definition.image ? absolutePublicAssetUrl(definition.image, baseUrl) : null;
   setMeta("twitter:card", image ? "summary_large_image" : "summary");
   setMeta("twitter:title", definition.title);
@@ -538,8 +538,8 @@ export function RouteSeo() {
     if (serverRenderedPath.test(path) || isProductDetailPath(path) || isMedicineAlternativesPath(path)) return;
     if (isPrivatePath(path)) {
       applySeo({
-        title: "Secure Workspace | Medicine Support Hub",
-        description: "Authenticated Medicine Support Hub workspace.",
+        title: "Secure Workspace | MedS Hub",
+        description: "Authenticated MedS Hub workspace.",
         canonicalPath: path,
         robots: privateRobots,
       });
@@ -548,9 +548,9 @@ export function RouteSeo() {
     const definition = seoByPath[path];
     if (!definition) {
       applySeo({
-        title: "Page Not Found | Medicine Support Hub",
+        title: "Page Not Found | MedS Hub",
         description:
-          "The requested Medicine Support Hub page could not be found.",
+          "The requested MedS Hub page could not be found.",
         canonicalPath: path,
         robots: "noindex,nofollow,noarchive",
       });

@@ -1,6 +1,6 @@
 # Android Play CI — Closed testing (+ Internal dual-publish)
 
-Automates signed AAB builds and uploads for **Medicine Support Hub**
+Automates signed AAB builds and uploads for **MedS Hub**
 (`com.medicinesupporthub.app`) via [`.github/workflows/android-play-closed.yml`](../../.github/workflows/android-play-closed.yml).
 
 **Play Console account:** `octoberservice1@gmail.com` only.
@@ -53,7 +53,7 @@ Concurrency group `android-play-upload` ensures only one Play upload runs at a t
 1. Open https://play.google.com/console with **`octoberservice1@gmail.com`**.
 2. **Users and permissions → Invite new users**.
 3. Paste the service account email (`…@….iam.gserviceaccount.com`).
-4. App permissions → select **Medicine Support Hub** (`com.medicinesupporthub.app`).
+4. App permissions → select **MedS Hub** (`com.medicinesupporthub.app`).
 5. Grant at least:
    - **View app information and download bulk reports**
    - **Release to testing tracks** (Internal + Closed / Alpha)

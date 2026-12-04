@@ -31,7 +31,7 @@ const RATE_MS = 45_000;
 
 export function buildWhatsAppUrl(payload: FounderLeadPayload): string {
   const lines = [
-    "Hello Mina — Medicine Support Hub contact",
+    "Hello Mina — MedS Hub contact",
     `Name: ${payload.contact_name}`,
     `Email: ${payload.email}`,
     payload.phone ? `Phone: ${payload.phone}` : null,

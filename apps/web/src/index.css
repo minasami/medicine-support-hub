@@ -199,7 +199,7 @@
   }
 }
 
-header a[aria-label="Medicine Support Hub home"] > div:first-child,
+header a[aria-label="MedS Hub home"] > div:first-child,
 header a[aria-label="الرئيسية لمنصة دعم الدواء"] > div:first-child {
   background-color: transparent !important;
   background-image: url('/pwa-icon.svg');
@@ -209,7 +209,7 @@ header a[aria-label="الرئيسية لمنصة دعم الدواء"] > div:fir
   box-shadow: 0 4px 12px rgba(11, 31, 51, 0.18);
 }
 
-header a[aria-label="Medicine Support Hub home"] > div:first-child > *,
+header a[aria-label="MedS Hub home"] > div:first-child > *,
 header a[aria-label="الرئيسية لمنصة دعم الدواء"] > div:first-child > * {
   visibility: hidden;
 }

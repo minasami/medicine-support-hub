@@ -459,7 +459,7 @@ export default function AccountPage() {
               </h3>
               <p className="text-xs text-muted-foreground max-w-xl">
                 {t(
-                  "Register to send an order request to a pharmaceutical company. Medicine Support Hub forwards the request; it does not sell or dispense medicines.",
+                  "Register to send an order request to a pharmaceutical company. MedS Hub forwards the request; it does not sell or dispense medicines.",
                   "سجّل لإرسال طلب توريد إلى شركة أدوية. منصة دعم الدواء تمرّر الطلب، ولا تبيع الأدوية ولا تصرفها.",
                 )}
               </p>

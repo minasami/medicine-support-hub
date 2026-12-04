@@ -29,7 +29,7 @@ export default function PublicInfoPage() {
             "بنية رقمية موثوقة للوصول إلى الدواء.",
           ),
           intro: t(
-            "Medicine Support Hub is being built to help organizations coordinate medicine assistance with greater speed, transparency, accountability, and measurable impact.",
+            "MedS Hub is being built to help organizations coordinate medicine assistance with greater speed, transparency, accountability, and measurable impact.",
             "تُبنى منصة دعم الدواء لمساعدة المنظمات على تنسيق المساعدات الدوائية بسرعة وشفافية ومساءلة وأثر قابل للقياس.",
           ),
           sections: [
@@ -97,7 +97,7 @@ export default function PublicInfoPage() {
             "مصممة لمنظومة الوصول إلى الدواء.",
           ),
           intro: t(
-            "Medicine Support Hub supports organizations with different responsibilities while preserving clear data boundaries and accountable workflows.",
+            "MedS Hub supports organizations with different responsibilities while preserving clear data boundaries and accountable workflows.",
             "تدعم منصة دعم الدواء منظمات بمسؤوليات مختلفة مع الحفاظ على حدود بيانات واضحة وسير عمل قابل للمساءلة.",
           ),
           sections: [
@@ -128,7 +128,7 @@ export default function PublicInfoPage() {
           eyebrow: t("Security", "الأمان"),
           title: t("Trust is a platform capability.", "الثقة قدرة من المنصة."),
           intro: t(
-            "Medicine Support Hub is being designed around authentication, role-based access, organization scoping, row-level security, auditability, responsible data use, and human oversight.",
+            "MedS Hub is being designed around authentication, role-based access, organization scoping, row-level security, auditability, responsible data use, and human oversight.",
             "تُصمَّم منصة دعم الدواء حول المصادقة والوصول حسب الدور ونطاق المنظمة وأمان مستوى الصف والقابلية للتدقيق والاستخدام المسؤول للبيانات والإشراف البشري.",
           ),
           sections: [

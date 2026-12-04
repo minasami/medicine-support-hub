@@ -76,7 +76,7 @@ export function escapeHtml(s: string): string {
 
 export const CAREERS_ALERT_URL = "https://medicinesupport.app/careers-ai?utm_source=push&utm_campaign=careers-updates";
 export const CAREERS_EMAIL_URL = "https://medicinesupport.app/careers-ai?utm_source=email&utm_campaign=careers-updates";
-export const SENDER_IDENTITY = "Medicine Support Hub (MedS Hub), Cairo, Egypt";
+export const SENDER_IDENTITY = "MedS Hub (MedS Hub), Cairo, Egypt";
 const ALLOWED_LINK_HOSTS = new Set(["medicinesupport.app"]);
 
 /** Only https links to our own site may go into a push or email. */

@@ -1,4 +1,4 @@
-# Medicine Support Hub
+# MedS Hub
 
 Use the `medicine-support-hub` remote MCP server for Egyptian medicine catalog and account/request workflows. The server uses Streamable HTTP at `https://mcp.medicinesupport.app/mcp` and OAuth 2.1 for authenticated tools.
 

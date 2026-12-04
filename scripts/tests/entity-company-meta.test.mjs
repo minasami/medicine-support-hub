@@ -9,7 +9,7 @@ import { render, jsonLd } from "../../api/company-meta-canonical.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const entitySrc = readFileSync(path.join(root, "api/entity-meta.mjs"), "utf8");
 const companySrc = readFileSync(path.join(root, "api/company-meta-canonical.mjs"), "utf8");
-const stubHtml = `<!DOCTYPE html><html><head><title>Medicine Support Hub</title></head><body><div id="root"></div><script>window.__BOOT__=1</script></body></html>`;
+const stubHtml = `<!DOCTYPE html><html><head><title>MedS Hub</title></head><body><div id="root"></div><script>window.__BOOT__=1</script></body></html>`;
 
 const FORBIDDEN = [
   "offers",
