@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { BackendUnavailableNotice } from "@/components/backend-unavailable";
+import { isBackendUnavailable, type BackendFailure } from "@/lib/backend-availability";
 import {
   BadgeCheck,
   BriefcaseBusiness,
@@ -187,6 +189,7 @@ function ProfessionalJobsLive() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [backendFailure, setBackendFailure] = useState<BackendFailure | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [profileDraft, setProfileDraft] = useState({
     fullName: "",
@@ -308,6 +311,7 @@ function ProfessionalJobsLive() {
         }));
       }
     } catch (cause) {
+      if (isBackendUnavailable(cause)) setBackendFailure(cause.failure);
       setError(
         cause instanceof Error
           ? cause.message
@@ -823,7 +827,12 @@ function ProfessionalJobsLive() {
             </Card>
           ))}
         </div>
-        {!loading && filteredJobs.length === 0 && (
+        {backendFailure && (
+          <div className="mt-6">
+            <BackendUnavailableNotice failure={backendFailure} onRetry={() => load()} />
+          </div>
+        )}
+        {!loading && !backendFailure && filteredJobs.length === 0 && (
           <Card className="mt-6 border-dashed">
             <CardContent className="p-8 text-center">
               <BriefcaseBusiness className="mx-auto h-10 w-10 text-primary" />

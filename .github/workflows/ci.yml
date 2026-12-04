@@ -75,6 +75,9 @@ jobs:
       - name: Medicine alternatives pages (grouping, no offers)
         run: pnpm test:alternatives
 
+      - name: Backend availability normaliser
+        run: pnpm test:backend-availability
+
       - name: Typecheck
         run: pnpm run typecheck
 

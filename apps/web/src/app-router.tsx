@@ -113,6 +113,8 @@ const ImpactReportingPage = lazy(() => import("@/pages/impact-reporting"));
 const Portal = lazy(() => import("@/pages/portal"));
 const TrackOrder = lazy(() => import("@/pages/patient-track"));
 const NgoDirectoryPage = lazy(() => import("@/pages/ngo-directory"));
+const HealthcareDirectoryPage = lazy(() => import("@/pages/healthcare-directory"));
+const CareWorkspacePage = lazy(() => import("@/pages/care-workspace"));
 const PspDirectoryPage = lazy(() => import("@/pages/psp-directory"));
 const BabyFormulasPage = lazy(() => import("@/pages/baby-formulas"));
 const RequestForm = lazy(() => import("@/pages/patient-request"));
@@ -324,6 +326,8 @@ export function AppRouter() {
         />
         <Route path="/company-workspace" component={CompanyWorkspace} />
         <Route path="/industry/workspace" component={CompanyWorkspace} />
+        <Route path="/clinics" component={HealthcareDirectoryPage} />
+        <Route path="/clinics/emr" component={CareWorkspacePage} />
         <Route path="/ngos/:slug" component={NgoDirectoryPage} />
         <Route path="/ngos" component={NgoDirectoryPage} />
         <Route path="/psps/:slug" component={PspDirectoryPage} />
