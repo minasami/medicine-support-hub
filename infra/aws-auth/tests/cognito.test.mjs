@@ -23,6 +23,12 @@ test('appwrite id is carried as an immutable custom attribute that the authorize
   assert.match(tpl, /Name: appwrite_id, AttributeDataType: String, Mutable: false/);
 });
 
+test('the sign-up pre-sign-up trigger is optional and attached only when its arn is supplied', () => {
+  assert.match(tpl, /PreSignUpLambdaArn:\n    Type: String\n    Default: ''/);
+  assert.match(tpl, /UsePreSignUp: !Not \[!Equals \[!Ref PreSignUpLambdaArn, ''\]\]/);
+  assert.match(tpl, /LambdaConfig: !If\n        - UsePreSignUp\n        - \{PreSignUp: !Ref PreSignUpLambdaArn\}/);
+});
+
 test('reset email is bilingual and short', () => {
   const m = tpl.match(/VerificationMessageTemplate:[\s\S]*?EmailMessage: \|-\n([\s\S]*?)\n      AdminCreate/)[1];
   assert.match(m, /\{####\}/);
