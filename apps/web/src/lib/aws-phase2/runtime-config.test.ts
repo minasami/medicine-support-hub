@@ -10,6 +10,7 @@ import {
   parseAuthBackend,
   parseStorageRuntimeConfig,
 } from "./runtime-config.ts";
+import { resetMode, sessionSource, signInRoute } from "../auth-adapter/patient-session.ts";
 
 const mem = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init));
@@ -23,10 +24,10 @@ test("parse accepts only the three values", () => {
   assert.equal(parseAuthBackend(undefined), null);
 });
 
-test("first-ever load with no cache uses the build default (both during cutover), else appwrite", () => {
-  assert.equal(currentAuthBackend({ buildDefault: "both", storage: mem() }), "both");
-  assert.equal(currentAuthBackend({ buildDefault: undefined, storage: mem() }), "appwrite");
-  assert.equal(currentAuthBackend({ buildDefault: "typo", storage: null }), "appwrite");
+test("first-ever load with no cache uses the build default, then the api url interim default, then fails closed", () => {
+  assert.equal(currentAuthBackend({ apiUrl: null, buildDefault: "both", storage: mem() }), "both");
+  assert.equal(currentAuthBackend({ apiUrl: "https://api.test", buildDefault: undefined, storage: mem() }), "appwrite");
+  assert.equal(currentAuthBackend({ apiUrl: null, buildDefault: "typo", storage: null }), "unavailable");
 });
 
 test("a successful fetch is cached and returned", async () => {
@@ -80,4 +81,23 @@ test("storage switch: cached value is the synchronous guess, junk in the cache i
   assert.deepEqual(currentStorageConfig(storage), { storageBackend: "aws", storageApiEndpoint: "https://api.example/v1" });
   store.set(STORAGE_CONFIG_CACHE_KEY, "not json");
   assert.deepEqual(currentStorageConfig(storage), {});
+});
+
+test("no api url and no build default fails closed instead of assuming the old backend", () => {
+  assert.equal(currentAuthBackend({ apiUrl: null, buildDefault: undefined, storage: null }), "unavailable");
+  assert.equal(currentAuthBackend({ apiUrl: null, buildDefault: "", storage: null }), "unavailable");
+  assert.equal(currentAuthBackend({ apiUrl: null, buildDefault: "nonsense", storage: null }), "unavailable");
+});
+
+test("an explicit build default wins, with or without an api url", () => {
+  assert.equal(currentAuthBackend({ apiUrl: null, buildDefault: "cognito", storage: null }), "cognito");
+  assert.equal(currentAuthBackend({ apiUrl: "https://api.example.com", buildDefault: "both", storage: null }), "both");
+});
+
+test("an unavailable backend issues no token, has no sign-in route, and offers no Appwrite reset link", () => {
+  assert.deepEqual(authOrder("unavailable"), []);
+  assert.equal(sessionSource("unavailable", false), "none");
+  assert.equal(sessionSource("unavailable", true), "none");
+  assert.deepEqual(signInRoute("unavailable"), { cognito: false, appwriteFallback: false });
+  assert.equal(resetMode("unavailable"), "code");
 });
