@@ -63,9 +63,11 @@ jobs:
       VITE_SEARCH_ALIAS_API_URL: ${{ vars.VITE_SEARCH_ALIAS_API_URL || '' }}
       # Phase-2 API and Cognito. Empty = the app keeps its build default and the auth adapter has no /config to read.
       # Repository variables, not secrets: these values ship in the browser bundle.
-      VITE_PHASE2_API_URL: ${{ vars.VITE_PHASE2_API_URL || '' }}
-      VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID || '' }}
-      VITE_AUTH_BACKEND_DEFAULT: ${{ vars.VITE_AUTH_BACKEND_DEFAULT || '' }}
+      # Real values, not placeholders: without them the app cannot see /config and must refuse auth (fail closed).
+      # The repository variables still override them, for a preview build pointed at another stack.
+      VITE_PHASE2_API_URL: ${{ vars.VITE_PHASE2_API_URL || 'https://g1zf6xvhbb.execute-api.us-east-1.amazonaws.com' }}
+      VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID || '7ut48afutvqug5tb0lckknkkdr' }}
+      VITE_AUTH_BACKEND_DEFAULT: ${{ vars.VITE_AUTH_BACKEND_DEFAULT || 'cognito' }}
     steps:
       - uses: actions/checkout@v4
         with:
