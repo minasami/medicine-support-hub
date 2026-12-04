@@ -38,7 +38,7 @@ import { fetchCompanyDirectoryPage } from "./company-directory";
 import { backendFor } from "./aws-phase2/backends";
 import { profilesShimViaAws } from "./aws-phase2/profiles";
 import { authBackend, authSession } from "./auth-adapter";
-import { callbackRedirectUri, clearOAuthState, deliverySent, deliveryUnavailableError, mirrorFromCognitoUser, newOAuthState, readOAuthState, resetMode, saveOAuthState, sessionSource, signInRoute, stateMatches } from "./auth-adapter/patient-session";
+import { callbackRedirectUri, clearOAuthState, cognitoUnavailableError, deliverySent, deliveryUnavailableError, mirrorFromCognitoUser, newOAuthState, readOAuthState, resetMode, saveOAuthState, sessionSource, signInRoute, stateMatches } from "./auth-adapter/patient-session";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider, Permission, Role } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
@@ -1577,6 +1577,8 @@ export function PatientAuthProvider({
   }
 
   async function linkGoogle() {
+    // Cognito has no client-side identity linking; the hosted UI or an admin API would be needed.
+    if (authBackend() !== "appwrite") throw cognitoUnavailableError("Linking a Google account");
     if (!appwriteClient || !session?.access_token) throw new Error("Not authenticated");
     // Native: Custom Tabs can't carry the app session, so linking there would sign in
     // instead. The Account card shows NATIVE_LINK_GOOGLE_COPY rather than calling this.
@@ -1587,6 +1589,7 @@ export function PatientAuthProvider({
   }
 
   async function listIdentityProviders(): Promise<string[]> {
+    if (authBackend() !== "appwrite") throw cognitoUnavailableError("Listing linked sign-in methods");
     if (!appwriteClient) return [];
     const r = await new AppwriteAccount(appwriteClient).listIdentities();
     return (r.identities || []).map((i: { provider: string }) => i.provider);
@@ -1678,15 +1681,12 @@ export function PatientAuthProvider({
 
   async function updateEmail(email: string, _redirectTo?: string) {
     if (!session?.user?.id) throw new Error("Not authenticated");
-    if (appwriteClient) {
-      try {
-        const account = new AppwriteAccount(appwriteClient);
-        await account.updateEmail(email, "");
-        if (session.user) session.user.email = email;
-        applySession({ ...session });
-        return;
-      } catch {}
-    }
+    // Cognito needs a verification code sent to the new address before it will change the email.
+    if (authBackend() !== "appwrite") throw cognitoUnavailableError("Changing the email address");
+    if (!appwriteClient) throw new Error("unavailable");
+    // No swallow: a failed change used to update the local mirror as if it had worked.
+    const account = new AppwriteAccount(appwriteClient);
+    await account.updateEmail(email, "");
     if (session.user) session.user.email = email;
     applySession({ ...session });
   }
@@ -1696,13 +1696,14 @@ export function PatientAuthProvider({
     newPassword: string,
   ) {
     if (!session?.user?.id) throw new Error("Not authenticated");
-    if (appwriteClient) {
-      try {
-        const account = new AppwriteAccount(appwriteClient);
-        await account.updatePassword(newPassword, currentPassword);
-        return;
-      } catch {}
+    if (authBackend() !== "appwrite") {
+      await authSession.changePasswordWithCognito(currentPassword, newPassword);
+      return;
     }
+    if (!appwriteClient) throw new Error("unavailable");
+    // No swallow: a wrong current password used to look like a successful change.
+    const account = new AppwriteAccount(appwriteClient);
+    await account.updatePassword(newPassword, currentPassword);
   }
 
   const value = useMemo(
