@@ -77,7 +77,7 @@ Resources:
       ClientName: meds-hub-web
       GenerateSecret: false
       PreventUserExistenceErrors: ENABLED
-      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]  # password over TLS to Cognito; keeps the web client free of an SRP library. Needed for RESET_REQUIRED detection too.
       AccessTokenValidity: 60
       IdTokenValidity: 60
       RefreshTokenValidity: 30
