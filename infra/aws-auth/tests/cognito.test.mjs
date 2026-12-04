@@ -11,11 +11,11 @@ test('pool is retained, deletion-protected, email-only, no secrets in the templa
   assert.ok(!tpl.includes('AWS::SecretsManager'));
 });
 
-test('web client: public client, SRP only, no existence leaks, token revocation on', () => {
+test('web client: public client, password-over-TLS flow only (no admin flows), no existence leaks, token revocation on', () => {
   assert.match(tpl, /GenerateSecret: false/);
   assert.match(tpl, /PreventUserExistenceErrors: ENABLED/);
-  assert.match(tpl, /ExplicitAuthFlows: \[ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH\]/);
-  assert.ok(!tpl.includes('ALLOW_ADMIN_USER_PASSWORD_AUTH') && !tpl.includes('ALLOW_USER_PASSWORD_AUTH'));
+  assert.match(tpl, /ExplicitAuthFlows: \[ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH\]/);
+  assert.ok(!tpl.includes('ALLOW_ADMIN_USER_PASSWORD_AUTH') && !tpl.includes('ALLOW_CUSTOM_AUTH'));
   assert.match(tpl, /EnableTokenRevocation: true/);
 });
 
