@@ -61,6 +61,11 @@ jobs:
       # Collaborative search aliases (infra/aws-search-aliases). Empty = OFF. Set as repository variables, not secrets (public values).
       VITE_SEARCH_ALIASES_ENABLED: ${{ vars.VITE_SEARCH_ALIASES_ENABLED || '' }}
       VITE_SEARCH_ALIAS_API_URL: ${{ vars.VITE_SEARCH_ALIAS_API_URL || '' }}
+      # Phase-2 API and Cognito. Empty = the app keeps its build default and the auth adapter has no /config to read.
+      # Repository variables, not secrets: these values ship in the browser bundle.
+      VITE_PHASE2_API_URL: ${{ vars.VITE_PHASE2_API_URL || '' }}
+      VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID || '' }}
+      VITE_AUTH_BACKEND_DEFAULT: ${{ vars.VITE_AUTH_BACKEND_DEFAULT || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
