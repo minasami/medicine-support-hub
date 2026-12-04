@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AUTH_BACKEND_CACHE_KEY, authOrder, currentAuthBackend, loadAuthBackend, parseAuthBackend } from "./runtime-config.ts";
+import {
+  AUTH_BACKEND_CACHE_KEY,
+  STORAGE_CONFIG_CACHE_KEY,
+  authOrder,
+  currentAuthBackend,
+  currentStorageConfig,
+  loadAuthBackend,
+  parseAuthBackend,
+  parseStorageRuntimeConfig,
+} from "./runtime-config.ts";
 
 const mem = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init));
@@ -51,4 +60,24 @@ test("both tries Cognito first, then Appwrite", () => {
   assert.deepEqual(authOrder("both"), ["cognito", "appwrite"]);
   assert.deepEqual(authOrder("cognito"), ["cognito"]);
   assert.deepEqual(authOrder("appwrite"), ["appwrite"]);
+});
+
+test("storage switch: parsed from the same /config body, invalid keys dropped", () => {
+  assert.deepEqual(parseStorageRuntimeConfig(null), {});
+  assert.deepEqual(parseStorageRuntimeConfig({ storageBackend: "aws", storageBackendOverrides: " prescription-images=appwrite ", storageApiEndpoint: "https://api.example/v1/" }), {
+    storageBackend: "aws",
+    storageBackendOverrides: "prescription-images=appwrite",
+    storageApiEndpoint: "https://api.example/v1",
+  });
+  assert.deepEqual(parseStorageRuntimeConfig({ storageBackend: "s3", storageApiEndpoint: "http://insecure" }), {}, "unknown backend and plain http are dropped");
+});
+
+test("storage switch: cached value is the synchronous guess, junk in the cache is ignored", () => {
+  const store = new Map<string, string>();
+  const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } };
+  assert.deepEqual(currentStorageConfig(storage), {}, "nothing cached yet");
+  store.set(STORAGE_CONFIG_CACHE_KEY, JSON.stringify({ storageBackend: "aws", storageApiEndpoint: "https://api.example/v1" }));
+  assert.deepEqual(currentStorageConfig(storage), { storageBackend: "aws", storageApiEndpoint: "https://api.example/v1" });
+  store.set(STORAGE_CONFIG_CACHE_KEY, "not json");
+  assert.deepEqual(currentStorageConfig(storage), {});
 });
