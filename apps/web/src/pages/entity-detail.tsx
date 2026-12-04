@@ -56,6 +56,7 @@ import {
   medicineCompanyRoleLabel,
   type MedicineCompanyRole,
 } from "@/lib/medicine-companies";
+import { resolveCompanyPortfolioLinks } from "@/lib/company-canonical-match";
 import { encyclopediaProductUrl } from "@/lib/catalog-links";
 
 const B2B_PILOT_ON = b2bPilotEnabled();
@@ -489,6 +490,10 @@ export default function EntityDetail() {
         safeRows = merged.rows;
         duplicatesRef.current += merged.duplicates;
       }
+      // Seeded live rows can carry ids in the reserved synthetic band, which open nothing on the
+      // product page. Point them at the signed catalog record by name (and show its price); rows
+      // without a catalog record, and any failure, stay exactly as they are.
+      safeRows = await resolveCompanyPortfolioLinks(companySlug, safeRows);
       setProducts((current) => {
         if (!append) return safeRows;
         const seen = new Set(current.map((row) => row.id));

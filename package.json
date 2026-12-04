@@ -76,7 +76,7 @@
     "test:legacy-supabase": "node --experimental-strip-types --test apps/web/src/lib/legacy-supabase-surfaces.test.ts apps/web/src/lib/legacy-rest-query.test.ts",
     "test:appwrite-members-profiles": "node --experimental-strip-types --test apps/web/src/lib/appwrite-members-profiles.test.ts",
     "test:organization-member-controls": "node --experimental-strip-types --test apps/web/src/lib/organization-member-controls.test.ts",
-    "test:company-portfolio": "node --experimental-strip-types --test apps/web/src/lib/company-portfolio.test.ts",
+    "test:company-portfolio": "node --experimental-strip-types --test apps/web/src/lib/company-portfolio.test.ts apps/web/src/lib/company-canonical-match.test.ts",
     "test:company-directory": "node --experimental-strip-types --test apps/web/src/lib/company-directory.test.ts",
     "test:b2b-company-profile": "node --experimental-strip-types --test apps/web/src/lib/b2b/company-profile-view.test.ts",
     "test:company-directory-admin": "node --experimental-strip-types --test functions/company-directory-admin/src/actions.test.js apps/web/src/lib/company-directory.test.ts",
