@@ -39,7 +39,7 @@ import { fetchCompanyDirectoryPage } from "./company-directory";
 import { backendFor } from "./aws-phase2/backends";
 import { profilesShimViaAws } from "./aws-phase2/profiles";
 import { authBackend, authSession } from "./auth-adapter";
-import { callbackRedirectUri, clearOAuthState, cognitoUnavailableError, deliverySent, deliveryUnavailableError, mirrorFromCognitoUser, newOAuthState, readOAuthState, resetMode, saveOAuthState, sessionSource, signInRoute, stateMatches } from "./auth-adapter/patient-session";
+import { AUTH_UNAVAILABLE, authUnavailableError, callbackRedirectUri, clearOAuthState, cognitoUnavailableError, deliverySent, deliveryUnavailableError, mirrorFromCognitoUser, newOAuthState, readOAuthState, resetMode, saveOAuthState, sessionSource, signInRoute, stateMatches } from "./auth-adapter/patient-session";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider, Permission, Role } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
@@ -1442,13 +1442,8 @@ export function PatientAuthProvider({
       }
     }
 
-    const fallbackSession: SupabaseSession = {
-      access_token: "appwrite_sess_" + Math.random().toString(36).substring(2),
-      user: { id: "usr_" + email.replace(/[^a-zA-Z0-9]/g, "_"), email },
-      expires_at: Math.floor(Date.now() / 1000) + 86400 * 30,
-    };
-    applySession(fallbackSession);
-    return fallbackSession;
+    // No session exists: say so. A fabricated token here would tell the visitor they are signed in when they are not.
+    throw authUnavailableError();
   }
 
   async function signUp(
@@ -1496,13 +1491,8 @@ export function PatientAuthProvider({
       }
     }
 
-    const fallbackSession: SupabaseSession = {
-      access_token: "appwrite_sess_" + Math.random().toString(36).substring(2),
-      user: { id: "usr_" + email.replace(/[^a-zA-Z0-9]/g, "_"), email },
-      expires_at: Math.floor(Date.now() / 1000) + 86400 * 30,
-    };
-    applySession(fallbackSession);
-    return { requiresEmailConfirmation: false };
+    // Account was not created and no session exists: report the refusal instead of a fake success.
+    throw authUnavailableError();
   }
 
   /** OAuth state lives for the round trip only; a missing or mismatched value refuses the sign-in. */
