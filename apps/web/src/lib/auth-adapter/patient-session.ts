@@ -42,6 +42,7 @@ export function sessionSource(
   backend: AuthBackend,
   hasCognitoSession: boolean,
 ): "cognito" | "appwrite" | "none" {
+  if (backend === "unavailable") return "none";
   if (backend === "cognito") return hasCognitoSession ? "cognito" : "none";
   if (backend === "both" && hasCognitoSession) return "cognito";
   return "appwrite";
@@ -52,6 +53,7 @@ export function sessionSource(
  * may still be tried after Cognito fails (both mode only, while users may still exist only in Appwrite).
  */
 export function signInRoute(backend: AuthBackend): { cognito: boolean; appwriteFallback: boolean } {
+  if (backend === "unavailable") return { cognito: false, appwriteFallback: false };
   if (backend === "cognito") return { cognito: true, appwriteFallback: false };
   if (backend === "both") return { cognito: true, appwriteFallback: true };
   return { cognito: false, appwriteFallback: true };
@@ -59,7 +61,8 @@ export function signInRoute(backend: AuthBackend): { cognito: boolean; appwriteF
 
 /** How a password reset works in this mode. `both` keeps the Appwrite link: those accounts still own their hashes. */
 export function resetMode(backend: AuthBackend): "link" | "code" {
-  return backend === "cognito" ? "code" : "link";
+  // "unavailable" must not offer an Appwrite link: there is no reachable backend to send it to.
+  return backend === "cognito" || backend === "unavailable" ? "code" : "link";
 }
 
 export type CodeDelivery = { destination?: string; medium?: string };
