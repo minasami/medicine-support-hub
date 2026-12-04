@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 const ID_RE = /^[a-z][a-z0-9_]{2,63}$/;
 
 function listDocs(root) {
-  let files = [];
+  let files;
   try {
     files = execFileSync("git", ["-C", root, "ls-files", "-z", "docs"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\0").filter(Boolean);
   } catch {

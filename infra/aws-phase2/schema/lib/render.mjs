@@ -21,7 +21,7 @@ export function pgType(a) {
     case "datetime": base = declared ? "timestamptz" : "text"; if (!declared) note = "inferred datetime (ISO strings); confirm, then ALTER TYPE timestamptz"; break;
     case "number": base = "numeric"; note = "inferred number: integer vs double unknown"; break;
     case "relationship": base = "text"; note = "appwrite relationship"; break;
-    default: base = "jsonb"; note = "TYPE UNKNOWN: confirm in console"; return { sql: "jsonb", note: a.array ? `${note} (array?)` : note };
+    default: note = "TYPE UNKNOWN: confirm in console"; return { sql: "jsonb", note: a.array ? `${note} (array?)` : note };
   }
   return { sql: base + arr, note };
 }

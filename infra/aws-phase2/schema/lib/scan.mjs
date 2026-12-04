@@ -152,7 +152,7 @@ export function unquote(text) {
 
 /** Read the initializer expression that starts at `from` (just after "="), up to the end of the statement. */
 export function readStatementExpr(text, from) {
-  let i = from; const n = text.length; let depth = 0;
+  let i = from; const n = text.length;
   let lastSig = "=";
   while (i < n) {
     const c = text[i];

@@ -68,7 +68,7 @@ function stripWrappers(expr) {
   let t = expr.trim();
   for (let k = 0; k < 6; k++) {
     const before = t;
-    t = t.replace(/\s+(?:as\s+const|satisfies\s+[\w<>\[\], ]+|as\s+[A-Z][\w<>\[\]| ]*)$/s, "").trim();
+    t = t.replace(/\s+(?:as\s+const|satisfies\s+[[\w<>, ]+|as\s+[A-Z][[\w<>\]| ]*)$/s, "").trim();
     const f = /^Object\.freeze\(([\s\S]*)\)$/.exec(t);
     if (f && matchClose(t, t.indexOf("(")) === t.length - 1) t = f[1].trim();
     if (t.startsWith("(") && matchClose(t, 0) === t.length - 1) t = t.slice(1, -1).trim();

@@ -59,7 +59,7 @@ function nameHint(name) {
   return null;
 }
 
-const OWN_ID_RE = /^[A-Za-z][A-Za-z0-9_\-]{1,63}$/;
+const OWN_ID_RE = /^[A-Za-z][A-Za-z0-9_-]{1,63}$/;
 
 function lineWindow(ctx, idx) { return ctx.lineOf(idx); }
 

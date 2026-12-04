@@ -7,10 +7,6 @@ import { parseObjectEntries } from "./repo.mjs";
 const FORBIDDEN = /\b(process|import|await|require|fetch|Client|Databases|Storage|globalThis|eval|Function|setTimeout|XMLHttpRequest)\b|Math\.random|new\s+(?!Set\b|Map\b)/;
 const TYPE_ALIASES = { float: "double", number: "double", str: "string", bool: "boolean", date: "datetime" };
 
-function evalPure(code) {
-  return vm.runInNewContext(`"use strict";(${code})`, Object.create(null), { timeout: 200 });
-}
-
 /** Build a prelude of pure helper consts (arrow helpers like s()/b()/dt(), SUBJECT arrays) the target text needs. */
 function buildPrelude(ctx, neededText) {
   const names = new Set();
