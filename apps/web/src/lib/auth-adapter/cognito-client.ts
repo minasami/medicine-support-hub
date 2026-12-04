@@ -1,0 +1,130 @@
+/**
+ * Dependency-free Cognito client (public app client, no secret) over the Cognito Identity Provider JSON API.
+ * Used by the auth adapter when the runtime switch is "cognito" or "both". Nothing here imports Appwrite.
+ *
+ * Sign-in uses USER_PASSWORD_AUTH over TLS (no SRP library). Imported users are in RESET_REQUIRED, so signIn() throws
+ * CognitoError code "PasswordResetRequiredException" and the UI sends them to the emailed-code reset flow
+ * (startReset -> confirmReset). Tokens are kept by the caller (see session store in the adapter), never logged.
+ */
+export type CognitoConfig = { region: string; clientId: string; fetchImpl?: typeof fetch };
+export type CognitoTokens = { idToken: string; accessToken: string; refreshToken?: string; expiresAt: number };
+
+export class CognitoError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "CognitoError";
+    this.code = code;
+  }
+}
+
+type Json = Record<string, unknown>;
+
+async function call(cfg: CognitoConfig, target: string, body: Json): Promise<Json> {
+  const doFetch = cfg.fetchImpl ?? fetch;
+  let res: Response;
+  try {
+    res = await doFetch(`https://cognito-idp.${cfg.region}.amazonaws.com/`, {
+      method: "POST",
+      headers: { "content-type": "application/x-amz-json-1.1", "x-amz-target": `AWSCognitoIdentityProviderService.${target}` },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new CognitoError("NetworkError", "Network error");
+  }
+  const data = (await res.json().catch(() => ({}))) as Json;
+  if (!res.ok) {
+    const raw = String(data.__type ?? "Error");
+    throw new CognitoError(raw.split("#").pop() || "Error", String(data.message ?? data.Message ?? "Request failed"));
+  }
+  return data;
+}
+
+function tokensFrom(result: Json | undefined, now: number, keepRefresh?: string): CognitoTokens {
+  const r = (result ?? {}) as { IdToken?: string; AccessToken?: string; RefreshToken?: string; ExpiresIn?: number };
+  if (!r.IdToken || !r.AccessToken) throw new CognitoError("UnexpectedResponse", "Missing tokens");
+  return {
+    idToken: r.IdToken,
+    accessToken: r.AccessToken,
+    refreshToken: r.RefreshToken ?? keepRefresh,
+    expiresAt: now + (r.ExpiresIn ?? 3600) * 1000,
+  };
+}
+
+export async function signIn(cfg: CognitoConfig, email: string, password: string, now = Date.now()): Promise<CognitoTokens> {
+  const data = await call(cfg, "InitiateAuth", {
+    AuthFlow: "USER_PASSWORD_AUTH",
+    ClientId: cfg.clientId,
+    AuthParameters: { USERNAME: email.trim().toLowerCase(), PASSWORD: password },
+  });
+  if (data.ChallengeName) throw new CognitoError("ChallengeRequired", String(data.ChallengeName));
+  return tokensFrom(data.AuthenticationResult as Json, now);
+}
+
+export async function refresh(cfg: CognitoConfig, refreshToken: string, now = Date.now()): Promise<CognitoTokens> {
+  const data = await call(cfg, "InitiateAuth", {
+    AuthFlow: "REFRESH_TOKEN_AUTH",
+    ClientId: cfg.clientId,
+    AuthParameters: { REFRESH_TOKEN: refreshToken },
+  });
+  return tokensFrom(data.AuthenticationResult as Json, now, refreshToken);
+}
+
+export async function signUp(cfg: CognitoConfig, email: string, password: string): Promise<void> {
+  await call(cfg, "SignUp", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), Password: password, UserAttributes: [{ Name: "email", Value: email.trim().toLowerCase() }] });
+}
+
+export async function confirmSignUp(cfg: CognitoConfig, email: string, code: string): Promise<void> {
+  await call(cfg, "ConfirmSignUp", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), ConfirmationCode: code.trim() });
+}
+
+/** Sends the 6-digit code by email. Never reveals whether the address exists (pool has PreventUserExistenceErrors). */
+export async function startReset(cfg: CognitoConfig, email: string): Promise<void> {
+  await call(cfg, "ForgotPassword", { ClientId: cfg.clientId, Username: email.trim().toLowerCase() });
+}
+
+export async function confirmReset(cfg: CognitoConfig, email: string, code: string, newPassword: string): Promise<void> {
+  await call(cfg, "ConfirmForgotPassword", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), ConfirmationCode: code.trim(), Password: newPassword });
+}
+
+/** Revokes the refresh token server-side, then the caller drops its local copy. Failure is not fatal. */
+export async function signOut(cfg: CognitoConfig, accessToken: string): Promise<void> {
+  await call(cfg, "GlobalSignOut", { AccessToken: accessToken }).catch(() => undefined);
+}
+
+/** Claims the web needs (id, email, owner id). Decodes only; the API authorizer is what verifies the signature. */
+export function claimsFromIdToken(idToken: string): { id: string; email?: string } | null {
+  try {
+    const part = idToken.split(".")[1];
+    const json = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    const id = String(json["custom:appwrite_id"] || json.sub || "");
+    return id ? { id, email: typeof json.email === "string" ? json.email : undefined } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Friendly reasons for the UI. Arabic and English, short and plain. Unknown codes get a generic message. */
+export function reasonFor(code: string): { ar: string; en: string; reset?: boolean } {
+  switch (code) {
+    case "PasswordResetRequiredException":
+      return { ar: "لازم تعيّن كلمة مرور جديدة. هنبعتلك رمز على الإيميل.", en: "Please set a new password. We will email you a code.", reset: true };
+    case "NotAuthorizedException":
+    case "UserNotFoundException":
+      return { ar: "الإيميل أو كلمة المرور غير صحيحة.", en: "Wrong email or password." };
+    case "CodeMismatchException":
+      return { ar: "الرمز غير صحيح.", en: "That code is not right." };
+    case "ExpiredCodeException":
+      return { ar: "انتهت صلاحية الرمز. اطلب رمز جديد.", en: "That code expired. Ask for a new one." };
+    case "InvalidPasswordException":
+      return { ar: "كلمة المرور ضعيفة. استخدم 10 أحرف على الأقل وأرقام.", en: "Password too weak. Use at least 10 characters with a number." };
+    case "LimitExceededException":
+    case "TooManyRequestsException":
+    case "TooManyFailedAttemptsException":
+      return { ar: "محاولات كتير. استنى شوية وجرب تاني.", en: "Too many tries. Wait a bit and try again." };
+    case "NetworkError":
+      return { ar: "مشكلة في الاتصال. جرب تاني.", en: "Connection problem. Try again." };
+    default:
+      return { ar: "حصلت مشكلة. جرب تاني.", en: "Something went wrong. Try again." };
+  }
+}
