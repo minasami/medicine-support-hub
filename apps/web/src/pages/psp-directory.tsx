@@ -1,4 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
+import { BackendUnavailableNotice } from "@/components/backend-unavailable";
+import { isBackendUnavailable, type BackendFailure } from "@/lib/backend-availability";
 import { 
   BuildingComplex, Heart, CirclePlus, Search, ShieldCheck, Stethoscope, 
   Pill, Users, FileText, CircleCheck, Award, Sparkles, Funnel
@@ -34,6 +36,8 @@ interface PspProgram {
   status: "active" | "open" | "closed";
 }
 
+// Demo data, not a live directory: this page does not load programs from the backend,
+// so what it shows is this fixed list plus anything added in the visitor's session.
 const INITIAL_PSPS: PspProgram[] = [
   {
     id: "psp-soul-1",
@@ -131,6 +135,7 @@ function PspDirectoryPageLive() {
   const [applicantIcd11, setApplicantIcd11] = useState("");
   const [applicantDetails, setApplicantDetails] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitFailure, setSubmitFailure] = useState<BackendFailure | null>(null);
 
   const filteredPsps = useMemo(() => {
     return psps.filter((p) => {
@@ -188,8 +193,13 @@ function PspDirectoryPageLive() {
           submitted_at: new Date().toISOString(),
         }),
       });
-    } catch {}
+    } catch (cause) {
+      // A blocked or offline backend must never look like a saved application.
+      setSubmitFailure(isBackendUnavailable(cause) ? cause.failure : "error");
+      return;
+    }
 
+    setSubmitFailure(null);
     setSubmitSuccess(true);
     setTimeout(() => {
       setSubmitSuccess(false);
@@ -411,6 +421,7 @@ function PspDirectoryPageLive() {
             <DialogDescription>{selectedPsp?.title} ({selectedPsp?.sponsorName})</DialogDescription>
           </DialogHeader>
 
+          {submitFailure && <BackendUnavailableNotice failure={submitFailure} className="my-4" />}
           {submitSuccess ? (
             <Alert className="bg-blue-50 text-blue-900 border-blue-200 my-4">
               <CircleCheck className="h-5 w-5 text-blue-600 mr-2" />
@@ -460,7 +471,10 @@ function PspDirectoryPageLive() {
                       if (res?.url) {
                         setApplicantDetails((prev) => `${prev ? prev + "\n" : ""}PSP Medical Document (Appwrite): ${res.url}`);
                       }
-                    } catch {}
+                    } catch (cause) {
+                      // Never drop an attachment silently: the visitor would submit without it.
+                      setSubmitFailure(isBackendUnavailable(cause) ? cause.failure : "error");
+                    }
                   }}
                   className="rounded-xl mt-1"
                 />
