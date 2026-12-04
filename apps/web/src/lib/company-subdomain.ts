@@ -165,7 +165,10 @@ export async function resolveCompanySubdomain(
     return { status: "not-found", label: parsed.label, attemptedSlug: parsed.label };
   }
   const outcome = await lookup(slug);
-  if (outcome === "found" || (outcome === "missing" && isKnownCompanyFallbackSlug(slug))) {
+  if (
+    outcome === "found" ||
+    ((outcome === "missing" || outcome === "error") && isKnownCompanyFallbackSlug(slug))
+  ) {
     return { status: "resolved", slug, label: parsed.label };
   }
   return { status: "not-found", label: parsed.label, attemptedSlug: slug };
