@@ -1,4 +1,5 @@
 import { APPWRITE_UNSUPPORTED, AppwriteUnsupportedError, resolveUnsupported } from "./appwrite-unsupported";
+import { asBackendUnavailable, isBackendUnavailable } from "./backend-availability";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { companyPortfolioFromLocalCatalog } from "./local-catalog-queries";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
@@ -1198,6 +1199,10 @@ export function PatientAuthProvider({
       appwriteRes = await tryAppwriteFetch(path, init, session?.user?.id);
       if (appwriteRes && appwriteRes !== APPWRITE_UNSUPPORTED) return appwriteRes as T;
     } catch (err) {
+      // A backend that refuses to answer is not "no rows". Rethrow it as a typed failure so the
+      // page can say the section is temporarily unavailable instead of rendering an empty shell.
+      const unavailable = asBackendUnavailable(err);
+      if (isBackendUnavailable(unavailable)) throw unavailable;
       console.warn("Appwrite Interceptor fallback notice:", err);
     }
     const decision = resolveUnsupported(path, init.method);
