@@ -1,0 +1,110 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  meds-hub Cognito user pool (us-east-1) replacing Appwrite Auth. Review only: NOT deployed. Separate stack
+  (meds-hub-auth). Users are bulk-imported from the Appwrite export (CSV import job, email_verified=true) which puts every
+  imported user in RESET_REQUIRED: the first sign-in sends them through "set a new password" with an emailed code.
+  Appwrite exposes no password hashes, so a reset per user is the only path. No Lambda triggers, no secrets stored.
+Parameters:
+  PoolName: {Type: String, Default: meds-hub-users}
+  SesFromAddress:
+    Type: String
+    Default: ''
+    Description: >-
+      Verified SES sender, e.g. no-reply@medicinesupport.app. Empty = Cognito's built-in sender (50 emails per day, only
+      for testing). Needs a verified SES identity and SES production access before the real cutover.
+  SesIdentityArn:
+    Type: String
+    Default: ''
+    Description: ARN of the verified SES identity for SesFromAddress. Required when SesFromAddress is set.
+  GoogleClientId: {Type: String, Default: '', Description: 'Google OAuth client id. Empty = no Google provider.'}
+  GoogleClientSecret: {Type: String, Default: '', NoEcho: true}
+  CallbackUrls:
+    Type: CommaDelimitedList
+    Default: 'https://medicinesupport.app/auth/callback,http://localhost:5173/auth/callback'
+  LogoutUrls:
+    Type: CommaDelimitedList
+    Default: 'https://medicinesupport.app/,http://localhost:5173/'
+  DomainPrefix: {Type: String, Default: '', Description: 'Hosted UI domain prefix, needed only for Google sign-in. Empty = none.'}
+Conditions:
+  UseSes: !Not [!Equals [!Ref SesFromAddress, '']]
+  UseGoogle: !And [!Not [!Equals [!Ref GoogleClientId, '']], !Not [!Equals [!Ref GoogleClientSecret, '']]]
+  UseDomain: !Not [!Equals [!Ref DomainPrefix, '']]
+Resources:
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Ref PoolName
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      UsernameConfiguration: {CaseSensitive: false}
+      DeletionProtection: ACTIVE
+      AccountRecoverySetting: {RecoveryMechanisms: [{Name: verified_email, Priority: 1}]}
+      Policies:
+        PasswordPolicy: {MinimumLength: 10, RequireLowercase: true, RequireUppercase: false, RequireNumbers: true, RequireSymbols: false, TemporaryPasswordValidityDays: 7}
+      Schema:
+        - {Name: email, AttributeDataType: String, Required: true, Mutable: true}
+        - {Name: appwrite_id, AttributeDataType: String, Mutable: false, StringAttributeConstraints: {MinLength: '1', MaxLength: '64'}}
+      EmailConfiguration: !If
+        - UseSes
+        - {EmailSendingAccount: DEVELOPER, From: !Ref SesFromAddress, SourceArn: !Ref SesIdentityArn}
+        - {EmailSendingAccount: COGNITO_DEFAULT}
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
+        EmailSubject: 'MedS Hub - رمز التحقق / Your code'
+        EmailMessage: |-
+          رمز التحقق الخاص بك: {####}
+          استخدمه لتعيين كلمة مرور جديدة.
+
+          Your MedS Hub code is {####}
+          Use it to set a new password.
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+        InviteMessageTemplate:
+          EmailSubject: 'MedS Hub - كلمة مرور مؤقتة / Temporary password'
+          EmailMessage: |-
+            اسم المستخدم: {username}
+            كلمة المرور المؤقتة: {####}
+
+            Username: {username}
+            Temporary password: {####}
+      UserPoolTags: {project: meds-hub}
+  WebClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: meds-hub-web
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 30
+      TokenValidityUnits: {AccessToken: minutes, IdToken: minutes, RefreshToken: days}
+      EnableTokenRevocation: true
+      ReadAttributes: [email, email_verified, 'custom:appwrite_id']
+      WriteAttributes: [email]
+      SupportedIdentityProviders: !If [UseGoogle, [COGNITO, Google], [COGNITO]]
+      AllowedOAuthFlowsUserPoolClient: !If [UseGoogle, true, false]
+      AllowedOAuthFlows: !If [UseGoogle, [code], !Ref 'AWS::NoValue']
+      AllowedOAuthScopes: !If [UseGoogle, [openid, email, profile], !Ref 'AWS::NoValue']
+      CallbackURLs: !If [UseGoogle, !Ref CallbackUrls, !Ref 'AWS::NoValue']
+      LogoutURLs: !If [UseGoogle, !Ref LogoutUrls, !Ref 'AWS::NoValue']
+  GoogleProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Condition: UseGoogle
+    Properties:
+      UserPoolId: !Ref UserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails: {client_id: !Ref GoogleClientId, client_secret: !Ref GoogleClientSecret, authorize_scopes: 'openid email profile'}
+      AttributeMapping: {email: email}
+  HostedDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Condition: UseDomain
+    Properties: {UserPoolId: !Ref UserPool, Domain: !Ref DomainPrefix}
+Outputs:
+  UserPoolId: {Value: !Ref UserPool, Description: 'CognitoUserPoolId parameter of meds-hub-phase2-api'}
+  WebClientId: {Value: !Ref WebClient, Description: 'CognitoClientIds parameter of meds-hub-phase2-api'}
+  UserPoolArn: {Value: !GetAtt UserPool.Arn}
