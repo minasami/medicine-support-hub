@@ -81,11 +81,59 @@ export const makeAuthorizer = ({ verifiers }) => async event => {
   return deny;
 };
 
-export const verifiersFromEnv = (env = process.env, fetchImpl = fetch) => String(env.AUTH_MODE || 'appwrite').split(',').map(s => s.trim()).filter(Boolean).map(mode => {
+// Mode strings: "appwrite", "cognito", "both" (= appwrite,cognito) or a comma list. Unknown value => null (caller keeps its fallback).
+export const parseAuthModes = value => {
+  const out = [];
+  for (const raw of String(value ?? '').split(',')) {
+    const m = raw.trim().toLowerCase();
+    if (!m) continue;
+    for (const one of m === 'both' ? ['appwrite', 'cognito'] : [m]) {
+      if (!['appwrite', 'cognito'].includes(one)) return null;
+      if (!out.includes(one)) out.push(one);
+    }
+  }
+  return out.length ? out : null;
+};
+
+export const verifiersForModes = (modes, env = process.env, fetchImpl = fetch) => modes.map(mode => {
   if (mode === 'appwrite') return makeAppwriteVerifier({ fetchImpl, endpoint: env.APPWRITE_ENDPOINT, project: env.APPWRITE_PROJECT });
   if (mode === 'cognito') return makeCognitoVerifier({ fetchImpl, region: env.COGNITO_REGION || env.AWS_REGION, userPoolId: env.COGNITO_USER_POOL_ID, clientIds: env.COGNITO_CLIENT_IDS });
   throw new Error(`Unknown AUTH_MODE ${mode}`);
 });
+
+export const verifiersFromEnv = (env = process.env, fetchImpl = fetch) => {
+  const modes = parseAuthModes(env.AUTH_MODE || 'appwrite');
+  if (!modes) throw new Error(`Unknown AUTH_MODE ${env.AUTH_MODE}`);
+  return verifiersForModes(modes, env, fetchImpl);
+};
+
+// Runtime switch: the mode lives in an SSM parameter so it can be flipped in the console without a deploy.
+// readValue: async () => string (the parameter value). Cached for ttlMs. Fail safe: on a read error or an invalid value
+// keep the last good value; before any good value, use the fallback (the AUTH_MODE environment value).
+export const makeModeProvider = ({ readValue, fallback, ttlMs = 30000, now = () => Date.now() }) => {
+  let modes = parseAuthModes(fallback) ?? ['appwrite'];
+  let at = -Infinity;
+  return async () => {
+    if (now() - at < ttlMs) return modes;
+    at = now(); // also throttles retries after a failure
+    try {
+      const parsed = parseAuthModes(await readValue());
+      if (parsed) modes = parsed;
+    } catch { /* keep last good value */ }
+    return modes;
+  };
+};
+
+// Like makeAuthorizer, but the verifier list is resolved on each call (cached by the provider).
+export const makeDynamicAuthorizer = ({ getModes, env = process.env, fetchImpl = fetch }) => {
+  const built = new Map();
+  const verifiersFor = modes => {
+    const key = modes.join(',');
+    if (!built.has(key)) built.set(key, verifiersForModes(modes, env, fetchImpl));
+    return built.get(key);
+  };
+  return async event => makeAuthorizer({ verifiers: verifiersFor(await getModes()) })(event);
+};
 
 export class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 

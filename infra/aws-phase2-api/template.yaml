@@ -17,8 +17,10 @@ Parameters:
   AuthMode:
     Type: String
     Default: appwrite
-    AllowedValues: [appwrite, cognito, 'appwrite,cognito']
-    Description: Which token issuers the authorizer accepts. appwrite costs one Appwrite /account call per uncached request.
+    AllowedValues: [appwrite, cognito, both, 'appwrite,cognito']
+    Description: >-
+      Initial value of the runtime switch parameter (AuthModeParam) and the authorizer's fallback if that parameter cannot be read.
+      After creation, flip the live switch by editing the SSM parameter /meds-hub/auth-backend (no deploy). 'both' accepts Appwrite and Cognito tokens.
   AppwriteEndpoint: {Type: String, Default: 'https://fra.cloud.appwrite.io/v1', AllowedPattern: 'https://.*'}
   AppwriteProject: {Type: String, Default: 6a54ac3a00272c02d6e0}
   CognitoUserPoolId: {Type: String, Default: '', Description: 'Only for AuthMode cognito / appwrite,cognito'}
@@ -34,9 +36,9 @@ Parameters:
       5 minutes; a signed-out session's JWT keeps working for up to this long (Appwrite JWTs live 15 minutes anyway).
   WebOrigins:
     Type: CommaDelimitedList
-    Default: 'https://medicinesupport.app,https://www.medicinesupport.app,https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com,https://main.d3lqo1ub8r4z29.amplifyapp.com,http://localhost:5173,http://localhost:4173'
+    Default: 'https://medicinesupport.app,https://www.medicinesupport.app,https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com,https://main.d3lqo1ub8r4z29.amplifyapp.com,https://valuemed.medicinesupport.app,https://maran.medicinesupport.app,https://evapharma.medicinesupport.app,https://soulpharma.medicinesupport.app,http://localhost:5173,http://localhost:4173'
 Conditions:
-  CognitoEnabled: !Not [!Equals [!Ref AuthMode, appwrite]]
+  CognitoEnabled: !Not [!Equals [!Ref CognitoUserPoolId, '']]
 Resources:
   ApiRole:
     Type: AWS::IAM::Role
@@ -52,6 +54,40 @@ Resources:
     Properties:
       AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
       ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole']
+      Policies:
+        - PolicyName: read-auth-mode-param
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ssm:GetParameter, Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meds-hub/auth-backend'}]}
+      Tags: [{Key: project, Value: meds-hub}]
+  ConfigRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole']
+      Policies:
+        - PolicyName: read-auth-mode-param
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ssm:GetParameter, Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meds-hub/auth-backend'}]}
+      Tags: [{Key: project, Value: meds-hub}]
+  AuthModeParam:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /meds-hub/auth-backend
+      Type: String
+      Value: !Ref AuthMode
+      Description: 'Runtime auth backend switch: appwrite | cognito | both. Read by the authorizer and GET /config. Edit in the console to flip (no deploy).'
+      Tags: {project: meds-hub}
+  ConfigFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-phase2-config
+      Description: GET /config -> {authBackend}. Public, no secrets, not in the VPC, no DB access.
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler  # real code (dist/config.zip) pushed via update-function-code
+      MemorySize: 128
+      Timeout: 5
+      Role: !GetAtt ConfigRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 200, headers: {'content-type': 'application/json'}, body: JSON.stringify({authBackend: 'both'})});"}
+      Environment: {Variables: {AUTH_MODE_PARAM: /meds-hub/auth-backend, AUTH_MODE_FALLBACK: both}}
       Tags: [{Key: project, Value: meds-hub}]
   ApiFn:
     Type: AWS::Lambda::Function
@@ -83,11 +119,15 @@ Resources:
       Environment:
         Variables:
           AUTH_MODE: !Ref AuthMode
+          AUTH_MODE_PARAM: /meds-hub/auth-backend
           APPWRITE_ENDPOINT: !Ref AppwriteEndpoint
           APPWRITE_PROJECT: !Ref AppwriteProject
           COGNITO_USER_POOL_ID: !If [CognitoEnabled, !Ref CognitoUserPoolId, '']
           COGNITO_CLIENT_IDS: !If [CognitoEnabled, !Ref CognitoClientIds, '']
       Tags: [{Key: project, Value: meds-hub}]
+  ConfigLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/meds-hub-phase2-config, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
   ApiLogs:
     Type: AWS::Logs::LogGroup
     Properties: {LogGroupName: /aws/lambda/meds-hub-phase2-api, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
@@ -178,6 +218,12 @@ Resources:
   RoutePOSTRxOrdersOrderIdMessages:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/orders/{orderId}/messages', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  ConfigIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties: {ApiId: !Ref HttpApi, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt ConfigFn.Arn, PayloadFormatVersion: '2.0'}
+  RouteGETConfig:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /config', AuthorizationType: NONE, Target: !Sub 'integrations/${ConfigIntegration}'}
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:
@@ -189,6 +235,9 @@ Resources:
   ApiInvokePerm:
     Type: AWS::Lambda::Permission
     Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ApiFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*'}
+  ConfigInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ConfigFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/GET/config'}
   AuthorizerInvokePerm:
     Type: AWS::Lambda::Permission
     Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref AuthorizerFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/authorizers/${Authorizer}'}
