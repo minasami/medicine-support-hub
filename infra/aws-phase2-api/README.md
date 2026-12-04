@@ -100,7 +100,7 @@ Otherwise a new prescription is created in Appwrite and is not visible on AWS.
 
 1. Apply `migrations/001-app-schema.sql` as the RDS admin (phase 1 has IAM auth on; `app_api` gets `rds_iam`).
 2. `RDS_CA_FILE=<us-east-1 bundle> npm run build`, create stack `meds-hub-phase2-api` with `Enabled=false`, and push the zips with `update-function-code` (as in phase 1).
-3. After Dec 27: load the data (loader v2, item 1): orphan Rx rows skipped, Appwrite team `pharmacy_<id>` memberships go to `app.pharmacy_members`, and unknown attributes go to `extra`.
+3. Load the data (loader v2, item 1): orphan Rx rows skipped, Appwrite team `pharmacy_<id>` memberships go to `app.pharmacy_members`, and unknown attributes go to `extra`. Do not wait for a read window: the Appwrite project is blocked outright (console: "access has been restricted", both projects, 2026-12-04), so the export already in S3/RDS is the only copy and no date brings reads back.
 4. `Enabled=true`, smoke test with one test account, then switch one module at a time in a preview build. The cutover/rollback notes are item 5.
 
 ## Local verification
@@ -110,3 +110,22 @@ cd infra/aws-phase2-api && npm ci && npm test
 cfn-lint template.yaml
 node --experimental-strip-types --test apps/web/src/lib/aws-phase2/*.test.ts   # from the repo root
 ```
+
+## Deploying the config Lambda: what it needs
+
+`GET /config` (function `meds-hub-phase2-config`) is the runtime switch for auth and storage. The
+code is packaged locally by `build.mjs` (`dist/config.zip`, never uploads anything) and pushed with
+`aws lambda update-function-code`. That push needs an AWS credential in the shell doing it:
+
+- `lambda:UpdateFunctionCode` on `meds-hub-phase2-config`
+- nothing else - the function reads its switches from SSM parameters that already exist or are
+  created in the console (`/meds-hub/auth-backend`, `/meds-hub/storage-config`)
+
+There is no in-repo path for this today. The only GitHub OIDC role is `meds-hub-gh-amplify-deploy`
+(stack `meds-hub-gh-deploy`, `infra/aws-phase1/gh-deploy.yaml`) and it is limited to Amplify
+deployment actions on app `d3lqo1ub8r4z29`; every Lambda code push in this repo so far was done from
+a shell with AWS CLI credentials (see `infra/aws-search-aliases/enable.sh` and
+`infra/aws-phase1/PROGRESS.md`). To close the gap, either grant the OIDC role
+`lambda:UpdateFunctionCode` scoped to the phase-2 functions, or supply a deploy credential to the
+shell. Until then a config change is code-merged and inert: the Lambda keeps serving its previous
+code, and `/config` keeps returning the last value it knew.
