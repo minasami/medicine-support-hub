@@ -554,10 +554,15 @@ export async function reviewDonationRequest(params: {
   return req;
 }
 
-export function storageModeLabel(): string {
-  if (remoteAvailable === true) return "Appwrite Cloud";
-  if (remoteAvailable === false) return "LocalStorage (fallback)";
-  return "Checking…";
+export type DonationStorageMode = "cloud" | "browser";
+
+/**
+ * Where the donation records actually are. Defaults to "browser" until a
+ * backend read has succeeded: claiming a cloud store before it is proven is
+ * exactly the kind of thing this module must never do.
+ */
+export function donationStorageMode(): DonationStorageMode {
+  return remoteAvailable === true ? "cloud" : "browser";
 }
 
 export { ParsedDonationCsvRowSchema, formatZodError };

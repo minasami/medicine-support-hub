@@ -25,8 +25,9 @@ import {
   listPublishedLots,
   listRequestsForOrg,
   reviewDonationRequest,
-  storageModeLabel,
+  donationStorageMode,
 } from "@/lib/donation-data";
+import type { DonationStorageMode } from "@/lib/donation-data";
 import type {
   DonationLot,
   DonationRequest,
@@ -72,7 +73,16 @@ export default function NgoDonationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [storageMode, setStorageMode] = useState("Detecting…");
+  const [storeMode, setStoreMode] = useState<DonationStorageMode>(donationStorageMode());
+
+  // Approved copy (Dec 4): this surface is a local prototype, and it must say so
+  // rather than let a visitor believe a request reached an organization.
+  const demoNote = t(
+    "Demo mode. Anything you add here stays in this browser and is not sent to any organization.",
+    "وضع تجريبي. ما تضيفه هنا يبقى في هذا المتصفح ولا يُرسل إلى أي جهة.",
+  );
+  const withStoreNote = (claim: string) =>
+    storeMode === "browser" ? `${demoNote} ${claim}` : claim;
   const [search, setSearch] = useState("");
 
   const [csvPreview, setCsvPreview] = useState<ParsedDonationCsvRow[]>([]);
@@ -92,7 +102,6 @@ export default function NgoDonationsPage() {
     setLoading(true);
     setError(null);
     try {
-      setStorageMode(storageModeLabel());
       const [published, asDonor, asRequester] = await Promise.all([
         listPublishedLots(300),
         listRequestsForOrg(orgId, "donor"),
@@ -101,6 +110,7 @@ export default function NgoDonationsPage() {
       setLots(published);
       setDonorRequests(asDonor);
       setMyRequests(asRequester);
+      setStoreMode(donationStorageMode());
     } catch (err) {
       setError(
         err instanceof Error
@@ -164,9 +174,11 @@ export default function NgoDonationsPage() {
         publish: publishOnImport,
       });
       setMessage(
-        t(
-          `Imported ${imported.length} lot(s) under “${listing.title}”.`,
-          `تم استيراد ${imported.length} دفعة ضمن «${listing.title}».`,
+        withStoreNote(
+          t(
+            `Imported ${imported.length} lot(s) under “${listing.title}”.`,
+            `تم استيراد ${imported.length} دفعة ضمن «${listing.title}».`,
+          ),
         ),
       );
       setCsvPreview([]);
@@ -206,9 +218,11 @@ export default function NgoDonationsPage() {
         programName: requestProgram || undefined,
       });
       setMessage(
-        t(
-          `Request submitted for ${qty} × ${lot.item_desc}.`,
-          `تم إرسال طلب لـ ${qty} × ${lot.item_desc}.`,
+        withStoreNote(
+          t(
+            `Request submitted for ${qty} × ${lot.item_desc}.`,
+            `تم إرسال طلب لـ ${qty} × ${lot.item_desc}.`,
+          ),
         ),
       );
       setRequestLotId(null);
@@ -245,9 +259,11 @@ export default function NgoDonationsPage() {
         reviewedBy: userId,
       });
       setMessage(
-        approve
-          ? t("Request approved.", "تمت الموافقة على الطلب.")
-          : t("Request rejected.", "تم رفض الطلب."),
+        withStoreNote(
+          approve
+            ? t("Request approved.", "تمت الموافقة على الطلب.")
+            : t("Request rejected.", "تم رفض الطلب."),
+        ),
       );
       await load();
     } catch (err) {
@@ -275,7 +291,9 @@ export default function NgoDonationsPage() {
             )}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {t("Storage mode", "وضع التخزين")}: {storageMode} ·{" "}
+            {storeMode === "browser" && (
+              <>{t("Storage: this browser only", "التخزين: في المتصفح فقط")} · </>
+            )}
             {t("Org context", "سياق الجهة")}: {orgId}
           </p>
         </div>
@@ -292,6 +310,12 @@ export default function NgoDonationsPage() {
           </Button>
         </div>
       </div>
+
+      {storeMode === "browser" && (
+        <Alert className="mb-4 border-amber-200 bg-amber-50 text-amber-900">
+          <AlertDescription>{demoNote}</AlertDescription>
+        </Alert>
+      )}
 
       {error && (
         <Alert variant="destructive" className="mb-4">
