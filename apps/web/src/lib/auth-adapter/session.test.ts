@@ -100,3 +100,41 @@ test("corrupt stored session is ignored", async () => {
   assert.equal(await s.getToken(), "aw");
   assert.equal(s.cognitoUser(), null);
 });
+
+test("cognito sign-up says a confirmation code is needed and where it went", async () => {
+  const cfg = cognito((t) => t === "SignUp"
+    ? { json: { UserConfirmed: false, CodeDeliveryDetails: { Destination: "a***@b.c", DeliveryMedium: "EMAIL" } } }
+    : { json: {} });
+  const s = createAuthSession({ backend: () => "cognito", storage: mem(), cognito: cfg, appwriteJwt: async () => undefined, now: () => 0 });
+  const r = await s.signUpWithCognito("A@B.C", "pw");
+  assert.equal(r.requiresEmailConfirmation, true);
+  assert.deepEqual(r.delivery, { destination: "a***@b.c", medium: "EMAIL" });
+});
+
+test("cognito sign-up on a pool that confirms the address needs no code", async () => {
+  const cfg = cognito(() => ({ json: { UserConfirmed: true } }));
+  const s = createAuthSession({ backend: () => "cognito", storage: mem(), cognito: cfg, appwriteJwt: async () => undefined, now: () => 0 });
+  assert.deepEqual(await s.signUpWithCognito("a@b.c", "pw"), { requiresEmailConfirmation: false, delivery: undefined });
+});
+
+test("reset request returns delivery details, and nothing when Cognito queued no email", async () => {
+  const withDetails = cognito(() => ({ json: { CodeDeliveryDetails: { Destination: "a***@b.c", DeliveryMedium: "EMAIL" } } }));
+  const s = createAuthSession({ backend: () => "cognito", storage: mem(), cognito: withDetails, appwriteJwt: async () => undefined, now: () => 0 });
+  assert.deepEqual(await s.requestResetWithCognito("a@b.c"), { destination: "a***@b.c", medium: "EMAIL" });
+  const bare = cognito(() => ({ json: {} }));
+  const s2 = createAuthSession({ backend: () => "cognito", storage: mem(), cognito: bare, appwriteJwt: async () => undefined, now: () => 0 });
+  assert.equal(await s2.requestResetWithCognito("a@b.c"), undefined);
+});
+
+test("reset confirmation surfaces the Cognito error code", async () => {
+  const cfg = cognito(() => ({ status: 400, json: { __type: "CodeMismatchException", message: "bad" } }));
+  const s = createAuthSession({ backend: () => "cognito", storage: mem(), cognito: cfg, appwriteJwt: async () => undefined, now: () => 0 });
+  await assert.rejects(s.confirmResetWithCognito("a@b.c", "123456", "newpassword1"), (e: any) => e?.code === "CodeMismatchException");
+});
+
+test("without a Cognito config the reset and sign-up calls fail loudly instead of pretending", async () => {
+  const s = createAuthSession({ backend: () => "cognito", storage: mem(), cognito: null, appwriteJwt: async () => undefined, now: () => 0 });
+  await assert.rejects(s.requestResetWithCognito("a@b.c"), /not configured/);
+  await assert.rejects(s.signUpWithCognito("a@b.c", "pw"), /not configured/);
+  await assert.rejects(s.confirmSignUpWithCognito("a@b.c", "123456"), /not configured/);
+});

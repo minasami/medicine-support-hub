@@ -9,7 +9,7 @@
  * module is unit tested and survives deleting the Appwrite SDK later. Tokens live in localStorage under one key.
  */
 import { authOrder, type AuthBackend } from "../aws-phase2/runtime-config.ts";
-import { claimsFromIdToken, refresh, signIn, signOut, type CognitoConfig, type CognitoTokens } from "./cognito-client.ts";
+import { claimsFromIdToken, confirmReset, confirmSignUp, refresh, signIn, signOut, signUp, startReset, type CognitoConfig, type CognitoTokens, type Delivery } from "./cognito-client.ts";
 
 export const COGNITO_SESSION_KEY = "msh.cognitoSession.v1";
 const REFRESH_MARGIN_MS = 60_000;
@@ -117,6 +117,25 @@ export function createAuthSession(deps: SessionDeps) {
     },
     hasCognitoSession(): boolean {
       return read() !== null;
+    },
+    /** Cognito sign-up. Says whether a confirmation code is still needed and where Cognito says it sent it. */
+    async signUpWithCognito(email: string, password: string): Promise<{ requiresEmailConfirmation: boolean; delivery?: Delivery }> {
+      if (!deps.cognito) throw new Error("Cognito is not configured");
+      const r = await signUp(deps.cognito, email, password);
+      return { requiresEmailConfirmation: !r.userConfirmed, delivery: r.delivery };
+    },
+    async confirmSignUpWithCognito(email: string, code: string): Promise<void> {
+      if (!deps.cognito) throw new Error("Cognito is not configured");
+      await confirmSignUp(deps.cognito, email, code);
+    },
+    /** Emails a reset code and returns Cognito's delivery details, the only evidence a code was queued. */
+    async requestResetWithCognito(email: string): Promise<Delivery | undefined> {
+      if (!deps.cognito) throw new Error("Cognito is not configured");
+      return startReset(deps.cognito, email);
+    },
+    async confirmResetWithCognito(email: string, code: string, newPassword: string): Promise<void> {
+      if (!deps.cognito) throw new Error("Cognito is not configured");
+      await confirmReset(deps.cognito, email, code, newPassword);
     },
     async signOut(): Promise<void> {
       const t = read();

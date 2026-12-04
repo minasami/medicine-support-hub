@@ -56,3 +56,27 @@ export function signInRoute(backend: AuthBackend): { cognito: boolean; appwriteF
   if (backend === "both") return { cognito: true, appwriteFallback: true };
   return { cognito: false, appwriteFallback: true };
 }
+
+/** How a password reset works in this mode. `both` keeps the Appwrite link: those accounts still own their hashes. */
+export function resetMode(backend: AuthBackend): "link" | "code" {
+  return backend === "cognito" ? "code" : "link";
+}
+
+export type CodeDelivery = { destination?: string; medium?: string };
+
+/** Cognito reports a code was sent only by returning a delivery destination. No destination: never claim success. */
+export function deliverySent(delivery: CodeDelivery | null | undefined): boolean {
+  return Boolean(delivery && (delivery.destination || delivery.medium));
+}
+
+/** Carried on the error the reset and sign-up screens check, so "we could not send it" is never shown as success. */
+export const DELIVERY_UNAVAILABLE = "delivery_unavailable";
+
+export function deliveryUnavailableError(kind: "reset" | "signup"): Error & { code: string } {
+  const error = new Error(
+    kind === "reset" ? "We could not send the reset code email." : "We could not send the confirmation code email.",
+  ) as Error & { code: string };
+  error.name = "DeliveryUnavailableError";
+  error.code = DELIVERY_UNAVAILABLE;
+  return error;
+}

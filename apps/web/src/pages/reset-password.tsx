@@ -11,10 +11,14 @@ import { Label } from "@/components/ui/label";
 /** Request a password reset email, or set a new password from the emailed link. */
 export default function ResetPasswordPage() {
   const { t } = useLanguage();
-  const { requestPasswordReset, completePasswordReset } = usePatientAuth();
+  const { requestPasswordReset, completePasswordReset, passwordResetMode } = usePatientAuth();
+  /** Cognito emails a 6-digit code instead of a link, so the same page collects email, code and new password. */
+  const codeMode = passwordResetMode() === "code";
   const search = typeof window !== "undefined" ? window.location.search : "";
   const [recovery, setRecovery] = useState(() => readRecoveryParams(search));
   const [email, setEmail] = useState(() => new URLSearchParams(search).get("email") || "");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +39,8 @@ export default function ResetPasswordPage() {
     setMsg(null);
     setPassword("");
     setConfirm("");
+    setCode("");
+    setCodeSent(false);
     setInvalid(null);
     if (typeof window !== "undefined") window.history.replaceState(null, "", "/reset-password");
     setTimeout(() => document.getElementById("rp-email")?.focus(), 0);
@@ -43,17 +49,34 @@ export default function ResetPasswordPage() {
   async function onRequest(e: FormEvent) {
     e.preventDefault();
     setErr(null);
+    setMsg(null);
     setBusy(true);
+    const sentMessage = codeMode
+      ? t(
+          "If an account uses this email, we sent a code to set a new password. Check your inbox.",
+          "إذا كان هناك حساب بهذا البريد، فقد أرسلنا رمزًا لتعيين كلمة مرور جديدة. تحقق من بريدك.",
+        )
+      : t(
+          "If an account uses this email, we sent a link to set a new password. Check your inbox.",
+          "إذا كان هناك حساب بهذا البريد، فقد أرسلنا رابطًا لتعيين كلمة مرور جديدة. تحقق من بريدك.",
+        );
     try {
       await requestPasswordReset(email);
-    } catch {
-      // Same message either way: never reveal whether an account exists.
+      setCodeSent(codeMode);
+      setMsg(sentMessage);
+    } catch (err: any) {
+      // Delivery failure is reported honestly: nothing was sent, so no "check your inbox".
+      if (err?.code === "delivery_unavailable") {
+        setErr(t(
+          "We could not send that email just now. Nothing was sent. Try again in a few minutes.",
+          "تعذر إرسال الرسالة الآن. لم يُرسل شيء. جرّب مرة أخرى بعد دقائق.",
+        ));
+      } else {
+        // Same message either way: never reveal whether an account exists.
+        setMsg(sentMessage);
+      }
     } finally {
       setBusy(false);
-      setMsg(t(
-        "If an account uses this email, we sent a link to set a new password. Check your inbox.",
-        "إذا كان هناك حساب بهذا البريد، فقد أرسلنا رابطًا لتعيين كلمة مرور جديدة. تحقق من بريدك.",
-      ));
     }
   }
 
@@ -74,9 +97,15 @@ export default function ResetPasswordPage() {
       return;
     }
     setInvalid(null);
+    if (codeMode && !code.trim()) {
+      setErr(t("Enter the code from the email.", "أدخل الرمز الموجود في البريد."));
+      return;
+    }
     setBusy(true);
     try {
-      await completePasswordReset(recovery!.userId, recovery!.secret, password);
+      const resetUser = codeMode ? email.trim() : recovery!.userId;
+      const resetSecret = codeMode ? code.trim() : recovery!.secret;
+      await completePasswordReset(resetUser, resetSecret, password);
       setPassword("");
       setConfirm("");
       setDone(true);
@@ -100,7 +129,7 @@ export default function ResetPasswordPage() {
           <h1 className="text-xl font-bold">{t("Reset password", "إعادة تعيين كلمة المرور")}</h1>
           {done ? null : (
             <CardDescription>
-              {recovery
+              {recovery || (codeMode && codeSent)
                 ? t("Choose a new password.", "اختر كلمة مرور جديدة.")
                 : t(
                     "Enter your email to receive a password reset link. Accounts created with Google can also set a password here.",
@@ -120,7 +149,9 @@ export default function ResetPasswordPage() {
               </Alert>
               {linkExpired ? (
                 <Button type="button" variant="outline" className="mt-2 w-full min-h-11" onClick={requestNewLink}>
-                  {t("Request a new reset link", "طلب رابط جديد لإعادة التعيين")}
+                  {codeMode
+                    ? t("Request a new code", "طلب رمز جديد")
+                    : t("Request a new reset link", "طلب رابط جديد لإعادة التعيين")}
                 </Button>
               ) : null}
             </div>
@@ -129,8 +160,14 @@ export default function ResetPasswordPage() {
             <Button asChild className="w-full min-h-11">
               <a href="/patient-auth?mode=signin">{t("Sign in", "تسجيل الدخول")}</a>
             </Button>
-          ) : recovery ? (
+          ) : recovery || (codeMode && codeSent) ? (
             <form onSubmit={onComplete} className="space-y-3" noValidate>
+              {codeMode ? (
+                <div>
+                  <Label htmlFor="rp-code">{t("Code from the email", "الرمز الموجود في البريد")}</Label>
+                  <Input id="rp-code" inputMode="numeric" dir="ltr" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required />
+                </div>
+              ) : null}
               <div>
                 <Label htmlFor="rp-new">{t("New password", "كلمة المرور الجديدة")}</Label>
                 <Input ref={newRef} id="rp-new" type="password" dir="ltr" aria-invalid={invalid === "new"} aria-describedby={invalid === "new" ? "rp-error" : undefined} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />

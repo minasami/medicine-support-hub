@@ -70,17 +70,38 @@ export async function refresh(cfg: CognitoConfig, refreshToken: string, now = Da
   return tokensFrom(data.AuthenticationResult as Json, now, refreshToken);
 }
 
-export async function signUp(cfg: CognitoConfig, email: string, password: string): Promise<void> {
-  await call(cfg, "SignUp", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), Password: password, UserAttributes: [{ Name: "email", Value: email.trim().toLowerCase() }] });
+export type Delivery = { destination?: string; medium?: string };
+
+/** Cognito's CodeDeliveryDetails, reduced to what a screen can honestly report. */
+function deliveryFrom(data: Json): Delivery | undefined {
+  const raw = data.CodeDeliveryDetails as Json | undefined;
+  if (!raw) return undefined;
+  const destination = typeof raw.Destination === "string" ? raw.Destination : undefined;
+  const medium = typeof raw.DeliveryMedium === "string" ? raw.DeliveryMedium : undefined;
+  return destination || medium ? { destination, medium } : undefined;
+}
+
+/**
+ * Creates the account. `delivery` is set only when Cognito says it queued a confirmation code, so the caller can
+ * refuse to show "check your email" when nothing went out. Name and phone are not sent: the pool's schema has only
+ * email and custom:appwrite_id, so those live in the profile row.
+ */
+export async function signUp(cfg: CognitoConfig, email: string, password: string): Promise<{ userConfirmed: boolean; delivery?: Delivery }> {
+  const data = await call(cfg, "SignUp", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), Password: password, UserAttributes: [{ Name: "email", Value: email.trim().toLowerCase() }] });
+  return { userConfirmed: data.UserConfirmed === true, delivery: deliveryFrom(data) };
 }
 
 export async function confirmSignUp(cfg: CognitoConfig, email: string, code: string): Promise<void> {
   await call(cfg, "ConfirmSignUp", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), ConfirmationCode: code.trim() });
 }
 
-/** Sends the 6-digit code by email. Never reveals whether the address exists (pool has PreventUserExistenceErrors). */
-export async function startReset(cfg: CognitoConfig, email: string): Promise<void> {
-  await call(cfg, "ForgotPassword", { ClientId: cfg.clientId, Username: email.trim().toLowerCase() });
+/**
+ * Asks Cognito to email a 6-digit reset code. Never reveals whether the address exists (the pool has
+ * PreventUserExistenceErrors). The returned delivery details are the only evidence a code actually went out.
+ */
+export async function startReset(cfg: CognitoConfig, email: string): Promise<Delivery | undefined> {
+  const data = await call(cfg, "ForgotPassword", { ClientId: cfg.clientId, Username: email.trim().toLowerCase() });
+  return deliveryFrom(data);
 }
 
 export async function confirmReset(cfg: CognitoConfig, email: string, code: string, newPassword: string): Promise<void> {

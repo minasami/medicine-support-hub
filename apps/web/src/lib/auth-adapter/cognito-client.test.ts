@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CognitoError, claimsFromIdToken, confirmReset, reasonFor, refresh, signIn, startReset } from "./cognito-client.ts";
+import { CognitoError, claimsFromIdToken, confirmReset, confirmSignUp, reasonFor, refresh, signIn, signUp, startReset } from "./cognito-client.ts";
 
 type Call = { target: string; body: Record<string, unknown> };
 const mk = (responder: (c: Call) => { status?: number; json: unknown }) => {
@@ -72,4 +72,41 @@ test("every reason has Arabic and English text", () => {
     assert.match(r.ar, /[\u0600-\u06FF]/);
     assert.ok(r.en.length > 5);
   }
+});
+
+test("signUp reports delivery only when Cognito returns CodeDeliveryDetails", async () => {
+  const { cfg, calls } = mk((c) => c.target === "SignUp"
+    ? { json: { UserConfirmed: false, CodeDeliveryDetails: { Destination: "a***@b.c", DeliveryMedium: "EMAIL", AttributeName: "email" } } }
+    : { json: {} });
+  const r = await signUp(cfg, " A@B.C ", "pw");
+  assert.deepEqual(r, { userConfirmed: false, delivery: { destination: "a***@b.c", medium: "EMAIL" } });
+  assert.equal(calls[0].body.Username, "a@b.c");
+  assert.deepEqual(calls[0].body.UserAttributes, [{ Name: "email", Value: "a@b.c" }]);
+});
+
+test("signUp with no delivery details is not reported as sent", async () => {
+  const { cfg } = mk(() => ({ json: { UserConfirmed: false } }));
+  assert.equal((await signUp(cfg, "a@b.c", "pw")).delivery, undefined);
+});
+
+test("startReset returns the delivery details and trims the email", async () => {
+  const { cfg, calls } = mk(() => ({ json: { CodeDeliveryDetails: { Destination: "a***@b.c", DeliveryMedium: "EMAIL" } } }));
+  assert.deepEqual(await startReset(cfg, " A@B.C "), { destination: "a***@b.c", medium: "EMAIL" });
+  assert.equal(calls[0].target, "ForgotPassword");
+  assert.equal(calls[0].body.Username, "a@b.c");
+});
+
+test("confirmReset sends the trimmed code with the new password", async () => {
+  const { cfg, calls } = mk(() => ({ json: {} }));
+  await confirmReset(cfg, "a@b.c", " 123456 ", "newpassword1");
+  assert.equal(calls[0].target, "ConfirmForgotPassword");
+  assert.equal(calls[0].body.ConfirmationCode, "123456");
+  assert.equal(calls[0].body.Password, "newpassword1");
+});
+
+test("confirmSignUp sends the trimmed code", async () => {
+  const { cfg, calls } = mk(() => ({ json: {} }));
+  await confirmSignUp(cfg, "a@b.c", " 654321 ");
+  assert.equal(calls[0].target, "ConfirmSignUp");
+  assert.equal(calls[0].body.ConfirmationCode, "654321");
 });
