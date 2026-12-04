@@ -89,6 +89,47 @@ Resources:
       Code: {ZipFile: "exports.handler = async () => ({statusCode: 200, headers: {'content-type': 'application/json'}, body: JSON.stringify({authBackend: 'both'})});"}
       Environment: {Variables: {AUTH_MODE_PARAM: /meds-hub/auth-backend, AUTH_MODE_FALLBACK: both, STORAGE_CONFIG_PARAM: /meds-hub/storage-config}}
       Tags: [{Key: project, Value: meds-hub}]
+  SignupConfirmationParam:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /meds-hub/signup-confirmation
+      Type: String
+      Value: auto
+      Description: 'Sign-up confirmation: auto (confirm at sign-up while no email can be delivered) | email (Cognito sends the code). Edit in the console to flip; no deploy, no rebuild.'
+      Tags: {project: meds-hub}
+  PreSignUpRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole']
+      Policies:
+        - PolicyName: read-signup-confirmation-param
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ssm:GetParameter, Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meds-hub/signup-confirmation'}]}
+      Tags: [{Key: project, Value: meds-hub}]
+  PreSignUpFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-signup-pre-signup
+      Description: Cognito PreSignUp trigger. Confirms the account at sign-up while no confirmation email can be delivered.
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler  # real code (dist/pre-signup.zip) pushed via update-function-code
+      MemorySize: 128
+      Timeout: 5
+      Role: !GetAtt PreSignUpRole.Arn
+      Code: {ZipFile: "exports.handler = async (event) => event;"}
+      Environment: {Variables: {SIGNUP_CONFIRMATION_PARAM: /meds-hub/signup-confirmation, SIGNUP_CONFIRMATION_FALLBACK: auto}}
+      Tags: [{Key: project, Value: meds-hub}]
+  PreSignUpPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PreSignUpFn
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*'
+  PreSignUpLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/meds-hub-signup-pre-signup, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
   ApiFn:
     Type: AWS::Lambda::Function
     Properties:
@@ -249,3 +290,4 @@ Outputs:
   ApiFnArn: {Value: !GetAtt ApiFn.Arn}
   AuthorizerFnArn: {Value: !GetAtt AuthorizerFn.Arn}
   HttpApiId: {Value: !Ref HttpApi}
+  PreSignUpFnArn: {Value: !GetAtt PreSignUpFn.Arn, Description: 'Attach as the Cognito pool PreSignUp trigger'}
