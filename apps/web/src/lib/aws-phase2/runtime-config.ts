@@ -10,7 +10,7 @@
  *   3. the build default (VITE_AUTH_BACKEND_DEFAULT; "both" during the cutover window, otherwise "appwrite")
  * An invalid value from the network or the cache is ignored.
  */
-export type AuthBackend = "appwrite" | "cognito" | "both";
+export type AuthBackend = "appwrite" | "cognito" | "both" | "unavailable";
 
 export const AUTH_BACKEND_CACHE_KEY = "msh.authBackend.v1";
 export const STORAGE_CONFIG_CACHE_KEY = "msh.storageConfig.v1";
@@ -70,9 +70,14 @@ function readCached(storage: StorageLike | null | undefined): AuthBackend | null
   }
 }
 
-/** Synchronous best guess for first paint: the cached value, else the build default. Never throws. */
-export function currentAuthBackend(deps: Pick<RuntimeConfigDeps, "buildDefault" | "storage">): AuthBackend {
-  return readCached(deps.storage) ?? parseAuthBackend(deps.buildDefault) ?? "appwrite";
+/** Synchronous best guess for first paint: the cached value, else the build default, else fail closed. Never throws. */
+export function currentAuthBackend(deps: Pick<RuntimeConfigDeps, "buildDefault" | "storage" | "apiUrl">): AuthBackend {
+  const cached = readCached(deps.storage);
+  if (cached) return cached;
+  const explicit = parseAuthBackend(deps.buildDefault);
+  if (explicit) return explicit;
+  // No URL to ask and no explicit default: nothing can name the backend, so do not assume the old one.
+  return deps.apiUrl ? "appwrite" : "unavailable";
 }
 
 /** Fetch the live value, refresh the cache, and return it. On any failure return currentAuthBackend(). Never throws. */
@@ -104,5 +109,6 @@ export async function loadAuthBackend(deps: RuntimeConfigDeps): Promise<AuthBack
 
 /** Which token issuers a client should try, in order. "both" prefers Cognito (the destination) and falls back to Appwrite. */
 export function authOrder(backend: AuthBackend): Array<"cognito" | "appwrite"> {
+  if (backend === "unavailable") return [];
   return backend === "both" ? ["cognito", "appwrite"] : [backend];
 }
