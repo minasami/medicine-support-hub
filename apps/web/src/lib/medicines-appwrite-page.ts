@@ -467,9 +467,7 @@ export async function fetchLiveMedicineByCanonicalId(canonicalId: number, opts: 
   try {
     // With the local catalog enabled the db guard blocks ordinary `medicines` reads; use the narrow,
     // read-limit-aware cloud read instead.
-    const read = isLocalCatalogEnabled()
-      ? listCatalogDocumentsFromCloud(db, DATABASE_ID, COLLECTION_ID, queries, { fresh: opts.fresh })
-      : db.listDocuments(DATABASE_ID, COLLECTION_ID, queries);
+    const read = listCatalogDocumentsFromCloud(db, DATABASE_ID, COLLECTION_ID, queries, { fresh: opts.fresh });
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error(`timed out after ${LIVE_LOOKUP_TIMEOUT_MS} ms`)), LIVE_LOOKUP_TIMEOUT_MS);
     });
@@ -1000,4 +998,3 @@ export async function fetchMedicinesPage(opts: {
     };
   }
 }
-

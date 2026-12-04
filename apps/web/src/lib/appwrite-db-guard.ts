@@ -10,6 +10,7 @@
  * Authentication (Account API) is not a database read and is not affected.
  */
 import { Databases } from "appwrite";
+import { CATALOG_API_IS_AWS } from "./catalog-endpoint";
 // Same rule as isLocalCatalogEnabled() in local-catalog.ts (kept dependency-free so the guard loads first).
 const isLocalCatalogEnabled = () => (import.meta as any).env?.VITE_LOCAL_CATALOG_ENABLED !== "false";
 
@@ -86,12 +87,12 @@ let unguardedList: ReadFn | null = null;
 export async function listCatalogDocumentsFromCloud(db: Databases, databaseId: string, collectionId: string,
   queries: string[], options: { fresh?: boolean } = {}): Promise<{ documents: unknown[]; total: number }> {
   // `fresh`: a user-initiated retry sends one real request even while the read-limit breaker is open.
-  if (!options.fresh && isCloudDataPaused()) throw new CloudDataUnavailableError();
+  if (!options.fresh && !CATALOG_API_IS_AWS && isCloudDataPaused()) throw new CloudDataUnavailableError();
   const list = unguardedList || (Databases.prototype as unknown as { listDocuments: ReadFn }).listDocuments;
   try {
     return await list.call(db, databaseId, collectionId, queries) as { documents: unknown[]; total: number };
   } catch (error) {
-    if (isReadLimitError(error)) { pauseCloudReads(); throw new CloudDataUnavailableError(); }
+    if (isReadLimitError(error) && !CATALOG_API_IS_AWS) { pauseCloudReads(); throw new CloudDataUnavailableError(); }
     throw error;
   }
 }
@@ -103,14 +104,15 @@ export function installAppwriteDbGuard(proto: { listDocuments: ReadFn; getDocume
   for (const method of ["listDocuments", "getDocument"] as const) {
     const original = proto[method];
     proto[method] = async function guarded(this: Databases, databaseId: string, collectionId: string, ...rest: unknown[]) {
-      if (isLocalCatalogEnabled() && LOCAL_ONLY_COLLECTIONS.has(String(collectionId))) {
+      const catalogCollection = LOCAL_ONLY_COLLECTIONS.has(String(collectionId));
+      if (isLocalCatalogEnabled() && catalogCollection) {
         throw new LocalCatalogOnlyError(String(collectionId));
       }
-      if (isCloudDataPaused()) throw new CloudDataUnavailableError();
+      if (isCloudDataPaused() && !(CATALOG_API_IS_AWS && catalogCollection)) throw new CloudDataUnavailableError();
       try {
         return await original.call(this, databaseId, collectionId, ...rest);
       } catch (error) {
-        if (isReadLimitError(error)) {
+        if (isReadLimitError(error) && !(CATALOG_API_IS_AWS && catalogCollection)) {
           pauseCloudReads();
           throw new CloudDataUnavailableError();
         }
