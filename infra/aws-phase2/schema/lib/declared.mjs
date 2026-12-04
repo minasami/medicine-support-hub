@@ -116,6 +116,21 @@ function ownerOf(ctx, repo, pos, kind) {
     const r = repo.resolveString(ctx.rel, readStatementExpr(t, best.index + best[0].length));
     if (r) return { id: r.value, how: "const", line: ctx.lineOf(best.index) };
   }
+  // 3. the only collection-id constant the file (or a module it imports) defines, e.g. MEDICINES_COLLECTION_ID
+  const generic = /^(?:[A-Za-z0-9_]*(?:COLLECTION|TABLE)(?:_ID)?|collection(?:Id)?|table(?:Id)?)$/;
+  const found = new Map();
+  const consider = (file) => {
+    const fctx = repo.files.get(file);
+    if (!fctx) return;
+    for (const [name, def] of fctx.consts) {
+      if (!generic.test(name)) continue;
+      const r = repo.resolveString(file, def.expr);
+      if (r && /^[a-z][a-z0-9_]{2,63}$/.test(r.value)) found.set(r.value, `${file}:${fctx.lineOf(def.start)}`);
+    }
+  };
+  consider(ctx.rel);
+  for (const imp of ctx.imports.values()) { const target = repo.resolveImport(ctx.rel, imp.from); if (target) consider(target); }
+  if (found.size === 1) return { id: [...found.keys()][0], how: "single-const", line: ctx.lineOf(pos) };
   void kind;
   return null;
 }
@@ -195,7 +210,7 @@ export function extractDeclaredFromRepo(repo) {
       } else if (owner.how === "call" && owner.args[1]) {
         try { const nm = evalWith(ctx, owner.args[1].text); if (typeof nm === "string" && !c.meta.name) c.meta.name = nm; } catch { /* ignore */ }
       }
-      const kind = owner.how === "object" ? "provision-script" : owner.how === "call" ? "provision-call" : "provision-loop";
+      const kind = owner.how === "object" ? "provision-script" : owner.how === "call" ? "provision-call" : owner.how === "single-const" ? "provision-single-const" : "provision-loop";
       if (attrArr) for (const a of value) { const n = normalizeAttr(a, {}, absentFalse); if (n) addAttr(owner.id, n, ref(kind)); }
       else if (tupleAttrs) for (const [name, size, required] of value) addAttr(owner.id, normalizeAttr({ key: name, type: "string", size, required: required === true }), ref("provision-tuple"));
       else for (const ix of value) addIndex(owner.id, normalizeIndex(ix), ref(kind));

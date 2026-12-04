@@ -4,7 +4,7 @@
 > Static analysis only: no Appwrite call was made. **Every row is a draft to be confirmed against the console after 2026-12-27 02:00 Cairo** (`--compare`).
 
 - Collections found: **77** (declared in scripts: 63, documented in docs only: 6, usage-only: 4, id-only: 4)
-- Attributes: 803 total, 662 declared, 106 documented, 19 inferred, 16 with unknown type
+- Attributes: 807 total, 666 declared, 106 documented, 19 inferred, 16 with unknown type
 - Files scanned: 876; document-API call sites: 404 (381 resolved to a collection id, 23 dynamic)
 - appwrite.json: present, 0 collection/table definitions, 25 functions (functions only: it declares no collections)
 
@@ -51,7 +51,7 @@ Confidence: **declared** = written as data in a provision script or `appwrite.js
 | `mcp_support_requests` | declared | 11 | 11 | 0 | 0 | 0 | 3 |  |
 | `medicine_company_relationships` | declared | 10 | 10 | 0 | 0 | 0 | 2 |  |
 | `medicine_facets` | declared | 3 | 3 | 0 | 0 | 0 | 0 | yes |
-| `medicines` | declared | 27 | 22 | 0 | 5 | 0 | 5 | yes |
+| `medicines` | declared | 31 | 26 | 0 | 5 | 0 | 28 | yes |
 | `mkt_demand_signals` | declared | 4 | 4 | 0 | 0 | 0 | 1 |  |
 | `mkt_listings` | declared | 9 | 7 | 0 | 0 | 2 | 3 |  |
 | `mkt_messages` | declared | 5 | 5 | 0 | 0 | 0 | 2 |  |
@@ -873,6 +873,10 @@ Indexes (declared): `rel_identity` unique(canonical_id, company_slug, relationsh
 | `category` | string(100) | false | declared | infra/appwrite-cron-sync/src/main.js:44, scripts/sync-supabase-to-appwrite-db.mjs:77 +8 |
 | `current_price_egp` | double | false | declared | infra/appwrite-cron-sync/src/main.js:45, scripts/sync-supabase-to-appwrite-db.mjs:78 +8 |
 | `image_url` | string(1024) | false | declared | infra/appwrite-cron-sync/src/main.js:46, scripts/sync-supabase-to-appwrite-db.mjs:79 +8 |
+| `official_tariff_egp` | double | unknown | declared | scripts/ensure-moh-tariff-attributes.mjs:5 |
+| `price_source` | string(64) | unknown | declared | scripts/ensure-moh-tariff-attributes.mjs:5 |
+| `tariff_updated_at` | string(64) | unknown | declared | scripts/ensure-moh-tariff-attributes.mjs:5 |
+| `tariff_list_version` | string(128) | unknown | declared | scripts/ensure-moh-tariff-attributes.mjs:5 |
 | `search_score` | double | false | declared | scripts/provision-upgrade-collections.mjs:176, functions/rankDrugs/src/main.js:349 |
 | `search_count_30d` | integer | false | declared | scripts/provision-upgrade-collections.mjs:176, functions/rankDrugs/src/main.js:349 |
 | `order_count_30d` | integer | false | declared | scripts/provision-upgrade-collections.mjs:176 |
@@ -891,7 +895,7 @@ Indexes (declared): `rel_identity` unique(canonical_id, company_slug, relationsh
 | `is_medcare_toll` | boolean | unknown | inferred-medium | scripts/backfill-canonical-company-labels.mjs:149, scripts/backfill-medcare-toll.mjs:61 |
 | `toll_manufacturer` | string | unknown | inferred-medium | scripts/backfill-canonical-company-labels.mjs:149, scripts/backfill-medcare-toll.mjs:61 |
 
-Indexes (declared): `idx_key_search_score` key(search_score); `idx_key_search_count_30d` key(search_count_30d); `idx_key_completeness_score` key(completeness_score); `idx_key_is_hidden` key(is_hidden); `idx_key_merged_into_id` key(merged_into_id)
+Indexes (declared): `idx_ft_name_en` fulltext(name_en); `idx_ft_name_ar` fulltext(name_ar); `idx_ft_scientific_name` fulltext(scientific_name); `idx_ft_manufacturer` fulltext(manufacturer); `idx_ft_barcode` fulltext(barcode); `idx_ft_toll_manufacturer` fulltext(toll_manufacturer); `idx_key_is_medcare_toll` key(is_medcare_toll); `idx_key_toll_manufacturer` key(toll_manufacturer); `idx_key_manufacturer` key(manufacturer); `idx_key_company_slug` key(company_slug); `idx_key_category` key(category); `idx_key_drug_class` key(drug_class); `idx_key_route` key(route); `idx_key_product_type` key(product_type); `idx_key_scientific_name` key(scientific_name); `idx_key_name_en` key(name_en); `idx_key_canonical_id` key(canonical_id); `idx_key_has_verified` key(has_verified_dataset); `idx_key_barcode` key(barcode); `idx_key_medcare_name_en` key(is_medcare_toll, name_en); `idx_key_mfr_name_en` key(manufacturer, name_en); `idx_key_company_slug_name_en` key(company_slug, name_en); `idx_key_verified_name_en` key(has_verified_dataset, name_en); `idx_key_search_score` key(search_score); `idx_key_search_count_30d` key(search_count_30d); `idx_key_completeness_score` key(completeness_score); `idx_key_is_hidden` key(is_hidden); `idx_key_merged_into_id` key(merged_into_id)
 
 ### `mkt_demand_signals` (declared) - Marketplace demand signals
 
@@ -1644,8 +1648,6 @@ Indexes (declared): `idx_user_id` key(user_id); `idx_active` key(active)
 
 - apps/web/src/lib/mood-indicator/foods.ts:10 - attribute list found but collection id not resolvable
 - functions/mood-indicator-service/src/mood-core.js:352 - attribute list found but collection id not resolvable
-- scripts/create-appwrite-indexes.mjs:46 - attribute list found but collection id not resolvable
-- scripts/ensure-moh-tariff-attributes.mjs:5 - attribute list found but collection id not resolvable
 
 ## Dynamic collection references (not attributed to any collection)
 

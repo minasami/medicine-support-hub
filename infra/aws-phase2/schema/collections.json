@@ -8469,7 +8469,7 @@
       "name": null,
       "status": "declared",
       "attribute_counts": {
-        "declared": 22,
+        "declared": 26,
         "documented": 0,
         "inferred": 5,
         "unknown_type": 0
@@ -8723,6 +8723,45 @@
             "queried_with": []
           },
           "sources_total": 10
+        },
+        {
+          "name": "official_tariff_egp",
+          "type": "double",
+          "required": "unknown",
+          "sources": [
+            "scripts/ensure-moh-tariff-attributes.mjs:5 [provision-single-const]"
+          ],
+          "confidence": "declared"
+        },
+        {
+          "name": "price_source",
+          "type": "string",
+          "size": 64,
+          "required": "unknown",
+          "sources": [
+            "scripts/ensure-moh-tariff-attributes.mjs:5 [provision-single-const]"
+          ],
+          "confidence": "declared"
+        },
+        {
+          "name": "tariff_updated_at",
+          "type": "string",
+          "size": 64,
+          "required": "unknown",
+          "sources": [
+            "scripts/ensure-moh-tariff-attributes.mjs:5 [provision-single-const]"
+          ],
+          "confidence": "declared"
+        },
+        {
+          "name": "tariff_list_version",
+          "type": "string",
+          "size": 128,
+          "required": "unknown",
+          "sources": [
+            "scripts/ensure-moh-tariff-attributes.mjs:5 [provision-single-const]"
+          ],
+          "confidence": "declared"
         },
         {
           "name": "search_score",
@@ -9053,6 +9092,295 @@
         }
       ],
       "indexes": [
+        {
+          "key": "idx_ft_name_en",
+          "type": "fulltext",
+          "attributes": [
+            "name_en"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_ft_name_ar",
+          "type": "fulltext",
+          "attributes": [
+            "name_ar"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_ft_scientific_name",
+          "type": "fulltext",
+          "attributes": [
+            "scientific_name"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_ft_manufacturer",
+          "type": "fulltext",
+          "attributes": [
+            "manufacturer"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_ft_barcode",
+          "type": "fulltext",
+          "attributes": [
+            "barcode"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_ft_toll_manufacturer",
+          "type": "fulltext",
+          "attributes": [
+            "toll_manufacturer"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_is_medcare_toll",
+          "type": "key",
+          "attributes": [
+            "is_medcare_toll"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_toll_manufacturer",
+          "type": "key",
+          "attributes": [
+            "toll_manufacturer"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_manufacturer",
+          "type": "key",
+          "attributes": [
+            "manufacturer"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_company_slug",
+          "type": "key",
+          "attributes": [
+            "company_slug"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_category",
+          "type": "key",
+          "attributes": [
+            "category"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_drug_class",
+          "type": "key",
+          "attributes": [
+            "drug_class"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_route",
+          "type": "key",
+          "attributes": [
+            "route"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_product_type",
+          "type": "key",
+          "attributes": [
+            "product_type"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_scientific_name",
+          "type": "key",
+          "attributes": [
+            "scientific_name"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_name_en",
+          "type": "key",
+          "attributes": [
+            "name_en"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_canonical_id",
+          "type": "key",
+          "attributes": [
+            "canonical_id"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_has_verified",
+          "type": "key",
+          "attributes": [
+            "has_verified_dataset"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_barcode",
+          "type": "key",
+          "attributes": [
+            "barcode"
+          ],
+          "orders": [
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_medcare_name_en",
+          "type": "key",
+          "attributes": [
+            "is_medcare_toll",
+            "name_en"
+          ],
+          "orders": [
+            "ASC",
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_mfr_name_en",
+          "type": "key",
+          "attributes": [
+            "manufacturer",
+            "name_en"
+          ],
+          "orders": [
+            "ASC",
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_company_slug_name_en",
+          "type": "key",
+          "attributes": [
+            "company_slug",
+            "name_en"
+          ],
+          "orders": [
+            "ASC",
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
+        {
+          "key": "idx_key_verified_name_en",
+          "type": "key",
+          "attributes": [
+            "has_verified_dataset",
+            "name_en"
+          ],
+          "orders": [
+            "ASC",
+            "ASC"
+          ],
+          "sources": [
+            "scripts/create-appwrite-indexes.mjs:46 [provision-single-const]"
+          ]
+        },
         {
           "key": "idx_key_search_score",
           "type": "key",
@@ -18154,16 +18482,6 @@
     {
       "file": "functions/mood-indicator-service/src/mood-core.js",
       "line": 352,
-      "reason": "attribute list found but collection id not resolvable"
-    },
-    {
-      "file": "scripts/create-appwrite-indexes.mjs",
-      "line": 46,
-      "reason": "attribute list found but collection id not resolvable"
-    },
-    {
-      "file": "scripts/ensure-moh-tariff-attributes.mjs",
-      "line": 5,
       "reason": "attribute list found but collection id not resolvable"
     }
   ],

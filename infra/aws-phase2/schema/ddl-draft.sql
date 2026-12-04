@@ -920,6 +920,10 @@ CREATE TABLE msh_draft.medicines (
   category text, -- declared; appwrite string(100)
   current_price_egp double precision, -- declared
   image_url text, -- declared; appwrite string(1024)
+  official_tariff_egp double precision, -- declared; required: unknown
+  price_source text, -- declared; required: unknown; appwrite string(64)
+  tariff_updated_at text, -- declared; required: unknown; appwrite string(64)
+  tariff_list_version text, -- declared; required: unknown; appwrite string(128)
   search_score double precision, -- declared
   search_count_30d bigint, -- declared
   order_count_30d bigint, -- declared
@@ -939,6 +943,35 @@ CREATE TABLE msh_draft.medicines (
   toll_manufacturer text, -- inferred-medium; required: unknown
   _extra jsonb NOT NULL DEFAULT '{}'::jsonb
 );
+-- appwrite fulltext index idx_ft_name_en on (name_en). Postgres equivalent decided in phase 2 (GIN to_tsvector / pg_trgm):
+-- CREATE INDEX medicines_idx_ft_name_en ON msh_draft.medicines USING gin (to_tsvector('simple', name_en));
+-- appwrite fulltext index idx_ft_name_ar on (name_ar). Postgres equivalent decided in phase 2 (GIN to_tsvector / pg_trgm):
+-- CREATE INDEX medicines_idx_ft_name_ar ON msh_draft.medicines USING gin (to_tsvector('simple', name_ar));
+-- appwrite fulltext index idx_ft_scientific_name on (scientific_name). Postgres equivalent decided in phase 2 (GIN to_tsvector / pg_trgm):
+-- CREATE INDEX medicines_idx_ft_scientific_name ON msh_draft.medicines USING gin (to_tsvector('simple', scientific_name));
+-- appwrite fulltext index idx_ft_manufacturer on (manufacturer). Postgres equivalent decided in phase 2 (GIN to_tsvector / pg_trgm):
+-- CREATE INDEX medicines_idx_ft_manufacturer ON msh_draft.medicines USING gin (to_tsvector('simple', manufacturer));
+-- appwrite fulltext index idx_ft_barcode on (barcode). Postgres equivalent decided in phase 2 (GIN to_tsvector / pg_trgm):
+-- CREATE INDEX medicines_idx_ft_barcode ON msh_draft.medicines USING gin (to_tsvector('simple', barcode));
+-- appwrite fulltext index idx_ft_toll_manufacturer on (toll_manufacturer). Postgres equivalent decided in phase 2 (GIN to_tsvector / pg_trgm):
+-- CREATE INDEX medicines_idx_ft_toll_manufacturer ON msh_draft.medicines USING gin (to_tsvector('simple', toll_manufacturer));
+CREATE INDEX medicines_idx_key_is_medcare_toll ON msh_draft.medicines (is_medcare_toll);
+CREATE INDEX medicines_idx_key_toll_manufacturer ON msh_draft.medicines (toll_manufacturer);
+CREATE INDEX medicines_idx_key_manufacturer ON msh_draft.medicines (manufacturer);
+CREATE INDEX medicines_idx_key_company_slug ON msh_draft.medicines (company_slug);
+CREATE INDEX medicines_idx_key_category ON msh_draft.medicines (category);
+CREATE INDEX medicines_idx_key_drug_class ON msh_draft.medicines (drug_class);
+CREATE INDEX medicines_idx_key_route ON msh_draft.medicines (route);
+-- skipped index idx_key_product_type: references attribute(s) not mapped to a column (product_type)
+CREATE INDEX medicines_idx_key_scientific_name ON msh_draft.medicines (scientific_name);
+CREATE INDEX medicines_idx_key_name_en ON msh_draft.medicines (name_en);
+CREATE INDEX medicines_idx_key_canonical_id ON msh_draft.medicines (canonical_id);
+-- skipped index idx_key_has_verified: references attribute(s) not mapped to a column (has_verified_dataset)
+CREATE INDEX medicines_idx_key_barcode ON msh_draft.medicines (barcode);
+CREATE INDEX medicines_idx_key_medcare_name_en ON msh_draft.medicines (is_medcare_toll, name_en);
+CREATE INDEX medicines_idx_key_mfr_name_en ON msh_draft.medicines (manufacturer, name_en);
+CREATE INDEX medicines_idx_key_company_slug_name_en ON msh_draft.medicines (company_slug, name_en);
+-- skipped index idx_key_verified_name_en: references attribute(s) not mapped to a column (has_verified_dataset, name_en)
 CREATE INDEX medicines_idx_key_search_score ON msh_draft.medicines (search_score DESC);
 CREATE INDEX medicines_idx_key_search_count_30d ON msh_draft.medicines (search_count_30d DESC);
 CREATE INDEX medicines_idx_key_completeness_score ON msh_draft.medicines (completeness_score DESC);
