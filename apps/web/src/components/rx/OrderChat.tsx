@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams } from "wouter";
-import { ID, Query } from "appwrite";
-import { execRx } from "@/lib/rx-exec";
-import { account, client, databases, storage } from "@/lib/appwrite";
+import { ID } from "appwrite";
+import { account, databases, storage } from "@/lib/appwrite";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DB, type OrderDoc, type OrderMessageDoc } from "./rx-types";
+import { DB, type OrderMessageDoc } from "./rx-types";
+import { getOrder, listOrderMessages, rxUsesAws, sendOrderMessage, watchOrderMessages } from "./rx-data";
 
 const BUCKET = import.meta.env.VITE_APPWRITE_RX_BUCKET || "prescription-images";
 
@@ -24,31 +24,28 @@ export default function OrderChat() {
       const user = await account.get();
       setMe(user.$id);
       try {
-        const order = (await databases.getDocument(DB, "orders", order_id)) as unknown as OrderDoc;
-        setRole(order.pharmacy_id === user.$id ? "pharmacy" : "user");
-        // also treat pharmacy owner match via pharmacies.owner_user_id
-        try {
-          const ph = await databases.getDocument(DB, "pharmacies", order.pharmacy_id);
-          const owner = (ph as { owner_user_id?: string; user_id?: string }).owner_user_id
-            || (ph as { user_id?: string }).user_id;
-          if (owner && owner === user.$id) setRole("pharmacy");
-        } catch {
-          /* pharmacy doc optional */
+        const order = await getOrder(order_id);
+        if (rxUsesAws()) {
+          // AWS: the server derives the caller's role from app.pharmacy_members (same rule it uses to accept messages).
+          setRole(order.my_role === "pharmacy" ? "pharmacy" : "user");
+        } else {
+          setRole(order.pharmacy_id === user.$id ? "pharmacy" : "user");
+          // also treat pharmacy owner match via pharmacies.owner_user_id
+          try {
+            const ph = await databases.getDocument(DB, "pharmacies", order.pharmacy_id);
+            const owner = (ph as { owner_user_id?: string; user_id?: string }).owner_user_id
+              || (ph as { user_id?: string }).user_id;
+            if (owner && owner === user.$id) setRole("pharmacy");
+          } catch {
+            /* pharmacy doc optional */
+          }
         }
       } catch {
         setRole("user");
       }
-      const list = await databases.listDocuments(DB, "order_messages", [
-        Query.equal("order_id", order_id),
-        Query.orderAsc("timestamp"),
-        Query.limit(100),
-      ]);
-      setRows(list.documents as unknown as OrderMessageDoc[]);
-      unsub = client.subscribe(`databases.${DB}.collections.order_messages.documents`, (ev) => {
-        const doc = ev.payload as OrderMessageDoc;
-        if (doc.order_id === order_id) {
-          setRows((cur) => (cur.some((r) => r.$id === doc.$id) ? cur : [...cur, doc]));
-        }
+      setRows(await listOrderMessages(order_id));
+      unsub = watchOrderMessages(order_id, (doc) => {
+        setRows((cur) => (cur.some((r) => r.$id === doc.$id) ? cur : [...cur, doc]));
       });
     })().catch((e) => setError(String(e.message || e)));
     return () => unsub?.();
@@ -59,20 +56,21 @@ export default function OrderChat() {
     setError(null);
     try {
       let attachments = "[]";
+      if (file && rxUsesAws()) {
+        // Chat attachments live in Appwrite Storage until Storage moves to S3 (separate PR).
+        throw new Error("Attachments are not available on this backend yet / المرفقات غير متاحة على هذا الخادم حاليًا");
+      }
       if (file) {
         const up = await storage.createFile(BUCKET, ID.unique(), file);
         attachments = JSON.stringify([up.$id]);
       }
       // Server-side: the message is shared with the patient and the pharmacy
       // team only; sender and role are derived from the verified session.
-      const sent = await execRx("rx-order-service", {
-        action: "send_message",
-        order_id,
-        message: text.trim(),
-        attachments: JSON.parse(attachments),
-      });
+      const sent = await sendOrderMessage(order_id, text.trim(), JSON.parse(attachments));
       if (!sent.success) throw new Error(sent.error || "Message not sent");
       setText("");
+      // Appwrite pushes the new row over realtime; AWS has no realtime, so reload the thread now.
+      if (rxUsesAws()) setRows(await listOrderMessages(order_id));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

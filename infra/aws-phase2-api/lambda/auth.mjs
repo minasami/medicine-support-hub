@@ -1,0 +1,120 @@
+// Pluggable caller verification for the Phase 2 API (API Gateway HTTP API v2 + Lambda REQUEST authorizer).
+//
+// AUTH_MODE selects the verifier(s), comma separated, tried in order:
+//   appwrite  Appwrite JWT from account.createJWT(), validated by GET <APPWRITE_ENDPOINT>/account.
+//             COST: one Appwrite API request per authorizer invocation (cache TTL in template.yaml cuts this).
+//             Appwrite JWTs are HS256-signed with a project secret we do not hold, so they cannot be checked offline.
+//   cognito   Cognito User Pool JWT (RS256), verified offline against the pool JWKS (one JWKS fetch per cold start).
+// Both produce the same context: { authProvider, authSubject }, where authSubject is the MedS Hub user id that owns rows
+// (the Appwrite user $id). For Cognito, users migrated from Appwrite carry it in `custom:appwrite_id`; new users use `sub`.
+// The authorizer runs OUTSIDE the VPC (it needs internet for Appwrite / JWKS) and has no database permissions.
+import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
+
+export const SUBJECT_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/;
+const BEARER_RE = /^Bearer ([A-Za-z0-9._-]{20,4096})$/;
+const deny = Object.freeze({ isAuthorized: false });
+const bearer = event => {
+  const header = event?.headers?.authorization ?? event?.headers?.Authorization ?? '';
+  return BEARER_RE.exec(header)?.[1] ?? null;
+};
+
+export const makeAppwriteVerifier = ({ fetchImpl = fetch, endpoint, project }) => async token => {
+  if (!endpoint?.startsWith('https://') || !project) return null;
+  const res = await fetchImpl(`${endpoint.replace(/\/$/, '')}/account`, {
+    headers: { 'X-Appwrite-Project': project, 'X-Appwrite-JWT': token }, signal: AbortSignal.timeout(5000), redirect: 'error',
+  });
+  if (!res.ok) return null;
+  const user = await res.json();
+  // Labels / prefs / teams are ignored: Rx pharmacy access lives in app.pharmacy_members, never in IdP claims.
+  if (user?.status !== true || typeof user.$id !== 'string' || !SUBJECT_RE.test(user.$id)) return null;
+  return { authProvider: 'appwrite', authSubject: user.$id };
+};
+
+const b64json = part => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+
+export const makeCognitoVerifier = ({ fetchImpl = fetch, region, userPoolId, clientIds, now = () => Date.now(), jwksTtlMs = 3600000 }) => {
+  const issuer = region && userPoolId ? `https://cognito-idp.${region}.amazonaws.com/${userPoolId}` : null;
+  const allowedClients = new Set(String(clientIds || '').split(',').map(s => s.trim()).filter(Boolean));
+  let keys = null, keysAt = 0;
+  const loadKeys = async force => {
+    if (!force && keys && now() - keysAt < jwksTtlMs) return keys;
+    const res = await fetchImpl(`${issuer}/.well-known/jwks.json`, { signal: AbortSignal.timeout(5000), redirect: 'error' });
+    if (!res.ok) throw new Error('jwks fetch failed');
+    const body = await res.json();
+    keys = new Map((body.keys || []).filter(k => k.kty === 'RSA' && k.kid).map(k => [k.kid, createPublicKey({ key: k, format: 'jwk' })]));
+    keysAt = now();
+    return keys;
+  };
+  return async token => {
+    if (!issuer || !allowedClients.size) return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const header = b64json(parts[0]), claims = b64json(parts[1]);
+    if (header.alg !== 'RS256' || typeof header.kid !== 'string') return null;
+    let key = (await loadKeys(false)).get(header.kid);
+    if (!key) key = (await loadKeys(true)).get(header.kid); // key rotation
+    if (!key) return null;
+    const signed = Buffer.from(`${parts[0]}.${parts[1]}`);
+    if (!cryptoVerify('RSA-SHA256', signed, key, Buffer.from(parts[2], 'base64url'))) return null;
+    const t = Math.floor(now() / 1000), skew = 60;
+    if (claims.iss !== issuer || typeof claims.exp !== 'number' || claims.exp + skew < t) return null;
+    if (typeof claims.nbf === 'number' && claims.nbf - skew > t) return null;
+    if (claims.token_use === 'id') { if (!allowedClients.has(claims.aud)) return null; }
+    else if (claims.token_use === 'access') { if (!allowedClients.has(claims.client_id)) return null; }
+    else return null;
+    const subject = claims['custom:appwrite_id'] ?? claims.sub;
+    if (typeof subject !== 'string' || !SUBJECT_RE.test(subject)) return null;
+    return { authProvider: 'cognito', authSubject: subject };
+  };
+};
+
+// verifiers: array of async token => identity|null. First non-null wins. Any error fails closed for that verifier.
+export const makeAuthorizer = ({ verifiers }) => async event => {
+  const token = bearer(event);
+  if (!token || !verifiers?.length) return deny;
+  for (const v of verifiers) {
+    try {
+      const identity = await v(token);
+      if (identity) return { isAuthorized: true, context: identity };
+    } catch { /* try next verifier; never echo token or error */ }
+  }
+  return deny;
+};
+
+export const verifiersFromEnv = (env = process.env, fetchImpl = fetch) => String(env.AUTH_MODE || 'appwrite').split(',').map(s => s.trim()).filter(Boolean).map(mode => {
+  if (mode === 'appwrite') return makeAppwriteVerifier({ fetchImpl, endpoint: env.APPWRITE_ENDPOINT, project: env.APPWRITE_PROJECT });
+  if (mode === 'cognito') return makeCognitoVerifier({ fetchImpl, region: env.COGNITO_REGION || env.AWS_REGION, userPoolId: env.COGNITO_USER_POOL_ID, clientIds: env.COGNITO_CLIENT_IDS });
+  throw new Error(`Unknown AUTH_MODE ${mode}`);
+});
+
+export class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+
+// Identity ONLY from the authorizer context (Lambda authorizer) or, if the API is later switched to the native HTTP API
+// JWT authorizer for Cognito, from its verified claims. Never from body, query or headers.
+export const identityFromEvent = event => {
+  const auth = event?.requestContext?.authorizer;
+  const lambda = auth?.lambda;
+  if (lambda && ['appwrite', 'cognito'].includes(lambda.authProvider) && typeof lambda.authSubject === 'string' && SUBJECT_RE.test(lambda.authSubject))
+    return { provider: lambda.authProvider, subject: lambda.authSubject };
+  const claims = auth?.jwt?.claims;
+  const subject = claims?.['custom:appwrite_id'] ?? claims?.sub;
+  if (claims && typeof subject === 'string' && SUBJECT_RE.test(subject)) return { provider: 'cognito', subject };
+  throw new HttpError(401, 'Authentication required');
+};
+
+// Runs work(db, subject) in one transaction with msh.subject set transaction-locally for RLS. Pooled connections
+// cannot leak identity: set_config(..., true) ends with the transaction.
+export async function withSubject(pool, event, work) {
+  const { subject } = identityFromEvent(event);
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    await db.query("SELECT set_config('msh.subject', $1, true)", [subject]);
+    const result = await work(db, subject);
+    await db.query('COMMIT');
+    return result;
+  } catch (error) {
+    try { await db.query('ROLLBACK'); } catch { /* released below */ }
+    throw error;
+  } finally { db.release(); }
+}

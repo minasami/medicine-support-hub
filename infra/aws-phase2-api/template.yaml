@@ -1,0 +1,199 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  meds-hub phase 2 API (us-east-1) - Rx, profiles and contributions writes + non-catalog reads on the phase 1 RDS instance.
+  Review only: NOT deployed. Separate stack (meds-hub-phase2-api) next to meds-hub-catalog; reuses its VPC subnets, Lambda
+  security group and RDS instance. No NAT gateway, no VPC interface endpoints, no RDS Proxy, no new database instance.
+Parameters:
+  Enabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: API Lambda answers 503 without touching the database until this is 'true'.
+  DbHost: {Type: String, Description: 'meds-hub-catalog output DbEndpoint'}
+  DbName: {Type: String, Default: medshub}
+  DbResourceId: {Type: String, Description: 'RDS DbiResourceId of meds-hub-catalog-pg (IAM database auth is already on)'}
+  Subnets: {Type: 'List<AWS::EC2::Subnet::Id>', Description: 'meds-hub-private-a and meds-hub-private-b (phase 1, no NAT)'}
+  LambdaSecurityGroup: {Type: 'AWS::EC2::SecurityGroup::Id', Description: 'phase 1 LambdaSg (DbSg already allows 5432 from it)'}
+  AuthMode:
+    Type: String
+    Default: appwrite
+    AllowedValues: [appwrite, cognito, 'appwrite,cognito']
+    Description: Which token issuers the authorizer accepts. appwrite costs one Appwrite /account call per uncached request.
+  AppwriteEndpoint: {Type: String, Default: 'https://fra.cloud.appwrite.io/v1', AllowedPattern: 'https://.*'}
+  AppwriteProject: {Type: String, Default: 6a54ac3a00272c02d6e0}
+  CognitoUserPoolId: {Type: String, Default: '', Description: 'Only for AuthMode cognito / appwrite,cognito'}
+  CognitoClientIds: {Type: String, Default: '', Description: 'Comma separated app client ids accepted (aud / client_id)'}
+  AuthorizerCacheTtl:
+    Type: Number
+    Default: 300
+    MinValue: 0
+    MaxValue: 900
+    Description: >-
+      Seconds API Gateway caches an allow/deny per Authorization header. Identity only (no roles are cached; pharmacy
+      membership is checked in the database on every request). 300 s cuts Appwrite /account calls to at most one per token per
+      5 minutes; a signed-out session's JWT keeps working for up to this long (Appwrite JWTs live 15 minutes anyway).
+  WebOrigins:
+    Type: CommaDelimitedList
+    Default: 'https://medicinesupport.app,https://www.medicinesupport.app,https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com,https://main.d3lqo1ub8r4z29.amplifyapp.com,http://localhost:5173,http://localhost:4173'
+Conditions:
+  CognitoEnabled: !Not [!Equals [!Ref AuthMode, appwrite]]
+Resources:
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole']
+      Policies:
+        - PolicyName: rds-iam-connect-app-api
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: rds-db:connect, Resource: !Sub 'arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DbResourceId}/app_api'}]}
+      Tags: [{Key: project, Value: meds-hub}]
+  AuthorizerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole']
+      Tags: [{Key: project, Value: meds-hub}]
+  ApiFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-phase2-api
+      Description: Rx / profiles / contributions API. In the phase 1 private subnets (no internet needed; talks only to RDS).
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler  # real code (dist/api.zip) pushed via update-function-code, as in phase 1
+      MemorySize: 256
+      Timeout: 15
+      Role: !GetAtt ApiRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
+      VpcConfig: {SubnetIds: !Ref Subnets, SecurityGroupIds: [!Ref LambdaSecurityGroup]}
+      Environment: {Variables: {PHASE2_API_ENABLED: !Ref Enabled, DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api}}
+      Tags: [{Key: project, Value: meds-hub}]
+  AuthorizerFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-phase2-authorizer
+      Description: Verifies the caller token (Appwrite JWT and/or Cognito JWT). Not in the VPC (needs internet); no DB access.
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler  # real code (dist/authorizer.zip) pushed via update-function-code
+      MemorySize: 128
+      Timeout: 8
+      Role: !GetAtt AuthorizerRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({isAuthorized: false});"}
+      Environment:
+        Variables:
+          AUTH_MODE: !Ref AuthMode
+          APPWRITE_ENDPOINT: !Ref AppwriteEndpoint
+          APPWRITE_PROJECT: !Ref AppwriteProject
+          COGNITO_USER_POOL_ID: !If [CognitoEnabled, !Ref CognitoUserPoolId, '']
+          COGNITO_CLIENT_IDS: !If [CognitoEnabled, !Ref CognitoClientIds, '']
+      Tags: [{Key: project, Value: meds-hub}]
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/meds-hub-phase2-api, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
+  AuthorizerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/meds-hub-phase2-authorizer, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: meds-hub-phase2-api
+      ProtocolType: HTTP
+      # Bearer tokens, no cookies: credentials stay off, origins listed explicitly.
+      CorsConfiguration:
+        AllowOrigins: !Ref WebOrigins
+        AllowCredentials: false
+        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 600
+      Tags: {project: meds-hub}
+  Authorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref HttpApi
+      Name: meds-hub-phase2-caller
+      AuthorizerType: REQUEST
+      AuthorizerPayloadFormatVersion: '2.0'
+      EnableSimpleResponses: true
+      AuthorizerResultTtlInSeconds: !Ref AuthorizerCacheTtl
+      IdentitySource: ['$request.header.Authorization']
+      AuthorizerUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthorizerFn.Arn}/invocations'
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties: {ApiId: !Ref HttpApi, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt ApiFn.Arn, PayloadFormatVersion: '2.0'}
+  RouteGETProfilesMe:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/profiles/me', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePUTProfilesMe:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'PUT /v2/profiles/me', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETTrustMe:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/trust/me', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePOSTContributions:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/contributions', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETContributionsMine:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/contributions/mine', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETContributionsId:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/contributions/{id}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETRxPrescriptions:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/rx/prescriptions', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETRxPrescriptionsId:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/rx/prescriptions/{id}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePOSTRxPrescriptionsIdItems:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/prescriptions/{id}/items', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePATCHRxPrescriptionItemsItemId:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'PATCH /v2/rx/prescription-items/{itemId}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteDELETERxPrescriptionItemsItemId:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'DELETE /v2/rx/prescription-items/{itemId}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETRxPharmacies:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/rx/pharmacies', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePOSTRxOrders:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/orders', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETRxOrdersOrderId:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/rx/orders/{orderId}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePATCHRxOrdersOrderId:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'PATCH /v2/rx/orders/{orderId}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETRxOrdersOrderIdQuotes:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/rx/orders/{orderId}/quotes', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePOSTRxOrdersOrderIdQuotes:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/orders/{orderId}/quotes', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETRxOrdersOrderIdMessages:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/rx/orders/{orderId}/messages', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePOSTRxOrdersOrderIdMessages:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/orders/{orderId}/messages', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: {ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10}
+      Tags: {project: meds-hub}
+  ApiInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ApiFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*'}
+  AuthorizerInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref AuthorizerFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/authorizers/${Authorizer}'}
+Outputs:
+  ApiUrl: {Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com', Description: 'VITE_PHASE2_API_URL'}
+  ApiFnArn: {Value: !GetAtt ApiFn.Arn}
+  AuthorizerFnArn: {Value: !GetAtt AuthorizerFn.Arn}
+  HttpApiId: {Value: !Ref HttpApi}

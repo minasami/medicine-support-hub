@@ -1,0 +1,17 @@
+{
+  "name": "msh-aws-phase2-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/rds-signer": "^3.1147.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.10",
+    "esbuild": "^0.25.0"
+  }
+}
