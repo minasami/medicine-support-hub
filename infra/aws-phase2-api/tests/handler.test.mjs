@@ -13,6 +13,7 @@ const data = r => JSON.parse(r.body).data;
 test('phase 2 API against the real migration with forced RLS', async t => {
   const sql = new PGlite();
   await sql.exec(await read('../migrations/001-app-schema.sql'));
+  await sql.exec(await read('../migrations/002-user-access.sql'));
   await sql.exec(await read('./fixture.sql'));
   // Every API query runs as the real non-owner runtime role.
   const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION app_api'); return { query: (q, p) => sql.query(q, p), release() {} }; } };
@@ -43,6 +44,16 @@ test('phase 2 API against the real migration with forced RLS', async t => {
     assert.equal(data(await h(ev('patient-b', 'GET /v2/profiles/me'))), null);
     assert.equal(data(await h(ev('patient-a', 'GET /v2/trust/me'))).trust_score, 0.8);
     assert.equal(data(await h(ev('patient-b', 'GET /v2/trust/me'))), null);
+  });
+  await t.test('access labels: own row only, read-only, no client write path', async () => {
+    const mine = data(await h(ev('patient-a', 'GET /v2/access/me')));
+    assert.deepEqual(mine.labels, ['platform_admin', 'company:eva-pharma']);
+    assert.equal(mine.prefs.role, 'reviewer');
+    assert.equal(mine.$id, 'patient-a');
+    assert.equal(data(await h(ev('patient-b', 'GET /v2/access/me'))), null, 'another user sees nothing');
+    assert.equal((await h(ev(null, 'GET /v2/access/me'))).statusCode, 401);
+    await assert.rejects(sql.query("UPDATE app.user_access SET labels='{platform_admin}'"), /permission denied/);
+    await assert.rejects(sql.query("INSERT INTO app.user_access(user_id) VALUES ('patient-b')"), /permission denied/);
   });
   await t.test('contributions: pending, owned by caller, server-side trust, private to contributor', async () => {
     let r = await h(ev('patient-a', 'POST /v2/contributions', { body: { barcode: '6221-0000-1234-5', kind: 'create_product', name_en: 'Synthetic Product' } }));
