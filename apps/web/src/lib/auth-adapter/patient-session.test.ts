@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  COGNITO_NOT_AVAILABLE,
   DELIVERY_UNAVAILABLE,
+  cognitoUnavailableError,
   OAUTH_STATE_KEY,
   callbackRedirectUri,
   clearOAuthState,
@@ -114,4 +116,12 @@ test("a fresh state is non-empty and different every time", () => {
   const b = newOAuthState();
   assert.ok(a.length >= 8);
   assert.notEqual(a, b);
+});
+
+test("the not-available error names the feature and carries a code", () => {
+  const e = cognitoUnavailableError("Changing the email address");
+  assert.equal(e.code, COGNITO_NOT_AVAILABLE);
+  assert.equal(e.name, "CognitoUnavailableError");
+  assert.match(e.message, /Changing the email address/);
+  assert.match(e.message, /not available yet/);
 });
