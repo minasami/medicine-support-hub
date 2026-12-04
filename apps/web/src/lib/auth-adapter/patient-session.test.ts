@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DELIVERY_UNAVAILABLE,
   MIRROR_TTL_SECONDS,
+  deliverySent,
+  deliveryUnavailableError,
   mirrorFromCognitoUser,
+  resetMode,
   sessionSource,
   signInRoute,
 } from "./patient-session.ts";
@@ -41,4 +45,26 @@ test("mirror: carries the Cognito subject and email, no secret, same lifetime as
 
 test("mirror: a user with no email still produces a mirror", () => {
   assert.deepEqual(mirrorFromCognitoUser({ id: "sub-2" }, 0).user, { id: "sub-2", email: "" });
+});
+
+test("reset mode: a link on appwrite and both, a code on cognito", () => {
+  assert.equal(resetMode("appwrite"), "link");
+  assert.equal(resetMode("both"), "link");
+  assert.equal(resetMode("cognito"), "code");
+});
+
+test("delivery counts only when Cognito named a destination", () => {
+  assert.equal(deliverySent({ destination: "a***@b.c", medium: "EMAIL" }), true);
+  assert.equal(deliverySent({ medium: "EMAIL" }), true);
+  assert.equal(deliverySent({}), false);
+  assert.equal(deliverySent(undefined), false);
+  assert.equal(deliverySent(null), false);
+});
+
+test("the delivery-unavailable error carries a code the screens can check", () => {
+  const reset = deliveryUnavailableError("reset");
+  assert.equal(reset.code, DELIVERY_UNAVAILABLE);
+  assert.equal(reset.name, "DeliveryUnavailableError");
+  assert.match(reset.message, /reset code/);
+  assert.match(deliveryUnavailableError("signup").message, /confirmation code/);
 });
