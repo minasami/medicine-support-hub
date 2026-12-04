@@ -335,6 +335,8 @@ export function AppRouter() {
         <Route path="/formulas" component={BabyFormulasPage} />
         <Route path="/patient-auth" component={PatientAuthPage} />
         <Route path="/login" component={PatientAuthPage} />
+        {/* /signup is the address a new visitor is given; it opens the same page on the sign-up tab. */}
+        <Route path="/signup" component={PatientAuthPage} />
         <Route path="/reset-password" component={ResetPasswordPage} />
         <Route path="/auth/callback" component={AuthCallbackPage} />
         <Route path="/account" component={AccountPage} />
