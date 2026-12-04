@@ -2,6 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DELIVERY_UNAVAILABLE,
+  OAUTH_STATE_KEY,
+  callbackRedirectUri,
+  clearOAuthState,
+  newOAuthState,
+  parseCallbackParams,
+  readOAuthState,
+  saveOAuthState,
+  stateMatches,
   MIRROR_TTL_SECONDS,
   deliverySent,
   deliveryUnavailableError,
@@ -67,4 +75,43 @@ test("the delivery-unavailable error carries a code the screens can check", () =
   assert.equal(reset.name, "DeliveryUnavailableError");
   assert.match(reset.message, /reset code/);
   assert.match(deliveryUnavailableError("signup").message, /confirmation code/);
+});
+
+test("the callback path is fixed, whatever the origin", () => {
+  assert.equal(callbackRedirectUri("https://medicinesupport.app"), "https://medicinesupport.app/auth/callback");
+  assert.equal(callbackRedirectUri("https://medicinesupport.app/"), "https://medicinesupport.app/auth/callback");
+});
+
+test("callback params are read as code, error and state, and nothing else", () => {
+  assert.deepEqual(parseCallbackParams("?code=abc&state=st1"), { code: "abc", error: undefined, state: "st1" });
+  assert.deepEqual(parseCallbackParams("code=abc"), { code: "abc", error: undefined, state: undefined });
+  assert.deepEqual(parseCallbackParams("?error=access_denied"), { code: undefined, error: "access_denied", state: undefined });
+  assert.deepEqual(parseCallbackParams(""), { code: undefined, error: undefined, state: undefined });
+  assert.deepEqual(parseCallbackParams("?code=%20%20&state=%20"), { code: undefined, error: undefined, state: undefined });
+});
+
+test("state must match exactly; a missing side refuses", () => {
+  assert.equal(stateMatches("st1", "st1"), true);
+  assert.equal(stateMatches("st1", "st2"), false);
+  assert.equal(stateMatches("st1", undefined), false);
+  assert.equal(stateMatches(null, "st1"), false);
+  assert.equal(stateMatches("", ""), false);
+});
+
+test("the state survives a storage round trip and is cleared", () => {
+  const m = new Map<string, string>();
+  const storage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  assert.equal(readOAuthState(storage), null);
+  saveOAuthState(storage, "st1");
+  assert.equal(m.get(OAUTH_STATE_KEY), "st1");
+  assert.equal(readOAuthState(storage), "st1");
+  clearOAuthState(storage);
+  assert.equal(readOAuthState(storage), null);
+});
+
+test("a fresh state is non-empty and different every time", () => {
+  const a = newOAuthState();
+  const b = newOAuthState();
+  assert.ok(a.length >= 8);
+  assert.notEqual(a, b);
 });
