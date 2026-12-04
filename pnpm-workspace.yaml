@@ -22,22 +22,22 @@ catalog:
   '@replit/vite-plugin-dev-banner': ^0.1.1
   '@replit/vite-plugin-runtime-error-modal': ^0.0.6
   '@tailwindcss/vite': ^4.3.5
-  '@tanstack/react-query': ^5.107.1
-  '@types/node': ^26.6.6
-  '@types/react': ^19.3.0
+  '@tanstack/react-query': ^5.108.4
+  '@types/node': ^26.6.11
+  '@types/react': ^19.3.3
   '@types/react-dom': ^19.3.0
   '@vitejs/plugin-react': ^6.3.0
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
   drizzle-orm: ^0.45.2
-  framer-motion: ^14.10.1
-  lucide-react: ^1.71.0
+  framer-motion: ^14.14.0
+  lucide-react: ^1.85.0
   react: 19.3.1
   react-dom: 19.3.1
-  tailwind-merge: ^3.7.0
+  tailwind-merge: ^3.7.2
   tailwindcss: ^4.3.5
   tsx: ^4.21.0
-  vite: ^8.3.7
+  vite: ^8.4.0
   wouter: ^3.13.0
   zod: 4.6.7
 
