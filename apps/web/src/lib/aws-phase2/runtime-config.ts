@@ -13,6 +13,37 @@
 export type AuthBackend = "appwrite" | "cognito" | "both";
 
 export const AUTH_BACKEND_CACHE_KEY = "msh.authBackend.v1";
+export const STORAGE_CONFIG_CACHE_KEY = "msh.storageConfig.v1";
+
+/** Storage switch served by the same /config response. Every key is optional: a missing one keeps the build-time value. */
+export type StorageRuntimeConfig = {
+  storageBackend?: "appwrite" | "aws";
+  storageBackendOverrides?: string;
+  storageApiEndpoint?: string;
+};
+
+export function parseStorageRuntimeConfig(input: unknown): StorageRuntimeConfig {
+  const out: StorageRuntimeConfig = {};
+  if (!input || typeof input !== "object" || Array.isArray(input)) return out;
+  const raw = input as Record<string, unknown>;
+  const backend = String(raw.storageBackend ?? "").trim().toLowerCase();
+  if (backend === "appwrite" || backend === "aws") out.storageBackend = backend;
+  const overrides = raw.storageBackendOverrides;
+  if (typeof overrides === "string" && overrides.trim()) out.storageBackendOverrides = overrides.trim();
+  const endpoint = String(raw.storageApiEndpoint ?? "").trim().replace(/\/+$/, "");
+  if (endpoint.startsWith("https://")) out.storageApiEndpoint = endpoint;
+  return out;
+}
+
+/** Last storage switch the browser saw, or {} before the first successful fetch. Never throws. */
+export function currentStorageConfig(storage?: StorageLike | null): StorageRuntimeConfig {
+  try {
+    const raw = storage?.getItem(STORAGE_CONFIG_CACHE_KEY);
+    return raw ? parseStorageRuntimeConfig(JSON.parse(raw)) : {};
+  } catch {
+    return {};
+  }
+}
 
 export function parseAuthBackend(raw: unknown): AuthBackend | null {
   if (typeof raw !== "string") return null;
