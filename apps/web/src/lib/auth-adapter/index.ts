@@ -16,6 +16,8 @@ const storage = typeof localStorage !== "undefined" ? localStorage : null;
 const buildDefault = env.VITE_AUTH_BACKEND_DEFAULT;
 const clientId = typeof env.VITE_COGNITO_CLIENT_ID === "string" ? env.VITE_COGNITO_CLIENT_ID.trim() : "";
 const region = typeof env.VITE_COGNITO_REGION === "string" && env.VITE_COGNITO_REGION.trim() ? env.VITE_COGNITO_REGION.trim() : "us-east-1";
+/** Hosted UI base URL, needed only for federated (Google) sign-in: https://<DomainPrefix>.auth.<region>.amazoncognito.com */
+const hostedDomain = typeof env.VITE_COGNITO_DOMAIN === "string" ? env.VITE_COGNITO_DOMAIN.trim() : "";
 
 let backend: AuthBackend = currentAuthBackend({ buildDefault, storage });
 
@@ -30,7 +32,7 @@ export const authBackend = (): AuthBackend => backend;
 export const authSession = createAuthSession({
   backend: authBackend,
   storage,
-  cognito: clientId ? { region, clientId } : null,
+  cognito: clientId ? { region, clientId, domain: hostedDomain || undefined } : null,
   appwriteJwt: async () => (await account.createJWT()).jwt,
 });
 
