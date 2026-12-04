@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "MedS Hub",
-  "short_name": "Medicine Hub",
+  "short_name": "MedS Hub",
   "description": "Connected medicine encyclopedia, company portfolios, patient support, pharmacy operations, healthcare collaboration, learning, and verified marketplace intelligence.",
   "start_url": "/medicines?source=pwa",
   "scope": "/",
