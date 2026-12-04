@@ -129,3 +129,36 @@ a shell with AWS CLI credentials (see `infra/aws-search-aliases/enable.sh` and
 `lambda:UpdateFunctionCode` scoped to the phase-2 functions, or supply a deploy credential to the
 shell. Until then a config change is code-merged and inert: the Lambda keeps serving its previous
 code, and `/config` keeps returning the last value it knew.
+
+## Auth move: what is wired, what is unreachable, and the three things that unblock it
+
+State after the 2026-12-04 evening work, on `main`:
+
+| PR | Commit | What it does |
+| --- | --- | --- |
+| #446 | `d70b722` | Session read, sign-in and sign-out decide their source from the runtime switch (`appwrite`, `cognito`, `both`). `appwrite` is the old code path. |
+| #447 | `c6172c8` | Sign-up and password reset go through the adapter. `cognito` uses the emailed 6-digit code (`ForgotPassword` / `ConfirmForgotPassword`); `both` keeps the Appwrite link. |
+| #448 | `e0d569d` | Google sign-in through Cognito: hosted-UI `/oauth2/authorize`, the authorization-code exchange against `<domain>/oauth2/token`, and the `/auth/callback` route with a state check. |
+
+All of it sits behind the same switch as `GET /config`. With the switch on `appwrite` (the default, and the only value deployed today) nothing in the app changes behaviour.
+
+### What is wired but unreachable today
+
+- **Reset and sign-up codes.** The calls are correct and unit-tested, but no email can be delivered: the SES account is in the sandbox with no verified identity, and the pool's recovery mechanism is `verified_email`. A user whose address was never verified cannot complete a code reset even once mail works.
+- **Google sign-in.** The authorize URL, the code exchange and the callback all exist, but there is no Google identity provider on the pool, no hosted domain, and `VITE_COGNITO_DOMAIN` is unset. With no domain, `signInWithGoogle` sends the user to `/patient-auth?...&oauth=unavailable` and the callback refuses anything without a valid state.
+- **The `/config` Lambda change** (the storage switch from #445) is merged but not deployed; the running Lambda still has the old code.
+
+Nothing in these paths reports success it did not get: sign-up and the reset request raise `delivery_unavailable` and the screens say nothing was sent when Cognito returns no delivery destination.
+
+### The three things that unblock it, and what each one unblocks
+
+1. **An AWS credential that can update Lambda code.** Needs `lambda:UpdateFunctionCode` on `meds-hub-phase2-config` in account `243894880675` (us-east-1). The only GitHub OIDC role in the repo is `meds-hub-gh-amplify-deploy`, which is Amplify-only, so every Lambda push so far came from a shell with AWS CLI credentials. Unblocks: deploying the `/config` Lambda so the storage and auth switches can be flipped without a rebuild.
+2. **SES: a verified sending identity plus production access.** Account `243894880675`, us-east-1: currently in the sandbox, 200 emails per 24h, 1 per second, zero verified identities. Needs a verified domain (or address) and a production-access request from the account owner. Unblocks: reset codes, sign-up confirmation codes, and the forced reset for imported users. Until then the only working sender is Cognito's built-in one at roughly 50 emails a day, which is enough for a pilot, not for the user base.
+3. **The Google OAuth client id and secret, plus a hosted-domain prefix.** The pair lives in the Google Cloud project that owns the existing client; it is not in this repo and the Appwrite console that holds it is blocked. Two console changes go with it: add `https://<DomainPrefix>.auth.us-east-1.amazoncognito.com/oauth2/idpresponse` as an authorized redirect URI in Google, and set `CallbackUrls` on the stack to include `https://medicinesupport.app/auth/callback` (already the default, and now a route that exists). Unblocks: Google sign-in end to end, once `VITE_COGNITO_DOMAIN` is set to `https://<DomainPrefix>.auth.us-east-1.amazoncognito.com` at build time. Stack parameters: `GoogleClientId`, `GoogleClientSecret`, `DomainPrefix` in `infra/aws-auth/cognito.yaml`.
+
+### Pool facts worth remembering
+
+- `UsernameAttributes: [email]`, `AutoVerifiedAttributes: [email]`: a new account needs a confirmation code before first sign-in.
+- `AccountRecoverySetting` is `verified_email` only.
+- The schema has `email` and `custom:appwrite_id` only, so full name and phone stay in the profile row, not in Cognito.
+- Imported users land in `RESET_REQUIRED`: the first sign-in throws `PasswordResetRequiredException` and the app sends them to the code reset flow.
