@@ -1,57 +1,39 @@
-# Auth cutover: what changes if the Appwrite block is lifted
+# Auth cutover: the route we are not taking
 
-Status: plan only, written Dec 4 while the Appwrite projects are blocked. Nothing here is deployed.
+Status: record of a rejected option. This is not the plan. The plan is the forced-reset path in `DATA-MOVE-PLAN.md`.
 
-## The question this answers
+## Decision
 
-Appwrite support says the block stays while the organization is on the Education plan, and that upgrading to Pro (USD 40/month for both projects) lifts the block and makes the data exportable, with users carried over "with their passwords intact".
+On Dec 4 the Appwrite projects were blocked for commercial use on the Education plan. Support offered one route back: upgrade to Pro at USD 40/month, which would lift the block and make the data exportable.
 
-If that upgrade is paid for, the forced-reset assumption in `DATA-MOVE-PLAN.md` stops being the primary path. This document records what actually changes, and what still does not work.
+The owner decided not to pay. So:
 
-## What Pro unlocks (documented)
+- the block stays, and nothing is exportable from that project;
+- the old accounts, collections and files are gone for our purposes;
+- anyone who comes back signs up again on the new stack;
+- password preservation is not available, because it required the old auth service to stay reachable during cutover.
 
-- The block is lifted on both projects, so the app's reads stop returning `general_resource_blocked` and the data becomes exportable.
-- Database backups become available on Pro, with a daily backup policy: <https://appwrite.io/docs/products/databases/backups>
-- The Users API is usable with an API key, enough to list every user with their id, email, name and verification state: <https://appwrite.io/docs/products/auth/users>
+This document exists so that nobody re-opens the question without the facts.
 
-## What it does not unlock
+## Why the tempting route does not work anyway
 
-Password hashes are not part of either route. The Users API manages users; it does not return stored password material, and a Pro backup is a database backup that restores into Appwrite. So "passwords intact" holds for an Appwrite-to-Appwrite move, not for a move into Cognito.
+The support reply suggested users could be carried over "with their passwords intact". That is true for a move between two projects of the same service, not for a move onto AWS:
 
-That decides the shape of the migration: hashes cannot be bulk-imported into Cognito, and the plan must not assume they can.
+- the users API of that service manages users but does not return stored password material;
+- a Pro backup is a database backup that restores back into that service;
+- so there were never hashes to import into Cognito.
 
-## The route that does preserve passwords
+The only password-preserving shape was a Cognito Migrate user Lambda trigger that verifies a password against the old auth service at first sign-in (<https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-import-using-lambda.html>). That needs the old service reachable for the whole cutover window, and it will not be. Even with the upgrade it had open gaps: the documented trigger covers password sign-in, so MFA-enabled accounts had no equivalent path, and the Account API rate limits at launch volume were unknown.
 
-Amazon Cognito has a Migrate user Lambda trigger: on a user's first sign-in, Cognito calls the Lambda with the submitted username and password, the Lambda checks them against the old directory, and returns the user's attributes for Cognito to store. Source: <https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-import-using-lambda.html>
+## What the real plan is
 
-Applied here:
+- New accounts on Cognito, created by signing up again (#447 covers sign-up and reset, and is honest when no mail can be sent).
+- Anyone returning from the old system signs up fresh; there is no account linkage to preserve, because no record of those accounts is reachable.
+- The reset flow stays as it is: it is a normal account flow now, not a migration tool.
+- Everything else - documents, files, teams, functions - lands on AWS per `DATA-MOVE-PLAN.md`.
 
-1. Keep the Appwrite project reachable for a cutover window (the Pro month).
-2. The Lambda verifies the password by asking Appwrite to create a session with the submitted credentials. Success means the password was right; no hash ever leaves Appwrite.
-3. On success the Lambda returns the user's attributes; Cognito creates the user with the password the user just typed.
-4. Users who sign in during the window keep their password and never see a reset.
-5. Users who do not sign in during the window fall back to the reset flow already built in #447, which is honest when no mail can be sent.
+## What this costs us
 
-Two constraints from the AWS documentation that touch client code:
-
-- the app client must enable `USER_PASSWORD_AUTH` or `ADMIN_USER_PASSWORD_AUTH`, because Cognito needs the plaintext password to hand to the Lambda; the default `USER_SRP_AUTH` flow hides it from the function.
-- the Lambda needs outbound access to the Appwrite endpoint and an Appwrite key scoped to the verification call.
-
-## What this changes in DATA-MOVE-PLAN.md
-
-| Area | Forced reset (today) | If Pro is paid |
-| --- | --- | --- |
-| Users | bulk import plus forced email reset for everyone | migrate on first sign-in; reset only for users who never return in the window |
-| Password hashes | unavailable, not needed | still unavailable, not needed |
-| Mail (SES) | reset mail needs a verified identity and production access | still needed, but only for the fallback path |
-| Documents, files, teams | export blocked | exportable; the mapping in `DATA-MOVE-PLAN.md` stands |
-| Cutover window | none, nothing to cut over from | one Pro month, extendable |
-
-## Open questions before anyone commits to a cutover date
-
-- What does the trigger do for a user with MFA enabled? The documented trigger covers password sign-in, and an MFA step in the old system has no equivalent in the new one without extra work. This is the one that can silently lock people out.
-- Does Appwrite's Account API accept session-create calls from a Lambda at the rate a launch produces, and what are its limits?
-- How do disabled or unverified Appwrite accounts behave when the trigger fires?
-- Does the Pro month have to cover the tail of users who sign in late?
-
-None of these are answered by the support reply, and each one changes how long the Appwrite subscription has to stay live.
+- Returning users lose their history unless they re-enter it.
+- Support has to explain "sign up again" rather than "your password still works".
+- Any feature that assumed an existing user id from the old system must not assume it exists.
