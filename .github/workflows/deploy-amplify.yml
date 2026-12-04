@@ -1,10 +1,20 @@
 name: Deploy web to AWS Amplify (meds-hub-web)
 
-# Manual Amplify deploy via GitHub OIDC (no stored AWS keys). Builds with production settings and
-# deploys to Amplify app meds-hub-web, branch `main` (default domain only; no custom domain attached).
-# Runs on push to main, on manual dispatch, or on aws/phase1 pushes whose commit message contains [amplify-deploy].
+# Amplify deploy via GitHub OIDC (no stored AWS keys). Builds with production settings and deploys to
+# Amplify app meds-hub-web, branch `main` (default domain only; no custom domain attached).
+#
+# Runs on every push to main, on manual dispatch, or on a push whose commit message contains
+# [amplify-deploy]. A push to main deploys both matrix entries from the same commit: `main` with
+# production settings (offline catalog on) and `aws-phase1` with the offline catalog off, so every
+# search goes to the AWS API.
+#
+# The job builds from source before it uploads anything, so a broken build fails here and the host
+# keeps its previous deployment. Type errors are gated separately by the Quality workflow, which runs
+# on the same commit.
 on:
-  # Automatic deploys are off: the Amplify copy is a duplicate of the live site on a host the privacy policy has to name.
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
