@@ -95,8 +95,8 @@ export function noticeText(failure: BackendFailure): { en: string; ar: string; r
   switch (failure) {
     case "blocked":
       return {
-        en: "This section is temporarily unavailable. Your data is safe, and nothing was saved.",
-        ar: "هذا القسم غير متاح مؤقتاً. بياناتك سليمة ولم يتم حفظ أي شيء.",
+        en: "This section is temporarily unavailable. Nothing was changed.",
+        ar: "هذا القسم غير متاح مؤقتاً. لم يتغيّر أي شيء.",
         retryEn: "Try again",
         retryAr: "حاول مرة أخرى",
       };
