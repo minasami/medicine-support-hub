@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SERVICE_CATEGORIES, categorizeRequest, type ServiceCategory } from "@/lib/marketplace/rules";
 import { createRequest, listListings, me, myRequests, type ListingDoc, type RequestDoc } from "@/lib/marketplace/api";
+import { BackendUnavailableNotice } from "@/components/backend-unavailable";
+import { isBackendUnavailable, type BackendFailure } from "@/lib/backend-availability";
 import { MarketDisclaimer, ReportButton, useCategoryLabel, useStatusLabel } from "./shared";
 
 export default function MarketplaceHome() {
@@ -22,9 +24,14 @@ export default function MarketplaceHome() {
   const [preferred, setPreferred] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [backendFailure, setBackendFailure] = useState<BackendFailure | null>(null);
 
   useEffect(() => {
-    listListings().then(setListings).catch(() => {});
+    listListings()
+      .then(setListings)
+      .catch((cause) => {
+        if (isBackendUnavailable(cause)) setBackendFailure(cause.failure);
+      });
     me()
       .then(async (u) => {
         setUid(u.id);
@@ -112,7 +119,8 @@ export default function MarketplaceHome() {
 
       <section className="space-y-2">
         <h2 className="font-semibold">{t("Available services", "الخدمات المتاحة")}</h2>
-        {listings.length === 0 && <p className="text-sm text-muted-foreground">{t("No listings yet.", "لا توجد خدمات بعد.")}</p>}
+        {backendFailure && <BackendUnavailableNotice failure={backendFailure} />}
+        {!backendFailure && listings.length === 0 && <p className="text-sm text-muted-foreground">{t("No listings yet.", "لا توجد خدمات بعد.")}</p>}
         {listings.map((l) => (
           <div key={l.$id} className="flex items-start justify-between rounded-md border p-2 text-sm">
             <div>
