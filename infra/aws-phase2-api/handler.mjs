@@ -69,6 +69,10 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             ON CONFLICT (user_id) DO UPDATE SET display_name=EXCLUDED.display_name RETURNING *`, [me, name]));
           break;
         }
+        case 'GET /v2/access/me':
+          // Labels and prefs that used to live on the Appwrite account. Read-only, own row only (RLS). Navigation hint, not authorization.
+          result = toDoc(await one('SELECT user_id, email, labels, prefs, created_at, updated_at FROM app.user_access WHERE user_id=$1', [me]), 'user_id') ?? null;
+          break;
         case 'GET /v2/trust/me':
           result = toDoc(await one('SELECT * FROM app.user_trust WHERE user_id=$1', [me]), 'user_id') ?? null;
           break;
@@ -247,7 +251,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
 };
 
 export const ROUTES = Object.freeze([
-  'GET /v2/profiles/me', 'PUT /v2/profiles/me', 'GET /v2/trust/me',
+  'GET /v2/profiles/me', 'PUT /v2/profiles/me', 'GET /v2/trust/me', 'GET /v2/access/me',
   'POST /v2/contributions', 'GET /v2/contributions/mine', 'GET /v2/contributions/{id}',
   'GET /v2/rx/prescriptions', 'GET /v2/rx/prescriptions/{id}', 'POST /v2/rx/prescriptions/{id}/items',
   'PATCH /v2/rx/prescription-items/{itemId}', 'DELETE /v2/rx/prescription-items/{itemId}',

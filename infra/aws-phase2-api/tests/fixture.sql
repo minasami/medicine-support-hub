@@ -5,3 +5,6 @@ INSERT INTO app.prescriptions(id,user_id,status,confidence_score) VALUES ('rxA1'
 INSERT INTO app.prescription_items(id,prescription_id,drug_name,suggested_dose,confidence) VALUES
  ('itemA1','rxA1','Test Drug One','1 tab',0.95),('itemA2','rxA1','Test Drug Two','',0.4),('itemB1','rxB1','Test Drug Three','',0.7);
 INSERT INTO app.user_trust(user_id,trust_score,approved_count) VALUES ('patient-a',0.8,3);
+SET ROLE app_owner;
+INSERT INTO app.user_access(user_id,email,labels,prefs) VALUES ('patient-a','a@example.test','{platform_admin,company:eva-pharma}','{"role":"reviewer"}');
+RESET ROLE;
