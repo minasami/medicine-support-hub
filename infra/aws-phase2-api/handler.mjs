@@ -126,7 +126,27 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           };
           status = 201; break;
         }
+        case 'GET /v2/rx/consents': {
+          const row = await one('SELECT records FROM app.rx_consents WHERE user_id=$1', [me]);
+          result = { granted: !!row, records: row ? row.records : [] };
+          break;
+        }
+        case 'PUT /v2/rx/consents': {
+          const b = body(['version']);
+          const version = text(b.version, 32);
+          const at = new Date().toISOString();
+          const records = ['prescription_processing', 'cross_border_transfer'].map(type => ({ type, version, timestamp: at }));
+          await one(`INSERT INTO app.rx_consents(user_id,records) VALUES($1,$2::jsonb)
+            ON CONFLICT (user_id) DO UPDATE SET records=EXCLUDED.records RETURNING user_id`, [me, JSON.stringify(records)]);
+          result = { granted: true, records };
+          break;
+        }
+        case 'DELETE /v2/rx/consents':
+          await db.query('DELETE FROM app.rx_consents WHERE user_id=$1', [me]);
+          result = { granted: false, records: [] };
+          break;
         case 'POST /v2/rx/prescriptions': {
+          if (!(await one('SELECT 1 AS ok FROM app.rx_consents WHERE user_id=$1', [me]))) fail(403, 'Consent is required before uploading a prescription');
           const b = body(['image_key', 'text', 'ocr_source', 'reviewer_optin']);
           const key = text(b.image_key, 256);
           // The key must be one this caller could have been given: their own folder, our own file name shape.
@@ -185,6 +205,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           result = (await all('SELECT id,name,lat,lng,address,is_active,created_at,updated_at FROM app.pharmacies WHERE is_active ORDER BY name, id LIMIT $1', [limit(100, 100)])).map(r => toDoc(r));
           break;
         case 'POST /v2/rx/orders': {
+          if (!(await one('SELECT 1 AS ok FROM app.rx_consents WHERE user_id=$1', [me]))) fail(403, 'Consent is required before sending an order');
           const b = body(['prescription_id', 'pharmacy_id', 'items']);
           const rxId = docId(b.prescription_id, 'prescription_id'), pharmacyId = docId(b.pharmacy_id, 'pharmacy_id');
           const rx = await one('SELECT id,user_id FROM app.prescriptions WHERE id=$1', [rxId]);
@@ -294,6 +315,7 @@ export const ROUTES = Object.freeze([
   'POST /v2/rx/uploads/presign', 'POST /v2/rx/prescriptions',
   'GET /v2/rx/prescriptions', 'GET /v2/rx/prescriptions/{id}', 'POST /v2/rx/prescriptions/{id}/items',
   'PATCH /v2/rx/prescription-items/{itemId}', 'DELETE /v2/rx/prescription-items/{itemId}',
+  'GET /v2/rx/consents', 'PUT /v2/rx/consents', 'DELETE /v2/rx/consents',
   'GET /v2/rx/pharmacies', 'GET /v2/rx/orders', 'POST /v2/rx/orders', 'GET /v2/rx/orders/{orderId}', 'PATCH /v2/rx/orders/{orderId}',
   'GET /v2/rx/orders/{orderId}/quotes', 'POST /v2/rx/orders/{orderId}/quotes',
   'GET /v2/rx/orders/{orderId}/messages', 'POST /v2/rx/orders/{orderId}/messages',
