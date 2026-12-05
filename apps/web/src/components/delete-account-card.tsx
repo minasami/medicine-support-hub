@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CircleExclamationPoint, Trash } from "lucide-react";
 import { ExecutionMethod } from "appwrite";
 import { account, functions } from "@/lib/appwrite";
-import { authBackend } from "@/lib/auth-adapter";
+import { authBackend, authSession } from "@/lib/auth-adapter";
 import { phase2 } from "@/lib/aws-phase2/client";
 import { useLanguage } from "@/lib/i18n";
 import {
@@ -42,7 +42,7 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
     setError(null);
     const outcome =
       authBackend() === "cognito"
-        ? await requestAwsAccountDeletion((path, init) => phase2().request(path, init), confirm)
+        ? await requestAwsAccountDeletion((path, init) => phase2().request(path, init), () => authSession.deleteCognitoUser(), confirm)
         : await requestAccountDeletion(
             {
               createJWT: () => account.createJWT(),

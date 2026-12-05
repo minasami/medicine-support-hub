@@ -52,9 +52,6 @@ Resources:
         # Added to this role's own policy list, not a new managed policy.
         - PolicyName: prescription-images
           PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['s3:PutObject', 's3:GetObject', 's3:DeleteObject'], Resource: !Sub '${RxImageBucket.Arn}/*'}, {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt RxImageBucket.Arn, Condition: {StringLike: {'s3:prefix': 'rx/*'}}}]}
-        # Delete my account: find the caller's Cognito user by sub and delete it. Scoped to this user pool only.
-        - PolicyName: delete-own-cognito-user
-          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['cognito-idp:ListUsers', 'cognito-idp:AdminDeleteUser'], Resource: !If [CognitoEnabled, !Sub 'arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}', !Sub 'arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/none']}]}
       Tags: [{Key: project, Value: meds-hub}]
   AuthorizerRole:
     Type: AWS::IAM::Role
@@ -150,7 +147,7 @@ Resources:
       Role: !GetAtt ApiRole.Arn
       Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
       VpcConfig: {SubnetIds: !Ref Subnets, SecurityGroupIds: [!Ref LambdaSecurityGroup]}
-      Environment: {Variables: {PHASE2_API_ENABLED: !Ref Enabled, DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api, RX_IMAGE_BUCKET: !Ref RxImageBucket, COGNITO_USER_POOL_ID: !If [CognitoEnabled, !Ref CognitoUserPoolId, '']}}
+      Environment: {Variables: {PHASE2_API_ENABLED: !Ref Enabled, DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api, RX_IMAGE_BUCKET: !Ref RxImageBucket}}
       Tags: [{Key: project, Value: meds-hub}]
   AuthorizerFn:
     Type: AWS::Lambda::Function
@@ -170,7 +167,6 @@ Resources:
           AUTH_MODE_PARAM: /meds-hub/auth-backend
           APPWRITE_ENDPOINT: !Ref AppwriteEndpoint
           APPWRITE_PROJECT: !Ref AppwriteProject
-          COGNITO_USER_POOL_ID: !If [CognitoEnabled, !Ref CognitoUserPoolId, '']
           COGNITO_CLIENT_IDS: !If [CognitoEnabled, !Ref CognitoClientIds, '']
       Tags: [{Key: project, Value: meds-hub}]
   ConfigLogs:

@@ -1,7 +1,7 @@
-// The two parts of "delete my account" that live outside the database: the patient's prescription images in S3 and the
-// Cognito user. The AWS SDK clients come with the Lambda nodejs22.x runtime (kept external in build.mjs) and load on first use.
-export const makeEraser = ({ bucket = process.env.RX_IMAGE_BUCKET, userPoolId = process.env.COGNITO_USER_POOL_ID, region = process.env.AWS_REGION || 'us-east-1' } = {}) => ({
-  configured: Boolean(bucket && userPoolId),
+// The part of "delete my account" that lives outside the database: the patient's prescription images in S3. (The Cognito user is
+// deleted by the browser: this Lambda is in the VPC with no route to Cognito.) The AWS SDK clients come with the Lambda nodejs22.x runtime (kept external in build.mjs) and load on first use.
+export const makeEraser = ({ bucket = process.env.RX_IMAGE_BUCKET, region = process.env.AWS_REGION || 'us-east-1' } = {}) => ({
+  configured: Boolean(bucket),
   // Every object under rx/<subject>/ (the only prefix the presign route hands out). Throws if any delete fails.
   async deleteImages(subject) {
     const { S3Client, ListObjectsV2Command, DeleteObjectsCommand } = await import('@aws-sdk/client-s3');
@@ -18,14 +18,5 @@ export const makeEraser = ({ bucket = process.env.RX_IMAGE_BUCKET, userPoolId = 
       token = page.IsTruncated ? page.NextContinuationToken : undefined;
     } while (token);
     return deleted;
-  },
-  // The subject is the Cognito `sub` for every user created on Cognito (no Appwrite-migrated users exist). A user that is
-  // already gone counts as deleted: an earlier attempt may have removed it before failing to answer.
-  async deleteUser(subject) {
-    const { CognitoIdentityProviderClient, ListUsersCommand, AdminDeleteUserCommand } = await import('@aws-sdk/client-cognito-identity-provider');
-    const cognito = new CognitoIdentityProviderClient({ region });
-    const found = await cognito.send(new ListUsersCommand({ UserPoolId: userPoolId, Filter: `sub = "${subject}"`, Limit: 2 }));
-    for (const u of found.Users ?? []) await cognito.send(new AdminDeleteUserCommand({ UserPoolId: userPoolId, Username: u.Username }));
-    return (found.Users ?? []).length;
   },
 });
