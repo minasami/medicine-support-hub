@@ -127,6 +127,26 @@ never finish signing up, so the pool gets a PreSignUp trigger that confirms the 
 - Wiring: create the stack, then attach `PreSignUpFnArn` (stack output) as the user pool's PreSignUp
   trigger. Until it is attached, the pool behaves exactly as it does today.
 
+## Applying `migrations/001-app-schema.sql`
+
+Applied 2026-12-05 as the RDS master user through `meds-hub-catalog-loader` with `{"admin":true,"sql":...}`,
+the same route `infra/aws-search-aliases/enable.sh` uses: deploy `meds-hub-catalog` with
+`EnableSecretsEndpoint=true`, run the SQL, then set it back to `false` (the endpoint is deleted again,
+so nothing is left billing).
+
+One thing the migration needs first: RDS's master user is not a superuser, so `CREATE SCHEMA app
+AUTHORIZATION app_owner` fails with `must be able to SET ROLE "app_owner"` unless the master is a
+member of that role. The sequence that works, once, before the migration:
+
+```sql
+CREATE ROLE app_owner NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+CREATE ROLE app_api LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+GRANT app_owner TO current_user;   -- the master user, as it runs the statement
+```
+
+The migration's own role checks still pass afterwards: they look for members *of* `app_api` and
+`app_owner`, and this adds a membership *in* `app_owner` for the master only.
+
 ## The other stack called `meds-hub-phase2`
 
 There is a stack `meds-hub-phase2` in account 243894880675 (created 2026-10-11, before this one) that
