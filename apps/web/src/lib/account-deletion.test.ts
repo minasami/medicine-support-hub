@@ -140,14 +140,27 @@ test("B2B pilot deletion items appear on the public page only behind the pilot f
   assert.match(page, /b2bPilotEnabled\(\) \? B2B_RETAINED_ITEMS/);
 });
 
-test("AWS deletion: success only on deleted:true, every failure is reported", async () => {
+test("AWS deletion: success only when the data call and the sign-in delete both succeed", async () => {
   const calls: unknown[] = [];
-  const ok = await requestAwsAccountDeletion(async (p, i) => { calls.push([p, i]); return { deleted: true }; }, "DELETE");
-  assert.deepEqual(ok, { ok: true });
+  let signIn = 0;
+  const okReq = async (p: string, i: unknown) => { calls.push([p, i]); return { deleted: true }; };
+  const okSign = async () => { signIn++; };
+  assert.deepEqual(await requestAwsAccountDeletion(okReq, okSign, "DELETE"), { ok: true });
   assert.deepEqual(calls, [["/v2/account", { method: "DELETE", body: { confirm: "DELETE" } }]]);
-  assert.equal((await requestAwsAccountDeletion(async () => { throw Object.assign(new Error("Deleting the account failed at step: images"), { status: 500 }); }, "DELETE")).ok, false);
-  assert.equal((await requestAwsAccountDeletion(async () => ({}), "DELETE")).ok, false);
-  assert.equal((await requestAwsAccountDeletion(async () => null, "DELETE")).ok, false);
-  const wrong = await requestAwsAccountDeletion(async () => { throw new Error("must not be called"); }, "delete");
+  assert.equal(signIn, 1);
+  // data step fails: sign-in must not be touched
+  signIn = 0;
+  const r1 = await requestAwsAccountDeletion(async () => { throw Object.assign(new Error("Deletion did not complete (images)."), { status: 500 }); }, okSign, "DELETE");
+  assert.equal(r1.ok, false); assert.equal(signIn, 0);
+  for (const bad of [async () => ({}), async () => null]) {
+    assert.equal((await requestAwsAccountDeletion(bad, okSign, "DELETE")).ok, false);
+  }
+  assert.equal(signIn, 0);
+  // sign-in step fails: not a success, says what happened
+  const r2 = await requestAwsAccountDeletion(okReq, async () => { throw new Error("NotAuthorizedException"); }, "DELETE");
+  assert.equal(r2.ok, false);
+  assert.match((r2 as { message: string }).message, /sign-in failed/);
+  // wrong confirm word calls nothing
+  const wrong = await requestAwsAccountDeletion(async () => { throw new Error("must not be called"); }, okSign, "delete");
   assert.equal(wrong.ok, false);
 });
