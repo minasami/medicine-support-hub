@@ -3,7 +3,8 @@
 // app_api with msh.subject set, so RLS in migrations/001-app-schema.sql is the second line of defence behind these checks.
 // Responses use Appwrite document shape ($id, $createdAt, $updatedAt + attributes) so web components keep their types.
 import { randomUUID } from 'node:crypto';
-import { withSubject, SUBJECT_RE } from './lambda/auth.mjs';
+import { withSubject, identityFromEvent, SUBJECT_RE } from './lambda/auth.mjs';
+import { makeEraser } from './lambda/account-erase.mjs';
 import { presignPut } from './lambda/presign.mjs';
 import { parsePrescriptionText } from './lambda/rx-parse.mjs';
 
@@ -18,7 +19,7 @@ export const toDoc = (row, idKey = 'id') => {
   return doc;
 };
 
-export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED === 'true' }) => async event => {
+export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED === 'true', erase = makeEraser() }) => async event => {
   const response = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
   if (!enabled) return response(503, { error: 'Phase 2 API is disabled' });
   const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
@@ -49,6 +50,24 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
     return Number(raw);
   };
   const p = event.pathParameters || {};
+  if (event.routeKey === 'DELETE /v2/account') {
+    // Delete my account. Order matters and every step must succeed: images first, then the rows (one transaction), then the
+    // sign-in. Any failure answers 500 naming the step, never a success. All steps can be repeated safely.
+    let step = 'request';
+    try {
+      if (body(['confirm']).confirm !== 'DELETE') fail(400, 'Type DELETE to confirm');
+      if (!erase.configured) fail(503, 'Account deletion is not configured');
+      const { subject } = identityFromEvent(event);
+      step = 'images'; const images = await erase.deleteImages(subject);
+      step = 'data'; const summary = await withSubject(pool, event, async db => (await db.query('SELECT app.delete_my_data() AS summary')).rows[0].summary);
+      step = 'account'; await erase.deleteUser(subject);
+      return response(200, { data: { deleted: true, images, summary } });
+    } catch (error) {
+      if (error.status) return response(error.status, { error: error.message });
+      console.error(JSON.stringify({ msg: 'phase2-api delete-account failed', step, code: error.code ?? error.name ?? null }));
+      return response(500, { error: `Deletion did not complete (${step}). Nothing was reported as finished, try again.` });
+    }
+  }
   try {
     return await withSubject(pool, event, async (db, me) => {
       const one = async (sql, params) => (await db.query(sql, params)).rows[0];
@@ -317,7 +336,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
 };
 
 export const ROUTES = Object.freeze([
-  'GET /v2/profiles/me', 'PUT /v2/profiles/me', 'GET /v2/trust/me', 'GET /v2/access/me',
+  'DELETE /v2/account', 'GET /v2/profiles/me', 'PUT /v2/profiles/me', 'GET /v2/trust/me', 'GET /v2/access/me',
   'POST /v2/contributions', 'GET /v2/contributions/mine', 'GET /v2/contributions/{id}',
   'POST /v2/rx/uploads/presign', 'POST /v2/rx/prescriptions',
   'GET /v2/rx/prescriptions', 'GET /v2/rx/prescriptions/{id}', 'POST /v2/rx/prescriptions/{id}/items',
