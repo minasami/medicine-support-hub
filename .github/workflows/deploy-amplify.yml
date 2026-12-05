@@ -68,6 +68,8 @@ jobs:
       VITE_PHASE2_API_URL: ${{ vars.VITE_PHASE2_API_URL || 'https://g1zf6xvhbb.execute-api.us-east-1.amazonaws.com' }}
       VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID || '7ut48afutvqug5tb0lckknkkdr' }}
       VITE_AUTH_BACKEND_DEFAULT: ${{ vars.VITE_AUTH_BACKEND_DEFAULT || 'cognito' }}
+      # Profile reads and writes (display name) go to the phase-2 API. The old backend is blocked, so it cannot be the default.
+      VITE_PROFILES_BACKEND: ${{ vars.VITE_PROFILES_BACKEND || 'aws' }}
     steps:
       - uses: actions/checkout@v4
         with:
