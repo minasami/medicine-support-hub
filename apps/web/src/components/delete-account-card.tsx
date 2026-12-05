@@ -2,6 +2,8 @@ import { useState } from "react";
 import { CircleExclamationPoint, Trash } from "lucide-react";
 import { ExecutionMethod } from "appwrite";
 import { account, functions } from "@/lib/appwrite";
+import { authBackend } from "@/lib/auth-adapter";
+import { phase2 } from "@/lib/aws-phase2/client";
 import { useLanguage } from "@/lib/i18n";
 import {
   ACCOUNT_DELETION_PATH,
@@ -9,6 +11,7 @@ import {
   DELETE_ACCOUNT_FUNCTION_ID,
   PRIVACY_EMAIL,
   requestAccountDeletion,
+  requestAwsAccountDeletion,
 } from "@/lib/account-deletion";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -37,14 +40,17 @@ export function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
   async function run() {
     setBusy(true);
     setError(null);
-    const outcome = await requestAccountDeletion(
-      {
-        createJWT: () => account.createJWT(),
-        createExecution: (id, body) =>
-          functions.createExecution(id, body, false, "/", ExecutionMethod.POST, { "content-type": "application/json" }),
-      },
-      confirm,
-    );
+    const outcome =
+      authBackend() === "cognito"
+        ? await requestAwsAccountDeletion((path, init) => phase2().request(path, init), confirm)
+        : await requestAccountDeletion(
+            {
+              createJWT: () => account.createJWT(),
+              createExecution: (id, body) =>
+                functions.createExecution(id, body, false, "/", ExecutionMethod.POST, { "content-type": "application/json" }),
+            },
+            confirm,
+          );
     setBusy(false);
     if (outcome.ok) {
       setOpen(false);
