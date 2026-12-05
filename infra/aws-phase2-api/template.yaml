@@ -51,7 +51,10 @@ Resources:
         # Prescription photos: the API signs a PUT URL and later reads the object to serve it back to its owner.
         # Added to this role's own policy list, not a new managed policy.
         - PolicyName: prescription-images
-          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['s3:PutObject', 's3:GetObject'], Resource: !Sub '${RxImageBucket.Arn}/*'}]}
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['s3:PutObject', 's3:GetObject', 's3:DeleteObject'], Resource: !Sub '${RxImageBucket.Arn}/*'}, {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt RxImageBucket.Arn, Condition: {StringLike: {'s3:prefix': 'rx/*'}}}]}
+        # Delete my account: find the caller's Cognito user by sub and delete it. Scoped to this user pool only.
+        - PolicyName: delete-own-cognito-user
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['cognito-idp:ListUsers', 'cognito-idp:AdminDeleteUser'], Resource: !If [CognitoEnabled, !Sub 'arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}', !Sub 'arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/none']}]}
       Tags: [{Key: project, Value: meds-hub}]
   AuthorizerRole:
     Type: AWS::IAM::Role
@@ -147,7 +150,7 @@ Resources:
       Role: !GetAtt ApiRole.Arn
       Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
       VpcConfig: {SubnetIds: !Ref Subnets, SecurityGroupIds: [!Ref LambdaSecurityGroup]}
-      Environment: {Variables: {PHASE2_API_ENABLED: !Ref Enabled, DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api, RX_IMAGE_BUCKET: !Ref RxImageBucket}}
+      Environment: {Variables: {PHASE2_API_ENABLED: !Ref Enabled, DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api, RX_IMAGE_BUCKET: !Ref RxImageBucket, COGNITO_USER_POOL_ID: !If [CognitoEnabled, !Ref CognitoUserPoolId, '']}}
       Tags: [{Key: project, Value: meds-hub}]
   AuthorizerFn:
     Type: AWS::Lambda::Function
@@ -263,6 +266,9 @@ Resources:
   RouteRxConsentsDELETE:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'DELETE /v2/rx/consents', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteAccountDELETE:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'DELETE /v2/account', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
   RoutePOSTRxPrescriptions:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/prescriptions', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
