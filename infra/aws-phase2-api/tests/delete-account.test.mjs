@@ -10,11 +10,12 @@ const ev = (subject, routeKey, body) => ({ routeKey, body: body === undefined ? 
 const data = r => JSON.parse(r.body).data;
 const err = r => JSON.parse(r.body).error;
 
-test('delete my account: images, rows, sign-in, in that order, loud on failure', async t => {
+test('delete my account: images then rows, loud on failure', async t => {
   const sql = new PGlite();
   for (const f of ['001-app-schema', '002-user-access', '003-rx-prescription-create', '004-rx-consents', '005-rx-confidence-insert']) await sql.exec(await read(`../migrations/${f}.sql`));
   await sql.exec(await read('./fixture.sql'));
   await sql.exec(await read('../migrations/007-delete-own-data.sql'));
+  await sql.exec(await read('../migrations/008-delete-own-data-optional-access.sql'));
   const admin = async q => { await sql.exec('SET SESSION AUTHORIZATION postgres'); return sql.query(q); };
   const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION app_api'); return { query: (q, p) => sql.query(q, p), release() {} }; } };
   const count = async q => Number((await admin(q)).rows[0].n);
@@ -28,7 +29,7 @@ test('delete my account: images, rows, sign-in, in that order, loud on failure',
   const calls = [];
   const erase = { configured: true, failAt: null,
     async deleteImages(s) { calls.push('images:' + s); if (this.failAt === 'images') throw new Error('boom'); return 2; },
-    async deleteUser(s) { calls.push('user:' + s); if (this.failAt === 'user') throw new Error('boom'); return 1; } };
+    async deleteUser() { throw new Error('the API must not touch Cognito'); } };
   const h = makeHandler({ pool, enabled: true, erase });
 
   await t.test('needs the confirm word and a signed-in caller', async () => {
@@ -45,14 +46,12 @@ test('delete my account: images, rows, sign-in, in that order, loud on failure',
     assert.equal(await count("SELECT count(*) n FROM app.prescriptions WHERE user_id='patient-a'"), 1);
     assert.deepEqual(calls, ['images:patient-a']);
   });
-  await t.test('a sign-in failure after the rows are gone is a 500, never a success, and a retry finishes', async () => {
-    erase.failAt = 'user'; calls.length = 0;
+  await t.test('success answers deleted:true; the same call can be repeated safely', async () => {
+    erase.failAt = null; calls.length = 0;
     let r = await h(ev('patient-a', 'DELETE /v2/account', { confirm: 'DELETE' }));
-    assert.equal(r.statusCode, 500); assert.match(err(r), /account/);
-    assert.equal(await count("SELECT count(*) n FROM app.prescriptions WHERE user_id='patient-a'"), 0);
-    erase.failAt = null;
+    assert.equal(r.statusCode, 200, r.body); assert.equal(data(r).deleted, true); assert.equal(data(r).images, 2);
     r = await h(ev('patient-a', 'DELETE /v2/account', { confirm: 'DELETE' }));
-    assert.equal(r.statusCode, 200, r.body); assert.equal(data(r).deleted, true);
+    assert.equal(r.statusCode, 200, r.body);
   });
   await t.test('patient-a is gone everywhere, others untouched, shared history kept', async () => {
     for (const [what, q] of [
