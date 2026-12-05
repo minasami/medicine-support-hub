@@ -19,7 +19,7 @@ import { AUTH_UNAVAILABLE } from "@/lib/auth-adapter/patient-session";
 
 export default function PatientAuthPage() {
   const { t } = useLanguage();
-  const { signIn, signUp, signInWithGoogle, isAuthenticated } = usePatientAuth();
+  const { signIn, signUp, confirmSignUp, resendSignUpCode, signInWithGoogle, isAuthenticated } = usePatientAuth();
   const [, setLocation] = useLocation();
 
   const queryParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -94,6 +94,10 @@ export default function PatientAuthPage() {
   const [signUpLoading, setSignUpLoading] = useState(false);
   const [signUpError, setSignUpError] = useState<string | null>(null);
   const [signUpSuccess, setSignUpSuccess] = useState<string | null>(null);
+  const [signUpNeedsCode, setSignUpNeedsCode] = useState(false);
+  const [signUpCode, setSignUpCode] = useState("");
+  const [signUpConfirming, setSignUpConfirming] = useState(false);
+  const [signUpResendNotice, setSignUpResendNotice] = useState<string | null>(null);
 
   if (isAuthenticated) {
     setLocation(nextPath);
@@ -121,6 +125,8 @@ export default function PatientAuthPage() {
     try {
       const res = await signUp(signUpEmail.trim(), signUpPassword, signUpFullName.trim(), signUpPhone.trim());
       if (res.requiresEmailConfirmation) {
+        setSignUpNeedsCode(true);
+        setSignUpCode("");
         setSignUpSuccess(t("Account registered! Please check your email to confirm your account.", "تم إنشاء الحساب! يرجى مراجعة بريدك الإلكتروني للتأكيد."));
       } else {
         setSignUpSuccess(t("Account registered successfully! Redirecting…", "تم إنشاء الحساب بنجاح! جاري التوجيه…"));
@@ -132,6 +138,48 @@ export default function PatientAuthPage() {
       setSignUpError(authErrorMessage(err, "signup", t("Failed to register account.", "فشل إنشاء الحساب.")));
     } finally {
       setSignUpLoading(false);
+    }
+  };
+
+  /** Fixed wording per Cognito code: the visitor must be able to tell a typo from an expired code. */
+  const confirmCodeError = (err: { code?: string; message?: string } | null | undefined) => {
+    switch (err?.code) {
+      case "CodeMismatchException":
+        return t("That code does not match. Check the email and try again.", "هذا الرمز غير مطابق. تحقق من البريد وحاول مرة أخرى.");
+      case "ExpiredCodeException":
+      case "NotAuthorizedException":
+        return t("That code is no longer valid. Send a new one.", "هذا الرمز لم يعد صالحاً. اطلب رمزاً جديداً.");
+      case "LimitExceededException":
+      case "TooManyRequestsException":
+        return t("Too many tries. Wait a minute and try again.", "محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى.");
+      default:
+        return err?.message || t("Could not confirm the code. Try again.", "تعذّر تأكيد الرمز. حاول مرة أخرى.");
+    }
+  };
+
+  const handleConfirmSignUp = async (e: FormEvent) => {
+    e.preventDefault();
+    setSignUpError(null);
+    setSignUpConfirming(true);
+    try {
+      await confirmSignUp(signUpEmail.trim(), signUpCode.trim(), signUpPassword, signUpFullName.trim());
+      setSignUpSuccess(t("Email confirmed. Taking you to your account…", "تم تأكيد البريد. جاري نقلك إلى حسابك…"));
+      setTimeout(() => window.location.assign(nextPath), 800);
+    } catch (err: any) {
+      setSignUpError(confirmCodeError(err));
+    } finally {
+      setSignUpConfirming(false);
+    }
+  };
+
+  const handleResendSignUpCode = async () => {
+    setSignUpError(null);
+    setSignUpResendNotice(null);
+    try {
+      await resendSignUpCode(signUpEmail.trim());
+      setSignUpResendNotice(t("A new code is on its way to your email.", "تم إرسال رمز جديد إلى بريدك."));
+    } catch (err: any) {
+      setSignUpError(err?.message || t("Could not send a new code. Try again in a moment.", "تعذّر إرسال رمز جديد. حاول بعد قليل."));
     }
   };
 
@@ -301,6 +349,57 @@ export default function PatientAuthPage() {
                 </Alert>
               )}
 
+              {signUpResendNotice && (
+                <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
+                  <AlertDescription>{signUpResendNotice}</AlertDescription>
+                </Alert>
+              )}
+
+              {signUpNeedsCode ? (
+                <form onSubmit={handleConfirmSignUp} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">{t("Code from the email", "الرمز الموجود في البريد")}</Label>
+                    <Input
+                      type="text"
+                      value={signUpCode}
+                      onChange={(e) => setSignUpCode(e.target.value)}
+                      placeholder="123456"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      dir="ltr"
+                      className="h-11 rounded-xl text-center tracking-[0.4em] font-semibold"
+                      required
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      {t(`We sent it to ${signUpEmail}.`, `أرسلناه إلى ${signUpEmail}.`)}
+                    </p>
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={signUpConfirming}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl shadow transition-all duration-200"
+                  >
+                    {signUpConfirming ? t("Confirming…", "جاري التأكيد…") : t("Confirm email →", "تأكيد البريد ←")}
+                  </Button>
+                  <div className="flex items-center justify-between text-xs">
+                    <button type="button" onClick={handleResendSignUpCode} className="font-semibold text-emerald-700 hover:underline">
+                      {t("Send a new code", "إرسال رمز جديد")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSignUpNeedsCode(false);
+                        setSignUpSuccess(null);
+                        setSignUpError(null);
+                        setSignUpResendNotice(null);
+                      }}
+                      className="text-muted-foreground hover:underline"
+                    >
+                      {t("Use a different email", "استخدام بريد آخر")}
+                    </button>
+                  </div>
+                </form>
+              ) : (
               <form onSubmit={handleSignUp} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">{t("Full Name", "الاسم الكامل")}</Label>
@@ -333,7 +432,7 @@ export default function PatientAuthPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">{t("Mobile Phone Number", "رقم الهاتف المحمول")}</Label>
+                  <Label className="text-xs font-semibold">{t("Mobile Phone Number (optional)", "رقم الهاتف المحمول (اختياري)")}</Label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -342,7 +441,6 @@ export default function PatientAuthPage() {
                       onChange={(e) => setSignUpPhone(e.target.value)}
                       placeholder="+20 100 000 0000"
                       className="h-11 pl-9 rounded-xl"
-                      required
                     />
                   </div>
                 </div>
@@ -371,6 +469,7 @@ export default function PatientAuthPage() {
                   {signUpLoading ? t("Registering account…", "جاري إنشـاء الحساب…") : t("Create Account →", "إنشـاء حساب جديد ←")}
                 </Button>
               </form>
+              )}
 
               <div className="border-t pt-4 text-center">
                 <button
