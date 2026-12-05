@@ -6,8 +6,8 @@
  * Appwrite JWT, and ownership / pharmacy membership are enforced server-side (handler checks + Postgres RLS).
  *
  * Switched with VITE_RX_BACKEND=aws: reads, orders, quotes, messages, and prescription creation (the photo goes to S3
- * with a presigned PUT, then POST /v2/rx/prescriptions). Still Appwrite-only: annotations / submit-annotation, push
- * (sendPush), and order-chat attachments. Those features are not offered on AWS rather than offered and failing.
+ * with a presigned PUT, then POST /v2/rx/prescriptions). Still Appwrite-only: annotations / submit-annotation,
+ * and order-chat attachments (no push: the pharmacy order list polls). Those features are not offered on AWS rather than offered and failing.
  */
 import { Query } from "appwrite";
 import { ID } from "appwrite";
