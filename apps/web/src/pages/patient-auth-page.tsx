@@ -1,4 +1,4 @@
-import { useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent } from "react";
 import { useLocation } from "wouter";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
@@ -93,11 +93,12 @@ export default function PatientAuthPage() {
   const [signUpPassword, setSignUpPassword] = useState("");
   const [signUpLoading, setSignUpLoading] = useState(false);
   const [signUpError, setSignUpError] = useState<string | null>(null);
-  const [signUpSuccess, setSignUpSuccess] = useState<string | null>(null);
+  const [signUpSuccess, setSignUpSuccess] = useState<"code" | "redirecting" | "confirmed" | null>(null);
   const [signUpNeedsCode, setSignUpNeedsCode] = useState(false);
   const [signUpCode, setSignUpCode] = useState("");
   const [signUpConfirming, setSignUpConfirming] = useState(false);
-  const [signUpResendNotice, setSignUpResendNotice] = useState<string | null>(null);
+  const [signUpResendNotice, setSignUpResendNotice] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   if (isAuthenticated) {
     setLocation(nextPath);
@@ -127,9 +128,9 @@ export default function PatientAuthPage() {
       if (res.requiresEmailConfirmation) {
         setSignUpNeedsCode(true);
         setSignUpCode("");
-        setSignUpSuccess(t("Account registered! Please check your email to confirm your account.", "تم إنشاء الحساب! يرجى مراجعة بريدك الإلكتروني للتأكيد."));
+        setSignUpSuccess("code");
       } else {
-        setSignUpSuccess(t("Account registered successfully! Redirecting…", "تم إنشاء الحساب بنجاح! جاري التوجيه…"));
+        setSignUpSuccess("redirecting");
         // Full page load, not client-side navigation: the profile the sign-up just wrote has to be read again on
         // boot, or the account page shows the email prefix instead of the name the visitor typed.
         setTimeout(() => window.location.assign(nextPath), 1200);
@@ -163,7 +164,7 @@ export default function PatientAuthPage() {
     setSignUpConfirming(true);
     try {
       await confirmSignUp(signUpEmail.trim(), signUpCode.trim(), signUpPassword, signUpFullName.trim());
-      setSignUpSuccess(t("Email confirmed. Taking you to your account…", "تم تأكيد البريد. جاري نقلك إلى حسابك…"));
+      setSignUpSuccess("confirmed");
       setTimeout(() => window.location.assign(nextPath), 800);
     } catch (err: any) {
       setSignUpError(confirmCodeError(err));
@@ -173,15 +174,25 @@ export default function PatientAuthPage() {
   };
 
   const handleResendSignUpCode = async () => {
+    // Cognito does not refuse a second resend seconds after the first, and every press sends a real email: the
+    // cooldown is the only thing standing between a visitor and a flagged sending domain.
+    if (resendCooldown > 0) return;
     setSignUpError(null);
-    setSignUpResendNotice(null);
+    setSignUpResendNotice(false);
     try {
       await resendSignUpCode(signUpEmail.trim());
-      setSignUpResendNotice(t("A new code is on its way to your email.", "تم إرسال رمز جديد إلى بريدك."));
+      setSignUpResendNotice(true);
+      setResendCooldown(60);
     } catch (err: any) {
       setSignUpError(err?.message || t("Could not send a new code. Try again in a moment.", "تعذّر إرسال رمز جديد. حاول بعد قليل."));
     }
   };
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const id = window.setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [resendCooldown]);
 
   return (
     <div className="container mx-auto max-w-lg px-4 py-10 sm:py-16">
@@ -345,13 +356,21 @@ export default function PatientAuthPage() {
               )}
               {signUpSuccess && (
                 <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-                  <AlertDescription>{signUpSuccess}</AlertDescription>
+                  <AlertDescription>
+                    {signUpSuccess === "code"
+                      ? t("Account registered. We sent a code to your email — enter it below to finish.", "تم إنشاء الحساب. أرسلنا رمزاً إلى بريدك — أدخله أدناه لإكمال التسجيل.")
+                      : signUpSuccess === "redirecting"
+                        ? t("Account registered successfully! Redirecting…", "تم إنشاء الحساب بنجاح! جاري التوجيه…")
+                        : t("Email confirmed. Taking you to your account…", "تم تأكيد البريد. جاري نقلك إلى حسابك…")}
+                  </AlertDescription>
                 </Alert>
               )}
 
               {signUpResendNotice && (
                 <Alert className="border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-                  <AlertDescription>{signUpResendNotice}</AlertDescription>
+                  <AlertDescription>
+                    {t("A new code is on its way to your email.", "تم إرسال رمز جديد إلى بريدك.")}
+                  </AlertDescription>
                 </Alert>
               )}
 
@@ -382,8 +401,15 @@ export default function PatientAuthPage() {
                     {signUpConfirming ? t("Confirming…", "جاري التأكيد…") : t("Confirm email →", "تأكيد البريد ←")}
                   </Button>
                   <div className="flex items-center justify-between text-xs">
-                    <button type="button" onClick={handleResendSignUpCode} className="font-semibold text-emerald-700 hover:underline">
-                      {t("Send a new code", "إرسال رمز جديد")}
+                    <button
+                      type="button"
+                      onClick={handleResendSignUpCode}
+                      disabled={resendCooldown > 0}
+                      className="font-semibold text-emerald-700 hover:underline disabled:text-muted-foreground disabled:no-underline disabled:cursor-not-allowed"
+                    >
+                      {resendCooldown > 0
+                        ? t(`Send a new code (${resendCooldown}s)`, `إرسال رمز جديد (${resendCooldown} ث)`)
+                        : t("Send a new code", "إرسال رمز جديد")}
                     </button>
                     <button
                       type="button"
@@ -391,7 +417,8 @@ export default function PatientAuthPage() {
                         setSignUpNeedsCode(false);
                         setSignUpSuccess(null);
                         setSignUpError(null);
-                        setSignUpResendNotice(null);
+                        setSignUpResendNotice(false);
+                        setResendCooldown(0);
                       }}
                       className="text-muted-foreground hover:underline"
                     >

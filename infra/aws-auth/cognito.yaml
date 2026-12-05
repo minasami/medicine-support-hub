@@ -31,11 +31,19 @@ Parameters:
     Description: >-
       ARN of the sign-up pre-sign-up function (meds-hub-phase2-api output PreSignUpFnArn). Empty = no trigger and the pool
       behaves exactly as before. Set it in a second pass, after that stack exists, so the two stacks never depend on each other.
+  CustomMessageLambdaArn:
+    Type: String
+    Default: ''
+    Description: >-
+      ARN of the custom-message function. It gives the sign-up code and the reset code different bodies; without it the
+      pool's single verification template is used for both. Empty = no trigger.
 Conditions:
   UseSes: !Not [!Equals [!Ref SesFromAddress, '']]
   UseGoogle: !And [!Not [!Equals [!Ref GoogleClientId, '']], !Not [!Equals [!Ref GoogleClientSecret, '']]]
   UseDomain: !Not [!Equals [!Ref DomainPrefix, '']]
   UsePreSignUp: !Not [!Equals [!Ref PreSignUpLambdaArn, '']]
+  UseCustomMessage: !Not [!Equals [!Ref CustomMessageLambdaArn, '']]
+  UseAnyTrigger: !Or [!Condition UsePreSignUp, !Condition UseCustomMessage]
 Resources:
   UserPool:
     Type: AWS::Cognito::UserPool
@@ -62,10 +70,10 @@ Resources:
         EmailSubject: 'MedS Hub - رمز التحقق / Your code'
         EmailMessage: |-
           رمز التحقق الخاص بك: {####}
-          استخدمه لتعيين كلمة مرور جديدة.
+          أدخله في صفحة إنشاء الحساب لتأكيد بريدك.
 
           Your MedS Hub code is {####}
-          Use it to set a new password.
+          Enter it on the sign-up page to confirm your email.
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: false
         InviteMessageTemplate:
@@ -77,8 +85,9 @@ Resources:
             Username: {username}
             Temporary password: {####}
       LambdaConfig: !If
-        - UsePreSignUp
-        - {PreSignUp: !Ref PreSignUpLambdaArn}
+        - UseAnyTrigger
+        - PreSignUp: !If [UsePreSignUp, !Ref PreSignUpLambdaArn, !Ref 'AWS::NoValue']
+          CustomMessage: !If [UseCustomMessage, !Ref CustomMessageLambdaArn, !Ref 'AWS::NoValue']
         - !Ref 'AWS::NoValue'
       UserPoolTags: {project: meds-hub}
   WebClient:
