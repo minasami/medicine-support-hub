@@ -15,6 +15,7 @@ test('phase 2 API against the real migration with forced RLS', async t => {
   await sql.exec(await read('../migrations/001-app-schema.sql'));
   await sql.exec(await read('../migrations/002-user-access.sql'));
   await sql.exec(await read('./fixture.sql'));
+  await sql.exec(await read('../migrations/004-rx-consents.sql'));
   // Every API query runs as the real non-owner runtime role.
   const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION app_api'); return { query: (q, p) => sql.query(q, p), release() {} }; } };
   const admin = async q => { await sql.exec('SET SESSION AUTHORIZATION postgres'); return sql.query(q); };
@@ -86,6 +87,9 @@ test('phase 2 API against the real migration with forced RLS', async t => {
     assert.equal((await h(ev('patient-b', 'POST /v2/rx/prescriptions/{id}/items', { path: { id: 'rxA1' }, body: {} }))).statusCode, 404);
   });
   await t.test('orders: create (port of rx-order-service create_order), visibility, messages', async () => {
+    assert.equal((await h(ev('patient-a', 'POST /v2/rx/orders', { body: { prescription_id: 'rxA1', pharmacy_id: 'pharmA' } }))).statusCode, 403, 'no consent, no order');
+    assert.equal((await h(ev('patient-a', 'PUT /v2/rx/consents', { body: { version: '1' } }))).statusCode, 200);
+    assert.equal((await h(ev('patient-b', 'PUT /v2/rx/consents', { body: { version: '1' } }))).statusCode, 200);
     assert.equal(data(await h(ev('patient-a', 'GET /v2/rx/pharmacies'))).length, 2); // inactive hidden
     assert.equal((await h(ev('patient-b', 'POST /v2/rx/orders', { body: { prescription_id: 'rxA1', pharmacy_id: 'pharmA' } }))).statusCode, 404);
     assert.equal((await h(ev('patient-a', 'POST /v2/rx/orders', { body: { prescription_id: 'rxA1', pharmacy_id: 'pharmOff' } }))).statusCode, 404);
