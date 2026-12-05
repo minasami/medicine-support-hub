@@ -51,8 +51,8 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
   };
   const p = event.pathParameters || {};
   if (event.routeKey === 'DELETE /v2/account') {
-    // Delete my account. Order matters and every step must succeed: images first, then the rows (one transaction), then the
-    // sign-in. Any failure answers 500 naming the step, never a success. All steps can be repeated safely.
+    // Delete my account (images, then the rows in one transaction). The Lambda has no route to Cognito, so the browser deletes the
+    // sign-in itself with the user's own token after this answers 200. Every step must succeed, any failure answers 500 naming the step, never a success. All steps can be repeated safely.
     let step = 'request';
     try {
       if (body(['confirm']).confirm !== 'DELETE') fail(400, 'Type DELETE to confirm');
@@ -60,7 +60,6 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
       const { subject } = identityFromEvent(event);
       step = 'images'; const images = await erase.deleteImages(subject);
       step = 'data'; const summary = await withSubject(pool, event, async db => (await db.query('SELECT app.delete_my_data() AS summary')).rows[0].summary);
-      step = 'account'; await erase.deleteUser(subject);
       return response(200, { data: { deleted: true, images, summary } });
     } catch (error) {
       if (error.status) return response(error.status, { error: error.message });
