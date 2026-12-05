@@ -9,7 +9,7 @@
  * module is unit tested and survives deleting the Appwrite SDK later. Tokens live in localStorage under one key.
  */
 import { authOrder, type AuthBackend } from "../aws-phase2/runtime-config.ts";
-import { changePassword, claimsFromIdToken, confirmReset, confirmSignUp, exchangeCode, hostedSignInUrl as buildHostedSignInUrl, refresh, signIn, signOut, signUp, startReset, type CognitoConfig, type CognitoTokens, type Delivery } from "./cognito-client.ts";
+import { changePassword, claimsFromIdToken, confirmReset, confirmSignUp, exchangeCode, hostedSignInUrl as buildHostedSignInUrl, refresh, resendConfirmationCode, signIn, signOut, signUp, startReset, type CognitoConfig, type CognitoTokens, type Delivery } from "./cognito-client.ts";
 
 export const COGNITO_SESSION_KEY = "msh.cognitoSession.v1";
 const REFRESH_MARGIN_MS = 60_000;
@@ -151,6 +151,11 @@ export function createAuthSession(deps: SessionDeps) {
     async confirmSignUpWithCognito(email: string, code: string): Promise<void> {
       if (!deps.cognito) throw new Error("Cognito is not configured");
       await confirmSignUp(deps.cognito, email, code);
+    },
+    /** Sends a new sign-up confirmation code. Returns Cognito's delivery details, the only evidence it was queued. */
+    async resendSignUpCodeWithCognito(email: string): Promise<Delivery | undefined> {
+      if (!deps.cognito) throw new Error("Cognito is not configured");
+      return resendConfirmationCode(deps.cognito, email);
     },
     /** Emails a reset code and returns Cognito's delivery details, the only evidence a code was queued. */
     async requestResetWithCognito(email: string): Promise<Delivery | undefined> {
