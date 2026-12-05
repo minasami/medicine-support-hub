@@ -26,13 +26,21 @@ test('appwrite id is carried as an immutable custom attribute that the authorize
 test('the sign-up pre-sign-up trigger is optional and attached only when its arn is supplied', () => {
   assert.match(tpl, /PreSignUpLambdaArn:\n    Type: String\n    Default: ''/);
   assert.match(tpl, /UsePreSignUp: !Not \[!Equals \[!Ref PreSignUpLambdaArn, ''\]\]/);
-  assert.match(tpl, /LambdaConfig: !If\n        - UsePreSignUp\n        - \{PreSignUp: !Ref PreSignUpLambdaArn\}/);
+  assert.match(tpl, /LambdaConfig: !If\n        - UseAnyTrigger\n        - PreSignUp: !If \[UsePreSignUp, !Ref PreSignUpLambdaArn, !Ref 'AWS::NoValue'\]/);
 });
 
-test('reset email is bilingual and short', () => {
+test('the pool template is the sign-up fallback: bilingual, short, and it never asks for a new password', () => {
   const m = tpl.match(/VerificationMessageTemplate:[\s\S]*?EmailMessage: \|-\n([\s\S]*?)\n      AdminCreate/)[1];
   assert.match(m, /\{####\}/);
   assert.match(m, /[\u0600-\u06FF]/);
-  assert.match(m, /Use it to set a new password/);
+  assert.match(m, /confirm your email/);
+  assert.ok(!/set a new password/i.test(m));
   assert.ok(m.split('\n').length <= 8);
+});
+
+test('the custom-message trigger is optional and attached beside the pre-sign-up trigger', () => {
+  assert.match(tpl, /CustomMessageLambdaArn:\n    Type: String\n    Default: ''/);
+  assert.match(tpl, /UseCustomMessage: !Not \[!Equals \[!Ref CustomMessageLambdaArn, ''\]\]/);
+  assert.match(tpl, /UseAnyTrigger: !Or \[!Condition UsePreSignUp, !Condition UseCustomMessage\]/);
+  assert.match(tpl, /CustomMessage: !If \[UseCustomMessage, !Ref CustomMessageLambdaArn, !Ref 'AWS::NoValue'\]/);
 });
