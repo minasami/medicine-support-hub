@@ -12,6 +12,7 @@ import {
   RETAINED_ITEMS,
   deletionRequestMailto,
   requestAccountDeletion,
+  requestAwsAccountDeletion,
   retentionText,
 } from "./account-deletion.ts";
 
@@ -137,4 +138,16 @@ test("public route, footer and privacy policy link to /account-deletion", () => 
 test("B2B pilot deletion items appear on the public page only behind the pilot flag", () => {
   assert.match(page, /b2bPilotEnabled\(\) \? B2B_DELETED_ITEMS/);
   assert.match(page, /b2bPilotEnabled\(\) \? B2B_RETAINED_ITEMS/);
+});
+
+test("AWS deletion: success only on deleted:true, every failure is reported", async () => {
+  const calls: unknown[] = [];
+  const ok = await requestAwsAccountDeletion(async (p, i) => { calls.push([p, i]); return { deleted: true }; }, "DELETE");
+  assert.deepEqual(ok, { ok: true });
+  assert.deepEqual(calls, [["/v2/account", { method: "DELETE", body: { confirm: "DELETE" } }]]);
+  assert.equal((await requestAwsAccountDeletion(async () => { throw Object.assign(new Error("Deleting the account failed at step: images"), { status: 500 }); }, "DELETE")).ok, false);
+  assert.equal((await requestAwsAccountDeletion(async () => ({}), "DELETE")).ok, false);
+  assert.equal((await requestAwsAccountDeletion(async () => null, "DELETE")).ok, false);
+  const wrong = await requestAwsAccountDeletion(async () => { throw new Error("must not be called"); }, "delete");
+  assert.equal(wrong.ok, false);
 });
