@@ -156,11 +156,20 @@ Resources:
       Description: Verifies the caller token (Appwrite JWT and/or Cognito JWT). Not in the VPC (needs internet); no DB access.
       Runtime: nodejs22.x
       Architectures: [arm64]
-      Handler: index.handler  # real code (dist/authorizer.zip) pushed via update-function-code
+      # CloudFormation can only inline a placeholder here, so every stack update replaces the real
+      # code with it. After ANY update of this stack, push dist/authorizer.zip again:
+      #   aws lambda update-function-code --function-name meds-hub-phase2-authorizer --zip-file fileb://dist/authorizer.zip
+      # The placeholder logs why it denies; if every signed-in call starts returning 403, this is why.
+      Handler: index.handler
       MemorySize: 128
       Timeout: 8
       Role: !GetAtt AuthorizerRole.Arn
-      Code: {ZipFile: "exports.handler = async () => ({isAuthorized: false});"}
+      Code:
+        ZipFile: |
+          exports.handler = async () => {
+            console.error('meds-hub-phase2-authorizer: PLACEHOLDER code is deployed (the stack update reset it). Push dist/authorizer.zip, see README.');
+            return { isAuthorized: false };
+          };
       Environment:
         Variables:
           AUTH_MODE: !Ref AuthMode
@@ -168,6 +177,8 @@ Resources:
           APPWRITE_ENDPOINT: !Ref AppwriteEndpoint
           APPWRITE_PROJECT: !Ref AppwriteProject
           COGNITO_CLIENT_IDS: !If [CognitoEnabled, !Ref CognitoClientIds, '']
+          # The Cognito verifier reads the pool id from here; without it every Cognito token is refused.
+          COGNITO_USER_POOL_ID: !If [CognitoEnabled, !Ref CognitoUserPoolId, '']
       Tags: [{Key: project, Value: meds-hub}]
   ConfigLogs:
     Type: AWS::Logs::LogGroup
