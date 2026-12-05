@@ -36,8 +36,8 @@ export function WithdrawConsentCard() {
         <CardTitle>{t("Withdraw consent", "سحب الموافقة")}</CardTitle>
         <CardDescription>
           {t(
-            "Withdraw your consent to prescription processing and to transferring your data outside Egypt (Appwrite in Frankfurt, Germany, EU, and Google Vertex AI in the USA). Your saved consent records are cleared, and you will be asked to consent again before any new upload. Withdrawing does not delete prescriptions you already uploaded: to delete them, use Delete my account below or the Account & data deletion page.",
-            "اسحب موافقتك على معالجة الروشتات وعلى نقل بياناتك خارج مصر (Appwrite في فرانكفورت بألمانيا، الاتحاد الأوروبي، وGoogle Vertex AI في الولايات المتحدة). ستُمسح سجلات موافقتك المحفوظة، وسيُطلب منك الموافقة من جديد قبل أي رفع جديد. سحب الموافقة لا يحذف الروشتات التي رفعتها بالفعل: لحذفها استخدم «حذف حسابي» أدناه أو صفحة حذف الحساب والبيانات.",
+            "Withdraw your consent to prescription processing and to transferring your data outside Egypt (Amazon Web Services in us-east-1, United States, and Google Vertex AI in the USA if the server text reader is switched on). Your saved consent records are cleared, and you will be asked to consent again before any new upload. Withdrawing does not delete the prescription photos you already uploaded and does not remove them from storage: to delete them, use Delete my account below or the Account & data deletion page.",
+            "اسحب موافقتك على معالجة الروشتات وعلى نقل بياناتك خارج مصر (Amazon Web Services في منطقة us-east-1 بالولايات المتحدة، وGoogle Vertex AI في الولايات المتحدة إذا كان قارئ النصوص على الخادم مُفعّلاً). ستُمسح سجلات موافقتك المحفوظة، وسيُطلب منك الموافقة من جديد قبل أي رفع جديد. سحب الموافقة لا يحذف صور الروشتات التي رفعتها بالفعل ولا يزيلها من التخزين: لحذفها استخدم «حذف حسابي» أدناه أو صفحة حذف الحساب والبيانات.",
           )}
         </CardDescription>
       </CardHeader>

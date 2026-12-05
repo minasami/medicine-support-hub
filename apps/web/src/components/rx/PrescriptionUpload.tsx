@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { Camera, LoaderCircle, Upload } from "lucide-react";
-import { ID } from "appwrite";
-import { storage } from "@/lib/appwrite";
 import { requireRxConsentAccount, RxConsentNoSessionError } from "@/lib/rx-consent-session";
-import { execRx } from "@/lib/rx-exec";
+import { createPrescriptionFromPhoto } from "./rx-data";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLocation } from "wouter";
@@ -11,8 +9,6 @@ import { useLanguage } from "@/lib/i18n";
 import { OcrAiDisclaimer } from "@/components/ocr-ai-disclaimer";
 import { recognizeDocumentText } from "@/lib/document-ocr";
 import { canUpload, recordRxConsents } from "@/lib/rx-consent";
-
-const BUCKET = import.meta.env.VITE_APPWRITE_RX_BUCKET || "prescription-images";
 
 export default function PrescriptionUpload() {
   const { t } = useLanguage();
@@ -47,18 +43,13 @@ export default function PrescriptionUpload() {
       }
       await recordRxConsents(acct);
       const ocr = await recognizeDocumentText(file);
-      const uploaded = await storage.createFile(BUCKET, ID.unique(), file);
-      // Owner is derived server-side from the session JWT; no user id is sent.
-      const data = await execRx<{ prescription_id?: string }>("ocr-prescription-parser", {
-        imageId: uploaded.$id,
+      // Owner is derived server-side from the session token; no user id is sent.
+      const created = await createPrescriptionFromPhoto(file, {
         text: ocr.text || undefined,
-        ocr_source: ocr.source,
-        reviewer_optin: reviewerOptIn,
+        ocrSource: ocr.source,
+        reviewerOptIn: reviewerOptIn,
       });
-      if (!data.success || !data.prescription_id) {
-        throw new Error(data.error || t("Parse failed", "فشل التحليل"));
-      }
-      nav(`/prescription/review/${data.prescription_id}`);
+      nav(`/prescription/review/${created.$id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -103,8 +94,8 @@ export default function PrescriptionUpload() {
         />
         <label htmlFor="rx-transfer-consent" className="cursor-pointer leading-snug">
           {t(
-            "Required: I consent to my data, including health data, being transferred outside Egypt. Prescription photos, the medicines read from them, orders and order messages are stored with Appwrite Cloud in Frankfurt, Germany (EU). Only if the server text reader is switched on, the text read from the prescription (not the photo) is processed by Google Cloud Vertex AI in the United States. Email notices for company and B2B requests go through Resend in the United States; Resend does not receive your prescription. This is a separate consent, you can withdraw it from your Account page at any time, and when you withdraw, uploading prescriptions and sending orders stops working until you consent again.",
-            "مطلوب: أوافق على نقل بياناتي، بما فيها البيانات الصحية، خارج مصر. تُخزَّن صور الروشتات والأدوية المقروءة منها والطلبات ورسائل الطلبات لدى Appwrite Cloud في فرانكفورت بألمانيا (الاتحاد الأوروبي). وفقط إذا كان قارئ النصوص على الخادم مُفعّلاً، يعالج Google Cloud Vertex AI في الولايات المتحدة النص المقروء من الروشتة (وليس الصورة). وتمر رسائل البريد الإلكتروني الخاصة بطلبات الشركات وB2B عبر Resend في الولايات المتحدة، وResend لا تستلم روشتتك. وهذه موافقة مستقلة، ويمكنك سحبها في أي وقت من صفحة حسابك، وعند السحب يتوقف رفع الروشتات وإرسال الطلبات حتى توافق من جديد.",
+            "Required: I consent to my data, including health data, being transferred outside Egypt. The prescription photo itself is stored outside Egypt, and so are the medicines read from it, the orders and the order messages: in Amazon Web Services, us-east-1, United States. Email is sent through Amazon SES. Only if the server text reader is switched on, the text read from the prescription (not the photo) is processed by Google Cloud Vertex AI in the United States. This is a separate consent, you can withdraw it from your Account page at any time, and when you withdraw, uploading prescriptions and sending orders stops working until you consent again.",
+            "مطلوب: أوافق على نقل بياناتي، بما فيها البيانات الصحية، خارج مصر. صورة الروشتة نفسها تُخزَّن خارج مصر، وكذلك الأدوية المقروءة منها والطلبات ورسائل الطلبات، في Amazon Web Services في منطقة us-east-1 بالولايات المتحدة، وتمر رسائل البريد الإلكتروني من خلال Amazon SES. وفقط إذا كان قارئ النصوص على الخادم مُفعّلاً، يعالج Google Cloud Vertex AI في الولايات المتحدة النص المقروء من الروشتة (وليس الصورة). وهذه موافقة مستقلة، ويمكنك سحبها في أي وقت من صفحة حسابك، وعند السحب يتوقف رفع الروشتات وإرسال الطلبات حتى توافق من جديد.",
           )}
         </label>
       </div>

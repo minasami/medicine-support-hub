@@ -102,18 +102,20 @@ export default function OrderChat() {
         }}
       >
         <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Message" />
-        <label className="inline-flex cursor-pointer items-center rounded-md border px-2 text-xs">
-          📎
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void send(f);
-            }}
-          />
-        </label>
+        {rxUsesAws() ? null : (
+          <label className="inline-flex cursor-pointer items-center rounded-md border px-2 text-xs">
+            📎
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void send(f);
+              }}
+            />
+          </label>
+        )}
         <Button type="submit">Send</Button>
       </form>
     </section>

@@ -2,7 +2,9 @@
 // Identity comes only from the authorizer (lambda/auth.mjs). Every query runs in one transaction as the non-owner role
 // app_api with msh.subject set, so RLS in migrations/001-app-schema.sql is the second line of defence behind these checks.
 // Responses use Appwrite document shape ($id, $createdAt, $updatedAt + attributes) so web components keep their types.
+import { randomUUID } from 'node:crypto';
 import { withSubject, SUBJECT_RE } from './lambda/auth.mjs';
+import { presignPut } from './lambda/presign.mjs';
 
 const LOCKED = new Set(['confirmed', 'preparing', 'ready', 'delivered']);
 const MAX_ITEMS = 50;
@@ -103,6 +105,42 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
         case 'GET /v2/contributions/{id}':
           result = toDoc(await one('SELECT * FROM app.drug_contributions WHERE id=$1', [docId(p.id)]));
           if (!result) fail(404, 'Contribution not found');
+          break;
+        // ------------------------------------------------------------ Rx: upload (S3) + create
+        case 'POST /v2/rx/uploads/presign': {
+          const b = body(['content_type']);
+          const ct = text(b.content_type, 64);
+          const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic' }[ct];
+          if (!ext) fail(400, 'Unsupported image type');
+          const bucket = process.env.RX_IMAGE_BUCKET;
+          if (!bucket) fail(503, 'Image storage is not configured');
+          const key = `rx/${me}/${randomUUID().replace(/-/g, '')}.${ext}`;
+          result = {
+            upload_url: presignPut({
+              bucket, key, region: process.env.AWS_REGION,
+              accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+              sessionToken: process.env.AWS_SESSION_TOKEN,
+            }),
+            image_key: key,
+            expires_in: 900,
+          };
+          status = 201; break;
+        }
+        case 'POST /v2/rx/prescriptions': {
+          const b = body(['image_key', 'text', 'ocr_source', 'reviewer_optin']);
+          const key = text(b.image_key, 256);
+          // The key must be one this caller could have been given: their own folder, our own file name shape.
+          if (!new RegExp(`^rx/${me}/[a-f0-9]{32}\\.(jpg|png|webp|heic)$`).test(key)) fail(400, 'Invalid image key');
+          const ocrText = typeof b.text === 'string' ? b.text.slice(0, 20000) : '';
+          const source = b.ocr_source === undefined ? 'browser' : text(b.ocr_source, 32);
+          const rx = await one(`INSERT INTO app.prescriptions(user_id,image_id,status,ai_parsed_json,parse_source,extra)
+            VALUES($1,$2,'review',$3,$4,$5) RETURNING *`,
+            [me, key, ocrText, source, JSON.stringify({ reviewer_optin: b.reviewer_optin === true })]);
+          result = { prescription: toDoc(rx), items: [] };
+          status = 201; break;
+        }
+        case 'GET /v2/rx/orders':
+          result = (await all('SELECT * FROM app.orders WHERE user_id=$1 ORDER BY created_at DESC, id LIMIT $2', [me, limit(20, 50)])).map(r => toDoc(r));
           break;
         // ------------------------------------------------------------ Rx: prescriptions
         case 'GET /v2/rx/prescriptions':
@@ -253,9 +291,10 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
 export const ROUTES = Object.freeze([
   'GET /v2/profiles/me', 'PUT /v2/profiles/me', 'GET /v2/trust/me', 'GET /v2/access/me',
   'POST /v2/contributions', 'GET /v2/contributions/mine', 'GET /v2/contributions/{id}',
+  'POST /v2/rx/uploads/presign', 'POST /v2/rx/prescriptions',
   'GET /v2/rx/prescriptions', 'GET /v2/rx/prescriptions/{id}', 'POST /v2/rx/prescriptions/{id}/items',
   'PATCH /v2/rx/prescription-items/{itemId}', 'DELETE /v2/rx/prescription-items/{itemId}',
-  'GET /v2/rx/pharmacies', 'POST /v2/rx/orders', 'GET /v2/rx/orders/{orderId}', 'PATCH /v2/rx/orders/{orderId}',
+  'GET /v2/rx/pharmacies', 'GET /v2/rx/orders', 'POST /v2/rx/orders', 'GET /v2/rx/orders/{orderId}', 'PATCH /v2/rx/orders/{orderId}',
   'GET /v2/rx/orders/{orderId}/quotes', 'POST /v2/rx/orders/{orderId}/quotes',
   'GET /v2/rx/orders/{orderId}/messages', 'POST /v2/rx/orders/{orderId}/messages',
 ]);

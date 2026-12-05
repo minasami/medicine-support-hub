@@ -5,12 +5,13 @@
  * default build behaves the same. The "aws" branch calls infra/aws-phase2-api; identity there comes from a verified
  * Appwrite JWT, and ownership / pharmacy membership are enforced server-side (handler checks + Postgres RLS).
  *
- * Not switchable yet (stay on Appwrite even with VITE_RX_BACKEND=aws): prescription upload + OCR
- * (ocr-prescription-parser, Storage), annotations / submit-annotation, push (sendPush), and chat attachments.
- * That is why the switch must stay "appwrite" in production until those move too (see infra/aws-phase2-api/README.md).
+ * Switched with VITE_RX_BACKEND=aws: reads, orders, quotes, messages, and prescription creation (the photo goes to S3
+ * with a presigned PUT, then POST /v2/rx/prescriptions). Still Appwrite-only: annotations / submit-annotation, push
+ * (sendPush), and order-chat attachments. Those features are not offered on AWS rather than offered and failing.
  */
 import { Query } from "appwrite";
-import { account, client, databases } from "@/lib/appwrite";
+import { ID } from "appwrite";
+import { account, client, databases, storage } from "@/lib/appwrite";
 import { execRx } from "@/lib/rx-exec";
 import { backendFor } from "@/lib/aws-phase2/backends";
 import { phase2 } from "@/lib/aws-phase2/client";
@@ -26,7 +27,44 @@ import {
 } from "./rx-types";
 
 const AWS_POLL_MS = 15000;
+const BUCKET = import.meta.env.VITE_APPWRITE_RX_BUCKET || "prescription-images";
 const onAws = () => backendFor("rx") === "aws";
+
+/** Creates a prescription from a photo: the file goes to S3 (or Appwrite Storage), then the row is created. */
+export async function createPrescriptionFromPhoto(
+  file: File,
+  opts: { text?: string; ocrSource?: string; reviewerOptIn?: boolean } = {},
+): Promise<PrescriptionDoc> {
+  if (onAws()) {
+    const ct = file.type || "image/jpeg";
+    const pre = await phase2().request<{ upload_url: string; image_key: string }>("/v2/rx/uploads/presign", {
+      method: "POST",
+      body: { content_type: ct },
+    });
+    const put = await fetch(pre.upload_url, { method: "PUT", headers: { "content-type": ct }, body: file });
+    if (!put.ok) throw new Error(`Upload failed (${put.status})`);
+    const created = await phase2().request<{ prescription: PrescriptionDoc; items: PrescriptionItemDoc[] }>("/v2/rx/prescriptions", {
+      method: "POST",
+      body: {
+        image_key: pre.image_key,
+        text: opts.text,
+        ocr_source: opts.ocrSource,
+        reviewer_optin: opts.reviewerOptIn === true,
+      },
+    });
+    return created.prescription;
+  }
+  const uploaded = await storage.createFile(BUCKET, ID.unique(), file);
+  // Owner is derived server-side from the session JWT; no user id is sent.
+  const data = await execRx<{ prescription_id?: string }>("ocr-prescription-parser", {
+    imageId: uploaded.$id,
+    text: opts.text || undefined,
+    ocr_source: opts.ocrSource,
+    reviewer_optin: opts.reviewerOptIn === true,
+  });
+  if (!data.success || !data.prescription_id) throw new Error(data.error || "Parse failed");
+  return { $id: data.prescription_id } as PrescriptionDoc;
+}
 
 export async function loadPrescription(id: string): Promise<{ rx: PrescriptionDoc; items: PrescriptionItemDoc[] }> {
   if (onAws()) {
@@ -49,8 +87,8 @@ export async function loadPrescription(id: string): Promise<{ rx: PrescriptionDo
  */
 export async function listMyPrescriptions(limit = 25): Promise<PrescriptionDoc[]> {
   if (onAws()) {
-    const r = await phase2().request<{ prescriptions: PrescriptionDoc[] }>("/v2/rx/prescriptions");
-    return r.prescriptions ?? [];
+    const rows = await phase2().request<PrescriptionDoc[]>("/v2/rx/prescriptions");
+    return rows ?? [];
   }
   const me = await account.get();
   const list = await databases.listDocuments(DB, "prescriptions", [
@@ -64,8 +102,8 @@ export async function listMyPrescriptions(limit = 25): Promise<PrescriptionDoc[]
 /** The signed-in patient's own orders, newest first. Same ownership rule as listMyPrescriptions. */
 export async function listMyOrders(limit = 25): Promise<OrderDoc[]> {
   if (onAws()) {
-    const r = await phase2().request<{ orders: OrderDoc[] }>("/v2/rx/orders");
-    return r.orders ?? [];
+    const rows = await phase2().request<OrderDoc[]>("/v2/rx/orders");
+    return rows ?? [];
   }
   const me = await account.get();
   const list = await databases.listDocuments(DB, "orders", [
