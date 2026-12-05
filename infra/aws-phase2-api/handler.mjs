@@ -184,9 +184,23 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           result = { prescription: toDoc(rx), items: items.map(r => toDoc(r)) };
           status = 201; break;
         }
-        case 'GET /v2/rx/orders':
-          result = (await all('SELECT * FROM app.orders WHERE user_id=$1 ORDER BY created_at DESC, id LIMIT $2', [me, limit(20, 50)])).map(r => toDoc(r));
+        case 'GET /v2/rx/orders': {
+          // Two different questions, both answered inside the existing RLS rules. Default (user): my own orders as a patient.
+          // scope=pharmacy: the queue of the pharmacies I am a confirmed member of. A pharmacist has no patient orders of their
+          // own, so the default question is the wrong one for them; the database already lets a member read their pharmacy's
+          // orders (orders RLS: user_id = actor OR is_pharmacy_member(pharmacy_id)), the route just has to ask for them.
+          const scope = event.queryStringParameters?.scope ?? 'user';
+          if (scope !== 'user' && scope !== 'pharmacy') fail(400, 'scope must be user or pharmacy');
+          if (scope === 'pharmacy') {
+            result = (await all(`SELECT o.* FROM app.orders o
+              JOIN app.pharmacy_members m ON m.pharmacy_id = o.pharmacy_id AND m.user_id = $1
+              WHERE m.status = 'confirmed'
+              ORDER BY o.created_at DESC, o.id LIMIT $2`, [me, limit(20, 50)])).map(r => ({ ...toDoc(r), my_role: 'pharmacy' }));
+          } else {
+            result = (await all('SELECT * FROM app.orders WHERE user_id=$1 ORDER BY created_at DESC, id LIMIT $2', [me, limit(20, 50)])).map(r => toDoc(r));
+          }
           break;
+        }
         // ------------------------------------------------------------ Rx: prescriptions
         case 'GET /v2/rx/prescriptions':
           result = (await all('SELECT * FROM app.prescriptions WHERE user_id=$1 ORDER BY created_at DESC, id LIMIT $2', [me, limit(20, 50)])).map(r => toDoc(r));
@@ -345,3 +359,4 @@ export const ROUTES = Object.freeze([
   'GET /v2/rx/orders/{orderId}/quotes', 'POST /v2/rx/orders/{orderId}/quotes',
   'GET /v2/rx/orders/{orderId}/messages', 'POST /v2/rx/orders/{orderId}/messages',
 ]);
+
