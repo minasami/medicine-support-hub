@@ -99,12 +99,17 @@ export async function listMyPrescriptions(limit = 25): Promise<PrescriptionDoc[]
   return list.documents as unknown as PrescriptionDoc[];
 }
 
-/** The signed-in patient's own orders, newest first. Same ownership rule as listMyPrescriptions. */
-export async function listMyOrders(limit = 25): Promise<OrderDoc[]> {
+/**
+ * Orders, newest first. scope "user" is the signed-in patient's own orders (same ownership rule as
+ * listMyPrescriptions); scope "pharmacy" is the queue of the pharmacies the person works at, which the server answers
+ * only for a confirmed member. The Appwrite build has no pharmacy queue, so it answers "none" instead of someone's own list.
+ */
+export async function listMyOrders(limit = 25, scope: "user" | "pharmacy" = "user"): Promise<OrderDoc[]> {
   if (onAws()) {
-    const rows = await phase2().request<OrderDoc[]>("/v2/rx/orders");
+    const rows = await phase2().request<OrderDoc[]>("/v2/rx/orders", { query: { scope } });
     return rows ?? [];
   }
+  if (scope === "pharmacy") return [];
   const me = await account.get();
   const list = await databases.listDocuments(DB, "orders", [
     Query.equal("user_id", me.$id),
@@ -160,6 +165,18 @@ export async function listActivePharmacies(): Promise<PharmacyDoc[]> {
   if (onAws()) return phase2().request<PharmacyDoc[]>("/v2/rx/pharmacies", { query: { limit: 100 } });
   const r = await databases.listDocuments(DB, "pharmacies", [Query.equal("is_active", true), Query.limit(100)]);
   return r.documents as unknown as PharmacyDoc[];
+}
+
+/** A pharmacy the signed-in person works at. Answers the question the orders page has to ask before it asks it. */
+export type MyPharmacy = { $id: string; status: string };
+
+/**
+ * The pharmacies this account is a confirmed member of, from the server's own membership table.
+ * The Appwrite build has no membership writer, so it answers "none" rather than guessing.
+ */
+export async function listMyPharmacies(): Promise<MyPharmacy[]> {
+  if (onAws()) return phase2().request<MyPharmacy[]>("/v2/rx/pharmacies", { query: { scope: "mine" } });
+  return [];
 }
 
 type RxResult<T> = T & { success?: boolean; error?: string };
