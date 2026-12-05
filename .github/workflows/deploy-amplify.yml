@@ -72,6 +72,9 @@ jobs:
       VITE_AUTH_BACKEND_DEFAULT: ${{ vars.VITE_AUTH_BACKEND_DEFAULT || 'cognito' }}
       # Profile reads and writes (display name) go to the phase-2 API. The old backend is blocked, so it cannot be the default.
       VITE_PROFILES_BACKEND: ${{ vars.VITE_PROFILES_BACKEND || 'aws' }}
+      # Prescriptions, orders and quotes read and write the AWS Phase 2 API. Uploads go to S3 with a presigned PUT.
+      # This is the flip: it ships together with the upload path, never before it.
+      VITE_RX_BACKEND: ${{ vars.VITE_RX_BACKEND || 'aws' }}
     steps:
       - uses: actions/checkout@v4
         with:
