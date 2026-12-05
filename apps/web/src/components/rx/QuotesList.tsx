@@ -20,7 +20,7 @@ export default function QuotesList() {
         orders.map(async (order) => ({ order, quotes: await listOrderQuotes(order.$id).catch(() => []) })),
       );
       setRows(withQuotes);
-    })().catch((e) => setError(String(e?.message || e)));
+    })().catch((e) => { console.error("rx: my quotes failed", e); setError(String(e?.message || e)); });
   }, []);
 
   return (
@@ -32,7 +32,7 @@ export default function QuotesList() {
 
       {error && (
         <div className="mt-6 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
-          {t("Could not load your quotes.", "تعذّر تحميل العروض.")} <span dir="ltr">({error})</span>
+          {t("Could not load your quotes.", "تعذّر تحميل العروض.")} {t("Try again in a moment.", "حاول مرة أخرى بعد قليل.")}
         </div>
       )}
       {!error && rows === null && <p className="mt-6 text-sm text-muted-foreground">{t("Loading…", "جار التحميل…")}</p>}

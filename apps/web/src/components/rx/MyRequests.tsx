@@ -15,7 +15,7 @@ export default function MyRequests() {
   useEffect(() => {
     listMyPrescriptions()
       .then(setRows)
-      .catch((e) => setError(String(e?.message || e)));
+      .catch((e) => { console.error("rx: my requests failed", e); setError(String(e?.message || e)); });
   }, []);
 
   return (
@@ -30,7 +30,7 @@ export default function MyRequests() {
 
       {error && (
         <div className="mt-6 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
-          {t("Could not load your requests.", "تعذّر تحميل طلباتك.")} <span dir="ltr">({error})</span>
+          {t("Could not load your requests.", "تعذّر تحميل طلباتك.")} {t("Try again in a moment.", "حاول مرة أخرى بعد قليل.")}
         </div>
       )}
 
