@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { usePatientAuth } from "@/lib/patient-auth";
-import { requireRxConsentAccount, RxConsentNoSessionError } from "@/lib/rx-consent-session";
-import { withdrawRxConsents } from "@/lib/rx-consent";
+import { RxConsentNoSessionError } from "@/lib/rx-consent-session";
+import { clearRxConsent } from "@/lib/rx-consent-store";
 import { useLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,7 @@ export function WithdrawConsentCard() {
     setStatus("idle");
     try {
       if (!isAuthenticated) throw new RxConsentNoSessionError();
-      await withdrawRxConsents(await requireRxConsentAccount());
+      await clearRxConsent();
       setStatus("done");
     } catch (err) {
       setStatus(err instanceof RxConsentNoSessionError ? "signin" : "error");
