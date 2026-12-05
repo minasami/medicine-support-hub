@@ -115,7 +115,10 @@ export default function CareersAiPage() {
 
       <header className="space-y-3">
         <h1 className="text-3xl font-bold tracking-tight">
-          {t("Medical AI & Freelance Opportunities", "فرص الذكاء الاصطناعي الطبي والعمل الحر")}
+          {t(
+            "AI & Freelance Opportunities for Medical & Software Professionals",
+            "فرص الذكاء الاصطناعي والعمل الحر للمتخصصين في الطب والبرمجيات",
+          )}
         </h1>
         <p className="text-muted-foreground">
           {t(
