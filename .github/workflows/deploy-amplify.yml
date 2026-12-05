@@ -67,6 +67,8 @@ jobs:
       # The repository variables still override them, for a preview build pointed at another stack.
       VITE_PHASE2_API_URL: ${{ vars.VITE_PHASE2_API_URL || 'https://g1zf6xvhbb.execute-api.us-east-1.amazonaws.com' }}
       VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID || '7ut48afutvqug5tb0lckknkkdr' }}
+      # Hosted UI domain for federated (Google) sign-in: the app refuses the Google button without it.
+      VITE_COGNITO_DOMAIN: ${{ vars.VITE_COGNITO_DOMAIN || 'https://meds-hub-auth.auth.us-east-1.amazoncognito.com' }}
       VITE_AUTH_BACKEND_DEFAULT: ${{ vars.VITE_AUTH_BACKEND_DEFAULT || 'cognito' }}
       # Profile reads and writes (display name) go to the phase-2 API. The old backend is blocked, so it cannot be the default.
       VITE_PROFILES_BACKEND: ${{ vars.VITE_PROFILES_BACKEND || 'aws' }}
