@@ -144,6 +144,12 @@ export async function confirmSignUp(cfg: CognitoConfig, email: string, code: str
   await call(cfg, "ConfirmSignUp", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), ConfirmationCode: code.trim() });
 }
 
+/** Asks Cognito to send a fresh sign-up confirmation code. Returns the delivery details Cognito reported. */
+export async function resendConfirmationCode(cfg: CognitoConfig, email: string): Promise<Delivery | undefined> {
+  const data = await call(cfg, "ResendConfirmationCode", { ClientId: cfg.clientId, Username: email.trim().toLowerCase() });
+  return deliveryFrom(data);
+}
+
 /**
  * Asks Cognito to email a 6-digit reset code. Never reveals whether the address exists (the pool has
  * PreventUserExistenceErrors). The returned delivery details are the only evidence a code actually went out.

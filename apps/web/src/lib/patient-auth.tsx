@@ -981,6 +981,10 @@ export type PatientAuthContextValue = {
     phone?: string,
     redirectTo?: string,
   ) => Promise<{ requiresEmailConfirmation: boolean }>;
+  /** Completes a Cognito sign-up from the emailed code, signs the visitor in, and stores the typed name. */
+  confirmSignUp: (email: string, code: string, password: string, fullName?: string) => Promise<void>;
+  /** Sends a fresh sign-up confirmation code. */
+  resendSignUpCode: (email: string) => Promise<void>;
   signInWithGoogle: (nextPath?: string) => void | Promise<void>;
   /** Completes a Cognito hosted-UI (Google) sign-in from the code and state the callback received. */
   completeGoogleCallback: (code: string, state: string) => Promise<SupabaseSession>;
@@ -1505,6 +1509,27 @@ export function PatientAuthProvider({
     throw authUnavailableError();
   }
 
+  /**
+   * Confirms a Cognito sign-up with the code Cognito emailed, signs the visitor in, and stores the name the form
+   * collected. Same name write as the auto-confirm path, so /account never falls back to the email prefix.
+   */
+  async function confirmSignUp(email: string, code: string, password: string, fullName?: string) {
+    if (authBackend() === "unavailable") throw authUnavailableError();
+    await authSession.confirmSignUpWithCognito(email.trim().toLowerCase(), code.trim());
+    const who = await authSession.signInWithCognito(email, password);
+    applySession(mirrorFromCognitoUser(who));
+    try {
+      await saveSignupDisplayName(fullName || "");
+    } catch {
+      /* no stored name yet */
+    }
+  }
+
+  async function resendSignUpCode(email: string) {
+    if (authBackend() === "unavailable") throw authUnavailableError();
+    await authSession.resendSignUpCodeWithCognito(email.trim().toLowerCase());
+  }
+
   /** OAuth state lives for the round trip only; a missing or mismatched value refuses the sign-in. */
   const oauthStateStorage = typeof sessionStorage !== "undefined" ? sessionStorage : null;
 
@@ -1719,6 +1744,8 @@ export function PatientAuthProvider({
       isAuthenticated: Boolean(session?.access_token),
       signIn,
       signUp,
+      confirmSignUp,
+      resendSignUpCode,
       signInWithGoogle,
       completeGoogleCallback,
       linkGoogle,
