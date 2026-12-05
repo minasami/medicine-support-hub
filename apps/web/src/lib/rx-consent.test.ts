@@ -49,11 +49,13 @@ test("withdraw clears consent records only", async () => {
   assert.equal(acct.prefs.theme, "dark");
 });
 
-test("transfer checkbox is separate, unticked by default, names Frankfurt and Vertex AI USA (EN+AR)", () => {
+test("transfer checkbox is separate, unticked by default, names AWS us-east-1 and Vertex AI USA (EN+AR)", () => {
   assert.match(upload, /useState\(false\);\s*\/\/ transfer/);
   assert.match(upload, /id="rx-transfer-consent"/);
-  assert.match(upload, /Frankfurt/);
-  assert.match(upload, /فرانكفورت/);
+  assert.match(upload, /us-east-1/);
+  assert.match(upload, /Amazon SES/);
+  assert.doesNotMatch(upload, /Appwrite Cloud/);
+  assert.doesNotMatch(upload, /Frankfurt/);
   assert.match(upload, /Vertex AI/);
   assert.match(upload, /الولايات المتحدة/);
   assert.match(upload, /canUpload\(/);
