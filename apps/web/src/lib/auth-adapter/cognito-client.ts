@@ -168,6 +168,11 @@ export async function changePassword(cfg: CognitoConfig, accessToken: string, cu
   await call(cfg, "ChangePassword", { AccessToken: accessToken, PreviousPassword: currentPassword, ProposedPassword: newPassword });
 }
 
+/** Deletes the signed-in user from the pool (self-service). Needs the access token. Throws if Cognito refuses. */
+export async function deleteUser(cfg: CognitoConfig, accessToken: string): Promise<void> {
+  await call(cfg, "DeleteUser", { AccessToken: accessToken });
+}
+
 /** Revokes the refresh token server-side, then the caller drops its local copy. Failure is not fatal. */
 export async function signOut(cfg: CognitoConfig, accessToken: string): Promise<void> {
   await call(cfg, "GlobalSignOut", { AccessToken: accessToken }).catch(() => undefined);
