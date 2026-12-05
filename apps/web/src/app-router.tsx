@@ -53,6 +53,11 @@ const PrescriptionOcr = lazy(() => import("@/pages/prescription-ocr"));
 const PrescriptionUploadPage = lazy(() => import("@/pages/prescription-upload-page"));
 const PrescriptionReviewPage = lazy(() => import("@/pages/prescription-review-page"));
 const OrderTrackingPage = lazy(() => import("@/pages/order-tracking-page"));
+const MyRequestsPage = lazy(() => import("@/pages/my-requests-page"));
+const QuotesPage = lazy(() => import("@/pages/quotes-page"));
+const OrdersPage = lazy(() => import("@/pages/orders-page"));
+const PharmacyIntegrationPage = lazy(() => import("@/pages/pharmacy-integration-page"));
+const CompanyDashboardPage = lazy(() => import("@/pages/company-dashboard-page"));
 const OrderChatPage = lazy(() => import("@/pages/order-chat-page"));
 const AnnotationDashboardPage = lazy(() => import("@/pages/annotation-dashboard-page"));
 const PharmacyQuotePage = lazy(() => import("@/pages/pharmacy-quote-page"));
@@ -262,11 +267,16 @@ export function AppRouter() {
         <Route path="/medicines/:id" component={MedicineDetail} />
         <Route path="/drug/:id" component={MedicineDetail} />
         <Route path="/interactions" component={InteractionChecker} />
+        <Route path="/rx" component={MyRequestsPage} />
+        <Route path="/quotes" component={QuotesPage} />
+        <Route path="/orders" component={OrdersPage} />
         <Route path="/rx/upload" component={PrescriptionUploadPage} />
         <Route path="/prescription/review/:id" component={PrescriptionReviewPage} />
         <Route path="/order/chat/:order_id" component={OrderChatPage} />
         <Route path="/order/:order_id" component={OrderTrackingPage} />
         <Route path="/pharmacy/quote/:order_id" component={PharmacyQuotePage} />
+        <Route path="/pharmacy/integration" component={PharmacyIntegrationPage} />
+        <Route path="/company/dashboard" component={CompanyDashboardPage} />
         {MOOD_ON
           ? [
               <Route key="mood-foods" path="/foods" component={FoodsMoodPage} />,

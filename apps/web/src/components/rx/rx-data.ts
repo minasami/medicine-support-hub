@@ -10,7 +10,7 @@
  * That is why the switch must stay "appwrite" in production until those move too (see infra/aws-phase2-api/README.md).
  */
 import { Query } from "appwrite";
-import { client, databases } from "@/lib/appwrite";
+import { account, client, databases } from "@/lib/appwrite";
 import { execRx } from "@/lib/rx-exec";
 import { backendFor } from "@/lib/aws-phase2/backends";
 import { phase2 } from "@/lib/aws-phase2/client";
@@ -39,6 +39,41 @@ export async function loadPrescription(id: string): Promise<{ rx: PrescriptionDo
     Query.limit(50),
   ]);
   return { rx: doc as unknown as PrescriptionDoc, items: list.documents as unknown as PrescriptionItemDoc[] };
+}
+
+/**
+ * The signed-in patient's own prescriptions, newest first.
+ *
+ * The Appwrite branch asks Appwrite who the user is and filters on that id: without a session the call throws, and a
+ * thrown error is the honest answer — listing every prescription would show one patient another patient's data.
+ */
+export async function listMyPrescriptions(limit = 25): Promise<PrescriptionDoc[]> {
+  if (onAws()) {
+    const r = await phase2().request<{ prescriptions: PrescriptionDoc[] }>("/v2/rx/prescriptions");
+    return r.prescriptions ?? [];
+  }
+  const me = await account.get();
+  const list = await databases.listDocuments(DB, "prescriptions", [
+    Query.equal("user_id", me.$id),
+    Query.orderDesc("$createdAt"),
+    Query.limit(limit),
+  ]);
+  return list.documents as unknown as PrescriptionDoc[];
+}
+
+/** The signed-in patient's own orders, newest first. Same ownership rule as listMyPrescriptions. */
+export async function listMyOrders(limit = 25): Promise<OrderDoc[]> {
+  if (onAws()) {
+    const r = await phase2().request<{ orders: OrderDoc[] }>("/v2/rx/orders");
+    return r.orders ?? [];
+  }
+  const me = await account.get();
+  const list = await databases.listDocuments(DB, "orders", [
+    Query.equal("user_id", me.$id),
+    Query.orderDesc("$createdAt"),
+    Query.limit(limit),
+  ]);
+  return list.documents as unknown as OrderDoc[];
 }
 
 export async function savePrescriptionItem(next: PrescriptionItemDoc): Promise<void> {
