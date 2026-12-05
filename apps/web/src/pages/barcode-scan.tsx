@@ -17,11 +17,15 @@ import { BarcodeWikiModal } from "@/components/barcode-wiki-modal";
 import { ScanModeTabs, type ScanMode } from "@/components/scan/scan-mode-tabs";
 import { DocumentCapture } from "@/components/scan/document-capture";
 import { claimPacketText, parseInvoiceText, type InvoiceDraft } from "@/lib/parse-invoice";
-import { account, storage } from "@/lib/appwrite";
+import { storage } from "@/lib/appwrite";
 import { ID } from "appwrite";
 import { execRx } from "@/lib/rx-exec";
 import { OcrAiDisclaimer } from "@/components/ocr-ai-disclaimer";
 import { recognizeTextFromFile } from "@/lib/native-mlkit-text";
+import { recognizeDocumentText } from "@/lib/document-ocr";
+import { hasRxConsent } from "@/lib/rx-consent-store";
+import { RxConsentNoSessionError } from "@/lib/rx-consent-session";
+import { createPrescriptionFromPhoto } from "@/components/rx/rx-data";
 
 const BUCKET = import.meta.env.VITE_APPWRITE_RX_BUCKET || "prescription-images";
 
@@ -123,14 +127,20 @@ export default function BarcodeScanPage() {
     setRxBusy(true);
     setRxError(null);
     try {
-      try { await account.get(); }
-      catch { navigate(`/patient-auth?next=${encodeURIComponent("/scan?mode=rx")}`); return; }
-      const deviceText = await recognizeTextFromFile(file);
-      const uploaded = await storage.createFile(BUCKET, ID.unique(), file);
-      const data = await execRx<{ prescription_id?: string }>("ocr-prescription-parser", { imageId: uploaded.$id, text: deviceText || undefined });
-      if (data.prescription_id) { navigate(`/prescription/review/${data.prescription_id}`); return; }
-      if (!data.success) throw new Error(data.error || "Parse failed");
-      navigate("/rx/upload");
+      // Consent first, on either backend: no photo leaves the device before both boxes are ticked.
+      try {
+        if (!(await hasRxConsent())) { navigate("/rx/upload"); return; }
+      } catch (e) {
+        if (e instanceof RxConsentNoSessionError) {
+          navigate(`/patient-auth?next=${encodeURIComponent("/scan?mode=rx")}`);
+          return;
+        }
+        throw e;
+      }
+      const ocr = await recognizeDocumentText(file);
+      // rx-data picks the backend: S3 presign + POST /v2/rx/prescriptions on AWS, Appwrite storage + the function otherwise.
+      const created = await createPrescriptionFromPhoto(file, { text: ocr.text || undefined, ocrSource: ocr.source });
+      navigate(`/prescription/review/${created.$id}`);
     } catch (e) {
       setRxError(e instanceof Error ? e.message : String(e));
     } finally { setRxBusy(false); }
@@ -428,3 +438,4 @@ export default function BarcodeScanPage() {
     </main>
   );
 }
+
