@@ -92,6 +92,7 @@ Resources:
       UserPoolTags: {project: meds-hub}
   WebClient:
     Type: AWS::Cognito::UserPoolClient
+    DependsOn: GoogleProvider  # the client lists Google as a provider, so the provider must exist first (absent when Google is off)
     Properties:
       UserPoolId: !Ref UserPool
       ClientName: meds-hub-web
