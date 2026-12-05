@@ -124,7 +124,9 @@ export default function PatientAuthPage() {
         setSignUpSuccess(t("Account registered! Please check your email to confirm your account.", "تم إنشاء الحساب! يرجى مراجعة بريدك الإلكتروني للتأكيد."));
       } else {
         setSignUpSuccess(t("Account registered successfully! Redirecting…", "تم إنشاء الحساب بنجاح! جاري التوجيه…"));
-        setTimeout(() => setLocation(nextPath), 1200);
+        // Full page load, not client-side navigation: the profile the sign-up just wrote has to be read again on
+        // boot, or the account page shows the email prefix instead of the name the visitor typed.
+        setTimeout(() => window.location.assign(nextPath), 1200);
       }
     } catch (err: any) {
       setSignUpError(authErrorMessage(err, "signup", t("Failed to register account.", "فشل إنشاء الحساب.")));
