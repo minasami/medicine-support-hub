@@ -127,6 +127,38 @@ never finish signing up, so the pool gets a PreSignUp trigger that confirms the 
 - Wiring: create the stack, then attach `PreSignUpFnArn` (stack output) as the user pool's PreSignUp
   trigger. Until it is attached, the pool behaves exactly as it does today.
 
+## Applying `migrations/001-app-schema.sql`
+
+Applied 2026-12-05 as the RDS master user through `meds-hub-catalog-loader` with `{"admin":true,"sql":...}`,
+the same route `infra/aws-search-aliases/enable.sh` uses: deploy `meds-hub-catalog` with
+`EnableSecretsEndpoint=true`, run the SQL, then set it back to `false` (the endpoint is deleted again,
+so nothing is left billing).
+
+One thing the migration needs first: RDS's master user is not a superuser, so `CREATE SCHEMA app
+AUTHORIZATION app_owner` fails with `must be able to SET ROLE "app_owner"` unless the master is a
+member of that role. The sequence that works, once, before the migration:
+
+```sql
+CREATE ROLE app_owner NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+CREATE ROLE app_api LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+GRANT app_owner TO current_user;   -- the master user, as it runs the statement
+```
+
+The migration's own role checks still pass afterwards: they look for members *of* `app_api` and
+`app_owner`, and this adds a membership *in* `app_owner` for the master only.
+
+## The other stack called `meds-hub-phase2`
+
+There is a stack `meds-hub-phase2` in account 243894880675 (created 2026-10-11, before this one) that
+is not this API and is not in this folder. Its description says "private encrypted storage bucket +
+edge-api Lambda on the phase 1 HTTP API. No Rx data": an S3 bucket
+`meds-hub-storage-243894880675-us-east-1`, its bucket policy, a KMS key, a Lambda `meds-hub-edge-api`,
+and two routes `/edge` and `/edge/{proxy+}` on the phase 1 HTTP API. Outputs: `StorageBucketName` and
+`EdgeBase`. It answers `GET /edge` today. It shares no route, function or table with
+`meds-hub-phase2-api`, which is why the two can coexist; it is the bucket the storage switch would
+point at. Nothing in the repo describes it, so treat it as unattributed work from an earlier session
+until someone reads it: its Lambda runs as the phase 1 catalog API role rather than one of its own.
+
 ## Deploying the config Lambda: what it needs
 
 `GET /config` (function `meds-hub-phase2-config`) is the runtime switch for auth and storage. The

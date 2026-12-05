@@ -384,6 +384,7 @@ const privatePrefixes = [
   "/account",
   "/portal",
   "/login",
+  "/signup",
   "/track",
   "/ngo/",
   "/marketplace/manage",
