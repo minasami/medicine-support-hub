@@ -109,7 +109,7 @@ Resources:
       SupportedIdentityProviders: !If [UseGoogle, [COGNITO, Google], [COGNITO]]
       AllowedOAuthFlowsUserPoolClient: !If [UseGoogle, true, false]
       AllowedOAuthFlows: !If [UseGoogle, [code], !Ref 'AWS::NoValue']
-      AllowedOAuthScopes: !If [UseGoogle, [openid, email, profile], !Ref 'AWS::NoValue']
+      AllowedOAuthScopes: !If [UseGoogle, [openid, email, profile, aws.cognito.signin.user.admin], !Ref 'AWS::NoValue']
       CallbackURLs: !If [UseGoogle, !Ref CallbackUrls, !Ref 'AWS::NoValue']
       LogoutURLs: !If [UseGoogle, !Ref LogoutUrls, !Ref 'AWS::NoValue']
   GoogleProvider:

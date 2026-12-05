@@ -67,7 +67,7 @@ export function hostedSignInUrl(cfg: CognitoConfig, opts: { redirectUri: string;
   url.searchParams.set("response_type", "code");
   url.searchParams.set("client_id", cfg.clientId);
   url.searchParams.set("redirect_uri", opts.redirectUri);
-  url.searchParams.set("scope", "openid email profile");
+  url.searchParams.set("scope", "openid email profile aws.cognito.signin.user.admin");
   url.searchParams.set("state", opts.state);
   if (opts.identityProvider) url.searchParams.set("identity_provider", opts.identityProvider);
   return url.toString();

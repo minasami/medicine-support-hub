@@ -148,7 +148,7 @@ test("hostedSignInUrl carries the provider, state and redirect; no domain means 
   assert.equal(url.searchParams.get("client_id"), "cid");
   assert.equal(url.searchParams.get("identity_provider"), "Google");
   assert.equal(url.searchParams.get("state"), "st1");
-  assert.equal(url.searchParams.get("scope"), "openid email profile");
+  assert.equal(url.searchParams.get("scope"), "openid email profile aws.cognito.signin.user.admin");
   assert.throws(() => hostedSignInUrl({ region: "us-east-1", clientId: "cid" }, { redirectUri: "x", state: "y" }), /hosted domain/);
 });
 
