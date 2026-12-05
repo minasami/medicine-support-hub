@@ -13,6 +13,7 @@ It adds writes and non-catalog reads next to the phase 1 catalog API (`infra/aws
 | `lambda/db.mjs`, `lambda/api.mjs` | pg pool with RDS IAM auth token + verified TLS (bundled us-east-1 RDS CA), same as `infra/aws-pharmalink`. |
 | `template.yaml` | Stack `meds-hub-phase2-api`: API Lambda (in the phase 1 private subnets), authorizer Lambda (outside the VPC), HTTP API, routes, logs. `Enabled=false` by default. |
 | `build.mjs` | Local zip packaging only (`dist/api.zip`, `dist/authorizer.zip`). Never uploads. |
+| `dist/authorizer.zip` | Real authorizer code. `template.yaml` can only inline a placeholder, so **every** `update-stack` on `meds-hub-phase2-api` resets `meds-hub-phase2-authorizer` to it. After any stack update, push the code again: `aws lambda update-function-code --function-name meds-hub-phase2-authorizer --zip-file fileb://dist/authorizer.zip`. Symptom if you forget: every signed-in call returns 403 and CloudWatch logs `PLACEHOLDER code is deployed`. |
 | `tests/` | Handler + real migration + RLS in PGlite; authorizer with mocked fetch / local RSA keys; handler with a mocked pg pool; template checks. |
 
 ## Routes (all behind the Lambda authorizer)
@@ -210,3 +211,4 @@ Nothing in these paths reports success it did not get: sign-up and the reset req
 - `AccountRecoverySetting` is `verified_email` only.
 - The schema has `email` and `custom:appwrite_id` only, so full name and phone stay in the profile row, not in Cognito.
 - Imported users land in `RESET_REQUIRED`: the first sign-in throws `PasswordResetRequiredException` and the app sends them to the code reset flow.
+
