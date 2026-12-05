@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
-import { listMyOrders, listOrderQuotes } from "./rx-data";
+import { listMyOrders, listMyPharmacies, listOrderQuotes } from "./rx-data";
 import { type OrderDoc, type QuoteDoc } from "./rx-types";
 
-type Row = { order: OrderDoc; quotes: QuoteDoc[] };
+type Row = { order: OrderDoc; quotes: QuoteDoc[]; role: "user" | "pharmacy" };
 
-/** Quotes the pharmacies sent against each of the patient's orders. Empty is stated plainly, never a 404. */
+/**
+ * Quotes against the patient's own orders, and against the queue of a pharmacy the person works at.
+ * Empty is stated plainly, never a 404.
+ */
 export default function QuotesList() {
   const { t } = useLanguage();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -15,9 +18,12 @@ export default function QuotesList() {
 
   useEffect(() => {
     (async () => {
-      const orders = await listMyOrders();
+      const [orders, pharmacies] = await Promise.all([listMyOrders(), listMyPharmacies().catch(() => [])]);
+      const queue = pharmacies.length > 0 ? await listMyOrders(25, "pharmacy") : [];
       const withQuotes = await Promise.all(
-        orders.map(async (order) => ({ order, quotes: await listOrderQuotes(order.$id).catch(() => []) })),
+        [...orders.map((o) => [o, "user"] as const), ...queue.map((o) => [o, "pharmacy"] as const)].map(
+          async ([order, role]) => ({ order, role, quotes: await listOrderQuotes(order.$id).catch(() => []) }),
+        ),
       );
       setRows(withQuotes);
     })().catch((e) => { console.error("rx: my quotes failed", e); setError(String(e?.message || e)); });
@@ -56,12 +62,17 @@ export default function QuotesList() {
 
       {!error && rows && rows.length > 0 && (
         <ul className="mt-6 space-y-4">
-          {rows.map(({ order, quotes }) => (
+          {rows.map(({ order, quotes, role }) => (
             <li key={order.$id} className="rounded-xl border p-4">
               <div className="flex items-center justify-between">
-                <p className="font-semibold" dir="ltr">
-                  {order.$id.slice(0, 8)}
-                </p>
+                <div>
+                  <p className="font-semibold" dir="ltr">
+                    {order.$id.slice(0, 8)}
+                  </p>
+                  {role === "pharmacy" && (
+                    <p className="text-xs text-muted-foreground">{t("Pharmacy queue", "طلبات صيدليتك")}</p>
+                  )}
+                </div>
                 <Link href={`/order/${order.$id}`}>
                   <Button variant="outline" size="sm">
                     {t("Open order", "فتح الطلب")}
