@@ -240,9 +240,20 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           break;
         }
         // ------------------------------------------------------------ Rx: pharmacies + orders (port of rx-order-service)
-        case 'GET /v2/rx/pharmacies':
-          result = (await all('SELECT id,name,lat,lng,address,is_active,created_at,updated_at FROM app.pharmacies WHERE is_active ORDER BY name, id LIMIT $1', [limit(100, 100)])).map(r => toDoc(r));
+        case 'GET /v2/rx/pharmacies': {
+          // Two questions. Default (all): the active pharmacies a patient can pick from. scope=mine: the pharmacies the
+          // caller is a confirmed member of, which is how a page knows whether to ask the pharmacy queue question at all.
+          // pharmacy_members RLS already limits the answer to the caller's own rows; nothing here widens it.
+          const pScope = event.queryStringParameters?.scope ?? 'all';
+          if (pScope !== 'all' && pScope !== 'mine') fail(400, 'scope must be all or mine');
+          if (pScope === 'mine') {
+            result = (await all("SELECT pharmacy_id, status FROM app.pharmacy_members WHERE user_id=$1 AND status='confirmed' ORDER BY pharmacy_id", [me]))
+              .map(r => ({ $id: r.pharmacy_id, status: r.status }));
+          } else {
+            result = (await all('SELECT id,name,lat,lng,address,is_active,created_at,updated_at FROM app.pharmacies WHERE is_active ORDER BY name, id LIMIT $1', [limit(100, 100)])).map(r => toDoc(r));
+          }
           break;
+        }
         case 'POST /v2/rx/orders': {
           if (!(await one('SELECT 1 AS ok FROM app.rx_consents WHERE user_id=$1', [me]))) fail(403, 'Consent is required before sending an order');
           const b = body(['prescription_id', 'pharmacy_id', 'items']);
