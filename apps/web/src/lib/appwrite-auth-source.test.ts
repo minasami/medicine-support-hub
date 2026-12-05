@@ -59,3 +59,12 @@ test("role helpers no longer accept a dead supabaseFetch argument", () => {
   assert.doesNotMatch(repSrc, /supabaseFetch/);
   assert.doesNotMatch(account, /supabaseFetch/);
 });
+
+test("order chat resolves the signed-in id per backend and does not require an Appwrite account on AWS", () => {
+  const src = readFileSync(path.join(root, "apps/web/src/components/rx/OrderChat.tsx"), "utf8");
+  // An AWS patient has no Appwrite account: an unguarded account.get() made the whole thread fail to load.
+  assert.match(src, /authSession\.cognitoUser\(\)/);
+  const awsAt = src.indexOf("if (rxUsesAws()) {");
+  const accountAt = src.indexOf("await account.get()");
+  assert.ok(awsAt > -1 && accountAt > awsAt, "account.get() must sit behind the AWS check");
+});

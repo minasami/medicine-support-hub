@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "wouter";
 import { ID } from "appwrite";
 import { account, databases, storage } from "@/lib/appwrite";
+import { authSession } from "@/lib/auth-adapter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DB, type OrderMessageDoc } from "./rx-types";
@@ -21,21 +22,28 @@ export default function OrderChat() {
     if (!order_id) return;
     let unsub: (() => void) | undefined;
     (async () => {
-      const user = await account.get();
-      setMe(user.$id);
+      // Who I am, without assuming an Appwrite account exists: on AWS the session is Cognito, and the id the API
+      // stamps on messages is that token's subject. A missing identity only costs the right-hand alignment.
+      let myId = "";
+      if (rxUsesAws()) {
+        myId = authSession.cognitoUser()?.id || "";
+      } else {
+        try { myId = (await account.get()).$id; } catch { myId = ""; }
+      }
+      setMe(myId);
       try {
         const order = await getOrder(order_id);
         if (rxUsesAws()) {
           // AWS: the server derives the caller's role from app.pharmacy_members (same rule it uses to accept messages).
           setRole(order.my_role === "pharmacy" ? "pharmacy" : "user");
         } else {
-          setRole(order.pharmacy_id === user.$id ? "pharmacy" : "user");
+          setRole(order.pharmacy_id === myId ? "pharmacy" : "user");
           // also treat pharmacy owner match via pharmacies.owner_user_id
           try {
             const ph = await databases.getDocument(DB, "pharmacies", order.pharmacy_id);
             const owner = (ph as { owner_user_id?: string; user_id?: string }).owner_user_id
               || (ph as { user_id?: string }).user_id;
-            if (owner && owner === user.$id) setRole("pharmacy");
+            if (owner && owner === myId) setRole("pharmacy");
           } catch {
             /* pharmacy doc optional */
           }
@@ -121,3 +129,4 @@ export default function OrderChat() {
     </section>
   );
 }
+
