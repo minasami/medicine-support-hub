@@ -38,7 +38,13 @@ export async function recognizeWithTesseract(
   try {
     const worker = await getWorker(onProgress);
     const { data } = await worker.recognize(file);
-    const text = String(data?.text || "").replace(/\s+/g, " ").trim();
+    // Keep line breaks: a prescription is one medicine per line, and the parser splits on them.
+    const text = String(data?.text || "")
+      .replace(/\r/g, "")
+      .replace(/[^\S\n]+/g, " ")
+      .replace(/ ?\n ?/g, "\n")
+      .replace(/\n{2,}/g, "\n")
+      .trim();
     return text.length >= 2 ? text : null;
   } catch {
     return null;
