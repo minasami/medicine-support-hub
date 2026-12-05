@@ -301,13 +301,25 @@ export default function AccountPage() {
               )}
             </p>
           </div>
-          <Button
-            className="bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl shrink-0 gap-2"
-            onClick={() => setLocation("/rx/upload")}
-          >
-            <Upload className="h-4 w-4" />
-            {t("Upload prescription", "رفع الروشتة")}
-          </Button>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Button
+              className="bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl gap-2"
+              onClick={() => setLocation("/rx/upload")}
+            >
+              <Upload className="h-4 w-4" />
+              {t("Upload prescription", "رفع الروشتة")}
+            </Button>
+            {/* The patient's own trail: what they uploaded, what pharmacies quoted, what they ordered. */}
+            <Button variant="outline" className="rounded-xl font-bold" onClick={() => setLocation("/rx")}>
+              {t("My requests", "طلباتي")}
+            </Button>
+            <Button variant="outline" className="rounded-xl font-bold" onClick={() => setLocation("/quotes")}>
+              {t("Quotes", "عروض الأسعار")}
+            </Button>
+            <Button variant="outline" className="rounded-xl font-bold" onClick={() => setLocation("/orders")}>
+              {t("Orders", "الطلبات")}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
