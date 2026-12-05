@@ -117,19 +117,30 @@ export async function requestAccountDeletion(client: DeletionClient, confirm: st
 export type AwsDeletionRequest = (path: string, init: { method: "DELETE"; body: { confirm: string } }) => Promise<unknown>;
 
 /**
- * Same contract on the AWS API: DELETE /v2/account removes the caller's images, data and sign-in.
- * The API answers 200 only when every step finished; anything else is reported as a failure.
+ * Same contract on the AWS API, in two steps that must both finish:
+ *  1. DELETE /v2/account removes the caller's images and data and answers deleted:true only when every step succeeded.
+ *  2. The sign-in (Cognito user) is then deleted with the user's own token, from the browser.
+ * Success is reported only when both steps succeeded. A failure names the step; both steps can be repeated.
  */
-export async function requestAwsAccountDeletion(request: AwsDeletionRequest, confirm: string): Promise<DeletionOutcome> {
+export async function requestAwsAccountDeletion(
+  request: AwsDeletionRequest,
+  deleteSignIn: () => Promise<void>,
+  confirm: string,
+): Promise<DeletionOutcome> {
   if (confirm.trim() !== CONFIRM_WORD) {
     return { ok: false, status: 400, message: `Type ${CONFIRM_WORD} to confirm.` };
   }
   try {
     const res = (await request("/v2/account", { method: "DELETE", body: { confirm: CONFIRM_WORD } })) as { deleted?: boolean } | null;
-    if (res && res.deleted === true) return { ok: true };
-    return { ok: false, status: 500, message: "Deletion did not complete." };
+    if (!res || res.deleted !== true) return { ok: false, status: 500, message: "Deleting your data did not complete." };
   } catch (err) {
     const status = typeof (err as { status?: unknown })?.status === "number" ? (err as { status: number }).status : 503;
     return { ok: false, status, message: err instanceof Error ? err.message : "Deletion service unavailable." };
   }
+  try {
+    await deleteSignIn();
+  } catch (err) {
+    return { ok: false, status: 502, message: `Your data was deleted but removing your sign-in failed${err instanceof Error && err.message ? ` (${err.message})` : ""}. Try again.` };
+  }
+  return { ok: true };
 }
