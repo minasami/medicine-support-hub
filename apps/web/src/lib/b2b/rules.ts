@@ -83,8 +83,8 @@ export const B2B_DATA_USE_PURPOSE: [string, string] = [
 ];
 
 export const B2B_DATA_USE_RECIPIENTS: [string, string] = [
-  "MedS Hub administrators receive every registration and request. When you send a request, the company it is addressed to also receives your business type, business name, licence number, phone, city, product, quantity and note (by email if that company is verified). Other companies do not receive it. Our service providers handle the data for us only to store and send it: Appwrite Cloud in Frankfurt, Germany, and Resend (email) in the United States. They do not use it for their own purposes.",
-  "يستلم مشرفو MedS Hub كل تسجيل وكل طلب. وعند إرسال طلب، تستلم الشركة المُوجَّه إليها أيضاً نوع النشاط واسم النشاط ورقم الترخيص والهاتف والمدينة والمنتج والكمية والملاحظة (بالبريد الإلكتروني إذا كانت الشركة موثّقة). ولا تستلمها الشركات الأخرى. ويتعامل مقدّمو الخدمة لدينا مع البيانات لحسابنا فقط لتخزينها وإرسالها: Appwrite Cloud في فرانكفورت بألمانيا، وResend (البريد الإلكتروني) في الولايات المتحدة. ولا يستخدمونها لأغراضهم الخاصة.",
+  "MedS Hub administrators receive every registration and request. When you send a request, the company it is addressed to also receives your business type, business name, licence number, phone, city, product, quantity and note (by email if that company is verified). Other companies do not receive it. Our service providers handle the data for us only to store and send it: Amazon Web Services in us-east-1, United States, and Amazon SES (email) in the United States. They do not use it for their own purposes.",
+  "يستلم مشرفو MedS Hub كل تسجيل وكل طلب. وعند إرسال طلب، تستلم الشركة المُوجَّه إليها أيضاً نوع النشاط واسم النشاط ورقم الترخيص والهاتف والمدينة والمنتج والكمية والملاحظة (بالبريد الإلكتروني إذا كانت الشركة موثّقة). ولا تستلمها الشركات الأخرى. ويتعامل مقدّمو الخدمة لدينا مع البيانات لحسابنا فقط لتخزينها وإرسالها: Amazon Web Services في منطقة us-east-1 بالولايات المتحدة، وAmazon SES (البريد الإلكتروني) في الولايات المتحدة. ولا يستخدمونها لأغراضهم الخاصة.",
 ];
 
 export const B2B_DATA_USE_RIGHTS: [string, string] = [
