@@ -243,8 +243,8 @@ export default function BarcodeScanPage() {
           <DocumentCapture
             title={t("Hold the prescription in frame", "ضع الروشتة داخل الإطار")}
             hint={t(
-              "On-device ML Kit text first, then server parse.",
-              "نص ML Kit على الجهاز أولًا ثم الخادم.",
+              "We read the text from your photo, then show you what we found to check.",
+              "نقرأ النص من صورتك، ثم نعرض لك ما وجدناه لتراجعه.",
             )}
             busy={rxBusy}
             onFile={(f) => void handleRxFile(f)}
