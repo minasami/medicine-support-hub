@@ -1467,6 +1467,19 @@ export function PatientAuthProvider({
       // The pool confirmed the address itself: sign in so the caller gets a session, as the Appwrite path does.
       const who = await authSession.signInWithCognito(email, password);
       applySession(mirrorFromCognitoUser(who));
+      // The typed name would otherwise be dropped: Cognito has no equivalent of Appwrite account.create(fullName).
+      // Stored through the same profiles shim the profile page uses; a failure here must not fail the sign-up.
+      if (fullName.trim()) {
+        try {
+          await supabaseFetch(`/rest/v1/profiles?on_conflict=id`, {
+            method: "POST",
+            headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+            body: JSON.stringify({ id: who.id, full_name: fullName.trim() }),
+          });
+        } catch {
+          /* the account is usable without a stored name; the profile page can set it later */
+        }
+      }
       return { requiresEmailConfirmation: false };
     }
     if (appwriteClient) {
