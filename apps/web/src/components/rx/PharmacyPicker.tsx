@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ExecutionMethod } from "appwrite";
 import { functions } from "@/lib/appwrite";
+import { useLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { haversineKm, type PharmacyDoc, type PrescriptionItemDoc } from "./rx-types";
@@ -49,6 +50,8 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
     return list;
   }, [rows, tab, q, here]);
 
+  const { t } = useLanguage();
+
   async function select(pharmacy: PharmacyDoc) {
     setBusy(true);
     setError(null);
@@ -60,7 +63,7 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
         pharmacy_id: pharmacy.$id,
         items: items.map((i) => ({ drug_name: i.drug_name, dose: i.suggested_dose, confidence: i.confidence })),
       });
-      if (!order.success || !order.order_id) throw new Error(order.error || "Could not send to pharmacy");
+      if (!order.success || !order.order_id) throw new Error(order.error || t("Could not send to the pharmacy", "تعذّر إرسال الطلب إلى الصيدلية"));
       try {
         await functions.createExecution(
           "sendPush",
@@ -83,15 +86,15 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
     <div className="fixed inset-0 z-50 flex items-end bg-black/40 sm:items-center">
       <div className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 sm:mx-auto sm:max-w-lg sm:rounded-2xl">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Choose pharmacy</h2>
-          <Button variant="ghost" onClick={onClose}>Close</Button>
+          <h2 className="text-lg font-semibold">{t("Choose pharmacy", "اختيار الصيدلية")}</h2>
+          <Button variant="ghost" onClick={onClose}>{t("Close", "إغلاق")}</Button>
         </div>
         <div className="mb-3 flex gap-2">
-          <Button variant={tab === "nearest" ? "default" : "outline"} onClick={() => setTab("nearest")}>Nearest</Button>
-          <Button variant={tab === "search" ? "default" : "outline"} onClick={() => setTab("search")}>Search</Button>
+          <Button variant={tab === "nearest" ? "default" : "outline"} onClick={() => setTab("nearest")}>{t("Nearest", "الأقرب")}</Button>
+          <Button variant={tab === "search" ? "default" : "outline"} onClick={() => setTab("search")}>{t("Search", "بحث")}</Button>
         </div>
         {tab === "search" ? (
-          <Input className="mb-3" placeholder="Pharmacy name or area" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input className="mb-3" placeholder={t("Pharmacy name or area", "اسم الصيدلية أو المنطقة")} value={q} onChange={(e) => setQ(e.target.value)} />
         ) : null}
         {error ? <p className="mb-2 text-sm text-red-600">{error}</p> : null}
         <ul className="space-y-2">
@@ -101,9 +104,9 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
               <li key={p.$id} className="flex items-center justify-between rounded-xl border p-3">
                 <div>
                   <div className="font-medium">{p.name}</div>
-                  <div className="text-xs text-muted-foreground">{p.address || "—"}{km != null ? ` \u00b7 ${km.toFixed(1)} km` : ""}</div>
+                  <div className="text-xs text-muted-foreground">{p.address || "—"}{km != null ? ` \u00b7 ${km.toFixed(1)} ${t("km", "كم")}` : ""}</div>
                 </div>
-                <Button size="sm" disabled={busy} onClick={() => void select(p)}>Select</Button>
+                <Button size="sm" disabled={busy} onClick={() => void select(p)}>{t("Select", "اختيار")}</Button>
               </li>
             );
           })}

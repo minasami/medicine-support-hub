@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useLanguage } from "@/lib/i18n";
 import PharmacyPicker from "./PharmacyPicker";
 import { addManualPrescriptionItem, loadPrescription, removePrescriptionItem, savePrescriptionItem } from "./rx-data";
 import {
@@ -17,6 +18,7 @@ const BAND = {
 };
 
 export default function PrescriptionReview() {
+  const { t } = useLanguage();
   const params = useParams<{ id: string }>();
   const id = params.id;
   const [rx, setRx] = useState<PrescriptionDoc | null>(null);
@@ -55,21 +57,24 @@ export default function PrescriptionReview() {
   }
 
   if (error) return <p className="p-6 text-red-600">{error}</p>;
-  if (!rx) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
+  if (!rx) return <p className="p-6 text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>;
 
   return (
     <section className="mx-auto max-w-3xl space-y-4 px-4 py-8">
-      <h1 className="text-2xl font-bold">Review prescription</h1>
+      <h1 className="text-2xl font-bold">{t("Review prescription", "مراجعة الروشتة")}</h1>
       <p className="text-xs text-muted-foreground">
-        Avg confidence {((rx.confidence_score || 0) * 100).toFixed(0)}% · AI assistive only
+        {t(
+          `Average confidence ${((rx.confidence_score || 0) * 100).toFixed(0)}% · AI assistance only`,
+          `متوسط الثقة في القراءة ${((rx.confidence_score || 0) * 100).toFixed(0)}% · المساعدة بالذكاء الاصطناعي للاستئناس فقط`,
+        )}
       </p>
       <div className="overflow-x-auto rounded-xl border">
         <table className="w-full text-sm">
           <thead className="bg-teal-800 text-white">
             <tr>
-              <th className="p-2 text-left">Drug</th>
-              <th className="p-2 text-left">Dose</th>
-              <th className="p-2">Confidence</th>
+              <th className="p-2 text-start">{t("Medicine", "الدواء")}</th>
+              <th className="p-2 text-start">{t("Dose", "الجرعة")}</th>
+              <th className="p-2">{t("Reading confidence", "الثقة في القراءة")}</th>
               <th className="p-2" />
             </tr>
           </thead>
@@ -90,7 +95,7 @@ export default function PrescriptionReview() {
                     </span>
                   </td>
                   <td className="p-2">
-                    <Button size="sm" variant="ghost" onClick={() => remove(item)}>Delete</Button>
+                    <Button size="sm" variant="ghost" onClick={() => remove(item)}>{t("Delete", "حذف")}</Button>
                   </td>
                 </tr>
               );
@@ -99,8 +104,8 @@ export default function PrescriptionReview() {
         </table>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => void addManual()}>+ Add medicine manually</Button>
-        <Button className="bg-teal-700" onClick={() => setPicker(true)}>Choose pharmacy</Button>
+        <Button variant="outline" onClick={() => void addManual()}>{t("+ Add medicine manually", "+ إضافة دواء يدويًا")}</Button>
+        <Button className="bg-teal-700" onClick={() => setPicker(true)}>{t("Choose pharmacy", "اختيار الصيدلية")}</Button>
       </div>
       {picker && id ? <PharmacyPicker prescriptionId={id} items={items} onClose={() => setPicker(false)} /> : null}
     </section>
