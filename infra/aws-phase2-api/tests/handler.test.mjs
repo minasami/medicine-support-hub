@@ -114,6 +114,18 @@ test('phase 2 API against the real migration with forced RLS', async t => {
     assert.deepEqual(msgs.map(m => m.sender_role), ['user', 'pharmacy']);
     assert.equal((await h(ev('patient-b', 'GET /v2/rx/orders/{orderId}/messages', { path: { orderId } }))).statusCode, 404);
   });
+  await t.test('orders list: the pharmacy scope asks for my pharmacy queue, not my own orders', async () => {
+    const mine = data(await h(ev('patient-a', 'GET /v2/rx/orders')));
+    assert.deepEqual(mine.map(o => o.$id), [orderId], 'a patient still sees their own orders by default');
+    // A pharmacist is not the patient, so the default question is the wrong one for them.
+    assert.deepEqual(data(await h(ev('pharmacist-a', 'GET /v2/rx/orders'))), []);
+    const queue = data(await h(ev('pharmacist-a', 'GET /v2/rx/orders', { query: { scope: 'pharmacy' } })));
+    assert.deepEqual(queue.map(o => [o.$id, o.my_role]), [[orderId, 'pharmacy']]);
+    // Another pharmacy's pharmacist, and a patient asking for a pharmacy queue, both get nothing.
+    assert.deepEqual(data(await h(ev('pharmacist-b', 'GET /v2/rx/orders', { query: { scope: 'pharmacy' } }))), []);
+    assert.deepEqual(data(await h(ev('patient-a', 'GET /v2/rx/orders', { query: { scope: 'pharmacy' } }))), []);
+    assert.equal((await h(ev('patient-a', 'GET /v2/rx/orders', { query: { scope: 'mine' } }))).statusCode, 400);
+  });
   await t.test('quotes: assigned pharmacy only, versioned, lock after confirm (port of pharmacy-update-quote)', async () => {
     const quote = { quoted_items: [{ drug_name: 'Test Drug One', quantity: 1, price: 10 }], total_price: 10, notes: 'in stock' };
     assert.equal((await h(ev('patient-a', 'POST /v2/rx/orders/{orderId}/quotes', { path: { orderId }, body: quote }))).statusCode, 403);
@@ -154,3 +166,4 @@ test('phase 2 API against the real migration with forced RLS', async t => {
   });
   await sql.close();
 });
+
