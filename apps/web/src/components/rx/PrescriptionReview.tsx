@@ -62,12 +62,20 @@ export default function PrescriptionReview() {
   return (
     <section className="mx-auto max-w-3xl space-y-4 px-4 py-8">
       <h1 className="text-2xl font-bold">{t("Review prescription", "مراجعة الروشتة")}</h1>
+      {items.length > 0 ? (
       <p className="text-xs text-muted-foreground">
         {t(
           `Average confidence ${((rx.confidence_score || 0) * 100).toFixed(0)}% · AI assistance only`,
           `متوسط الثقة في القراءة ${((rx.confidence_score || 0) * 100).toFixed(0)}% · المساعدة بالذكاء الاصطناعي للاستئناس فقط`,
         )}
       </p>
+      ) : null}
+      {items.length === 0 ? (
+        <div className="rounded-xl border border-dashed p-4 text-sm" role="status">
+          <p className="font-medium">{t("We could not read any medicines from this photo.", "لم نتمكن من قراءة أي دواء من هذه الصورة.")}</p>
+          <p className="mt-1 text-muted-foreground">{t("Add them yourself with the button below.", "أضف الأدوية بنفسك من الزر أسفله.")}</p>
+        </div>
+      ) : null}
       <div className="overflow-x-auto rounded-xl border">
         <table className="w-full text-sm">
           <thead className="bg-teal-800 text-white">
@@ -105,7 +113,7 @@ export default function PrescriptionReview() {
       </div>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => void addManual()}>{t("+ Add medicine manually", "+ إضافة دواء يدويًا")}</Button>
-        <Button className="bg-teal-700" onClick={() => setPicker(true)}>{t("Choose pharmacy", "اختيار الصيدلية")}</Button>
+        <Button className="bg-teal-700" disabled={items.length === 0} onClick={() => setPicker(true)}>{t("Choose pharmacy", "اختيار الصيدلية")}</Button>
       </div>
       {picker && id ? <PharmacyPicker prescriptionId={id} items={items} onClose={() => setPicker(false)} /> : null}
     </section>

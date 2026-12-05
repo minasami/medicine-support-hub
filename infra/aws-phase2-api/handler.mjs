@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { withSubject, SUBJECT_RE } from './lambda/auth.mjs';
 import { presignPut } from './lambda/presign.mjs';
+import { parsePrescriptionText } from './lambda/rx-parse.mjs';
 
 const LOCKED = new Set(['confirmed', 'preparing', 'ready', 'delivered']);
 const MAX_ITEMS = 50;
@@ -153,10 +154,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           if (!new RegExp(`^rx/${me}/[a-f0-9]{32}\\.(jpg|png|webp|heic)$`).test(key)) fail(400, 'Invalid image key');
           const ocrText = typeof b.text === 'string' ? b.text.slice(0, 20000) : '';
           const source = b.ocr_source === undefined ? 'browser' : text(b.ocr_source, 32);
-          const rx = await one(`INSERT INTO app.prescriptions(user_id,image_id,status,ai_parsed_json,parse_source,extra)
-            VALUES($1,$2,'review',$3,$4,$5) RETURNING *`,
-            [me, key, ocrText, source, JSON.stringify({ reviewer_optin: b.reviewer_optin === true })]);
-          result = { prescription: toDoc(rx), items: [] };
+          // Drugs come from the text the browser read: one item per parsed line, weak lines kept and marked low confidence.
+          const { medicines, average } = parsePrescriptionText(ocrText);
+          const rx = await one(`INSERT INTO app.prescriptions(user_id,image_id,status,ai_parsed_json,confidence_score,parse_source,extra)
+            VALUES($1,$2,'review',$3,$4,$5,$6) RETURNING *`,
+            [me, key, JSON.stringify(medicines), average, source, JSON.stringify({ reviewer_optin: b.reviewer_optin === true })]);
+          const items = [];
+          for (const m of medicines)
+            items.push(await one(`INSERT INTO app.prescription_items(prescription_id,drug_name,suggested_dose,frequency,duration,confidence,user_edited,status)
+              VALUES($1,$2,$3,$4,$5,$6,false,'ai') RETURNING *`, [rx.id, m.drug_name, m.dose, m.frequency, m.duration, m.confidence]));
+          result = { prescription: toDoc(rx), items: items.map(r => toDoc(r)) };
           status = 201; break;
         }
         case 'GET /v2/rx/orders':

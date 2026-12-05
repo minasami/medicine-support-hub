@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { ExecutionMethod } from "appwrite";
-import { functions } from "@/lib/appwrite";
 import { useLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +18,7 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
   const [rows, setRows] = useState<PharmacyDoc[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (typeof navigator !== "undefined" && navigator.geolocation) {
@@ -31,7 +30,8 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
     }
     listActivePharmacies()
       .then((r) => setRows(r))
-      .catch((e) => setError(String(e.message || e)));
+      .catch((e) => setError(String(e.message || e)))
+      .finally(() => setLoaded(true));
   }, []);
 
   const visible = useMemo(() => {
@@ -64,17 +64,6 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
         items: items.map((i) => ({ drug_name: i.drug_name, dose: i.suggested_dose, confidence: i.confidence })),
       });
       if (!order.success || !order.order_id) throw new Error(order.error || t("Could not send to the pharmacy", "تعذّر إرسال الطلب إلى الصيدلية"));
-      try {
-        await functions.createExecution(
-          "sendPush",
-          JSON.stringify({ user_id: pharmacy.$id, title: "New prescription request", body: "A patient sent a prescription for review" }),
-          true,
-          "/",
-          ExecutionMethod.POST,
-        );
-      } catch {
-        /* optional */
-      }
       window.location.href = `/order/${order.order_id}`;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -97,6 +86,18 @@ export default function PharmacyPicker({ prescriptionId, items, onClose }: Props
           <Input className="mb-3" placeholder={t("Pharmacy name or area", "اسم الصيدلية أو المنطقة")} value={q} onChange={(e) => setQ(e.target.value)} />
         ) : null}
         {error ? <p className="mb-2 text-sm text-red-600">{error}</p> : null}
+        {loaded && !error && rows.length === 0 ? (
+          <div className="mb-3 rounded-xl border border-dashed p-4 text-sm" role="status">
+            <p className="font-medium">{t("No pharmacies are registered yet.", "لا توجد صيدليات مسجّلة بعد.")}</p>
+            <p className="mt-1 text-muted-foreground">
+              {t("Your prescription is saved. You can send it once a pharmacy joins.", "روشتتك محفوظة، ويمكنك إرسالها عندما تنضم صيدلية.")}
+            </p>
+            <a className="mt-2 inline-block font-medium text-teal-700 underline" href="/rx">{t("View my requests", "عرض طلباتي")}</a>
+          </div>
+        ) : null}
+        {loaded && !error && rows.length > 0 && visible.length === 0 ? (
+          <p className="mb-3 text-sm text-muted-foreground" role="status">{t("No pharmacy matches your search.", "لا توجد صيدلية مطابقة للبحث.")}</p>
+        ) : null}
         <ul className="space-y-2">
           {visible.map((p) => {
             const km = here && p.lat != null && p.lng != null ? haversineKm(here.lat, here.lng, p.lat, p.lng) : null;
