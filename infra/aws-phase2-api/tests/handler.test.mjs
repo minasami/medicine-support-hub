@@ -91,6 +91,11 @@ test('phase 2 API against the real migration with forced RLS', async t => {
     assert.equal((await h(ev('patient-a', 'PUT /v2/rx/consents', { body: { version: '1' } }))).statusCode, 200);
     assert.equal((await h(ev('patient-b', 'PUT /v2/rx/consents', { body: { version: '1' } }))).statusCode, 200);
     assert.equal(data(await h(ev('patient-a', 'GET /v2/rx/pharmacies'))).length, 2); // inactive hidden
+    // scope=mine answers which pharmacies this person works at, so a page can ask the right list question.
+    assert.deepEqual(data(await h(ev('pharmacist-a', 'GET /v2/rx/pharmacies', { query: { scope: 'mine' } }))), [{ $id: 'pharmA', status: 'confirmed' }]);
+    assert.deepEqual(data(await h(ev('ex-staff', 'GET /v2/rx/pharmacies', { query: { scope: 'mine' } }))), []); // revoked is not a member
+    assert.deepEqual(data(await h(ev('patient-a', 'GET /v2/rx/pharmacies', { query: { scope: 'mine' } }))), []);
+    assert.equal((await h(ev('patient-a', 'GET /v2/rx/pharmacies', { query: { scope: 'nope' } }))).statusCode, 400);
     assert.equal((await h(ev('patient-b', 'POST /v2/rx/orders', { body: { prescription_id: 'rxA1', pharmacy_id: 'pharmA' } }))).statusCode, 404);
     assert.equal((await h(ev('patient-a', 'POST /v2/rx/orders', { body: { prescription_id: 'rxA1', pharmacy_id: 'pharmOff' } }))).statusCode, 404);
     assert.equal((await h(ev('patient-a', 'POST /v2/rx/orders', { body: { prescription_id: 'rxA1', pharmacy_id: 'pharmA', user_id: 'patient-b' } }))).statusCode, 400);
