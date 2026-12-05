@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Camera, LoaderCircle, Upload } from "lucide-react";
-import { requireRxConsentAccount, RxConsentNoSessionError } from "@/lib/rx-consent-session";
+import { RxConsentNoSessionError } from "@/lib/rx-consent-session";
+import { saveRxConsent } from "@/lib/rx-consent-store";
 import { createPrescriptionFromPhoto } from "./rx-data";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,7 +9,7 @@ import { useLocation } from "wouter";
 import { useLanguage } from "@/lib/i18n";
 import { OcrAiDisclaimer } from "@/components/ocr-ai-disclaimer";
 import { recognizeDocumentText } from "@/lib/document-ocr";
-import { canUpload, recordRxConsents } from "@/lib/rx-consent";
+import { canUpload } from "@/lib/rx-consent";
 
 export default function PrescriptionUpload() {
   const { t } = useLanguage();
@@ -31,9 +32,8 @@ export default function PrescriptionUpload() {
     setBusy(true);
     setError(null);
     try {
-      let acct;
       try {
-        acct = await requireRxConsentAccount();
+        await saveRxConsent();
       } catch (err) {
         if (err instanceof RxConsentNoSessionError) {
           nav(`/patient-auth?next=${encodeURIComponent("/rx/upload")}`);
@@ -41,7 +41,6 @@ export default function PrescriptionUpload() {
         }
         throw err;
       }
-      await recordRxConsents(acct);
       const ocr = await recognizeDocumentText(file);
       // Owner is derived server-side from the session token; no user id is sent.
       const created = await createPrescriptionFromPhoto(file, {
