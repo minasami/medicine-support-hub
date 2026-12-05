@@ -35,3 +35,11 @@ test('no NAT gateway, interface endpoints, RDS Proxy, new DB instance, EIP or se
   assert.match(tpl, /Enabled:\n\s+Type: String\n\s+Default: 'false'/);
   assert.match(tpl, /AuthMode:\n\s+Type: String\n\s+Default: appwrite/);
 });
+
+test('authorizer env carries the Cognito pool id and the placeholder says why it denies', () => {
+  const fn = tpl.slice(tpl.indexOf('  AuthorizerFn:'), tpl.indexOf('  ConfigLogs:'));
+  // The Cognito verifier reads env.COGNITO_USER_POOL_ID; a stack update that drops it 403s every signed-in call.
+  assert.match(fn, /COGNITO_USER_POOL_ID: !If \[CognitoEnabled, !Ref CognitoUserPoolId, ''\]/);
+  assert.match(fn, /PLACEHOLDER code is deployed/);
+  assert.ok(fn.includes('isAuthorized: false'));
+});
