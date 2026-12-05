@@ -48,6 +48,10 @@ Resources:
       Policies:
         - PolicyName: rds-iam-connect-app-api
           PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: rds-db:connect, Resource: !Sub 'arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DbResourceId}/app_api'}]}
+        # Prescription photos: the API signs a PUT URL and later reads the object to serve it back to its owner.
+        # Added to this role's own policy list, not a new managed policy.
+        - PolicyName: prescription-images
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['s3:PutObject', 's3:GetObject'], Resource: !Sub '${RxImageBucket.Arn}/*'}]}
       Tags: [{Key: project, Value: meds-hub}]
   AuthorizerRole:
     Type: AWS::IAM::Role
@@ -143,7 +147,7 @@ Resources:
       Role: !GetAtt ApiRole.Arn
       Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
       VpcConfig: {SubnetIds: !Ref Subnets, SecurityGroupIds: [!Ref LambdaSecurityGroup]}
-      Environment: {Variables: {PHASE2_API_ENABLED: !Ref Enabled, DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api}}
+      Environment: {Variables: {PHASE2_API_ENABLED: !Ref Enabled, DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api, RX_IMAGE_BUCKET: !Ref RxImageBucket}}
       Tags: [{Key: project, Value: meds-hub}]
   AuthorizerFn:
     Type: AWS::Lambda::Function
@@ -175,6 +179,24 @@ Resources:
   AuthorizerLogs:
     Type: AWS::Logs::LogGroup
     Properties: {LogGroupName: /aws/lambda/meds-hub-phase2-authorizer, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
+  RxImageBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'meds-hub-rx-images-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      # Uploads that never became a prescription are swept after a day; real photos stay while the account exists.
+      LifecycleConfiguration:
+        Rules:
+          - {Id: 'abort-incomplete-uploads', Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}}
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: ['https://medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com']
+            AllowedMethods: [PUT]
+            AllowedHeaders: ['content-type']
+            MaxAge: 300
+      Tags: [{Key: project, Value: meds-hub}]
   HttpApi:
     Type: AWS::ApiGatewayV2::Api
     Properties:
@@ -229,6 +251,15 @@ Resources:
   RouteGETRxPrescriptionsId:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/rx/prescriptions/{id}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePOSTRxUploadsPresign:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/uploads/presign', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePOSTRxPrescriptions:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/prescriptions', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETRxOrders:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/rx/orders', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
   RoutePOSTRxPrescriptionsIdItems:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/prescriptions/{id}/items', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
@@ -290,4 +321,5 @@ Outputs:
   ApiFnArn: {Value: !GetAtt ApiFn.Arn}
   AuthorizerFnArn: {Value: !GetAtt AuthorizerFn.Arn}
   HttpApiId: {Value: !Ref HttpApi}
+  RxImageBucketName: {Value: !Ref RxImageBucket}
   PreSignUpFnArn: {Value: !GetAtt PreSignUpFn.Arn, Description: 'Attach as the Cognito pool PreSignUp trigger'}
