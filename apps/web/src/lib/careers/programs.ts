@@ -13,6 +13,11 @@ export type CareerProgram = {
   id: string;
   name: string;
   category: ProgramCategory;
+  /**
+   * True only when the program's own official pages name software, data or
+   * AI-engineering roles (see `sources`). Drives the "Software & data" filter.
+   */
+  softwareData?: boolean;
   suits: Bilingual;
   typicalWork: Bilingual;
   /** Pay or referral notes. Verified facts only. */
@@ -65,9 +70,10 @@ export const PROGRAMS: readonly CareerProgram[] = [
     id: "mercor_general",
     name: "Mercor (all roles)",
     category: "ai_training",
+    softwareData: true,
     suits: {
-      en: "Medical writers, researchers and other experts browsing all Mercor roles",
-      ar: "كتّاب المحتوى الطبي والباحثين وغيرهم من الخبراء الذين يتصفحون جميع أدوار Mercor",
+      en: "Medical writers, researchers, software engineers and other experts browsing all Mercor roles",
+      ar: "كتّاب المحتوى الطبي والباحثون ومهندسو البرمجيات وغيرهم من الخبراء الذين يتصفحون جميع أدوار Mercor",
     },
     typicalWork: {
       en: "Contract AI-training projects across many domains",
@@ -86,10 +92,11 @@ export const PROGRAMS: readonly CareerProgram[] = [
     referralUrl: "https://t.mercor.com/WMfx9",
     allowedHosts: ["t.mercor.com", "work.mercor.com", "mercor.com"],
     sources: [
+      "https://www.mercor.com/experts/software-engineers/",
       "https://talent.docs.mercor.com/policies/referrals",
       "https://talent.docs.mercor.com/policies/supported-countries",
     ],
-    lastVerified: "2026-11-29",
+    lastVerified: "2026-12-05",
   },
   {
     id: "begun",
@@ -129,9 +136,10 @@ export const PROGRAMS: readonly CareerProgram[] = [
     id: "micro1",
     name: "micro1",
     category: "ai_training",
+    softwareData: true,
     suits: {
-      en: "Health professionals and other domain experts open to vetted contract roles",
-      ar: "المهنيين الصحيين وغيرهم من الخبراء المنفتحين على أدوار تعاقدية بعد التقييم",
+      en: "Health professionals, software engineers and other domain experts open to vetted contract roles",
+      ar: "المهنيون الصحيون ومهندسو البرمجيات وغيرهم من الخبراء المنفتحون على أدوار تعاقدية بعد التقييم",
     },
     typicalWork: {
       en: "Hourly or per-task expert work on AI data pipelines",
@@ -150,16 +158,18 @@ export const PROGRAMS: readonly CareerProgram[] = [
     referralUrl:
       "https://refer.micro1.ai/referral/jobs?referralCode=143ae3d7-243c-4400-b5bd-13a47c68586f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
     allowedHosts: ["refer.micro1.ai", "www.micro1.ai", "micro1.ai"],
-    sources: ["https://www.micro1.ai/referral-program", "https://library.micro1.ai/more/referral-program"],
-    lastVerified: "2026-11-29",
+    sources: [
+      "https://www.micro1.ai/experts","https://www.micro1.ai/referral-program", "https://library.micro1.ai/more/referral-program"],
+    lastVerified: "2026-12-05",
   },
   {
     id: "turing",
     name: "Turing",
     category: "ai_training",
+    softwareData: true,
     suits: {
-      en: "Experts across domains, including health professionals with strong English",
-      ar: "الخبراء في مجالات متعددة، بمن فيهم المهنيون الصحيون ذوو الإنجليزية القوية",
+      en: "Experts across domains, including software developers, data scientists and engineers, and health professionals with strong English",
+      ar: "الخبراء في مجالات متعددة، بمن فيهم مطورو البرمجيات وعلماء ومهندسو البيانات والمهنيون الصحيون ذوو الإنجليزية القوية",
     },
     typicalWork: {
       en: "Vetted remote contract work, including AI training projects",
@@ -173,16 +183,18 @@ export const PROGRAMS: readonly CareerProgram[] = [
     payoutMethods: { en: "Payment method connected in the Turing portal", ar: "طريقة دفع تُربط في بوابة Turing" },
     officialUrl: "https://www.turing.com/",
     allowedHosts: ["www.turing.com", "turing.com", "work.turing.com"],
-    sources: ["https://help.turing.com/articles/4517961572-how-do-i-refer-someone"],
-    lastVerified: "2026-11-29",
+    sources: [
+      "https://www.turing.com/jobs","https://help.turing.com/articles/4517961572-how-do-i-refer-someone"],
+    lastVerified: "2026-12-05",
   },
   {
     id: "outlier",
     name: "Outlier",
     category: "ai_training",
+    softwareData: true,
     suits: {
-      en: "Domain experts; some projects need no degree, while others require a bachelor's, master's or PhD",
-      ar: "الخبراء في مجالاتهم؛ بعض المشروعات لا تتطلب شهادة جامعية، بينما يتطلب بعضها الآخر بكالوريوس أو ماجستير أو دكتوراه",
+      en: "Domain experts for projects in coding, STEM and other fields; some projects need no degree, while others require a bachelor's, master's or PhD",
+      ar: "الخبراء في مجالاتهم لمشروعات في البرمجة والعلوم والتكنولوجيا وغيرها؛ بعض المشروعات لا تتطلب شهادة جامعية، بينما يتطلب بعضها الآخر بكالوريوس أو ماجستير أو دكتوراه",
     },
     typicalWork: {
       en: "Writing prompts, ranking and improving AI responses as an independent contractor",
@@ -196,16 +208,18 @@ export const PROGRAMS: readonly CareerProgram[] = [
     payoutMethods: { en: "PayPal, Airtm or ACH bank transfer", ar: "PayPal أو Airtm أو تحويل بنكي ACH" },
     officialUrl: "https://outlier.ai/",
     allowedHosts: ["outlier.ai", "www.outlier.ai"],
-    sources: ["https://outlier.ai/faq"],
-    lastVerified: "2026-11-29",
+    sources: [
+      "https://outlier.ai/","https://outlier.ai/faq"],
+    lastVerified: "2026-12-05",
   },
   {
     id: "opentrain",
     name: "OpenTrain AI",
     category: "ai_training",
+    softwareData: true,
     suits: {
-      en: "People building a freelance AI-training career, including those who add medicine as a profile domain. Each job sets its own requirements and country list. Creating a profile is free; no credit card is required.",
-      ar: "الأشخاص الذين يبنون مسيرة حرة في تدريب الذكاء الاصطناعي، بمن فيهم من يضيفون الطب كمجال في الملف الشخصي. يضع كل إعلان متطلباته وقائمة بلدانه. إنشاء الملف الشخصي مجاني ولا يتطلب بطاقة ائتمان.",
+      en: "People building a freelance AI-training career, including those who add medicine as a profile domain, and experts in software engineering, mathematics and other fields. Each job sets its own requirements and country list. Creating a profile is free; no credit card is required.",
+      ar: "الأشخاص الذين يبنون مسيرة حرة في تدريب الذكاء الاصطناعي، بمن فيهم من يضيفون الطب كمجال في الملف الشخصي، والخبراء في هندسة البرمجيات والرياضيات ومجالات أخرى. يضع كل إعلان متطلباته وقائمة بلدانه. إنشاء الملف الشخصي مجاني ولا يتطلب بطاقة ائتمان.",
     },
     typicalWork: {
       en: "Browse AI-training and data-labeling jobs in one feed, then apply on OpenTrain or on the hiring company's site. OpenTrain lists medicine among the domains you can add to a trainer profile. Some applications include an AI interview.",
@@ -229,15 +243,16 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://www.opentrain.ai/docs/trainers/payments-payouts/",
       "https://www.opentrain.ai/docs/payments/payout-country-availability/",
     ],
-    lastVerified: "2026-12-02",
+    lastVerified: "2026-12-05",
   },
   {
     id: "mindrift",
     name: "Mindrift (by Toloka)",
     category: "ai_training",
+    softwareData: true,
     suits: {
-      en: "Domain experts; official pages say 70% of contributors hold a Master's degree or PhD, and they accept experts across 90+ domains including medicine. Contributors must be at least 18, or older if local law requires it. Mindrift publishes lists of restricted and currently unsupported locations; Egypt is not on those lists, but the pages also do not name Egypt as supported. Specialized projects may add further limits, such as country of residence or a required license. The advertised medicine project is for licensed US physicians (MD/DO).",
-      ar: "الخبراء في مجالاتهم؛ تقول الصفحات الرسمية إن 70% من المساهمين يحملون ماجستير أو دكتوراه، وإن المنصة تقبل خبراء في أكثر من 90 مجالًا منها الطب. يجب أن يبلغ المساهم 18 عامًا على الأقل، أو سنًا أعلى إذا فرض القانون المحلي ذلك. تنشر Mindrift قوائم بالدول والأقاليم المحظورة أو غير المدعومة حاليًا؛ ومصر غير واردة في تلك القوائم، لكن الصفحات لا تذكر مصر صراحةً كدولة مدعومة. وقد تضع المشروعات المتخصصة حدودًا إضافية، مثل بلد الإقامة أو ترخيص مطلوب. المشروع الطبي المعلن موجَّه للأطباء المرخَّصين في الولايات المتحدة (MD/DO).",
+      en: "Domain experts; official pages say 70% of contributors hold a Master's degree or PhD, and they accept experts across 90+ domains including medicine, coding and STEM. Contributors must be at least 18, or older if local law requires it. Mindrift publishes lists of restricted and currently unsupported locations; Egypt is not on those lists, but the pages also do not name Egypt as supported. Specialized projects may add further limits, such as country of residence or a required license. The advertised medicine project is for licensed US physicians (MD/DO).",
+      ar: "الخبراء في مجالاتهم؛ تقول الصفحات الرسمية إن 70% من المساهمين يحملون ماجستير أو دكتوراه، وإن المنصة تقبل خبراء في أكثر من 90 مجالًا منها الطب والبرمجة والعلوم والتكنولوجيا. يجب أن يبلغ المساهم 18 عامًا على الأقل، أو سنًا أعلى إذا فرض القانون المحلي ذلك. تنشر Mindrift قوائم بالدول والأقاليم المحظورة أو غير المدعومة حاليًا؛ ومصر غير واردة في تلك القوائم، لكن الصفحات لا تذكر مصر صراحةً كدولة مدعومة. وقد تضع المشروعات المتخصصة حدودًا إضافية، مثل بلد الإقامة أو ترخيص مطلوب. المشروع الطبي المعلن موجَّه للأطباء المرخَّصين في الولايات المتحدة (MD/DO).",
     },
     typicalWork: {
       en: "Project-based AI training: write prompts, evaluate AI outputs, and improve responses. Projects are all-access (open after registration) or specialized (usually a relevant degree and experience). A medicine project for licensed US physicians reviews how AI reasons through clinical cases; as of this check, that project is on hold while Mindrift re-evaluates it, with an update hoped for in January 2027.",
@@ -263,7 +278,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://mindrift.ai/blog/how-mindrift-pays",
       "https://mindrift.ai/legal/eligibility-and-geographic-restrictions",
     ],
-    lastVerified: "2026-12-02",
+    lastVerified: "2026-12-05",
   },
   {
     id: "prolific",
@@ -303,9 +318,10 @@ export const PROGRAMS: readonly CareerProgram[] = [
     id: "handshake_ai",
     name: "Handshake AI Fellowship",
     category: "ai_training",
+    softwareData: true,
     suits: {
-      en: "Experts across many fields; each opportunity sets its own degree and licensure requirements. Official pages require you to be based in the U.S. with work authorization Handshake can support. F-1 students eligible for CPT or OPT may be eligible; STEM OPT is not supported.",
-      ar: "الخبراء في مجالات متعددة؛ تضع كل فرصة متطلباتها الخاصة من الدرجة العلمية والترخيص. تشترط الصفحات الرسمية الإقامة في الولايات المتحدة وحيازة تصريح عمل يمكن لـ Handshake دعمه. قد يكون طلاب تأشيرة F-1 المؤهلون لـ CPT أو OPT مؤهلين؛ ولا يُدعم STEM OPT.",
+      en: "Experts across many fields, including software engineering; each opportunity sets its own degree and licensure requirements. Official pages require you to be based in the U.S. with work authorization Handshake can support. F-1 students eligible for CPT or OPT may be eligible; STEM OPT is not supported.",
+      ar: "الخبراء في مجالات متعددة، منها هندسة البرمجيات؛ تضع كل فرصة متطلباتها الخاصة من الدرجة العلمية والترخيص. تشترط الصفحات الرسمية الإقامة في الولايات المتحدة وحيازة تصريح عمل يمكن لـ Handshake دعمه. قد يكون طلاب تأشيرة F-1 المؤهلون لـ CPT أو OPT مؤهلين؛ ولا يُدعم STEM OPT.",
     },
     typicalWork: {
       en: "Remote, part-time AI training work matched to projects: you apply and verify your identity, get matched to a project, complete its training, then contribute your expertise. After applying, invited projects appear on your Handshake AI dashboard.",
@@ -328,15 +344,16 @@ export const PROGRAMS: readonly CareerProgram[] = [
       "https://support.joinhandshake.com/hc/en-us/articles/32263614087575-Handshake-AI-payments-processing",
       "https://support.joinhandshake.com/hc/en-us/articles/36935929970711-How-to-set-up-Stripe",
     ],
-    lastVerified: "2026-12-02",
+    lastVerified: "2026-12-05",
   },
   {
     id: "upwork",
     name: "Upwork",
     category: "freelance",
+    softwareData: true,
     suits: {
-      en: "Medical writers, translators, and health professionals offering freelance services",
-      ar: "كتّاب المحتوى الطبي والمترجمين والمهنيين الصحيين الذين يقدمون خدمات حرة",
+      en: "Medical writers, translators, health professionals, and software and data freelancers offering services",
+      ar: "كتّاب المحتوى الطبي والمترجمون والمهنيون الصحيون والمستقلون في البرمجيات والبيانات الذين يقدمون خدمات حرة",
     },
     typicalWork: {
       en: "Freelance projects such as medical writing, translation and AI data annotation",
@@ -354,10 +371,11 @@ export const PROGRAMS: readonly CareerProgram[] = [
     // Add it only after verifying it from an official Upwork/Impact source.
     allowedHosts: ["www.upwork.com", "upwork.com"],
     sources: [
+      "https://www.upwork.com/",
       "https://www.upwork.com/affiliates",
       "https://support.upwork.com/hc/en-us/articles/211063748-How-escrow-works-for-freelancers",
     ],
-    lastVerified: "2026-11-29",
+    lastVerified: "2026-12-05",
   },
   {
     id: "emwa",

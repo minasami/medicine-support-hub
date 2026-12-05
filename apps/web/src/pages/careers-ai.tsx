@@ -28,7 +28,7 @@ const REFERRAL_ENV: ReferralEnv = {
   VITE_REFERRAL_EMWA: import.meta.env.VITE_REFERRAL_EMWA as string | undefined,
 };
 
-type Filter = "all" | ProgramCategory;
+type Filter = "all" | ProgramCategory | "software_data";
 
 const CATEGORY_LABELS: Record<ProgramCategory, [string, string]> = {
   ai_training: ["AI training", "تدريب الذكاء الاصطناعي"],
@@ -42,7 +42,12 @@ export default function CareersAiPage() {
   const [filter, setFilter] = useState<Filter>("all");
 
   const shown = useMemo(
-    () => PROGRAMS.filter((p) => filter === "all" || p.category === filter),
+    () =>
+      PROGRAMS.filter((p) => {
+        if (filter === "all") return true;
+        if (filter === "software_data") return p.softwareData === true;
+        return p.category === filter;
+      }),
     [filter],
   );
 
@@ -58,6 +63,7 @@ export default function CareersAiPage() {
   const chips: { value: Filter; label: string }[] = [
     { value: "all", label: t("All", "الكل") },
     ...CATEGORIES.map((c) => ({ value: c as Filter, label: t(...CATEGORY_LABELS[c]) })),
+    { value: "software_data", label: t("Software & data", "البرمجيات والبيانات") },
   ];
 
   const tips: [string, string][] = [
@@ -109,12 +115,15 @@ export default function CareersAiPage() {
 
       <header className="space-y-3">
         <h1 className="text-3xl font-bold tracking-tight">
-          {t("Medical AI & Freelance Opportunities", "فرص الذكاء الاصطناعي الطبي والعمل الحر")}
+          {t(
+            "AI & Freelance Opportunities for Medical & Software Professionals",
+            "فرص الذكاء الاصطناعي والعمل الحر للمتخصصين في الطب والبرمجيات",
+          )}
         </h1>
         <p className="text-muted-foreground">
           {t(
-            "Remote AI-training, freelance and medical-writing options for pharmacists, doctors, nurses and medical writers in Egypt and MENA. Facts are taken from each program's official pages; \"Unknown\" means the official page did not say, and \"No\" means the official page excludes Egypt or requires another country.",
-            "خيارات عن بُعد لتدريب الذكاء الاصطناعي والعمل الحر والكتابة الطبية للصيادلة والأطباء والممرضين وكتّاب المحتوى الطبي في مصر والشرق الأوسط وشمال أفريقيا. المعلومات مأخوذة من الصفحات الرسمية لكل برنامج؛ \"غير معروف\" تعني أن الصفحة الرسمية لم تذكر ذلك، و\"لا\" تعني أن الصفحة الرسمية تستبعد مصر أو تشترط بلدًا آخر.",
+            "Remote AI-training, freelance and medical-writing options for medical, software and data professionals in Egypt and MENA. Facts are taken from each program's official pages; \"Unknown\" means the official page did not say, and \"No\" means the official page excludes Egypt or requires another country.",
+            "خيارات عن بُعد لتدريب الذكاء الاصطناعي والعمل الحر والكتابة الطبية للمتخصصين في الطب والبرمجيات والبيانات في مصر والشرق الأوسط وشمال أفريقيا. المعلومات مأخوذة من الصفحات الرسمية لكل برنامج؛ \"غير معروف\" تعني أن الصفحة الرسمية لم تذكر ذلك، و\"لا\" تعني أن الصفحة الرسمية تستبعد مصر أو تشترط بلدًا آخر.",
           )}
         </p>
       </header>
