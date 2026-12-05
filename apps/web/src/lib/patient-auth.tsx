@@ -37,7 +37,7 @@ import {
 
 import { fetchCompanyDirectoryPage } from "./company-directory";
 import { backendFor } from "./aws-phase2/backends";
-import { profilesShimViaAws } from "./aws-phase2/profiles";
+import { profilesShimViaAws, saveSignupDisplayName } from "./aws-phase2/profiles";
 import { authBackend, authSession } from "./auth-adapter";
 import { AUTH_UNAVAILABLE, authUnavailableError, callbackRedirectUri, clearOAuthState, cognitoUnavailableError, deliverySent, deliveryUnavailableError, mirrorFromCognitoUser, newOAuthState, readOAuthState, resetMode, saveOAuthState, sessionSource, signInRoute, stateMatches } from "./auth-adapter/patient-session";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
@@ -1468,17 +1468,11 @@ export function PatientAuthProvider({
       const who = await authSession.signInWithCognito(email, password);
       applySession(mirrorFromCognitoUser(who));
       // The typed name would otherwise be dropped: Cognito has no equivalent of Appwrite account.create(fullName).
-      // Stored through the same profiles shim the profile page uses; a failure here must not fail the sign-up.
-      if (fullName.trim()) {
-        try {
-          await supabaseFetch(`/rest/v1/profiles?on_conflict=id`, {
-            method: "POST",
-            headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-            body: JSON.stringify({ id: who.id, full_name: fullName.trim() }),
-          });
-        } catch {
-          /* the account is usable without a stored name; the profile page can set it later */
-        }
+      // A failure here must not fail the sign-up; the profile page can set the name later.
+      try {
+        await saveSignupDisplayName(fullName);
+      } catch {
+        /* no stored name yet */
       }
       return { requiresEmailConfirmation: false };
     }
