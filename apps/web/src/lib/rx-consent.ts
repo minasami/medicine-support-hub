@@ -57,3 +57,12 @@ export async function withdrawRxConsents(acct: PrefsAccount): Promise<void> {
   const prefs = (await acct.getPrefs()) || {};
   await acct.updatePrefs(withoutConsents(prefs));
 }
+
+/** True when the prefs bag already holds a current record of both required consents. */
+export function hasAllConsents(prefs: Record<string, unknown> | null | undefined, version: string = RX_CONSENT_VERSION): boolean {
+  const records = (prefs || {})[RX_CONSENT_PREF_KEY];
+  if (!Array.isArray(records)) return false;
+  const ok = (type: RxConsentType) =>
+    records.some((r) => !!r && (r as RxConsentRecord).type === type && (r as RxConsentRecord).version === version);
+  return ok("prescription_processing") && ok("cross_border_transfer");
+}

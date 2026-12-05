@@ -4,7 +4,9 @@ import test from "node:test";
 import {
   RX_CONSENT_PREF_KEY,
   RX_CONSENT_VERSION,
+  buildConsentRecords,
   canUpload,
+  hasAllConsents,
   recordRxConsents,
   withdrawRxConsents,
 } from "./rx-consent.ts";
@@ -72,4 +74,31 @@ test("upload and withdraw card share the Appwrite consent session helper", () =>
   assert.match(card, /clearRxConsent/);
   assert.match(card, /usePatientAuth/);
   assert.doesNotMatch(card, /from "@\/lib\/auth"/);
+});
+
+test('hasAllConsents only accepts a current record of both consents', () => {
+  const now = new Date('2026-12-05T10:00:00Z');
+  const full = { [RX_CONSENT_PREF_KEY]: buildConsentRecords(now) };
+  assert.equal(hasAllConsents(full), true);
+  assert.equal(hasAllConsents({}), false);
+  assert.equal(hasAllConsents(null), false);
+  assert.equal(hasAllConsents({ [RX_CONSENT_PREF_KEY]: [] }), false);
+  // One type missing.
+  assert.equal(hasAllConsents({ [RX_CONSENT_PREF_KEY]: buildConsentRecords(now).slice(0, 1) }), false);
+  // A stale version does not count.
+  assert.equal(hasAllConsents(full, '2020-01-01'), false);
+});
+
+test('the scan page uploads through the backend-agnostic Rx path, not Appwrite directly', () => {
+  const scan = readFileSync(new URL("../pages/barcode-scan.tsx", import.meta.url), "utf8");
+  // AWS users have no Appwrite session: an account.get() gate or a direct storage.createFile / ocr-prescription-parser call
+  // in the Rx branch fails for them, which is the bug this guards.
+  assert.match(scan, /import \{ hasRxConsent \} from "@\/lib\/rx-consent-store"/);
+  assert.match(scan, /import \{ createPrescriptionFromPhoto \} from "@\/components\/rx\/rx-data"/);
+  assert.match(scan, /await hasRxConsent\(\)/);
+  assert.match(scan, /await createPrescriptionFromPhoto\(file/);
+  const rxBranch = scan.slice(scan.indexOf("async function handleRxFile"), scan.indexOf("async function handleInvoiceFile"));
+  assert.ok(!rxBranch.includes("account.get()"), 'handleRxFile must not gate on an Appwrite session');
+  assert.ok(!rxBranch.includes("storage.createFile"), 'handleRxFile must not write to Appwrite storage');
+  assert.ok(!rxBranch.includes("ocr-prescription-parser"), 'handleRxFile must not call the Appwrite function');
 });

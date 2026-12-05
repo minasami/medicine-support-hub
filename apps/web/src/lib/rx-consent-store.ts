@@ -5,7 +5,7 @@
 import { backendFor } from "@/lib/aws-phase2/backends";
 import { phase2 } from "@/lib/aws-phase2/client";
 import { Phase2ApiError } from "@/lib/aws-phase2/client-core";
-import { RX_CONSENT_VERSION, recordRxConsents, withdrawRxConsents } from "@/lib/rx-consent";
+import { RX_CONSENT_VERSION, hasAllConsents, recordRxConsents, withdrawRxConsents } from "@/lib/rx-consent";
 import { requireRxConsentAccount, RxConsentNoSessionError } from "@/lib/rx-consent-session";
 
 const onAws = () => backendFor("rx") === "aws";
@@ -27,4 +27,19 @@ export async function saveRxConsent(): Promise<void> {
 export async function clearRxConsent(): Promise<void> {
   if (onAws()) return viaAws("DELETE");
   await withdrawRxConsents(await requireRxConsentAccount());
+}
+
+/** Whether this user already holds a current record of both Rx consents (a read: nothing is written). */
+export async function hasRxConsent(): Promise<boolean> {
+  if (onAws()) {
+    try {
+      const r = await phase2().request<{ granted?: boolean }>("/v2/rx/consents");
+      return r.granted === true;
+    } catch (err) {
+      if (err instanceof Phase2ApiError && err.status === 401) throw new RxConsentNoSessionError();
+      throw err;
+    }
+  }
+  const acct = await requireRxConsentAccount();
+  return hasAllConsents(await acct.getPrefs());
 }
