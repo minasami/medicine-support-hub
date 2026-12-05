@@ -19,7 +19,7 @@ const region = typeof env.VITE_COGNITO_REGION === "string" && env.VITE_COGNITO_R
 /** Hosted UI base URL, needed only for federated (Google) sign-in: https://<DomainPrefix>.auth.<region>.amazoncognito.com */
 const hostedDomain = typeof env.VITE_COGNITO_DOMAIN === "string" ? env.VITE_COGNITO_DOMAIN.trim() : "";
 
-let backend: AuthBackend = currentAuthBackend({ buildDefault, storage });
+let backend: AuthBackend = currentAuthBackend({ buildDefault, storage, apiUrl: PHASE2_CONFIG.apiUrl });
 
 /** Refresh the runtime switch from GET /config (fails safe to the cached value). Call once at startup. */
 export async function refreshAuthBackend(): Promise<AuthBackend> {
