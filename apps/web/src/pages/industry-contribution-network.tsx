@@ -199,8 +199,8 @@ export default function IndustryContributionNetwork() {
       if (await applyReviewerAccess(pendingStamp.claimId)) {
         setMessage(
           t(
-            "Your company representative claim has been submitted to the platform administration for verification.",
-            "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة.",
+            "Your company representative claim has been submitted to the platform administration for verification. A MedS Hub administrator reviews it by hand and will email you if anything is needed.",
+            "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة. ويراجع أحد مديري MedS Hub الطلب يدويًا، وسيراسلك على البريد إذا احتاج أي شيء."
           ),
         );
       }
@@ -324,8 +324,8 @@ export default function IndustryContributionNetwork() {
         } else {
           setMessage(
             t(
-              "Your company representative claim has been submitted to the platform administration for verification.",
-              "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة."
+              "Your company representative claim has been submitted to the platform administration for verification. A MedS Hub administrator reviews it by hand and will email you if anything is needed.",
+              "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة. ويراجع أحد مديري MedS Hub الطلب يدويًا، وسيراسلك على البريد إذا احتاج أي شيء."
             )
           );
           setClaimDraft(DEFAULT_DRAFT);
@@ -347,8 +347,8 @@ export default function IndustryContributionNetwork() {
       if (stamped) {
         setMessage(
           t(
-            "Your company representative claim has been submitted to the platform administration for verification.",
-            "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة."
+            "Your company representative claim has been submitted to the platform administration for verification. A MedS Hub administrator reviews it by hand and will email you if anything is needed.",
+            "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة. ويراجع أحد مديري MedS Hub الطلب يدويًا، وسيراسلك على البريد إذا احتاج أي شيء."
           )
         );
       }
@@ -703,3 +703,4 @@ export default function IndustryContributionNetwork() {
     </div>
   );
 }
+
