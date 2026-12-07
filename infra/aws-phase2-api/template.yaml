@@ -223,7 +223,7 @@ Resources:
           - {Id: 'abort-incomplete-uploads', Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}}
       CorsConfiguration:
         CorsRules:
-          - AllowedOrigins: ['https://medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com']
+          - AllowedOrigins: ['https://medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com', 'https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com']
             AllowedMethods: [PUT]
             AllowedHeaders: ['content-type']
             MaxAge: 300
