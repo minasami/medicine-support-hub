@@ -682,13 +682,14 @@ export default function IndustryContributionNetwork() {
 
             {/* AUTHORITY DECLARATION */}
             <div className="flex items-start gap-3 border-t pt-4">
+                            {/* Not `required`: the browser would block submit with its own bubble and this form's
+                  translated message would never show. handleClaimSubmit checks declaredAuthority itself. */}
               <input
                 type="checkbox"
                 id="authority_declaration"
                 checked={claimDraft.declaredAuthority}
                 onChange={(e) => setClaimDraft({ ...claimDraft, declaredAuthority: e.target.checked })}
                 className="mt-0.5 h-4 w-4 rounded border-emerald-500 text-emerald-600 focus:ring-emerald-500"
-                required
               />
               <label htmlFor="authority_declaration" className="text-xs leading-relaxed text-muted-foreground">
                 {t(
