@@ -26,8 +26,6 @@ import { fetchCompanyDirectoryPage } from "@/lib/company-directory";
 import { account } from "@/lib/appwrite";
 import { claimSubmitSucceeded, submitCompanyClaim } from "@/lib/company-claims-data";
 import { uploadClaimProof } from "@/lib/company-claim-proof";
-import { notifyCompanyClaimSubmitted, stampCompanyClaimAccess } from "@/lib/company-claim-server";
-import { safeErrorDetail } from "@/lib/company-claim-model";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -179,15 +177,10 @@ export default function IndustryContributionNetwork() {
     return err instanceof Error ? err.message : t("Failed to submit claim.", "تعذر إرسال الطلب.");
   }
 
-  async function applyReviewerAccess(claimId: string): Promise<boolean> {
-    try {
-      await stampCompanyClaimAccess(claimId);
-    } catch (err) {
-      setPendingStamp({ claimId, error: safeErrorDetail(err) });
-      return false;
-    }
+  // The claim is stored in the AWS database and a reviewer can already read it
+  // through the admin queue, so there is nothing left to grant afterwards.
+  async function applyReviewerAccess(_claimId: string): Promise<boolean> {
     setPendingStamp(null);
-    void notifyCompanyClaimSubmitted(claimId);
     return true;
   }
 
@@ -270,8 +263,7 @@ export default function IndustryContributionNetwork() {
 
     const persistClaim = async (): Promise<boolean> => {
       if (!proofFile) throw new Error("PROOF_REQUIRED");
-      const user = await account.get();
-      const uploaded = await uploadClaimProof(proofFile, user.$id);
+      const uploaded = await uploadClaimProof(proofFile);
       const saved = await submitCompanyClaim({
         ...claimRecord,
         proof_file_id: uploaded.fileId,
