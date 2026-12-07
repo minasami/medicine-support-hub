@@ -34,6 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { fetchMedicinesByCanonicalIds } from "@/lib/company-workspace-catalog";
 import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { PHASE2_CONFIG } from "@/lib/aws-phase2/backends";
 import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 class SafeBoundary extends Component<
@@ -151,7 +152,7 @@ const scoreClass = (score: number) =>
       ? "bg-amber-100 text-amber-800"
       : "bg-red-100 text-red-800";
 
-function AdminIndustryContributionsLive() {
+function AdminIndustryContributionsLive({ legacySections }: { legacySections: boolean }) {
   const { t } = useLanguage();
   const { session, supabaseFetch } = usePatientAuth();
   const [me, setMe] = useState<Profile | null>(null);
@@ -473,18 +474,24 @@ function AdminIndustryContributionsLive() {
                 ).length
               }
             />
-            <Metric
-              label="Pending company knowledge"
-              value={pendingContributions.length}
-            />
-            <Metric
-              label="Pending medicine knowledge"
-              value={pendingMedicineContributions.length}
-            />
+            {legacySections && (
+              <>
+                <Metric
+                  label="Pending company knowledge"
+                  value={pendingContributions.length}
+                />
+                <Metric
+                  label="Pending medicine knowledge"
+                  value={pendingMedicineContributions.length}
+                />
+              </>
+            )}
             <Metric label="All claims" value={claims.length} />
           </section>
 
-          <SafeBoundary title="Duplicate Merger">
+          {legacySections && (
+            <>
+              <SafeBoundary title="Duplicate Merger">
             <AdminDuplicateMerger />
           </SafeBoundary>
           <SafeBoundary title="Company Merge Requests">
@@ -505,6 +512,8 @@ function AdminIndustryContributionsLive() {
           <SafeBoundary title="Medicine Mapping Review">
             <AdminMedicineMappingReview />
           </SafeBoundary>
+            </>
+          )}
 
           <QueueSection
             icon={BuildingComplex}
@@ -745,8 +754,11 @@ function QueueSection({
 }
 
 export default function AdminIndustryContributions() {
-  if (!isLegacySurfaceEnabled("adminLegacy")) {
+  // The company-claims queue reads the AWS API, so it stays reachable even while the legacy
+  // admin surface is off. Only the sections that still need the old backend fall back to the card.
+  const legacySections = isLegacySurfaceEnabled("adminLegacy");
+  if (!legacySections && !PHASE2_CONFIG.apiUrl) {
     return <LegacyUnavailablePage titleEn='Industry contributions admin' titleAr='إدارة مساهمات الصناعة' />;
   }
-  return <AdminIndustryContributionsLive />;
-}
+  return <AdminIndustryContributionsLive legacySections={legacySections} />;
+        }
