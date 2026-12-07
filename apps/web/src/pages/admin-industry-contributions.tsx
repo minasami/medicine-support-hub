@@ -268,34 +268,6 @@ function AdminIndustryContributionsLive({ legacySections }: { legacySections: bo
     void load();
   }, [session?.user?.id]);
 
-  async function reprovision(claim: ProfileClaim) {
-    setSaving(claim.id);
-    setError(null);
-    setMessage(null);
-    try {
-      await reviewCompanyClaim(
-        claim.id,
-        "approved",
-        notes[claim.id]?.trim() || "Provision workspace for an approved claim",
-      );
-      setMessage(
-        t(
-          `${claim.proposed_company_name} workspace provisioned.`,
-          `تم تجهيز مساحة عمل ${claim.proposed_company_name}.`,
-        ),
-      );
-      await load();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : t("Could not provision the company workspace.", "تعذر تجهيز مساحة عمل الشركة."),
-      );
-    } finally {
-      setSaving(null);
-    }
-  }
-
   async function reviewClaim(
     claim: ProfileClaim,
     decision: "approved" | "rejected",
@@ -321,8 +293,8 @@ function AdminIndustryContributionsLive({ legacySections }: { legacySections: bo
       setMessage(
         decision === "approved"
           ? t(
-              `${claim.proposed_company_name} claim approved and the company workspace was provisioned.`,
-              `تم اعتماد طلب ${claim.proposed_company_name} وتجهيز مساحة عمل الشركة.`,
+              `${claim.proposed_company_name} claim approved. No workspace access is granted by this review.`,
+              `تم اعتماد طلب ${claim.proposed_company_name}. لا يمنح هذا الاعتماد وصولاً إلى مساحة العمل.`,
             )
           : `${claim.proposed_company_name} claim ${decision}.`,
       );
@@ -660,7 +632,7 @@ function AdminIndustryContributionsLive({ legacySections }: { legacySections: bo
                       className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
                     >
                       <Check className="mr-1 h-4 w-4" />
-                      Approve &amp; Grant Representative Portal
+                      Approve claim
                     </Button>
                     <Button
                       variant="destructive"
@@ -680,7 +652,7 @@ function AdminIndustryContributionsLive({ legacySections }: { legacySections: bo
           {approvedWithoutWorkspace.length > 0 && (
             <QueueSection
               icon={BuildingComplex}
-              title={t("Approved claims without a recorded workspace", "طلبات معتمدة دون مساحة عمل مسجلة")}
+              title={t("Approved claims with no workspace membership yet", "طلبات معتمدة دون عضوية مساحة عمل بعد")}
               empty=""
             >
               {approvedWithoutWorkspace.map((claim) => (
@@ -690,13 +662,12 @@ function AdminIndustryContributionsLive({ legacySections }: { legacySections: bo
                       <div className="font-semibold">{claim.proposed_company_name}</div>
                       <p className="text-xs text-muted-foreground">{claim.work_email}</p>
                     </div>
-                    <Button
-                      size="sm"
-                      onClick={() => void reprovision(claim)}
-                      disabled={saving === claim.id}
-                    >
-                      {t("Provision workspace", "تجهيز مساحة العمل")}
-                    </Button>
+                    <p className="max-w-sm text-xs text-muted-foreground">
+                      {t(
+                        "Company access is granted separately. This list only records the decision.",
+                        "يُمنح وصول الشركة على خطوة منفصلة. هذه القائمة تسجل القرار فقط.",
+                      )}
+                    </p>
                   </CardContent>
                 </Card>
               ))}
