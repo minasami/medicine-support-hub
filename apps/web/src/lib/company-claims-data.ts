@@ -1,59 +1,46 @@
 /**
- * Company representative claims — Appwrite only.
+ * Company representative claims — AWS Phase 2 API only.
  *
- * The signed-in session on the shared Appwrite client creates the document.
- * A failed list probe must not skip that write, and nothing is stored only
- * in the browser.
+ * The claim is written to app.company_claims through the API. The signed-in
+ * Cognito token is the identity, so the page never tells the server who it is,
+ * and the server refuses a claim that carries no proof document.
  */
-import { ID, Query } from "appwrite";
-import { account, databases } from "@/lib/appwrite";
-import {
-  claimSubmitSucceeded,
-  saveCompanyClaim,
-  type CompanyClaimRecord,
-  type CreatedClaimDocument,
-} from "./company-claim-model.ts";
-import { requestCompanyClaimReview } from "./company-claim-server.ts";
-
-const DATABASE_ID =
-  import.meta.env.VITE_APPWRITE_DATABASE_ID || "medicine_support_hub";
-const TABLE_ID =
-  import.meta.env.VITE_APPWRITE_CLAIMS_COLLECTION_ID || "company_profile_claims";
+import { phase2, Phase2ApiError } from "@/lib/aws-phase2/client";
+import type { CompanyClaimRecord } from "./company-claim-model.ts";
 
 export type { CompanyClaimRecord };
-export { claimSubmitSucceeded };
+export { claimSubmitSucceeded } from "./company-claim-model.ts";
 
-function mapDocument(d: Record<string, unknown>): CompanyClaimRecord {
+type ClaimDoc = Record<string, unknown>;
+
+function str(value: unknown): string {
+  return value === null || value === undefined ? "" : String(value);
+}
+
+export function mapClaim(doc: ClaimDoc): CompanyClaimRecord {
   return {
-    id: String(d.$id || ""),
-    company_slug: String(d.company_slug || ""),
-    company_name: String(d.company_name || ""),
-    proposed_company_name: String(d.proposed_company_name || d.company_name || ""),
-    company_type: String(d.company_type || ""),
-    work_email: String(d.work_email || "").toLowerCase(),
-    user_email: String(d.user_email || "").toLowerCase(),
-    user_id: d.user_id ? String(d.user_id) : null,
-    mobile_phone: String(d.mobile_phone || ""),
-    role_title: String(d.role_title || ""),
-    website: String(d.website || ""),
-    notes: String(d.notes || ""),
-    status: String(d.status || "pending"),
-    is_approved: Boolean(d.is_approved),
-    verification_score: Number(d.verification_score ?? 50),
-    requested_by: String(d.requested_by || ""),
-    reviewer_notes: d.reviewer_notes ? String(d.reviewer_notes) : null,
-    reviewed_at: d.reviewed_at ? String(d.reviewed_at) : null,
-    automated_recommendation: String(d.automated_recommendation || ""),
-    created_at: d.$createdAt ? String(d.$createdAt) : undefined,
-    proof_file_id: d.proof_file_id ? String(d.proof_file_id) : undefined,
-    proof_file_name: d.proof_file_name ? String(d.proof_file_name) : undefined,
-    workspace_organization_id: d.workspace_organization_id
-      ? String(d.workspace_organization_id)
-      : undefined,
-    workspace_profile_id: d.workspace_profile_id ? String(d.workspace_profile_id) : undefined,
-    workspace_company_slug: d.workspace_company_slug
-      ? String(d.workspace_company_slug)
-      : undefined,
+    id: str(doc.$id ?? doc.id),
+    company_slug: str(doc.company_slug),
+    company_name: str(doc.company_name),
+    proposed_company_name: str(doc.proposed_company_name || doc.company_name),
+    company_type: str(doc.company_type),
+    work_email: str(doc.work_email).toLowerCase(),
+    user_email: str(doc.user_email).toLowerCase(),
+    user_id: doc.user_id ? String(doc.user_id) : null,
+    mobile_phone: str(doc.mobile_phone),
+    role_title: str(doc.role_title),
+    website: str(doc.website),
+    notes: str(doc.notes),
+    status: str(doc.status) || "pending",
+    is_approved: Boolean(doc.is_approved),
+    verification_score: Number(doc.verification_score ?? 50),
+    requested_by: str(doc.requested_by),
+    reviewer_notes: doc.reviewer_notes ? String(doc.reviewer_notes) : null,
+    reviewed_at: doc.reviewed_at ? String(doc.reviewed_at) : null,
+    automated_recommendation: str(doc.automated_recommendation),
+    created_at: str(doc.created_at) || undefined,
+    proof_file_id: str(doc.proof_file_key) || undefined,
+    proof_file_name: str(doc.proof_file_name) || undefined,
   };
 }
 
@@ -62,56 +49,57 @@ export async function submitCompanyClaim(
     status?: string;
     is_approved?: boolean;
   },
-): Promise<{ claim: CompanyClaimRecord; storage: "appwrite" }> {
-  let userId = "";
-  try {
-    const user = await account.get();
-    userId = String(user?.$id || "");
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : "No Appwrite session.";
-    throw new Error(
-      `Sign in before submitting a company claim. Nothing was saved. ${detail}`,
-    );
-  }
-  if (!userId) {
-    throw new Error("Sign in before submitting a company claim. Nothing was saved.");
-  }
-  return saveCompanyClaim({
-    userId,
-    input,
-    uniqueId: () => ID.unique(),
-    createDocument: (id, data, permissions) =>
-      databases.createDocument(
-        DATABASE_ID,
-        TABLE_ID,
-        id,
-        data,
-        permissions,
-      ) as Promise<CreatedClaimDocument>,
+): Promise<{ claim: CompanyClaimRecord; storage: "aws" }> {
+  const saved = await phase2().request<ClaimDoc>("/v2/company-claims", {
+    method: "POST",
+    body: {
+      company_slug: input.company_slug || "",
+      company_name: input.company_name || "",
+      proposed_company_name: input.proposed_company_name || "",
+      company_type: input.company_type || "",
+      work_email: input.work_email || "",
+      user_email: input.user_email || "",
+      mobile_phone: input.mobile_phone || "",
+      role_title: input.role_title || "",
+      website: input.website || "",
+      notes: input.notes || "",
+      proof_file_key: input.proof_file_id || "",
+      proof_file_name: input.proof_file_name || "",
+      automated_recommendation: input.automated_recommendation || "",
+      requested_by: input.requested_by || "",
+    },
   });
+  return { claim: mapClaim(saved ?? {}), storage: "aws" };
 }
 
+/**
+ * Admins get the review queue; anyone else gets their own claims, which is all
+ * the database will show them. A 403 from the queue route means "not an admin",
+ * not "failed", so it falls through to the personal list.
+ */
 export async function listCompanyClaims(options?: {
   status?: string;
   workEmail?: string;
   limit?: number;
-}): Promise<{ claims: CompanyClaimRecord[]; storage: "appwrite" }> {
-  const limit = options?.limit ?? 100;
-  const queries = [Query.limit(limit), Query.orderDesc("$createdAt")];
-  if (options?.status) queries.push(Query.equal("status", options.status));
-  if (options?.workEmail) {
-    queries.push(Query.equal("work_email", options.workEmail.toLowerCase()));
-  }
+}): Promise<{ claims: CompanyClaimRecord[]; storage: "aws" }> {
+  let docs: ClaimDoc[];
   try {
-    const res = await databases.listDocuments(DATABASE_ID, TABLE_ID, queries);
-    const claims = res.documents.map((d) =>
-      mapDocument(d as unknown as Record<string, unknown>),
-    );
-    return { claims, storage: "appwrite" };
+    docs = await phase2().request<ClaimDoc[]>("/v2/company-claims", {
+      query: { status: options?.status ?? "all" },
+    });
   } catch (err) {
-    const detail = err instanceof Error ? err.message : "Appwrite list failed.";
-    throw new Error(`Could not load company claims from Appwrite. ${detail}`);
+    if (err instanceof Phase2ApiError && err.status === 403) {
+      docs = await phase2().request<ClaimDoc[]>("/v2/company-claims/mine", {});
+    } else {
+      throw err;
+    }
   }
+  let claims = (docs || []).map(mapClaim);
+  if (options?.workEmail) {
+    const email = options.workEmail.toLowerCase().trim();
+    claims = claims.filter((claim) => claim.work_email === email);
+  }
+  return { claims: claims.slice(0, options?.limit ?? 100), storage: "aws" };
 }
 
 export async function reviewCompanyClaim(
@@ -119,38 +107,11 @@ export async function reviewCompanyClaim(
   decision: "approved" | "rejected",
   reviewerNotes?: string | null,
 ): Promise<CompanyClaimRecord> {
-  if (decision === "approved") {
-    const saved = await requestCompanyClaimReview(claimId, reviewerNotes);
-    return {
-      id: saved.id || claimId,
-      company_slug: saved.company_slug || "",
-      company_name: saved.company_name || saved.company_slug || "",
-      work_email: saved.work_email || "",
-      status: "approved",
-      is_approved: true,
-      reviewer_notes: reviewerNotes || null,
-      reviewed_at: saved.reviewed_at || new Date().toISOString(),
-      workspace_organization_id: saved.workspace_organization_id,
-      workspace_profile_id: saved.workspace_profile_id,
-      workspace_company_slug: saved.workspace_company_slug || saved.company_slug,
-    };
-  }
-  const patch = {
-    status: "rejected" as const,
-    is_approved: false,
-    reviewer_notes: reviewerNotes || "",
-    reviewed_at: new Date().toISOString(),
-  };
-  try {
-    const doc = await databases.updateDocument(DATABASE_ID, TABLE_ID, claimId, patch);
-    const saved = mapDocument(doc as unknown as Record<string, unknown>);
-    saved.reviewer_notes = reviewerNotes || null;
-    saved.reviewed_at = patch.reviewed_at;
-    return saved;
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : "Appwrite update failed.";
-    throw new Error(`Could not update the claim in Appwrite. ${detail}`);
-  }
+  const saved = await phase2().request<ClaimDoc>(`/v2/company-claims/${claimId}`, {
+    method: "PATCH",
+    body: { status: decision, reviewer_notes: reviewerNotes || "" },
+  });
+  return mapClaim(saved ?? {});
 }
 
 export async function findClaimForEmail(
