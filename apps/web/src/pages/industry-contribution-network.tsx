@@ -24,6 +24,7 @@ import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { fetchCompanyDirectoryPage } from "@/lib/company-directory";
 import { account } from "@/lib/appwrite";
+import { COGNITO_SESSION_KEY } from "@/lib/auth-adapter/session";
 import { claimSubmitSucceeded, submitCompanyClaim } from "@/lib/company-claims-data";
 import { uploadClaimProof } from "@/lib/company-claim-proof";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -68,17 +69,45 @@ const DEFAULT_DRAFT: ClaimDraft = {
   declaredAuthority: false,
 };
 
+/**
+ * Whether the signed-in account's email address is confirmed, from the stored Cognito id token.
+ * null means the page cannot tell (no stored token, or a token without the claim); the page then
+ * keeps the form available rather than blocking a legitimate representative.
+ */
+function readEmailVerified(): boolean | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(COGNITO_SESSION_KEY);
+    if (!raw) return null;
+    const idToken = (JSON.parse(raw) as { idToken?: unknown }).idToken;
+    if (typeof idToken !== "string") return null;
+    const part = idToken.split(".")[1];
+    if (!part) return null;
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
+    const claims = JSON.parse(json) as { email_verified?: unknown };
+    if (claims.email_verified === true) return true;
+    if (claims.email_verified === false) return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function IndustryContributionNetwork() {
   const { t } = useLanguage();
-  const { session, isAuthenticated, signUp } = usePatientAuth();
+  const { session, isAuthenticated, signInWithGoogle } = usePatientAuth();
   const [claimDraft, setClaimDraft] = useState<ClaimDraft>(DEFAULT_DRAFT);
   const [proofFile, setProofFile] = useState<File | null>(null);
-  const [accountPassword, setAccountPassword] = useState("");
+  const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pendingStamp, setPendingStamp] = useState<{ claimId: string; error: string } | null>(null);
   const [retryingStamp, setRetryingStamp] = useState(false);
+
+  useEffect(() => {
+    setEmailVerified(readEmailVerified());
+  }, [session?.access_token, isAuthenticated]);
 
   // Company searchable picker state
   const [companyList, setCompanyList] = useState<Array<{ company_name: string; company_slug: string }>>([]);
@@ -272,8 +301,8 @@ export default function IndustryContributionNetwork() {
       if (!claimSubmitSucceeded(saved)) {
         throw new Error(
           t(
-            "Your claim was not saved on the server. Reviewers will not see it until Appwrite stores it.",
-            "لم يُحفظ الطلب على الخادم. لن يراه المراجعون قبل أن يخزنه Appwrite.",
+            "Your claim was not saved on the server, so reviewers cannot see it yet. Nothing was recorded; try again.",
+            "لم يُحفظ الطلب على الخادم، لذلك لا يراه المراجعون بعد. لم يُسجَّل شيء؛ أعد المحاولة.",
           ),
         );
       }
@@ -284,49 +313,12 @@ export default function IndustryContributionNetwork() {
     };
 
     if (!isAuthenticated) {
-      if (!accountPassword || accountPassword.length < 8) {
-        setError(
-          t(
-            "Please create a password (at least 8 characters) to secure your company representative portal.",
-            "برجاء إنشاء كلمة مرور (٨ أحرف على الأقل) لتأمين بوابة ممثل الشركة."
-          )
-        );
-        return;
-      }
-      setSaving(true);
-      setError(null);
-      setMessage(null);
-      try {
-        const result = await signUp(
-          workEmail,
-          accountPassword,
-          claimDraft.contactName.trim(),
-          claimDraft.mobilePhone.trim()
-        );
-        const stamped = await persistClaim();
-        if (!stamped) {
-          setClaimDraft(DEFAULT_DRAFT);
-        } else if (result.requiresEmailConfirmation) {
-          setMessage(
-            t(
-              "Your representative claim is registered! Check your email to activate your account.",
-              "تم تسجيل طلب التوثيق بنجاح! يرجى مراجعة بريدك الإلكتروني لتأكيد الحساب."
-            )
-          );
-        } else {
-          setMessage(
-            t(
-              "Your company representative claim has been submitted to the platform administration for verification. A MedS Hub administrator reviews it by hand and will email you if anything is needed.",
-              "تم إرسال طلب توثيق ممثل الشركة إلى إدارة المنصة للمراجعة. ويراجع أحد مديري MedS Hub الطلب يدويًا، وسيراسلك على البريد إذا احتاج أي شيء."
-            )
-          );
-          setClaimDraft(DEFAULT_DRAFT);
-        }
-      } catch (err: unknown) {
-        setError(claimErrorMessage(err) || "Failed to initialize company representative account.");
-      } finally {
-        setSaving(false);
-      }
+      setError(
+        t(
+          "Sign in before submitting a claim. Nothing was sent.",
+          "سجّل الدخول قبل إرسال الطلب. لم يُرسل شيء."
+        )
+      );
       return;
     }
 
@@ -424,6 +416,45 @@ export default function IndustryContributionNetwork() {
             </Alert>
           )}
 
+          {!isAuthenticated ? (
+            <div className="space-y-4 rounded-2xl border border-emerald-500/30 bg-emerald-50/60 p-5 dark:bg-emerald-950/30">
+              <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                {t("Sign in to claim your company profile", "سجّل الدخول لطلب توثيق ملف شركتك")}
+              </h3>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t(
+                  "A claim belongs to an account, so the form opens once you are signed in. If you do not have a representative account yet: create one with your official work email, open the confirmation email we send you, then come back to this page. You will arrive signed in and the form will be open.",
+                  "طلب التوثيق مرتبط بحساب، لذلك يفتح النموذج بعد تسجيل الدخول. إن لم يكن لديك حساب ممثل: أنشئ حسابًا ببريد العمل الرسمي، وافتح رسالة التأكيد التي نرسلها، ثم عد إلى هذه الصفحة. ستصل مسجلًا والنموذج مفتوح."
+                )}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  onClick={() => void signInWithGoogle("/industry")}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+                >
+                  {t("Continue with Google", "المتابعة بحساب Google")}
+                </Button>
+                <Button asChild variant="outline">
+                  <a href="/login">{t("Sign in or create an account", "تسجيل الدخول أو إنشاء حساب")}</a>
+                </Button>
+              </div>
+            </div>
+          ) : emailVerified === false ? (
+            <div className="space-y-3 rounded-2xl border border-amber-500/40 bg-amber-50/70 p-5 dark:bg-amber-950/30">
+              <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                <Mail className="h-4 w-4 text-amber-600" />
+                {t("Confirm your email address first", "أكّد بريدك الإلكتروني أولًا")}
+              </h3>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t(
+                  "You are signed in, but this account's email address is not confirmed yet. Open the confirmation email we sent when the account was created, then reload this page. The claim form opens once the address is confirmed.",
+                  "أنت مسجل الدخول، لكن بريد هذا الحساب غير مؤكد بعد. افتح رسالة التأكيد التي أرسلناها عند إنشاء الحساب، ثم أعد تحميل هذه الصفحة. يفتح نموذج التوثيق بعد تأكيد البريد."
+                )}
+              </p>
+            </div>
+          ) : (
           <form onSubmit={handleClaimSubmit} className="space-y-6">
             {/* 1. SEARCHABLE COMPANY PICKER WITH ADD NEW OPTION */}
             <div className="space-y-2">
@@ -649,21 +680,6 @@ export default function IndustryContributionNetwork() {
               </div>
             </div>
 
-            {!isAuthenticated && (
-              <div className="space-y-1.5 border-t pt-4">
-                <Label className="text-xs font-bold">{t("Account Password (8+ characters)", "كلمة المرور لتأمين حسابك")}</Label>
-                <Input
-                  type="password"
-                  value={accountPassword}
-                  onChange={(e) => setAccountPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="rounded-xl"
-                  minLength={8}
-                  required
-                />
-              </div>
-            )}
-
             {/* AUTHORITY DECLARATION */}
             <div className="flex items-start gap-3 border-t pt-4">
               <input
@@ -690,9 +706,9 @@ export default function IndustryContributionNetwork() {
               {saving ? t("Submitting Application…", "جاري إرسال الطلب…") : t("Submit Representative Application →", "إرسال طلب توثيق ممثل الشركة ←")}
             </Button>
           </form>
+          )}
         </CardContent>
       </Card>
     </div>
   );
 }
-
