@@ -591,7 +591,7 @@ function AdminIndustryContributionsLive() {
                           size="sm"
                           variant="outline"
                           onClick={() =>
-                            void openClaimProof(proofFileIdFromClaim(claim)).catch(() =>
+                            void openClaimProof(String(claim.id || "")).catch(() =>
                               setError(t("Could not open the proof document.", "تعذر فتح وثيقة الإثبات.")),
                             )
                           }
