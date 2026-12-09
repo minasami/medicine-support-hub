@@ -4,7 +4,7 @@
  * Keep DELETION_ITEMS in sync with DELETION_PLAN in functions/delete-account/src/deletion.js.
  */
 
-export const APP_NAME = { en: "MedS Hub", ar: "مركز دعم الأدوية" } as const;
+export const APP_NAME = { en: "MedS Hub", ar: "ميدس هب" } as const;
 export const DEVELOPER_NAME = { en: "Mina Samy Tawfik Saad", ar: "مينا سامي توفيق سعد" } as const;
 /**
  * Developer contact already published on the Google Play listing (docs/play-store/LISTING.md).

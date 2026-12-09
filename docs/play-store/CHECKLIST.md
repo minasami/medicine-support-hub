@@ -23,7 +23,7 @@ Never commit `*.keystore`, `*.jks`, or `keystore.properties`.
 ## B. Play Console — create app
 
 1. https://play.google.com/console → Create app
-2. Name: **MedS Hub** / العربية: **مركز دعم الأدوية**
+2. Name: **MedS Hub** / العربية: **ميدس هب**
 3. Default language: English (United States) — add Arabic locale after
 4. App / Free / complete declarations
 
