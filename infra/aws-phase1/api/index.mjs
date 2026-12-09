@@ -8,12 +8,12 @@ const signer = new Signer({ hostname: process.env.DB_HOST, port: 5432, username:
 // IAM auth tokens are valid for 15 min; sign once per ~10 min instead of on every new connection.
 let tok = null, tokAt = 0;
 const token = async () => { if (!tok || Date.now() - tokAt > 600000) { tok = await signer.getAuthToken(); tokAt = Date.now(); } return tok; };
-// Keep connections for the life of the execution environment (no idle close), so warm requests skip TLS + auth + catalog warm-up.
-const pool = new pg.Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: process.env.DB_USER, password: token, ssl: { rejectUnauthorized: false }, max: 2, idleTimeoutMillis: 0, keepAlive: true });
+// One connection per execution environment, closed after 60s idle, so warm requests still skip TLS + auth without holding a slot forever.
+const pool = new pg.Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: process.env.DB_USER, password: token, ssl: { rejectUnauthorized: false }, max: 1, idleTimeoutMillis: 60000, keepAlive: true });
 pool.on('error', e => console.error('pg pool error', e.message));
-// Open both connections during init (overlaps with cold start instead of the first request).
+// Open the connection during init (overlaps with cold start instead of the first request).
 const tInit = Date.now(); let tTok = 0;
-const warm = token().then(() => { tTok = Date.now() - tInit; return Promise.all([pool.connect(), pool.connect()]); })
+const warm = token().then(() => { tTok = Date.now() - tInit; return Promise.all([pool.connect()]); })
   .then(cs => { cs.forEach(c => c.release()); console.log(JSON.stringify({ msg: 'cold-connect', tokenMs: tTok, connectMs: Date.now() - tInit })); })
   .catch(e => console.error('warm', e.message));
 // Appwrite rejects search() on attributes without a fulltext index; mirror that (schema from dump/_tables.json).
