@@ -66,7 +66,7 @@ export function claimSubmitSucceeded(
   result: { storage?: string; claim?: { id?: string | null } } | null | undefined,
 ): boolean {
   return (
-    result?.storage === "appwrite" &&
+    (result?.storage === "aws" || result?.storage === "appwrite") &&
     typeof result.claim?.id === "string" &&
     result.claim.id.length > 0
   );

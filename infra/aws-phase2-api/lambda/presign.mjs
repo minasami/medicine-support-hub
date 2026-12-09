@@ -10,7 +10,7 @@ const hmac = (key, v) => createHmac('sha256', key).update(v, 'utf8').digest();
 // RFC 3986: encodeURIComponent leaves !'()* alone, S3 does not.
 const enc = s => encodeURIComponent(s).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 
-export const presignPut = ({ bucket, key, region, accessKeyId, secretAccessKey, sessionToken, expires = 900, now = new Date() }) => {
+const sign = (method, { bucket, key, region, accessKeyId, secretAccessKey, sessionToken, expires = 900, now = new Date() }) => {
   if (!bucket || !key || !region || !accessKeyId || !secretAccessKey) throw new Error('presign: missing configuration');
   const host = `${bucket}.s3.${region}.amazonaws.com`;
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
@@ -26,9 +26,13 @@ export const presignPut = ({ bucket, key, region, accessKeyId, secretAccessKey, 
   if (sessionToken) query['X-Amz-Security-Token'] = sessionToken;
   const canonicalQuery = Object.keys(query).sort().map(k => `${enc(k)}=${enc(query[k])}`).join('&');
   const canonicalUri = '/' + key.split('/').map(enc).join('/');
-  const canonicalRequest = ['PUT', canonicalUri, canonicalQuery, `host:${host}\n`, 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+  const canonicalRequest = [method, canonicalUri, canonicalQuery, `host:${host}\n`, 'host', 'UNSIGNED-PAYLOAD'].join('\n');
   const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256(canonicalRequest)].join('\n');
   const signingKey = hmac(hmac(hmac(hmac('AWS4' + secretAccessKey, dateStamp), region), 's3'), 'aws4_request');
   const signature = createHmac('sha256', signingKey).update(stringToSign, 'utf8').digest('hex');
   return `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 };
+
+export const presignPut = opts => sign('PUT', opts);
+/** A short-lived read link. Used to hand a reviewer or the claimant the document itself, never a public URL. */
+export const presignGet = opts => sign('GET', opts);

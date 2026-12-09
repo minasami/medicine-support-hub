@@ -52,6 +52,9 @@ Resources:
         # Added to this role's own policy list, not a new managed policy.
         - PolicyName: prescription-images
           PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['s3:PutObject', 's3:GetObject', 's3:DeleteObject'], Resource: !Sub '${RxImageBucket.Arn}/*'}, {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt RxImageBucket.Arn, Condition: {StringLike: {'s3:prefix': 'rx/*'}}}]}
+        # Company claim proofs: the API signs the upload and later a short read link. The bucket itself stays private.
+        - PolicyName: claim-proofs
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['s3:PutObject', 's3:GetObject'], Resource: !Sub '${ClaimProofBucket.Arn}/*'}, {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt ClaimProofBucket.Arn, Condition: {StringLike: {'s3:prefix': 'claims/*'}}}]}
       Tags: [{Key: project, Value: meds-hub}]
   AuthorizerRole:
     Type: AWS::IAM::Role
@@ -147,7 +150,7 @@ Resources:
       Role: !GetAtt ApiRole.Arn
       Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, body: 'code not deployed yet'});"}
       VpcConfig: {SubnetIds: !Ref Subnets, SecurityGroupIds: [!Ref LambdaSecurityGroup]}
-      Environment: {Variables: {PHASE2_API_ENABLED: !Ref Enabled, DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api, RX_IMAGE_BUCKET: !Ref RxImageBucket}}
+      Environment: {Variables: {PHASE2_API_ENABLED: !Ref Enabled, DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api, RX_IMAGE_BUCKET: !Ref RxImageBucket, CLAIM_PROOF_BUCKET: !Ref ClaimProofBucket}}
       Tags: [{Key: project, Value: meds-hub}]
   AuthorizerFn:
     Type: AWS::Lambda::Function
@@ -203,6 +206,24 @@ Resources:
       CorsConfiguration:
         CorsRules:
           - AllowedOrigins: ['https://medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com']
+            AllowedMethods: [PUT]
+            AllowedHeaders: ['content-type']
+            MaxAge: 300
+      Tags: [{Key: project, Value: meds-hub}]
+  # Company claim proofs: a licence or registration document. Private, encrypted, reachable only through a signed link.
+  ClaimProofBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'meds-hub-claim-proofs-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      LifecycleConfiguration:
+        Rules:
+          - {Id: 'abort-incomplete-uploads', Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}}
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: ['https://medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com', 'https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com']
             AllowedMethods: [PUT]
             AllowedHeaders: ['content-type']
             MaxAge: 300
@@ -279,6 +300,24 @@ Resources:
   RoutePOSTRxPrescriptions:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/rx/prescriptions', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePOSTCompanyClaims:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/company-claims', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETCompanyClaims:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/company-claims', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETCompanyClaimsMine:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/company-claims/mine', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePATCHCompanyClaimsClaimId:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'PATCH /v2/company-claims/{claimId}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RoutePOSTCompanyClaimsProofsPresign:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/company-claims/proofs/presign', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
+  RouteGETCompanyClaimsClaimIdProof:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/company-claims/{claimId}/proof', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
   RouteGETRxOrders:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/rx/orders', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}

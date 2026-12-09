@@ -16,6 +16,7 @@ test('phase 2 API against the real migration with forced RLS', async t => {
   await sql.exec(await read('../migrations/002-user-access.sql'));
   await sql.exec(await read('./fixture.sql'));
   await sql.exec(await read('../migrations/004-rx-consents.sql'));
+  await sql.exec(await read('../migrations/009-company-claims.sql'));
   // Every API query runs as the real non-owner runtime role.
   const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION app_api'); return { query: (q, p) => sql.query(q, p), release() {} }; } };
   const admin = async q => { await sql.exec('SET SESSION AUTHORIZATION postgres'); return sql.query(q); };
@@ -108,6 +109,7 @@ test('phase 2 API against the real migration with forced RLS', async t => {
     assert.equal(data(await h(ev('patient-a', 'GET /v2/rx/orders/{orderId}', { path: { orderId } }))).my_role, 'user');
     for (const who of ['pharmacist-b', 'patient-b', 'ex-staff'])
       assert.equal((await h(ev(who, 'GET /v2/rx/orders/{orderId}', { path: { orderId } }))).statusCode, 404, who);
+
     r = await h(ev('patient-a', 'POST /v2/rx/orders/{orderId}/messages', { path: { orderId }, body: { message: 'Hello pharmacy' } }));
     assert.equal(r.statusCode, 201, r.body); assert.equal(data(r).sender_role, 'user');
     r = await h(ev('pharmacist-a', 'POST /v2/rx/orders/{orderId}/messages', { path: { orderId }, body: { message: 'Hello patient' } }));
@@ -118,6 +120,58 @@ test('phase 2 API against the real migration with forced RLS', async t => {
     const msgs = data(await h(ev('pharmacist-a', 'GET /v2/rx/orders/{orderId}/messages', { path: { orderId } })));
     assert.deepEqual(msgs.map(m => m.sender_role), ['user', 'pharmacy']);
     assert.equal((await h(ev('patient-b', 'GET /v2/rx/orders/{orderId}/messages', { path: { orderId } }))).statusCode, 404);
+  });
+  await t.test('company claims: your own only, an admin decides', async () => {
+    let r = await h(ev('patient-a', 'POST /v2/company-claims', { body: { company_slug: 'acme-pharma', company_name: 'Acme Pharma', company_type: 'manufacturer', work_email: 'Rep@Acme.test', notes: 'I am the regulatory lead', proof_file_key: 'claims/patient-a/licence.pdf', proof_file_name: 'licence.pdf' } }));
+    assert.equal(r.statusCode, 201, r.body);
+    const claimA = data(r).$id;
+    assert.equal(data(r).status, 'pending'); assert.equal(data(r).is_approved, false);
+    assert.equal(data(r).work_email, 'rep@acme.test', 'email is normalised');
+    assert.equal(data(r).user_id, 'patient-a');
+
+    r = await h(ev('patient-b', 'POST /v2/company-claims', { body: { company_name: 'Beta Labs', proof_file_key: 'claims/patient-b/beta.pdf', proof_file_name: 'beta.pdf' } }));
+    assert.equal(r.statusCode, 201, r.body);
+    const mine = data(await h(ev('patient-b', 'GET /v2/company-claims/mine')));
+    assert.equal(mine.length, 1); assert.equal(mine[0].company_name, 'Beta Labs');
+
+    assert.equal((await h(ev('patient-b', 'POST /v2/company-claims', { body: { company_name: 'X', user_id: 'patient-a', proof_file_key: 'claims/patient-b/b.pdf', proof_file_name: 'b.pdf' } }))).statusCode, 400);
+
+    assert.equal((await h(ev('patient-b', 'GET /v2/company-claims'))).statusCode, 403);
+    assert.equal((await h(ev('patient-b', 'PATCH /v2/company-claims/{claimId}', { path: { claimId: claimA }, body: { status: 'approved' } }))).statusCode, 403);
+
+    const pending = data(await h(ev('patient-a', 'GET /v2/company-claims')));
+    assert.equal(pending.length, 2);
+    r = await h(ev('patient-a', 'PATCH /v2/company-claims/{claimId}', { path: { claimId: claimA }, body: { status: 'approved', reviewer_notes: 'licence checked' } }));
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(data(r).status, 'approved'); assert.equal(data(r).is_approved, true); assert.equal(data(r).reviewer_notes, 'licence checked');
+    assert.equal(data(await h(ev('patient-a', 'GET /v2/company-claims'))).length, 1, 'approved claim left the pending queue');
+    assert.equal(data(await h(ev('patient-a', 'GET /v2/company-claims', { query: { status: 'all' } }))).length, 2);
+  });
+  await t.test('company claim proofs: a signed upload, a private read link, and no claim without a document', async () => {
+    process.env.CLAIM_PROOF_BUCKET = 'meds-hub-claim-proofs-test';
+    process.env.AWS_REGION = process.env.AWS_REGION || 'us-east-1';
+    process.env.AWS_ACCESS_KEY_ID = process.env.AWS_ACCESS_KEY_ID || 'AKIATESTTESTTESTTEST';
+    process.env.AWS_SECRET_ACCESS_KEY = process.env.AWS_SECRET_ACCESS_KEY || 'testsecret';
+    let r = await h(ev('patient-a', 'POST /v2/company-claims/proofs/presign', { body: { content_type: 'application/pdf' } }));
+    assert.equal(r.statusCode, 201, r.body);
+    const signed = data(r);
+    assert.match(signed.upload_url, /^https:\/\/meds-hub-claim-proofs-test\.s3\./);
+    assert.match(signed.proof_file_key, /^claims\/patient-a\/[0-9a-f]+\.pdf$/);
+    assert.equal((await h(ev('patient-a', 'POST /v2/company-claims/proofs/presign', { body: { content_type: 'text/plain' } }))).statusCode, 400, 'plain text is not a proof document');
+
+    assert.equal((await h(ev('patient-a', 'POST /v2/company-claims', { body: { company_name: 'No Doc Ltd' } }))).statusCode, 400, 'no document, no claim');
+    assert.equal((await h(ev('patient-a', 'POST /v2/company-claims', { body: { company_name: 'No Doc Ltd', proof_file_key: 'claims/patient-b/x.pdf', proof_file_name: 'x.pdf' } }))).statusCode, 400, 'someone else\'s key is refused');
+    assert.equal((await h(ev('patient-a', 'POST /v2/company-claims', { body: { company_name: 'No Doc Ltd', proof_file_key: signed.proof_file_key } }))).statusCode, 400, 'the document needs a name');
+
+    r = await h(ev('patient-a', 'POST /v2/company-claims', { body: { company_name: 'Gamma Co', proof_file_key: signed.proof_file_key, proof_file_name: 'licence.pdf' } }));
+    assert.equal(r.statusCode, 201, r.body);
+    const claimId = data(r).$id;
+
+    r = await h(ev('patient-a', 'GET /v2/company-claims/{claimId}/proof', { path: { claimId } }));
+    assert.equal(r.statusCode, 200, r.body);
+    assert.match(data(r).url, /^https:\/\/meds-hub-claim-proofs-test\.s3\./);
+    // RLS hides the row from another user, so the honest answer is not-found rather than forbidden.
+    assert.equal((await h(ev('patient-b', 'GET /v2/company-claims/{claimId}/proof', { path: { claimId } }))).statusCode, 404, 'another user cannot read the document');
   });
   await t.test('orders list: the pharmacy scope asks for my pharmacy queue, not my own orders', async () => {
     const mine = data(await h(ev('patient-a', 'GET /v2/rx/orders')));

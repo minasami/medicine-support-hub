@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { withSubject, identityFromEvent, SUBJECT_RE } from './lambda/auth.mjs';
 import { makeEraser } from './lambda/account-erase.mjs';
-import { presignPut } from './lambda/presign.mjs';
+import { presignPut, presignGet } from './lambda/presign.mjs';
 import { parsePrescriptionText } from './lambda/rx-parse.mjs';
 
 const LOCKED = new Set(['confirmed', 'preparing', 'ready', 'delivered']);
@@ -202,6 +202,103 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           break;
         }
         // ------------------------------------------------------------ Rx: prescriptions
+        // ------------------------------------------------------------ company claims
+        // A claim is a request to represent a company, not access to it. Anyone signed in may submit one and read
+        // their own; only a platform admin may list them all or decide one. RLS enforces the same rules underneath.
+        // The proof document is uploaded straight to S3: the API hands out one PUT and keeps the key.
+        case 'POST /v2/company-claims/proofs/presign': {
+          const b = body(['content_type']);
+          const ct = text(b.content_type, 100);
+          const ext = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic' }[ct];
+          if (!ext) fail(400, 'Proof must be a PDF or an image (JPG, PNG, WebP or HEIC)');
+          const bucket = process.env.CLAIM_PROOF_BUCKET;
+          if (!bucket) fail(503, 'Proof storage is not configured');
+          const key = `claims/${me}/${randomUUID().replace(/-/g, '')}.${ext}`;
+          result = {
+            upload_url: presignPut({
+              bucket, key, region: process.env.AWS_REGION,
+              accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+              sessionToken: process.env.AWS_SESSION_TOKEN,
+            }),
+            proof_file_key: key,
+            expires_in: 900,
+          };
+          status = 201; break;
+        }
+        case 'POST /v2/company-claims': {
+          const b = body(['company_slug', 'company_name', 'proposed_company_name', 'company_type', 'work_email',
+            'user_email', 'mobile_phone', 'role_title', 'website', 'notes', 'proof_file_key', 'proof_file_name',
+            'automated_recommendation', 'requested_by']);
+          // No document, no claim: the reviewer has to be able to check who is asking.
+          const proofKey = text(b.proof_file_key ?? '', 400, { empty: true });
+          const proofName = text(b.proof_file_name ?? '', 300, { empty: true });
+          if (!proofKey) fail(400, 'A proof document is required to claim a company');
+          if (!proofKey.startsWith(`claims/${me}/`)) fail(400, 'That proof document belongs to another account');
+          if (!proofName) fail(400, 'The proof document needs a file name');
+          const claim = await one(`INSERT INTO app.company_claims(
+              user_id, company_slug, company_name, proposed_company_name, company_type, work_email, user_email,
+              mobile_phone, role_title, website, notes, proof_file_key, proof_file_name, automated_recommendation, requested_by)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`, [
+            me,
+            text(b.company_slug ?? '', 120, { empty: true }),
+            text(b.company_name ?? '', 200, { empty: true }),
+            text(b.proposed_company_name ?? '', 200, { empty: true }),
+            text(b.company_type ?? '', 60, { empty: true }),
+            text(b.work_email ?? '', 320, { empty: true }).toLowerCase(),
+            text(b.user_email ?? '', 320, { empty: true }).toLowerCase(),
+            text(b.mobile_phone ?? '', 40, { empty: true }),
+            text(b.role_title ?? '', 120, { empty: true }),
+            text(b.website ?? '', 300, { empty: true }),
+            text(b.notes ?? '', 4000, { empty: true }),
+            proofKey,
+            proofName,
+            text(b.automated_recommendation ?? '', 2000, { empty: true }),
+            text(b.requested_by ?? '', 320, { empty: true }),
+          ]);
+          result = toDoc(claim); status = 201; break;
+        }
+        case 'GET /v2/company-claims/mine':
+          result = (await all('SELECT * FROM app.company_claims WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2',
+            [me, limit(20, 50)])).map(r => toDoc(r));
+          break;
+        case 'GET /v2/company-claims': {
+          if (!(await one('SELECT app.is_admin() AS ok')).ok) fail(403, 'Admins only');
+          const state = event.queryStringParameters?.status ?? 'pending';
+          if (!['pending', 'approved', 'rejected', 'all'].includes(state)) fail(400, 'status must be pending, approved, rejected or all');
+          result = (await all(`SELECT * FROM app.company_claims WHERE ($1='all' OR status=$1) ORDER BY created_at DESC LIMIT $2`,
+            [state, limit(20, 50)])).map(r => toDoc(r));
+          break;
+        }
+        case 'PATCH /v2/company-claims/{claimId}': {
+          if (!(await one('SELECT app.is_admin() AS ok')).ok) fail(403, 'Admins only');
+          const b = body(['status', 'reviewer_notes']);
+          if (!['approved', 'rejected'].includes(b.status)) fail(400, 'status must be approved or rejected');
+          const notes = text(b.reviewer_notes ?? '', 4000, { empty: true });
+          const row = await one(`UPDATE app.company_claims
+              SET status=$2, is_approved=($2='approved'), reviewer_notes=$3, reviewed_at=now()
+            WHERE id=$1 RETURNING *`, [docId(p.claimId, 'claim id'), b.status, notes || null]);
+          if (!row) fail(404, 'Claim not found');
+          result = toDoc(row); break;
+        }
+        // The document is private: the claimant and an admin get a short-lived link, nobody else.
+        case 'GET /v2/company-claims/{claimId}/proof': {
+          const claim = await one('SELECT user_id, proof_file_key FROM app.company_claims WHERE id=$1', [docId(p.claimId, 'claim id')]);
+          if (!claim) fail(404, 'Claim not found');
+          const admin = !!(await one('SELECT app.is_admin() AS ok')).ok;
+          if (!admin && claim.user_id !== me) fail(403, 'Not your claim');
+          if (!claim.proof_file_key) fail(404, 'This claim has no proof document');
+          const bucket = process.env.CLAIM_PROOF_BUCKET;
+          if (!bucket) fail(503, 'Proof storage is not configured');
+          result = {
+            url: presignGet({
+              bucket, key: claim.proof_file_key, region: process.env.AWS_REGION,
+              accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+              sessionToken: process.env.AWS_SESSION_TOKEN, expires: 300,
+            }),
+            expires_in: 300,
+          };
+          break;
+        }
         case 'GET /v2/rx/prescriptions':
           result = (await all('SELECT * FROM app.prescriptions WHERE user_id=$1 ORDER BY created_at DESC, id LIMIT $2', [me, limit(20, 50)])).map(r => toDoc(r));
           break;
@@ -369,5 +466,7 @@ export const ROUTES = Object.freeze([
   'GET /v2/rx/pharmacies', 'GET /v2/rx/orders', 'POST /v2/rx/orders', 'GET /v2/rx/orders/{orderId}', 'PATCH /v2/rx/orders/{orderId}',
   'GET /v2/rx/orders/{orderId}/quotes', 'POST /v2/rx/orders/{orderId}/quotes',
   'GET /v2/rx/orders/{orderId}/messages', 'POST /v2/rx/orders/{orderId}/messages',
+  'POST /v2/company-claims', 'POST /v2/company-claims/proofs/presign', 'GET /v2/company-claims',
+  'GET /v2/company-claims/mine', 'GET /v2/company-claims/{claimId}/proof', 'PATCH /v2/company-claims/{claimId}',
 ]);
 

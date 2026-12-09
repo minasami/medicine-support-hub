@@ -34,6 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { fetchMedicinesByCanonicalIds } from "@/lib/company-workspace-catalog";
 import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
+import { PHASE2_CONFIG } from "@/lib/aws-phase2/backends";
 import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 
 class SafeBoundary extends Component<
@@ -151,7 +152,7 @@ const scoreClass = (score: number) =>
       ? "bg-amber-100 text-amber-800"
       : "bg-red-100 text-red-800";
 
-function AdminIndustryContributionsLive() {
+function AdminIndustryContributionsLive({ legacySections }: { legacySections: boolean }) {
   const { t } = useLanguage();
   const { session, supabaseFetch } = usePatientAuth();
   const [me, setMe] = useState<Profile | null>(null);
@@ -267,34 +268,6 @@ function AdminIndustryContributionsLive() {
     void load();
   }, [session?.user?.id]);
 
-  async function reprovision(claim: ProfileClaim) {
-    setSaving(claim.id);
-    setError(null);
-    setMessage(null);
-    try {
-      await reviewCompanyClaim(
-        claim.id,
-        "approved",
-        notes[claim.id]?.trim() || "Provision workspace for an approved claim",
-      );
-      setMessage(
-        t(
-          `${claim.proposed_company_name} workspace provisioned.`,
-          `تم تجهيز مساحة عمل ${claim.proposed_company_name}.`,
-        ),
-      );
-      await load();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : t("Could not provision the company workspace.", "تعذر تجهيز مساحة عمل الشركة."),
-      );
-    } finally {
-      setSaving(null);
-    }
-  }
-
   async function reviewClaim(
     claim: ProfileClaim,
     decision: "approved" | "rejected",
@@ -320,8 +293,8 @@ function AdminIndustryContributionsLive() {
       setMessage(
         decision === "approved"
           ? t(
-              `${claim.proposed_company_name} claim approved and the company workspace was provisioned.`,
-              `تم اعتماد طلب ${claim.proposed_company_name} وتجهيز مساحة عمل الشركة.`,
+              `${claim.proposed_company_name} claim approved. No workspace access is granted by this review.`,
+              `تم اعتماد طلب ${claim.proposed_company_name}. لا يمنح هذا الاعتماد وصولاً إلى مساحة العمل.`,
             )
           : `${claim.proposed_company_name} claim ${decision}.`,
       );
@@ -473,18 +446,24 @@ function AdminIndustryContributionsLive() {
                 ).length
               }
             />
-            <Metric
-              label="Pending company knowledge"
-              value={pendingContributions.length}
-            />
-            <Metric
-              label="Pending medicine knowledge"
-              value={pendingMedicineContributions.length}
-            />
+            {legacySections && (
+              <>
+                <Metric
+                  label="Pending company knowledge"
+                  value={pendingContributions.length}
+                />
+                <Metric
+                  label="Pending medicine knowledge"
+                  value={pendingMedicineContributions.length}
+                />
+              </>
+            )}
             <Metric label="All claims" value={claims.length} />
           </section>
 
-          <SafeBoundary title="Duplicate Merger">
+          {legacySections && (
+            <>
+              <SafeBoundary title="Duplicate Merger">
             <AdminDuplicateMerger />
           </SafeBoundary>
           <SafeBoundary title="Company Merge Requests">
@@ -505,6 +484,8 @@ function AdminIndustryContributionsLive() {
           <SafeBoundary title="Medicine Mapping Review">
             <AdminMedicineMappingReview />
           </SafeBoundary>
+            </>
+          )}
 
           <QueueSection
             icon={BuildingComplex}
@@ -591,7 +572,7 @@ function AdminIndustryContributionsLive() {
                           size="sm"
                           variant="outline"
                           onClick={() =>
-                            void openClaimProof(proofFileIdFromClaim(claim)).catch(() =>
+                            void openClaimProof(String(claim.id || "")).catch(() =>
                               setError(t("Could not open the proof document.", "تعذر فتح وثيقة الإثبات.")),
                             )
                           }
@@ -651,7 +632,7 @@ function AdminIndustryContributionsLive() {
                       className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
                     >
                       <Check className="mr-1 h-4 w-4" />
-                      Approve &amp; Grant Representative Portal
+                      Approve claim
                     </Button>
                     <Button
                       variant="destructive"
@@ -671,7 +652,7 @@ function AdminIndustryContributionsLive() {
           {approvedWithoutWorkspace.length > 0 && (
             <QueueSection
               icon={BuildingComplex}
-              title={t("Approved claims without a recorded workspace", "طلبات معتمدة دون مساحة عمل مسجلة")}
+              title={t("Approved claims with no workspace membership yet", "طلبات معتمدة دون عضوية مساحة عمل بعد")}
               empty=""
             >
               {approvedWithoutWorkspace.map((claim) => (
@@ -681,13 +662,12 @@ function AdminIndustryContributionsLive() {
                       <div className="font-semibold">{claim.proposed_company_name}</div>
                       <p className="text-xs text-muted-foreground">{claim.work_email}</p>
                     </div>
-                    <Button
-                      size="sm"
-                      onClick={() => void reprovision(claim)}
-                      disabled={saving === claim.id}
-                    >
-                      {t("Provision workspace", "تجهيز مساحة العمل")}
-                    </Button>
+                    <p className="max-w-sm text-xs text-muted-foreground">
+                      {t(
+                        "Company access is granted separately. This list only records the decision.",
+                        "يُمنح وصول الشركة على خطوة منفصلة. هذه القائمة تسجل القرار فقط.",
+                      )}
+                    </p>
                   </CardContent>
                 </Card>
               ))}
@@ -745,8 +725,11 @@ function QueueSection({
 }
 
 export default function AdminIndustryContributions() {
-  if (!isLegacySurfaceEnabled("adminLegacy")) {
+  // The company-claims queue reads the AWS API, so it stays reachable even while the legacy
+  // admin surface is off. Only the sections that still need the old backend fall back to the card.
+  const legacySections = isLegacySurfaceEnabled("adminLegacy");
+  if (!legacySections && !PHASE2_CONFIG.apiUrl) {
     return <LegacyUnavailablePage titleEn='Industry contributions admin' titleAr='إدارة مساهمات الصناعة' />;
   }
-  return <AdminIndustryContributionsLive />;
-}
+  return <AdminIndustryContributionsLive legacySections={legacySections} />;
+        }
