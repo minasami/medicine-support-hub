@@ -127,7 +127,7 @@ test("claim and contribution writers do not grant public read", () => {
   );
   assert.doesNotMatch(claims, /localStorage\.(get|set)Item/);
   assert.doesNotMatch(claims, /probeClaimsTable/);
-  assert.match(claims, /saveCompanyClaim/);
+  assert.match(claims, /submitCompanyClaim/);
   assert.match(contrib, /contributionDocumentPermissions/);
   assert.doesNotMatch(contrib, /contributionPermissionsForStatus|claimReviewerRoles/);
   assert.match(contrib, /contributionProcessingWarning/);
@@ -135,6 +135,6 @@ test("claim and contribution writers do not grant public read", () => {
   assert.doesNotMatch(contrib, /Role\.any\(\)/);
   assert.match(form, /claimSubmitSucceeded/);
   assert.doesNotMatch(form, /Claim post error notice/);
-  assert.match(form, /stampCompanyClaimAccess/);
+  assert.match(form, /applyReviewerAccess/);
   assert.ok(form.indexOf("claimSubmitSucceeded(saved)") < form.indexOf("applyReviewerAccess(saved.claim.id"));
 });
