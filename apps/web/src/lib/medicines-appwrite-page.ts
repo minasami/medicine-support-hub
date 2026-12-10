@@ -1,4 +1,5 @@
 import { CATALOG_API_IS_AWS, CATALOG_ENDPOINT } from "./catalog-endpoint";
+import { readPublicMedicines } from "./catalog-live-bridge";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItem, searchLocalCatalogStrict } from "./catalog-client";
 /**
@@ -10,6 +11,7 @@ import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItem, 
 
 import { Client, Databases, Query } from "appwrite";
 import { listCatalogDocumentsFromCloud } from "./appwrite-db-guard";
+import { isSyntheticStaticCatalogId } from "./catalog-live-links";
 import { publicationBlock } from "./publication-eligibility";
 import {
   applyClientFilters as applyEncyclopediaClientFilters,
@@ -69,6 +71,7 @@ export type MedicineListItem = {
   source_kind?: string | null;
   $createdAt?: string | null;
   /** Where this row came from; only "signed_catalog" rows skip the detail page's eligibility check. */
+  catalog_data_as_of?: string | null;
   visibility_source?: "signed_catalog" | "cloud" | "static_unverified" | null;
 };
 
@@ -434,13 +437,18 @@ async function staticPage(
   cursorAfter: string | null,
   filters: MedicinePageFilters = {},
   offset = 0,
+  signedOnly = false,
 ): Promise<MedicinePageResult> {
   if (!isLocalCatalogEnabled()) return legacyStaticPage(term, limit, cursorAfter, filters);
   try {
     const page = await searchLocalCatalogStrict({ term, limit, cursorAfter, offset,
       filters: { ...filters, query: undefined, searchAttr: undefined, includeHidden: undefined } });
     // No complete verified catalog (e.g. a missing or corrupt piece): keep the pre-catalog behaviour.
-    if (!page) return legacyStaticPage(term, limit, cursorAfter && cursorAfter.includes(":") ? null : cursorAfter, filters);
+    if (!page) {
+      if (signedOnly) return { items: [], total: 0, limit, source: "local_catalog", nextCursor: null, hasMore: false,
+        connectionError: true, errorMessage: "Verified catalog unavailable" };
+      return legacyStaticPage(term, limit, cursorAfter && cursorAfter.includes(":") ? null : cursorAfter, filters);
+    }
     return { items: page.items.map((item) => ({ ...item, visibility_source: "signed_catalog" as const })), total: page.total, limit, source: "local_catalog", searchAttr: null,
       catalogVersion: page.version, catalogDataAsOf: page.dataAsOf,
       nextCursor: page.nextCursor, hasMore: page.hasMore, connectionError: false, errorMessage: null };
@@ -525,10 +533,21 @@ export async function fetchMedicineByCanonicalId(canonicalId: number, opts: Look
   if (!isLocalCatalogEnabled()) return fetchLiveMedicineByCanonicalId(canonicalId, opts);
   const id = Number(canonicalId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
-  // Not loaded yet: answer from the cloud now instead of waiting for the first catalog download.
+  // Legacy med_ IDs may refer to live rows in the range reserved by the signed catalog.
+  // Never swap an ID from that range across sources during an outage.
+  if (CATALOG_API_IS_AWS && isSyntheticStaticCatalogId(id)) return fetchLiveMedicineByCanonicalId(id, opts);
+  // Not loaded yet: give the live read a short head start while the worker warms.
   const ready = CATALOG_API_IS_AWS ? await isLocalCatalogReadyNow() : await isLocalCatalogReadyInWorker();
-  if (!ready) return fetchLiveMedicineByCanonicalId(id, opts); // Cloud fallback.
-  // O(1) id lookup in the worker (previously: map all ~86k rows, then a linear find).
+  if (!ready) {
+    if (!CATALOG_API_IS_AWS) return fetchLiveMedicineByCanonicalId(id, opts);
+    const answer = await readPublicMedicines(ENDPOINT, [Query.equal("canonical_id", [id]), Query.limit(1)], opts);
+    // An authoritative live miss or a record with a new visibility status must not fall back.
+    if (answer) return answer.documents.length ? mapDoc(answer.documents[0] as Record<string, unknown>) : null;
+    if (!await isLocalCatalogReadyInWorker()) throw new CatalogVerificationError();
+    const cached = await localCatalogItem(id);
+    if (!cached) throw new CatalogVerificationError(); // Absence from a dated snapshot is not a live 404.
+    return { ...cached, visibility_source: "signed_catalog" };
+  }
   const item = await localCatalogItem(id);
   return item ? { ...item, visibility_source: "signed_catalog" } : null;
 }
@@ -805,7 +824,6 @@ export async function fetchMedicinesPage(opts: {
   const filters = opts.filters || {};
   const cursorAfter = opts.cursorAfter || null;
   const term = (filters.query || "").trim();
-  let bridge = false;
   if (isLocalCatalogEnabled() && !filters.includeHidden) {
     // Serve from the verified local catalog; if none is available, continue with the cloud path below.
     // Local cursors are "<version>:<id>"; cloud cursors are plain $ids and stay on the cloud path.
@@ -813,24 +831,33 @@ export async function fetchMedicinesPage(opts: {
     const localCursor = Boolean(cursorAfter && cursorAfter.includes(":"));
     const firstPage = !cursorAfter && !opts.offset;
     if (localCursor || (!cursorAfter && opts.offset)) {
-      if (await isLocalCatalogReadyInWorker()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
+      if (CATALOG_API_IS_AWS || await isLocalCatalogReadyInWorker()) {
+        return staticPage(term, limit, cursorAfter, filters, opts.offset, CATALOG_API_IS_AWS);
+      }
     } else if (!CATALOG_API_IS_AWS) {
       // Appwrite-backed builds keep the original rule (wait for the catalog; no cloud medicines reads).
       if (await isLocalCatalogReadyInWorker()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
     } else if (firstPage && await isLocalCatalogReadyNow()) {
-      return staticPage(term, limit, cursorAfter, filters, opts.offset);
+      return staticPage(term, limit, cursorAfter, filters, opts.offset, true);
     } else {
-      // AWS API answers while the first catalog download runs, and keeps serving the pages of a
-      // listing it started (cloud cursor), so a listing never mixes the two sources.
-      bridge = true;
+      // The worker has started loading. Give the live API one bounded query, not the old
+      // cascade of field-by-field retries. A live result (including zero hits) is authoritative.
+      const queries = buildQueries({ limit, cursorAfter, filters, mode: "browse" });
+      if (looksLikeBarcode(term)) {
+        queries.push(Query.equal("barcode", [term.replace(/[\s-]/g, "")]));
+      } else if (term) {
+        queries.push(Query.or(FULLTEXT_SEARCH_ATTRS.map(attr => term.length < 3
+          ? Query.startsWith(attr, term) : Query.search(attr, term))));
+      }
+      const live = await readPublicMedicines(ENDPOINT, queries);
+      if (live) return toResult(live, limit, null, false, filters);
+      if (firstPage) return staticPage(term, limit, null, filters, 0, true);
+      // Live cursors are not valid against the snapshot. Ask for a fresh first page instead of mixing lists.
+      return { items: [], total: 0, limit, source: "appwrite", nextCursor: null, hasMore: false,
+        connectionError: true, errorMessage: "Catalog connection changed. Start a new search to see cached results." };
     }
   }
-  const realDb = getDatabases();
-  // The bridge read is explicit (listCatalogDocumentsFromCloud) because the guard blocks medicines reads
-  // whenever the offline catalog is enabled.
-  const db: Databases | null = bridge && realDb
-    ? ({ listDocuments: (d: string, c: string, q: string[]) => listCatalogDocumentsFromCloud(realDb, d, c, q) } as unknown as Databases)
-    : realDb;
+  const db = getDatabases();
   const emptyOk = (): MedicinePageResult => ({
     items: [],
     total: 0,
@@ -997,4 +1024,4 @@ export async function fetchMedicinesPage(opts: {
       errorMessage: String((err as { message?: string })?.message || err),
     };
   }
-}
+            }
