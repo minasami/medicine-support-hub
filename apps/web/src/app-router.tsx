@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { marketplaceEnabled } from "@/lib/marketplace/flags";
 import { moodIndicatorEnabled } from "@/lib/mood-indicator/flags";
 import { pharmalinkAdminQueueEnabled, pharmalinkEmployerEnabled } from "@/lib/pharmalink/appwrite-flags";
-import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { b2bPilotEnabled, b2bSupplierOrdersEnabled } from "@/lib/b2b/flags";
 import { Switch, Route } from "wouter";
 
 /** Full route table (from main App.tsx) plus /combinations and /regimens. */
@@ -92,6 +92,8 @@ const IndustryOpportunityMarketplace = lazy(
 const IndustryPricing = lazy(() => import("@/pages/industry-pricing"));
 const ProfessionalJobs = lazy(() => import("@/pages/professional-jobs"));
 const CompanyWorkspace = lazy(() => import("@/pages/company-workspace"));
+const B2BOrdersPage = lazy(() => import("@/pages/b2b-orders"));
+const B2BSupplierCatalogPage = lazy(() => import("@/pages/b2b-supplier-catalog"));
 const PlatformNetwork = lazy(() => import("@/pages/platform-network"));
 const PlatformSearch = lazy(() => import("@/pages/platform-search"));
 const WorkspacePage = lazy(() => import("@/pages/workspace"));
@@ -172,6 +174,7 @@ const B2BRegisterPage = lazy(() => import("@/pages/b2b-register"));
 const AdminB2BPage = lazy(() => import("@/pages/admin-b2b"));
 const CompanyB2BPage = lazy(() => import("@/pages/company-b2b"));
 const B2B_PILOT_ON = b2bPilotEnabled();
+const B2B_SUPPLIER_ORDERS_ON = b2bSupplierOrdersEnabled();
 const AdminNotifications = lazy(() => import("@/pages/admin-notifications"));
 const AdminCommunity = lazy(() => import("@/pages/admin-community"));
 const MappingAccuracyDashboard = lazy(
@@ -313,6 +316,8 @@ export function AppRouter() {
         <Route path="/connector/business" component={ConnectorB2BPage} />
         {B2B_PILOT_ON ? <Route path="/b2b/register" component={B2BRegisterPage} /> : null}
         {B2B_PILOT_ON ? <Route path="/company/b2b" component={CompanyB2BPage} /> : null}
+        {B2B_SUPPLIER_ORDERS_ON ? <Route path="/b2b/orders" component={B2BOrdersPage} /> : null}
+        {B2B_SUPPLIER_ORDERS_ON ? <Route path="/b2b/order/:slug" component={B2BSupplierCatalogPage} /> : null}
         <Route path="/combinations" component={CombinationAnalyticsPage} />
         <Route path="/regimens" component={CombinationAnalyticsPage} />
         <Route path="/scan" component={BarcodeScanPage} />

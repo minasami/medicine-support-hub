@@ -11,6 +11,25 @@ import { parsePrescriptionText } from './lambda/rx-parse.mjs';
 const LOCKED = new Set(['confirmed', 'preparing', 'ready', 'delivered']);
 const MAX_ITEMS = 50;
 const ROW_META = new Set(['id', 'created_at', 'updated_at', 'extra']);
+const BUYER_TYPES = ['pharmacy', 'warehouse'];
+const SUPPLIER_ORDER_STATUSES = ['placed', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled'];
+// What a supplier may move an order to next. A buyer may only cancel, and only before the supplier starts preparing.
+const SUPPLIER_TRANSITIONS = {
+  placed: ['confirmed', 'cancelled'],
+  confirmed: ['preparing', 'cancelled'],
+  preparing: ['ready', 'cancelled'],
+  ready: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+};
+const BUYER_CANCELLABLE = ['placed', 'confirmed'];
+const slugify = value => String(value ?? '').normalize('NFKD').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
+const slugOf = value => {
+  const slug = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (!/^[a-z0-9][a-z0-9-]{0,119}$/.test(slug)) throw Object.assign(new Error('Invalid company slug'), { status: 400 });
+  return slug;
+};
 const iso = v => (v instanceof Date ? v.toISOString() : v == null ? v : new Date(v).toISOString());
 export const toDoc = (row, idKey = 'id') => {
   if (!row) return row;
@@ -278,6 +297,30 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
               SET status=$2, is_approved=($2='approved'), reviewer_notes=$3, reviewed_at=now()
             WHERE id=$1 RETURNING *`, [docId(p.claimId, 'claim id'), b.status, notes || null]);
           if (!row) fail(404, 'Claim not found');
+          // Approving a claim is what makes someone the supplier's verified representative, so a company that is not
+          // on MedS Hub yet can still be onboarded: the claim creates its supplier profile and the rep row here.
+          if (row.status === 'approved') {
+            const slug = row.company_slug && /^[a-z0-9][a-z0-9-]{0,119}$/.test(row.company_slug)
+              ? row.company_slug
+              : slugify(row.proposed_company_name || row.company_name);
+            // The approval itself must not fail because the supplier tables are not deployed yet (migration 010 is newer
+            // than 009). Ask first: a failed statement would poison the transaction the approval is committing in.
+            const supplierTables = slug && (await one(`SELECT to_regclass('app.supplier_profiles') IS NOT NULL
+              AND to_regclass('app.supplier_representatives') IS NOT NULL AS ok`)).ok;
+            if (supplierTables) {
+              const name = (row.proposed_company_name || row.company_name || slug).slice(0, 200);
+              try {
+                await db.query(`INSERT INTO app.supplier_profiles(company_slug, company_name, is_orderable)
+                    VALUES($1,$2,false) ON CONFLICT (company_slug) DO UPDATE SET company_name=EXCLUDED.company_name`,
+                  [slug, name]);
+                await db.query(`INSERT INTO app.supplier_representatives(user_id, company_slug, status, claim_id)
+                    VALUES($1,$2,'verified',$3) ON CONFLICT (user_id, company_slug) DO UPDATE SET status='verified', claim_id=EXCLUDED.claim_id`,
+                  [row.user_id, slug, row.id]);
+              } catch (error) {
+                console.error(JSON.stringify({ msg: 'supplier onboarding from approved claim did not run', claim: row.id, code: error.code ?? null }));
+              }
+            }
+          }
           result = toDoc(row); break;
         }
         // The document is private: the claimant and an admin get a short-lived link, nobody else.
@@ -445,6 +488,205 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           result = { message_id: row.id, sender_role: row.sender_role, message: toDoc(row) };
           status = 201; break;
         }
+        // ------------------------------------------------------------ B2B supplier ordering (automatic 2% commission)
+        // A buyer is a user with a verified app.b2b_buyers row; a supplier is a user with a verified
+        // app.supplier_representatives row. Every check below is repeated by RLS underneath.
+        case 'GET /v2/b2b/me': {
+          const buyer = await one(`SELECT * FROM app.b2b_buyers WHERE user_id=$1`, [me]);
+          const roles = await all(`SELECT r.company_slug, r.status, p.company_name, p.is_orderable, p.commission_rate
+            FROM app.supplier_representatives r JOIN app.supplier_profiles p ON p.company_slug = r.company_slug
+            WHERE r.user_id=$1 AND r.status='verified' ORDER BY p.company_name, r.company_slug`, [me]);
+          const admin = !!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok;
+          result = { buyer: toDoc(buyer) ?? null, supplier_roles: roles, is_admin: admin };
+          break;
+        }
+        case 'POST /v2/b2b/buyers': {
+          const b = body(['buyer_type', 'org_name', 'licence_number', 'city', 'phone']);
+          const buyerType = text(b.buyer_type, 20);
+          if (!BUYER_TYPES.includes(buyerType)) fail(400, 'buyer_type must be pharmacy or warehouse');
+          const fields = [text(b.org_name, 200), text(b.licence_number ?? '', 60, { empty: true }),
+            text(b.city ?? '', 120, { empty: true }), text(b.phone ?? '', 40, { empty: true })];
+          const existing = await one(`SELECT status FROM app.b2b_buyers WHERE user_id=$1`, [me]);
+          if (existing?.status === 'verified') fail(409, 'This account is already a verified buyer');
+          result = toDoc(existing
+            ? await one(`UPDATE app.b2b_buyers SET buyer_type=$2, org_name=$3, licence_number=$4, city=$5, phone=$6, status='pending'
+                WHERE user_id=$1 RETURNING *`, [me, buyerType, ...fields])
+            : await one(`INSERT INTO app.b2b_buyers(user_id,buyer_type,org_name,licence_number,city,phone)
+                VALUES($1,$2,$3,$4,$5,$6) RETURNING *`, [me, buyerType, ...fields]));
+          status = 201; break;
+        }
+        case 'PATCH /v2/b2b/buyers/{buyerId}': {
+          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
+          const b = body(['status']);
+          if (!['verified', 'rejected', 'pending'].includes(b.status)) fail(400, 'status must be verified, rejected or pending');
+          const row = await one(`UPDATE app.b2b_buyers SET status=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING *`,
+            [docId(p.buyerId, 'buyer id'), b.status, me]);
+          if (!row) fail(404, 'Buyer not found');
+          result = toDoc(row); break;
+        }
+        case 'GET /v2/b2b/suppliers':
+          result = (await all(`SELECT company_slug, company_name FROM app.supplier_profiles WHERE is_orderable
+            ORDER BY company_name, company_slug LIMIT $1`, [limit(50, 200)]))
+            .map(r => ({ $id: r.company_slug, company_slug: r.company_slug, company_name: r.company_name }));
+          break;
+        case 'POST /v2/b2b/suppliers': {
+          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
+          const b = body(['company_slug', 'company_name', 'commission_rate', 'is_orderable']);
+          const slug = slugify(b.company_slug ?? b.company_name);
+          if (!slug) fail(400, 'A company name or slug is required');
+          const rate = b.commission_rate === undefined ? 0.02 : num(b.commission_rate, { min: 0 });
+          if (rate > 0.5) fail(400, 'commission_rate must be 50% or less');
+          result = toDoc(await one(`INSERT INTO app.supplier_profiles(company_slug,company_name,commission_rate,is_orderable)
+            VALUES($1,$2,$3,$4)
+            ON CONFLICT (company_slug) DO UPDATE SET company_name=EXCLUDED.company_name,
+              commission_rate=EXCLUDED.commission_rate, is_orderable=EXCLUDED.is_orderable RETURNING *`,
+            [slug, text(b.company_name ?? slug, 200), rate, b.is_orderable !== false]), 'company_slug');
+          status = 201; break;
+        }
+        case 'GET /v2/b2b/suppliers/{slug}/products': {
+          const slug = slugOf(p.slug);
+          // scope=manage is the representative's own price list, inactive items included.
+          const manage = event.queryStringParameters?.scope === 'manage';
+          if (manage && !(await one(`SELECT app.is_supplier_rep($1) AS ok`, [slug])).ok)
+            fail(403, 'Only a verified representative of this company can see its full price list');
+          result = (await all(`SELECT id,name,unit,pack_size,price_egp,is_active FROM app.supplier_products
+            WHERE company_slug=$1${manage ? '' : ' AND is_active'} ORDER BY name, id LIMIT $2`,
+            [slug, limit(200, 500)])).map(r => toDoc(r));
+          break;
+        }
+        case 'POST /v2/b2b/supplier/products': {
+          const b = body(['company_slug', 'name', 'unit', 'pack_size', 'price_egp']);
+          const slug = slugOf(b.company_slug);
+          if (!(await one(`SELECT app.is_supplier_rep($1) AS ok`, [slug])).ok)
+            fail(403, 'Only a verified representative of this company can add products');
+          const price = num(b.price_egp, { min: 0 });
+          if (price > 10000000) fail(400, 'Price is too large');
+          result = toDoc(await one(`INSERT INTO app.supplier_products(company_slug,name,unit,pack_size,price_egp,created_by)
+            VALUES($1,$2,$3,$4,$5,$6) RETURNING *`, [slug, text(b.name, 200),
+            text(b.unit ?? '', 40, { empty: true }), text(b.pack_size ?? '', 40, { empty: true }), price, me]));
+          status = 201; break;
+        }
+        case 'PATCH /v2/b2b/supplier/products/{productId}': {
+          const b = body(['name', 'unit', 'pack_size', 'price_egp', 'is_active']);
+          const id = docId(p.productId, 'product id');
+          const product = await one(`SELECT company_slug FROM app.supplier_products WHERE id=$1`, [id]);
+          if (!product) fail(404, 'Product not found');
+          if (!(await one(`SELECT app.is_supplier_rep($1) AS ok`, [product.company_slug])).ok)
+            fail(403, 'Only a verified representative of this company can edit products');
+          const price = b.price_egp === undefined ? null : num(b.price_egp, { min: 0 });
+          if (price !== null && price > 10000000) fail(400, 'Price is too large');
+          result = toDoc(await one(`UPDATE app.supplier_products SET name=COALESCE($2,name), unit=COALESCE($3,unit),
+              pack_size=COALESCE($4,pack_size), price_egp=COALESCE($5,price_egp), is_active=COALESCE($6,is_active)
+            WHERE id=$1 RETURNING *`, [id, text(b.name, 200, { optional: true }) ?? null,
+            text(b.unit, 40, { optional: true, empty: true }) ?? null, text(b.pack_size, 40, { optional: true, empty: true }) ?? null,
+            price, b.is_active === undefined ? null : b.is_active === true]));
+          break;
+        }
+        case 'POST /v2/b2b/orders': {
+          const b = body(['company_slug', 'items', 'note']);
+          const buyer = await one(`SELECT buyer_type, org_name, status FROM app.b2b_buyers WHERE user_id=$1`, [me]);
+          if (!buyer) fail(403, 'Register your pharmacy or warehouse before ordering');
+          if (buyer.status !== 'verified') fail(403, 'Your pharmacy or warehouse registration is still being reviewed');
+          const slug = slugOf(b.company_slug);
+          const supplier = await one(`SELECT commission_rate FROM app.supplier_profiles WHERE company_slug=$1 AND is_orderable`, [slug]);
+          if (!supplier) fail(404, 'That supplier is not taking orders on MedS Hub yet');
+          if (!Array.isArray(b.items) || !b.items.length || b.items.length > MAX_ITEMS) fail(400, `items must have 1-${MAX_ITEMS} lines`);
+          const wanted = new Map();
+          for (const line of b.items) {
+            if (!line || typeof line !== 'object' || Array.isArray(line) || Object.keys(line).some(k => !['product_id', 'quantity'].includes(k)))
+              fail(400, 'Invalid order line');
+            const id = docId(line.product_id, 'product id');
+            const quantity = num(line.quantity, { min: 1 });
+            if (!Number.isInteger(quantity) || quantity > 100000) fail(400, 'Quantity must be a whole number up to 100000');
+            wanted.set(id, (wanted.get(id) ?? 0) + quantity);
+          }
+          const ids = [...wanted.keys()];
+          const products = await all(`SELECT id,name,unit,pack_size,price_egp FROM app.supplier_products
+            WHERE id = ANY($1::text[]) AND company_slug=$2 AND is_active`, [ids, slug]);
+          if (products.length !== ids.length) fail(400, 'One of the products is no longer available from this supplier');
+          // Money is summed in piasters so no float rounding ever reaches the stored total.
+          let subtotalPiasters = 0;
+          const lines = products.map(product => {
+            const quantity = wanted.get(product.id);
+            const unitPiasters = Math.round(Number(product.price_egp) * 100);
+            const linePiasters = unitPiasters * quantity;
+            subtotalPiasters += linePiasters;
+            return { product_id: product.id, name: product.name, unit: product.unit, pack_size: product.pack_size,
+              unit_price_egp: unitPiasters / 100, quantity, line_total_egp: linePiasters / 100 };
+          });
+          const order = await one(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,
+              items_json,subtotal_egp,commission_rate,note)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`, [slug, me, buyer.buyer_type, buyer.org_name,
+            JSON.stringify(lines), subtotalPiasters / 100, supplier.commission_rate,
+            text(b.note ?? '', 2000, { empty: true })]);
+          await db.query(`INSERT INTO app.supplier_order_events(order_id,actor_id,actor_role,from_status,to_status,commission_egp)
+            VALUES($1,$2,'buyer','','placed',$3)`, [order.id, me, order.commission_egp]);
+          result = toDoc(order); status = 201; break;
+        }
+        case 'GET /v2/b2b/orders': {
+          const scope = event.queryStringParameters?.scope ?? 'buyer';
+          if (scope === 'buyer') {
+            result = (await all(`SELECT * FROM app.supplier_orders WHERE buyer_user_id=$1 ORDER BY created_at DESC, id LIMIT $2`,
+              [me, limit(20, 100)])).map(r => toDoc(r));
+          } else if (scope === 'supplier') {
+            const slug = slugOf(event.queryStringParameters?.company);
+            if (!(await one(`SELECT app.is_supplier_rep($1) AS ok`, [slug])).ok)
+              fail(403, 'Only a verified representative of this company can see its orders');
+            result = (await all(`SELECT * FROM app.supplier_orders WHERE company_slug=$1 ORDER BY created_at DESC, id LIMIT $2`,
+              [slug, limit(20, 100)])).map(r => toDoc(r));
+          } else fail(400, 'scope must be buyer or supplier');
+          break;
+        }
+        case 'GET /v2/b2b/orders/{orderId}': {
+          const order = await one(`SELECT *, app.b2b_order_role(id) AS my_role FROM app.supplier_orders WHERE id=$1`,
+            [docId(p.orderId, 'order id')]);
+          if (!order) fail(404, 'Order not found');
+          const events = await all(`SELECT * FROM app.supplier_order_events WHERE order_id=$1 ORDER BY created_at, id LIMIT 200`, [order.id]);
+          result = { ...toDoc(order), events: events.map(r => toDoc(r)) };
+          break;
+        }
+        case 'PATCH /v2/b2b/orders/{orderId}': {
+          const b = body(['status', 'note']);
+          const next = text(b.status, 20);
+          if (!SUPPLIER_ORDER_STATUSES.includes(next)) fail(400, 'Invalid order status');
+          const note = text(b.note ?? '', 2000, { optional: true, empty: true }) ?? null;
+          const order = await one(`SELECT *, app.b2b_order_role(id) AS my_role FROM app.supplier_orders WHERE id=$1 FOR UPDATE`,
+            [docId(p.orderId, 'order id')]);
+          if (!order) fail(404, 'Order not found');
+          const role = order.my_role;
+          if (!role) fail(403, 'You are not part of this order');
+          if (role === 'buyer') {
+            if (next !== 'cancelled') fail(403, 'Only the supplier can move this order forward');
+            if (!BUYER_CANCELLABLE.includes(order.status)) fail(409, 'The supplier has already started this order, contact them to cancel');
+          } else if (!(SUPPLIER_TRANSITIONS[order.status] ?? []).includes(next)) {
+            fail(409, `An order that is ${order.status} cannot become ${next}`);
+          }
+          const row = await one(`UPDATE app.supplier_orders SET status=$2, note=COALESCE($3,note) WHERE id=$1 RETURNING *`,
+            [order.id, next, note]);
+          await db.query(`INSERT INTO app.supplier_order_events(order_id,actor_id,actor_role,from_status,to_status,note,commission_egp)
+            VALUES($1,$2,$3,$4,$5,$6,$7)`, [order.id, me, role, order.status, next, note ?? '', row.commission_egp]);
+          result = toDoc(row); break;
+        }
+        case 'GET /v2/b2b/admin/overview': {
+          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
+          const pending = await all(`SELECT * FROM app.b2b_buyers WHERE status='pending' ORDER BY created_at DESC LIMIT $1`, [limit(50, 200)]);
+          // Commission is read from the orders themselves, never typed in: this is the pilot's ledger.
+          const suppliers = await all(`SELECT p.company_slug, p.company_name, p.is_orderable, p.commission_rate,
+              count(o.id) FILTER (WHERE o.status <> 'cancelled')::int AS orders_count,
+              COALESCE(sum(o.subtotal_egp) FILTER (WHERE o.status <> 'cancelled'), 0) AS gmv_egp,
+              COALESCE(sum(o.commission_egp) FILTER (WHERE o.status <> 'cancelled'), 0) AS commission_egp,
+              COALESCE(sum(o.commission_egp) FILTER (WHERE o.status = 'delivered'), 0) AS commission_delivered_egp
+            FROM app.supplier_profiles p LEFT JOIN app.supplier_orders o ON o.company_slug = p.company_slug
+            GROUP BY 1,2,3,4 ORDER BY p.company_name, p.company_slug`);
+          const totals = suppliers.reduce((sum, s) => ({ orders: sum.orders + s.orders_count,
+            gmv_egp: sum.gmv_egp + Number(s.gmv_egp), commission_egp: sum.commission_egp + Number(s.commission_egp),
+            commission_delivered_egp: sum.commission_delivered_egp + Number(s.commission_delivered_egp) }),
+            { orders: 0, gmv_egp: 0, commission_egp: 0, commission_delivered_egp: 0 });
+          result = { pending_buyers: pending.map(r => toDoc(r)), suppliers: suppliers.map(r => ({ ...r,
+            gmv_egp: Number(r.gmv_egp), commission_egp: Number(r.commission_egp),
+            commission_delivered_egp: Number(r.commission_delivered_egp) })), totals };
+          break;
+        }
         default: fail(404, 'Route not found');
       }
       return response(status, { data: result });
@@ -468,5 +710,9 @@ export const ROUTES = Object.freeze([
   'GET /v2/rx/orders/{orderId}/messages', 'POST /v2/rx/orders/{orderId}/messages',
   'POST /v2/company-claims', 'POST /v2/company-claims/proofs/presign', 'GET /v2/company-claims',
   'GET /v2/company-claims/mine', 'GET /v2/company-claims/{claimId}/proof', 'PATCH /v2/company-claims/{claimId}',
+  'GET /v2/b2b/me', 'POST /v2/b2b/buyers', 'PATCH /v2/b2b/buyers/{buyerId}', 'GET /v2/b2b/suppliers',
+  'POST /v2/b2b/suppliers', 'GET /v2/b2b/suppliers/{slug}/products', 'POST /v2/b2b/supplier/products',
+  'PATCH /v2/b2b/supplier/products/{productId}', 'POST /v2/b2b/orders', 'GET /v2/b2b/orders',
+  'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
 ]);
 
