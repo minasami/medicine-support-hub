@@ -75,6 +75,10 @@ jobs:
       # Prescriptions, orders and quotes read and write the AWS Phase 2 API. Uploads go to S3 with a presigned PUT.
       # This is the flip: it ships together with the upload path, never before it.
       VITE_RX_BACKEND: ${{ vars.VITE_RX_BACKEND || 'aws' }}
+      # Supplier ordering + the automatic 2% commission (/b2b/orders, /b2b/order/:slug). Empty = OFF.
+      # Flip it with a repository variable once migration 010 and the /v2/b2b routes are deployed; every screen
+      # shows "not switched on yet" instead of breaking when the API has no such routes.
+      VITE_B2B_SUPPLIER_ORDERS_ENABLED: ${{ vars.VITE_B2B_SUPPLIER_ORDERS_ENABLED || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
