@@ -69,6 +69,16 @@ const DEFAULT_DRAFT: ClaimDraft = {
   declaredAuthority: false,
 };
 
+/** True when the id token says the user signed in through Google, which verifies addresses itself. */
+function signedInWithGoogle(claims: Record<string, unknown>): boolean {
+  const username = typeof claims["cognito:username"] === "string" ? claims["cognito:username"] : "";
+  if (/^google_/i.test(username)) return true;
+  const raw = claims.identities;
+  const list = typeof raw === "string" ? (() => { try { return JSON.parse(raw) as unknown; } catch { return null; } })() : raw;
+  if (!Array.isArray(list)) return false;
+  return list.some((entry) => /google/i.test(String((entry as { providerName?: unknown })?.providerName ?? "")));
+}
+
 /**
  * Whether the signed-in account's email address is confirmed, from the stored Cognito id token.
  * null means the page cannot tell (no stored token, or a token without the claim); the page then
@@ -83,9 +93,15 @@ function readEmailVerified(): boolean | null {
     if (typeof idToken !== "string") return null;
     const part = idToken.split(".")[1];
     if (!part) return null;
-    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
-    const claims = JSON.parse(json) as { email_verified?: unknown };
+    const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const json = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
+    const claims = JSON.parse(json) as { email_verified?: unknown } & Record<string, unknown>;
     if (claims.email_verified === true) return true;
+    // A federated Google sign-in was already verified by Google, but Cognito does not copy that into
+    // email_verified for federated users: the claim arrives false and the account never receives a
+    // confirmation email. Trust the provider rather than telling the representative to open a mail
+    // that was never sent.
+    if (signedInWithGoogle(claims)) return true;
     if (claims.email_verified === false) return false;
     return null;
   } catch {
