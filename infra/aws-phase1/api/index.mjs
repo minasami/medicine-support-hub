@@ -9,13 +9,14 @@ const signer = new Signer({ hostname: process.env.DB_HOST, port: 5432, username:
 let tok = null, tokAt = 0;
 const token = async () => { if (!tok || Date.now() - tokAt > 600000) { tok = await signer.getAuthToken(); tokAt = Date.now(); } return tok; };
 // One connection per execution environment, closed after 60s idle, so warm requests still skip TLS + auth without holding a slot forever.
-const pool = new pg.Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: process.env.DB_USER, password: token, ssl: { rejectUnauthorized: false }, max: 1, idleTimeoutMillis: 60000, keepAlive: true });
+// Every wait is bounded so a starved database fails the request in seconds instead of holding it for the full 15s API Gateway limit.
+const pool = new pg.Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: process.env.DB_USER, password: token, ssl: { rejectUnauthorized: false }, max: 1, idleTimeoutMillis: 60000, keepAlive: true, connectionTimeoutMillis: 3000, query_timeout: 7000, statement_timeout: 6000, options: '-c statement_timeout=6000 -c idle_in_transaction_session_timeout=15000' });
 pool.on('error', e => console.error('pg pool error', e.message));
-// Open the connection during init (overlaps with cold start instead of the first request).
-const tInit = Date.now(); let tTok = 0;
-const warm = token().then(() => { tTok = Date.now() - tInit; return Promise.all([pool.connect()]); })
-  .then(cs => { cs.forEach(c => c.release()); console.log(JSON.stringify({ msg: 'cold-connect', tokenMs: tTok, connectMs: Date.now() - tInit })); })
-  .catch(e => console.error('warm', e.message));
+// Connect on first use, not at init: the response cache is consulted first, so a cache hit never opens a Postgres connection.
+// A failed attempt is forgotten so the next request retries instead of inheriting a dead promise.
+let warm = null;
+const ready = () => (warm ||= token().then(() => { const t0 = Date.now(); return pool.connect().then(c => { c.release(); console.log(JSON.stringify({ msg: 'connect', ms: Date.now() - t0 })); }); })
+  .catch(e => { console.error('warm', e.message); warm = null; throw e; }));
 // Appwrite rejects search() on attributes without a fulltext index; mirror that (schema from dump/_tables.json).
 const FULLTEXT = { medicines: new Set(['name_en','name_ar','scientific_name','manufacturer','barcode','toll_manufacturer']),
   // AWS-only extension: Appwrite has no fulltext index here and returns 400; the web app's company search relies on it.
@@ -125,8 +126,9 @@ const CACHE = new Map(), CACHE_MS = 60000, CACHE_MAX = 500;
 const cached = k => { const e = CACHE.get(k); if (e && Date.now() - e.at < CACHE_MS) return e.v; if (e) CACHE.delete(k); };
 const remember = (k, v) => { if (v.statusCode === 200) { if (CACHE.size >= CACHE_MAX) CACHE.delete(CACHE.keys().next().value); CACHE.set(k, { at: Date.now(), v }); } return v; };
 export const handler = async (ev) => {
-  if (ev.warm) { // keep-warm ping; holdMs keeps this environment busy so parallel pings warm separate environments
-    await warm; await Promise.all([pool.query('SELECT 1'), pool.query('SELECT 1'), new Promise(r => setTimeout(r, Math.min(Number(ev.holdMs) || 0, 1000)))]);
+  if (ev.warm) { // keep-warm ping: keeps this environment hot without touching Postgres, which is the scarce resource here
+    const hold = Math.min(Number(ev.holdMs) || 0, 1000);
+    if (hold > 0) await new Promise(r => setTimeout(r, hold));
     return { warm: true };
   }
   const key = (ev.rawPath || '') + '?' + (ev.rawQueryString || '');
@@ -135,7 +137,7 @@ export const handler = async (ev) => {
 };
 const handle = async (ev) => {
   const path = ev.rawPath || '';
-  if (path === '/health') { const r = await pool.query('SELECT count(*)::int n FROM catalog.medicines'); return ok({ status: 'pass', medicines: r.rows[0].n }); }
+  if (path === '/health') { try { await ready(); const r = await pool.query('SELECT count(*)::int n FROM catalog.medicines'); return ok({ status: 'pass', medicines: r.rows[0].n }); } catch (e) { console.error(e); return err(503, 'general_unavailable', 'Catalog database unavailable'); } }
   const { db, col, id } = ev.pathParameters || {};
   if (db !== DB_ID) return err(404, 'database_not_found', 'Database with the requested ID could not be found.');
   if (!TABLES.has(col)) return err(404, 'collection_not_found', 'Collection with the requested ID could not be found.');
@@ -154,13 +156,14 @@ const handle = async (ev) => {
       const c = b.add(b.cursor);
       sql = `WITH q AS (SELECT id, doc, row_number() OVER (ORDER BY ${b.ob}) rn FROM ${t} ${b.where}), cur AS (SELECT rn FROM q WHERE id = ${c})
         SELECT doc FROM q WHERE rn ${b.cursorDir === 'after' ? '>' : '<'} (SELECT rn FROM cur) ORDER BY rn ${b.cursorDir === 'after' ? 'ASC' : 'DESC'} LIMIT ${b.limit} OFFSET ${b.offset}`;
+      await ready();
       const exists = await pool.query(`SELECT 1 FROM ${t} WHERE id = $1`, [b.cursor]);
       if (!exists.rows.length) return err(400, 'general_cursor_not_found', `Document '${b.cursor}' for the 'cursor' value not found.`);
     } else sql = `SELECT doc FROM ${t} ${b.where} ORDER BY ${b.ob} LIMIT ${b.limit} OFFSET ${b.offset}`;
     const params = b.p;
     const countSql = `SELECT count(*)::int n FROM (SELECT 1 FROM ${t} ${b.where} LIMIT 5000) x`;
     const nWhere = (b.where.match(/\$\d+/g) || []).reduce((m, s) => Math.max(m, Number(s.slice(1))), 0);
-    await warm; const t0 = Date.now(); let tq = 0, tc = 0;
+    await ready(); const t0 = Date.now(); let tq = 0, tc = 0;
     const [rows, cnt] = await Promise.all([pool.query(sql, params).then(r => (tq = Date.now() - t0, r)), pool.query(countSql, params.slice(0, nWhere)).then(r => (tc = Date.now() - t0, r))]);
     console.log(JSON.stringify({ msg: 'timing', col, q: tq, count: tc, n: rows.rows.length }));
     let docs = rows.rows.map(r => project(r.doc, b.select));
