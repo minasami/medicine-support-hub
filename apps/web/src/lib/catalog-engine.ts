@@ -74,8 +74,10 @@ export async function runCatalogOp(message: CatalogOp): Promise<unknown> {
       return { version: idx.version, rows: idx.size };
     case "search":
       return idx.search(message.req);
-    case "byId":
-      return idx.getItem(message.id);
+    case "byId": {
+      const item = idx.getItem(message.id);
+      return item ? { ...item, catalog_data_as_of: idx.dataAsOf } : null;
+    }
     case "byBarcode":
       return idx.byBarcode(message.barcode, message.limit);
     case "company": {
