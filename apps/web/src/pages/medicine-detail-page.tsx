@@ -65,6 +65,7 @@ type Product = {
   indications?: string | null;
   description?: string | null;
   price_egp?: number | null;
+  catalog_data_as_of?: string | null;
   image_url?: string | null;
   barcode?: string | null;
   [key: string]: unknown;
@@ -82,6 +83,7 @@ function fromAppwriteItem(item: MedicineListItem): Product {
     dosage_form: item.dosage_form,
     route: item.route,
     price_egp: item.current_price_egp,
+    catalog_data_as_of: item.catalog_data_as_of,
     image_url: item.image_url,
     barcode: item.barcode,
     id_source: item.id_source,
@@ -543,6 +545,15 @@ export default function MedicineDetailPage() {
           </Badge>
         )}
       </div>
+
+      {product.catalog_data_as_of !== undefined && (
+        <p className="text-xs text-muted-foreground" role="status">
+          {product.catalog_data_as_of
+            ? t(`Catalog snapshot: ${new Date(product.catalog_data_as_of).toLocaleDateString()}.`, `نسخة الكتالوج بتاريخ ${new Date(product.catalog_data_as_of).toLocaleDateString()}.`)
+            : t("Catalog snapshot date unavailable.", "تاريخ نسخة الكتالوج غير متاح.")}
+          {" "}{t("Confirm current price and availability with the pharmacy.", "تأكد من السعر الحالي والتوفر لدى الصيدلية.")}
+        </p>
+      )}
 
       {product.merged_into_canonical_id || product.merged_into_id ? (
         <Alert>
