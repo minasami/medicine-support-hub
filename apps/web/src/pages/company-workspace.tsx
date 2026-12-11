@@ -29,9 +29,9 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import { COMPANY_B2B_PATH } from "@/lib/b2b/nav";
 import { MedicineDataContributionHub } from "@/components/medicine-data-contribution-hub";
+import { SupplierProfileForm } from "@/components/supplier-profile-form";
+import { SupplierTeamPanel } from "@/components/supplier-team-panel";
 import { CompanyBillingPanel } from "@/components/company-billing-panel";
-import { CompanyProductListing } from "@/components/company-product-listing";
-import { CompanyProductQrPanel } from "@/components/company-product-qr-panel";
 import { CompanyDistributionManager } from "@/components/company-distribution-manager";
 import type { CompanyOrgRole } from "@/lib/company-role-hierarchy";
 import {
@@ -384,39 +384,29 @@ export default function CompanyWorkspace() {
 
       <section className="space-y-6">
         {tab === "profile" && (
-          <ComingOnAws
-            title={t("Profile editing is moving to the new API", "تعديل الملف جارٍ نقله إلى الواجهة الجديدة")}
-            body={t(
-              "The company profile is read from the new API, but saving still goes through the retired Appwrite function, so this form is switched off rather than left to fail. Nothing you type would be saved.",
-              "يُقرأ ملف الشركة من الواجهة الجديدة، لكن الحفظ ما زال يمر عبر خدمة Appwrite المتوقفة، لذلك النموذج متوقف بدل أن يفشل. أي شيء تكتبه لن يُحفظ.",
-            )}
+          <SupplierProfileForm
+            key={selectedCompany.company_slug}
+            companySlug={selectedCompany.company_slug}
+            companyName={selectedCompany.display_name}
           />
         )}
 
         {tab === "team" && (
-          <ComingOnAws
-            title={t("Team management is moving to the new API", "إدارة الفريق جارٍ نقلها إلى الواجهة الجديدة")}
-            body={t(
-              "Inviting teammates and the member controls still call the retired Appwrite function, so they are switched off rather than left to fail. The API behind them is written and will be wired next.",
-              "دعوة أعضاء الفريق وأدوات العضوية ما زالت تستدعي خدمة Appwrite المتوقفة، لذلك أُوقفت بدل أن تفشل. الواجهة البرمجية خلفها جاهزة وسيتم ربطها.",
-            )}
+          <SupplierTeamPanel
+            key={selectedCompany.company_slug}
+            companySlug={selectedCompany.company_slug}
+            companyName={selectedCompany.display_name}
           />
         )}
 
         {tab === "medicines" && (
           <>
-            <CompanyProductListing
-              key={selectedCompany.id}
-              profileId={selectedCompany.id}
-              companySlug={selectedCompany.company_slug}
-              companyName={selectedCompany.display_name}
-              canAdd={actorRole !== "viewer"}
-            />
-            <CompanyProductQrPanel
-              key={`${selectedCompany.company_slug}-qr`}
-              companySlug={selectedCompany.company_slug}
-              companyName={selectedCompany.display_name}
-              profileId={selectedCompany.id}
+            <ComingOnAws
+              title={t("The medicine list is moving to the new API", "قائمة الأدوية جارٍ نقلها إلى الواجهة الجديدة")}
+              body={t(
+                "Adding and listing this company's medicines still goes through the retired Appwrite service, so the list and its QR codes are switched off rather than left to fail. The B2B catalogue API already serves products and will be wired to this tab next.",
+                "إضافة أدوية الشركة وعرضها ما زالا يمران عبر خدمة Appwrite المتوقفة، لذلك أُوقفت القائمة ورموز QR بدل أن تفشل. واجهة كتالوج B2B تخدم المنتجات بالفعل وسيتم ربطها بهذا التبويب لاحقًا.",
+              )}
             />
             <MedicineDataContributionHub companies={managedForHub} />
           </>
