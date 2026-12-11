@@ -164,30 +164,33 @@ function scoreRow(doc, query) {
 }
 
 /** Brand (English + Arabic) and active-ingredient search, merged, deduped and ranked. */
+export const MAX_QUERY_LENGTH = 120;
+export const MAX_QUERY_TOKENS = 8;
+
 export async function searchMedicines(query, limit = 8) {
   const text = String(query || "").trim();
   if (!text) throw Object.assign(new Error("query is required"), { code: -32602 });
-  const perQuery = Math.min(Math.max(limit * 3, 12), 40);
+  if (text.length > MAX_QUERY_LENGTH) throw Object.assign(new Error(`query must be ${MAX_QUERY_LENGTH} characters or fewer`), { code: -32602 });
+  if (tokens(text).length > MAX_QUERY_TOKENS) throw Object.assign(new Error(`query must be ${MAX_QUERY_TOKENS} words or fewer`), { code: -32602 });
+  const safeLimit = Math.min(Math.max(Number(limit) || 8, 1), 20);
+  const perQuery = Math.min(safeLimit * 2, 20);
 
   if (/^\d{8,14}$/.test(text.replace(/[\s-]/g, ""))) {
-    const { documents } = await listDocuments(MED, [Q.equal("barcode", text.replace(/[\s-]/g, "")), Q.limit(limit)]);
+    const { documents } = await listDocuments(MED, [Q.equal("barcode", text.replace(/[\s-]/g, "")), Q.limit(safeLimit)]);
     return { strategy: "barcode", rows: documents.map(mapMedicine) };
   }
 
   // The catalog's search clause is OR-like across words, so the full phrase can bury the real brand.
   // Query the phrase and, when it has several words, the leading word (usually the brand) as well.
+  // Upstream budget: at most four catalog searches per tool call. The leading word is queried only when the
+  // query has several words, and Arabic input goes out in its light-normalised spelling instead of both.
   const head = tokens(text)[0];
-  const pairs = [
-    ["name_en", text],
-    ["name_ar", text],
-    ["scientific_name", text],
-  ];
-  if (head && normalize(head) !== normalize(text)) {
-    pairs.push(["name_en", head], ["name_ar", head], ["scientific_name", head]);
-  }
-  // Arabic spellings vary (hamza forms, diacritics): try a light-normalised variant too.
-  const arVariant = arabicVariant(text);
-  if (arVariant && arVariant !== text) pairs.push(["name_ar", arVariant]);
+  const isArabic = /[\u0600-\u06FF]/.test(text);
+  const pairs = [["name_en", text]];
+  if (isArabic) pairs.push(["name_ar", arabicVariant(text) || text]);
+  else pairs.push(["name_ar", text]);
+  pairs.push(["scientific_name", text]);
+  if (head && normalize(head) !== normalize(text)) pairs.push(["name_en", head]);
   const searches = pairs.map(([attribute, value]) => listDocuments(MED, [Q.search(attribute, value), Q.limit(perQuery)]));
   const settled = await Promise.allSettled(searches);
   const byId = new Map();
@@ -212,20 +215,20 @@ export async function searchMedicines(query, limit = 8) {
   const pool = candidates.some(covered) ? candidates.filter(covered) : candidates;
   const rows = pool
     .sort((a, b) => b.score - a.score || String(a.doc.name_en).localeCompare(String(b.doc.name_en)))
-    .slice(0, limit)
+    .slice(0, safeLimit)
     .map((entry) => mapMedicine(entry.doc));
   if (!rows.length && /^[a-z][a-z0-9 -]{4,}$/i.test(text)) {
     // Small brand typos ("controlok"): retry once or twice with a shorter prefix, bounded.
     const word = text.split(/\s+/)[0];
-    for (const cut of [1, 2]) {
+    for (const cut of [1]) {
       const stem = word.slice(0, Math.max(4, word.length - cut));
       if (stem === word) break;
-      const retry = await listDocuments(MED, [Q.search("name_en", stem), Q.limit(perQuery)]).catch(() => ({ documents: [] }));
+      const retry = await listDocuments(MED, [Q.search("name_en", stem), Q.limit(Math.min(perQuery, 10))]).catch(() => ({ documents: [] }));
       const hits = retry.documents
         .filter((doc) => normalize(doc.name_en).startsWith(normalize(stem)))
         .map((doc) => ({ doc, score: scoreRow(doc, text) }))
         .sort((a, b) => b.score - a.score)
-        .slice(0, limit)
+        .slice(0, safeLimit)
         .map((entry) => mapMedicine(entry.doc));
       if (hits.length) {
         return { strategy: `typo-corrected (${stem})`, rows: hits, corrected: stem };
@@ -296,7 +299,7 @@ function formOf(doc) {
 export async function findAlternatives(doc, limit = 10) {
   const inn = (doc.scientific_name || "").trim();
   if (!inn) return { ingredient: null, rows: [] };
-  const exact = await listDocuments(MED, [Q.equal("scientific_name", inn), Q.limit(60)]);
+  const exact = await listDocuments(MED, [Q.equal("scientific_name", inn), Q.limit(40)]);
   const exactIds = new Set(exact.documents.map((d) => d.$id));
   let documents = exact.documents.slice();
   let scope = "same active ingredient";
@@ -304,7 +307,7 @@ export async function findAlternatives(doc, limit = 10) {
     // Nothing else shares this exact ingredient string: widen to the leading ingredient and say so.
     const primary = inn.split(/[\/,+]|\bwith\b/i)[0].trim();
     if (primary && normalize(primary) !== normalize(inn)) {
-      const loose = await listDocuments(MED, [Q.search("scientific_name", primary), Q.limit(60)]);
+      const loose = await listDocuments(MED, [Q.search("scientific_name", primary), Q.limit(40)]);
       documents = documents.concat(loose.documents);
       scope = `products containing ${primary}`;
     }
@@ -321,8 +324,11 @@ export async function findAlternatives(doc, limit = 10) {
     mapped.same_dosage_form = form ? formOf(candidate) === form : null;
     rows.push(mapped);
   }
+  // Order: exact same ingredient first, then the same dosage form (tablet vs syrup), then cheapest.
   rows.sort((a, b) => {
     if (a.same_ingredient_exact !== b.same_ingredient_exact) return a.same_ingredient_exact ? -1 : 1;
+    const formRank = (row) => (row.same_dosage_form === true ? 0 : row.same_dosage_form === false ? 1 : 2);
+    if (formRank(a) !== formRank(b)) return formRank(a) - formRank(b);
     if (a.price_egp == null && b.price_egp == null) return 0;
     if (a.price_egp == null) return 1;
     if (b.price_egp == null) return -1;
@@ -338,7 +344,7 @@ export async function searchCompanies(query, limit = 8) {
   const head = qTokens[0];
   const pairs = [text];
   if (head && normalize(head) !== normalize(text)) pairs.push(head);
-  const settled = await Promise.allSettled(pairs.map((value) => listDocuments(CO, [Q.search("display_name", value), Q.limit(40)])));
+  const settled = await Promise.allSettled(pairs.map((value) => listDocuments(CO, [Q.search("display_name", value), Q.limit(20)])));
   const bySlug = new Map();
   for (const result of settled) {
     if (result.status !== "fulfilled") continue;

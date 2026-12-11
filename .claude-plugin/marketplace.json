@@ -1,30 +1,30 @@
 {
   "name": "medicine-support-hub",
-  "description": "MedS Hub plugins for Claude Code — Egyptian medicine catalog MCP.",
+  "description": "MedS Hub plugins for Claude Code - Egyptian medicine catalog MCP.",
   "owner": {
     "name": "MedS Hub",
-    "email": "support@medicinesupport.app",
+    "email": "ms@medicinesupport.app",
     "url": "https://medicinesupport.app"
   },
   "metadata": {
-    "pluginRoot": "./apps/mcp-server/marketplaces/claude",
-    "version": "0.3.3"
+    "pluginRoot": "./plugins",
+    "version": "1.0.0"
   },
   "plugins": [
     {
-      "name": "medicine-support-hub",
-      "source": "./apps/mcp-server/marketplaces/claude/medicine-support-hub",
-      "description": "Egyptian medicine catalog search, indicative EGP cost estimates, same-INN price compare, and insurance hints via remote MCP.",
-      "version": "0.3.3",
+      "name": "meds-hub-catalog",
+      "source": "./plugins/meds-hub-catalog",
+      "description": "Search the public MedS Hub catalog of Egyptian medicines by brand (English or Arabic), active ingredient or barcode, with indicative EGP prices and same-ingredient alternatives. Read-only, no sign-in.",
+      "version": "1.0.0",
       "author": {
         "name": "MedS Hub",
-        "email": "support@medicinesupport.app"
+        "email": "ms@medicinesupport.app"
       },
       "homepage": "https://medicinesupport.app",
       "repository": "https://github.com/minasami/medicine-support-hub",
       "license": "MIT",
       "category": "productivity",
-      "keywords": ["medicine-support-hub", "egypt", "pharmacy", "mcp"],
+      "keywords": ["meds hub", "egyptian medicines", "egp medicine prices"],
       "tags": ["mcp", "healthcare", "egypt"]
     }
   ]

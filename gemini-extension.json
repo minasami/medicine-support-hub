@@ -1,19 +1,11 @@
 {
-  "name": "medicine-support-hub",
-  "version": "0.3.3",
-  "description": "Egyptian medicine catalog search, indicative EGP cost estimates, same-INN price comparison, insurance hints, and OAuth 2.1 account/request tools via the MedS Hub remote MCP server.",
-  "contextFileName": "GEMINI.md",
+  "name": "meds-hub",
+  "version": "1.0.0",
+  "description": "Search Egyptian medicines on MedS Hub: brands (English or Arabic), active ingredients, indicative EGP prices, and the companies behind them.",
   "mcpServers": {
-    "medicine-support-hub": {
-      "url": "https://mcp.medicinesupport.app/mcp",
-      "type": "http",
-      "timeout": 15000,
-      "oauth": {
-        "enabled": true
-      }
-    },
     "meds-hub": {
-      "httpUrl": "https://meds-hub-mcp.vercel.app/mcp"
+      "httpUrl": "https://o3emoudzrtuz4jo5toio2mfmzq0iodao.lambda-url.us-east-1.on.aws/"
     }
-  }
+  },
+  "contextFileName": "GEMINI.md"
 }
