@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "medicine-support-hub": {
-      "type": "http",
-      "url": "https://mcp.medicinesupport.app/mcp"
-    }
-  }
-}
