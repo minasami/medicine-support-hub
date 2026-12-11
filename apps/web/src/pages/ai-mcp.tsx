@@ -3,8 +3,9 @@ import { Bot, ExternalLink, ShieldExclamationPoint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
 
-const MCP_URL = "https://mcp.medicinesupport.app/mcp";
-const HEALTH_URL = "https://mcp.medicinesupport.app/health";
+const MCP_URL =
+  "https://o3emoudzrtuz4jo5toio2mfmzq0iodao.lambda-url.us-east-1.on.aws/";
+const HEALTH_URL = MCP_URL;
 
 export default function AiMcpPage() {
   const { t, language } = useLanguage();
@@ -19,15 +20,18 @@ export default function AiMcpPage() {
             {t("AI connectors", "وصلات الذكاء الاصطناعي")}
           </div>
           <h1 className="mt-6 text-4xl font-bold tracking-tight md:text-5xl">
-            {t(
-              "Use MedS Hub from Grok, ChatGPT, or Claude",
-              "استخدم منصة دعم الدواء من Grok أو ChatGPT أو Claude",
-            )}
+            {t("Connect MedS Hub to your AI assistant", "اربط MedS Hub بمساعدك الذكي")}
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">
             {t(
-              "Remote MCP server for Egyptian catalog search, indicative EGP cost estimates, and generic insurance hints. Not a pharmacy quote and not an insurance approval.",
-              "خادم MCP للبحث في الكتالوج المصري وتقدير التكلفة بالجنيه وإشارات تأمين عامة. ليس عرض سعر من صيدلية ولا موافقة تأمين.",
+              "Read-only MCP server for the Egyptian medicine catalog: brands in English or Arabic, active ingredients, indicative EGP prices, and same-ingredient alternatives. Not a pharmacy quote and not medical advice.",
+              "خادم MCP للقراءة فقط لكتالوج الأدوية المصري: الأسماء التجارية بالعربية أو الإنجليزية، والمواد الفعالة، والأسعار الاسترشادية بالجنيه، والبدائل التي تحتوي على نفس المادة الفعالة. ليس عرض سعر من صيدلية وليس نصيحة طبية.",
+            )}
+          </p>
+          <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-500">
+            {t(
+              "Works today with Grok and the Gemini CLI. ChatGPT and Claude are not connected yet.",
+              "يعمل الآن مع Grok و Gemini CLI. ChatGPT و Claude غير متصلين بعد.",
             )}
           </p>
         </div>
@@ -59,10 +63,10 @@ export default function AiMcpPage() {
           <article className="rounded-2xl border p-6 shadow-sm">
             <h2 className="text-xl font-bold">{t("What the tools do", "ماذا تفعل الأدوات")}</h2>
             <ul className="mt-3 list-disc space-y-2 ps-5 text-slate-600">
-              <li>{t("Search and fetch Egyptian catalog products", "البحث واستعراض منتجات الكتالوج المصري")}</li>
-              <li>{t("Indicative EGP cost estimates with a disclaimer", "تقدير تكلفة إرشادي بالجنيه مع تنويه")}</li>
-              <li>{t("Generic insurance hints only — not eligibility", "إشارات تأمين عامة فقط — ليست أهلية")}</li>
-              <li>{t("Account tools (support, Rx, contributions, watchlist) after Google / Appwrite login", "أدوات الحساب (الدعم والروشتة والمساهمات وقائمة المتابعة) بعد تسجيل Google / Appwrite")}</li>
+              <li>{t("search_medicines — brand in English or Arabic, active ingredient, or barcode", "search_medicines — البحث بالاسم التجاري عربي أو إنجليزي أو المادة الفعالة أو الباركود")}</li>
+              <li>{t("get_medicine — one product: price, company, active ingredient, catalog link", "get_medicine — منتج واحد: السعر والشركة والمادة الفعالة ورابط الكتالوج")}</li>
+              <li>{t("find_alternatives — same active ingredient, cheapest first", "find_alternatives — نفس المادة الفعالة، الأرخص أولاً")}</li>
+              <li>{t("search_companies / get_company — the company behind a product", "search_companies / get_company — الشركة المنتجة للمنتج")}</li>
             </ul>
           </article>
 
@@ -71,8 +75,8 @@ export default function AiMcpPage() {
               <ShieldExclamationPoint className="mt-0.5 h-5 w-5 text-amber-700" />
               <p className="text-sm leading-6 text-amber-950">
                 {t(
-                  "Do not send national IDs, policy numbers, or card numbers to this server. Prices are catalog snapshots.",
-                  "لا ترسل الرقم القومي ولا رقم الوثيقة ولا رقم الكارت إلى هذا الخادم. الأسعار لقطة من الكتالوج.",
+                  "Read-only over public catalog data. No sign-in, no accounts, no patient data, no search history. The only things kept are a rate-limit counter per IP for a day and a five-minute cache of catalog answers. Prices are catalog snapshots, not pharmacy quotes.",
+                  "قراءة فقط لبيانات الكتالوج العامة. بدون تسجيل دخول وبدون حسابات وبدون بيانات مرضى وبدون سجل بحث. يُحفظ فقط عدّاد لحد الطلبات لكل عنوان IP لمدة يوم، وذاكرة مؤقتة لخمس دقائق لإجابات الكتالوج. الأسعار لقطة من الكتالوج وليست عرض سعر من صيدلية.",
                 )}
               </p>
             </div>
@@ -91,3 +95,4 @@ export default function AiMcpPage() {
     </main>
   );
 }
+

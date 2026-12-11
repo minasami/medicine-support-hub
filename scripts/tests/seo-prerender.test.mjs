@@ -306,10 +306,8 @@ describe("allowlist, aliases, 404, and fetch caps", () => {
       assert.ok(router.includes(pattern), `${route} must be mounted in app-router.tsx`);
     }
     assert.equal(INDEXABLE_STATIC_ROUTES.includes("/clinics"), false);
-    assert.equal(INDEXABLE_STATIC_ROUTES.includes("/mcp-oauth"), false);
     assert.equal(INDEXABLE_STATIC_ROUTES.includes("/annotations"), false);
     assert.equal(INDEXABLE_STATIC_ROUTES.includes("/prescription-ocr"), false);
-    assert.equal(isNoindexPath("/mcp-oauth"), true);
     assert.equal(isNoindexPath("/prescription-ocr"), true);
     assert.equal(isPrivatePath("/login"), true);
     const routeSeo = await readFile(new URL("../../apps/web/src/components/route-seo.tsx", import.meta.url), "utf8");

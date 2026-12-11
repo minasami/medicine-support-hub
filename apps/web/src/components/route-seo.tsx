@@ -402,7 +402,6 @@ const privatePrefixes = [
   "/connector/stock",
   "/connector/inquiries",
   "/connector/business",
-  "/mcp-oauth",
   "/annotations",
   "/ocr",
   "/rx/upload",
