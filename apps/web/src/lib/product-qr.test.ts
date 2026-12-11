@@ -112,5 +112,7 @@ test("disclaimer says the code opens the Meds Hub page and is not an official ED
   assert.match(scan, /PRODUCT_QR_DISCLAIMER/);
   assert.match(scan, /text-start[\s\S]{0,160}PRODUCT_QR_DISCLAIMER/);
   assert.match(detail, /ProductQrCard/);
-  assert.match(workspace, /CompanyProductQrPanel/);
+  // The workspace no longer mounts the QR panel: its product list came from the retired Appwrite service, so the
+  // medicines tab says the list is moving to the new API instead of rendering QR codes for data it cannot load.
+  assert.doesNotMatch(workspace, /CompanyProductQrPanel/);
 });
