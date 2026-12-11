@@ -17,7 +17,9 @@ import { useLanguage } from "@/lib/i18n";
 import { Phase2ApiError, phase2 } from "@/lib/aws-phase2/client";
 
 type Product = {
-  id: string;
+  /** The API returns document ids as $id; older shapes used id. */
+  $id?: string;
+  id?: string;
   name: string;
   unit: string | null;
   pack_size: string | null;
@@ -28,6 +30,10 @@ type Product = {
 type Draft = { name: string; unit: string; pack_size: string; price_egp: string };
 
 const EMPTY: Draft = { name: "", unit: "", pack_size: "", price_egp: "" };
+
+function rowId(product: Product): string {
+  return product.$id ?? product.id ?? "";
+}
 
 function toDraft(product: Product): Draft {
   return {
@@ -116,7 +122,7 @@ export function SupplierProductsManager({
     setBusy(true);
     setError(null);
     try {
-      const row = await phase2().request<Product>(`/v2/b2b/supplier/products/${product.id}`, {
+      const row = await phase2().request<Product>(`/v2/b2b/supplier/products/${rowId(product)}`, {
         method: "PATCH",
         body: {
           name: edit.name.trim(),
@@ -125,7 +131,7 @@ export function SupplierProductsManager({
           price_egp: value,
         },
       });
-      setProducts((current) => current.map((item) => (item.id === row.id ? { ...item, ...row } : item)));
+      setProducts((current) => current.map((item) => (rowId(item) === rowId(row) ? { ...item, ...row } : item)));
       setEditingId(null);
     } catch (err) {
       setError(
@@ -140,11 +146,11 @@ export function SupplierProductsManager({
     setBusy(true);
     setError(null);
     try {
-      const row = await phase2().request<Product>(`/v2/b2b/supplier/products/${product.id}`, {
+      const row = await phase2().request<Product>(`/v2/b2b/supplier/products/${rowId(product)}`, {
         method: "PATCH",
         body: { is_active: !product.is_active },
       });
-      setProducts((current) => current.map((item) => (item.id === row.id ? { ...item, ...row } : item)));
+      setProducts((current) => current.map((item) => (rowId(item) === rowId(row) ? { ...item, ...row } : item)));
     } catch (err) {
       setError(
         err instanceof Phase2ApiError ? err.message : t("Could not change the product.", "تعذر تغيير المنتج."),
@@ -182,8 +188,8 @@ export function SupplierProductsManager({
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border">
             {products.map((product) => (
-              <li key={product.id} className="px-4 py-3">
-                {editingId === product.id ? (
+              <li key={rowId(product)} className="px-4 py-3">
+                {editingId === rowId(product) ? (
                   <div className="space-y-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Input
@@ -239,7 +245,7 @@ export function SupplierProductsManager({
                         variant="outline"
                         disabled={busy}
                         onClick={() => {
-                          setEditingId(product.id);
+                          setEditingId(rowId(product));
                           setEdit(toDraft(product));
                         }}
                       >
