@@ -29,7 +29,7 @@ import { DeleteAccountCard } from "@/components/delete-account-card";
 import { LinkGoogleCard } from "@/components/link-google-card";
 import { WithdrawConsentCard } from "@/components/withdraw-consent-card";
 import { safeInternalPath } from "@/lib/auth-return";
-import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { b2bPilotEnabled, b2bSupplierOrdersEnabled } from "@/lib/b2b/flags";
 import { B2B_REGISTER_PATH, COMPANY_B2B_PATH } from "@/lib/b2b/nav";
 
 export default function AccountPage() {
@@ -495,6 +495,11 @@ export default function AccountPage() {
           {b2bPilotEnabled() ? (
             <Button variant="outline" className="rounded-xl h-9 text-xs" onClick={() => setLocation(B2B_REGISTER_PATH)}>
               {t("B2B registration", "تسجيل التوريد")}
+            </Button>
+          ) : null}
+          {b2bSupplierOrdersEnabled() ? (
+            <Button variant="outline" className="rounded-xl h-9 text-xs border-sky-500/40 text-sky-800 dark:text-sky-200" onClick={() => setLocation("/b2b/orders")}>
+              {t("Supplier orders", "طلبات التوريد")}
             </Button>
           ) : null}
           <Button variant="outline" className="rounded-xl h-9 text-xs" onClick={() => setLocation("/medicines")}>
