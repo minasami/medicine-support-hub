@@ -28,9 +28,6 @@ import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import { COMPANY_B2B_PATH } from "@/lib/b2b/nav";
-import { CompanyProfileUpdateForm } from "@/components/company-profile-update-form";
-import { CompanyTeamInvite } from "@/components/company-team-invite";
-import { OrganizationMemberControls } from "@/components/organization-member-controls";
 import { MedicineDataContributionHub } from "@/components/medicine-data-contribution-hub";
 import { CompanyBillingPanel } from "@/components/company-billing-panel";
 import { CompanyProductListing } from "@/components/company-product-listing";
@@ -77,6 +74,16 @@ function mapOrgRoleToCompanyRole(role: string | undefined): CompanyOrgRole {
   if (r.includes("line")) return "line_manager";
   if (r.includes("rep") || r.includes("member")) return "company_rep";
   return "company_rep";
+}
+
+/** A plain, honest placeholder for a tab whose save path is not on the AWS API yet. */
+function ComingOnAws({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-50/70 p-5 dark:bg-amber-950/30">
+      <h3 className="text-sm font-bold text-foreground">{title}</h3>
+      <p className="text-xs leading-relaxed text-muted-foreground">{body}</p>
+    </div>
+  );
 }
 
 export default function CompanyWorkspace() {
@@ -279,7 +286,6 @@ export default function CompanyWorkspace() {
     );
   }
 
-  const actorEmail = (session?.user?.email || "").toLowerCase();
 
   return (
     <main className="container mx-auto max-w-6xl px-4 py-8">
@@ -378,29 +384,23 @@ export default function CompanyWorkspace() {
 
       <section className="space-y-6">
         {tab === "profile" && (
-          <CompanyProfileUpdateForm companySlug={selectedCompany.company_slug} />
+          <ComingOnAws
+            title={t("Profile editing is moving to the new API", "تعديل الملف جارٍ نقله إلى الواجهة الجديدة")}
+            body={t(
+              "The company profile is read from the new API, but saving still goes through the retired Appwrite function, so this form is switched off rather than left to fail. Nothing you type would be saved.",
+              "يُقرأ ملف الشركة من الواجهة الجديدة، لكن الحفظ ما زال يمر عبر خدمة Appwrite المتوقفة، لذلك النموذج متوقف بدل أن يفشل. أي شيء تكتبه لن يُحفظ.",
+            )}
+          />
         )}
 
         {tab === "team" && (
-          <>
-            <OrganizationMemberControls
-              key={selectedCompany.organization_id}
-              organizationId={selectedCompany.organization_id}
-              actorRole={
-                memberships.find((m) => m.organization_id === selectedCompany.organization_id)?.role ||
-                selectedCompany.role
-              }
-              actorIsActive
-              onActiveCountChange={setTeamCount}
-            />
-            <CompanyTeamInvite
-              companySlug={selectedCompany.company_slug}
-              companyName={selectedCompany.display_name}
-              actorEmail={actorEmail}
-              actorRole={actorRole}
-              claimApproved
-            />
-          </>
+          <ComingOnAws
+            title={t("Team management is moving to the new API", "إدارة الفريق جارٍ نقلها إلى الواجهة الجديدة")}
+            body={t(
+              "Inviting teammates and the member controls still call the retired Appwrite function, so they are switched off rather than left to fail. The API behind them is written and will be wired next.",
+              "دعوة أعضاء الفريق وأدوات العضوية ما زالت تستدعي خدمة Appwrite المتوقفة، لذلك أُوقفت بدل أن تفشل. الواجهة البرمجية خلفها جاهزة وسيتم ربطها.",
+            )}
+          />
         )}
 
         {tab === "medicines" && (
