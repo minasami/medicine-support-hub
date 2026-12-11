@@ -20,15 +20,18 @@ export default function AiMcpPage() {
             {t("AI connectors", "وصلات الذكاء الاصطناعي")}
           </div>
           <h1 className="mt-6 text-4xl font-bold tracking-tight md:text-5xl">
-            {t(
-              "Use MedS Hub from Grok, ChatGPT, or Claude",
-              "استخدم منصة دعم الدواء من Grok أو ChatGPT أو Claude",
-            )}
+            {t("Connect MedS Hub to your AI assistant", "اربط MedS Hub بمساعدك الذكي")}
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">
             {t(
               "Read-only MCP server for the Egyptian medicine catalog: brands in English or Arabic, active ingredients, indicative EGP prices, and same-ingredient alternatives. Not a pharmacy quote and not medical advice.",
               "خادم MCP للقراءة فقط لكتالوج الأدوية المصري: الأسماء التجارية بالعربية أو الإنجليزية، والمواد الفعالة، والأسعار الاسترشادية بالجنيه، والبدائل التي تحتوي على نفس المادة الفعالة. ليس عرض سعر من صيدلية وليس نصيحة طبية.",
+            )}
+          </p>
+          <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-500">
+            {t(
+              "Works today with Grok and the Gemini CLI. ChatGPT and Claude are not connected yet.",
+              "يعمل الآن مع Grok و Gemini CLI. ChatGPT و Claude غير متصلين بعد.",
             )}
           </p>
         </div>
