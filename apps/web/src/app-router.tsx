@@ -230,7 +230,6 @@ const RelatedProductsPage = lazy(() => import("@/pages/related-products"));
 const AlternativesRoute = lazy(() => import("@/pages/alternatives-route"));
 const CombinationAnalyticsPage = lazy(() => import("@/pages/combination-analytics"));
 const AiMcpPage = lazy(() => import("@/pages/ai-mcp"));
-const McpOAuthPage = lazy(() => import("@/pages/mcp-oauth"));
 
 function PublicHome() {
   const state = useCompanySubdomain();
@@ -261,8 +260,6 @@ export function AppRouter() {
         <Route path="/contact" component={PublicInfoPage} />
         <Route path="/ai" component={AiMcpPage} />
         <Route path="/mcp" component={AiMcpPage} />
-        <Route path="/mcp-oauth" component={McpOAuthPage} />
-        <Route path="/mcp-oauth/" component={McpOAuthPage} />
         <Route path="/brand" component={BrandPage} />
         <Route path="/learn" component={LearningCenter} />
         <Route path="/journey" component={HealthcareJourney} />

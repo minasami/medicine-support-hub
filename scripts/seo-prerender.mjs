@@ -390,7 +390,6 @@ export const ALIAS_CANONICAL = {
 };
 
 export const NOINDEX_PREFIXES = [
-  "/mcp-oauth",
   "/annotations",
   "/prescription-ocr",
   "/ocr",
