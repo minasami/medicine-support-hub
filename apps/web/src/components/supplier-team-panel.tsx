@@ -20,7 +20,9 @@ type TeamRole = "owner" | "editor" | "viewer";
 type TeamStatus = "invited" | "active" | "revoked";
 
 type TeamMember = {
-  id: string;
+  /** The API returns document ids as $id; older shapes used id. */
+  $id?: string;
+  id?: string;
   email: string;
   role: TeamRole;
   status: TeamStatus;
@@ -29,6 +31,10 @@ type TeamMember = {
 };
 
 const ROLES: TeamRole[] = ["owner", "editor", "viewer"];
+
+function rowId(member: TeamMember): string {
+  return member.$id ?? member.id ?? "";
+}
 
 export function SupplierTeamPanel({
   companySlug,
@@ -119,11 +125,11 @@ export function SupplierTeamPanel({
     setError(null);
     setNotice(null);
     try {
-      const row = await phase2().request<TeamMember>(`/v2/supplier/team/${member.id}`, {
+      const row = await phase2().request<TeamMember>(`/v2/supplier/team/${rowId(member)}`, {
         method: "PATCH",
         body,
       });
-      setMembers((current) => current.map((item) => (item.id === row.id ? { ...item, ...row } : item)));
+      setMembers((current) => current.map((item) => (rowId(item) === rowId(row) ? { ...item, ...row } : item)));
     } catch (err) {
       setError(
         err instanceof Phase2ApiError ? err.message : t("Could not update the member.", "تعذر تحديث العضو."),
@@ -165,7 +171,7 @@ export function SupplierTeamPanel({
             <ul className="divide-y divide-border rounded-xl border border-border">
               {members.map((member) => (
                 <li
-                  key={member.id}
+                  key={rowId(member)}
                   className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                 >
                   <div className="min-w-0">
