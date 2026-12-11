@@ -1,0 +1,8 @@
+{
+  "name": "meds-hub-catalog-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only MCP server over the public MedS Hub Egyptian medicine catalog.",
+  "engines": { "node": ">=20" }
+}

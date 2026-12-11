@@ -33,6 +33,35 @@
         "type": "local",
         "path": "./apps/mcp-server/marketplaces/grok/medicine-support-hub"
       }
+    },
+    {
+      "name": "meds-hub-catalog",
+      "description": "Search the public MedS Hub catalog of Egyptian medicines by brand (English or Arabic), active ingredient or barcode, with indicative EGP prices, same-ingredient alternatives and company details. Read-only, no sign-in.",
+      "category": "productivity",
+      "version": "1.0.0",
+      "author": {
+        "name": "MedS Hub",
+        "email": "ms@medicinesupport.app"
+      },
+      "homepage": "https://medicinesupport.app",
+      "keywords": [
+        "meds hub",
+        "egyptian medicines",
+        "egp medicine prices",
+        "pharmacy catalog"
+      ],
+      "domains": [
+        "medicinesupport.app"
+      ],
+      "tags": [
+        "mcp",
+        "healthcare",
+        "egypt"
+      ],
+      "source": {
+        "type": "local",
+        "path": "./plugins/meds-hub-catalog"
+      }
     }
   ]
 }

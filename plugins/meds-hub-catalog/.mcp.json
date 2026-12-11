@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "meds-hub": {
+      "type": "streamable-http",
+      "url": "https://meds-hub-mcp.vercel.app/mcp"
+    }
+  }
+}

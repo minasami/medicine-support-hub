@@ -11,6 +11,9 @@
       "oauth": {
         "enabled": true
       }
+    },
+    "meds-hub": {
+      "httpUrl": "https://meds-hub-mcp.vercel.app/mcp"
     }
   }
 }

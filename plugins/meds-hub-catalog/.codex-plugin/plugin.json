@@ -1,0 +1,39 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "meds-hub-catalog",
+  "version": "1.0.0",
+  "description": "Search the public MedS Hub catalog of Egyptian medicines: brands in English or Arabic, active ingredients, indicative EGP prices, same-ingredient alternatives and the companies behind them. Read-only, no account needed.",
+  "author": {
+    "name": "Mina Sami",
+    "email": "ms@medicinesupport.app",
+    "url": "https://medicinesupport.app"
+  },
+  "homepage": "https://medicinesupport.app",
+  "repository": "https://github.com/minasami/medicine-support-hub",
+  "license": "MIT",
+  "keywords": ["meds hub", "egyptian medicines", "medicine prices egypt", "egp drug prices", "pharmacy catalog"],
+  "mcpServers": "./mcp.json",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "MedS Hub Catalog",
+        "shortDescription": "Egyptian medicine catalog with indicative EGP prices",
+        "longDescription": "Connect ChatGPT to the public MedS Hub catalog of medicines sold in Egypt: search by brand in English or Arabic, by active ingredient or barcode; get a product's strength, manufacturer and indicative EGP price; list same-ingredient alternatives cheapest first; and find the company behind a product. Read-only public data, no sign-in. Prices are indicative catalog data, not a pharmacy quote or medical advice.",
+        "developerName": "MedS Hub",
+        "category": "Productivity",
+        "capabilities": ["Read"],
+        "websiteURL": "https://medicinesupport.app",
+        "privacyPolicyURL": "https://medicinesupport.app/privacy",
+        "termsOfServiceURL": "https://medicinesupport.app/terms",
+        "defaultPrompt": [
+          "How much does Panadol Extra cost in Egypt right now?",
+          "What are the alternatives to Controloc 40mg and their prices?",
+          "Which company makes Augmentin and what else do they sell?"
+        ],
+        "brandColor": "#0F766E",
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/logo.png"
+      }
+    }
+  }
+}
