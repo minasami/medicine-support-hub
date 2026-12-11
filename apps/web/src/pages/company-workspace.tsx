@@ -26,7 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
-import { b2bPilotEnabled } from "@/lib/b2b/flags";
+import { b2bPilotEnabled, b2bSupplierOrdersEnabled } from "@/lib/b2b/flags";
 import { COMPANY_B2B_PATH } from "@/lib/b2b/nav";
 import { MedicineDataContributionHub } from "@/components/medicine-data-contribution-hub";
 import { SupplierProfileForm } from "@/components/supplier-profile-form";
@@ -376,6 +376,25 @@ export default function CompanyWorkspace() {
       </nav>
 
       <section className="space-y-6">
+      {b2bSupplierOrdersEnabled() ? (
+        <Card className="border-primary/20">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="space-y-1">
+              <p className="text-sm font-bold">{t("Orders and commission", "الطلبات والعمولة")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  "See the orders addressed to this company, move them through fulfilment, and see the 2% commission recorded on each one.",
+                  "اعرض الطلبات الواردة لهذه الشركة، وحرّكها خلال التنفيذ، واطّلع على عمولة ٢٪ المسجلة على كل طلب.",
+                )}
+              </p>
+            </div>
+            <Button asChild>
+              <a href="/b2b/orders">{t("Open orders", "افتح الطلبات")}</a>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
         {tab === "profile" && (
           <SupplierProfileForm
             key={selectedCompany.company_slug}
