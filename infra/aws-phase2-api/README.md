@@ -134,6 +134,21 @@ Applied 2026-12-05 as the RDS master user through `meds-hub-catalog-loader` with
 the same route `infra/aws-search-aliases/enable.sh` uses: deploy `meds-hub-catalog` with
 `EnableSecretsEndpoint=true`, run the SQL, then set it back to `false` (the endpoint is deleted again,
 so nothing is left billing).
+**That door is closed now, and the secret is not the way in.** The master user `medshub_admin` is set up for
+IAM database authentication, so its password is refused even when the RDS-managed secret has just been
+rotated (verified 2026-12-11: rotation succeeded, the password was still rejected with `PAM authentication failed`).
+The route that works, used for migrations 010 and 011 on 2026-12-11:
+
+1. Create a temporary IAM role for `lambda.amazonaws.com` with `AWSLambdaVPCAccessExecutionRole` and a single
+   `rds-db:connect` statement for `dbuser:<DbResourceId>/medshub_admin`.
+2. Create a temporary function in the API VPC with that role, `DB_USER=medshub_admin` and the API's
+   `DB_HOST`/`DB_NAME`, from `dist/migrate.zip` (`node build-migrate.mjs <files...>`). It signs an IAM token,
+   connects, and runs each embedded file.
+3. Invoke it once, read the reported steps, then delete the function, its log group and the role.
+
+`app_owner` cannot authenticate this way (no IAM grant, no login), which is why the migration SQL's
+`SET LOCAL ROLE app_owner` only works from the master connection: the master is a member of `app_owner`.
+
 
 One thing the migration needs first: RDS's master user is not a superuser, so `CREATE SCHEMA app
 AUTHORIZATION app_owner` fails with `must be able to SET ROLE "app_owner"` unless the master is a

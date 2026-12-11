@@ -84,6 +84,8 @@ type ProfileClaim = {
   status: string;
   requested_by: string;
   created_at: string;
+  /** The AWS API returns documents in Appwrite shape, so the timestamp arrives here, not in created_at. */
+  $createdAt?: string;
   verification_score: number;
   verification_checks: Record<string, unknown> | null;
   automated_recommendation: string;
@@ -151,6 +153,13 @@ const scoreClass = (score: number) =>
     : score >= 45
       ? "bg-amber-100 text-amber-800"
       : "bg-red-100 text-red-800";
+
+/** The claim submitted date, from either the legacy column or the AWS document timestamp; never "Invalid Date". */
+function submittedLabel(claim: { created_at?: string; $createdAt?: string }): string {
+  const raw = claim.created_at || claim.$createdAt || "";
+  const at = raw ? new Date(raw) : null;
+  return at && !Number.isNaN(at.getTime()) ? at.toLocaleDateString() : "—";
+}
 
 function AdminIndustryContributionsLive({ legacySections }: { legacySections: boolean }) {
   const { t } = useLanguage();
@@ -293,8 +302,8 @@ function AdminIndustryContributionsLive({ legacySections }: { legacySections: bo
       setMessage(
         decision === "approved"
           ? t(
-              `${claim.proposed_company_name} claim approved. No workspace access is granted by this review.`,
-              `تم اعتماد طلب ${claim.proposed_company_name}. لا يمنح هذا الاعتماد وصولاً إلى مساحة العمل.`,
+              `${claim.proposed_company_name} claim approved. The supplier profile and the verified representative membership are created by this review.`,
+              `تم اعتماد طلب ${claim.proposed_company_name}. يُنشئ هذا الاعتماد ملف المورد وعضوية الممثل الموثّق.`,
             )
           : `${claim.proposed_company_name} claim ${decision}.`,
       );
@@ -511,7 +520,7 @@ function AdminIndustryContributionsLive({ legacySections }: { legacySections: bo
                       </CardTitle>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {humanize(claim.company_type)} · Submitted{" "}
-                        {new Date(claim.created_at).toLocaleDateString()}
+                        {submittedLabel(claim)}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">

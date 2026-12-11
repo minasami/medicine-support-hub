@@ -687,6 +687,70 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             commission_delivered_egp: Number(r.commission_delivered_egp) })), totals };
           break;
         }
+        case 'GET /v2/supplier/profile': {
+          const slug = slugOf(event.queryStringParameters?.company);
+          const row = await one(`SELECT company_slug, company_name, website, about, phone, address, logo_url, public_email,
+              is_orderable, commission_rate, updated_at FROM app.supplier_profiles WHERE company_slug=$1`, [slug]);
+          if (!row) fail(404, 'Company not found');
+          // can_edit tells the workspace whether to open the form or say it is read-only, instead of letting a
+          // supplier fill a form the server will refuse.
+          result = { ...toDoc(row, 'company_slug'), can_edit: (await one(`SELECT app.is_supplier_rep($1) AS ok`, [slug])).ok };
+          break;
+        }
+        case 'PATCH /v2/supplier/profile': {
+          const b = body(['company', 'company_name', 'website', 'about', 'phone', 'address', 'logo_url', 'public_email']);
+          const slug = slugOf(b.company);
+          if (!(await one(`SELECT app.is_supplier_rep($1) AS ok`, [slug])).ok)
+            fail(403, 'Only a verified representative of this company can edit its profile');
+          const field = (v, max) => (v === undefined ? null : text(v, max, { empty: true }) || null);
+          result = toDoc(await one(`UPDATE app.supplier_profiles SET
+              company_name=COALESCE($2, company_name), website=COALESCE($3, website), about=COALESCE($4, about),
+              phone=COALESCE($5, phone), address=COALESCE($6, address), logo_url=COALESCE($7, logo_url),
+              public_email=COALESCE($8, public_email)
+            WHERE company_slug=$1 RETURNING *`,
+            [slug, field(b.company_name, 200), field(b.website, 300), field(b.about, 4000), field(b.phone, 40),
+             field(b.address, 300), field(b.logo_url, 500), field(b.public_email, 320)]), 'company_slug');
+          break;
+        }
+        case 'GET /v2/supplier/team': {
+          const slug = slugOf(event.queryStringParameters?.company);
+          if (!(await one(`SELECT app.is_supplier_rep($1) AS ok`, [slug])).ok)
+            fail(403, 'Only a verified representative of this company can see its team');
+          result = (await all(`SELECT id, email, role, status, user_id, invited_by, created_at, updated_at
+            FROM app.supplier_team_members WHERE company_slug=$1 ORDER BY created_at DESC LIMIT $2`,
+            [slug, limit(100, 200)])).map(r => toDoc(r));
+          break;
+        }
+        case 'POST /v2/supplier/team': {
+          const b = body(['company', 'email', 'role']);
+          const slug = slugOf(b.company);
+          if (!(await one(`SELECT app.is_supplier_rep($1) AS ok`, [slug])).ok)
+            fail(403, 'Only a verified representative of this company can invite a teammate');
+          const email = text(b.email, 320).toLowerCase();
+          if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) fail(400, 'Invalid email');
+          const role = b.role === undefined ? 'editor' : String(b.role);
+          if (!['owner', 'editor', 'viewer'].includes(role)) fail(400, 'Invalid role');
+          // Re-inviting the same address updates the invite instead of failing on the unique key.
+          result = toDoc(await one(`INSERT INTO app.supplier_team_members(company_slug, email, role, status, invited_by)
+            VALUES($1,$2,$3,'invited',$4) ON CONFLICT (company_slug, email) DO UPDATE
+              SET role=EXCLUDED.role, status='invited', invited_by=EXCLUDED.invited_by RETURNING *`, [slug, email, role, me]));
+          status = 201; break;
+        }
+        case 'PATCH /v2/supplier/team/{memberId}': {
+          const b = body(['status', 'role']);
+          const id = docId(p.memberId, 'team member id');
+          const member = await one(`SELECT company_slug FROM app.supplier_team_members WHERE id=$1`, [id]);
+          if (!member) fail(404, 'Team member not found');
+          if (!(await one(`SELECT app.is_supplier_rep($1) AS ok`, [member.company_slug])).ok)
+            fail(403, 'Only a verified representative of this company can change its team');
+          const role = b.role === undefined ? null : String(b.role);
+          if (role !== null && !['owner', 'editor', 'viewer'].includes(role)) fail(400, 'Invalid role');
+          const next = b.status === undefined ? null : String(b.status);
+          if (next !== null && !['invited', 'active', 'revoked'].includes(next)) fail(400, 'Invalid status');
+          result = toDoc(await one(`UPDATE app.supplier_team_members SET role=COALESCE($2,role), status=COALESCE($3,status)
+            WHERE id=$1 RETURNING *`, [id, role, next]));
+          break;
+        }
         default: fail(404, 'Route not found');
       }
       return response(status, { data: result });
@@ -714,5 +778,7 @@ export const ROUTES = Object.freeze([
   'POST /v2/b2b/suppliers', 'GET /v2/b2b/suppliers/{slug}/products', 'POST /v2/b2b/supplier/products',
   'PATCH /v2/b2b/supplier/products/{productId}', 'POST /v2/b2b/orders', 'GET /v2/b2b/orders',
   'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
+  'GET /v2/supplier/profile', 'PATCH /v2/supplier/profile', 'GET /v2/supplier/team', 'POST /v2/supplier/team',
+  'PATCH /v2/supplier/team/{memberId}',
 ]);
 
