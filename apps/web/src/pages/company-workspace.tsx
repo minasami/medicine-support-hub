@@ -41,10 +41,8 @@ import {
   findTeamMembershipForEmail,
   listCompanyTeamMembers,
 } from "@/lib/company-team-data";
-import {
-  listOrganizationMembersAction,
-  loadProvisionedCompanyWorkspace,
-} from "@/lib/company-claim-server";
+import { listOrganizationMembersAction } from "@/lib/company-claim-server";
+import { loadProvisionedCompanyWorkspace } from "@/lib/company-workspace-aws";
 import {
   canManageOrganizationMembers,
   countActiveOrganizationMembers,
