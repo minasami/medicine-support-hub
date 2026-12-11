@@ -1,39 +1,12 @@
 {
   "name": "medicine-support-hub",
-  "description": "MedS Hub plugins for Grok Build — Egyptian medicine catalog MCP.",
+  "description": "MedS Hub plugins for Grok Build - Egyptian medicine catalog MCP.",
   "owner": {
     "name": "MedS Hub",
-    "email": "support@medicinesupport.app",
+    "email": "ms@medicinesupport.app",
     "url": "https://medicinesupport.app"
   },
   "plugins": [
-    {
-      "name": "medicine-support-hub",
-      "description": "Egyptian medicine catalog search, indicative EGP costs, same-INN price compare, insurance hints, and signed-in support, prescription, and personal watchlist tools via remote MCP (OAuth 2.1); catalog tools remain public.",
-      "category": "productivity",
-      "version": "0.3.3",
-      "author": {
-        "name": "MedS Hub",
-        "email": "support@medicinesupport.app"
-      },
-      "homepage": "https://medicinesupport.app",
-      "keywords": [
-        "medicine-support-hub",
-        "medicinesupport",
-        "egyptian medicines",
-        "egp medicine prices"
-      ],
-      "domains": [
-        "medicinesupport.app",
-        "mcp.medicinesupport.app",
-        "msh-mcp.vercel.app"
-      ],
-      "tags": ["mcp", "healthcare", "egypt"],
-      "source": {
-        "type": "local",
-        "path": "./apps/mcp-server/marketplaces/grok/medicine-support-hub"
-      }
-    },
     {
       "name": "meds-hub-catalog",
       "description": "Search the public MedS Hub catalog of Egyptian medicines by brand (English or Arabic), active ingredient or barcode, with indicative EGP prices, same-ingredient alternatives and company details. Read-only, no sign-in.",
@@ -44,20 +17,9 @@
         "email": "ms@medicinesupport.app"
       },
       "homepage": "https://medicinesupport.app",
-      "keywords": [
-        "meds hub",
-        "egyptian medicines",
-        "egp medicine prices",
-        "pharmacy catalog"
-      ],
-      "domains": [
-        "medicinesupport.app"
-      ],
-      "tags": [
-        "mcp",
-        "healthcare",
-        "egypt"
-      ],
+      "keywords": ["meds hub", "egyptian medicines", "egp medicine prices", "pharmacy catalog"],
+      "domains": ["medicinesupport.app"],
+      "tags": ["mcp", "healthcare", "egypt"],
       "source": {
         "type": "local",
         "path": "./plugins/meds-hub-catalog"

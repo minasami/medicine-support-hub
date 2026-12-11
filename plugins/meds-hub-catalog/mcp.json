@@ -3,7 +3,7 @@
   "mcpServers": {
     "meds-hub": {
       "type": "streamable-http",
-      "url": "https://meds-hub-mcp.vercel.app/mcp",
+      "url": "https://o3emoudzrtuz4jo5toio2mfmzq0iodao.lambda-url.us-east-1.on.aws/",
       "extensions": {
         "com.openai": {
           "auth": { "type": "none" }

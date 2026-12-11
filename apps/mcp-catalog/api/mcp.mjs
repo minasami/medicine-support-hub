@@ -1,4 +1,5 @@
 import { SERVER, INSTRUCTIONS, TOOLS, callTool } from "../lib/tools.mjs";
+import { takeToken, cacheKey, cacheGet, cacheSet, stats, CONFIG } from "../lib/limits.mjs";
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -6,12 +7,21 @@ function cors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, MCP-Protocol-Version, MCP-Session-Id, Last-Event-ID");
-  res.setHeader("Access-Control-Expose-Headers", "MCP-Session-Id, MCP-Protocol-Version");
+  res.setHeader("Access-Control-Expose-Headers", "MCP-Session-Id, MCP-Protocol-Version, Retry-After");
   res.setHeader("Cache-Control", "no-store");
 }
 
-function rpcError(id, code, message) {
-  return { jsonrpc: "2.0", id: id ?? null, error: { code, message } };
+function rpcError(id, code, message, data) {
+  return { jsonrpc: "2.0", id: id ?? null, error: { code, message, ...(data ? { data } : {}) } };
+}
+
+function rateLimited(id, limit) {
+  return rpcError(
+    id,
+    -32001,
+    `MedS Hub catalog MCP is rate limited (${limit.scope}). Retry after ${limit.retryAfter} seconds.`,
+    { scope: limit.scope, retry_after_seconds: limit.retryAfter },
+  );
 }
 
 async function handleMessage(message) {
@@ -47,7 +57,15 @@ async function handleMessage(message) {
         const name = params?.name;
         const tool = TOOLS.find((t) => t.name === name);
         if (!tool) return rpcError(id, -32602, `Unknown tool: ${name}`);
-        const result = await callTool(name, params?.arguments || {});
+        const args = params?.arguments || {};
+
+        // Identical repeated queries are served from memory: a popular search does not touch the catalog API again.
+        const key = cacheKey(name, args);
+        const cached = cacheGet(key);
+        if (cached) return { jsonrpc: "2.0", id, result: cached };
+
+        const result = await callTool(name, args);
+        if (result && !result.isError) cacheSet(key, result);
         return { jsonrpc: "2.0", id, result };
       }
       case "resources/list":
@@ -82,6 +100,7 @@ export default async function handler(req, res) {
       endpoint: "/mcp",
       tools: TOOLS.map((t) => t.name),
       source: "MedS Hub public catalog (read-only)",
+      limits: stats(),
     });
     return;
   }
@@ -112,6 +131,16 @@ export default async function handler(req, res) {
 
   const batch = Array.isArray(payload);
   const messages = batch ? payload : [payload];
+
+  // One token per POST, before any work: initialize included, so a client cannot spin up sessions for free.
+  const limit = takeToken(req);
+  if (!limit.ok) {
+    res.setHeader("Retry-After", String(limit.retryAfter));
+    const body = messages.map((m) => rateLimited(m?.id, limit));
+    res.status(429).json(batch ? body : body[0]);
+    return;
+  }
+
   const responses = [];
   for (const message of messages) {
     const response = await handleMessage(message);

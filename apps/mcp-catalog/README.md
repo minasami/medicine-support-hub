@@ -3,37 +3,36 @@
 Read-only Model Context Protocol server over the public MedS Hub catalog of Egyptian medicines.
 Built for personal assistants (ChatGPT, Claude, Gemini, Grok, Cursor, any MCP client).
 
-- Transport: Streamable HTTP at `/mcp` (also answers at `/`)
-- Health: `GET /health` (served by `/api/mcp` via rewrite)
+- Transport: Streamable HTTP, served at the URL root (`POST` to the base URL)
 - Data source: the same public AWS catalog API the MedS Hub website reads
   (`https://t8s0eaytq4.execute-api.us-east-1.amazonaws.com/v1`, collections `medicines` and `company_profiles`)
 - No authentication, no accounts, no patient data, no writes.
+- Rate limited: 20 requests/minute and 300/day per client IP, 5,000 tool calls/day for the whole endpoint,
+  5-minute response cache. See `lib/limits.mjs` and its README in the hardening patch.
 
-## Tools
+## Deployment (AWS Lambda, us-east-1)
 
-| Tool | What it answers |
-| --- | --- |
-| `search_medicines` | Brand (English or Arabic), active ingredient, or barcode; returns strength, form, company, indicative EGP price and a catalog link |
-| `get_medicine` | One product by id: price, company, active ingredient, category, plus the matching company directory entries |
-| `find_alternatives` | Other products with the same active ingredient, cheapest first, with same-form marking |
-| `search_companies` | The company directory: product counts, catalog price range, verification, company page link |
-| `get_company` | One company profile by slug |
+The live function is `meds-hub-mcp-catalog` (nodejs22.x, arm64, 256 MB, 30 s timeout) behind a public
+Function URL, in the same account and region as the catalog API. No API Gateway, no CloudFront, no
+provisioned concurrency, no VPC: free tier only.
 
-## Deploy
-
-```bash
-vercel deploy --prod
-```
+- Execution role `meds-hub-mcp-catalog-role` carries only `AWSLambdaBasicExecutionRole` (CloudWatch Logs).
+- `index.mjs` is the Lambda entry point; it adapts the Function URL event to the request/response shape the
+  MCP handler in `api/mcp.mjs` uses, so the handler is the same code tested locally.
 
 Environment (all optional):
 - `MEDS_HUB_CATALOG_API` - catalog API base (defaults to the live AWS endpoint)
 - `MEDS_HUB_SITE_URL` - site base used in product links (defaults to https://medicinesupport.app)
 - `MEDS_HUB_CATALOG_TIMEOUT_MS` - upstream timeout, default 9000
+- `MSH_MCP_IP_PER_MIN`, `MSH_MCP_IP_PER_DAY`, `MSH_MCP_GLOBAL_PER_DAY`, `MSH_MCP_CACHE_TTL_MS`, `MSH_MCP_CACHE_MAX`
+- `MSH_MCP_DISABLED=1` - kill switch, every call fails closed
 
 ## Test with any MCP client
 
 ```bash
-curl -sS -X POST https://<deployment>/mcp \
+curl -sS -X POST https://o3emoudzrtuz4jo5toio2mfmzq0iodao.lambda-url.us-east-1.on.aws/ \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_medicines","arguments":{"query":"panadol","limit":3}}}'
 ```
+
+`GET` on the same URL returns health plus the instance's live limit counters.
