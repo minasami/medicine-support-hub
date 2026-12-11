@@ -18,6 +18,21 @@
       "interface": {
         "displayName": "MedS Hub"
       }
+    },
+    {
+      "name": "meds-hub-catalog",
+      "source": {
+        "source": "local",
+        "path": "./plugins/meds-hub-catalog"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
+      "interface": {
+        "displayName": "MedS Hub Catalog"
+      }
     }
   ]
 }
