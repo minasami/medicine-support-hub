@@ -4,10 +4,9 @@ Do not scrape pharmacy apps or price portals unless the owner grants a feed.
 
 ## What ships now
 
-MCP tools on `https://mcp.medicinesupport.app/mcp`:
-
-- `list_price_sources` — which sources are live
-- `compare_inn_prices` — same scientific name, other manufacturers in the hub catalog
+The catalog MCP server (`apps/mcp-catalog`, see `docs/MCP_CATALOG_SERVER.md`) exposes `find_alternatives`, which
+lists products sharing the same active ingredient, exact matches first, then the same dosage form, cheapest first,
+with each row's indicative catalog price.
 
 That is brand-vs-brand list-price comparison inside our catalog, not Chefaa shelf prices.
 
@@ -23,7 +22,7 @@ That is brand-vs-brand list-price comparison inside our catalog, not Chefaa shel
 
 ## File format for snapshots
 
-`apps/mcp-server/src/data/price-observations.json`
+`apps/mcp-catalog/data/price-observations.json` (not yet created; the live server compares catalog prices only)
 
 ```json
 [
