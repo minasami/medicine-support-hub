@@ -59,7 +59,11 @@ test("starter cap label and default match the database config", () => {
 test("the opportunities founding CTA uses the industry claim route", () => {
   assert.match(opportunities, /href="\/industry"/);
   assert.doesNotMatch(opportunities, /href="\/contact"/);
-  assert.match(workspace, /CompanyProductListing/);
+  // The workspace keeps the contribution hub but no longer mounts the Appwrite-backed product listing: it cannot
+  // work now that sign-in is Cognito, so the tab says the list is moving to the new API instead of failing.
+  assert.match(workspace, /MedicineDataContributionHub/);
+  assert.doesNotMatch(workspace, /CompanyProductListing/);
+  assert.match(workspace, /moving to the new API/);
 });
 
 test("required fields and https images are validated", () => {
