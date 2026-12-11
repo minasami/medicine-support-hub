@@ -97,12 +97,7 @@ export function SupplierProfileForm({
     setSaved(false);
   };
 
-  const clearedField = (Object.keys(draft) as (keyof Draft)[]).find(
-    (key) => draft[key].trim() === "" && (profile?.[key as keyof Profile] ?? "") !== "",
-  );
-
   async function save() {
-    if (clearedField) return;
     setSaving(true);
     setError(null);
     setSaved(false);
@@ -149,7 +144,7 @@ export function SupplierProfileForm({
       <CardContent className="space-y-4">
         <p className="text-xs text-muted-foreground">
           {t(
-            "These details are what buyers and the public company page see. Only a verified representative of this company can change them.",
+            "These details are what buyers and the public company page see. Only a verified representative of this company can change them. Clearing a field removes it from the page.",
             "هذه البيانات هي ما يراه المشترون وصفحة الشركة العامة. لا يغيّرها إلا ممثل موثّق لهذه الشركة.",
           )}
         </p>
@@ -230,17 +225,6 @@ export function SupplierProfileForm({
           />
         </div>
 
-        {clearedField && (
-          <Alert>
-            <AlertDescription>
-              {t(
-                "Removing a saved value is not supported yet. Fill the field back in, or leave it as it is.",
-                "حذف قيمة محفوظة غير مدعوم بعد. أعد تعبئة الحقل أو اتركه كما هو.",
-              )}
-            </AlertDescription>
-          </Alert>
-        )}
-
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -257,7 +241,7 @@ export function SupplierProfileForm({
         )}
 
         {canEdit && (
-          <Button onClick={() => void save()} disabled={saving || Boolean(clearedField)}>
+          <Button onClick={() => void save()} disabled={saving}>
             {saving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
             {t("Save profile", "حفظ الملف")}
           </Button>

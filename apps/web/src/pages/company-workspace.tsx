@@ -30,6 +30,7 @@ import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import { COMPANY_B2B_PATH } from "@/lib/b2b/nav";
 import { MedicineDataContributionHub } from "@/components/medicine-data-contribution-hub";
 import { SupplierProfileForm } from "@/components/supplier-profile-form";
+import { SupplierProductsManager } from "@/components/supplier-products-manager";
 import { SupplierTeamPanel } from "@/components/supplier-team-panel";
 import { CompanyBillingPanel } from "@/components/company-billing-panel";
 import { CompanyDistributionManager } from "@/components/company-distribution-manager";
@@ -77,14 +78,6 @@ function mapOrgRoleToCompanyRole(role: string | undefined): CompanyOrgRole {
 }
 
 /** A plain, honest placeholder for a tab whose save path is not on the AWS API yet. */
-function ComingOnAws({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-50/70 p-5 dark:bg-amber-950/30">
-      <h3 className="text-sm font-bold text-foreground">{title}</h3>
-      <p className="text-xs leading-relaxed text-muted-foreground">{body}</p>
-    </div>
-  );
-}
 
 export default function CompanyWorkspace() {
   const { t } = useLanguage();
@@ -401,12 +394,10 @@ export default function CompanyWorkspace() {
 
         {tab === "medicines" && (
           <>
-            <ComingOnAws
-              title={t("The medicine list is moving to the new API", "قائمة الأدوية جارٍ نقلها إلى الواجهة الجديدة")}
-              body={t(
-                "Adding and listing this company's medicines still goes through the retired Appwrite service, so the list and its QR codes are switched off rather than left to fail. The B2B catalogue API already serves products and will be wired to this tab next.",
-                "إضافة أدوية الشركة وعرضها ما زالا يمران عبر خدمة Appwrite المتوقفة، لذلك أُوقفت القائمة ورموز QR بدل أن تفشل. واجهة كتالوج B2B تخدم المنتجات بالفعل وسيتم ربطها بهذا التبويب لاحقًا.",
-              )}
+            <SupplierProductsManager
+              key={`${selectedCompany.company_slug}-products`}
+              companySlug={selectedCompany.company_slug}
+              companyName={selectedCompany.display_name}
             />
             <MedicineDataContributionHub companies={managedForHub} />
           </>

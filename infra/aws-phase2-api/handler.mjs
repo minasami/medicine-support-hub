@@ -702,14 +702,20 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           const slug = slugOf(b.company);
           if (!(await one(`SELECT app.is_supplier_rep($1) AS ok`, [slug])).ok)
             fail(403, 'Only a verified representative of this company can edit its profile');
-          const field = (v, max) => (v === undefined ? null : text(v, max, { empty: true }) || null);
-          result = toDoc(await one(`UPDATE app.supplier_profiles SET
-              company_name=COALESCE($2, company_name), website=COALESCE($3, website), about=COALESCE($4, about),
-              phone=COALESCE($5, phone), address=COALESCE($6, address), logo_url=COALESCE($7, logo_url),
-              public_email=COALESCE($8, public_email)
-            WHERE company_slug=$1 RETURNING *`,
-            [slug, field(b.company_name, 200), field(b.website, 300), field(b.about, 4000), field(b.phone, 40),
-             field(b.address, 300), field(b.logo_url, 500), field(b.public_email, 320)]), 'company_slug');
+          // An omitted field keeps its value; an empty string clears it. COALESCE cannot tell those two apart, so
+          // the SET list is built from the fields the caller actually sent.
+          const sets = []; const values = [slug];
+          const put = (column, v, max) => {
+            if (v === undefined) return;
+            sets.push(`${column}=$${values.length + 1}`);
+            values.push(text(v, max, { empty: true }) || null);
+          };
+          put('company_name', b.company_name, 200); put('website', b.website, 300); put('about', b.about, 4000);
+          put('phone', b.phone, 40); put('address', b.address, 300); put('logo_url', b.logo_url, 500);
+          put('public_email', b.public_email, 320);
+          result = toDoc(sets.length
+            ? await one(`UPDATE app.supplier_profiles SET ${sets.join(', ')} WHERE company_slug=$1 RETURNING *`, values)
+            : await one(`SELECT * FROM app.supplier_profiles WHERE company_slug=$1`, [slug]), 'company_slug');
           break;
         }
         case 'GET /v2/supplier/team': {
@@ -727,7 +733,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           if (!(await one(`SELECT app.is_supplier_rep($1) AS ok`, [slug])).ok)
             fail(403, 'Only a verified representative of this company can invite a teammate');
           const email = text(b.email, 320).toLowerCase();
-          if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) fail(400, 'Invalid email');
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail(400, 'Invalid email');
           const role = b.role === undefined ? 'editor' : String(b.role);
           if (!['owner', 'editor', 'viewer'].includes(role)) fail(400, 'Invalid role');
           // Re-inviting the same address updates the invite instead of failing on the unique key.
