@@ -39,9 +39,9 @@ const seoByPath: Record<string, SeoDefinition> = {
     type: "article",
   },
   "/careers-ai": {
-    title: "Medical AI & Freelance Opportunities | MedS Hub",
+    title: "AI & Freelance Opportunities for Medical & Software Professionals | MedS Hub",
     description:
-      "Remote AI-training, freelance and medical-writing opportunities for pharmacists, doctors, nurses and medical writers in Egypt and MENA, with verified pay and payout notes.",
+      "Remote AI-training, freelance and medical-writing opportunities for medical, software and data professionals in Egypt and MENA, with verified pay and payout notes.",
     keywords:
       "medical AI jobs, pharmacist remote work Egypt, AI training medical experts, medical writing freelance, Mercor, Outlier",
   },

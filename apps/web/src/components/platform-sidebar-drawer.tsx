@@ -189,7 +189,7 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
                     "Pilot",
                   )
                 : null}
-              {navItem("/careers-ai", <Briefcase className="h-4 w-4" />, "Medical AI & Freelance Opportunities", "فرص الذكاء الاصطناعي الطبي والعمل الحر")}
+              {navItem("/careers-ai", <Briefcase className="h-4 w-4" />, "AI & freelance opportunities", "فرص الذكاء الاصطناعي والعمل الحر")}
               {navItem("/manifesto", <FileText className="h-4 w-4" />, "Platform Manifesto & Security", "بيان وسلامة المنصة")}
             </div>
           </div>
