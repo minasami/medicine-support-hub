@@ -81,6 +81,10 @@ jobs:
       VITE_B2B_SUPPLIER_ORDERS_ENABLED: ${{ vars.VITE_B2B_SUPPLIER_ORDERS_ENABLED || '' }}
       # The older order-request pilot (/b2b/register, /company/b2b). Same switch pattern: a repository variable.
       VITE_B2B_PILOT_ENABLED: ${{ vars.VITE_B2B_PILOT_ENABLED || '' }}
+      # Pharmalink (Jobs) on AWS: the employer desk at /jobs/employer and the AWS client behind it.
+      # The API URL default is the deployed meds-hub-pharmalink stack; set the variable to point a build elsewhere.
+      VITE_PHARMALINK_AWS: ${{ vars.VITE_PHARMALINK_AWS || 'true' }}
+      VITE_PHARMALINK_API_URL: ${{ vars.VITE_PHARMALINK_API_URL || 'https://ttvnszw7ze.execute-api.us-east-1.amazonaws.com' }}
     steps:
       - uses: actions/checkout@v4
         with:
