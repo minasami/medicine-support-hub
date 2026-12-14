@@ -171,6 +171,8 @@ const PharmalinkEmployersPage = lazy(() => import("@/pages/pharmalink-employers"
 // Employer desk on the AWS Jobs API — registered when VITE_PHARMALINK_AWS=true.
 const PharmalinkEmployerDesk = lazy(() => import("@/pages/pharmalink-employer-desk"));
 const AdminPharmalinkJobs = lazy(() => import("@/pages/admin-pharmalink-jobs"));
+// Employer onboarding on AWS: the page itself enforces platform employer_admin through the API.
+const AdminEmployersAws = lazy(() => import("@/pages/admin-employers-aws"));
 const PHARMALINK_EMPLOYER_ON = pharmalinkEmployerEnabled();
 const PHARMALINK_AWS_ON = pharmalinkAwsEnabled;
 // B2B order-request pilot — new routes only, registered when VITE_B2B_PILOT_ENABLED=true.
@@ -364,6 +366,7 @@ export function AppRouter() {
         <Route path="/notifications" component={NotificationCenter} />
         <Route path="/disclosures" component={MonetizationDisclosure} />
         <Route path="/admin/control-center" component={AdminControlCenter} />
+        <Route path="/admin/employers" component={AdminEmployersAws} />
         <Route path="/admin/catalog-quality" component={AdminCatalogQuality} />
         <Route path="/admin/search-aliases" component={AdminSearchAliases} />
         <Route path="/admin/automation" component={AdminAutomation} />

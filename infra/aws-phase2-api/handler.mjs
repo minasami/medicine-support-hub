@@ -90,6 +90,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
     return await withSubject(pool, event, async (db, me) => {
       const one = async (sql, params) => (await db.query(sql, params)).rows[0];
       const all = async (sql, params) => (await db.query(sql, params)).rows;
+      const uuidValue = (value, what = 'id') => {
+        if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) fail(400, `Invalid ${what}`);
+        return value;
+      };
+      // The wrapper functions resolve the caller from the verified token identity and set the actor
+      // themselves, then enforce the admin rule in the database. The API never sends a user id.
+      const callerIdentity = () => {
+        const identity = identityFromEvent(event);
+        return [identity.authProvider, identity.authSubject];
+      };
       const orderFor = async (id, lock = false) => {
         const order = await one(`SELECT *, app.order_role(id) AS my_role FROM app.orders WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [docId(id, 'order id')]);
         if (!order) fail(404, 'Order not found'); // RLS hides orders the caller is not part of: same 404 as missing
@@ -679,6 +689,32 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             VALUES($1,$2,$3,$4,$5,$6,$7)`, [order.id, me, role, order.status, next, note ?? '', row.commission_egp]);
           result = toDoc(row); break;
         }
+        // ------------------------------------------------------------ employer onboarding (admin screen)
+        // Both routes call the database functions that own the rules: an active platform employer_admin is
+        // required, self-enrolment is refused, and the recruiter must already be an existing active user.
+        case 'GET /v2/admin/employers': {
+          result = (await one('SELECT core.admin_employer_overview_api($1,$2) AS data', callerIdentity())).data;
+          break;
+        }
+        case 'POST /v2/admin/employers/onboard': {
+          const b = body(['company_id', 'recruiter_user_id', 'company_name', 'approval_reference']);
+          const company = uuidValue(b.company_id, 'company id');
+          const recruiter = uuidValue(b.recruiter_user_id, 'recruiter user id');
+          const name = b.company_name === undefined || b.company_name === null || b.company_name === '' ? null : text(b.company_name, 200);
+          const reference = text(b.approval_reference, 120);
+          if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{2,119}$/.test(reference)) fail(400, 'Approval reference must be 3-120 characters: letters, digits, dot, underscore, colon, slash or dash');
+          try {
+            result = (await one('SELECT core.admin_onboard_employer_api($1,$2,$3::uuid,$4::uuid,$5,$6) AS data',
+              [...callerIdentity(), company, recruiter, name, reference])).data;
+          } catch (error) {
+            // The function's own messages are the useful ones here ("Recruiter must be an existing active shared
+            // user", "Self-enrolment is not allowed"): the administrator sees them as they are.
+            const status = { '42501': 403, '22023': 400 }[error.code];
+            if (status) fail(status, error.message);
+            throw error;
+          }
+          break;
+        }
         case 'GET /v2/b2b/admin/overview': {
           if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
           const pending = await all(`SELECT * FROM app.b2b_buyers WHERE status='pending' ORDER BY created_at DESC LIMIT $1`, [limit(50, 200)]);
@@ -796,8 +832,8 @@ export const ROUTES = Object.freeze([
   'POST /v2/b2b/suppliers', 'GET /v2/b2b/suppliers/{slug}/products', 'POST /v2/b2b/supplier/products',
   'PATCH /v2/b2b/supplier/products/{productId}', 'POST /v2/b2b/orders', 'GET /v2/b2b/orders',
   'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
+  'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard',
   'GET /v2/supplier/profile', 'PATCH /v2/supplier/profile', 'GET /v2/supplier/team', 'POST /v2/supplier/team',
   'PATCH /v2/supplier/team/{memberId}',
 ]);
-
 
