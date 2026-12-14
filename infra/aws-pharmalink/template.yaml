@@ -9,8 +9,9 @@ Parameters:
     Type: String
   ApiArtifactKey:
     Type: String
-  AuthorizerArtifactKey:
+  AuthorizerFunctionArn:
     Type: String
+    Description: ARN of the existing HTTP API request authorizer that validates MedS Hub tokens (authProvider/authSubject context)
   DbHost:
     Type: String
   DbName:
@@ -22,11 +23,6 @@ Parameters:
     Type: List<AWS::EC2::Subnet::Id>
   SecurityGroup:
     Type: AWS::EC2::SecurityGroup::Id
-  AppwriteEndpoint:
-    Type: String
-    AllowedPattern: 'https://.*'
-  AppwriteProject:
-    Type: String
   WebOrigin:
     Type: String
     Description: Exact Amplify/custom HTTPS origin, without trailing slash
@@ -51,17 +47,6 @@ Resources:
               - Effect: Allow
                 Action: rds-db:connect
                 Resource: !Sub arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DbResourceId}/pharmalink_api
-  AuthorizerRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal: {Service: lambda.amazonaws.com}
-            Action: sts:AssumeRole
-      ManagedPolicyArns:
-        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
   ApiFunction:
     Type: AWS::Lambda::Function
     Properties:
@@ -71,7 +56,6 @@ Resources:
       Code: {S3Bucket: !Ref ArtifactBucket, S3Key: !Ref ApiArtifactKey}
       Timeout: 25
       MemorySize: 256
-      ReservedConcurrentExecutions: 5
       VpcConfig:
         SubnetIds: !Ref Subnets
         SecurityGroupIds: [!Ref SecurityGroup]
@@ -81,28 +65,10 @@ Resources:
           DB_HOST: !Ref DbHost
           DB_NAME: !Ref DbName
           DB_USER: pharmalink_api
-  AuthorizerFunction:
-    Type: AWS::Lambda::Function
-    Properties:
-      Runtime: nodejs22.x
-      Handler: index.handler
-      Role: !GetAtt AuthorizerRole.Arn
-      Code: {S3Bucket: !Ref ArtifactBucket, S3Key: !Ref AuthorizerArtifactKey}
-      Timeout: 8
-      MemorySize: 128
-      Environment:
-        Variables:
-          APPWRITE_ENDPOINT: !Ref AppwriteEndpoint
-          APPWRITE_PROJECT: !Ref AppwriteProject
   ApiLogs:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /aws/lambda/${ApiFunction}
-      RetentionInDays: 30
-  AuthorizerLogs:
-    Type: AWS::Logs::LogGroup
-    Properties:
-      LogGroupName: !Sub /aws/lambda/${AuthorizerFunction}
       RetentionInDays: 30
   Api:
     Type: AWS::ApiGatewayV2::Api
@@ -123,7 +89,7 @@ Resources:
       EnableSimpleResponses: true
       AuthorizerResultTtlInSeconds: 0
       IdentitySource: ['$request.header.Authorization']
-      AuthorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthorizerFunction.Arn}/invocations
+      AuthorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthorizerFunctionArn}/invocations
   Integration:
     Type: AWS::ApiGatewayV2::Integration
     Properties:
@@ -188,6 +154,38 @@ Resources:
       Target: !Sub integrations/${Integration}
       AuthorizationType: CUSTOM
       AuthorizerId: !Ref Authorizer
+  CloseJob:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /pharmalink/jobs/{jobId}/close
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  ReopenJob:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /pharmalink/jobs/{jobId}/reopen
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  MyCompanies:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: GET /pharmalink/my-companies
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
+  CompanyJobs:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: GET /pharmalink/companies/{companyId}/jobs
+      Target: !Sub integrations/${Integration}
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Authorizer
   ApiPermission:
     Type: AWS::Lambda::Permission
     Properties:
@@ -199,7 +197,7 @@ Resources:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction
-      FunctionName: !Ref AuthorizerFunction
+      FunctionName: !Ref AuthorizerFunctionArn
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/authorizers/${Authorizer}
   Stage:
