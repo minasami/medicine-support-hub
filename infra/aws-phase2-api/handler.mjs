@@ -614,11 +614,23 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             return { product_id: product.id, name: product.name, unit: product.unit, pack_size: product.pack_size,
               unit_price_egp: unitPiasters / 100, quantity, line_total_egp: linePiasters / 100 };
           });
+          const noteText = text(b.note ?? '', 2000, { empty: true });
+          // A retried submit must never become a second order: the buyer presses Place order, the response is lost,
+          // they press again, and the supplier would ship twice and the ledger would count 2% twice. Lines are sorted so
+          // the same basket always fingerprints the same way, and one transaction-scoped advisory lock serialises
+          // two identical submits that arrive at the same moment.
+          const itemsJson = JSON.stringify(lines.slice().sort((a, b) => (a.product_id < b.product_id ? -1 : 1)));
+          await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+            [`${me}|${slug}|${itemsJson}|${noteText}`]);
+          const twin = await one(`SELECT * FROM app.supplier_orders
+            WHERE buyer_user_id=$1 AND company_slug=$2 AND items_json=$3::jsonb AND note=$4
+              AND status <> 'cancelled' AND created_at > now() - interval '10 minutes'
+            ORDER BY created_at DESC LIMIT 1`, [me, slug, itemsJson, noteText]);
+          if (twin) { result = toDoc(twin); status = 200; break; }
           const order = await one(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,
               items_json,subtotal_egp,commission_rate,note)
             VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`, [slug, me, buyer.buyer_type, buyer.org_name,
-            JSON.stringify(lines), subtotalPiasters / 100, supplier.commission_rate,
-            text(b.note ?? '', 2000, { empty: true })]);
+            itemsJson, subtotalPiasters / 100, supplier.commission_rate, noteText]);
           await db.query(`INSERT INTO app.supplier_order_events(order_id,actor_id,actor_role,from_status,to_status,commission_egp)
             VALUES($1,$2,'buyer','','placed',$3)`, [order.id, me, order.commission_egp]);
           result = toDoc(order); status = 201; break;
@@ -787,4 +799,5 @@ export const ROUTES = Object.freeze([
   'GET /v2/supplier/profile', 'PATCH /v2/supplier/profile', 'GET /v2/supplier/team', 'POST /v2/supplier/team',
   'PATCH /v2/supplier/team/{memberId}',
 ]);
+
 
