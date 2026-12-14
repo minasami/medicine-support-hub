@@ -172,7 +172,7 @@ const PharmalinkEmployersPage = lazy(() => import("@/pages/pharmalink-employers"
 const PharmalinkEmployerDesk = lazy(() => import("@/pages/pharmalink-employer-desk"));
 const AdminPharmalinkJobs = lazy(() => import("@/pages/admin-pharmalink-jobs"));
 const PHARMALINK_EMPLOYER_ON = pharmalinkEmployerEnabled();
-const PHARMALINK_AWS_ON = pharmalinkAwsEnabled();
+const PHARMALINK_AWS_ON = pharmalinkAwsEnabled;
 // B2B order-request pilot — new routes only, registered when VITE_B2B_PILOT_ENABLED=true.
 const B2BRegisterPage = lazy(() => import("@/pages/b2b-register"));
 const AdminB2BPage = lazy(() => import("@/pages/admin-b2b"));
@@ -234,7 +234,6 @@ const RelatedProductsPage = lazy(() => import("@/pages/related-products"));
 const AlternativesRoute = lazy(() => import("@/pages/alternatives-route"));
 const CombinationAnalyticsPage = lazy(() => import("@/pages/combination-analytics"));
 const AiMcpPage = lazy(() => import("@/pages/ai-mcp"));
-const McpOAuthPage = lazy(() => import("@/pages/mcp-oauth"));
 
 function PublicHome() {
   const state = useCompanySubdomain();
@@ -265,8 +264,6 @@ export function AppRouter() {
         <Route path="/contact" component={PublicInfoPage} />
         <Route path="/ai" component={AiMcpPage} />
         <Route path="/mcp" component={AiMcpPage} />
-        <Route path="/mcp-oauth" component={McpOAuthPage} />
-        <Route path="/mcp-oauth/" component={McpOAuthPage} />
         <Route path="/brand" component={BrandPage} />
         <Route path="/learn" component={LearningCenter} />
         <Route path="/journey" component={HealthcareJourney} />
