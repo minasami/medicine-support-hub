@@ -103,6 +103,20 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           if (!result) fail(403, 'Withdraw denied');
           break;
         }
+        case 'GET /pharmalink/my-companies': {
+          // The companies this caller may recruit for. Same helper the write routes use, so an employer
+          // only ever sees companies where they hold the pharmalink recruiter role.
+          result = (await db.query('SELECT id,name FROM core.companies WHERE pharmalink.can_recruit(id) ORDER BY name')).rows;
+          break;
+        }
+        case 'GET /pharmalink/companies/{companyId}/jobs': {
+          // An employer's own postings, closed ones included. RLS already limits job reads to companies
+          // the caller recruits for; the explicit check keeps the 403 honest when they recruit for none.
+          const company = uuid(event.pathParameters?.companyId);
+          await recruit(company);
+          result = (await db.query('SELECT id,company_id,title,description,status,created_at FROM pharmalink.jobs WHERE company_id=$1 ORDER BY created_at DESC,id LIMIT 200', [company])).rows;
+          break;
+        }
         default: fail(404, 'Route not found');
       }
       return response(status, { data: result });
