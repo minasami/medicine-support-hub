@@ -25,6 +25,10 @@ export function createPharmalinkClient(getToken: () => Promise<string>, options:
   }
   return {
     listJobs: (limit = 50) => request<Job[]>('GET', `/jobs?limit=${limit}`),
+    /** Companies this signed-in user may recruit for; empty for everyone else. */
+    listMyCompanies: () => request<Array<{ id: string; name: string }>>('GET', '/my-companies'),
+    /** The employer's own postings, closed ones included. */
+    listCompanyJobs: (companyId: string) => request<Job[]>('GET', `/companies/${encodeURIComponent(companyId)}/jobs`),
     publishVacancy: (job: Pick<Job, 'company_id' | 'title' | 'description'>) => request<Job>('POST', '/jobs', job),
     closeJob: (jobId: string) => request<Job>('PATCH', `/jobs/${encodeURIComponent(jobId)}`, { status: 'closed' }),
     reopenJob: (jobId: string) => request<Job>('PATCH', `/jobs/${encodeURIComponent(jobId)}`, { status: 'published' }),
