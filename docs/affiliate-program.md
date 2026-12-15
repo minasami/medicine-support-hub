@@ -50,7 +50,9 @@ orders) to get there. Worst case per hire: 1,000 EGP.
 - **Supplier**: the code binds to the supplier company when its representative claims it. The window from
   click to claim is 90 days. The binding is exclusive and lasts 12 months of that supplier's orders.
 - **Employer**: the code binds to an employer company that already exists in the platform's employer records
-  (`core.companies`), claimed by a confirmed member of it. The window is 180 days, because hiring takes longer.
+  (`core.companies`), claimed by a confirmed member of it. The module reads core through two SECURITY DEFINER
+  helpers (`core.company_exists`, `core.subject_is_member`, migration 006 in `infra/aws-core`); it never reads the
+  core tables directly, and there is no free-text employer path. The window is 180 days, because hiring takes longer.
   One affiliate per employer; each confirmed hire inside 12 months is paid.
 - **Self-referral is decided by the affiliate, not by whoever submits the claim.** If the affiliate is a
   representative, member or admin of the referred company, the claim is refused, and the same test runs again
@@ -77,10 +79,11 @@ orders) to get there. Worst case per hire: 1,000 EGP.
 - **Payment locks**: the payout locks the accruals it settles and updates them only if they are still unpaid,
   so two payments racing each other cannot spend the same money twice.
 - **Reversal claws back**: if the order behind an accrual is cancelled or refunded before payout, the accrual
-  is reversed. If it was already paid, a negative clawback row is written and nets off the next payout. The
+  is reversed. If it was already paid, a negative clawback row is written against that earning and nets off the
+  next payout; the paid row stops counting as paid, so the balance reads as the debt it is. The
   owner can also void a referral that has already earned, with the same effect.
 - A payout at or above 10,000 EGP, or an affiliate with more than 3 referrals in 30 days, is refused until an
-  administrator passes an explicit override.
+  administrator ticks the override on the payout screen and types why; the reason lands in the audit row.
 
 ## Abuse
 
