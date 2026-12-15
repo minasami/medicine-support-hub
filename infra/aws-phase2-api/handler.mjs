@@ -1449,12 +1449,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           break;
         }
         case 'POST /v2/admin/affiliates/{partnerId}/payouts': {
-          const b = body(['amount_egp', 'method', 'reference', 'note']);
+          // The review override is a real control, not a dead parameter: the screen sends it with the reason the
+          // administrator typed, and both land in the audit row.
+          const b = body(['amount_egp', 'method', 'reference', 'note', 'override_review', 'override_reason']);
           const id = docId(p.partnerId, 'affiliate id');
           try {
-            result = toDoc(await one(`SELECT * FROM app.affiliate_pay($1,$2,$3,$4,$5)`, [id,
+            result = toDoc(await one(`SELECT * FROM app.affiliate_pay($1,$2,$3,$4,$5,$6,$7)`, [id,
               num(b.amount_egp, { min: 0.01 }), text(b.method, 40), text(b.reference, 120),
-              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
+              b.note === undefined || b.note === '' ? null : text(b.note, 500),
+              b.override_review === true,
+              b.override_reason === undefined || b.override_reason === '' ? null : text(b.override_reason, 500)]));
             status = 201;
           } catch (error) {
             const mapped = { '42501': 403, '22023': 400 }[error.code];
