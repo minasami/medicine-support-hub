@@ -112,16 +112,20 @@ CREATE TABLE app.affiliate_earnings (
   status text NOT NULL DEFAULT 'accrued' CHECK (status IN ('accrued','payable','paid','reversed')),
   hold_until timestamptz NOT NULL,
   payout_id app.doc_id,
+  -- A clawback names the paid earning it takes back, so two paid earnings on one collection cannot collide.
+  clawback_of app.doc_id REFERENCES app.affiliate_earnings(id) ON DELETE RESTRICT,
   reversed_at timestamptz,
   reversal_reason text CHECK (reversal_reason IS NULL OR length(reversal_reason) <= 500),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT affiliate_earnings_once UNIQUE (collection_id, partner_id, kind),
+  CONSTRAINT affiliate_earnings_clawback_shape CHECK ((kind = 'clawback') = (clawback_of IS NOT NULL)),
   CONSTRAINT affiliate_earnings_paid_shape CHECK (status <> 'paid' OR payout_id IS NOT NULL),
   CONSTRAINT affiliate_earnings_reversed_shape CHECK (status <> 'reversed' OR reversed_at IS NOT NULL)
 );
 CREATE TRIGGER touch BEFORE UPDATE ON app.affiliate_earnings FOR EACH ROW EXECUTE FUNCTION app.touch();
 CREATE INDEX affiliate_earnings_partner ON app.affiliate_earnings (partner_id, created_at DESC);
+CREATE UNIQUE INDEX affiliate_earnings_one_clawback ON app.affiliate_earnings (clawback_of) WHERE clawback_of IS NOT NULL;
 
 CREATE TABLE app.affiliate_payouts (
   id app.doc_id PRIMARY KEY DEFAULT app.new_id(),
@@ -182,7 +186,8 @@ CREATE FUNCTION app.affiliate_balance(p_partner app.doc_id)
   SELECT
     coalesce(sum(e.amount_egp) FILTER (WHERE e.status = 'accrued'), 0),
     coalesce(sum(e.amount_egp) FILTER (WHERE e.status = 'accrued' AND e.hold_until <= now()), 0),
-    coalesce(sum(e.amount_egp) FILTER (WHERE e.status = 'paid'), 0),
+    -- Money that was paid and then clawed back is not "paid" any more: the clawback row carries the debt.
+    coalesce(sum(e.amount_egp) FILTER (WHERE e.status = 'paid' AND e.reversed_at IS NULL), 0),
     coalesce(sum(e.amount_egp) FILTER (WHERE e.status = 'reversed'), 0)
   FROM app.affiliate_earnings e
   WHERE e.partner_id = p_partner
@@ -250,7 +255,6 @@ DECLARE
   partner app.affiliate_partners%ROWTYPE;
   row app.affiliate_referrals%ROWTYPE;
   days int;
-  employer_exists boolean := to_regclass('core.companies') IS NOT NULL;
 BEGIN
   IF actor IS NULL THEN
     RAISE EXCEPTION 'Sign in first' USING ERRCODE = '42501';
@@ -307,25 +311,19 @@ BEGIN
       RAISE EXCEPTION 'The affiliate already works for that pharmacy' USING ERRCODE = '22023';
     END IF;
   ELSE
-    -- An employer referral points at a real employer company the platform already knows, and only that company
-    -- can claim it. No free-text employer names, and never the affiliate's own company.
-    IF employer_exists THEN
-      IF NOT EXISTS (SELECT FROM core.companies c WHERE c.id::text = subject_id_in) THEN
-        RAISE EXCEPTION 'No such employer company: %', subject_id_in USING ERRCODE = '22023';
-      END IF;
-      IF NOT (EXISTS (SELECT FROM core.memberships m
-                       WHERE m.company_id::text = subject_id_in AND m.user_id = actor
-                         AND m.status = 'confirmed' AND m.revoked_at IS NULL)
-              OR (app.is_b2b_admin() AND source_in = 'manual')) THEN
-        RAISE EXCEPTION 'Only a member of that employer can claim it' USING ERRCODE = '42501';
-      END IF;
-      IF EXISTS (SELECT FROM core.memberships m
-                  WHERE m.company_id::text = subject_id_in AND m.user_id = partner.user_id
-                    AND m.status = 'confirmed' AND m.revoked_at IS NULL) THEN
-        RAISE EXCEPTION 'The affiliate already works for that employer' USING ERRCODE = '22023';
-      END IF;
-    ELSIF NOT (app.is_b2b_admin() AND source_in = 'manual') THEN
-      RAISE EXCEPTION 'Employer referrals need an employer company record' USING ERRCODE = '22023';
+    -- An employer referral points at a real employer company the platform already knows, claimed by one of its
+    -- own members, and never by the affiliate. There is no free-text path: without a company row this refuses.
+    IF subject_id_in !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
+      RAISE EXCEPTION 'An employer referral needs an employer company id' USING ERRCODE = '22023';
+    END IF;
+    IF NOT core.company_exists(subject_id_in::uuid) THEN
+      RAISE EXCEPTION 'No such employer company: %', subject_id_in USING ERRCODE = '22023';
+    END IF;
+    IF NOT (core.subject_is_member(actor, subject_id_in::uuid) OR (app.is_b2b_admin() AND source_in = 'manual')) THEN
+      RAISE EXCEPTION 'Only a member of that employer can claim it' USING ERRCODE = '42501';
+    END IF;
+    IF core.subject_is_member(partner.user_id, subject_id_in::uuid) THEN
+      RAISE EXCEPTION 'The affiliate already works for that employer' USING ERRCODE = '22023';
     END IF;
   END IF;
 
@@ -504,7 +502,8 @@ END $$;
 -- Pays only money that has cleared its hold, only in whole accruals, and records the reference the owner paid with.
 -- The rows it settles are locked, so two payments racing each other cannot spend the same accrual twice.
 CREATE FUNCTION app.affiliate_pay(p_partner app.doc_id, p_amount numeric, p_method text, p_reference text,
-                                  p_note text DEFAULT NULL, p_override_review boolean DEFAULT false)
+                                  p_note text DEFAULT NULL, p_override_review boolean DEFAULT false,
+                                  p_override_reason text DEFAULT NULL)
   RETURNS app.affiliate_payouts
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -519,6 +518,7 @@ DECLARE
   payout app.affiliate_payouts%ROWTYPE;
   recent_referrals int;
   bad_referral text;
+  override_reason_in text;
 BEGIN
   IF actor IS NULL OR NOT app.is_b2b_admin() THEN
     RAISE EXCEPTION 'Only a platform admin can pay an affiliate' USING ERRCODE = '42501';
@@ -556,6 +556,13 @@ BEGIN
     RAISE EXCEPTION 'This payout needs review first (% EGP payable, % referrals in 30 days)', payable_total, recent_referrals
       USING ERRCODE = '22023';
   END IF;
+  -- An override is a decision someone makes on the record, so it needs a reason with it. The payout note counts
+  -- as one, so a caller that already explained itself is not asked twice.
+  override_reason_in := coalesce(nullif(btrim(coalesce(p_override_reason, '')), ''),
+                                 nullif(btrim(coalesce(p_note, '')), ''));
+  IF coalesce(p_override_review, false) AND override_reason_in IS NULL THEN
+    RAISE EXCEPTION 'A review override needs a reason' USING ERRCODE = '22023';
+  END IF;
 
   -- The self-referral rule is checked again here: an attribution that slipped through never becomes money.
   SELECT r.subject_id INTO bad_referral
@@ -570,19 +577,15 @@ BEGIN
           OR (r.subject_type = 'pharmacy' AND EXISTS (SELECT FROM app.pharmacy_members pm
                          WHERE pm.pharmacy_id = r.subject_id AND pm.user_id = p.user_id AND pm.status = 'confirmed')))
    LIMIT 1;
-  -- The employer half is dynamic: the employer schema is optional here, and a static reference to it would fail
-  -- to plan on a database that has no core schema at all.
-  IF bad_referral IS NULL AND to_regclass('core.memberships') IS NOT NULL THEN
-    EXECUTE $q$
-      SELECT r.subject_id FROM app.affiliate_earnings e
-        JOIN app.affiliate_referrals r ON r.id = e.referral_id
-        JOIN app.affiliate_partners p ON p.id = e.partner_id
-       WHERE e.partner_id = $1 AND e.status = 'accrued' AND e.hold_until <= now()
-         AND r.subject_type = 'employer'
-         AND EXISTS (SELECT FROM core.memberships cm
-                      WHERE cm.company_id::text = r.subject_id AND cm.user_id = p.user_id
-                        AND cm.status = 'confirmed' AND cm.revoked_at IS NULL)
-       LIMIT 1$q$ INTO bad_referral USING p_partner;
+  IF bad_referral IS NULL THEN
+    SELECT r.subject_id INTO bad_referral
+      FROM app.affiliate_earnings e
+      JOIN app.affiliate_referrals r ON r.id = e.referral_id
+      JOIN app.affiliate_partners p ON p.id = e.partner_id
+     WHERE e.partner_id = p_partner AND e.status = 'accrued' AND e.hold_until <= now()
+       AND r.subject_type = 'employer'
+       AND core.subject_is_member(p.user_id, r.subject_id::uuid)
+     LIMIT 1;
   END IF;
   IF bad_referral IS NOT NULL THEN
     RAISE EXCEPTION 'Referral % is a self-referral; void it before paying', bad_referral USING ERRCODE = '22023';
@@ -617,7 +620,10 @@ BEGIN
   END IF;
 
   INSERT INTO app.affiliate_audit (entity, entity_id, action, after_json, actor_id)
-  VALUES ('payout', payout.id, 'pay', to_jsonb(payout), actor);
+  VALUES ('payout', payout.id, 'pay',
+          to_jsonb(payout) || jsonb_build_object('review_override', coalesce(p_override_review, false),
+                                                 'override_reason', override_reason_in),
+          actor);
   RETURN payout;
 END $$;
 
@@ -651,9 +657,9 @@ BEGIN
       -- Already paid: keep the row as paid, and take the money back out of the next payout.
       UPDATE app.affiliate_earnings SET reversed_at = now(), reversal_reason = p_reason WHERE id = earn.id;
       INSERT INTO app.affiliate_earnings (partner_id, referral_id, collection_id, kind, basis_egp, rate, amount_egp,
-          status, hold_until)
-      VALUES (earn.partner_id, earn.referral_id, p_collection, 'clawback', earn.basis_egp, NULL, -earn.amount_egp, 'accrued', now())
-      ON CONFLICT (collection_id, partner_id, kind) DO NOTHING;
+          status, hold_until, clawback_of)
+      VALUES (earn.partner_id, earn.referral_id, p_collection, 'clawback', earn.basis_egp, NULL, -earn.amount_egp, 'accrued', now(), earn.id)
+      ON CONFLICT (clawback_of) WHERE clawback_of IS NOT NULL DO NOTHING;
     END IF;
     n := n + 1;
   END LOOP;
@@ -707,9 +713,9 @@ BEGIN
          WHERE id = earn.id;
       ELSE
         INSERT INTO app.affiliate_earnings (partner_id, referral_id, collection_id, kind, basis_egp, rate, amount_egp,
-            status, hold_until)
-        VALUES (earn.partner_id, earn.referral_id, earn.collection_id, 'clawback', earn.basis_egp, NULL, -earn.amount_egp, 'accrued', now())
-        ON CONFLICT (collection_id, partner_id, kind) DO NOTHING;
+            status, hold_until, clawback_of)
+        VALUES (earn.partner_id, earn.referral_id, earn.collection_id, 'clawback', earn.basis_egp, NULL, -earn.amount_egp, 'accrued', now(), earn.id)
+        ON CONFLICT (clawback_of) WHERE clawback_of IS NOT NULL DO NOTHING;
       END IF;
     END LOOP;
   END IF;
@@ -838,6 +844,7 @@ CREATE POLICY referred_read ON app.affiliate_collections FOR SELECT TO app_api
   USING (EXISTS (SELECT FROM app.affiliate_referrals r
                   JOIN app.affiliate_partners p ON p.id = r.partner_id
                  WHERE p.user_id = app.actor()
+                   AND r.status = 'qualified'
                    AND r.subject_type = app.affiliate_collections.subject_type
                    AND lower(r.subject_id) = lower(app.affiliate_collections.subject_id)));
 CREATE POLICY self_or_admin ON app.affiliate_earnings FOR SELECT TO app_api
@@ -856,7 +863,7 @@ REVOKE ALL ON FUNCTION app.affiliate_settings_row(), app.affiliate_new_code(), a
   app.affiliate_attribute(text, text, text, text, text),
   app.affiliate_record_collection(text, text, text, text, numeric, numeric, timestamptz, text),
   app.affiliate_reverse_collection(app.doc_id, text),
-  app.affiliate_pay(app.doc_id, numeric, text, text, text, boolean),
+  app.affiliate_pay(app.doc_id, numeric, text, text, text, boolean, text),
   app.affiliate_decide(app.doc_id, text, text),
   app.affiliate_set_settings(boolean, numeric, numeric, int, numeric, numeric, int, int, int, int, numeric, numeric, numeric, text),
   app.affiliate_set_partner(app.doc_id, text, text, text, text)
@@ -868,11 +875,15 @@ GRANT EXECUTE ON FUNCTION app.affiliate_balance(app.doc_id), app.affiliate_join(
   app.affiliate_attribute(text, text, text, text, text),
   app.affiliate_record_collection(text, text, text, text, numeric, numeric, timestamptz, text),
   app.affiliate_reverse_collection(app.doc_id, text),
-  app.affiliate_pay(app.doc_id, numeric, text, text, text, boolean),
+  app.affiliate_pay(app.doc_id, numeric, text, text, text, boolean, text),
   app.affiliate_decide(app.doc_id, text, text),
   app.affiliate_set_settings(boolean, numeric, numeric, int, numeric, numeric, int, int, int, int, numeric, numeric, numeric, text),
   app.affiliate_set_partner(app.doc_id, text, text, text, text)
   TO app_api;
 
+-- The employer half reads the platform's own company records. The migrating role owns core, so it grants this
+-- module exactly the narrow read it needs - and if it does not own core this fails loudly, which is what we want:
+-- a silent skip would reopen the free-text employer path.
 RESET ROLE;
+-- The two core helpers this module calls are granted in infra/aws-core/migrations/006-affiliate-core-access.sql.
 COMMIT;
