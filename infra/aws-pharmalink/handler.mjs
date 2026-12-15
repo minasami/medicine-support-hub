@@ -93,7 +93,17 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           const cover = text(b.cover_note, 20000, true);
           const job = (await db.query("SELECT id,company_id FROM pharmalink.jobs WHERE id=$1 AND status='published'", [jobId])).rows[0];
           if (!job) fail(404, 'Job not found');
-          result = (await db.query('INSERT INTO pharmalink.applications(job_id,company_id,applicant_id,cover_note) VALUES($1,$2,$3,$4) RETURNING *', [jobId, job.company_id, actor, cover])).rows[0];
+          // The applicant shares their name and email with the employer by applying. Both are read from the
+          // caller's own rows (the profile's self-only policy and their core.users row), never for anyone else.
+          // The profile table lives in the phase-2 schema, which a pharmalink-only database does not have, so
+          // the column is chosen before the statement is planned rather than with a CASE inside it.
+          const hasProfiles = (await db.query("SELECT to_regclass('app.user_profiles') AS t")).rows[0].t;
+          const me = (await db.query(
+            `SELECT (SELECT email FROM core.users WHERE id=$1) AS email,
+                    ${hasProfiles ? '(SELECT p.display_name FROM app.user_profiles p JOIN core.users u ON u.auth_subject = p.user_id WHERE u.id=$1)' : 'NULL::text'} AS display_name`,
+            [actor])).rows[0];
+          result = (await db.query('INSERT INTO pharmalink.applications(job_id,company_id,applicant_id,cover_note,applicant_name,applicant_email) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
+            [jobId, job.company_id, actor, cover, me?.display_name ?? null, me?.email ?? null])).rows[0];
           status = 201; break;
         }
         case 'GET /pharmalink/jobs/{jobId}/applications': {
