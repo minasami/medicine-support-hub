@@ -70,6 +70,12 @@ function siteOrigin(): string {
   });
 }
 
+// Native Cognito (Google) return path. Google refuses OAuth inside a WebView, so the
+// hosted UI opens in a Custom Tab and comes back through the app's own scheme; the
+// deep-link listener in bootstrap() turns that back into /auth/callback in this WebView.
+const NATIVE_COGNITO_SCHEME = "com.medicinesupporthub.app:";
+const NATIVE_COGNITO_REDIRECT_URI = "com.medicinesupporthub.app://auth/callback";
+
 // Module-level so duplicate appUrlOpen / getLaunchUrl deliveries share one exchange.
 const oauthCompletionGuard = createOAuthCompletionGuard<SupabaseSession>();
 // Local-fallback dataset, loaded on demand by the fallback paths below (all inside tryAppwriteFetch)
@@ -1271,6 +1277,38 @@ export function PatientAuthProvider({
     let cancelled = false;
 
     async function bootstrap() {
+      // Native Cognito return from the Custom Tab. Registered for every backend except
+      // Appwrite, whose own scheme and listener are handled further down and must not
+      // be shadowed here.
+      if (isNativePlatform() && authBackend() !== "appwrite") {
+        try {
+          const { App } = await import("@capacitor/app");
+          const handleCognitoDeepLink = async (url: string) => {
+            let parsed: URL;
+            try {
+              parsed = new URL(url);
+            } catch {
+              return;
+            }
+            if (parsed.protocol !== NATIVE_COGNITO_SCHEME || parsed.host !== "auth") return;
+            if (!parsed.pathname.startsWith("/callback")) return;
+            try {
+              const { Browser } = await import("@capacitor/browser");
+              await Browser.close();
+            } catch {}
+            window.location.replace(`/auth/callback${parsed.search}`);
+          };
+          const sub = await App.addListener("appUrlOpen", (event) => {
+            void handleCognitoDeepLink(event.url);
+          });
+          (window as any).__mshCognitoAppUrlSub = sub;
+          const launch = await App.getLaunchUrl();
+          if (launch?.url) {
+            await handleCognitoDeepLink(launch.url);
+            return;
+          }
+        } catch {}
+      }
       if (!appwriteClient) {
         await recoverSession();
         return;
@@ -1352,6 +1390,11 @@ export function PatientAuthProvider({
       if (sub?.remove) {
         void sub.remove();
         delete (window as any).__mshOauthAppUrlSub;
+      }
+      const cognitoSub = (window as any).__mshCognitoAppUrlSub;
+      if (cognitoSub?.remove) {
+        void cognitoSub.remove();
+        delete (window as any).__mshCognitoAppUrlSub;
       }
     };
   }, []);
@@ -1552,7 +1595,19 @@ export function PatientAuthProvider({
       try {
         const state = newOAuthState();
         saveOAuthState(oauthStateStorage, state);
-        window.location.assign(authSession.hostedSignInUrl(callbackRedirectUri(window.location.origin), state, "Google"));
+        // Native: Google rejects a WebView user agent, so open the hosted UI in a Custom
+        // Tab and let the app scheme bring the code back to the listener in bootstrap().
+        const native = isNativePlatform();
+        const redirectUri = native
+          ? NATIVE_COGNITO_REDIRECT_URI
+          : callbackRedirectUri(window.location.origin);
+        const hostedUrl = authSession.hostedSignInUrl(redirectUri, state, "Google");
+        if (native) {
+          const { Browser } = await import("@capacitor/browser");
+          await Browser.open({ url: hostedUrl });
+        } else {
+          window.location.assign(hostedUrl);
+        }
       } catch {
         window.location.assign(
           `/patient-auth?mode=signin&next=${encodeURIComponent(dest)}&oauth=unavailable`,
