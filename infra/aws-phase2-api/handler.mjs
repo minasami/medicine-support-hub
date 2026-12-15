@@ -1287,8 +1287,12 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           const balance = await one(`SELECT * FROM app.affiliate_balance($1)`, [partner.id]);
           const referrals = await all(`SELECT * FROM app.affiliate_referrals WHERE partner_id=$1
             ORDER BY attributed_at DESC LIMIT 100`, [partner.id]);
+          // The ledger never shows a blank source: an activation bonus and a clawback both name the company and
+          // the transaction they came from, even when the referral row itself carried no name.
           const earnings = await all(`SELECT e.id, e.kind, e.basis_egp, e.rate, e.amount_egp, e.status, e.hold_until,
-              e.created_at, c.source_type, c.source_id, c.collected_at, r.subject_type, r.subject_id, r.subject_name
+              e.created_at, c.source_type, c.source_id, c.collected_at, r.subject_type,
+              coalesce(r.subject_id, c.subject_id) AS subject_id,
+              coalesce(r.subject_name, r.subject_id, c.subject_id) AS subject_name
             FROM app.affiliate_earnings e LEFT JOIN app.affiliate_collections c ON c.id=e.collection_id
             LEFT JOIN app.affiliate_referrals r ON r.id=e.referral_id
             WHERE e.partner_id=$1 ORDER BY e.created_at DESC LIMIT 100`, [partner.id]);
