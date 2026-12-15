@@ -25,6 +25,16 @@ Parameters:
     Type: CommaDelimitedList
     Default: 'https://medshub.tech/,https://www.medshub.tech/,https://medicinesupport.app/,http://localhost:5173/'
   DomainPrefix: {Type: String, Default: '', Description: 'Hosted UI domain prefix, needed only for Google sign-in. Empty = none.'}
+  AuthDomain:
+    Type: String
+    Default: ''
+    Description: >-
+      Custom hosted-UI domain, e.g. auth.medshub.tech. Needs AuthCertificateArn. Empty = no custom domain. It coexists with
+      DomainPrefix, so the amazoncognito.com URL keeps working as a fallback.
+  AuthCertificateArn:
+    Type: String
+    Default: ''
+    Description: 'ACM certificate ARN for AuthDomain, in the pool region. Required when AuthDomain is set.'
   PreSignUpLambdaArn:
     Type: String
     Default: ''
@@ -41,6 +51,7 @@ Conditions:
   UseSes: !Not [!Equals [!Ref SesFromAddress, '']]
   UseGoogle: !And [!Not [!Equals [!Ref GoogleClientId, '']], !Not [!Equals [!Ref GoogleClientSecret, '']]]
   UseDomain: !Not [!Equals [!Ref DomainPrefix, '']]
+  UseCustomDomain: !And [!Not [!Equals [!Ref AuthDomain, '']], !Not [!Equals [!Ref AuthCertificateArn, '']]]
   UsePreSignUp: !Not [!Equals [!Ref PreSignUpLambdaArn, '']]
   UseCustomMessage: !Not [!Equals [!Ref CustomMessageLambdaArn, '']]
   UseAnyTrigger: !Or [!Condition UsePreSignUp, !Condition UseCustomMessage]
@@ -127,7 +138,15 @@ Resources:
     Type: AWS::Cognito::UserPoolDomain
     Condition: UseDomain
     Properties: {UserPoolId: !Ref UserPool, Domain: !Ref DomainPrefix}
+  CustomAuthDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Condition: UseCustomDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Ref AuthDomain
+      CustomDomainConfig: {CertificateArn: !Ref AuthCertificateArn}
 Outputs:
   UserPoolId: {Value: !Ref UserPool, Description: 'CognitoUserPoolId parameter of meds-hub-phase2-api'}
   WebClientId: {Value: !Ref WebClient, Description: 'CognitoClientIds parameter of meds-hub-phase2-api'}
+  AuthDomainUrl: {Value: !If [UseCustomDomain, !Sub 'https://${AuthDomain}', ''], Description: 'VITE_COGNITO_DOMAIN for the web build'}
   UserPoolArn: {Value: !GetAtt UserPool.Arn}
