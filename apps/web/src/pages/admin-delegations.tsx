@@ -79,7 +79,7 @@ export default function AdminDelegations() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function run(path: string, method: string, body?: Record<string, unknown>) {
+  async function run(path: string, method: "POST" | "PUT" | "DELETE", body?: Record<string, unknown>) {
     setError(null); setSaved(null);
     try {
       await phase2().request(path, { method, body });
@@ -188,8 +188,8 @@ export default function AdminDelegations() {
                 {delegate.is_active ? t("Suspend", "إيقاف") : t("Reactivate", "إعادة التفعيل")}
               </Button>
               <p className="text-xs text-muted-foreground">
-                {t(`In force: up to ${(delegate.limits.max_percent * 100).toFixed(2)}%`,
-                   `الساري: حتى ${(delegate.limits.max_percent * 100).toFixed(2)}%`)}
+                {t(`In force: up to ${(Number(delegate.limits.max_percent) * 100).toFixed(2)}%`,
+                   `الساري: حتى ${(Number(delegate.limits.max_percent) * 100).toFixed(2)}%`)}
                 {delegate.limits.can_set_waived && ` · ${t("may waive", "يمكنه الإعفاء")}`}
                 {delegate.limits.can_set_caps && ` · ${t("may set caps", "يمكنه وضع حدود")}`}
                 {delegate.limits.can_set_trial && ` · ${t("may set trials", "يمكنه وضع تجارب")}`}
