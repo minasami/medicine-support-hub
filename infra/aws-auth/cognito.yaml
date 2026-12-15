@@ -20,10 +20,10 @@ Parameters:
   GoogleClientSecret: {Type: String, Default: '', NoEcho: true}
   CallbackUrls:
     Type: CommaDelimitedList
-    Default: 'https://medicinesupport.app/auth/callback,http://localhost:5173/auth/callback'
+    Default: 'https://medshub.tech/auth/callback,https://www.medshub.tech/auth/callback,https://medicinesupport.app/auth/callback,http://localhost:5173/auth/callback'
   LogoutUrls:
     Type: CommaDelimitedList
-    Default: 'https://medicinesupport.app/,http://localhost:5173/'
+    Default: 'https://medshub.tech/,https://www.medshub.tech/,https://medicinesupport.app/,http://localhost:5173/'
   DomainPrefix: {Type: String, Default: '', Description: 'Hosted UI domain prefix, needed only for Google sign-in. Empty = none.'}
   PreSignUpLambdaArn:
     Type: String
@@ -120,7 +120,9 @@ Resources:
       ProviderName: Google
       ProviderType: Google
       ProviderDetails: {client_id: !Ref GoogleClientId, client_secret: !Ref GoogleClientSecret, authorize_scopes: 'openid email profile'}
-      AttributeMapping: {email: email}
+      # email_verified: Google returns it verified and Cognito does not set it on its own for federated users,
+      # so without this mapping every Google user arrives with email_verified=false.
+      AttributeMapping: {email: email, email_verified: email_verified, username: sub}
   HostedDomain:
     Type: AWS::Cognito::UserPoolDomain
     Condition: UseDomain
