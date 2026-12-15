@@ -7,6 +7,17 @@ customHeaders:
     headers:
       - key: Cache-Control
         value: 'public, max-age=31536000, immutable'
+  # The HTML entry point is what points a browser at the hashed bundles. It must never be served from a cache,
+  # or a reload can keep running an older bundle whose code is no longer safe (for example one that still calls
+  # a retired backend). Hashed files under /assets stay immutable; the document that names them does not.
+  - pattern: '/index.html'
+    headers:
+      - key: Cache-Control
+        value: 'no-store, must-revalidate'
+  - pattern: '/'
+    headers:
+      - key: Cache-Control
+        value: 'no-store, must-revalidate'
   - pattern: '/.well-known/apple-app-site-association'
     headers:
       - key: Content-Type
