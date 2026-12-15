@@ -7,7 +7,7 @@ export type Job = { id: string; company_id: string; title: string; description: 
 /** The employer's own company, with the status an administrator gives it: 'pending' until verified. */
 export type MyCompany = { id: string; name: string; status: 'pending' | 'verified' | 'suspended' | 'closed' };
 export type ReviewStatus = 'reviewing' | 'shortlisted' | 'rejected';
-export type Application = { id: string; job_id: string; company_id: string; applicant_id: string; cover_note: string; status: 'submitted' | ReviewStatus | 'withdrawn'; reviewed_by: string | null; created_at: string; updated_at: string };
+export type Application = { id: string; job_id: string; company_id: string; applicant_id: string; applicant_name?: string | null; applicant_email?: string | null; cover_note: string; status: 'submitted' | ReviewStatus | 'withdrawn'; reviewed_by: string | null; created_at: string; updated_at: string };
 export function createPharmalinkClient(getToken: () => Promise<string>, options: {
   enabled?: boolean; baseUrl?: string; fetchImpl?: typeof fetch;
 } = {}) {

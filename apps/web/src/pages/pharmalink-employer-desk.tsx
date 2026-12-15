@@ -393,7 +393,8 @@ export default function PharmalinkEmployerDeskPage() {
                             rows.map(row => (
                               <div key={row.id} className="rounded border p-2 text-sm">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="font-mono text-xs">{row.applicant_id}</span>
+                                  <span className="font-medium">{row.applicant_name || t("Applicant", "متقدم")}</span>
+                                  {row.applicant_email ? <span className="text-xs text-muted-foreground">{row.applicant_email}</span> : null}
                                   <div className="flex items-center gap-2">
                                     <Badge variant="secondary">{row.status}</Badge>
                                     <Button
