@@ -178,6 +178,7 @@ export default function AdminCommissions() {
                 key={`master-${data.master?.updated_at ?? "new"}`}
                 rule={data.master}
                 allowInherit={false}
+                showRate={false}
                 runningLabel={t("Running: each seller's rule or default applies", "تعمل: تُطبق قاعدة كل بائع أو القاعدة الافتراضية")}
                 stoppedLabel={t("Stopped: nothing is charged anywhere", "موقوفة: لا تُحصّل أي عمولة في أي مكان")}
                 onSave={body => save("platform", "all", body)}
@@ -519,9 +520,11 @@ function SellerRuleForm({ rule, kind, onSave }: {
   );
 }
 
-function PlatformRuleForm({ rule, allowInherit, runningLabel, stoppedLabel, onSave }: {
+function PlatformRuleForm({ rule, allowInherit, showRate = true, runningLabel, stoppedLabel, onSave }: {
   rule: Rule | null;
   allowInherit: boolean;
+  /** The master row is a switch, not a rate: printing a rate beside it would read as one. */
+  showRate?: boolean;
   runningLabel: string;
   stoppedLabel: string;
   onSave: (body: Record<string, unknown>) => Promise<void>;
@@ -574,9 +577,11 @@ function PlatformRuleForm({ rule, allowInherit, runningLabel, stoppedLabel, onSa
             {allowInherit && <option value="inherit">{t("Inherit", "اتباع")}</option>}
           </select>
         </div>
-        <div className="pb-2 text-sm text-muted-foreground">
-          {t("Now", "الآن")}: <strong>{mode === "waived" ? t("nothing charged", "لا شيء") : rateText(type, type === "percentage" ? Number(percent) / 100 : Number(amount))}</strong>
-        </div>
+        {showRate && (
+          <div className="pb-2 text-sm text-muted-foreground">
+            {t("Now", "الآن")}: <strong>{mode === "waived" ? t("nothing charged", "لا شيء") : rateText(type, type === "percentage" ? Number(percent) / 100 : Number(amount))}</strong>
+          </div>
+        )}
       </div>
       {mode === "custom" && (
         <RateFields type={type} setType={setType} percent={percent} setPercent={setPercent}
