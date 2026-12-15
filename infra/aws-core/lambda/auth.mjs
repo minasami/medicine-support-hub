@@ -35,7 +35,9 @@ export async function withActor(pool, event, work) {
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
-    const { rows } = await db.query('SELECT core.resolve_user($1,$2) AS id', [identity.provider, identity.subject]);
+    // First touch: a verified identity gets its core.users row here, so a brand-new account can use the
+    // module at all. This creates no membership, no role and no company - those keep their own rules.
+    const { rows } = await db.query('SELECT core.provision_user($1,$2) AS id', [identity.provider, identity.subject]);
     const actor = rows[0]?.id;
     if (!actor) throw new HttpError(403, 'Active shared user required');
     await db.query("SELECT set_config('msh.user_id',$1,true)", [actor]);
