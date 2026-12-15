@@ -34,6 +34,12 @@ export const ADMIN_NAV: AdminNavItem[] = withoutDeadAdminMarketplace([
     badge: "Claims",
   },
   {
+    href: "/admin/commissions",
+    label: "Commissions",
+    description: "Seller rates, trials, caps and the commission actually recorded",
+    category: "operations",
+  },
+  {
     href: "/admin/sellout",
     label: "Sell-out insights",
     description: "Brand unit mix, returns, ranked accounts (no names)",
