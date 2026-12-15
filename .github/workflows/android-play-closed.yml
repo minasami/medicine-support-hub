@@ -394,7 +394,11 @@ jobs:
         run: |
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
           echo "### Play upload" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Tracks:** \`${INTERNAL_TRACK}\` + \`${CLOSED_TRACK}\` (status: completed)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ github.event.inputs.publish_closed }}" = "true" ]; then
+            echo "- **Tracks:** \`${INTERNAL_TRACK}\` + \`${CLOSED_TRACK}\` (status: completed)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- **Tracks:** \`${INTERNAL_TRACK}\` only (status: completed)" >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "- **Package:** \`${PACKAGE_NAME}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Release:** ${VERSION_NAME} (${VERSION_CODE})" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Play Console account:** octoberservice1@gmail.com" >> "$GITHUB_STEP_SUMMARY"
