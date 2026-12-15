@@ -546,11 +546,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           if (!slug) fail(400, 'A company name or slug is required');
           const rate = b.commission_rate === undefined ? 0.02 : num(b.commission_rate, { min: 0 });
           if (rate > 0.5) fail(400, 'commission_rate must be 50% or less');
-          result = toDoc(await one(`INSERT INTO app.supplier_profiles(company_slug,company_name,commission_rate,is_orderable)
+          const profile = toDoc(await one(`INSERT INTO app.supplier_profiles(company_slug,company_name,commission_rate,is_orderable)
             VALUES($1,$2,$3,$4)
             ON CONFLICT (company_slug) DO UPDATE SET company_name=EXCLUDED.company_name,
               commission_rate=EXCLUDED.commission_rate, is_orderable=EXCLUDED.is_orderable RETURNING *`,
             [slug, text(b.company_name ?? slug, 200), rate, b.is_orderable !== false]), 'company_slug');
+          // A rate typed on this screen is that supplier's commission rule. Writing it through the audited
+          // function keeps one source of truth: the commissions screen and this form can never disagree.
+          await one(`SELECT app.set_commission_rule('supplier',$1,true,'percentage',$2,NULL,NULL,NULL,NULL,now(),$3)`,
+            [slug, rate, 'Set from the supplier screen']);
+          result = profile;
           status = 201; break;
         }
         case 'GET /v2/b2b/suppliers/{slug}/products': {
@@ -598,7 +603,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           if (!buyer) fail(403, 'Register your pharmacy or warehouse before ordering');
           if (buyer.status !== 'verified') fail(403, 'Your pharmacy or warehouse registration is still being reviewed');
           const slug = slugOf(b.company_slug);
-          const supplier = await one(`SELECT commission_rate FROM app.supplier_profiles WHERE company_slug=$1 AND is_orderable`, [slug]);
+          const supplier = await one(`SELECT 1 AS ok FROM app.supplier_profiles WHERE company_slug=$1 AND is_orderable`, [slug]);
           if (!supplier) fail(404, 'That supplier is not taking orders on MedS Hub yet');
           if (!Array.isArray(b.items) || !b.items.length || b.items.length > MAX_ITEMS) fail(400, `items must have 1-${MAX_ITEMS} lines`);
           const wanted = new Map();
@@ -637,12 +642,14 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
               AND status <> 'cancelled' AND created_at > now() - interval '10 minutes'
             ORDER BY created_at DESC LIMIT 1`, [me, slug, itemsJson, noteText]);
           if (twin) { result = toDoc(twin); status = 200; break; }
+          // No commission is sent from here. The BEFORE INSERT trigger stamps the rule that applied and the
+          // amount it produced, so the API role cannot name its own commission on any order.
           const order = await one(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,
-              items_json,subtotal_egp,commission_rate,note)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`, [slug, me, buyer.buyer_type, buyer.org_name,
-            itemsJson, subtotalPiasters / 100, supplier.commission_rate, noteText]);
-          await db.query(`INSERT INTO app.supplier_order_events(order_id,actor_id,actor_role,from_status,to_status,commission_egp)
-            VALUES($1,$2,'buyer','','placed',$3)`, [order.id, me, order.commission_egp]);
+              items_json,subtotal_egp,note)
+            VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`, [slug, me, buyer.buyer_type, buyer.org_name,
+            itemsJson, subtotalPiasters / 100, noteText]);
+          await db.query(`INSERT INTO app.supplier_order_events(order_id,actor_id,actor_role,from_status,to_status)
+            VALUES($1,$2,'buyer','','placed')`, [order.id, me]);
           result = toDoc(order); status = 201; break;
         }
         case 'GET /v2/b2b/orders': {
@@ -685,8 +692,8 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           }
           const row = await one(`UPDATE app.supplier_orders SET status=$2, note=COALESCE($3,note) WHERE id=$1 RETURNING *`,
             [order.id, next, note]);
-          await db.query(`INSERT INTO app.supplier_order_events(order_id,actor_id,actor_role,from_status,to_status,note,commission_egp)
-            VALUES($1,$2,$3,$4,$5,$6,$7)`, [order.id, me, role, order.status, next, note ?? '', row.commission_egp]);
+          await db.query(`INSERT INTO app.supplier_order_events(order_id,actor_id,actor_role,from_status,to_status,note)
+            VALUES($1,$2,$3,$4,$5,$6)`, [order.id, me, role, order.status, next, note ?? '']);
           result = toDoc(row); break;
         }
         // ------------------------------------------------------------ pharmacy stock and counter sales
@@ -826,6 +833,93 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             commission_delivered_egp: Number(r.commission_delivered_egp) })), totals };
           break;
         }
+        // ------------------------------------------------------------ commission rules (platform admin, phase 1)
+        // One rule per seller, plus the platform default as a normal row. The API role can read the rules it is
+        // allowed to see (its own, or all of them as a platform admin) and can only write through
+        // app.set_commission_rule(), which refuses anyone who is not a platform admin and writes the audit row.
+        // Until the delegation layer exists, that means only he can set a rule.
+        case 'GET /v2/admin/commissions': {
+          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
+          const defaultRule = await one(`SELECT * FROM app.commission_rules WHERE seller_type='platform' AND seller_id='default'`);
+          // Recorded commission comes from the transactions themselves, never from the rule: a rule change must
+          // not move a single piaster of history.
+          const suppliers = await all(`SELECT p.company_slug AS seller_id, p.company_name AS seller_name, p.is_orderable,
+              r.id AS rule_id, r.is_active, r.rule_type, r.value, r.min_egp, r.max_egp,
+              r.trial_starts_at, r.trial_ends_at, r.effective_from, r.note, r.updated_at,
+              COALESCE(o.transactions, 0) AS transactions, COALESCE(o.base_egp, 0) AS base_egp,
+              COALESCE(o.commission_egp, 0) AS commission_egp,
+              COALESCE(o.commission_delivered_egp, 0) AS commission_delivered_egp
+            FROM app.supplier_profiles p
+            LEFT JOIN app.commission_rules r ON r.seller_type='supplier' AND r.seller_id = p.company_slug
+            LEFT JOIN LATERAL (
+              SELECT count(*)::int AS transactions, sum(so.subtotal_egp) AS base_egp,
+                     sum(so.commission_egp) AS commission_egp,
+                     sum(so.commission_egp) FILTER (WHERE so.status = 'delivered') AS commission_delivered_egp
+                FROM app.supplier_orders so WHERE so.company_slug = p.company_slug) o ON true
+            ORDER BY p.company_name, p.company_slug`);
+          const pharmacies = await all(`SELECT p.id AS seller_id, p.name AS seller_name, p.is_active,
+              r.id AS rule_id, r.is_active, r.rule_type, r.value, r.min_egp, r.max_egp,
+              r.trial_starts_at, r.trial_ends_at, r.effective_from, r.note, r.updated_at,
+              COALESCE(s.transactions, 0) AS transactions, COALESCE(s.base_egp, 0) AS base_egp,
+              COALESCE(s.commission_egp, 0) AS commission_egp
+            FROM app.pharmacies p
+            LEFT JOIN app.commission_rules r ON r.seller_type='pharmacy' AND r.seller_id = p.id
+            LEFT JOIN LATERAL (
+              SELECT count(*)::int AS transactions, sum(ps.total_egp) AS base_egp, sum(ps.commission_egp) AS commission_egp
+                FROM app.pharmacy_sales ps WHERE ps.pharmacy_id = p.id) s ON true
+            ORDER BY p.name, p.id`);
+          const audit = await all(`SELECT a.id, a.rule_id, a.seller_type, a.seller_id, a.action, a.before_json,
+              a.after_json, a.actor_id, a.created_at, u.email AS actor_email
+            FROM app.commission_rule_audit a LEFT JOIN app.user_access u ON u.user_id = a.actor_id
+            ORDER BY a.created_at DESC, a.id DESC LIMIT 30`);
+          const numbers = row => ({ ...row,
+            value: row.value === null ? null : Number(row.value),
+            min_egp: row.min_egp === null ? null : Number(row.min_egp),
+            max_egp: row.max_egp === null ? null : Number(row.max_egp),
+            base_egp: Number(row.base_egp ?? 0), commission_egp: Number(row.commission_egp ?? 0),
+            commission_delivered_egp: Number(row.commission_delivered_egp ?? 0) });
+          result = {
+            default_rule: defaultRule ? numbers(defaultRule) : null,
+            suppliers: suppliers.map(numbers),
+            pharmacies: pharmacies.map(numbers),
+            audit: audit.map(r => ({ id: r.id, rule_id: r.rule_id, seller_type: r.seller_type, seller_id: r.seller_id,
+              action: r.action, before: r.before_json, after: r.after_json, actor_id: r.actor_id,
+              actor_email: r.actor_email, created_at: r.created_at })),
+          };
+          break;
+        }
+        case 'PUT /v2/admin/commissions/{sellerType}/{sellerId}': {
+          const sellerType = String(p.sellerType || '');
+          if (!['platform', 'supplier', 'pharmacy'].includes(sellerType)) fail(400, 'sellerType must be platform, supplier or pharmacy');
+          const sellerId = decodeURIComponent(String(p.sellerId || ''));
+          const b = body(['is_active', 'rule_type', 'percent', 'amount_egp', 'min_egp', 'max_egp',
+            'trial_starts_at', 'trial_ends_at', 'effective_from', 'note']);
+          const ruleType = b.rule_type === 'fixed' ? 'fixed' : 'percentage';
+          // A percentage arrives as a percent (2 means 2%) and is stored as the fraction the database keeps, so
+          // the screen and the stored rule can never drift by a factor of a hundred.
+          const value = ruleType === 'percentage'
+            ? Math.round(num(b.percent ?? 0, { min: 0 }) * 100) / 10000
+            : num(b.amount_egp ?? 0, { min: 0 });
+          const optionalMoney = v => (v === undefined || v === null || v === '' ? null : num(v, { min: 0 }));
+          const optionalTime = v => {
+            if (v === undefined || v === null || v === '') return null;
+            const parsed = Date.parse(String(v));
+            if (!Number.isFinite(parsed)) fail(400, 'Dates must be ISO timestamps');
+            return new Date(parsed).toISOString();
+          };
+          const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
+          try {
+            result = toDoc(await one(`SELECT * FROM app.set_commission_rule($1,$2,$3,$4,$5,$6,$7,$8::timestamptz,$9::timestamptz,COALESCE($10::timestamptz, now()),$11)`,
+              [sellerType, sellerId, b.is_active === undefined ? true : b.is_active === true, ruleType, value,
+                optionalMoney(b.min_egp), optionalMoney(b.max_egp), optionalTime(b.trial_starts_at),
+                optionalTime(b.trial_ends_at), optionalTime(b.effective_from), note]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
         case 'GET /v2/supplier/profile': {
           const slug = slugOf(event.queryStringParameters?.company);
           const row = await one(`SELECT company_slug, company_name, website, about, phone, address, logo_url, public_email,
@@ -924,6 +1018,7 @@ export const ROUTES = Object.freeze([
   'PATCH /v2/b2b/supplier/products/{productId}', 'POST /v2/b2b/orders', 'GET /v2/b2b/orders',
   'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
   'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard',
+  'GET /v2/admin/commissions', 'PUT /v2/admin/commissions/{sellerType}/{sellerId}',
   'GET /v2/pharmacy/mine', 'POST /v2/pharmacy', 'GET /v2/pharmacy/{pharmacyId}/stock',
   'POST /v2/pharmacy/{pharmacyId}/stock', 'POST /v2/pharmacy/{pharmacyId}/sales',
   'GET /v2/supplier/profile', 'PATCH /v2/supplier/profile', 'GET /v2/supplier/team', 'POST /v2/supplier/team',

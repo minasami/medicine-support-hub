@@ -173,6 +173,8 @@ const PharmalinkEmployerDesk = lazy(() => import("@/pages/pharmalink-employer-de
 const AdminPharmalinkJobs = lazy(() => import("@/pages/admin-pharmalink-jobs"));
 // Employer onboarding on AWS: the page itself enforces platform employer_admin through the API.
 const AdminEmployersAws = lazy(() => import("@/pages/admin-employers-aws"));
+// Commission rules: the page itself enforces platform_admin through the API.
+const AdminCommissions = lazy(() => import("@/pages/admin-commissions"));
 // Pharmacy stock and counter sales (self-serve; the pharmacy is the signed-in member).
 const PharmacyCounter = lazy(() => import("@/pages/pharmacy-counter"));
 const PHARMALINK_EMPLOYER_ON = pharmalinkEmployerEnabled();
@@ -369,6 +371,7 @@ export function AppRouter() {
         <Route path="/disclosures" component={MonetizationDisclosure} />
         <Route path="/admin/control-center" component={AdminControlCenter} />
         <Route path="/admin/employers" component={AdminEmployersAws} />
+        <Route path="/admin/commissions" component={AdminCommissions} />
         <Route path="/admin/catalog-quality" component={AdminCatalogQuality} />
         <Route path="/admin/search-aliases" component={AdminSearchAliases} />
         <Route path="/admin/automation" component={AdminAutomation} />
