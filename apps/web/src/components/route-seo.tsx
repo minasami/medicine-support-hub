@@ -382,6 +382,7 @@ const privatePrefixes = [
   "/data-entry",
   "/delivery",
   "/account",
+  "/commissions",
   "/portal",
   "/login",
   "/signup",
