@@ -118,13 +118,17 @@ CREATE TABLE app.affiliate_earnings (
   reversal_reason text CHECK (reversal_reason IS NULL OR length(reversal_reason) <= 500),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT affiliate_earnings_once UNIQUE (collection_id, partner_id, kind),
   CONSTRAINT affiliate_earnings_clawback_shape CHECK ((kind = 'clawback') = (clawback_of IS NOT NULL)),
   CONSTRAINT affiliate_earnings_paid_shape CHECK (status <> 'paid' OR payout_id IS NOT NULL),
   CONSTRAINT affiliate_earnings_reversed_shape CHECK (status <> 'reversed' OR reversed_at IS NOT NULL)
 );
 CREATE TRIGGER touch BEFORE UPDATE ON app.affiliate_earnings FOR EACH ROW EXECUTE FUNCTION app.touch();
 CREATE INDEX affiliate_earnings_partner ON app.affiliate_earnings (partner_id, created_at DESC);
+-- One earning per partner per kind per collection, clawbacks aside: a clawback is keyed on the earning it takes
+-- back, so a collection that paid both a commission share and an activation bonus gets one clawback per earning
+-- instead of colliding on (collection_id, partner_id, kind) and rolling the whole reversal back.
+CREATE UNIQUE INDEX affiliate_earnings_once ON app.affiliate_earnings (collection_id, partner_id, kind)
+  WHERE kind <> 'clawback';
 CREATE UNIQUE INDEX affiliate_earnings_one_clawback ON app.affiliate_earnings (clawback_of) WHERE clawback_of IS NOT NULL;
 
 CREATE TABLE app.affiliate_payouts (
@@ -488,7 +492,7 @@ BEGIN
         status, hold_until)
     VALUES (partner.id, referral.id, collection.id, 'activation_bonus', base, NULL, settings.activation_bonus_egp,
         'accrued', greatest(collected, now()) + make_interval(days => settings.hold_days))
-    ON CONFLICT (collection_id, partner_id, kind) DO NOTHING;
+    ON CONFLICT (collection_id, partner_id, kind) WHERE kind <> 'clawback' DO NOTHING;
   END IF;
 
   UPDATE app.affiliate_referrals SET first_collected_at = coalesce(first_collected_at, collected) WHERE id = referral.id;
