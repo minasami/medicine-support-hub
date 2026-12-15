@@ -20,7 +20,7 @@ Parameters:
   GoogleClientSecret: {Type: String, Default: '', NoEcho: true}
   CallbackUrls:
     Type: CommaDelimitedList
-    Default: 'https://medshub.tech/auth/callback,https://www.medshub.tech/auth/callback,https://medicinesupport.app/auth/callback,http://localhost:5173/auth/callback'
+    Default: 'https://medshub.tech/auth/callback,https://www.medshub.tech/auth/callback,https://medicinesupport.app/auth/callback,http://localhost:5173/auth/callback,com.medicinesupporthub.app://auth/callback'
   LogoutUrls:
     Type: CommaDelimitedList
     Default: 'https://medshub.tech/,https://www.medshub.tech/,https://medicinesupport.app/,http://localhost:5173/'
