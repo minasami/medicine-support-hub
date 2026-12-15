@@ -885,8 +885,8 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
                 FROM app.pharmacy_sales ps WHERE ps.pharmacy_id = p.id) s ON true
             ORDER BY p.name, p.id`);
           const audit = await all(`SELECT a.id, a.rule_id, a.seller_type, a.seller_id, a.action, a.before_json,
-              a.after_json, a.actor_id, a.actor_role, a.created_at, app.admin_user_email(a.actor_id) AS actor_email
-            FROM app.commission_rule_audit a
+              a.after_json, a.actor_id, a.created_at, u.email AS actor_email
+            FROM app.commission_rule_audit a LEFT JOIN app.user_access u ON u.user_id = a.actor_id
             ORDER BY a.created_at DESC, a.id DESC LIMIT 30`);
           const numbers = row => ({ ...row,
             value: row.value === null ? null : Number(row.value),
@@ -916,7 +916,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             pharmacies: pharmacies.map(row => withApplied(row, 'pharmacy')),
             audit: audit.map(r => ({ id: r.id, rule_id: r.rule_id, seller_type: r.seller_type, seller_id: r.seller_id,
               action: r.action, before: r.before_json, after: r.after_json, actor_id: r.actor_id,
-              actor_role: r.actor_role, actor_email: r.actor_email, created_at: r.created_at })),
+              actor_email: r.actor_email, created_at: r.created_at })),
           };
           break;
         }
@@ -946,208 +946,6 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
               [sellerType, sellerId, mode, ruleType, value,
                 optionalMoney(b.min_egp), optionalMoney(b.max_egp), optionalTime(b.trial_starts_at),
                 optionalTime(b.trial_ends_at), optionalTime(b.effective_from), note]));
-          } catch (error) {
-            const mapped = { '42501': 403, '22023': 400 }[error.code];
-            if (mapped) fail(mapped, error.message);
-            throw error;
-          }
-          break;
-        }
-        // ------------------------------------------------------------ delegation (phase 2)
-        // A sales head, a business-unit head or a representative may change a rule for the sellers assigned to
-        // them. Every check lives in app.set_commission_rule(): who the caller is, which sellers are theirs, and
-        // whether the change fits their limits. These routes only carry the request and the answer.
-        case 'GET /v2/admin/delegations': {
-          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          const roleLimits = await all(`SELECT * FROM app.commission_role_limits ORDER BY role`);
-          const delegates = await all(`SELECT d.*, app.admin_user_email(d.user_id) AS email,
-              l.role AS limit_role, l.allowed_modes AS limit_modes, l.allowed_types AS limit_types,
-              l.min_percent AS limit_min_percent, l.max_percent AS limit_max_percent,
-              l.max_fixed_egp AS limit_max_fixed_egp, l.can_set_caps AS limit_caps,
-              l.can_set_trial AS limit_trial, l.can_set_waived AS limit_waived,
-              l.max_effective_days_ahead AS limit_days
-            FROM app.commission_delegates d
-            LEFT JOIN LATERAL app.commission_limits(d.user_id) l ON true
-            ORDER BY d.created_at`);
-          const assigned = await all(`SELECT s.user_id, s.seller_type, s.seller_id,
-              COALESCE(p.company_name, ph.name) AS seller_name
-            FROM app.commission_delegate_sellers s
-            LEFT JOIN app.supplier_profiles p ON s.seller_type = 'supplier' AND p.company_slug = s.seller_id
-            LEFT JOIN app.pharmacies ph ON s.seller_type = 'pharmacy' AND ph.id = s.seller_id
-            ORDER BY 3`);
-          result = {
-            role_limits: roleLimits,
-            delegates: delegates.map(d => ({
-              user_id: d.user_id, email: d.email, role: d.role, is_active: d.is_active, note: d.note,
-              created_at: d.created_at,
-              overrides: { allowed_modes: d.allowed_modes, allowed_types: d.allowed_types,
-                min_percent: d.min_percent === null ? null : Number(d.min_percent),
-                max_percent: d.max_percent === null ? null : Number(d.max_percent),
-                max_fixed_egp: d.max_fixed_egp === null ? null : Number(d.max_fixed_egp),
-                can_set_caps: d.can_set_caps, can_set_trial: d.can_set_trial, can_set_waived: d.can_set_waived,
-                max_effective_days_ahead: d.max_effective_days_ahead },
-              limits: { role: d.limit_role, allowed_modes: d.limit_modes, allowed_types: d.limit_types,
-                min_percent: Number(d.limit_min_percent ?? 0), max_percent: Number(d.limit_max_percent ?? 0),
-                max_fixed_egp: d.limit_max_fixed_egp === null ? null : Number(d.limit_max_fixed_egp),
-                can_set_caps: d.limit_caps, can_set_trial: d.limit_trial, can_set_waived: d.limit_waived,
-                max_effective_days_ahead: d.limit_days },
-              sellers: assigned.filter(s => s.user_id === d.user_id)
-                .map(s => ({ seller_type: s.seller_type, seller_id: s.seller_id, seller_name: s.seller_name })),
-            })),
-          };
-          break;
-        }
-        case 'POST /v2/admin/delegations': {
-          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          const b = body(['email', 'user_id', 'role', 'note']);
-          if (!['sales_head', 'business_unit_head', 'representative'].includes(b.role)) {
-            fail(400, 'role must be sales_head, business_unit_head or representative');
-          }
-          // Either the account's email or its MedS Hub user id: some accounts were created before the access table
-          // had a row for them, and an admin who knows the id should not be blocked by that.
-          let target = null;
-          if (b.user_id !== undefined && b.user_id !== null && b.user_id !== '') {
-            target = { user_id: text(b.user_id, 36) };
-          } else {
-            target = await one(`SELECT * FROM app.find_user_by_email($1)`, [text(b.email, 320)]);
-            if (!target) fail(404, 'No MedS Hub account with that email yet. They have to sign in once before they can be given a commission role.');
-          }
-          const found = target;
-          result = toDoc(await one(`INSERT INTO app.commission_delegates (user_id, role, note, granted_by)
-            VALUES ($1,$2,$3,$4)
-            ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, is_active = true,
-              note = COALESCE(EXCLUDED.note, app.commission_delegates.note)
-            RETURNING *`, [found.user_id, b.role, b.note === undefined ? null : text(b.note, 500), me]));
-          status = 201; break;
-        }
-        case 'PUT /v2/admin/delegations/{userId}': {
-          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          const userId = String(p.userId || '');
-          const b = body(['role', 'is_active', 'allowed_modes', 'allowed_types', 'min_percent', 'max_percent',
-            'max_fixed_egp', 'can_set_caps', 'can_set_trial', 'can_set_waived', 'max_effective_days_ahead', 'note']);
-          const sets = []; const values = [userId];
-          const put = (column, value, cast) => {
-            if (value === undefined) return;
-            sets.push(`${column}=$${values.length + 1}${cast || ''}`);
-            values.push(value);
-          };
-          if (b.role !== undefined) {
-            if (!['sales_head', 'business_unit_head', 'representative'].includes(b.role)) fail(400, 'Invalid role');
-            put('role', b.role);
-          }
-          put('is_active', b.is_active === undefined ? undefined : b.is_active === true);
-          put('allowed_modes', Array.isArray(b.allowed_modes) ? b.allowed_modes : undefined, '::text[]');
-          put('allowed_types', Array.isArray(b.allowed_types) ? b.allowed_types : undefined, '::text[]');
-          // A null in any limit clears the override, so the person falls back to the role default.
-          const numeric = (v) => (v === null ? null : v === undefined ? undefined : num(v, { min: 0 }));
-          put('min_percent', numeric(b.min_percent));
-          put('max_percent', numeric(b.max_percent));
-          put('max_fixed_egp', numeric(b.max_fixed_egp));
-          put('can_set_caps', b.can_set_caps === undefined ? undefined : b.can_set_caps === true);
-          put('can_set_trial', b.can_set_trial === undefined ? undefined : b.can_set_trial === true);
-          put('can_set_waived', b.can_set_waived === undefined ? undefined : b.can_set_waived === true);
-          put('max_effective_days_ahead', b.max_effective_days_ahead === undefined || b.max_effective_days_ahead === null
-            ? undefined : Math.trunc(num(b.max_effective_days_ahead, { min: 0 })));
-          put('note', b.note === undefined ? undefined : (b.note === null ? null : text(b.note, 500)));
-          if (!sets.length) fail(400, 'Nothing to change');
-          const row = await one(`UPDATE app.commission_delegates SET ${sets.join(', ')} WHERE user_id=$1 RETURNING *`, values);
-          if (!row) fail(404, 'No such delegate');
-          result = toDoc(row); break;
-        }
-        case 'POST /v2/admin/delegations/{userId}/sellers': {
-          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          const b = body(['seller_type', 'seller_id']);
-          const sellerType = text(b.seller_type, 20);
-          if (!['supplier', 'pharmacy'].includes(sellerType)) fail(400, 'seller_type must be supplier or pharmacy');
-          const sellerId = text(b.seller_id, 64);
-          if (sellerType === 'supplier' && !(await one(`SELECT 1 AS ok FROM app.supplier_profiles WHERE company_slug=$1`, [sellerId]))) {
-            fail(404, 'No such supplier');
-          }
-          if (sellerType === 'pharmacy' && !(await one(`SELECT 1 AS ok FROM app.pharmacies WHERE id=$1`, [sellerId]))) {
-            fail(404, 'No such pharmacy');
-          }
-          const row = await one(`INSERT INTO app.commission_delegate_sellers (user_id, seller_type, seller_id, assigned_by)
-            VALUES ($1,$2,$3,$4) ON CONFLICT (user_id, seller_type, seller_id) DO NOTHING RETURNING *`,
-            [String(p.userId || ''), sellerType, sellerId, me]);
-          result = row ? toDoc(row) : { user_id: String(p.userId || ''), seller_type: sellerType, seller_id: sellerId, already_assigned: true };
-          status = row ? 201 : 200; break;
-        }
-        case 'DELETE /v2/admin/delegations/{userId}/sellers/{sellerType}/{sellerId}': {
-          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          await db.query(`DELETE FROM app.commission_delegate_sellers WHERE user_id=$1 AND seller_type=$2 AND seller_id=$3`,
-            [String(p.userId || ''), String(p.sellerType || ''), decodeURIComponent(String(p.sellerId || ''))]);
-          result = { removed: true }; break;
-        }
-        case 'PUT /v2/admin/delegations/role-limits/{role}': {
-          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          const role = String(p.role || '');
-          if (!['sales_head', 'business_unit_head', 'representative'].includes(role)) fail(400, 'Invalid role');
-          const b = body(['allowed_modes', 'allowed_types', 'min_percent', 'max_percent', 'max_fixed_egp',
-            'can_set_caps', 'can_set_trial', 'can_set_waived', 'max_effective_days_ahead']);
-          const sets = []; const values = [role];
-          const put = (column, value, cast) => {
-            if (value === undefined) return;
-            sets.push(`${column}=$${values.length + 1}${cast || ''}`);
-            values.push(value);
-          };
-          put('allowed_modes', Array.isArray(b.allowed_modes) ? b.allowed_modes : undefined, '::text[]');
-          put('allowed_types', Array.isArray(b.allowed_types) ? b.allowed_types : undefined, '::text[]');
-          if (b.min_percent !== undefined) put('min_percent', num(b.min_percent, { min: 0 }));
-          if (b.max_percent !== undefined) put('max_percent', num(b.max_percent, { min: 0 }));
-          if (b.max_fixed_egp !== undefined) put('max_fixed_egp', b.max_fixed_egp === null ? null : num(b.max_fixed_egp, { min: 0 }));
-          if (b.can_set_caps !== undefined) put('can_set_caps', b.can_set_caps === true);
-          if (b.can_set_trial !== undefined) put('can_set_trial', b.can_set_trial === true);
-          if (b.can_set_waived !== undefined) put('can_set_waived', b.can_set_waived === true);
-          if (b.max_effective_days_ahead !== undefined) put('max_effective_days_ahead', Math.trunc(num(b.max_effective_days_ahead, { min: 0 })));
-          if (!sets.length) fail(400, 'Nothing to change');
-          result = await one(`UPDATE app.commission_role_limits SET ${sets.join(', ')} WHERE role=$1 RETURNING *`, values);
-          break;
-        }
-        case 'GET /v2/commissions/mine': {
-          const lim = await one(`SELECT * FROM app.commission_limits($1)`, [me]);
-          if (!lim || !lim.role) fail(403, 'You do not have a commission role');
-          const rows = await all(`SELECT s.seller_type, s.seller_id,
-              COALESCE(p.company_name, ph.name) AS seller_name,
-              r.id AS rule_id, r.mode, r.rule_type, r.value, r.min_egp, r.max_egp,
-              r.trial_starts_at, r.trial_ends_at, r.effective_from, r.note, r.updated_at,
-              t.state, t.rule_type AS applied_type, t.value AS applied_value, t.default_state
-            FROM app.commission_delegate_sellers s
-            LEFT JOIN app.supplier_profiles p ON s.seller_type = 'supplier' AND p.company_slug = s.seller_id
-            LEFT JOIN app.pharmacies ph ON s.seller_type = 'pharmacy' AND ph.id = s.seller_id
-            LEFT JOIN app.commission_rules r ON r.seller_type = s.seller_type AND r.seller_id = s.seller_id
-            CROSS JOIN LATERAL app.commission_terms(s.seller_type, s.seller_id, now()) t
-            WHERE s.user_id = $1 ORDER BY 3, 2`, [me]);
-          result = { role: lim.role, limits: lim, sellers: rows.map(r => ({ ...r,
-            value: r.value === null ? null : Number(r.value),
-            min_egp: r.min_egp === null ? null : Number(r.min_egp),
-            max_egp: r.max_egp === null ? null : Number(r.max_egp),
-            applied_value: r.applied_value === null ? null : Number(r.applied_value) })) };
-          break;
-        }
-        case 'PUT /v2/commissions/{sellerType}/{sellerId}': {
-          // The same setter, and therefore the same checks, as the admin route.
-          const sellerType = String(p.sellerType || '');
-          if (!['supplier', 'pharmacy'].includes(sellerType)) fail(400, 'sellerType must be supplier or pharmacy');
-          const sellerId = decodeURIComponent(String(p.sellerId || ''));
-          const b = body(['mode', 'rule_type', 'percent', 'amount_egp', 'min_egp', 'max_egp',
-            'trial_starts_at', 'trial_ends_at', 'effective_from', 'note']);
-          const ruleType = b.rule_type === 'fixed' ? 'fixed' : 'percentage';
-          const mode = ['custom', 'waived', 'inherit'].includes(b.mode) ? b.mode : 'custom';
-          const value = ruleType === 'percentage'
-            ? Math.round(num(b.percent ?? 0, { min: 0 }) * 100) / 10000
-            : num(b.amount_egp ?? 0, { min: 0 });
-          const optionalMoney = v => (v === undefined || v === null || v === '' ? null : num(v, { min: 0 }));
-          const optionalTime = v => {
-            if (v === undefined || v === null || v === '') return null;
-            const parsed = Date.parse(String(v));
-            if (!Number.isFinite(parsed)) fail(400, 'Dates must be ISO timestamps');
-            return new Date(parsed).toISOString();
-          };
-          const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
-          try {
-            result = toDoc(await one(`SELECT * FROM app.set_commission_rule($1,$2,$3,$4,$5,$6,$7,$8::timestamptz,$9::timestamptz,COALESCE($10::timestamptz, now()),$11)`,
-              [sellerType, sellerId, mode, ruleType, value, optionalMoney(b.min_egp), optionalMoney(b.max_egp),
-                optionalTime(b.trial_starts_at), optionalTime(b.trial_ends_at), optionalTime(b.effective_from), note]));
           } catch (error) {
             const mapped = { '42501': 403, '22023': 400 }[error.code];
             if (mapped) fail(mapped, error.message);
@@ -1225,6 +1023,210 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             WHERE id=$1 RETURNING *`, [id, role, next]));
           break;
         }
+        // ------------------------------------------------------------ affiliate / referral program
+        // It earns only on commission the platform actually collected, never on a signup or an invoice, and the
+        // program ships off: while affiliate_settings.program_enabled is false nothing is attributed and nothing
+        // accrues. Every write below goes through the app.affiliate_* functions, which own the rules, the caps and
+        // the audit trail; the API never computes a rate.
+        case 'GET /v2/affiliate/me': {
+          const n = v => (v === null || v === undefined ? null : Number(v));
+          const settings = await one(`SELECT program_enabled, supplier_rate, employer_rate, supplier_months,
+              supplier_cap_egp, employer_cap_egp, employer_months, attribution_days_supplier, attribution_days_employer,
+              hold_days, min_payout_egp, activation_bonus_egp, review_threshold_egp FROM app.affiliate_settings WHERE id`);
+          const shown = { ...settings, supplier_rate: n(settings.supplier_rate), employer_rate: n(settings.employer_rate),
+            supplier_cap_egp: n(settings.supplier_cap_egp), employer_cap_egp: n(settings.employer_cap_egp),
+            min_payout_egp: n(settings.min_payout_egp), activation_bonus_egp: n(settings.activation_bonus_egp),
+            review_threshold_egp: n(settings.review_threshold_egp) };
+          const partner = await one(`SELECT * FROM app.affiliate_partners WHERE user_id=$1`, [me]);
+          if (!partner) { result = { partner: null, settings: shown, balance: null, referrals: [], earnings: [], payouts: [] }; break; }
+          const balance = await one(`SELECT * FROM app.affiliate_balance($1)`, [partner.id]);
+          const referrals = await all(`SELECT * FROM app.affiliate_referrals WHERE partner_id=$1
+            ORDER BY attributed_at DESC LIMIT 100`, [partner.id]);
+          const earnings = await all(`SELECT e.id, e.kind, e.basis_egp, e.rate, e.amount_egp, e.status, e.hold_until,
+              e.created_at, c.source_type, c.source_id, c.collected_at, r.subject_type, r.subject_id, r.subject_name
+            FROM app.affiliate_earnings e LEFT JOIN app.affiliate_collections c ON c.id=e.collection_id
+            LEFT JOIN app.affiliate_referrals r ON r.id=e.referral_id
+            WHERE e.partner_id=$1 ORDER BY e.created_at DESC LIMIT 100`, [partner.id]);
+          const payouts = await all(`SELECT * FROM app.affiliate_payouts WHERE partner_id=$1 ORDER BY paid_at DESC LIMIT 50`, [partner.id]);
+          result = { partner: toDoc(partner), settings: shown,
+            balance: { accrued_egp: n(balance.accrued_egp), payable_egp: n(balance.payable_egp),
+              paid_egp: n(balance.paid_egp), reversed_egp: n(balance.reversed_egp) },
+            referrals: referrals.map(toDoc),
+            earnings: earnings.map(row => ({ ...row, basis_egp: n(row.basis_egp), rate: n(row.rate), amount_egp: n(row.amount_egp) })),
+            payouts: payouts.map(row => ({ ...toDoc(row), amount_egp: n(row.amount_egp) })) };
+          break;
+        }
+        case 'POST /v2/affiliate/join': {
+          const b = body(['kind', 'company_slug']);
+          const kind = b.kind === 'company' ? 'company' : 'person';
+          const slug = kind === 'company' ? slugOf(b.company_slug) : null;
+          try {
+            result = toDoc(await one(`SELECT * FROM app.affiliate_join($1,$2)`, [kind, slug]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'PUT /v2/affiliate/me': {
+          const b = body(['payout_method', 'payout_reference']);
+          const partner = await one(`SELECT id FROM app.affiliate_partners WHERE user_id=$1`, [me]);
+          if (!partner) fail(404, 'Join the program first');
+          const method = b.payout_method === undefined || b.payout_method === '' ? null : text(b.payout_method, 40);
+          const reference = b.payout_reference === undefined || b.payout_reference === '' ? null : text(b.payout_reference, 120);
+          result = toDoc(await one(`SELECT * FROM app.affiliate_set_partner($1,NULL,$2,$3,NULL)`, [partner.id, method, reference]));
+          break;
+        }
+        case 'POST /v2/affiliate/attribute': {
+          const b = body(['code', 'subject_type', 'subject_id', 'subject_name', 'source']);
+          const source = ['link', 'code', 'manual'].includes(b.source) ? b.source : 'link';
+          try {
+            result = toDoc(await one(`SELECT * FROM app.affiliate_attribute($1,$2,$3,$4,$5)`, [
+              text(b.code, 16), text(b.subject_type, 20), text(b.subject_id, 120),
+              b.subject_name === undefined || b.subject_name === null || b.subject_name === '' ? null : text(b.subject_name, 200),
+              source]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400, '23505': 409 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'GET /v2/admin/affiliates': {
+          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
+          const n = v => (v === null || v === undefined ? null : Number(v));
+          const settings = await one(`SELECT * FROM app.affiliate_settings WHERE id`);
+          const partners = await all(`SELECT p.*, u.email AS user_email, b.accrued_egp, b.payable_egp, b.paid_egp,
+              b.reversed_egp,
+              (SELECT count(*)::int FROM app.affiliate_referrals r WHERE r.partner_id=p.id) AS referrals_count,
+              (SELECT count(*)::int FROM app.affiliate_referrals r WHERE r.partner_id=p.id AND r.status IN ('pending','conflict')) AS open_count
+            FROM app.affiliate_partners p LEFT JOIN app.user_access u ON u.user_id=p.user_id
+            CROSS JOIN LATERAL app.affiliate_balance(p.id) b ORDER BY p.joined_at DESC LIMIT 200`);
+          const referrals = await all(`SELECT r.*, p.code AS partner_code, u.email AS partner_email
+            FROM app.affiliate_referrals r JOIN app.affiliate_partners p ON p.id=r.partner_id
+            LEFT JOIN app.user_access u ON u.user_id=p.user_id
+            ORDER BY r.attributed_at DESC LIMIT 200`);
+          const collections = await all(`SELECT c.*, (SELECT count(*)::int FROM app.affiliate_earnings e
+              WHERE e.collection_id=c.id) AS earnings_count
+            FROM app.affiliate_collections c ORDER BY c.collected_at DESC LIMIT 100`);
+          const payouts = await all(`SELECT y.*, p.code AS partner_code FROM app.affiliate_payouts y
+            JOIN app.affiliate_partners p ON p.id=y.partner_id ORDER BY y.paid_at DESC LIMIT 100`);
+          const audit = await all(`SELECT a.*, u.email AS actor_email FROM app.affiliate_audit a
+            LEFT JOIN app.user_access u ON u.user_id=a.actor_id ORDER BY a.created_at DESC LIMIT 40`);
+          const money = row => ({ ...row, supplier_rate: n(row.supplier_rate), employer_rate: n(row.employer_rate),
+            supplier_cap_egp: n(row.supplier_cap_egp), employer_cap_egp: n(row.employer_cap_egp),
+            min_payout_egp: n(row.min_payout_egp), activation_bonus_egp: n(row.activation_bonus_egp),
+            review_threshold_egp: n(row.review_threshold_egp), accrued_egp: n(row.accrued_egp),
+            payable_egp: n(row.payable_egp), paid_egp: n(row.paid_egp), reversed_egp: n(row.reversed_egp),
+            base_egp: n(row.base_egp), commission_egp: n(row.commission_egp), amount_egp: n(row.amount_egp) });
+          result = { settings: money(settings), partners: partners.map(money), referrals: referrals.map(toDoc),
+            collections: collections.map(money), payouts: payouts.map(money),
+            audit: audit.map(r => ({ id: r.id, entity: r.entity, entity_id: r.entity_id, action: r.action,
+              before: r.before_json, after: r.after_json, actor_email: r.actor_email, created_at: r.created_at })) };
+          break;
+        }
+        case 'PUT /v2/admin/affiliates/program': {
+          const b = body(['program_enabled', 'supplier_rate', 'employer_rate', 'supplier_months', 'supplier_cap_egp',
+            'employer_cap_egp', 'employer_months', 'attribution_days_supplier', 'attribution_days_employer',
+            'hold_days', 'min_payout_egp', 'activation_bonus_egp', 'review_threshold_egp', 'note']);
+          const rate = v => (v === undefined || v === null || v === '' ? null : Math.round(num(v, { min: 0 }) * 100) / 10000);
+          const optNum = v => (v === undefined || v === null || v === '' ? null : num(v, { min: 0 }));
+          const optInt = v => (v === undefined || v === null || v === '' ? null : Math.round(num(v, { min: 0 })));
+          try {
+            result = await one(`SELECT * FROM app.affiliate_set_settings($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, [
+              typeof b.program_enabled === 'boolean' ? b.program_enabled : null,
+              rate(b.supplier_rate), rate(b.employer_rate), optInt(b.supplier_months), optNum(b.supplier_cap_egp),
+              optNum(b.employer_cap_egp), optInt(b.employer_months), optInt(b.attribution_days_supplier),
+              optInt(b.attribution_days_employer), optInt(b.hold_days), optNum(b.min_payout_egp),
+              optNum(b.activation_bonus_egp), optNum(b.review_threshold_egp),
+              b.note === undefined || b.note === '' ? null : text(b.note, 500)]);
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400, '23514': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'PUT /v2/admin/affiliates/{partnerId}': {
+          const b = body(['status', 'payout_method', 'payout_reference', 'note']);
+          const id = docId(p.partnerId, 'affiliate id');
+          try {
+            result = toDoc(await one(`SELECT * FROM app.affiliate_set_partner($1,$2,$3,$4,$5)`, [id,
+              b.status === undefined || b.status === '' ? null : text(b.status, 20),
+              b.payout_method === undefined || b.payout_method === '' ? null : text(b.payout_method, 40),
+              b.payout_reference === undefined || b.payout_reference === '' ? null : text(b.payout_reference, 120),
+              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'POST /v2/admin/affiliates/collections': {
+          const b = body(['source_type', 'source_id', 'subject_type', 'subject_id', 'base_egp', 'commission_egp',
+            'collected_at', 'note']);
+          const when = b.collected_at === undefined || b.collected_at === '' ? null : new Date(String(b.collected_at));
+          if (when && !Number.isFinite(when.getTime())) fail(400, 'collected_at must be an ISO timestamp');
+          try {
+            result = toDoc(await one(`SELECT * FROM app.affiliate_record_collection($1,$2,$3,$4,$5,$6,$7,$8)`, [
+              text(b.source_type, 20), text(b.source_id, 120),
+              b.subject_type === undefined || b.subject_type === '' ? 'supplier' : text(b.subject_type, 20),
+              b.subject_id === undefined || b.subject_id === '' ? null : text(b.subject_id, 120),
+              b.base_egp === undefined || b.base_egp === '' ? null : num(b.base_egp, { min: 0 }),
+              b.commission_egp === undefined || b.commission_egp === '' ? null : num(b.commission_egp, { min: 0 }),
+              when ? when.toISOString() : null,
+              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
+            status = 201;
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400, '23505': 409 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'POST /v2/admin/affiliates/collections/{collectionId}/reverse': {
+          const b = body(['reason']);
+          const id = docId(p.collectionId, 'collection id');
+          try {
+            const reversed = await one(`SELECT app.affiliate_reverse_collection($1,$2) AS n`, [id, text(b.reason, 500)]);
+            result = { reversed: reversed.n };
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'POST /v2/admin/affiliates/{partnerId}/payouts': {
+          const b = body(['amount_egp', 'method', 'reference', 'note']);
+          const id = docId(p.partnerId, 'affiliate id');
+          try {
+            result = toDoc(await one(`SELECT * FROM app.affiliate_pay($1,$2,$3,$4,$5)`, [id,
+              num(b.amount_egp, { min: 0.01 }), text(b.method, 40), text(b.reference, 120),
+              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
+            status = 201;
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'PATCH /v2/admin/affiliates/referrals/{referralId}': {
+          const b = body(['decision', 'note']);
+          const id = docId(p.referralId, 'referral id');
+          try {
+            result = toDoc(await one(`SELECT * FROM app.affiliate_decide($1,$2,$3)`, [id, text(b.decision, 20),
+              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
         default: fail(404, 'Route not found');
       }
       return response(status, { data: result });
@@ -1254,12 +1256,12 @@ export const ROUTES = Object.freeze([
   'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
   'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard',
   'GET /v2/admin/commissions', 'PUT /v2/admin/commissions/{sellerType}/{sellerId}',
-  'GET /v2/admin/delegations', 'POST /v2/admin/delegations', 'PUT /v2/admin/delegations/{userId}',
-  'POST /v2/admin/delegations/{userId}/sellers', 'DELETE /v2/admin/delegations/{userId}/sellers/{sellerType}/{sellerId}',
-  'PUT /v2/admin/delegations/role-limits/{role}',
-  'GET /v2/commissions/mine', 'PUT /v2/commissions/{sellerType}/{sellerId}',
   'GET /v2/pharmacy/mine', 'POST /v2/pharmacy', 'GET /v2/pharmacy/{pharmacyId}/stock',
   'POST /v2/pharmacy/{pharmacyId}/stock', 'POST /v2/pharmacy/{pharmacyId}/sales',
   'GET /v2/supplier/profile', 'PATCH /v2/supplier/profile', 'GET /v2/supplier/team', 'POST /v2/supplier/team',
   'PATCH /v2/supplier/team/{memberId}',
+  'GET /v2/affiliate/me', 'POST /v2/affiliate/join', 'PUT /v2/affiliate/me', 'POST /v2/affiliate/attribute',
+  'GET /v2/admin/affiliates', 'PUT /v2/admin/affiliates/program', 'PUT /v2/admin/affiliates/{partnerId}',
+  'POST /v2/admin/affiliates/collections', 'POST /v2/admin/affiliates/collections/{collectionId}/reverse',
+  'POST /v2/admin/affiliates/{partnerId}/payouts', 'PATCH /v2/admin/affiliates/referrals/{referralId}',
 ]);
