@@ -29,7 +29,10 @@ $$;
 
 REVOKE ALL ON FUNCTION core.company_exists(uuid), core.subject_is_member(text, uuid) FROM PUBLIC;
 GRANT USAGE ON SCHEMA core TO app_owner, app_api;
-GRANT EXECUTE ON FUNCTION core.company_exists(uuid), core.subject_is_member(text, uuid) TO app_owner, app_api;
+-- Only the owner needs these: 018's SECURITY DEFINER functions call them. app_api never asks core who belongs to
+-- what, and a grant here would answer membership questions about any subject on the API role's behalf.
+GRANT EXECUTE ON FUNCTION core.company_exists(uuid), core.subject_is_member(text, uuid) TO app_owner;
+REVOKE ALL ON FUNCTION core.company_exists(uuid), core.subject_is_member(text, uuid) FROM app_api;
 
 RESET ROLE;
 COMMIT;
