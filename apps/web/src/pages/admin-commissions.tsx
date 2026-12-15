@@ -152,8 +152,11 @@ export default function AdminCommissions() {
              "كل بائع في واحدة من ثلاث حالات: قاعدة خاصة، أو إعفاء (لا يدفع شيئاً بقرار صريح)، أو اتباع القاعدة الافتراضية لنوعه. تُحسب العمولة وتُخزن على كل معاملة وقت تسجيلها، لذا فإن تغيير القاعدة لا يغيّر ما سبق تسجيله.")}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("Delegation (sales heads, business-unit heads and representatives with their own limits) is phase 2 and is not available yet: only a platform administrator can change a rule today.",
-             "التفويض (مديرو المبيعات ومديرو وحدات الأعمال والمندوبون بحدودهم الخاصة) هو المرحلة الثانية ولم يُفعّل بعد: مسؤول المنصة فقط هو من يغيّر القاعدة اليوم.")}
+          {t("Sales heads, business-unit heads and representatives can be given their own limits on the ",
+             "يمكن منح مديري المبيعات ومديري وحدات الأعمال والمندوبين حدودًا خاصة بهم من ")}
+          <a href="/admin/delegations" className="underline">{t("Delegation screen", "شاشة التفويض")}</a>
+          {t(". Every change they make is checked against those limits on the server and recorded in the same audit trail.",
+             ". وكل تغيير يقومون به يُفحص مقابل هذه الحدود على الخادم ويُسجَّل في سجل التدقيق نفسه.")}
         </p>
       </div>
 
