@@ -98,7 +98,9 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
       // themselves, then enforce the admin rule in the database. The API never sends a user id.
       const callerIdentity = () => {
         const identity = identityFromEvent(event);
-        return [identity.authProvider, identity.authSubject];
+        // identityFromEvent returns {provider, subject}; reading authProvider/authSubject here silently sent
+        // NULLs to every core.*_api function, so each admin route answered 403 as if the caller had no role.
+        return [identity.provider, identity.subject];
       };
       const orderFor = async (id, lock = false) => {
         const order = await one(`SELECT *, app.order_role(id) AS my_role FROM app.orders WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [docId(id, 'order id')]);
@@ -813,6 +815,37 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           }
           break;
         }
+        case 'POST /v2/admin/employers/{companyId}/verify': {
+          // The administrator's one click on a self-started employer. The database function owns every rule:
+          // active platform employer_admin only, pending -> verified only, and it publishes the company's
+          // drafts in the same transaction.
+          const b = body(['approval_reference']);
+          const company = uuidValue(p.companyId, 'company id');
+          const reference = text(b.approval_reference, 120);
+          if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{2,119}$/.test(reference)) fail(400, 'Approval reference must be 3-120 characters: letters, digits, dot, underscore, colon, slash or dash');
+          try {
+            result = (await one('SELECT core.verify_employer_api($1,$2,$3::uuid,$4) AS data', [...callerIdentity(), company, reference])).data;
+          } catch (error) {
+            const known = { '42501': 403, '22023': 400 }[error.code];
+            if (known) fail(known, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'POST /v2/employer/companies': {
+          // Self-serve: any active signed-in person starts their own employer company as 'pending'. No
+          // administrator is involved; nothing becomes public until an administrator verifies it.
+          const b = body(['name']);
+          const name = text(b.name, 200);
+          try {
+            result = (await one('SELECT core.employer_self_start_api($1,$2,$3) AS data', [...callerIdentity(), name])).data;
+          } catch (error) {
+            const known = { '42501': 403, '22023': 400 }[error.code];
+            if (known) fail(known, error.message);
+            throw error;
+          }
+          status = 201; break;
+        }
         case 'GET /v2/b2b/admin/overview': {
           if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
           const pending = await all(`SELECT * FROM app.b2b_buyers WHERE status='pending' ORDER BY created_at DESC LIMIT $1`, [limit(50, 200)]);
@@ -1252,7 +1285,8 @@ export const ROUTES = Object.freeze([
   'POST /v2/b2b/suppliers', 'GET /v2/b2b/suppliers/{slug}/products', 'POST /v2/b2b/supplier/products',
   'PATCH /v2/b2b/supplier/products/{productId}', 'POST /v2/b2b/orders', 'GET /v2/b2b/orders',
   'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
-  'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard',
+  'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard', 'POST /v2/admin/employers/{companyId}/verify',
+  'POST /v2/employer/companies',
   'GET /v2/admin/commissions', 'PUT /v2/admin/commissions/{sellerType}/{sellerId}',
   'GET /v2/admin/delegations', 'POST /v2/admin/delegations', 'PUT /v2/admin/delegations/{userId}',
   'POST /v2/admin/delegations/{userId}/sellers', 'DELETE /v2/admin/delegations/{userId}/sellers/{sellerType}/{sellerId}',

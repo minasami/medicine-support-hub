@@ -1,4 +1,4 @@
-import { withActor, requireModuleRole } from '../aws-core/lambda/auth.mjs';
+import { withActor, requireModuleRole, HttpError } from '../aws-core/lambda/auth.mjs';
 
 // API Gateway HTTP API v2. Identity comes only from the configured Lambda authorizer.
 export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED === 'true' }) => async event => {
@@ -17,9 +17,28 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
     if (typeof value !== 'string' || (!optional && !value.trim()) || value.length > max) fail(400, 'Invalid text');
     return value.trim();
   };
+  // The one route a signed-out visitor may read: published postings of verified companies, no identity,
+  // no drafts, no applicants. It answers before withActor so a stranger never needs a token.
+  if (event.routeKey === 'GET /pharmalink/public/jobs') {
+    const raw = event.queryStringParameters?.limit ?? '50';
+    if (!/^\d{1,3}$/.test(raw) || Number(raw) < 1 || Number(raw) > 100) return response(400, { error: 'Limit must be 1-100' });
+    const db = await pool.connect();
+    try {
+      const { rows } = await db.query('SELECT id, title, description, company_name, created_at FROM pharmalink.public_jobs($1)', [Number(raw)]);
+      return response(200, { data: rows });
+    } catch {
+      return response(500, { error: 'Request failed' });
+    } finally { db.release(); }
+  }
   try {
     return await withActor(pool, event, async (db, actor) => {
       const recruit = company => requireModuleRole(db, company, 'pharmalink', ['recruiter']);
+      // Drafting does not need a verified company: an employer that started itself writes postings while it
+      // waits for the administrator. Publishing still goes through recruit().
+      const draft = async company => {
+        const { rows } = await db.query('SELECT pharmalink.can_draft($1) AS ok', [company]);
+        if (!rows[0]?.ok) throw new HttpError(403, 'Active pharmalink recruiter role required');
+      };
       let result, status = 200;
       switch (event.routeKey) {
         case 'GET /pharmalink/jobs': {
@@ -29,18 +48,24 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           break;
         }
         case 'POST /pharmalink/jobs': {
-          const b = body(['company_id', 'title', 'description']);
+          const b = body(['company_id', 'title', 'description', 'status']);
           const company = uuid(b.company_id), title = text(b.title, 200), description = text(b.description, 20000);
-          await recruit(company);
-          result = (await db.query('INSERT INTO pharmalink.jobs(company_id,created_by,title,description) VALUES($1,$2,$3,$4) RETURNING *', [company, actor, title, description])).rows[0];
+          const jobStatus = b.status === undefined ? 'published' : String(b.status);
+          if (!['draft', 'published'].includes(jobStatus)) fail(400, 'Invalid job status');
+          // A draft needs the recruiter role only; a published posting needs a verified company.
+          if (jobStatus === 'published') await recruit(company); else await draft(company);
+          result = (await db.query('INSERT INTO pharmalink.jobs(company_id,created_by,title,description,status) VALUES($1,$2,$3,$4,$5) RETURNING *',
+            [company, actor, title, description, jobStatus])).rows[0];
           status = 201; break;
         }
         case 'PATCH /pharmalink/jobs/{jobId}': {
           const id = uuid(event.pathParameters?.jobId), b = body(['status']);
-          if (!['published', 'closed'].includes(b.status)) fail(400, 'Invalid job status');
+          if (!['draft', 'published', 'closed'].includes(b.status)) fail(400, 'Invalid job status');
           const job = (await db.query('SELECT id,company_id FROM pharmalink.jobs WHERE id=$1', [id])).rows[0];
           if (!job) fail(404, 'Job not found');
-          await recruit(job.company_id);
+          // Publishing a draft is the one transition that needs a verified company; the row policy enforces
+          // it again, so a direct API call cannot get around this check.
+          if (b.status === 'published') await recruit(job.company_id); else await draft(job.company_id);
           result = (await db.query('UPDATE pharmalink.jobs SET status=$1 WHERE id=$2 RETURNING *', [b.status, id])).rows[0];
           if (!result) fail(403, 'Update denied');
           break;
@@ -104,16 +129,17 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           break;
         }
         case 'GET /pharmalink/my-companies': {
-          // The companies this caller may recruit for. Same helper the write routes use, so an employer
-          // only ever sees companies where they hold the pharmalink recruiter role.
-          result = (await db.query('SELECT id,name FROM core.companies WHERE pharmalink.can_recruit(id) ORDER BY name')).rows;
+          // The companies this caller may write postings for, pending ones included: an employer that started
+          // itself must see its own company before an administrator verifies it. The database function is the
+          // only place that can see a pending company's row, and it applies the same recruiter predicate.
+          result = (await db.query('SELECT core.my_employer_companies() AS data')).rows[0].data;
           break;
         }
         case 'GET /pharmalink/companies/{companyId}/jobs': {
-          // An employer's own postings, closed ones included. RLS already limits job reads to companies
-          // the caller recruits for; the explicit check keeps the 403 honest when they recruit for none.
+          // An employer's own postings, drafts and closed ones included. RLS limits job reads to companies the
+          // caller recruits for; the explicit check keeps the 403 honest when they recruit for none.
           const company = uuid(event.pathParameters?.companyId);
-          await recruit(company);
+          await draft(company);
           result = (await db.query('SELECT id,company_id,title,description,status,created_at FROM pharmalink.jobs WHERE company_id=$1 ORDER BY created_at DESC,id LIMIT 200', [company])).rows;
           break;
         }

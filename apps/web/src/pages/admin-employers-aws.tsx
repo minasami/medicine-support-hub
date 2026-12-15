@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import { phase2, Phase2ApiError } from "@/lib/aws-phase2/client";
+import { verifyEmployerCompany } from "@/lib/pharmalink/employer-aws";
 
 type Recruiter = { user_id: string; email: string | null; display_name: string | null };
 type Company = { id: string; name: string; status: string; created_at: string; recruiters: Recruiter[] };
@@ -39,6 +40,7 @@ export default function AdminEmployersAws() {
   const [companyName, setCompanyName] = useState("");
   const [recruiterId, setRecruiterId] = useState("");
   const [reference, setReference] = useState("");
+  const [pendingRefs, setPendingRefs] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -82,6 +84,25 @@ export default function AdminEmployersAws() {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Could not onboard", "تعذر التسجيل"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verify(company: Company) {
+    const ref = (pendingRefs[company.id] ?? "").trim();
+    if (!ref) return;
+    setError(null); setDone(null); setBusy(true);
+    try {
+      const result = await verifyEmployerCompany(company.id, ref);
+      setDone(t(
+        `${company.name} is verified. ${result.published_drafts} draft${result.published_drafts === 1 ? "" : "s"} published; they are live on the jobs board now.`,
+        `تم اعتماد ${company.name}. تم نشر ${result.published_drafts} مسودة، وهي ظاهرة الآن على لوحة الوظائف.`,
+      ));
+      setPendingRefs(current => ({ ...current, [company.id]: "" }));
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Could not verify", "تعذر الاعتماد"));
     } finally {
       setBusy(false);
     }
@@ -138,6 +159,49 @@ export default function AdminEmployersAws() {
                       {r.display_name ? `${r.display_name} · ` : ""}{r.email ?? t("no email", "بلا بريد")} · <code className="text-xs">{r.user_id}</code>
                     </div>
                   ))}
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>{t("Waiting for verification", "في انتظار الاعتماد")}</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {t("These companies were started by their own recruiter and nobody has verified them. Verifying publishes every draft posting they wrote while waiting, in the same step.",
+               "هذه الشركات أنشأها مسؤولو التوظيف بأنفسهم ولم يعتمدها أحد. الاعتماد ينشر كل المسودات التي كتبوها في انتظار الاعتماد، في نفس الخطوة.")}
+          </p>
+          {loading && <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>}
+          {!loading && !overview?.companies.some(c => c.status === "pending") && (
+            <p className="text-sm text-muted-foreground">{t("Nothing is waiting.", "لا يوجد شيء في الانتظار.")}</p>
+          )}
+          {overview?.companies.filter(c => c.status === "pending").map(c => (
+            <div key={c.id} className="rounded-md border p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{c.name}</span>
+                <Badge variant="secondary">{c.status}</Badge>
+                <code className="text-xs text-muted-foreground">{c.id}</code>
+              </div>
+              <div className="mt-1 text-sm text-muted-foreground">
+                {c.recruiters.length === 0
+                  ? t("No recruiter on this company.", "لا يوجد مسؤول توظيف على هذه الشركة.")
+                  : c.recruiters.map(r => <div key={r.user_id}>{r.display_name ? `${r.display_name} · ` : ""}{r.email ?? r.user_id}</div>)}
+              </div>
+              <div className="mt-2 flex flex-wrap items-end gap-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium" htmlFor={`ref-${c.id}`}>{t("Approval reference", "مرجع الموافقة")}</label>
+                  <Input
+                    id={`ref-${c.id}`}
+                    value={pendingRefs[c.id] ?? ""}
+                    onChange={e => setPendingRefs(current => ({ ...current, [c.id]: e.target.value }))}
+                    placeholder={t("e.g. PHARMA-2026-001", "مثال: PHARMA-2026-001")}
+                    className="h-9"
+                  />
+                </div>
+                <Button size="sm" disabled={busy || !(pendingRefs[c.id] ?? "").trim()} onClick={() => void verify(c)}>
+                  {t("Verify", "اعتماد")}
+                </Button>
               </div>
             </div>
           ))}
