@@ -62,6 +62,16 @@
                 <data android:scheme="appwrite-callback-6a54ac3a00272c02d6e0" />
             </intent-filter>
 
+            <!-- Cognito (Google) hosted-UI return from a Custom Tab → Capacitor App.appUrlOpen.
+                 Google refuses OAuth inside a WebView, so the sign-in runs in a Custom Tab and
+                 comes back through this scheme; patient-auth.tsx turns it into /auth/callback. -->
+            <intent-filter android:label="cognito_oauth">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.medicinesupporthub.app" android:host="auth" android:pathPrefix="/callback" />
+            </intent-filter>
+
             <!-- HTTPS App Links (Digital Asset Links) — replaces Firebase Dynamic Links -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
