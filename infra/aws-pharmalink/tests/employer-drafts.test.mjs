@@ -28,6 +28,7 @@ test('a pending employer drafts, and verification is the only thing that publish
   // The phase 2 API role exists on the real database; 003 grants the two wrappers to it.
   await sql.exec('CREATE ROLE app_api LOGIN NOINHERIT NOBYPASSRLS; GRANT USAGE ON SCHEMA core TO app_api;');
   await sql.exec(await read('../../aws-core/migrations/003-employer-selfserve.sql'));
+  await sql.exec(await read('../../aws-core/migrations/005-provision-on-first-use.sql'));
   await sql.exec(`INSERT INTO core.users(id,auth_provider,auth_subject) VALUES ('${ADMIN}','appwrite','admin');
     INSERT INTO core.platform_roles(user_id,module,role,approval_reference) VALUES ('${ADMIN}','platform','employer_admin','MIGRATION-SEED-1');`);
 
