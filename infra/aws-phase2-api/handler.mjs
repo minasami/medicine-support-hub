@@ -702,12 +702,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           const b = body(['name', 'address']);
           const name = text(b.name, 200);
           const address = b.address === undefined || b.address === null || b.address === '' ? null : text(b.address, 400);
-          const id = randomUUID().replace(/-/g, '').slice(0, 20);
-          const pharmacy = await one(`INSERT INTO app.pharmacies(id,name,address,is_active) VALUES($1,$2,$3,true)
-            RETURNING id,name,address,is_active,created_at,updated_at`, [id, name, address]);
-          await db.query(`INSERT INTO app.pharmacy_members(pharmacy_id,user_id,status) VALUES($1,$2,'confirmed')
-            ON CONFLICT (pharmacy_id,user_id) DO UPDATE SET status='confirmed'`, [id, me]);
-          result = toDoc(pharmacy); status = 201; break;
+          // One definer function creates the pharmacy and the caller's own confirmed membership together.
+          // The runtime has no INSERT on pharmacies or memberships, so it cannot add anyone to an existing one.
+          try {
+            result = toDoc(await one('SELECT * FROM app.create_pharmacy($1,$2)', [name, address])); status = 201;
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
         }
         case 'GET /v2/pharmacy/{pharmacyId}/stock': {
           const pharmacyId = docId(p.pharmacyId, 'pharmacy id');
@@ -750,9 +754,8 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             ? 'cash' : String(b.payment_method);
           if (!['cash', 'other'].includes(payment)) fail(400, 'payment_method must be cash or other');
           const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
-          const sale = await one(`INSERT INTO app.pharmacy_sales(pharmacy_id,sold_by,total_egp,payment_method,note)
-            VALUES($1,$2,0,$3,$4) RETURNING *`, [pharmacyId, me, payment, note]);
-          if (!sale) fail(403, 'Not your pharmacy');
+          // Decrement first, then write the sale with its final total: the sale row is never updated after
+          // the fact, so the runtime needs no UPDATE grant on it. Any failure rolls the whole sale back.
           let total = 0; const lines = [];
           for (const raw of b.items.slice(0, MAX_ITEMS)) {
             const stockId = docId(raw?.stock_id, 'stock id');
@@ -768,12 +771,14 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             lines.push({ stock_id: row.id, name: row.name, quantity: qty, unit_price_egp: unitPrice, line_total_egp: lineTotal });
           }
           total = Math.round(total * 100) / 100;
+          const sale = await one(`INSERT INTO app.pharmacy_sales(pharmacy_id,sold_by,total_egp,payment_method,note)
+            VALUES($1,$2,$3,$4,$5) RETURNING *`, [pharmacyId, me, total, payment, note]);
+          if (!sale) fail(403, 'Not your pharmacy');
           for (const line of lines) {
             await db.query(`INSERT INTO app.pharmacy_sale_items(sale_id,stock_id,name,quantity,unit_price_egp,line_total_egp)
               VALUES($1,$2,$3,$4,$5,$6)`, [sale.id, line.stock_id, line.name, line.quantity, line.unit_price_egp, line.line_total_egp]);
           }
-          const finished = await one(`UPDATE app.pharmacy_sales SET total_egp=$2 WHERE id=$1 RETURNING *`, [sale.id, total]);
-          result = { sale: toDoc(finished), items: lines }; status = 201; break;
+          result = { sale: toDoc(sale), items: lines }; status = 201; break;
         }
         // ------------------------------------------------------------ employer onboarding (admin screen)
         // Both routes call the database functions that own the rules: an active platform employer_admin is
