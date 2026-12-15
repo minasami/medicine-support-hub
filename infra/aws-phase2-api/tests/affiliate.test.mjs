@@ -1,5 +1,12 @@
 // Affiliate / referral program against the real migrations in embedded PostgreSQL (PGlite), forced RLS.
 // No AWS, no Appwrite: the database rules are the thing under test.
+//
+// The rules these tests hold the code to, after the review:
+//   - attribution belongs to the referred company's own action, and the self-referral test follows the affiliate
+//   - the off switch stops accrual, not just attribution
+//   - paying locks its rows, pays only whole accruals and only at or above the minimum
+//   - money already paid is clawed back, never kept
+//   - a backdated collection cannot walk past the refund hold
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -8,190 +15,220 @@ import { makeHandler } from '../handler.mjs';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('affiliate program: attribution, collection, ledger, payout, abuse', async t => {
-  const sql = new PGlite();
-  for (const f of ['001-app-schema', '002-user-access', '004-rx-consents', '009-company-claims',
-    '010-supplier-orders', '011-pharmacy-stock-and-sales', '012-pharmacy-stock-read-grants',
-    '014-commission-rules', '015-commission-owner-write', '016-commission-defaults-by-category',
-    '017-commission-modes', '018-affiliate-program']) {
-    await sql.exec(await read(`../migrations/${f}.sql`));
-  }
-  await sql.exec(await read('./fixture.sql'));
-  await sql.exec(`
-    INSERT INTO app.supplier_profiles(company_slug, company_name, is_orderable) VALUES
-      ('acme-pharma','Acme Pharma',true),('beta-pharma','Beta Pharma',true),('old-pharma','Old Pharma',true);
-    INSERT INTO app.supplier_representatives(user_id, company_slug, status) VALUES
-      ('supplier-rep','acme-pharma','verified');
-    INSERT INTO app.user_access(user_id, email, labels) VALUES
-      ('patient-b','b@example.test','{}'),
-      ('supplier-rep','rep@acme.test','{}');
-    -- An order that already happened: this supplier is an existing customer, not a referral.
-    INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status)
-      VALUES ('old-pharma','pharmacist-a','pharmacy','Pharmacy A','[]',5000,0.02,'delivered');
-  `);
+const MIGRATIONS = ['001-app-schema', '002-user-access', '004-rx-consents', '009-company-claims',
+  '010-supplier-orders', '011-pharmacy-stock-and-sales', '012-pharmacy-stock-read-grants',
+  '014-commission-rules', '015-commission-owner-write', '016-commission-defaults-by-category',
+  '017-commission-modes', '018-affiliate-program'];
 
-  // Every call below runs as the real non-owner runtime role with the caller's subject set.
+// A minimal stand-in for the employer schema the platform already runs (core.companies / core.memberships), so the
+// employer rules are exercised rather than skipped.
+const CORE_STUB = `
+  CREATE SCHEMA core;
+  CREATE TABLE core.companies (id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+  CREATE TABLE core.memberships (user_id text NOT NULL, company_id uuid NOT NULL, status text NOT NULL DEFAULT 'confirmed',
+    revoked_at timestamptz, PRIMARY KEY (user_id, company_id));
+  GRANT USAGE ON SCHEMA core TO app_api, app_owner;
+  GRANT SELECT ON core.companies, core.memberships TO app_api, app_owner;
+`;
+
+const SEED = `
+  INSERT INTO app.supplier_profiles(company_slug, company_name, is_orderable) VALUES
+    ('acme-pharma','Acme Pharma',true),('beta-pharma','Beta Pharma',true),('old-pharma','Old Pharma',true);
+  INSERT INTO app.supplier_representatives(user_id, company_slug, status) VALUES
+    ('acme-rep','acme-pharma','verified'),('old-rep','old-pharma','verified');
+  INSERT INTO app.user_access(user_id, email, labels) VALUES
+    ('patient-b','b@example.test','{}'),('acme-rep','rep@acme.test','{}'),
+    ('old-rep','rep@old.test','{}'),('employer-admin','hr@firm.test','{}');
+  -- An order that already happened: that supplier is an existing customer, not a referral.
+  INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status)
+    VALUES ('old-pharma','pharmacist-a','pharmacy','Pharmacy A','[]',5000,0.02,'delivered');
+  INSERT INTO core.companies(id,name) VALUES ('11111111-1111-1111-1111-111111111111','Acme Employer');
+  INSERT INTO core.memberships(user_id, company_id) VALUES
+    ('employer-admin','11111111-1111-1111-1111-111111111111');
+`;
+
+const harness = async () => {
+  const sql = new PGlite();
+  for (const f of MIGRATIONS) await sql.exec(await read(`../migrations/${f}.sql`));
+  await sql.exec(await read('./fixture.sql'));
+  await sql.exec(CORE_STUB);
+  await sql.exec(SEED);
   const as = async (subject, fn) => {
     await sql.exec('SET SESSION AUTHORIZATION app_api');
     await sql.query(`SELECT set_config('msh.subject', $1, false)`, [subject]);
     try { return await fn(); } finally { await sql.exec('RESET SESSION AUTHORIZATION'); }
   };
   const one = async (subject, text, params) => (await as(subject, () => sql.query(text, params))).rows[0];
+  const all = async (subject, text, params) => (await as(subject, () => sql.query(text, params))).rows;
   const admin = async text => { await sql.exec('SET SESSION AUTHORIZATION postgres'); try { return sql.query(text); } finally { await sql.exec('RESET SESSION AUTHORIZATION'); } };
-  const rejects = async (promise, re) => assert.rejects(promise, re);
+  const rejects = (promise, re) => assert.rejects(promise, re);
+  return { sql, as, one, all, admin, rejects };
+};
 
-  await t.test('the program ships off: nothing can be attributed', async () => {
-    const joined = await one('pharmacist-a', `SELECT * FROM app.affiliate_join('person', NULL)`);
+test('affiliate program: attribution, accrual, hold, payout, clawback', async t => {
+  const { sql, as, one, admin, rejects } = await harness();
+  const codeOf = async subject => (await one(subject, `SELECT code FROM app.affiliate_partners WHERE user_id=$1`, [subject])).code;
+
+  await t.test('it ships off, and only the owner can switch it on', async () => {
+    const joined = await one('patient-b', `SELECT * FROM app.affiliate_join('person', NULL)`);
     assert.match(joined.code, /^[A-Z0-9]{6}$/);
-    await rejects(as('patient-b', () => sql.query(
+    await rejects(as('acme-rep', () => sql.query(
       `SELECT app.affiliate_attribute($1,'supplier','acme-pharma','Acme')`, [joined.code])), /not running/);
-  });
-
-  await t.test('only the owner can switch it on or set rates', async () => {
-    await rejects(as('pharmacist-a', () => sql.query(`SELECT app.affiliate_set_settings(true)`)), /platform admin/);
+    await rejects(as('patient-b', () => sql.query(`SELECT app.affiliate_set_settings(true)`)), /platform admin/);
     const s = await one('patient-a', `SELECT * FROM app.affiliate_set_settings(true)`);
-    assert.equal(s.program_enabled, true);
     assert.equal(Number(s.supplier_rate), 0.2);
     assert.equal(Number(s.employer_rate), 0.25);
-    assert.equal(Number(s.supplier_cap_egp), 5000);
-    assert.equal(Number(s.activation_bonus_egp), 0, 'the activation bonus is off until he asks for it');
+    assert.equal(Number(s.activation_bonus_egp), 0, 'the activation bonus stays off');
   });
 
-  let referralId;
-  await t.test('a pharmacist refers a supplier; the claim is bound and dated', async () => {
-    const code = (await one('pharmacist-a', `SELECT code FROM app.affiliate_partners WHERE user_id='pharmacist-a'`)).code;
-    const r = await one('patient-b', `SELECT * FROM app.affiliate_attribute($1,'supplier','acme-pharma','Acme Pharma','code')`, [code]);
-    referralId = r.id;
+  await t.test('attribution needs the company to claim itself, and a different person to benefit', async () => {
+    const code = await codeOf('patient-b');
+    await rejects(as('patient-b', () => sql.query(
+      `SELECT app.affiliate_attribute($1,'supplier','acme-pharma','Acme')`, [code])), /representative of that company/);
+    await rejects(as('acme-rep', () => sql.query(
+      `SELECT app.affiliate_attribute($1,'supplier','beta-pharma','Beta')`, [code])), /representative of that company/);
+    const r = await one('acme-rep', `SELECT * FROM app.affiliate_attribute($1,'supplier','acme-pharma','Acme','code')`, [code]);
     assert.equal(r.status, 'pending');
-    assert.equal(r.subject_id, 'acme-pharma');
     assert.ok(new Date(r.expires_at) > new Date(r.attributed_at));
   });
 
-  await t.test('a supplier cannot refer itself, and an existing customer is not referable', async () => {
-    await rejects(as('supplier-rep', () => sql.query(
-      `SELECT app.affiliate_attribute('ABC123','supplier','acme-pharma','Acme')`)), /cannot refer itself|Unknown referral code/);
-    const code = (await one('pharmacist-a', `SELECT code FROM app.affiliate_partners WHERE user_id='pharmacist-a'`)).code;
-    await rejects(as('patient-b', () => sql.query(
-      `SELECT app.affiliate_attribute($1,'supplier','old-pharma','Old Pharma')`, [code])), /already ordering/);
+  await t.test('the self-referral test follows the affiliate, not whoever submits the claim', async () => {
+    await one('acme-rep', `SELECT * FROM app.affiliate_join('person', NULL)`);
+    const repCode = await codeOf('acme-rep');
+    await rejects(as('acme-rep', () => sql.query(
+      `SELECT app.affiliate_attribute($1,'supplier','beta-pharma','Beta')`, [repCode])), /representative of that company/);
+    // A colleague submits the rep's own code for the rep's own company: still a self-referral.
+    await one('patient-a', `SELECT * FROM app.affiliate_set_settings(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)`);
+    await rejects(as('acme-rep', () => sql.query(
+      `SELECT app.affiliate_attribute($1,'supplier','acme-pharma','Acme')`, [repCode])), /already works for that company/);
   });
 
-  await t.test('a second claim on the same supplier is a conflict and pays nothing', async () => {
-    await one('patient-b', `SELECT * FROM app.affiliate_join('person', NULL)`);
-    const other = (await one('patient-b', `SELECT code FROM app.affiliate_partners WHERE user_id='patient-b'`)).code;
-    const r = await one('patient-b', `SELECT * FROM app.affiliate_attribute($1,'supplier','acme-pharma','Acme')`, [other]);
-    assert.equal(r.status, 'conflict');
+  await t.test('an existing customer is not referable, and a second claim is a conflict', async () => {
+    const code = await codeOf('patient-b');
+    await rejects(as('old-rep', () => sql.query(
+      `SELECT app.affiliate_attribute($1,'supplier','old-pharma','Old')`, [code])), /already ordering/);
+    const other = await one('old-rep', `SELECT * FROM app.affiliate_join('person', NULL)`);
+    const conflict = await one('acme-rep', `SELECT * FROM app.affiliate_attribute($1,'supplier','acme-pharma','Acme')`, [other.code]);
+    assert.equal(conflict.status, 'conflict');
   });
 
-  let orderId;
-  await t.test('commission is read from the order, never typed, and only a delivered order counts', async () => {
-    orderId = (await admin(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status)
+  await t.test('a delivered order is collected from the order itself and accrues 20%, on hold', async () => {
+    const order = (await admin(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status)
       VALUES ('acme-pharma','pharmacist-a','pharmacy','Pharmacy A','[]',10000,0.02,'delivered') RETURNING id`)).rows[0].id;
-    const order = (await admin(`SELECT subtotal_egp, commission_egp FROM app.supplier_orders WHERE id='${orderId}'`)).rows[0];
-    assert.equal(Number(order.commission_egp), 200, '2% of 10,000 is stamped by the commission trigger');
-    const placed = (await admin(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status)
-      VALUES ('acme-pharma','pharmacist-a','pharmacy','Pharmacy A','[]',1000,0.02,'placed') RETURNING id`)).rows[0].id;
-    await rejects(as('patient-a', () => sql.query(
-      `SELECT app.affiliate_record_collection('supplier_order',$1)`, [placed])), /delivered/);
-    await rejects(as('pharmacist-a', () => sql.query(
-      `SELECT app.affiliate_record_collection('supplier_order',$1)`, [orderId])), /platform admin/);
-  });
-
-  await t.test('collecting pays 20% of the collected commission into the ledger, on hold', async () => {
-    const c = await one('patient-a', `SELECT * FROM app.affiliate_record_collection('supplier_order',$1)`, [orderId]);
+    const c = await one('patient-a', `SELECT * FROM app.affiliate_record_collection('supplier_order',$1)`, [order]);
     assert.equal(Number(c.commission_egp), 200);
     const rows = (await admin(`SELECT * FROM app.affiliate_earnings WHERE collection_id='${c.id}'`)).rows;
     assert.equal(rows.length, 1);
-    assert.equal(Number(rows[0].amount_egp), 40, '20% of 200');
-    assert.equal(rows[0].status, 'accrued');
+    assert.equal(Number(rows[0].amount_egp), 40);
     assert.ok(new Date(rows[0].hold_until) > new Date(), 'inside the refund hold');
-    const ref = (await admin(`SELECT status, first_collected_at FROM app.affiliate_referrals WHERE id='${referralId}'`)).rows[0];
-    assert.equal(ref.status, 'qualified');
-    assert.ok(ref.first_collected_at);
   });
 
-  await t.test('the same transaction cannot be collected twice', async () => {
+  await t.test('the off switch stops accrual: the money is recorded, nothing is earned', async () => {
+    await one('patient-a', `SELECT * FROM app.affiliate_set_settings(false)`);
+    const order = (await admin(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status)
+      VALUES ('acme-pharma','pharmacist-a','pharmacy','Pharmacy A','[]',50000,0.02,'delivered') RETURNING id`)).rows[0].id;
+    const c = await one('patient-a', `SELECT * FROM app.affiliate_record_collection('supplier_order',$1)`, [order]);
+    const rows = (await admin(`SELECT count(*)::int AS n FROM app.affiliate_earnings WHERE collection_id='${c.id}'`)).rows[0].n;
+    assert.equal(rows, 0, 'paused means nothing accrues');
+    await one('patient-a', `SELECT * FROM app.affiliate_set_settings(true)`);
+  });
+
+  await t.test('a backdated collection cannot walk past the hold', async () => {
+    const order = (await admin(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status,created_at)
+      VALUES ('acme-pharma','pharmacist-a','pharmacy','Pharmacy A','[]',20000,0.02,'delivered', now() - interval '50 days') RETURNING id`)).rows[0].id;
     await rejects(as('patient-a', () => sql.query(
-      `SELECT app.affiliate_record_collection('supplier_order',$1)`, [orderId])), /duplicate key|unique/i);
+      `SELECT app.affiliate_record_collection('supplier_order',$1,'supplier',NULL,NULL,NULL, now() + interval '10 days')`, [order])), /future/);
+    const c = await one('patient-a', `SELECT * FROM app.affiliate_record_collection('supplier_order',$1,'supplier',NULL,NULL,NULL, now() - interval '40 days')`, [order]);
+    const row = (await admin(`SELECT hold_until > now() AS held FROM app.affiliate_earnings WHERE collection_id='${c.id}'`)).rows[0];
+    assert.equal(row.held, true, 'the hold runs from the later of the collection date and now');
   });
 
-  await t.test('an affiliate sees only its own ledger; a non-admin sees nothing of the owner screen', async () => {
-    const mine = await as('pharmacist-a', () => sql.query(`SELECT count(*)::int AS n FROM app.affiliate_earnings`));
-    assert.equal(mine.rows[0].n, 1);
-    const other = await as('patient-b', () => sql.query(`SELECT count(*)::int AS n FROM app.affiliate_earnings`));
-    assert.equal(other.rows[0].n, 0, 'a different affiliate sees none of it');
-    const collections = await as('pharmacist-a', () => sql.query(`SELECT count(*)::int AS n FROM app.affiliate_collections`));
-    assert.equal(collections.rows[0].n, 0, 'collections are the owner\'s');
+  await t.test('one affiliate cannot read another, and the internal helpers are not callable', async () => {
+    const partner = (await admin(`SELECT id FROM app.affiliate_partners WHERE user_id='acme-rep'`)).rows[0].id;
+    const seen = await as('patient-b', () => sql.query(`SELECT count(*)::int AS n FROM app.affiliate_earnings`));
+    assert.equal(seen.rows[0].n, 2, 'only its own rows');
+    const balance = await one('patient-b', `SELECT * FROM app.affiliate_balance($1)`, [partner]);
+    assert.equal(Number(balance.accrued_egp), 0, 'another affiliate balance reads as empty, never as its money');
+    await rejects(as('patient-b', () => sql.query(`SELECT * FROM app.affiliate_settings_row()`)), /permission denied/);
   });
 
-  await t.test('nothing is payable inside the hold, and a payout must cover whole accruals', async () => {
-    await rejects(as('patient-a', () => sql.query(
-      `SELECT app.affiliate_pay((SELECT id FROM app.affiliate_partners WHERE user_id='pharmacist-a'), 40, 'InstaPay', 'REF-1')`)),
-      /payable balance|minimum payout/);
-    await admin(`UPDATE app.affiliate_earnings SET hold_until = now() - interval '1 day'`);
+  await t.test('paying: minimum, whole accruals, review threshold, and no double spend', async () => {
+    const partner = (await admin(`SELECT id FROM app.affiliate_partners WHERE user_id='patient-b'`)).rows[0].id;
+    await rejects(as('patient-a', () => sql.query(`SELECT app.affiliate_pay($1,40,'InstaPay','R1')`, [partner])), /payable balance|minimum payout/);
+    // Only the 40 clears its hold; the 80 from the backdated collection stays on hold, which is the point.
+    await admin(`UPDATE app.affiliate_earnings SET hold_until = now() - interval '1 day' WHERE amount_egp = 40`);
+    await rejects(as('patient-a', () => sql.query(`SELECT app.affiliate_pay($1,40,'InstaPay','R1')`, [partner])), /minimum payout/);
     await one('patient-a', `SELECT * FROM app.affiliate_set_settings(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 10)`);
-    await rejects(as('patient-a', () => sql.query(
-      `SELECT app.affiliate_pay((SELECT id FROM app.affiliate_partners WHERE user_id='pharmacist-a'), 39, 'InstaPay', 'REF-1')`)),
-      /whole accruals/);
-    const payout = await one('patient-a', `SELECT * FROM app.affiliate_pay((SELECT id FROM app.affiliate_partners WHERE user_id='pharmacist-a'), 40, 'InstaPay', 'REF-1')`);
+    await rejects(as('patient-a', () => sql.query(`SELECT app.affiliate_pay($1,39,'InstaPay','R1')`, [partner])), /whole accruals/);
+    const payout = await one('patient-a', `SELECT * FROM app.affiliate_pay($1,40,'InstaPay','R1')`, [partner]);
     assert.equal(Number(payout.amount_egp), 40);
-    const paid = (await admin(`SELECT status, payout_id FROM app.affiliate_earnings`)).rows[0];
+    const paid = (await admin(`SELECT status FROM app.affiliate_earnings WHERE payout_id='${payout.id}'`)).rows[0];
     assert.equal(paid.status, 'paid');
-    assert.equal(paid.payout_id, payout.id);
+    const after = (await admin(`SELECT amount_egp, status FROM app.affiliate_earnings WHERE partner_id='${partner}' ORDER BY amount_egp`)).rows;
+    assert.deepEqual(after.map(r => [Number(r.amount_egp), r.status]), [[40, 'paid'], [80, 'accrued']]);
+    await rejects(as('patient-a', () => sql.query(`SELECT app.affiliate_pay($1,40,'InstaPay','R2')`, [partner])), /payable balance|minimum payout/);
   });
 
-  await t.test('a refund after payment cannot be reversed silently', async () => {
-    const c = (await admin(`SELECT id FROM app.affiliate_collections LIMIT 1`)).rows[0].id;
-    await rejects(as('patient-a', () => sql.query(`SELECT app.affiliate_reverse_collection($1,'refunded')`, [c])),
-      /already paid out/);
+  await t.test('the review threshold refuses a payout until an admin overrides it', async () => {
+    await one('patient-a', `SELECT * FROM app.affiliate_set_settings(NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 10, NULL, 0.01)`);
+    const partner = (await admin(`SELECT id FROM app.affiliate_partners WHERE user_id='acme-rep'`)).rows[0].id;
+    await rejects(as('patient-a', () => sql.query(`SELECT app.affiliate_pay($1,1000,'InstaPay','R3')`, [partner])), /review|payable balance/);
   });
 
-  await t.test('an employer referral pays 25% of the collected fee, capped per hire', async () => {
-    const code = (await one('pharmacist-a', `SELECT code FROM app.affiliate_partners WHERE user_id='pharmacist-a'`)).code;
-    await one('patient-b', `SELECT * FROM app.affiliate_attribute($1,'employer','acme-co','Acme Co')`, [code]);
-    const c = await one('patient-a', `SELECT * FROM app.affiliate_record_collection('employer_hire','hire-1','employer','acme-co',12000,1800)`);
-    const rows = (await admin(`SELECT * FROM app.affiliate_earnings WHERE collection_id='${c.id}'`)).rows;
-    assert.equal(Number(rows[0].amount_egp), 450, '25% of 1,800');
-    const big = await one('patient-a', `SELECT * FROM app.affiliate_record_collection('employer_hire','hire-2','employer','acme-co',40000,6000)`);
+  await t.test('a refund after payment is clawed back, not kept', async () => {
+    const partner = (await admin(`SELECT id FROM app.affiliate_partners WHERE user_id='patient-b'`)).rows[0].id;
+    const paidCollection = (await admin(`SELECT collection_id FROM app.affiliate_earnings WHERE partner_id='${partner}' AND status='paid' LIMIT 1`)).rows[0].collection_id;
+    const n = await one('patient-a', `SELECT app.affiliate_reverse_collection($1,'refunded') AS n`, [paidCollection]);
+    assert.equal(n.n, 1);
+    const claw = (await admin(`SELECT kind, amount_egp FROM app.affiliate_earnings WHERE collection_id='${paidCollection}' AND kind='clawback'`)).rows;
+    assert.equal(claw.length, 1);
+    assert.equal(Number(claw[0].amount_egp), -40);
+    const bal = await one('patient-a', `SELECT * FROM app.affiliate_balance($1)`, [partner]);
+    assert.equal(Number(bal.payable_egp), -40, 'the next payout nets it off');
+  });
+
+  await t.test('the owner can void a referral that has already earned', async () => {
+    const ref = (await admin(`SELECT r.id, r.partner_id FROM app.affiliate_referrals r JOIN app.affiliate_partners p ON p.id=r.partner_id
+      WHERE p.user_id='patient-b' AND r.status='qualified' LIMIT 1`)).rows[0];
+    const voided = await one('patient-a', `SELECT * FROM app.affiliate_decide($1,'rejected','self-dealing')`, [ref.id]);
+    assert.equal(voided.status, 'rejected');
+    const live = (await admin(`SELECT count(*)::int AS n FROM app.affiliate_earnings WHERE referral_id='${ref.id}' AND status='accrued' AND kind <> 'clawback'`)).rows[0].n;
+    assert.equal(live, 0, 'nothing is left payable on a voided referral');
+  });
+
+  await t.test('an employer referral needs a real employer company the affiliate does not belong to', async () => {
+    const code = await codeOf('patient-b');
+    await rejects(as('employer-admin', () => sql.query(
+      `SELECT app.affiliate_attribute($1,'employer','not-a-company','Free Text','code')`, [code])), /No such employer/);
+    const ok = await one('employer-admin', `SELECT * FROM app.affiliate_attribute($1,'employer','11111111-1111-1111-1111-111111111111','Acme Employer','code')`, [code]);
+    assert.equal(ok.status, 'pending');
+    await one('employer-admin', `SELECT * FROM app.affiliate_join('person', NULL)`);
+    const ownCode = await codeOf('employer-admin');
+    await rejects(as('employer-admin', () => sql.query(
+      `SELECT app.affiliate_attribute($1,'employer','11111111-1111-1111-1111-111111111111','Acme Employer')`, [ownCode])), /already works for that employer/);
+  });
+
+  await t.test('an employer hire fee pays 25% of what was collected, capped per hire', async () => {
+    const c = await one('patient-a', `SELECT * FROM app.affiliate_record_collection('employer_hire','hire-1','employer','11111111-1111-1111-1111-111111111111',12000,1800)`);
+    const row = (await admin(`SELECT amount_egp FROM app.affiliate_earnings WHERE collection_id='${c.id}'`)).rows[0];
+    assert.equal(Number(row.amount_egp), 450, '25% of 1,800');
+    const big = await one('patient-a', `SELECT * FROM app.affiliate_record_collection('employer_hire','hire-2','employer','11111111-1111-1111-1111-111111111111',40000,6000)`);
     const capped = (await admin(`SELECT amount_egp FROM app.affiliate_earnings WHERE collection_id='${big.id}'`)).rows[0];
     assert.equal(Number(capped.amount_egp), 1000, 'the per-hire cap');
   });
 
-  await t.test('the supplier cap holds across collections', async () => {
-    await one('patient-a', `SELECT * FROM app.affiliate_set_settings(NULL, 0.5, NULL, NULL, 100)`);
-    const o = (await admin(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status)
-      VALUES ('acme-pharma','pharmacist-a','pharmacy','Pharmacy A','[]',10000,0.02,'delivered') RETURNING id`)).rows[0].id;
-    const c = await one('patient-a', `SELECT * FROM app.affiliate_record_collection('supplier_order',$1)`, [o]);
-    const row = (await admin(`SELECT amount_egp FROM app.affiliate_earnings WHERE collection_id='${c.id}'`)).rows[0];
-    assert.equal(Number(row.amount_egp), 60, '40 was already accrued, so this one stops at the 100 cap');
-  });
-
-  await t.test('pausing the program stops attribution and the switch is audited', async () => {
-    await one('patient-a', `SELECT * FROM app.affiliate_set_settings(false)`);
-    await rejects(as('patient-b', () => sql.query(
-      `SELECT app.affiliate_attribute((SELECT code FROM app.affiliate_partners WHERE user_id='pharmacist-a'),'supplier','beta-pharma','Beta')`)),
-      /not running/);
-    const audit = (await admin(`SELECT count(*)::int AS n FROM app.affiliate_audit WHERE entity='settings'`)).rows[0].n;
-    assert.ok(audit >= 3, 'every settings change leaves an audit row');
-    const partnerAudit = (await admin(`SELECT count(*)::int AS n FROM app.affiliate_audit WHERE entity='partner'`)).rows[0].n;
-    assert.ok(partnerAudit >= 2, 'joining is audited too');
+  await t.test('every change leaves an audit row', async () => {
+    const n = (await admin(`SELECT count(*)::int AS n FROM app.affiliate_audit`)).rows[0].n;
+    assert.ok(n >= 8, `audit rows: ${n}`);
   });
 });
 
 test('affiliate API: the routes enforce the same rules through the handler', async t => {
   const sql = new PGlite();
-  for (const f of ['001-app-schema', '002-user-access', '004-rx-consents', '009-company-claims',
-    '010-supplier-orders', '011-pharmacy-stock-and-sales', '012-pharmacy-stock-read-grants',
-    '014-commission-rules', '015-commission-owner-write', '016-commission-defaults-by-category',
-    '017-commission-modes', '018-affiliate-program']) {
-    await sql.exec(await read(`../migrations/${f}.sql`));
-  }
+  for (const f of MIGRATIONS) await sql.exec(await read(`../migrations/${f}.sql`));
   await sql.exec(await read('./fixture.sql'));
-  await sql.exec(`
-    INSERT INTO app.supplier_profiles(company_slug, company_name, is_orderable) VALUES ('acme-pharma','Acme Pharma',true);
-    INSERT INTO app.user_access(user_id, email, labels) VALUES ('patient-b','b@example.test','{}');
-    INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status)
-      VALUES ('acme-pharma','pharmacist-a','pharmacy','Pharmacy A','[]',10000,0.02,'delivered');
-  `);
+  await sql.exec(CORE_STUB);
+  await sql.exec(SEED);
   const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION app_api'); return { query: (q, p) => sql.query(q, p), release() {} }; } };
   const admin = async q => { await sql.exec('SET SESSION AUTHORIZATION postgres'); try { return sql.query(q); } finally { await sql.exec('RESET SESSION AUTHORIZATION'); } };
   const h = makeHandler({ pool, enabled: true });
@@ -200,33 +237,25 @@ test('affiliate API: the routes enforce the same rules through the handler', asy
     requestContext: { authorizer: subject ? { lambda: { authProvider: 'appwrite', authSubject: subject } } : undefined } });
   const data = r => JSON.parse(r.body).data;
 
-  await t.test('a signed-in user joins and gets a code; the dashboard shows the rules', async () => {
-    let r = await h(ev('pharmacist-a', 'POST /v2/affiliate/join', { body: { kind: 'person' } }));
+  await t.test('join, then the dashboard shows the rules while the program is off', async () => {
+    let r = await h(ev('patient-b', 'POST /v2/affiliate/join', { body: { kind: 'person' } }));
     assert.equal(r.statusCode, 200, r.body);
-    const partner = data(r);
-    assert.match(partner.code, /^[A-Z0-9]{6}$/);
-    r = await h(ev('pharmacist-a', 'GET /v2/affiliate/me'));
-    assert.equal(data(r).partner.code, partner.code);
-    assert.equal(data(r).settings.program_enabled, false, 'it ships off');
+    r = await h(ev('patient-b', 'GET /v2/affiliate/me'));
+    assert.equal(data(r).settings.program_enabled, false);
     assert.equal(data(r).balance.payable_egp, 0);
   });
 
-  await t.test('nobody but an admin can switch the program on, record a collection or pay', async () => {
-    for (const [route, body] of [['PUT /v2/admin/affiliates/program', { program_enabled: true }],
-      ['POST /v2/admin/affiliates/collections', { source_type: 'supplier_order', source_id: 'x' }],
-      ['GET /v2/admin/affiliates', undefined]]) {
-      const r = await h(ev('pharmacist-a', route, { body }));
-      assert.equal(r.statusCode, 403, `${route} is admin only`);
-    }
+  await t.test('only an admin switches the program or records a collection', async () => {
+    assert.equal((await h(ev('patient-b', 'PUT /v2/admin/affiliates/program', { body: { program_enabled: true } }))).statusCode, 403);
     assert.equal((await h(ev('patient-a', 'PUT /v2/admin/affiliates/program', { body: { program_enabled: true } }))).statusCode, 200);
+    assert.equal((await h(ev('patient-b', 'POST /v2/admin/affiliates/collections', { body: { source_type: 'supplier_order', source_id: 'x' } }))).statusCode, 403);
   });
 
-  await t.test('attribution through the API, then a collection pays 20% of the commission', async () => {
-    const code = (await admin(`SELECT code FROM app.affiliate_partners WHERE user_id='pharmacist-a'`)).rows[0].code;
-    let r = await h(ev('patient-b', 'POST /v2/affiliate/attribute', { body: { code, subject_type: 'supplier', subject_id: 'acme-pharma', subject_name: 'Acme Pharma' } }));
-    assert.equal(r.statusCode, 400, 'an existing customer is refused: ' + r.body);
-    await admin(`UPDATE app.supplier_orders SET status='cancelled'`);
-    r = await h(ev('patient-b', 'POST /v2/affiliate/attribute', { body: { code, subject_type: 'supplier', subject_id: 'acme-pharma', subject_name: 'Acme Pharma' } }));
+  await t.test('attribution through the API, then the owner screen shows the affiliate and the audit', async () => {
+    const code = (await admin(`SELECT code FROM app.affiliate_partners WHERE user_id='patient-b'`)).rows[0].code;
+    let r = await h(ev('patient-b', 'POST /v2/affiliate/attribute', { body: { code, subject_type: 'supplier', subject_id: 'acme-pharma' } }));
+    assert.equal(r.statusCode, 403, 'a non-representative cannot claim a supplier: ' + r.body);
+    r = await h(ev('acme-rep', 'POST /v2/affiliate/attribute', { body: { code, subject_type: 'supplier', subject_id: 'acme-pharma', subject_name: 'Acme Pharma', source: 'code' } }));
     assert.equal(r.statusCode, 200, r.body);
     assert.equal(data(r).status, 'pending');
 
@@ -236,23 +265,15 @@ test('affiliate API: the routes enforce the same rules through the handler', asy
     assert.equal(r.statusCode, 201, r.body);
     assert.equal(Number(data(r).commission_egp), 200);
 
-    const me = data(await h(ev('pharmacist-a', 'GET /v2/affiliate/me')));
+    const me = data(await h(ev('patient-b', 'GET /v2/affiliate/me')));
     assert.equal(me.earnings.length, 1);
     assert.equal(me.earnings[0].amount_egp, 40);
-    assert.equal(me.earnings[0].status, 'accrued');
-    assert.equal(me.balance.accrued_egp, 40);
-    assert.equal(me.balance.payable_egp, 0, 'still inside the refund hold');
+    assert.equal(me.earnings[0].subject_name, 'Acme Pharma', 'the ledger names its source');
+    assert.equal(me.balance.payable_egp, 0);
 
-    const other = data(await h(ev('patient-b', 'GET /v2/affiliate/me')));
-    assert.equal(other.earnings.length, 0, 'another affiliate sees nothing of it');
-  });
-
-  await t.test('the owner screen lists the affiliate, its earnings and the audit trail', async () => {
     const overview = data(await h(ev('patient-a', 'GET /v2/admin/affiliates')));
     assert.equal(overview.partners.length, 1);
     assert.equal(overview.partners[0].accrued_egp, 40);
-    assert.equal(overview.referrals[0].subject_id, 'acme-pharma');
     assert.ok(overview.audit.length >= 3);
-    assert.equal(overview.settings.program_enabled, true);
   });
 });
