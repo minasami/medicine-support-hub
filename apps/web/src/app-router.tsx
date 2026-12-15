@@ -181,6 +181,8 @@ const MyCommissions = lazy(() => import("@/pages/my-commissions"));
 // Referral program: the affiliate's own page, and the owner's screen (both enforce access through the API).
 const AffiliatePage = lazy(() => import("@/pages/affiliate"));
 const AdminAffiliates = lazy(() => import("@/pages/admin-affiliates"));
+// The shared referral link: /r/<code> remembers the code so a company can claim itself later.
+const ReferralLanding = lazy(() => import("@/pages/referral-landing"));
 // Pharmacy stock and counter sales (self-serve; the pharmacy is the signed-in member).
 const PharmacyCounter = lazy(() => import("@/pages/pharmacy-counter"));
 const PHARMALINK_EMPLOYER_ON = pharmalinkEmployerEnabled();
@@ -382,6 +384,7 @@ export function AppRouter() {
         <Route path="/commissions" component={MyCommissions} />
         <Route path="/admin/affiliates" component={AdminAffiliates} />
         <Route path="/affiliate" component={AffiliatePage} />
+        <Route path="/r/:code" component={ReferralLanding} />
         <Route path="/admin/catalog-quality" component={AdminCatalogQuality} />
         <Route path="/admin/search-aliases" component={AdminSearchAliases} />
         <Route path="/admin/automation" component={AdminAutomation} />

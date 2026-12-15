@@ -25,6 +25,7 @@ type Settings = {
   supplier_cap_egp: number; employer_cap_egp: number;
   attribution_days_supplier: number; attribution_days_employer: number;
   hold_days: number; min_payout_egp: number; activation_bonus_egp: number; review_threshold_egp: number;
+  review_referrals_per_month: number;
 };
 type Partner = {
   $id: string; code: string; kind: string; status: string; user_email: string | null;
@@ -51,7 +52,7 @@ export default function AdminAffiliates() {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ supplier_rate: "", employer_rate: "", supplier_cap_egp: "", employer_cap_egp: "", hold_days: "", min_payout_egp: "", activation_bonus_egp: "" });
   const [collect, setCollect] = useState({ source_type: "supplier_order", source_id: "", subject_id: "", base_egp: "", commission_egp: "" });
-  const [pay, setPay] = useState({ partner_id: "", amount_egp: "", method: "InstaPay", reference: "" });
+  const [pay, setPay] = useState({ partner_id: "", amount_egp: "", method: "InstaPay", reference: "", override: false, reason: "" });
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -107,6 +108,7 @@ export default function AdminAffiliates() {
   const recordPayout = () =>
     run(() => phase2().request(`/v2/admin/affiliates/${pay.partner_id}/payouts`, { method: "POST", body: {
       amount_egp: Number(pay.amount_egp), method: pay.method, reference: pay.reference,
+      override_review: pay.override, override_reason: pay.override ? pay.reason : undefined,
     } }), t("Payout recorded.", "تم تسجيل الصرف."));
 
   if (forbidden) {
@@ -273,9 +275,24 @@ export default function AdminAffiliates() {
                   <div><Label>{t("Amount", "المبلغ")}</Label><Input value={pay.amount_egp} onChange={e => setPay({ ...pay, amount_egp: e.target.value })} /></div>
                   <div><Label>{t("Method", "الوسيلة")}</Label><Input value={pay.method} onChange={e => setPay({ ...pay, method: e.target.value })} /></div>
                   <div><Label>{t("Reference", "المرجع")}</Label><Input value={pay.reference} onChange={e => setPay({ ...pay, reference: e.target.value })} /></div>
-                  <div className="flex items-end"><Button disabled={busy || !pay.reference} onClick={() => void recordPayout()}>{t("Record payout", "تسجيل الصرف")}</Button></div>
+                  <div className="flex items-end"><Button disabled={busy || !pay.reference || (pay.override && !pay.reason.trim())} onClick={() => void recordPayout()}>{t("Record payout", "تسجيل الصرف")}</Button></div>
                 </div>
                 <p className="text-xs text-muted-foreground">{t("A payout covers whole accruals only, and only money past its hold.", "الصرف يغطي أرباحاً كاملة فقط، وبعد انتهاء الحجز.")}</p>
+                <div className="rounded-md border p-3">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={pay.override}
+                      onChange={e => setPay({ ...pay, override: e.target.checked })} />
+                    {t("Override the review threshold for this payout", "تجاوز حد المراجعة لهذا الصرف")}
+                  </label>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t(`A payout at or above ${egp(data?.settings.review_threshold_egp ?? 0)}, or an affiliate with more than ${data?.settings.review_referrals_per_month ?? 3} referrals in 30 days, is refused until this is ticked. The reason is written to the audit trail.`,
+                       `يُرفض الصرف عند ${egp(data?.settings.review_threshold_egp ?? 0)} أو أكثر، أو إذا زادت إحالات المسوّق عن ${data?.settings.review_referrals_per_month ?? 3} في ٣٠ يوماً، حتى يتم التحديد. يُسجَّل السبب في السجل.`)}
+                  </p>
+                  {pay.override && (
+                    <Input className="mt-2" placeholder={t("Why this payout is being approved", "سبب الموافقة على هذا الصرف")}
+                      value={pay.reason} onChange={e => setPay({ ...pay, reason: e.target.value })} />
+                  )}
+                </div>
               </CardContent>
             </Card>
           )}

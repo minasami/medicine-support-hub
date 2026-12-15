@@ -1287,8 +1287,12 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           const balance = await one(`SELECT * FROM app.affiliate_balance($1)`, [partner.id]);
           const referrals = await all(`SELECT * FROM app.affiliate_referrals WHERE partner_id=$1
             ORDER BY attributed_at DESC LIMIT 100`, [partner.id]);
+          // The ledger never shows a blank source: an activation bonus and a clawback both name the company and
+          // the transaction they came from, even when the referral row itself carried no name.
           const earnings = await all(`SELECT e.id, e.kind, e.basis_egp, e.rate, e.amount_egp, e.status, e.hold_until,
-              e.created_at, c.source_type, c.source_id, c.collected_at, r.subject_type, r.subject_id, r.subject_name
+              e.created_at, c.source_type, c.source_id, c.collected_at, r.subject_type,
+              coalesce(r.subject_id, c.subject_id) AS subject_id,
+              coalesce(r.subject_name, r.subject_id, c.subject_id) AS subject_name
             FROM app.affiliate_earnings e LEFT JOIN app.affiliate_collections c ON c.id=e.collection_id
             LEFT JOIN app.affiliate_referrals r ON r.id=e.referral_id
             WHERE e.partner_id=$1 ORDER BY e.created_at DESC LIMIT 100`, [partner.id]);
@@ -1445,12 +1449,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           break;
         }
         case 'POST /v2/admin/affiliates/{partnerId}/payouts': {
-          const b = body(['amount_egp', 'method', 'reference', 'note']);
+          // The review override is a real control, not a dead parameter: the screen sends it with the reason the
+          // administrator typed, and both land in the audit row.
+          const b = body(['amount_egp', 'method', 'reference', 'note', 'override_review', 'override_reason']);
           const id = docId(p.partnerId, 'affiliate id');
           try {
-            result = toDoc(await one(`SELECT * FROM app.affiliate_pay($1,$2,$3,$4,$5)`, [id,
+            result = toDoc(await one(`SELECT * FROM app.affiliate_pay($1,$2,$3,$4,$5,$6,$7)`, [id,
               num(b.amount_egp, { min: 0.01 }), text(b.method, 40), text(b.reference, 120),
-              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
+              b.note === undefined || b.note === '' ? null : text(b.note, 500),
+              b.override_review === true,
+              b.override_reason === undefined || b.override_reason === '' ? null : text(b.override_reason, 500)]));
             status = 201;
           } catch (error) {
             const mapped = { '42501': 403, '22023': 400 }[error.code];

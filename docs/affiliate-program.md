@@ -43,11 +43,20 @@ orders) to get there. Worst case per hire: 1,000 EGP.
 ## Attribution
 
 - Every affiliate gets a code and a link: `https://medicinesupport.app/r/<code>`. The link sets a 90-day
-  first-party cookie; the code can also be typed into the signup form.
-- **Supplier**: the code binds to the supplier company when the company is created or claimed. The window
-  from click to claim is 90 days. The binding is exclusive and lasts 12 months of that supplier's orders.
-- **Employer**: the code binds to the employer when it signs up or posts its first job. The window is 180
-  days, because hiring takes longer. One affiliate per employer; each confirmed hire inside 12 months is paid.
+  first-party cookie and stores the code for 90 days; the code can also be typed into a signup form.
+- **The referred company claims itself.** A supplier claim needs a verified representative of that supplier, a
+  pharmacy claim a member of that pharmacy, an employer claim a confirmed member of that employer company. The
+  owner can record a claim manually. Nobody can claim a company they do not act for.
+- **Supplier**: the code binds to the supplier company when its representative claims it. The window from
+  click to claim is 90 days. The binding is exclusive and lasts 12 months of that supplier's orders.
+- **Employer**: the code binds to an employer company that already exists in the platform's employer records
+  (`core.companies`), claimed by a confirmed member of it. The module reads core through two SECURITY DEFINER
+  helpers (`core.company_exists`, `core.subject_is_member`, migration 006 in `infra/aws-core`); it never reads the
+  core tables directly, and there is no free-text employer path. The window is 180 days, because hiring takes longer.
+  One affiliate per employer; each confirmed hire inside 12 months is paid.
+- **Self-referral is decided by the affiliate, not by whoever submits the claim.** If the affiliate is a
+  representative, member or admin of the referred company, the claim is refused, and the same test runs again
+  inside the payout before any money moves.
 - **First valid claim wins.** A second claim on the same company is stored as a conflict and does not pay.
   The owner resolves it on the admin screen, and the resolution is audited.
 - **Existing customers are not referable.** A supplier whose first order, or an employer whose first posting,
@@ -58,18 +67,23 @@ orders) to get there. Worst case per hire: 1,000 EGP.
 
 - **Earned** means the platform collected the money. Commission is recorded on the transaction, but a
   referral earns only when the owner records that the commission was actually received
-  (`affiliate_collections`). Invoiced is not collected.
-- **Hold**: 30 days after collection, for cancellations and refunds. After the hold the amount becomes
-  payable.
-- **Minimum payout**: 500 EGP. Below it the balance carries over.
+  (`affiliate_collections`). Invoiced is not collected. While the program switch is off, a collection is still
+  recorded but nothing accrues: pausing stops the money, not just new attributions.
+- **Hold**: 30 days after collection, for cancellations and refunds, counted from the later of the collection
+  date and now, so a backdated collection can never be immediately payable. A collection cannot be dated in the
+  future or before the order it came from.
+- **Minimum payout**: 500 EGP, always. Below it the balance carries over; it is never paid in pieces.
 - **Paid** by bank transfer, InstaPay or a wallet, recorded on the admin screen with amount, method and
   reference. A payout is an audited row, never a silent edit. An affiliate's balance is the sum of its
   ledger rows and can always be rebuilt from them.
-- **Reversal**: if the order behind an accrual is cancelled or refunded before payout, the accrual is
-  reversed. If it is refunded after payout, the amount is deducted from the next payout, never clawed back
-  from a bank account.
-- A payout above 10,000 EGP in a month, or an affiliate with more than 3 referrals in a month, is flagged
-  for review before paying.
+- **Payment locks**: the payout locks the accruals it settles and updates them only if they are still unpaid,
+  so two payments racing each other cannot spend the same money twice.
+- **Reversal claws back**: if the order behind an accrual is cancelled or refunded before payout, the accrual
+  is reversed. If it was already paid, a negative clawback row is written against that earning and nets off the
+  next payout; the paid row stops counting as paid, so the balance reads as the debt it is. The
+  owner can also void a referral that has already earned, with the same effect.
+- A payout at or above 10,000 EGP, or an affiliate with more than 3 referrals in 30 days, is refused until an
+  administrator ticks the override on the payout screen and types why; the reason lands in the audit row.
 
 ## Abuse
 
@@ -95,6 +109,8 @@ orders) to get there. Worst case per hire: 1,000 EGP.
   `/v2/admin/affiliates`, `/v2/admin/affiliates/program`, `/v2/admin/affiliates/{partnerId}`,
   `/v2/admin/affiliates/collections`, `/v2/admin/affiliates/{partnerId}/payouts`,
   `/v2/admin/affiliates/referrals/{referralId}`.
+- `/r/:code` is the shared link: it stores the code for 90 days and points the visitor at the supplier
+  registration and the employer page. It attributes nothing by itself.
 - Screens: `/affiliate` (an affiliate's own code, referrals, earnings, payouts) and `/admin/affiliates`
   (the owner's: who the affiliates are, what each has earned, the rates, and one switch to pause the
   program).
