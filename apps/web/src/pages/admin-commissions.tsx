@@ -290,8 +290,9 @@ function RuleForm({ rule, fallbackNote, onSave }: {
   const [type, setType] = useState<RuleType>(rule?.rule_type ?? "percentage");
   const [percent, setPercent] = useState(String(((rule?.value ?? 0.02) * 100).toFixed(2)));
   const [amount, setAmount] = useState(String(rule?.value ?? 0));
-  const [min, setMin] = useState(rule?.min_egp === null || rule?.min_egp === undefined ? "" : String(rule.min_egp));
-  const [max, setMax] = useState(rule?.max_egp === null || rule?.max_egp === undefined ? "" : String(rule.max_egp));
+  const money = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
+  const [min, setMin] = useState(money(rule?.min_egp));
+  const [max, setMax] = useState(money(rule?.max_egp));
   const [trialStart, setTrialStart] = useState(day(rule?.trial_starts_at ?? null));
   const [trialEnd, setTrialEnd] = useState(day(rule?.trial_ends_at ?? null));
   const [effectiveFrom, setEffectiveFrom] = useState(day(rule?.effective_from ?? null));
@@ -380,4 +381,4 @@ function RuleForm({ rule, fallbackNote, onSave }: {
       </div>
     </div>
   );
-                  }
+}
