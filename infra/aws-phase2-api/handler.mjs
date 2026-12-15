@@ -843,15 +843,24 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           // Two category defaults plus the last-resort one: a supplier and a pharmacy do not start on the same
           // rate, and he edits each of them here like any seller rule.
           const platformRules = await all(`SELECT * FROM app.commission_rules WHERE seller_type='platform' ORDER BY seller_id`);
-          const defaultRule = platformRules.find(r => r.seller_id === 'default') ?? null;
+          const master = platformRules.find(r => r.seller_id === 'all') ?? null;
           const defaults = {
             supplier: platformRules.find(r => r.seller_id === 'supplier') ?? null,
             pharmacy: platformRules.find(r => r.seller_id === 'pharmacy') ?? null,
           };
+          // What each seller would actually be charged right now, resolved by the same function the transaction
+          // triggers call: the screen prints this rather than re-deriving it in the browser.
+          const resolved = await all(`SELECT s.seller_type, s.seller_id, t.state, t.rule_type AS applied_type,
+              t.value AS applied_value, t.min_egp AS applied_min, t.max_egp AS applied_max,
+              t.in_trial, t.trial_ends_at, t.default_state, t.rule_source
+            FROM (SELECT 'supplier' AS seller_type, company_slug AS seller_id FROM app.supplier_profiles
+                  UNION ALL SELECT 'pharmacy', id FROM app.pharmacies) s
+            CROSS JOIN LATERAL app.commission_terms(s.seller_type, s.seller_id, now()) t`);
+          const applied = new Map(resolved.map(r => [`${r.seller_type}:${r.seller_id}`, r]));
           // Recorded commission comes from the transactions themselves, never from the rule: a rule change must
           // not move a single piaster of history.
           const suppliers = await all(`SELECT p.company_slug AS seller_id, p.company_name AS seller_name, p.is_orderable,
-              r.id AS rule_id, r.is_active, r.rule_type, r.value, r.min_egp, r.max_egp,
+              r.id AS rule_id, r.mode, r.rule_type, r.value, r.min_egp, r.max_egp,
               r.trial_starts_at, r.trial_ends_at, r.effective_from, r.note, r.updated_at,
               COALESCE(o.transactions, 0) AS transactions, COALESCE(o.base_egp, 0) AS base_egp,
               COALESCE(o.commission_egp, 0) AS commission_egp,
@@ -865,7 +874,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
                 FROM app.supplier_orders so WHERE so.company_slug = p.company_slug) o ON true
             ORDER BY p.company_name, p.company_slug`);
           const pharmacies = await all(`SELECT p.id AS seller_id, p.name AS seller_name, p.is_active,
-              r.id AS rule_id, r.is_active, r.rule_type, r.value, r.min_egp, r.max_egp,
+              r.id AS rule_id, r.mode, r.rule_type, r.value, r.min_egp, r.max_egp,
               r.trial_starts_at, r.trial_ends_at, r.effective_from, r.note, r.updated_at,
               COALESCE(s.transactions, 0) AS transactions, COALESCE(s.base_egp, 0) AS base_egp,
               COALESCE(s.commission_egp, 0) AS commission_egp
@@ -885,14 +894,26 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             max_egp: row.max_egp === null ? null : Number(row.max_egp),
             base_egp: Number(row.base_egp ?? 0), commission_egp: Number(row.commission_egp ?? 0),
             commission_delivered_egp: Number(row.commission_delivered_egp ?? 0) });
+          const withApplied = (row, type) => {
+            const r = applied.get(`${type}:${row.seller_id}`);
+            return numbers({ ...row,
+              state: r?.state ?? 'none',
+              applied_type: r?.applied_type ?? null,
+              applied_value: r?.applied_value === null || r?.applied_value === undefined ? null : Number(r.applied_value),
+              applied_min: r?.applied_min === null || r?.applied_min === undefined ? null : Number(r.applied_min),
+              applied_max: r?.applied_max === null || r?.applied_max === undefined ? null : Number(r.applied_max),
+              in_trial: r?.in_trial ?? false,
+              trial_ends_at: r?.trial_ends_at ?? null,
+              default_state: r?.default_state ?? 'none' });
+          };
           result = {
-            default_rule: defaultRule ? numbers(defaultRule) : null,
+            master: master ? numbers(master) : null,
             defaults: {
               supplier: defaults.supplier ? numbers(defaults.supplier) : null,
               pharmacy: defaults.pharmacy ? numbers(defaults.pharmacy) : null,
             },
-            suppliers: suppliers.map(numbers),
-            pharmacies: pharmacies.map(numbers),
+            suppliers: suppliers.map(row => withApplied(row, 'supplier')),
+            pharmacies: pharmacies.map(row => withApplied(row, 'pharmacy')),
             audit: audit.map(r => ({ id: r.id, rule_id: r.rule_id, seller_type: r.seller_type, seller_id: r.seller_id,
               action: r.action, before: r.before_json, after: r.after_json, actor_id: r.actor_id,
               actor_email: r.actor_email, created_at: r.created_at })),
@@ -903,8 +924,9 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           const sellerType = String(p.sellerType || '');
           if (!['platform', 'supplier', 'pharmacy'].includes(sellerType)) fail(400, 'sellerType must be platform, supplier or pharmacy');
           const sellerId = decodeURIComponent(String(p.sellerId || ''));
-          const b = body(['is_active', 'rule_type', 'percent', 'amount_egp', 'min_egp', 'max_egp',
+          const b = body(['mode', 'rule_type', 'percent', 'amount_egp', 'min_egp', 'max_egp',
             'trial_starts_at', 'trial_ends_at', 'effective_from', 'note']);
+          const mode = ['custom', 'waived', 'inherit'].includes(b.mode) ? b.mode : 'custom';
           const ruleType = b.rule_type === 'fixed' ? 'fixed' : 'percentage';
           // A percentage arrives as a percent (2 means 2%) and is stored as the fraction the database keeps, so
           // the screen and the stored rule can never drift by a factor of a hundred.
@@ -921,7 +943,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
           try {
             result = toDoc(await one(`SELECT * FROM app.set_commission_rule($1,$2,$3,$4,$5,$6,$7,$8::timestamptz,$9::timestamptz,COALESCE($10::timestamptz, now()),$11)`,
-              [sellerType, sellerId, b.is_active === undefined ? true : b.is_active === true, ruleType, value,
+              [sellerType, sellerId, mode, ruleType, value,
                 optionalMoney(b.min_egp), optionalMoney(b.max_egp), optionalTime(b.trial_starts_at),
                 optionalTime(b.trial_ends_at), optionalTime(b.effective_from), note]));
           } catch (error) {
