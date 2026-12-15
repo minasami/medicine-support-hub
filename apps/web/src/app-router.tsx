@@ -175,6 +175,9 @@ const AdminPharmalinkJobs = lazy(() => import("@/pages/admin-pharmalink-jobs"));
 const AdminEmployersAws = lazy(() => import("@/pages/admin-employers-aws"));
 // Commission rules: the page itself enforces platform_admin through the API.
 const AdminCommissions = lazy(() => import("@/pages/admin-commissions"));
+const AdminDelegations = lazy(() => import("@/pages/admin-delegations"));
+// The workspace for someone with a commission role: only their sellers, only their limits.
+const MyCommissions = lazy(() => import("@/pages/my-commissions"));
 // Pharmacy stock and counter sales (self-serve; the pharmacy is the signed-in member).
 const PharmacyCounter = lazy(() => import("@/pages/pharmacy-counter"));
 const PHARMALINK_EMPLOYER_ON = pharmalinkEmployerEnabled();
@@ -372,6 +375,8 @@ export function AppRouter() {
         <Route path="/admin/control-center" component={AdminControlCenter} />
         <Route path="/admin/employers" component={AdminEmployersAws} />
         <Route path="/admin/commissions" component={AdminCommissions} />
+        <Route path="/admin/delegations" component={AdminDelegations} />
+        <Route path="/commissions" component={MyCommissions} />
         <Route path="/admin/catalog-quality" component={AdminCatalogQuality} />
         <Route path="/admin/search-aliases" component={AdminSearchAliases} />
         <Route path="/admin/automation" component={AdminAutomation} />

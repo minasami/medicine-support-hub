@@ -40,6 +40,12 @@ export const ADMIN_NAV: AdminNavItem[] = withoutDeadAdminMarketplace([
     category: "operations",
   },
   {
+    href: "/admin/delegations",
+    label: "Commission delegation",
+    description: "Who may change a rule, for which sellers, within what limits",
+    category: "operations",
+  },
+  {
     href: "/admin/sellout",
     label: "Sell-out insights",
     description: "Brand unit mix, returns, ranked accounts (no names)",
