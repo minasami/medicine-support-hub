@@ -24,6 +24,7 @@ test('a pending employer drafts, and verification is the only thing that publish
   await sql.exec(await read('../migrations/001-pharmalink.sql'));
   await sql.exec(await read('../migrations/002-employer-drafts.sql'));
   await sql.exec("INSERT INTO core.module_roles(membership_id,module,role,granted_by) SELECT id,'pharmalink','recruiter',user_id FROM core.memberships");
+  await sql.exec(await read('../migrations/003-public-jobs.sql'));
   // The phase 2 API role exists on the real database; 003 grants the two wrappers to it.
   await sql.exec('CREATE ROLE app_api LOGIN NOINHERIT NOBYPASSRLS; GRANT USAGE ON SCHEMA core TO app_api;');
   await sql.exec(await read('../../aws-core/migrations/003-employer-selfserve.sql'));

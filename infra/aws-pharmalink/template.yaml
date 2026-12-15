@@ -170,6 +170,9 @@ Resources:
       Target: !Sub integrations/${Integration}
       AuthorizationType: CUSTOM
       AuthorizerId: !Ref Authorizer
+  PublicJobs:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /pharmalink/public/jobs', AuthorizationType: NONE, Target: !Sub 'integrations/${Integration}'}
   MyCompanies:
     Type: AWS::ApiGatewayV2::Route
     Properties:

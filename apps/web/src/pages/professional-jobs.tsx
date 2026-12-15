@@ -28,6 +28,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { isLegacySurfaceEnabled } from "@/lib/legacy-supabase-surfaces";
 import { LegacyUnavailablePage } from "@/components/legacy-unavailable";
 import { PharmalinkEmployerJobsBoard } from "@/components/pharmalink-employer-jobs-board";
+import { PharmalinkPublicJobsBoard } from "@/components/pharmalink-public-jobs-board";
 import { pharmalinkEmployerEnabled } from "@/lib/pharmalink/appwrite-flags";
 
 type Profile = {
@@ -1724,9 +1725,10 @@ function SelectField({
 
 export default function ProfessionalJobs() {
   if (!isLegacySurfaceEnabled("publicDirectories")) {
-    // Employer pilot ON: admin-approved employer jobs only. OFF (default): unchanged "not available" page.
+    // Employer pilot ON: the Appwrite-era approved board. OFF: the AWS jobs board, which a signed-out
+    // visitor can read - a jobs section nobody can see earns nothing.
     if (pharmalinkEmployerEnabled()) return <PharmalinkEmployerJobsBoard />;
-    return <LegacyUnavailablePage titleEn='Professional jobs' titleAr='الوظائف المهنية' />;
+    return <PharmalinkPublicJobsBoard />;
   }
   return <ProfessionalJobsLive />;
 }

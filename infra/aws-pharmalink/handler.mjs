@@ -17,6 +17,19 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
     if (typeof value !== 'string' || (!optional && !value.trim()) || value.length > max) fail(400, 'Invalid text');
     return value.trim();
   };
+  // The one route a signed-out visitor may read: published postings of verified companies, no identity,
+  // no drafts, no applicants. It answers before withActor so a stranger never needs a token.
+  if (event.routeKey === 'GET /pharmalink/public/jobs') {
+    const raw = event.queryStringParameters?.limit ?? '50';
+    if (!/^\d{1,3}$/.test(raw) || Number(raw) < 1 || Number(raw) > 100) return response(400, { error: 'Limit must be 1-100' });
+    const db = await pool.connect();
+    try {
+      const { rows } = await db.query('SELECT id, title, description, company_name, created_at FROM pharmalink.public_jobs($1)', [Number(raw)]);
+      return response(200, { data: rows });
+    } catch {
+      return response(500, { error: 'Request failed' });
+    } finally { db.release(); }
+  }
   try {
     return await withActor(pool, event, async (db, actor) => {
       const recruit = company => requireModuleRole(db, company, 'pharmalink', ['recruiter']);
