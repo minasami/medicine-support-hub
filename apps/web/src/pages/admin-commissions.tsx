@@ -288,7 +288,9 @@ function SellerTable({ title, emptyLabel, rows, defaultRule, onSave }: {
                   <Badge variant="outline">{t("no rule: uses the default", "بلا قاعدة: تُطبق الافتراضية")}</Badge>
                 )}
                 <span className="text-muted-foreground">
-                  {row.rule_id
+                  {row.rule_id && !row.is_active
+                    ? t("no rate applies", "لا تُطبق أي نسبة")
+                    : row.rule_id
                     ? row.rule_type === "percentage"
                       ? `${((row.value ?? 0) * 100).toFixed(2)}%`
                       : `${(row.value ?? 0).toFixed(2)} EGP / ${t("transaction", "معاملة")}`
