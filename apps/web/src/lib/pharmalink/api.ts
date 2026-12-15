@@ -1,9 +1,13 @@
 // Deliberately not wired into the existing jobs page in milestone 1.
 // Supply a fresh JWT from the shared sign-in service, never a session ID or user ID.
 export const pharmalinkAwsEnabled = import.meta.env.VITE_PHARMALINK_AWS === 'true';
-export type Job = { id: string; company_id: string; title: string; description: string; status: 'published' | 'closed'; created_at: string };
+/** A posting is a draft until the employer publishes it, and a published one can be closed again. */
+export type JobStatus = 'draft' | 'published' | 'closed';
+export type Job = { id: string; company_id: string; title: string; description: string; status: JobStatus; created_at: string };
+/** The employer's own company, with the status an administrator gives it: 'pending' until verified. */
+export type MyCompany = { id: string; name: string; status: 'pending' | 'verified' | 'suspended' | 'closed' };
 export type ReviewStatus = 'reviewing' | 'shortlisted' | 'rejected';
-export type Application = { id: string; job_id: string; company_id: string; applicant_id: string; cover_note: string; status: 'submitted' | ReviewStatus | 'withdrawn'; reviewed_by: string | null; created_at: string; updated_at: string };
+export type Application = { id: string; job_id: string; company_id: string; applicant_id: string; applicant_name?: string | null; applicant_email?: string | null; cover_note: string; status: 'submitted' | ReviewStatus | 'withdrawn'; reviewed_by: string | null; created_at: string; updated_at: string };
 export function createPharmalinkClient(getToken: () => Promise<string>, options: {
   enabled?: boolean; baseUrl?: string; fetchImpl?: typeof fetch;
 } = {}) {
@@ -25,11 +29,14 @@ export function createPharmalinkClient(getToken: () => Promise<string>, options:
   }
   return {
     listJobs: (limit = 50) => request<Job[]>('GET', `/jobs?limit=${limit}`),
-    /** Companies this signed-in user may recruit for; empty for everyone else. */
-    listMyCompanies: () => request<Array<{ id: string; name: string }>>('GET', '/my-companies'),
-    /** The employer's own postings, closed ones included. */
+    /** Companies this signed-in user may post for, a pending one included; empty for everyone else. */
+    listMyCompanies: () => request<MyCompany[]>('GET', '/my-companies'),
+    /** The employer's own postings, drafts and closed ones included. */
     listCompanyJobs: (companyId: string) => request<Job[]>('GET', `/companies/${encodeURIComponent(companyId)}/jobs`),
-    publishVacancy: (job: Pick<Job, 'company_id' | 'title' | 'description'>) => request<Job>('POST', '/jobs', job),
+    /** Drafts need only the recruiter role; publishing needs a verified company (the API enforces it). */
+    saveVacancy: (job: Pick<Job, 'company_id' | 'title' | 'description'>, status: 'draft' | 'published') =>
+      request<Job>('POST', '/jobs', { ...job, status }),
+    publishJob: (jobId: string) => request<Job>('PATCH', `/jobs/${encodeURIComponent(jobId)}`, { status: 'published' }),
     closeJob: (jobId: string) => request<Job>('PATCH', `/jobs/${encodeURIComponent(jobId)}`, { status: 'closed' }),
     reopenJob: (jobId: string) => request<Job>('PATCH', `/jobs/${encodeURIComponent(jobId)}`, { status: 'published' }),
     apply: (jobId: string, cover_note = '') => request<Application>('POST', `/jobs/${encodeURIComponent(jobId)}/applications`, { cover_note }),

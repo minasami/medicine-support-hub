@@ -6,7 +6,7 @@ import { isMedicineAlternativesPath } from "@/lib/medicine-alternatives";
 import { isProductDetailPath, serializeJsonLd } from "@/lib/product-jsonld";
 import { absolutePublicAssetUrl, canonicalPublicUrl } from "@/lib/public-site";
 
-const baseUrl = "https://medicinesupport.app";
+const baseUrl = "https://medshub.tech";
 const publicRobots =
   "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
 const privateRobots = "noindex,follow,noarchive";
@@ -382,6 +382,7 @@ const privatePrefixes = [
   "/data-entry",
   "/delivery",
   "/account",
+  "/commissions",
   "/portal",
   "/login",
   "/signup",

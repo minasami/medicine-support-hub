@@ -35,6 +35,11 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
  await sql.exec(await read('../../aws-core/migrations/000-core.sql'));
  await sql.exec(await read('./core-fixture.sql'));
  await sql.exec(await read('../migrations/001-pharmalink.sql'));
+ await sql.exec(await read('../migrations/002-employer-drafts.sql'));
+ await sql.exec(await read('../migrations/003-public-jobs.sql'));
+ await sql.exec(await read('../migrations/004-applicant-contact.sql'));
+ // withActor() provisions a first-touch identity row through the shared core migration.
+ await sql.exec(await read('../../aws-core/migrations/005-provision-on-first-use.sql'));
  await sql.exec("INSERT INTO core.module_roles(membership_id,module,role,granted_by) SELECT id,'pharmalink','recruiter',user_id FROM core.memberships");
  // Every API query executes as the real non-owner role, including identity lookup.
  const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION pharmalink_api'); return { query: (q,p) => sql.query(q,p), release() {} }; } };

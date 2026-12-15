@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
 import { OcrAiDisclaimer } from "@/components/ocr-ai-disclaimer";
 import { execRx } from "@/lib/rx-exec";
+import { backendFor } from "@/lib/aws-phase2/backends";
 
 type ParsedMed = {
   drug_name?: string;
@@ -27,6 +28,9 @@ export default function PrescriptionOcrPage() {
   const [error, setError] = useState<string | null>(null);
   const [medicines, setMedicines] = useState<ParsedMed[]>([]);
   const [meta, setMeta] = useState<Record<string, unknown> | null>(null);
+  // The server text reader lives in the retired Appwrite function. The AWS backend has no equivalent yet, so this
+  // page says so and points at the photo upload, which reads the text on the device.
+  const awsRx = backendFor("rx") === "aws";
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -54,6 +58,29 @@ export default function PrescriptionOcrPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (awsRx) {
+    return (
+      <main className="container mx-auto max-w-2xl px-4 py-8 space-y-4">
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <ScanLine className="h-6 w-6 text-emerald-700" />
+          {t("Prescription OCR assist", "مساعدة قراءة الروشتة")}
+        </h1>
+        <OcrAiDisclaimer />
+        <Alert>
+          <AlertDescription>
+            {t(
+              "Reading pasted text on the server is not available on this deployment. Upload the prescription photo instead: it is read on your device and saved to your account.",
+              "قراءة النص الملصق على الخادم غير متاحة في هذا النشر. ارفع صورة الروشتة بدلًا من ذلك: تُقرأ على جهازك وتُحفظ على حسابك.",
+            )}
+          </AlertDescription>
+        </Alert>
+        <Link href="/rx/upload" className="underline text-sm">
+          {t("Upload a prescription photo", "ارفع صورة الروشتة")}
+        </Link>
+      </main>
+    );
   }
 
   return (

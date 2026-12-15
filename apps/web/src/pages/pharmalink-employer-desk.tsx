@@ -1,13 +1,14 @@
 /**
  * /jobs/employer — the employer's own desk on MedS Hub Jobs (flag VITE_PHARMALINK_AWS).
  *
- * A signed-in employer sees only the companies where they hold the pharmalink recruiter role (the API decides that,
- * this page only renders it): post a vacancy, see their own postings including closed ones, and read the applicants
- * for those postings and nothing else. No candidate data is reachable from here for a company the caller does not
- * recruit for — the API enforces it, the page never asks for it.
+ * A signed-in person starts their own company here: the API creates it as 'pending' with them as its
+ * recruiter, and no administrator is involved. While it waits they can write postings as drafts. The only
+ * human step left is an administrator pressing Verify on /admin/employers, which publishes those drafts.
  *
- * When the account has no employer company yet the page says so and points at the interest form; it never shows a
- * post button that cannot work.
+ * A signed-in employer sees only the companies where they hold the pharmalink recruiter role (the API decides
+ * that, this page only renders it): post a vacancy, see their own postings including drafts and closed ones, and
+ * read the applicants for those postings and nothing else. No candidate data is reachable from here for a company
+ * the caller does not recruit for — the API enforces it, the page never asks for it.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
@@ -21,7 +22,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { authSession } from "@/lib/auth-adapter";
-import { createPharmalinkClient, pharmalinkAwsEnabled, type Application, type Job } from "@/lib/pharmalink/api";
+import { createPharmalinkClient, pharmalinkAwsEnabled, type Application, type Job, type MyCompany } from "@/lib/pharmalink/api";
+import { startEmployerCompany } from "@/lib/pharmalink/employer-aws";
 
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 20000;
@@ -31,8 +33,8 @@ export default function PharmalinkEmployerDeskPage() {
   usePageSeo({
     title: t("Employer desk | MedS Hub Jobs", "مكتب صاحب العمل | وظائف ميدس هب"),
     description: t(
-      "Post a vacancy and read the applicants for your own postings.",
-      "انشر وظيفة واطّلع على المتقدمين لوظائفك.",
+      "Start your company, post a vacancy and read the applicants for your own postings.",
+      "ابدأ شركتك، وانشر وظيفة، واطّلع على المتقدمين لوظائفك.",
     ),
     robots: "noindex,nofollow",
   });
@@ -42,13 +44,14 @@ export default function PharmalinkEmployerDeskPage() {
     [],
   );
 
-  const [companies, setCompanies] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [companies, setCompanies] = useState<MyCompany[] | null>(null);
   const [companyId, setCompanyId] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [applications, setApplications] = useState<Record<string, Application[]>>({});
   const [openJobId, setOpenJobId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [newCompany, setNewCompany] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -58,7 +61,7 @@ export default function PharmalinkEmployerDeskPage() {
     try {
       const mine = await client.listMyCompanies();
       setCompanies(mine);
-      setCompanyId(current => current || mine[0]?.id || "");
+      setCompanyId(current => (mine.some(c => c.id === current) ? current : mine[0]?.id ?? ""));
     } catch (err) {
       setCompanies([]);
       setError(err instanceof Error ? err.message : t("Could not load your employer account.", "تعذر تحميل حساب صاحب العمل."));
@@ -90,19 +93,47 @@ export default function PharmalinkEmployerDeskPage() {
     void loadJobs(companyId);
   }, [companyId, loadJobs]);
 
-  async function postJob() {
+  const company = companies?.find(c => c.id === companyId) ?? null;
+  const verified = company?.status === "verified";
+
+  async function startCompany() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const started = await startEmployerCompany(newCompany.trim());
+      setNewCompany("");
+      setNotice(
+        started.created
+          ? t("Company started. You can write postings now; they go live when an administrator verifies the company.",
+              "تم إنشاء الشركة. يمكنك كتابة الوظائف الآن، وتُنشر عند اعتماد الشركة من الإدارة.")
+          : t("This company is already waiting for verification.", "هذه الشركة في انتظار الاعتماد بالفعل."),
+      );
+      await loadCompanies();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("The company was not created.", "لم يتم إنشاء الشركة."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveVacancy(status: "draft" | "published") {
     if (!companyId) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await client.publishVacancy({ company_id: companyId, title: title.trim(), description: description.trim() });
+      await client.saveVacancy({ company_id: companyId, title: title.trim(), description: description.trim() }, status);
       setTitle("");
       setDescription("");
-      setNotice(t("Vacancy published.", "تم نشر الوظيفة."));
+      setNotice(
+        status === "published"
+          ? t("Vacancy published.", "تم نشر الوظيفة.")
+          : t("Draft saved. It stays private until you publish it.", "تم حفظ المسودة. تظل خاصة حتى تنشرها."),
+      );
       await loadJobs(companyId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("The vacancy was not published.", "لم يتم نشر الوظيفة."));
+      setError(err instanceof Error ? err.message : t("The vacancy was not saved.", "لم يتم حفظ الوظيفة."));
     } finally {
       setBusy(false);
     }
@@ -137,10 +168,12 @@ export default function PharmalinkEmployerDeskPage() {
     }
   }
 
-  async function setJobStatus(job: Job, status: "published" | "closed") {
+  async function setJobStatus(job: Job, status: "draft" | "published" | "closed") {
     setError("");
+    setNotice("");
     try {
-      await (status === "closed" ? client.closeJob(job.id) : client.reopenJob(job.id));
+      if (status === "closed") await client.closeJob(job.id);
+      else await client.publishJob(job.id);
       await loadJobs(companyId);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("The posting was not updated.", "لم يتم تحديث الوظيفة."));
@@ -158,6 +191,9 @@ export default function PharmalinkEmployerDeskPage() {
       </div>
     );
   }
+
+  const statusLabel = (status: Job["status"]) =>
+    status === "published" ? t("Published", "منشورة") : status === "draft" ? t("Draft", "مسودة") : t("Closed", "مغلقة");
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-8">
@@ -185,18 +221,28 @@ export default function PharmalinkEmployerDeskPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              {t("No employer company is linked to this sign-in yet", "لا توجد شركة مرتبطة بهذا الحساب بعد")}
+              {t("Start your company", "ابدأ شركتك")}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm text-muted-foreground">
-            <p>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">
               {t(
-                "Posting vacancies needs a verified employer company and the recruiter role on it. Register your interest and we will set it up with you.",
-                "نشر الوظائف يحتاج شركة موثقة ودور المسؤول عن التوظيف. سجّل اهتمامك وسنقوم بإعداد الحساب معك.",
+                "Enter your company's name and it is yours straight away: you become its recruiter and can write postings immediately. Nothing is public until an administrator verifies the company, and that is the only step that needs a person.",
+                "اكتب اسم شركتك وستصبح لك على الفور: تصبح مسؤول التوظيف فيها وتستطيع كتابة الوظائف مباشرة. لا شيء يظهر للعامة حتى تعتمد الإدارة الشركة، وهذه هي الخطوة الوحيدة التي تحتاج شخصًا.",
               )}
             </p>
-            <Button asChild size="sm">
-              <Link href="/jobs/employers">{t("Register your company", "سجّل شركتك")}</Link>
+            <div className="space-y-1">
+              <Label htmlFor="new-company">{t("Company name", "اسم الشركة")}</Label>
+              <Input
+                id="new-company"
+                value={newCompany}
+                maxLength={200}
+                onChange={event => setNewCompany(event.target.value)}
+                placeholder={t("e.g. Nile Pharmacy Group", "مثال: مجموعة صيدليات النيل")}
+              />
+            </div>
+            <Button disabled={busy || newCompany.trim().length < 2} onClick={() => void startCompany()}>
+              {busy ? t("Starting…", "جارٍ الإنشاء…") : t("Start my company", "ابدأ شركتي")}
             </Button>
           </CardContent>
         </Card>
@@ -211,13 +257,33 @@ export default function PharmalinkEmployerDeskPage() {
                 value={companyId}
                 onChange={event => setCompanyId(event.target.value)}
               >
-                {companies.map(company => (
-                  <option key={company.id} value={company.id}>
-                    {company.name}
+                {companies.map(item => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
                   </option>
                 ))}
               </select>
             </div>
+          ) : null}
+
+          {company ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">{company.name}</span>
+              <Badge variant={verified ? "default" : "secondary"}>
+                {verified ? t("Verified", "معتمدة") : t("Waiting for verification", "في انتظار الاعتماد")}
+              </Badge>
+            </div>
+          ) : null}
+
+          {!verified ? (
+            <Alert>
+              <AlertDescription>
+                {t(
+                  "Your company is waiting for verification. Write your postings as drafts now — they publish the moment an administrator verifies the company.",
+                  "شركتك في انتظار الاعتماد. اكتب وظائفك كمسودات الآن، وتُنشر لحظة اعتماد الشركة من الإدارة.",
+                )}
+              </AlertDescription>
+            </Alert>
           ) : null}
 
           <Card>
@@ -246,9 +312,27 @@ export default function PharmalinkEmployerDeskPage() {
                   placeholder={t("Requirements, hours, pay and how to apply.", "المتطلبات، المواعيد، الراتب وطريقة التقديم.")}
                 />
               </div>
-              <Button disabled={busy || !title.trim() || !description.trim()} onClick={() => void postJob()}>
-                {busy ? t("Publishing…", "جارٍ النشر…") : t("Publish vacancy", "نشر الوظيفة")}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  disabled={busy || !title.trim() || !description.trim()}
+                  onClick={() => void saveVacancy("draft")}
+                >
+                  {t("Save as draft", "حفظ كمسودة")}
+                </Button>
+                <Button
+                  disabled={busy || !verified || !title.trim() || !description.trim()}
+                  onClick={() => void saveVacancy("published")}
+                  title={verified ? undefined : t("Verify the company first", "اعتمد الشركة أولًا")}
+                >
+                  {t("Publish vacancy", "نشر الوظيفة")}
+                </Button>
+              </div>
+              {!verified ? (
+                <p className="text-xs text-muted-foreground">
+                  {t("Publishing needs a verified company; a draft does not.", "النشر يحتاج شركة معتمدة، أما المسودة فلا.")}
+                </p>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -270,19 +354,32 @@ export default function PharmalinkEmployerDeskPage() {
                           <p className="text-xs text-muted-foreground">{new Date(job.created_at).toLocaleString()}</p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Badge variant={job.status === "published" ? "default" : "secondary"}>
-                            {job.status === "published" ? t("Published", "منشورة") : t("Closed", "مغلقة")}
-                          </Badge>
-                          <Button variant="outline" size="sm" onClick={() => void openApplications(job)}>
-                            {openJobId === job.id ? t("Hide applicants", "إخفاء المتقدمين") : t("Applicants", "المتقدمون")}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => void setJobStatus(job, job.status === "published" ? "closed" : "published")}
-                          >
-                            {job.status === "published" ? t("Close", "إغلاق") : t("Reopen", "إعادة فتح")}
-                          </Button>
+                          <Badge variant={job.status === "published" ? "default" : "secondary"}>{statusLabel(job.status)}</Badge>
+                          {job.status === "published" ? (
+                            <Button variant="outline" size="sm" onClick={() => void openApplications(job)}>
+                              {openJobId === job.id ? t("Hide applicants", "إخفاء المتقدمين") : t("Applicants", "المتقدمون")}
+                            </Button>
+                          ) : null}
+                          {job.status === "draft" ? (
+                            <Button
+                              size="sm"
+                              disabled={!verified}
+                              title={verified ? undefined : t("Verify the company first", "اعتمد الشركة أولًا")}
+                              onClick={() => void setJobStatus(job, "published")}
+                            >
+                              {t("Publish", "نشر")}
+                            </Button>
+                          ) : null}
+                          {job.status === "closed" && verified ? (
+                            <Button size="sm" variant="outline" onClick={() => void setJobStatus(job, "published")}>
+                              {t("Reopen", "إعادة فتح")}
+                            </Button>
+                          ) : null}
+                          {job.status === "published" ? (
+                            <Button variant="ghost" size="sm" onClick={() => void setJobStatus(job, "closed")}>
+                              {t("Close", "إغلاق")}
+                            </Button>
+                          ) : null}
                         </div>
                       </div>
 
@@ -296,7 +393,8 @@ export default function PharmalinkEmployerDeskPage() {
                             rows.map(row => (
                               <div key={row.id} className="rounded border p-2 text-sm">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="font-mono text-xs">{row.applicant_id}</span>
+                                  <span className="font-medium">{row.applicant_name || t("Applicant", "متقدم")}</span>
+                                  {row.applicant_email ? <span className="text-xs text-muted-foreground">{row.applicant_email}</span> : null}
                                   <div className="flex items-center gap-2">
                                     <Badge variant="secondary">{row.status}</Badge>
                                     <Button

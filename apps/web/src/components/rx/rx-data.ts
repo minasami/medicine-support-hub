@@ -41,7 +41,13 @@ export async function createPrescriptionFromPhoto(
       method: "POST",
       body: { content_type: ct },
     });
-    const put = await fetch(pre.upload_url, { method: "PUT", headers: { "content-type": ct }, body: file });
+    // Bounded: a stalled upload must fail loudly instead of leaving the page on "Reading the prescription…".
+    const put = await fetch(pre.upload_url, {
+      method: "PUT",
+      headers: { "content-type": ct },
+      body: file,
+      signal: AbortSignal.timeout(45000),
+    });
     if (!put.ok) throw new Error(`Upload failed (${put.status})`);
     const created = await phase2().request<{ prescription: PrescriptionDoc; items: PrescriptionItemDoc[] }>("/v2/rx/prescriptions", {
       method: "POST",
