@@ -98,7 +98,9 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
       // themselves, then enforce the admin rule in the database. The API never sends a user id.
       const callerIdentity = () => {
         const identity = identityFromEvent(event);
-        return [identity.authProvider, identity.authSubject];
+        // identityFromEvent returns {provider, subject}; reading authProvider/authSubject here silently sent
+        // NULLs to every core.*_api function, so each admin route answered 403 as if the caller had no role.
+        return [identity.provider, identity.subject];
       };
       const orderFor = async (id, lock = false) => {
         const order = await one(`SELECT *, app.order_role(id) AS my_role FROM app.orders WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [docId(id, 'order id')]);
