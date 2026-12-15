@@ -149,5 +149,4 @@ Resources:
 Outputs:
   UserPoolId: {Value: !Ref UserPool, Description: 'CognitoUserPoolId parameter of meds-hub-phase2-api'}
   WebClientId: {Value: !Ref WebClient, Description: 'CognitoClientIds parameter of meds-hub-phase2-api'}
-  AuthDomainUrl: {Value: !If [UseCustomDomain, !Sub 'https://${AuthDomain}', ''], Description: 'VITE_COGNITO_DOMAIN for the web build'}
   UserPoolArn: {Value: !GetAtt UserPool.Arn}
