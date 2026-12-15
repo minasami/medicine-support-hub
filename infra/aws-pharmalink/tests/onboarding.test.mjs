@@ -31,6 +31,7 @@ test('P3 administrator onboarding against real shared core', async t => {
   await sql.exec(await read('../../aws-core/migrations/000-core.sql'));
   await sql.exec(await read('./core-fixture.sql'));
   await sql.exec(await read('../migrations/001-pharmalink.sql'));
+ await sql.exec(await read('../migrations/002-employer-drafts.sql'));
   await sql.exec(await read('../../aws-core/migrations/001-employer-onboarding.sql'));
   await sql.query("INSERT INTO core.users(id,auth_provider,auth_subject) VALUES($1,'appwrite','onboarding-admin')", [adminId]);
   await sql.query("INSERT INTO core.platform_roles(user_id,module,role,approval_reference) VALUES($1,'platform','employer_admin','MIGRATION-SEED-1')", [adminId]);
