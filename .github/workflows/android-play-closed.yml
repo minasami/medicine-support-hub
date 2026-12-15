@@ -81,6 +81,16 @@ env:
   VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
   VITE_APPWRITE_DATABASE_ID: medicine_support_hub
   VITE_APPWRITE_MESSAGING_PROVIDER_ID: ${{ vars.VITE_APPWRITE_MESSAGING_PROVIDER_ID }}
+  # Cognito / phase-2 API. Without these the packaged web bundle falls back to its
+  # Appwrite-era defaults and the app refuses the Google button ("not available on
+  # this deployment"), so the bundle would not match the website.
+  VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID || '7ut48afutvqug5tb0lckknkkdr' }}
+  VITE_COGNITO_DOMAIN: ${{ vars.VITE_COGNITO_DOMAIN || 'https://auth.medshub.tech' }}
+  VITE_AUTH_BACKEND_DEFAULT: ${{ vars.VITE_AUTH_BACKEND_DEFAULT || 'cognito' }}
+  VITE_PHASE2_API_URL: ${{ vars.VITE_PHASE2_API_URL || 'https://g1zf6xvhbb.execute-api.us-east-1.amazonaws.com' }}
+  VITE_PROFILES_BACKEND: ${{ vars.VITE_PROFILES_BACKEND || 'aws' }}
+  VITE_RX_BACKEND: ${{ vars.VITE_RX_BACKEND || 'aws' }}
+  VITE_PUBLIC_SITE_URL: https://medshub.tech
 
 jobs:
   build-and-publish:
