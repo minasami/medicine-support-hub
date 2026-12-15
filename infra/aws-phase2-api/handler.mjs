@@ -689,6 +689,92 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             VALUES($1,$2,$3,$4,$5,$6,$7)`, [order.id, me, role, order.status, next, note ?? '', row.commission_egp]);
           result = toDoc(row); break;
         }
+        // ------------------------------------------------------------ pharmacy stock and counter sales
+        // Every row is scoped by app.is_pharmacy_member(): the caller is a signed-in member of that pharmacy,
+        // and RLS refuses anything else. Nothing here can verify a pharmacy.
+        case 'GET /v2/pharmacy/mine': {
+          result = (await all(`SELECT p.id, p.name, p.address, p.is_active, p.created_at
+              FROM app.pharmacy_members m JOIN app.pharmacies p ON p.id = m.pharmacy_id
+              WHERE m.user_id = $1 AND m.status = 'confirmed' ORDER BY p.name`, [me])).map(r => toDoc(r));
+          break;
+        }
+        case 'POST /v2/pharmacy': {
+          const b = body(['name', 'address']);
+          const name = text(b.name, 200);
+          const address = b.address === undefined || b.address === null || b.address === '' ? null : text(b.address, 400);
+          const id = randomUUID().replace(/-/g, '').slice(0, 20);
+          const pharmacy = await one(`INSERT INTO app.pharmacies(id,name,address,is_active) VALUES($1,$2,$3,true)
+            RETURNING id,name,address,is_active,created_at,updated_at`, [id, name, address]);
+          await db.query(`INSERT INTO app.pharmacy_members(pharmacy_id,user_id,status) VALUES($1,$2,'confirmed')
+            ON CONFLICT (pharmacy_id,user_id) DO UPDATE SET status='confirmed'`, [id, me]);
+          result = toDoc(pharmacy); status = 201; break;
+        }
+        case 'GET /v2/pharmacy/{pharmacyId}/stock': {
+          const pharmacyId = docId(p.pharmacyId, 'pharmacy id');
+          result = (await all(`SELECT * FROM app.pharmacy_stock WHERE pharmacy_id=$1 ORDER BY name LIMIT $2`,
+            [pharmacyId, limit(200, 500)])).map(r => toDoc(r));
+          break;
+        }
+        case 'POST /v2/pharmacy/{pharmacyId}/stock': {
+          const pharmacyId = docId(p.pharmacyId, 'pharmacy id');
+          const b = body(['barcode', 'catalog_id', 'name', 'unit', 'quantity', 'cost_price_egp', 'sale_price_egp']);
+          const barcode = b.barcode === undefined || b.barcode === null || b.barcode === '' ? null : text(b.barcode, 64);
+          const name = text(b.name, 200);
+          const unit = b.unit === undefined || b.unit === null ? '' : text(b.unit, 40, { empty: true });
+          const quantity = num(b.quantity, { min: 0 });
+          const cost = b.cost_price_egp === undefined || b.cost_price_egp === null ? null : num(b.cost_price_egp, { min: 0 });
+          const price = b.sale_price_egp === undefined || b.sale_price_egp === null ? null : num(b.sale_price_egp, { min: 0 });
+          const catalogId = b.catalog_id === undefined || b.catalog_id === null || b.catalog_id === '' ? null : text(b.catalog_id, 64);
+          // Scanning the same box again adds to the quantity instead of creating a second row.
+          const row = barcode
+            ? await one(`INSERT INTO app.pharmacy_stock(pharmacy_id,barcode,catalog_id,name,unit,quantity,cost_price_egp,sale_price_egp,updated_by)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+                ON CONFLICT (pharmacy_id,barcode) WHERE barcode IS NOT NULL
+                DO UPDATE SET quantity = app.pharmacy_stock.quantity + EXCLUDED.quantity,
+                  name = EXCLUDED.name, unit = EXCLUDED.unit,
+                  catalog_id = COALESCE(EXCLUDED.catalog_id, app.pharmacy_stock.catalog_id),
+                  cost_price_egp = COALESCE(EXCLUDED.cost_price_egp, app.pharmacy_stock.cost_price_egp),
+                  sale_price_egp = COALESCE(EXCLUDED.sale_price_egp, app.pharmacy_stock.sale_price_egp),
+                  updated_by = EXCLUDED.updated_by
+                RETURNING *`, [pharmacyId, barcode, catalogId, name, unit, quantity, cost, price, me])
+            : await one(`INSERT INTO app.pharmacy_stock(pharmacy_id,catalog_id,name,unit,quantity,cost_price_egp,sale_price_egp,updated_by)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`, [pharmacyId, catalogId, name, unit, quantity, cost, price, me]);
+          if (!row) fail(403, 'Not your pharmacy');
+          result = toDoc(row); status = 201; break;
+        }
+        case 'POST /v2/pharmacy/{pharmacyId}/sales': {
+          const pharmacyId = docId(p.pharmacyId, 'pharmacy id');
+          const b = body(['items', 'payment_method', 'note']);
+          if (!Array.isArray(b.items) || b.items.length === 0) fail(400, 'A sale needs at least one item');
+          const payment = b.payment_method === undefined || b.payment_method === null || b.payment_method === ''
+            ? 'cash' : String(b.payment_method);
+          if (!['cash', 'other'].includes(payment)) fail(400, 'payment_method must be cash or other');
+          const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
+          const sale = await one(`INSERT INTO app.pharmacy_sales(pharmacy_id,sold_by,total_egp,payment_method,note)
+            VALUES($1,$2,0,$3,$4) RETURNING *`, [pharmacyId, me, payment, note]);
+          if (!sale) fail(403, 'Not your pharmacy');
+          let total = 0; const lines = [];
+          for (const raw of b.items.slice(0, MAX_ITEMS)) {
+            const stockId = docId(raw?.stock_id, 'stock id');
+            const qty = num(raw?.quantity, { min: 0.01 });
+            // The guarded decrement is the authorization as well: a row the caller cannot see cannot be decremented.
+            const row = await one(`UPDATE app.pharmacy_stock SET quantity = quantity - $3, updated_by = $4
+                WHERE id=$1 AND pharmacy_id=$2 AND quantity >= $3 RETURNING id,name,sale_price_egp`, [stockId, pharmacyId, qty, me]);
+            if (!row) fail(409, 'Not enough stock for one of the items');
+            const unitPrice = raw?.unit_price_egp === undefined || raw?.unit_price_egp === null
+              ? Number(row.sale_price_egp ?? 0) : num(raw.unit_price_egp, { min: 0 });
+            const lineTotal = Math.round(unitPrice * qty * 100) / 100;
+            total += lineTotal;
+            lines.push({ stock_id: row.id, name: row.name, quantity: qty, unit_price_egp: unitPrice, line_total_egp: lineTotal });
+          }
+          total = Math.round(total * 100) / 100;
+          for (const line of lines) {
+            await db.query(`INSERT INTO app.pharmacy_sale_items(sale_id,stock_id,name,quantity,unit_price_egp,line_total_egp)
+              VALUES($1,$2,$3,$4,$5,$6)`, [sale.id, line.stock_id, line.name, line.quantity, line.unit_price_egp, line.line_total_egp]);
+          }
+          const finished = await one(`UPDATE app.pharmacy_sales SET total_egp=$2 WHERE id=$1 RETURNING *`, [sale.id, total]);
+          result = { sale: toDoc(finished), items: lines }; status = 201; break;
+        }
         // ------------------------------------------------------------ employer onboarding (admin screen)
         // Both routes call the database functions that own the rules: an active platform employer_admin is
         // required, self-enrolment is refused, and the recruiter must already be an existing active user.
@@ -833,7 +919,8 @@ export const ROUTES = Object.freeze([
   'PATCH /v2/b2b/supplier/products/{productId}', 'POST /v2/b2b/orders', 'GET /v2/b2b/orders',
   'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
   'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard',
+  'GET /v2/pharmacy/mine', 'POST /v2/pharmacy', 'GET /v2/pharmacy/{pharmacyId}/stock',
+  'POST /v2/pharmacy/{pharmacyId}/stock', 'POST /v2/pharmacy/{pharmacyId}/sales',
   'GET /v2/supplier/profile', 'PATCH /v2/supplier/profile', 'GET /v2/supplier/team', 'POST /v2/supplier/team',
   'PATCH /v2/supplier/team/{memberId}',
 ]);
-
