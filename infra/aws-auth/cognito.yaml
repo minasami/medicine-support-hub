@@ -140,6 +140,7 @@ Resources:
     Properties: {UserPoolId: !Ref UserPool, Domain: !Ref DomainPrefix}
   CustomAuthDomain:
     Type: AWS::Cognito::UserPoolDomain
+    DeletionPolicy: Retain  # a deleted custom domain cannot be recreated immediately; keep it if the stack goes
     Condition: UseCustomDomain
     Properties:
       UserPoolId: !Ref UserPool
