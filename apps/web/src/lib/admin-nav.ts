@@ -34,6 +34,12 @@ export const ADMIN_NAV: AdminNavItem[] = withoutDeadAdminMarketplace([
     badge: "Claims",
   },
   {
+    href: "/admin/affiliates",
+    label: "Referral program",
+    description: "Who refers suppliers and employers, what they earned, and the switch that pauses it",
+    category: "operations",
+  },
+  {
     href: "/admin/commissions",
     label: "Commissions",
     description: "Seller rates, trials, caps and the commission actually recorded",
