@@ -21,12 +21,17 @@ test('authorizer fails closed and ignores IdP labels', async () => {
 test('core migration, RLS and module-role separation', async () => {
   const sql = new PGlite();
   await sql.exec(await readFile(new URL('../migrations/000-core.sql', import.meta.url), 'utf8'));
+  // withActor() provisions a first-touch identity row through this migration, so it is part of the contract.
+  await sql.exec(await readFile(new URL('../migrations/005-provision-on-first-use.sql', import.meta.url), 'utf8'));
   await sql.exec(`
     INSERT INTO core.users(id,auth_provider,auth_subject,email) VALUES ('${U(1)}','appwrite','manager','m@x'),('${U(2)}','appwrite','recruiter','r@x'),('${U(3)}','appwrite','other','o@x'),('${U(4)}','appwrite','payer','p@x');
     INSERT INTO core.companies(id,kind,name,status) VALUES ('${C(1)}','distributor','A','verified'),('${C(2)}','pharmacy','B','verified'),('${C(3)}','pharmacy','Pending','pending');
     INSERT INTO core.memberships(id,user_id,company_id) VALUES ('${M(1)}','${U(1)}','${C(1)}'),('${M(2)}','${U(2)}','${C(1)}'),('${M(3)}','${U(3)}','${C(2)}'),('${M(4)}','${U(4)}','${C(1)}');
     INSERT INTO core.module_roles(membership_id,module,role,granted_by) VALUES ('${M(1)}','crm','crm_manager','${U(1)}'),('${M(2)}','pharmalink','recruiter','${U(1)}');
     CREATE ROLE module_api LOGIN NOINHERIT;
+    -- What each module migration grants its own runtime: the identity helper is part of that contract.
+    GRANT USAGE ON SCHEMA core TO module_api;
+    GRANT EXECUTE ON FUNCTION core.provision_user(text,text) TO module_api;
     GRANT USAGE ON SCHEMA core TO module_api;
     GRANT EXECUTE ON FUNCTION core.current_user_id(), core.resolve_user(text,text), core.has_module_role(uuid,text,text[]), core.is_member(uuid) TO module_api;
     GRANT SELECT ON core.users, core.companies, core.memberships, core.module_roles TO module_api;`);

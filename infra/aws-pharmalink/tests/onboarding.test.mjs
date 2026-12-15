@@ -33,6 +33,7 @@ test('P3 administrator onboarding against real shared core', async t => {
   await sql.exec(await read('../migrations/001-pharmalink.sql'));
  await sql.exec(await read('../migrations/002-employer-drafts.sql'));
   await sql.exec(await read('../../aws-core/migrations/001-employer-onboarding.sql'));
+  await sql.exec(await read('../../aws-core/migrations/005-provision-on-first-use.sql'));
   await sql.query("INSERT INTO core.users(id,auth_provider,auth_subject) VALUES($1,'appwrite','onboarding-admin')", [adminId]);
   await sql.query("INSERT INTO core.platform_roles(user_id,module,role,approval_reference) VALUES($1,'platform','employer_admin','MIGRATION-SEED-1')", [adminId]);
   await t.test('anonymous, invalid token and ordinary runtime cannot onboard', async () => {
@@ -49,7 +50,10 @@ test('P3 administrator onboarding against real shared core', async t => {
   });
   await t.test('self-enrolment, inactive target and missing administrator denied', async () => {
    await assert.rejects(onboard({ recruiter_user_id:adminId }), e => e.code === '42501');
-   await assert.rejects(onboard({}, async () => ({ isAuthorized:true,context:{authProvider:'appwrite',authSubject:'absent'} })), e => e.status === 403);
+   // First touch creates the identity row (005), so an authenticated stranger is denied by the
+   // database's platform-administrator check rather than by the missing shared user.
+   await assert.rejects(onboard({}, async () => ({ isAuthorized:true,context:{authProvider:'appwrite',authSubject:'absent'} })),
+     e => e.code === '42501' && /platform employer administrator/i.test(e.message));
    await admin(`UPDATE core.users SET is_active=false WHERE id='${candidate}'`);
    await assert.rejects(onboard(), e => e.code === '22023');
    await admin(`UPDATE core.users SET is_active=true WHERE id='${candidate}'`);
