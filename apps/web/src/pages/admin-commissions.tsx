@@ -60,12 +60,19 @@ type AuditRow = {
 
 type Overview = {
   default_rule: Rule | null;
+  defaults?: { supplier: Rule | null; pharmacy: Rule | null };
   suppliers: Seller[];
   pharmacies: Seller[];
   audit: AuditRow[];
 };
 
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
+const rateText = (rule: Rule | null | undefined): string => {
+  if (!rule) return "-";
+  return rule.rule_type === "fixed"
+    ? `${Number(rule.value ?? 0).toFixed(2)} EGP`
+    : `${(Number(rule.value ?? 0) * 100).toFixed(2)}%`;
+};
 
 export default function AdminCommissions() {
   const { t } = useLanguage();
@@ -124,8 +131,8 @@ export default function AdminCommissions() {
       <div>
         <h1 className="text-2xl font-semibold">{t("Commissions", "العمولات")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("One rule per seller, plus the platform default that every seller without a rule falls back to. Commission is computed and stored on each transaction when it is recorded, so changing a rule never changes what was already recorded.",
-             "قاعدة واحدة لكل بائع، بالإضافة إلى القاعدة الافتراضية للمنصة التي يُطبقها أي بائع ليس له قاعدة. تُحسب العمولة وتُخزن على كل معاملة وقت تسجيلها، لذا فإن تغيير القاعدة لا يغيّر ما سبق تسجيله.")}
+          {t("One rule per seller, plus a default for each seller type. Counter sales record no commission for a pharmacy unless a rule says otherwise; suppliers fall back to 2%. Commission is computed and stored on each transaction when it is recorded, so changing a rule never changes what was already recorded.",
+             "قاعدة واحدة لكل بائع، بالإضافة إلى قاعدة افتراضية لكل نوع. مبيعات الكاشير لا تسجل عمولة على الصيدلية إلا إذا نصت قاعدة على غير ذلك، والموردون يخضعون لـ 2% افتراضياً. تُحسب العمولة وتُخزن على كل معاملة وقت تسجيلها، لذا فإن تغيير القاعدة لا يغيّر ما سبق تسجيله.")}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
           {t("Delegation (sales heads, business-unit heads and representatives with their own limits) is phase 2 and is not available yet: only a platform administrator can change a rule today.",
@@ -137,22 +144,52 @@ export default function AdminCommissions() {
       {saved && <Alert><AlertDescription>{saved}</AlertDescription></Alert>}
       {loading && !data && <p className="text-sm text-muted-foreground">{t("Loading…", "جار التحميل…")}</p>}
 
-      {data && (
+      {data && (() => {
+        const supplierDefault = data.defaults?.supplier ?? data.default_rule;
+        const pharmacyDefault = data.defaults?.pharmacy ?? null;
+        return (
         <>
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                {t("Platform default", "القاعدة الافتراضية للمنصة")}
+                {t("Supplier default", "القاعدة الافتراضية للموردين")}
                 <Badge variant="secondary">{t("Fallback", "الافتراضية")}</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent>
+              <p className="mb-2 text-sm">
+                {t("Every supplier with no rule of its own pays", "كل مورد ليس له قاعدة خاصة يدفع")}{" "}
+                <strong>{rateText(supplierDefault)}</strong>.
+              </p>
               <RuleForm
-                key={`platform-${data.default_rule?.updated_at ?? "new"}`}
-                rule={data.default_rule}
-                fallbackNote={t("Applies to every seller with no rule of its own.",
-                  "تُطبق على كل بائع ليس له قاعدة خاصة.")}
-                onSave={body => save("platform", "default", body)}
+                key={`platform-supplier-${supplierDefault?.updated_at ?? "new"}`}
+                rule={supplierDefault}
+                fallbackNote={t("Applies to every supplier with no rule of its own.",
+                  "تُطبق على كل مورد ليس له قاعدة خاصة.")}
+                onSave={body => save("platform", "supplier", body)}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                {t("Pharmacy default", "القاعدة الافتراضية للصيدليات")}
+                <Badge variant="secondary">{t("Counter sales", "مبيعات الكاشير")}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="mb-2 text-sm">
+                {t("Every pharmacy with no rule of its own pays", "كل صيدلية ليس لها قاعدة خاصة تدفع")}{" "}
+                <strong>{rateText(pharmacyDefault)}</strong>{" "}
+                {t("on counter sales.", "على مبيعات الكاشير.")}
+              </p>
+              <RuleForm
+                key={`platform-pharmacy-${pharmacyDefault?.updated_at ?? "new"}`}
+                rule={pharmacyDefault}
+                fallbackNote={t("Applies to every pharmacy with no rule of its own.",
+                  "تُطبق على كل صيدلية ليس لها قاعدة خاصة.")}
+                onSave={body => save("platform", "pharmacy", body)}
               />
             </CardContent>
           </Card>
@@ -161,7 +198,7 @@ export default function AdminCommissions() {
             title={t("Suppliers", "الموردون")}
             emptyLabel={t("No suppliers yet.", "لا يوجد موردون بعد.")}
             rows={data.suppliers}
-            defaultRule={data.default_rule}
+            defaultRule={supplierDefault}
             onSave={(id, body) => save("supplier", id, body)}
           />
 
@@ -169,7 +206,7 @@ export default function AdminCommissions() {
             title={t("Pharmacies (counter sales)", "الصيدليات (مبيعات الكاشير)")}
             emptyLabel={t("No pharmacies yet.", "لا توجد صيدليات بعد.")}
             rows={data.pharmacies}
-            defaultRule={data.default_rule}
+            defaultRule={pharmacyDefault}
             onSave={(id, body) => save("pharmacy", id, body)}
           />
 
@@ -198,7 +235,8 @@ export default function AdminCommissions() {
             </CardContent>
           </Card>
         </>
-      )}
+        );
+      })()}
     </div>
   );
 }
@@ -234,6 +272,12 @@ function SellerTable({ title, emptyLabel, rows, defaultRule, onSave }: {
               <div>
                 <div className="font-medium">{row.seller_name || row.seller_id}</div>
                 <div className="text-xs text-muted-foreground">{row.seller_id}</div>
+                <div className="text-xs font-medium">
+                  {row.rule_id && row.is_active
+                    ? t(`Pays ${rateText(row)} on its own rule`, `يدفع ${rateText(row)} بقاعدته الخاصة`)
+                    : t(`Pays ${rateText(defaultRule)}: the platform default for its type`,
+                        `يدفع ${rateText(defaultRule)}: القاعدة الافتراضية لنوعه`)}
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 {row.rule_id ? (

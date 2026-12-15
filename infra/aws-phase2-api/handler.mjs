@@ -840,7 +840,14 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
         // Until the delegation layer exists, that means only he can set a rule.
         case 'GET /v2/admin/commissions': {
           if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          const defaultRule = await one(`SELECT * FROM app.commission_rules WHERE seller_type='platform' AND seller_id='default'`);
+          // Two category defaults plus the last-resort one: a supplier and a pharmacy do not start on the same
+          // rate, and he edits each of them here like any seller rule.
+          const platformRules = await all(`SELECT * FROM app.commission_rules WHERE seller_type='platform' ORDER BY seller_id`);
+          const defaultRule = platformRules.find(r => r.seller_id === 'default') ?? null;
+          const defaults = {
+            supplier: platformRules.find(r => r.seller_id === 'supplier') ?? null,
+            pharmacy: platformRules.find(r => r.seller_id === 'pharmacy') ?? null,
+          };
           // Recorded commission comes from the transactions themselves, never from the rule: a rule change must
           // not move a single piaster of history.
           const suppliers = await all(`SELECT p.company_slug AS seller_id, p.company_name AS seller_name, p.is_orderable,
@@ -880,6 +887,10 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             commission_delivered_egp: Number(row.commission_delivered_egp ?? 0) });
           result = {
             default_rule: defaultRule ? numbers(defaultRule) : null,
+            defaults: {
+              supplier: defaults.supplier ? numbers(defaults.supplier) : null,
+              pharmacy: defaults.pharmacy ? numbers(defaults.pharmacy) : null,
+            },
             suppliers: suppliers.map(numbers),
             pharmacies: pharmacies.map(numbers),
             audit: audit.map(r => ({ id: r.id, rule_id: r.rule_id, seller_type: r.seller_type, seller_id: r.seller_id,
