@@ -9,6 +9,9 @@
 BEGIN;
 SET LOCAL ROLE pharmalink_owner;
 
+-- FORCE RLS applies to the definer as well, so it needs a read policy of its own: published rows only.
+CREATE POLICY public_jobs_read ON pharmalink.jobs FOR SELECT TO pharmalink_owner USING (status = 'published');
+
 CREATE FUNCTION pharmalink.public_jobs(max_rows integer DEFAULT 50)
   RETURNS TABLE(id uuid, title text, description text, company_name text, created_at timestamptz)
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pharmalink, pg_temp AS $$
