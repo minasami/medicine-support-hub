@@ -173,6 +173,8 @@ const PharmalinkEmployerDesk = lazy(() => import("@/pages/pharmalink-employer-de
 const AdminPharmalinkJobs = lazy(() => import("@/pages/admin-pharmalink-jobs"));
 // Employer onboarding on AWS: the page itself enforces platform employer_admin through the API.
 const AdminEmployersAws = lazy(() => import("@/pages/admin-employers-aws"));
+// Pharmacy stock and counter sales (self-serve; the pharmacy is the signed-in member).
+const PharmacyCounter = lazy(() => import("@/pages/pharmacy-counter"));
 const PHARMALINK_EMPLOYER_ON = pharmalinkEmployerEnabled();
 const PHARMALINK_AWS_ON = pharmalinkAwsEnabled;
 // B2B order-request pilot — new routes only, registered when VITE_B2B_PILOT_ENABLED=true.
@@ -450,6 +452,7 @@ export function AppRouter() {
         <Route path="/reviewer" component={ReviewerPortal} />
         <Route path="/pharmacist" component={PharmacistPortal} />
         <Route path="/pharmacy" component={PharmacyPortal} />
+        <Route path="/pharmacy/counter" component={PharmacyCounter} />
         <Route path="/pharmacy/sales" component={PharmacySales} />
         <Route path="/pharmacy/purchases" component={PharmacyPurchases} />
         <Route path="/pharmacy/inventory" component={PharmacyInventory} />
