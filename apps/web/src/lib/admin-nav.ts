@@ -34,15 +34,15 @@ export const ADMIN_NAV: AdminNavItem[] = withoutDeadAdminMarketplace([
     badge: "Claims",
   },
   {
-    href: "/admin/commissions",
-    label: "Commissions",
-    description: "Seller rates, trials, caps and the commission actually recorded",
+    href: "/admin/affiliates",
+    label: "Referral program",
+    description: "Who refers suppliers and employers, what they earned, and the switch that pauses it",
     category: "operations",
   },
   {
-    href: "/admin/delegations",
-    label: "Commission delegation",
-    description: "Who may change a rule, for which sellers, within what limits",
+    href: "/admin/commissions",
+    label: "Commissions",
+    description: "Seller rates, trials, caps and the commission actually recorded",
     category: "operations",
   },
   {
