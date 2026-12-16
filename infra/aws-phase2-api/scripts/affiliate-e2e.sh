@@ -202,6 +202,17 @@ call() { # call METHOD PATH [BODY] -> prints "status<TAB>body"
   printf '\t%s' "$(head -c 300 "$WORK/body.json")"
 }
 
+say "--- baseline: what the other signed-in routes answer for this same user"
+# This user is a valid Cognito identity with no app.user_access row. If every route below refuses with
+# "Access denied", the refusal is app-wide sign-up gating and not an affiliate problem; if they answer 200,
+# the affiliate dashboard is the odd one out and the gate is worth a look.
+: > "$WORK/baseline.txt"
+for bp in /v2/profiles/me /v2/access/me /v2/trust/me /v2/b2b/me /v2/commissions/mine \
+          /v2/pharmacy/mine /v2/supplier/profile /v2/rx/consents /v2/admin/me; do
+  got=$(call GET "$bp")
+  printf '%-24s %s %s\n' "$bp" "${got%%$'\t'*}" "${got#*$'\t'}" | tee -a "$WORK/baseline.txt"
+done
+
 say "--- proving the non-admin routes"
 : > "$WORK/proof.txt"
 # POST /v2/affiliate/join is left out on purpose: it is the one route here that writes a row this harness
