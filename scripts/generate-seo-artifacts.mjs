@@ -474,11 +474,7 @@ footer{max-width:42rem;margin:0 auto;padding:0 20px 40px;font-size:12px;color:#9
 `;
 }
 
-/**
- * One URL per vacancy for the sitemap. The pages themselves are app routes (`/jobs/opening/<slug>`):
- * the host rewrites extension-less paths to the app shell and 301s `.html` back to the extension-less
- * form, so a static page at a shareable URL cannot be served from this deployment.
- */
+/** One page per vacancy, plus the URLs for the sitemap. Pages for postings that have gone are removed with the folder. */
 async function writeJobPages() {
   let feed = null;
   try {
@@ -486,8 +482,20 @@ async function writeJobPages() {
   } catch {
     feed = null;
   }
+  await rm(jobsOutputDir, { recursive: true, force: true });
   const jobs = Array.isArray(feed?.jobs) ? feed.jobs : [];
-  return jobs.map((job) => canonicalPublicUrl(`/jobs/opening/${jobPageSlug(job)}`, baseUrl));
+  if (!jobs.length) return [];
+  await mkdir(jobsOutputDir, { recursive: true });
+  const urls = [];
+  for (const job of jobs) {
+    const slug = jobPageSlug(job);
+    const directory = path.join(jobsOutputDir, slug);
+    await mkdir(directory, { recursive: true });
+    const canonical = canonicalPublicUrl(`/jobs/opening/${slug}`, baseUrl);
+    await writeFile(path.join(directory, "index.html"), jobPageHtml(job, canonical), "utf8");
+    urls.push(canonical);
+  }
+  return urls;
 }
 
 async function main() {
