@@ -8,17 +8,28 @@
 -- Every employer surface already reads these columns (core.my_employer_companies, core.can_manage_employer, the
 -- employer desk and the publish path all require c.status='verified' and m.status='confirmed'), so an archived
 -- company with revoked memberships stops posting and stops reaching the desk with no application code change.
+--
+-- Replayable from zero: this migration was first applied to a database where 003-employer-selfserve had already
+-- created policy verify_append on core.audit, so a bare CREATE POLICY failed on any fresh database - a replica
+-- built from the chain stopped here. Every policy below is now dropped first if it exists, which is a no-op on an
+-- empty database and the correct replacement on one that already carries the earlier version. Functions are
+-- CREATE OR REPLACE, grants are idempotent, and no column is added, so the file applies the same way to both.
+-- The one order dependency left is deliberate: GRANT EXECUTE ... TO app_api needs the app role, created by
+-- infra/aws-phase2-api/migrations/001-app-schema.sql. It stays a hard failure rather than a silent skip.
 
 BEGIN;
 
 -- Archive: pending or verified -> archived. The administrator who verified a company can retire it.
 SET LOCAL ROLE core_owner;
+DROP POLICY IF EXISTS archive_update ON core.companies;
 CREATE POLICY archive_update ON core.companies FOR UPDATE TO core_owner
   USING (kind = 'employer' AND status IN ('pending','verified'))
   WITH CHECK (kind = 'employer' AND status = 'archived');
+DROP POLICY IF EXISTS revoke_update ON core.memberships;
 CREATE POLICY revoke_update ON core.memberships FOR UPDATE TO core_owner
   USING (status = 'confirmed')
   WITH CHECK (status = 'revoked' AND revoked_at IS NOT NULL);
+DROP POLICY IF EXISTS revoke_update ON core.module_roles;
 CREATE POLICY revoke_update ON core.module_roles FOR UPDATE TO core_owner
   USING (revoked_at IS NULL)
   WITH CHECK (revoked_at IS NOT NULL);
@@ -26,8 +37,10 @@ CREATE POLICY revoke_update ON core.module_roles FOR UPDATE TO core_owner
 -- its own: core_onboarding_owner still writes 'employer.verify'. Dropping verify_append without recreating it
 -- breaks verification - the admin screen answers "Active platform employer administrator required" on a valid
 -- admin, because the audit insert is refused. Both policies exist here for that reason.
+DROP POLICY IF EXISTS archive_append ON core.audit;
 CREATE POLICY archive_append ON core.audit FOR INSERT TO core_owner
   WITH CHECK (action IN ('employer.verify','employer.archive'));
+DROP POLICY IF EXISTS verify_append ON core.audit;
 CREATE POLICY verify_append ON core.audit FOR INSERT TO core_onboarding_owner
   WITH CHECK (action IN ('employer.verify','employer.archive'));
 
@@ -36,6 +49,7 @@ CREATE POLICY verify_append ON core.audit FOR INSERT TO core_onboarding_owner
 -- inside the function matches nothing and the posting stays published while the company is archived. That is a
 -- silent zero, not an error, so the policy is part of the migration and not a separate follow-up.
 SET LOCAL ROLE pharmalink_owner;
+DROP POLICY IF EXISTS owner_close ON pharmalink.jobs;
 CREATE POLICY owner_close ON pharmalink.jobs FOR UPDATE TO pharmalink_owner
   USING (status = 'published') WITH CHECK (status = 'closed');
 CREATE OR REPLACE FUNCTION pharmalink.close_company_jobs(company uuid) RETURNS int
