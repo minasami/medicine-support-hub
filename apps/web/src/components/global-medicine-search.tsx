@@ -97,6 +97,9 @@ export function GlobalMedicineSearch({
   // Recent searches belong to the field the person is in, not to the page: on a desktop the field is always
   // expanded, so an open-on-load dropdown covered the top of every page (the employer desk was the visible one).
   const [focused, setFocused] = useState(false);
+  // The field is focused on mount (desktop) and again after every expand, so focus alone cannot decide this:
+  // the person has to have touched the field before their recent searches are allowed over the page.
+  const [interacted, setInteracted] = useState(false);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<MedicineSuggestion[]>([]);
   const [recentSearches, setRecentSearches] =
@@ -334,7 +337,8 @@ export function GlobalMedicineSearch({
 
   const showDropdown =
     expanded &&
-    (query.trim().length >= 2 || (focused && recentSearches.length > 0));
+    (query.trim().length >= 2 ||
+      (focused && interacted && recentSearches.length > 0));
 
   return (
     <div
@@ -345,6 +349,8 @@ export function GlobalMedicineSearch({
         // Focus moving inside the wrapper (into the results list) keeps the dropdown open; leaving it closes.
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
       }}
+      onPointerDown={() => setInteracted(true)}
+      onKeyDown={() => setInteracted(true)}
     >
       {expanded ? (
         <form onSubmit={submit} className="w-full max-w-3xl">
