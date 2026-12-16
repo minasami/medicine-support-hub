@@ -56,6 +56,38 @@ A consequence worth knowing before touching this: the authorizer's fallback is `
 switch cannot be read, only Cognito ID tokens are accepted. Appwrite JWTs are refused in that state, which
 looks like "every signed-in user is logged out" and is not a handler bug.
 
+## Pre-deploy check: the template may declare parameters the stack does not have
+
+Observed 2026-12-16: the template declares `ProgramServiceTokenArn`, and the live stack has no such
+parameter. Its parameters are exactly:
+
+```
+LambdaSecurityGroup AppwriteProject Enabled WebOrigins AuthorizerCacheTtl Subnets
+CognitoUserPoolId DbHost DbName AppwriteEndpoint DbResourceId AuthMode CognitoClientIds
+```
+
+So the live stack predates that parameter, and an `update-stack` from the current template will demand a
+value for it. The parameter feeds an IAM policy (`ProgramAvailabilityRole`), which is why an empty value does
+not fail quietly: CloudFormation rejects the role with `Resource must be in ARN format or "*"`, which is how
+this was found.
+
+Run both checks before deploying, and stop if either surprises you:
+
+```bash
+# 1. Parameter drift: what the template wants vs what the stack has.
+sed -n '/^Parameters:/,/^Conditions:/p' infra/aws-phase2-api/template.yaml | grep -oE '^  [A-Za-z][A-Za-z0-9]*' | tr -d ' '
+aws cloudformation describe-stacks --stack-name meds-hub-phase2-api \
+  --query 'Stacks[0].Parameters[].ParameterKey' --output text | tr '\t' '\n' | sort
+
+# 2. Does the secret that parameter names actually exist?
+aws secretsmanager list-secrets --query 'SecretList[].Name' --output text | tr '\t' '\n' | grep -i -e program -e token || echo 'NO MATCHING SECRET'
+aws secretsmanager describe-secret --secret-id <the ARN or name> || echo 'SECRET DOES NOT EXIST'
+```
+
+If the secret does not exist, create it (or pass the ARN of the real one) before the stack update. Do not
+pass a placeholder to production: the policy would be valid and the program-availability route would fail at
+run time instead of at deploy time, which is the failure this check exists to prevent.
+
 ## The sequence
 
 Run it from a shell with credentials, in this order, without stopping between 2 and 3.
