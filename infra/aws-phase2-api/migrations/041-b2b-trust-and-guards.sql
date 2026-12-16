@@ -10,11 +10,12 @@
 -- checks, indexes, row policies, RLS flags and function bodies. Where something is odd it is written
 -- down rather than changed. app.source_trust has no RLS at all, exactly as it runs live.
 --
--- Deliberately NOT captured: app.affiliate_pay. Live carries a newer signature than main - seven
--- arguments, with p_override_review and p_override_reason - which belongs to the affiliate work in
--- pull request #541. Copying it here would merge that unreviewed change into main through a
--- migration. The affiliate pull request reconciles it; until it merges, a replay produces the
--- five-argument version main defines.
+-- app.affiliate_pay is not captured here, and the earlier note in this file was wrong about why.
+-- Production carries a newer seven-argument signature than the repository, and it did not come from
+-- pull request #541: that pull request was closed unmerged, and #544, which did merge, does not
+-- contain it. It arrived by a route nobody recorded. It is captured verbatim, with its provenance,
+-- in 042-affiliate-pay-review-override.sql, which runs after this file because it calls
+-- core.subject_is_member.
 
 BEGIN;
 
