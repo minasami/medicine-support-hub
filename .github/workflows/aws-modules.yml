@@ -34,6 +34,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The affiliate program's rules live in the database and its routes live in the handler; this suite is the
+      # only thing that exercises the two together. It was never wired into a workflow, so a handler with no
+      # affiliate route at all passed CI while every affiliate call in production answered 404.
+      - name: Affiliate program (routes, ledger, payouts against the real migrations)
+        run: |
+          set -euo pipefail
+          cd infra/aws-phase2-api
+          npm ci
+          node --test tests/affiliate.test.mjs
       - name: npm ci && npm test (aws-core, aws-pharmalink, aws-crm)
         run: |
           set -euo pipefail
