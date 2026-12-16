@@ -41,6 +41,26 @@ schema has to exist before the chain runs. A replay reproduces exactly what that
 | 21 | `aws-search-aliases/001b-search-api-role.sql` | **Needs `rds_iam`**, which the RDS cluster provides and a plain PostgreSQL cluster does not. |
 | 22 | `aws-pharmalink/042` … `050` (numeric order) | The employer desk and archive work. `050` **needs `app_api`** (step 3) for its grant, and drops the policies it creates first so it applies to a database that already has the earlier version. |
 
+## What production does not run
+
+`aws-crm/migrations/001-crm.sql` is in the chain and is not in the live database. That is deliberate
+as far as the evidence goes: there is no CRM stack among the deployed CloudFormation stacks, no
+`crm_api` or `crm_owner` role on the live cluster, no `crm` schema, and nothing in the API handler or
+the web app reads it. The module is built and tested in CI and has never been switched on. Do not
+"fix" the difference by applying it; switching the module on is a product decision, and this file is
+where that decision should be recorded when it is made.
+
+Two more known differences between a replay and production, both expected:
+- `app.affiliate_pay` exists in production with two extra arguments (`p_override_review`,
+  `p_override_reason`). That is the affiliate work in pull request #541, not yet merged. A replay of
+  main produces the five-argument version until that merges.
+- `core.pharmalink_recipients` is owned by `core_owner` from `039-pharmalink-recipients.sql`. On the
+  live database it is still owned by `medshub_admin`, because it was created before that migration
+  pinned the role. `ALTER FUNCTION core.pharmalink_recipients(uuid) OWNER TO core_owner;` brings live
+  in line; the function returns the same rows either way, because `core_owner` carries the
+  `owner_read` policies on the tables it reads (checked by calling it as `pharmalink_api` on a
+  seeded replay database).
+
 ## Constraints worth knowing before you add a migration
 
 - Roles are cluster-wide, not per-database. A replay on a cluster where the roles already exist will
