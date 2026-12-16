@@ -86,7 +86,7 @@ export function ExternalJobsSection() {
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-base">
-                  <Link href={`/jobs/opening/${jobSlug(job)}.html`} className="hover:underline">
+                  <Link href={`/jobs/opening/${jobSlug(job)}`} className="hover:underline">
                     {job.title}
                   </Link>
                 </CardTitle>
