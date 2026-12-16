@@ -132,11 +132,14 @@ function deliveryFrom(data: Json): Delivery | undefined {
 
 /**
  * Creates the account. `delivery` is set only when Cognito says it queued a confirmation code, so the caller can
- * refuse to show "check your email" when nothing went out. Name and phone are not sent: the pool's schema has only
- * email and custom:appwrite_id, so those live in the profile row.
+ * refuse to show "check your email" when nothing went out. The name the form already asks for goes to the pool as
+ * the standard `name` attribute: it is what an employer sees on an application, so a person who signs up and applies
+ * straight away must reach them as themselves rather than as "A candidate". The phone stays in the profile row.
  */
-export async function signUp(cfg: CognitoConfig, email: string, password: string): Promise<{ userConfirmed: boolean; delivery?: Delivery }> {
-  const data = await call(cfg, "SignUp", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), Password: password, UserAttributes: [{ Name: "email", Value: email.trim().toLowerCase() }] });
+export async function signUp(cfg: CognitoConfig, email: string, password: string, name?: string): Promise<{ userConfirmed: boolean; delivery?: Delivery }> {
+  const attributes = [{ Name: "email", Value: email.trim().toLowerCase() }];
+  if (name && name.trim()) attributes.push({ Name: "name", Value: name.trim().slice(0, 200) });
+  const data = await call(cfg, "SignUp", { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), Password: password, UserAttributes: attributes });
   return { userConfirmed: data.UserConfirmed === true, delivery: deliveryFrom(data) };
 }
 
