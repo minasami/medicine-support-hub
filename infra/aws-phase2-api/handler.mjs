@@ -837,6 +837,43 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           }
           break;
         }
+        // ------------------------------------------------------------ employer self-serve start
+        // A signed-in person names their own company. Every rule lives in the database function: an active
+        // signed-in user, a 2-200 character name, at most three employer companies, and one company already
+        // pending verification is handed back instead of creating a second one. The company lands as 'pending',
+        // so it reaches no patient until an administrator verifies it (POST /v2/admin/employers/onboard).
+        case 'POST /v2/employer/companies': {
+          // The employer desk posts { name } (apps/web/src/lib/pharmalink/employer-aws.ts).
+          const b = body(['name']);
+          const name = text(b.name, 200);
+          try {
+            result = (await one('SELECT core.employer_self_start_api($1,$2,$3) AS data', [...callerIdentity(), name])).data;
+          } catch (error) {
+            // The function's own messages are the useful ones ("Company name must be 2-200 characters",
+            // "This account already represents three employer companies"): show them as they are.
+            const status = { '42501': 403, '22023': 400 }[error.code];
+            if (status) fail(status, error.message);
+            throw error;
+          }
+          if (result?.created === false) status = 200; else status = 201;
+          break;
+        }
+        // The administrator's click on the same queue: pending -> verified, and the company's drafts publish in
+        // the same transaction. The function refuses anyone without an active platform employer_admin grant.
+        case 'POST /v2/admin/employers/{companyId}/verify': {
+          const company = uuidValue(p.companyId, 'company id');
+          const b = body(['approval_reference']);
+          const reference = text(b.approval_reference, 120);
+          try {
+            result = (await one('SELECT core.verify_employer_api($1,$2,$3::uuid,$4) AS data',
+              [...callerIdentity(), company, reference])).data;
+          } catch (error) {
+            const status = { '42501': 403, '22023': 400 }[error.code];
+            if (status) fail(status, error.message);
+            throw error;
+          }
+          break;
+        }
         case 'GET /v2/b2b/admin/overview': {
           if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
           const pending = await all(`SELECT * FROM app.b2b_buyers WHERE status='pending' ORDER BY created_at DESC LIMIT $1`, [limit(50, 200)]);
@@ -1306,6 +1343,7 @@ export const ROUTES = Object.freeze([
   'PATCH /v2/b2b/supplier/products/{productId}', 'POST /v2/b2b/orders', 'GET /v2/b2b/orders',
   'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
   'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard',
+  'POST /v2/employer/companies', 'POST /v2/admin/employers/{companyId}/verify',
   'GET /v2/admin/platform-admins', 'POST /v2/admin/platform-admins', 'GET /v2/admin/me',
   'GET /v2/admin/commissions', 'PUT /v2/admin/commissions/{sellerType}/{sellerId}',
   'GET /v2/admin/delegations', 'POST /v2/admin/delegations', 'PUT /v2/admin/delegations/{userId}',
