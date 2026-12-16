@@ -169,11 +169,12 @@ export const identityFromEvent = event => {
 // Runs work(db, subject) in one transaction with msh.subject set transaction-locally for RLS. Pooled connections
 // cannot leak identity: set_config(..., true) ends with the transaction.
 export async function withSubject(pool, event, work) {
-  const { subject } = identityFromEvent(event);
+  const { subject, email } = identityFromEvent(event);
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
-    await db.query("SELECT set_config('msh.subject', $1, true)", [subject]);
+    // msh.email carries the verified email claim only; app.caller_email() reads it for email-keyed admin grants.
+    await db.query("SELECT set_config('msh.subject', $1, true), set_config('msh.email', $2, true)", [subject, email ?? '']);
     const result = await work(db, subject);
     await db.query('COMMIT');
     return result;
