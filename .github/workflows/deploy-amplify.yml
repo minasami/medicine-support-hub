@@ -97,6 +97,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The type gate that matters is here, in the path that ships. Vite strips types and never checks
+      # them, so a type error used to build, upload and go live: /jobs/employers shipped broken on
+      # Dec 16 and the only thing that noticed was a Quality job nothing depended on. This is the same
+      # command the Quality workflow runs, so a red Quality check and a blocked deploy cannot disagree.
+      - name: Typecheck (a type error must not ship)
+        run: pnpm run typecheck
       - run: pnpm run build
       # Brotli q11 copies of the snapshot parts (<part>.br); the plain parts and the signed manifest are unchanged.
       - run: node scripts/precompress-catalog.mjs apps/web/dist/public/data/catalog
