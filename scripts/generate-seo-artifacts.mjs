@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
 import { companyPublicPath } from "../apps/web/src/lib/seo-entities.ts";
@@ -6,6 +6,9 @@ import { companyPublicPath } from "../apps/web/src/lib/seo-entities.ts";
 const baseUrl = "https://medicinesupport.app";
 const outputDir = path.resolve("apps/web/public/sitemaps");
 const sitemapIndexPath = path.resolve("apps/web/public/sitemap.xml");
+// Vacancies that employers publish on their own careers pages (scripts/jobs-ingest writes the feed).
+const jobsFeedPath = path.resolve("apps/web/public/data/jobs-external.json");
+const jobsOutputDir = path.resolve("apps/web/public/jobs/opening");
 const entityDirectoryPath = path.resolve(
   "apps/web/public/entity-directory.json",
 );
@@ -350,6 +353,151 @@ async function fetchTherapeuticCategories(context) {
     .filter(Boolean);
 }
 
+const htmlEscape = (value) =>
+  String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+/** Same slug the board's card links to, so a shared link and the in-app link are the same page. */
+function jobPageSlug(job) {
+  let hash = 2166136261;
+  for (const character of String(job.url)) {
+    hash ^= character.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 16777619);
+  }
+  const suffix = (hash >>> 0).toString(36).slice(0, 6);
+  const base = String(job.title)
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^\p{Letter}\p{Number}]+/gu, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `${base || "vacancy"}-${suffix}`;
+}
+
+function jobPostingLocation(location) {
+  const parts = String(location || "").split(",").map((part) => part.trim()).filter(Boolean);
+  if (!parts.length) return undefined;
+  return {
+    "@type": "Place",
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: parts[0],
+      ...(parts.length > 1 ? { addressRegion: parts[1] } : {}),
+      ...(parts.length > 2 ? { addressCountry: parts[parts.length - 1] } : {}),
+    },
+  };
+}
+
+function jobPageHtml(job, canonical) {
+  const description = String(job.excerpt || "").slice(0, 300);
+  const metaDescription = description.length > 155 ? `${description.slice(0, 152).trim()}…` : description;
+  const sourceHost = (() => {
+    try {
+      return new URL(job.url).host.replace(/^www\./, "");
+    } catch {
+      return job.employer;
+    }
+  })();
+  const structured = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: job.title,
+    ...(job.posted_at ? { datePosted: job.posted_at } : {}),
+    ...(job.employment_type ? { employmentType: job.employment_type } : {}),
+    hiringOrganization: { "@type": "Organization", name: job.employer },
+    ...(jobPostingLocation(job.location) ? { jobLocation: jobPostingLocation(job.location) } : {}),
+    description,
+    url: job.url,
+    directApply: false,
+    identifier: { "@type": "PropertyValue", name: job.employer, value: job.id },
+  };
+  const meta = [
+    job.location ? `<li>${htmlEscape(job.location)}</li>` : "",
+    job.employment_type ? `<li>${htmlEscape(job.employment_type)}</li>` : "",
+    job.posted_at ? `<li>نُشرت ${htmlEscape(job.posted_at)}</li>` : "",
+  ].join("");
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${htmlEscape(job.title)} — ${htmlEscape(job.employer)} | MedS Hub Jobs</title>
+<meta name="description" content="${htmlEscape(metaDescription)}">
+<link rel="canonical" href="${htmlEscape(canonical)}">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="article">
+<meta property="og:title" content="${htmlEscape(`${job.title} — ${job.employer}`)}">
+<meta property="og:description" content="${htmlEscape(metaDescription)}">
+<meta property="og:url" content="${htmlEscape(canonical)}">
+<script type="application/ld+json">${JSON.stringify(structured)}</script>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#f8fafc;color:#0f172a;font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif}
+a{color:#0f766e}
+header{border-bottom:1px solid #e2e8f0;background:#fff}
+header a{display:block;max-width:42rem;margin:0 auto;padding:14px 20px;text-decoration:none;font-weight:600}
+main{max-width:42rem;margin:0 auto;padding:24px 20px 48px}
+.eyebrow{margin:0 0 6px;font-size:13px;color:#64748b}
+h1{margin:0 0 10px;font-size:26px;line-height:1.35}
+ul.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 18px;padding:0;list-style:none;font-size:13px;color:#475569}
+.excerpt{margin:0 0 18px;white-space:pre-wrap}
+.note{margin:0 0 16px;font-size:14px;color:#64748b}
+.cta{display:inline-block;background:#0f766e;color:#fff;text-decoration:none;padding:11px 18px;border-radius:10px;font-weight:600}
+.claim{margin:28px 0 0;padding:16px 18px;background:#fff;border:1px dashed #cbd5e1;border-radius:12px}
+.claim p{margin:0 0 10px;font-size:14px}
+.back{margin:26px 0 0;font-size:14px}
+footer{max-width:42rem;margin:0 auto;padding:0 20px 40px;font-size:12px;color:#94a3b8}
+</style>
+</head>
+<body>
+<header><a href="/jobs">MedS Hub · الوظائف</a></header>
+<main>
+<p class="eyebrow">وظيفة من ${htmlEscape(job.employer)}</p>
+<h1>${htmlEscape(job.title)}</h1>
+<ul class="meta">${meta}</ul>
+<p class="excerpt">${htmlEscape(description)}</p>
+<p class="note">ده مختصر من الإعلان. النص الكامل والتقديم على صفحة الشركة نفسها.</p>
+<a class="cta" href="${htmlEscape(job.url)}" rel="noopener noreferrer nofollow" target="_blank">افتح الوظيفة على موقع ${htmlEscape(job.employer)}</a>
+<section class="claim">
+<p><strong>صاحب شركة؟</strong> الوظيفة دي منشورة على موقعكم. تقدر تنشرها على ميدس هب وتشوف المتقدمين بنفسك: النشر مجاني، والمتقدم بيوصلك باسمه وطريقة ترد عليه.</p>
+<a href="${htmlEscape(canonicalPublicUrl("/jobs/employer", baseUrl))}">اعمل حساب شركة على MedS Hub</a>
+</section>
+<p class="back"><a href="/jobs">كل الوظائف على ميدس هب</a></p>
+</main>
+<footer>المصدر: ${htmlEscape(job.employer)} — ${htmlEscape(sourceHost)}</footer>
+</body>
+</html>
+`;
+}
+
+/** One indexable, shareable page per vacancy. Pages for postings that have gone are removed with the folder. */
+async function writeJobPages() {
+  let feed = null;
+  try {
+    feed = JSON.parse(await readFile(jobsFeedPath, "utf8"));
+  } catch {
+    feed = null;
+  }
+  await rm(jobsOutputDir, { recursive: true, force: true });
+  const jobs = Array.isArray(feed?.jobs) ? feed.jobs : [];
+  if (!jobs.length) return [];
+  await mkdir(jobsOutputDir, { recursive: true });
+  const urls = [];
+  for (const job of jobs) {
+    const slug = jobPageSlug(job);
+    const directory = path.join(jobsOutputDir, slug);
+    await mkdir(directory, { recursive: true });
+    const canonical = canonicalPublicUrl(`/jobs/opening/${slug}/`, baseUrl);
+    await writeFile(path.join(directory, "index.html"), jobPageHtml(job, canonical), "utf8");
+    urls.push(canonical);
+  }
+  return urls;
+}
+
 async function main() {
   await rm(outputDir, { recursive: true, force: true });
   await mkdir(outputDir, { recursive: true });
@@ -418,9 +566,14 @@ async function main() {
     );
     files.push("marketplace-sellers.xml");
   }
+  const jobUrls = await writeJobPages();
+  if (jobUrls.length) {
+    await writeFile(path.join(outputDir, "jobs.xml"), urlSet(jobUrls), "utf8");
+    files.push("jobs.xml");
+  }
   await writeFile(sitemapIndexPath, sitemapIndex(files), "utf8");
   console.log(
-    `SEO generation: ${staticRoutes.length} static URLs, ${productIds.length} encyclopedia URLs, ${entityUrls.length} entity URLs, ${therapeuticUrls.length} therapeutic profiles, and ${sellerUrls.length} verified seller URLs across ${files.length} sitemap files.`,
+    `SEO generation: ${staticRoutes.length} static URLs, ${productIds.length} encyclopedia URLs, ${entityUrls.length} entity URLs, ${therapeuticUrls.length} therapeutic profiles, and ${sellerUrls.length} verified seller URLs, and ${jobUrls.length} employer vacancy pages across ${files.length} sitemap files.`,
   );
 }
 
