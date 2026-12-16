@@ -206,6 +206,14 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           result = (await db.query('SELECT pharmalink.admin_unreached() AS data')).rows[0].data;
           break;
         }
+        case 'GET /pharmalink/prices/comparison': {
+          // The pharmacist's view for one product: the registered reference price as one block and the
+          // published supplier offers for the same pack as a second block, never merged into one number.
+          // The database function decides who may look and refuses a signed-out caller; the API relays it.
+          const medicineId = text(event.queryStringParameters?.medicine_id, 120);
+          result = (await db.query('SELECT pharmalink.medicine_price_comparison($1) AS data', [medicineId])).rows[0].data;
+          break;
+        }
         default: fail(404, 'Route not found');
       }
       return response(status, { data: result });
