@@ -94,6 +94,9 @@ export function GlobalMedicineSearch({
   const requestId = useRef(0);
   // Mobile: start collapsed so header stays usable
   const [expanded, setExpanded] = useState(() => !isMobileViewport());
+  // Recent searches belong to the field the person is in, not to the page: on a desktop the field is always
+  // expanded, so an open-on-load dropdown covered the top of every page (the employer desk was the visible one).
+  const [focused, setFocused] = useState(false);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<MedicineSuggestion[]>([]);
   const [recentSearches, setRecentSearches] =
@@ -330,12 +333,18 @@ export function GlobalMedicineSearch({
   }
 
   const showDropdown =
-    expanded && (query.trim().length >= 2 || recentSearches.length > 0);
+    expanded &&
+    (query.trim().length >= 2 || (focused && recentSearches.length > 0));
 
   return (
     <div
       ref={rootRef}
       className="relative flex min-w-0 flex-1 justify-center px-0.5 sm:px-1"
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        // Focus moving inside the wrapper (into the results list) keeps the dropdown open; leaving it closes.
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+      }}
     >
       {expanded ? (
         <form onSubmit={submit} className="w-full max-w-3xl">
@@ -521,4 +530,3 @@ export function GlobalMedicineSearch({
     </div>
   );
 }
-
