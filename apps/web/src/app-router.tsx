@@ -93,6 +93,7 @@ const IndustryOpportunityMarketplace = lazy(
 const IndustryPricing = lazy(() => import("@/pages/industry-pricing"));
 const ProfessionalJobs = lazy(() => import("@/pages/professional-jobs"));
 const JobsOpeningPage = lazy(() => import("@/pages/jobs-opening"));
+const JobsEmployersPublicPage = lazy(() => import("@/pages/jobs-employers-public"));
 const CompanyWorkspace = lazy(() => import("@/pages/company-workspace"));
 const B2BOrdersPage = lazy(() => import("@/pages/b2b-orders"));
 const B2BSupplierCatalogPage = lazy(() => import("@/pages/b2b-supplier-catalog"));
@@ -370,7 +371,9 @@ export function AppRouter() {
         <Route path="/reset-password" component={ResetPasswordPage} />
         <Route path="/auth/callback" component={AuthCallbackPage} />
         <Route path="/account" component={AccountPage} />
-        {PHARMALINK_EMPLOYER_ON ? <Route path="/jobs/employers" component={PharmalinkEmployersPage} /> : null}
+        {/* The cold-visitor explainer an employer reaches from a WhatsApp or email link. No sign-in. */}
+        <Route path="/jobs/employers" component={JobsEmployersPublicPage} />
+        {PHARMALINK_EMPLOYER_ON ? <Route path="/jobs/employers/pilot" component={PharmalinkEmployersPage} /> : null}
         {PHARMALINK_AWS_ON ? <Route path="/jobs/employer" component={PharmalinkEmployerDesk} /> : null}
         <Route path="/jobs" component={ProfessionalJobs} />
         {/* One vacancy an employer published on its own careers page (feed: /data/jobs-external.json). */}
