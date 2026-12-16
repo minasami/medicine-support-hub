@@ -178,6 +178,9 @@ export function GlobalLiveSearch() {
                       {item.current_price_egp ? (
                         <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
                           {item.current_price_egp} EGP
+                          <span className="block text-[10px] font-normal text-slate-500">
+                            {t("indicative", "استرشادي")}
+                          </span>
                         </span>
                       ) : (
                         <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
