@@ -1249,6 +1249,35 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             WHERE id=$1 RETURNING *`, [id, role, next]));
           break;
         }
+        // ------------------------------------------------------------ platform administrators
+        // Who may administer the platform is decided in the database (app.is_admin / app.is_b2b_admin): the
+        // platform_admin label, or an active row in app.platform_admin_grants matched on the verified email
+        // claim. These routes only expose the list and the one function that owns the grant/remove rules.
+        case 'GET /v2/admin/platform-admins': {
+          if (!(await one('SELECT app.is_b2b_admin() AS ok')).ok) fail(403, 'Admins only');
+          result = (await one('SELECT app.platform_admin_list() AS data')).data;
+          break;
+        }
+        case 'POST /v2/admin/platform-admins': {
+          if (!(await one('SELECT app.is_b2b_admin() AS ok')).ok) fail(403, 'Admins only');
+          const b = body(['email', 'active']);
+          const email = text(b.email, 320).toLowerCase();
+          if (b.active !== undefined && typeof b.active !== 'boolean') fail(400, 'Invalid active flag');
+          try {
+            result = (await one('SELECT app.platform_admin_set($1,$2) AS data', [email, b.active !== false])).data;
+          } catch (error) {
+            if (error.code === '22023') fail(400, error.message);
+            if (error.code === '42501') fail(403, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'GET /v2/admin/me': {
+          const admin = !!(await one('SELECT app.is_b2b_admin() AS ok')).ok;
+          const email = (await one('SELECT app.caller_email() AS email')).email ?? null;
+          result = { is_admin: admin, email };
+          break;
+        }
         default: fail(404, 'Route not found');
       }
       return response(status, { data: result });
@@ -1277,6 +1306,7 @@ export const ROUTES = Object.freeze([
   'PATCH /v2/b2b/supplier/products/{productId}', 'POST /v2/b2b/orders', 'GET /v2/b2b/orders',
   'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
   'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard',
+  'GET /v2/admin/platform-admins', 'POST /v2/admin/platform-admins', 'GET /v2/admin/me',
   'GET /v2/admin/commissions', 'PUT /v2/admin/commissions/{sellerType}/{sellerId}',
   'GET /v2/admin/delegations', 'POST /v2/admin/delegations', 'PUT /v2/admin/delegations/{userId}',
   'POST /v2/admin/delegations/{userId}/sellers', 'DELETE /v2/admin/delegations/{userId}/sellers/{sellerType}/{sellerId}',
