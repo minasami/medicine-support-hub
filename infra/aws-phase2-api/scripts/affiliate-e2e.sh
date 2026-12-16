@@ -95,7 +95,9 @@ say "--- recording the live stack before anything"
 aws sts get-caller-identity --query Account --output text | grep -qx 243894880675 || die "wrong AWS account"
 aws cloudformation describe-stacks --stack-name "$LIVE_STACK" --region "$REGION" \
   --query 'Stacks[0].Parameters' --output json > "$WORK/live-params.json"
-param() { jq -r --arg k "$1" '.[] | select(.ParameterKey == $k) | .ParameterValue' "$WORK/live-params.json"; }
+# describe-stacks returns a List<> parameter (Subnets) as a JSON array; the CLI wants one comma-joined string.
+param() { jq -r --arg k "$1" '.[] | select(.ParameterKey == $k) | .ParameterValue
+  | if type == "array" then join(",") else . end' "$WORK/live-params.json"; }
 DB_HOST=$(param DbHost); DB_NAME=$(param DbName); DB_RES=$(param DbResourceId)
 TOKEN_ARN=$(param ProgramServiceTokenArn); SUBNETS=$(param Subnets); SG=$(param LambdaSecurityGroup)
 for fn in meds-hub-phase2-api meds-hub-phase2-authorizer meds-hub-phase2-config meds-hub-program-availability meds-hub-signup-pre-signup; do
