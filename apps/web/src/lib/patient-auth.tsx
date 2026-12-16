@@ -1504,7 +1504,9 @@ export function PatientAuthProvider({
   ) {
     if (authBackend() === "unavailable") throw authUnavailableError();
     if (authBackend() !== "appwrite") {
-      const result = await authSession.signUpWithCognito(email, password);
+      // The name goes to the pool as well as the profile row: the pool's copy travels in the token, so an employer
+      // sees the applicant's name even before the profile is read.
+      const result = await authSession.signUpWithCognito(email, password, fullName);
       if (result.requiresEmailConfirmation) {
         // Cognito only returns a delivery destination when it actually queued the code. No destination means no
         // email went out, and the screen must say so instead of asking the user to check an inbox.
