@@ -109,7 +109,16 @@ aws cloudformation describe-stacks --stack-name "$LIVE_STACK" --region "$REGION"
 param() { jq -r --arg k "$1" '.[] | select(.ParameterKey == $k) | .ParameterValue
   | if type == "array" then join(",") else . end' "$WORK/live-params.json"; }
 DB_HOST=$(param DbHost); DB_NAME=$(param DbName); DB_RES=$(param DbResourceId)
-TOKEN_ARN=$(param ProgramServiceTokenArn); SUBNETS=$(param Subnets); SG=$(param LambdaSecurityGroup)
+SUBNETS=$(param Subnets); SG=$(param LambdaSecurityGroup)
+# ProgramServiceTokenArn exists in the template but not in the live stack, so the live stack predates it:
+# a deploy from the current template would have to supply it. The IAM policy only needs a well-formed ARN,
+# and the temp stack never reads the secret, so a placeholder keeps the role valid without inventing a secret.
+TOKEN_ARN=$(param ProgramServiceTokenArn)
+if [ -z "$TOKEN_ARN" ]; then
+  ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+  TOKEN_ARN="arn:aws:secretsmanager:$REGION:$ACCOUNT:secret:meds-hub-afftest-placeholder"
+  say "note: the live stack has no ProgramServiceTokenArn parameter; using a placeholder ARN for the temp role"
+fi
 for fn in meds-hub-phase2-api meds-hub-phase2-authorizer meds-hub-phase2-config meds-hub-program-availability meds-hub-signup-pre-signup; do
   aws lambda get-function --function-name "$fn" --region "$REGION" \
     --query 'Configuration.[FunctionName,LastModified,CodeSize]' --output text
