@@ -20,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import { phase2, Phase2ApiError } from "@/lib/aws-phase2/client";
 import { verifyEmployerCompany } from "@/lib/pharmalink/employer-aws";
+import { authSession } from "@/lib/auth-adapter";
+import { createPharmalinkClient, type UnreachedQueue } from "@/lib/pharmalink/api";
 
 type Recruiter = { user_id: string; email: string | null; display_name: string | null };
 type Company = { id: string; name: string; status: string; created_at: string; recruiters: Recruiter[] };
@@ -27,6 +29,9 @@ type Candidate = { user_id: string; email: string | null; display_name: string |
 type Overview = { companies: Company[]; candidates: Candidate[] };
 
 const NEW_COMPANY = "__new__";
+
+/** The jobs API (pharmalink) is a different API from the phase2 one the rest of this page talks to. */
+const jobsApi = createPharmalinkClient(() => authSession.getToken());
 
 export default function AdminEmployersAws() {
   const { t } = useLanguage();
@@ -41,6 +46,8 @@ export default function AdminEmployersAws() {
   const [recruiterId, setRecruiterId] = useState("");
   const [reference, setReference] = useState("");
   const [pendingRefs, setPendingRefs] = useState<Record<string, string>>({});
+  const [unreached, setUnreached] = useState<UnreachedQueue | null>(null);
+  const [unreachedError, setUnreachedError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -60,8 +67,21 @@ export default function AdminEmployersAws() {
     }
   }, [t]);
 
-  useEffect(() => { void load(); }, [load]);
+  // The queue is a second, independent read: if it fails the page still works, and it says so instead of
+  // pretending every application found a recruiter.
+  const loadUnreached = useCallback(async () => {
+    setUnreachedError(null);
+    try {
+      setUnreached(await jobsApi.adminUnreached());
+    } catch (e) {
+      setUnreached(null);
+      setUnreachedError(e instanceof Error ? e.message : t("Could not load the applications that reached nobody", "تعذر تحميل الطلبات التي لم تصل إلى أحد"));
+    }
+  }, [t]);
 
+  useEffect(() => { void load(); void loadUnreached(); }, [load, loadUnreached]);
+
+  const noAddress = new Set((unreached?.companies_without_address ?? []).map(c => c.id));
   const chosen = overview?.companies.find(c => c.id === companyChoice) ?? null;
   const isNew = companyChoice === NEW_COMPANY;
 
@@ -160,6 +180,12 @@ export default function AdminEmployersAws() {
                     </div>
                   ))}
               </div>
+              {noAddress.has(c.id) && (
+                <p className="mt-2 text-xs font-medium text-amber-700">
+                  {t("No recruiter address to send to - an application here reaches nobody until a recruiter account with an email is added.",
+                     "لا يوجد بريد مندوب للإرسال إليه - أي طلب هنا لن يصل إلى أحد حتى يُضاف حساب مندوب ببريد إلكتروني.")}
+                </p>
+              )}
             </div>
           ))}
         </CardContent>
@@ -205,6 +231,33 @@ export default function AdminEmployersAws() {
               </div>
             </div>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>{t("Applications that reached nobody", "طلبات لم تصل إلى أحد")}</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {t("These applications were accepted, but the company had no recruiter address, so no email went out. Nothing is retried automatically - chase them from here.",
+               "تم استلام هذه الطلبات، لكن الشركة لم يكن لديها بريد مندوب، لذا لم يُرسل أي بريد. لا تتم إعادة المحاولة تلقائيًا - تابعها من هنا.")}
+          </p>
+          {unreachedError && <Alert variant="destructive"><AlertDescription>{unreachedError}</AlertDescription></Alert>}
+          {!unreachedError && !unreached && <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>}
+          {unreached && unreached.applications.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t("Nothing is waiting. Every application reached a recruiter.", "لا يوجد شيء في الانتظار. كل طلب وصل إلى مندوب.")}</p>
+          )}
+          {unreached?.applications.map(a => (
+            <div key={a.application_id} className="rounded-md border p-3">
+              <div className="font-medium">{a.job_title}</div>
+              <div className="text-sm text-muted-foreground">{a.company_name ?? a.company_id}</div>
+              <div className="text-sm text-muted-foreground">
+                {a.applicant_name ?? t("Unnamed applicant", "متقدم بلا اسم")}
+                {a.applicant_email ? ` · ${a.applicant_email}` : ""}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString()}</div>
+            </div>
+          ))}
+          <Button size="sm" variant="outline" onClick={() => void loadUnreached()}>{t("Refresh", "تحديث")}</Button>
         </CardContent>
       </Card>
 
