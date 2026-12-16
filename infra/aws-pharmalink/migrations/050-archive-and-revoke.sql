@@ -32,7 +32,12 @@ CREATE POLICY verify_append ON core.audit FOR INSERT TO core_onboarding_owner
   WITH CHECK (action IN ('employer.verify','employer.archive'));
 
 -- Closing a company's postings belongs to the pharmalink schema, so it lives there and is called from here.
+-- pharmalink_owner needs its own row policy on pharmalink.jobs as well as the function: without it the UPDATE
+-- inside the function matches nothing and the posting stays published while the company is archived. That is a
+-- silent zero, not an error, so the policy is part of the migration and not a separate follow-up.
 SET LOCAL ROLE pharmalink_owner;
+CREATE POLICY owner_close ON pharmalink.jobs FOR UPDATE TO pharmalink_owner
+  USING (status = 'published') WITH CHECK (status = 'closed');
 CREATE OR REPLACE FUNCTION pharmalink.close_company_jobs(company uuid) RETURNS int
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE n int;
