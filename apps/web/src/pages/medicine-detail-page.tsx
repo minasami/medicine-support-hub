@@ -693,8 +693,14 @@ export default function MedicineDetailPage() {
           ) : null}
           {product.price_egp != null && (
             <p>
-              <span className="text-muted-foreground">{t("Price (EGP)", "السعر")}: </span>
+              <span className="text-muted-foreground">{t("Indicative price (EGP)", "سعر استرشادي (جنيه)")}: </span>
               {product.price_egp}
+              <span className="block text-[11px] leading-snug text-muted-foreground">
+                {t(
+                  "Indicative only. Taken from the imported catalogue dataset, not from the Egyptian Drug Authority. Confirm the price with the pharmacy.",
+                  "استرشادي فقط. مأخوذ من بيانات الكتالوج المستوردة، وليس من هيئة الدواء المصرية. تأكد من السعر لدى الصيدلية.",
+                )}
+              </span>
             </p>
           )}
           {(product.indications || product.description) && (
