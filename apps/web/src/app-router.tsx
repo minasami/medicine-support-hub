@@ -92,6 +92,7 @@ const IndustryOpportunityMarketplace = lazy(
 );
 const IndustryPricing = lazy(() => import("@/pages/industry-pricing"));
 const ProfessionalJobs = lazy(() => import("@/pages/professional-jobs"));
+const JobsOpeningPage = lazy(() => import("@/pages/jobs-opening"));
 const CompanyWorkspace = lazy(() => import("@/pages/company-workspace"));
 const B2BOrdersPage = lazy(() => import("@/pages/b2b-orders"));
 const B2BSupplierCatalogPage = lazy(() => import("@/pages/b2b-supplier-catalog"));
@@ -372,6 +373,8 @@ export function AppRouter() {
         {PHARMALINK_EMPLOYER_ON ? <Route path="/jobs/employers" component={PharmalinkEmployersPage} /> : null}
         {PHARMALINK_AWS_ON ? <Route path="/jobs/employer" component={PharmalinkEmployerDesk} /> : null}
         <Route path="/jobs" component={ProfessionalJobs} />
+        {/* One vacancy an employer published on its own careers page (feed: /data/jobs-external.json). */}
+        <Route path="/jobs/opening/:slug" component={JobsOpeningPage} />
         <Route path="/network" component={PlatformNetwork} />
         <Route path="/search" component={PlatformSearch} />
         <Route path="/notifications" component={NotificationCenter} />
