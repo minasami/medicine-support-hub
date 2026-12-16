@@ -391,10 +391,14 @@ jobs:
         env:
           VERSION_NAME: ${{ steps.bump.outputs.version_name }}
           VERSION_CODE: ${{ steps.bump.outputs.version_code }}
+          # The input is read through env, never as an expression inside the script: an expression in a
+          # run block is pasted in as shell source, and scripts/tests/test_android_play_workflow.py
+          # refuses that (it is how a value becomes code). Same reason as the notes and bump steps.
+          PUBLISH_CLOSED: ${{ github.event.inputs.publish_closed }}
         run: |
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
           echo "### Play upload" >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ github.event.inputs.publish_closed }}" = "true" ]; then
+          if [ "${PUBLISH_CLOSED:-}" = "true" ]; then
             echo "- **Tracks:** \`${INTERNAL_TRACK}\` + \`${CLOSED_TRACK}\` (status: completed)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "- **Tracks:** \`${INTERNAL_TRACK}\` only (status: completed)" >> "$GITHUB_STEP_SUMMARY"

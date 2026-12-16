@@ -40,6 +40,19 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
  await sql.exec(await read('../migrations/004-applicant-contact.sql'));
  // withActor() provisions a first-touch identity row through the shared core migration.
  await sql.exec(await read('../../aws-core/migrations/005-provision-on-first-use.sql'));
+ // 040/041 replace provision_user with the four-argument definition auth.mjs calls.
+ await sql.exec(await read('../../aws-core/migrations/040-applicant-identity.sql'));
+ await sql.exec(await read('../../aws-core/migrations/041-provision-user-fix.sql'));
+ // The applicant route notifies the company's recruiters through this shared-core function.
+ await sql.exec(await read('../../aws-phase2-api/migrations/039-pharmalink-recipients.sql'));
+ // 042 onward is the jobs module's current schema: notify_state on applications, the admin unreached queue,
+ // the price screens and the column-level write grants the routes use. Without them the suite tests a schema
+ // the handler no longer runs against, which is how it went red without anyone noticing.
+ await sql.exec(await read('../../aws-core/migrations/001-employer-onboarding.sql'));
+ for (const m of ['042-unreached-applications.sql','043-admin-check-owner.sql','044-admin-unreached-into.sql',
+   '045-admin-unreached-recruiter-address.sql','046-archive-test-companies.sql','047-medicine-reference-prices.sql',
+   '048-supplier-price-lists.sql','049-pharmalink-api-write-grants.sql'])
+  await sql.exec(await read('../migrations/'+m));
  await sql.exec("INSERT INTO core.module_roles(membership_id,module,role,granted_by) SELECT id,'pharmalink','recruiter',user_id FROM core.memberships");
  // Every API query executes as the real non-owner role, including identity lookup.
  const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION pharmalink_api'); return { query: (q,p) => sql.query(q,p), release() {} }; } };
@@ -159,8 +172,11 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
    assert.equal((await sql.query('UPDATE pharmalink.applications SET status=$1,reviewed_by=$2 WHERE id=$3 RETURNING *', ['rejected',actorB,application.id])).rows.length, 0);
    // Cross-company recruiter cannot update companyA job
    assert.equal((await sql.query('UPDATE pharmalink.jobs SET status=$1 WHERE id=$2 RETURNING *', ['closed', job.id])).rows.length, 0);
-   // Runtime role cannot update non-status column on jobs (privilege check)
-   await assert.rejects(sql.query('UPDATE pharmalink.jobs SET title=$1 WHERE id=$2', ['hacked', job.id]), e => e.code === '42501');
+   // 049 grants the runtime column-level writes, never a table-level one: a job title is now writable by a
+   // recruiter, so the guard that matters is RLS, and a cross-company actor still changes no row.
+   const tableWrites = (await sql.query("SELECT count(*)::int n FROM information_schema.table_privileges WHERE table_schema='pharmalink' AND grantee='pharmalink_api' AND privilege_type IN ('INSERT','UPDATE')")).rows[0].n;
+   assert.equal(tableWrites, 0, 'runtime writes are granted per column, never per table');
+   assert.equal((await sql.query('UPDATE pharmalink.jobs SET title=$1 WHERE id=$2 RETURNING *', ['hacked', job.id])).rows.length, 0);
    // Candidate RLS: candidate cannot review or change status to shortlisted
    await sql.query("SELECT set_config('msh.user_id',$1,false)", ['00000000-0000-0000-0000-000000000003']);
    await assert.rejects(sql.query('UPDATE pharmalink.applications SET status=$1 WHERE id=$2', ['shortlisted', application.id]), e => e.code === '42501');
@@ -172,8 +188,9 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
    await admin('SELECT 1');
    const r = (await sql.query("SELECT rolsuper,rolbypassrls,rolcreaterole FROM pg_roles WHERE rolname='pharmalink_api'")).rows[0];
    assert.deepEqual(r, { rolsuper: false, rolbypassrls: false, rolcreaterole: false });
-   const tables = (await sql.query("SELECT c.relrowsecurity,c.relforcerowsecurity,r.rolname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='pharmalink' AND c.relkind='r'")).rows;
-   assert.equal(tables.length, 3); assert.ok(tables.every(r => r.relrowsecurity && r.relforcerowsecurity && r.rolname === 'pharmalink_owner'));
+   const tables = (await sql.query("SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity,r.rolname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='pharmalink' AND c.relkind='r'")).rows;
+   assert.deepEqual(tables.map(r => r.relname).sort(), ['applications','audit','jobs','medicine_reference_prices','supplier_price_lists','supplier_price_rows']);
+   assert.ok(tables.every(r => r.relrowsecurity && r.relforcerowsecurity && r.rolname === 'pharmalink_owner'));
   });
  } finally { await sql.close(); }
 });

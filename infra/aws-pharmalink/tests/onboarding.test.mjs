@@ -34,6 +34,9 @@ test('P3 administrator onboarding against real shared core', async t => {
  await sql.exec(await read('../migrations/002-employer-drafts.sql'));
   await sql.exec(await read('../../aws-core/migrations/001-employer-onboarding.sql'));
   await sql.exec(await read('../../aws-core/migrations/005-provision-on-first-use.sql'));
+  // 040/041 replace provision_user with the four-argument definition auth.mjs calls.
+  await sql.exec(await read('../../aws-core/migrations/040-applicant-identity.sql'));
+  await sql.exec(await read('../../aws-core/migrations/041-provision-user-fix.sql'));
   await sql.query("INSERT INTO core.users(id,auth_provider,auth_subject) VALUES($1,'appwrite','onboarding-admin')", [adminId]);
   await sql.query("INSERT INTO core.platform_roles(user_id,module,role,approval_reference) VALUES($1,'platform','employer_admin','MIGRATION-SEED-1')", [adminId]);
   await t.test('anonymous, invalid token and ordinary runtime cannot onboard', async () => {

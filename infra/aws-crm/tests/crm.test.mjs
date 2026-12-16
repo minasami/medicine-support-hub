@@ -22,6 +22,9 @@ test('real core + CRM migrations, runtime handler and forced RLS',async t=>{
  await sql.exec(await read('../../aws-core/migrations/000-core.sql'));
  await sql.exec(await read('../migrations/001-crm.sql'));
  await sql.exec(await read('../../aws-core/migrations/005-provision-on-first-use.sql'));
+ // 040/041 replace provision_user with the four-argument definition auth.mjs calls.
+ await sql.exec(await read('../../aws-core/migrations/040-applicant-identity.sql'));
+ await sql.exec(await read('../../aws-core/migrations/041-provision-user-fix.sql'));
  for(const n of [1,2]) await sql.query("INSERT INTO core.companies(id,kind,name,status) VALUES($1,'manufacturer',$2,'verified')",[cid(n),'Synthetic '+n]);
  for(let i=0;i<roles.length;i++){
   const n=i+1; await sql.query("INSERT INTO core.users(id,auth_provider,auth_subject) VALUES($1,'appwrite',$2)",[uid(n),roles[i]]);

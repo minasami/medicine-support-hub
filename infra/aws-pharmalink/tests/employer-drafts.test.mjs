@@ -30,6 +30,19 @@ test('a pending employer drafts, and verification is the only thing that publish
   await sql.exec('CREATE ROLE app_api LOGIN NOINHERIT NOBYPASSRLS; GRANT USAGE ON SCHEMA core TO app_api;');
   await sql.exec(await read('../../aws-core/migrations/003-employer-selfserve.sql'));
   await sql.exec(await read('../../aws-core/migrations/005-provision-on-first-use.sql'));
+  // 040/041 replace provision_user with the four-argument definition auth.mjs calls.
+  await sql.exec(await read('../../aws-core/migrations/040-applicant-identity.sql'));
+  await sql.exec(await read('../../aws-core/migrations/041-provision-user-fix.sql'));
+  // The applicant route notifies the company's recruiters through this shared-core function.
+  await sql.exec(await read('../../aws-phase2-api/migrations/039-pharmalink-recipients.sql'));
+  // 042 onward is the jobs module's current schema: notify_state on applications, the admin unreached queue,
+  // the price screens and the column-level write grants the routes use.
+  for (const m of ['042-unreached-applications.sql','043-admin-check-owner.sql','044-admin-unreached-into.sql',
+    '045-admin-unreached-recruiter-address.sql','046-archive-test-companies.sql','047-medicine-reference-prices.sql',
+    '048-supplier-price-lists.sql','049-pharmalink-api-write-grants.sql'])
+    await sql.exec(await read('../migrations/'+m));
+  // The applicant route notifies the company's recruiters through this shared-core function.
+  await sql.exec(await read('../../aws-phase2-api/migrations/039-pharmalink-recipients.sql'));
   await sql.exec(`INSERT INTO core.users(id,auth_provider,auth_subject) VALUES ('${ADMIN}','appwrite','admin');
     INSERT INTO core.platform_roles(user_id,module,role,approval_reference) VALUES ('${ADMIN}','platform','employer_admin','MIGRATION-SEED-1');`);
 
