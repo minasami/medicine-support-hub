@@ -176,11 +176,13 @@ STACK_CREATED=1
 aws cloudformation wait stack-create-complete --stack-name "$STACK" --region "$REGION"
 
 say "--- pushing the real code (the placeholders would 403 every call)"
-for f in authorizer api config pre-signup; do
-  aws lambda update-function-code --function-name "meds-hub-afftest-phase2-$f" \
-    --zip-file "fileb://$API_DIR/dist/$f.zip" --region "$REGION" >/dev/null 2>&1 \
-    || aws lambda update-function-code --function-name "meds-hub-afftest-$f" \
-         --zip-file "fileb://$API_DIR/dist/$f.zip" --region "$REGION" >/dev/null
+# The renamed function names do not follow one pattern (the pre-signup trigger is meds-hub-afftest-signup-
+# pre-signup), so they are listed rather than derived.
+for pair in "authorizer:meds-hub-afftest-phase2-authorizer" "api:meds-hub-afftest-phase2-api" \
+            "config:meds-hub-afftest-phase2-config" "pre-signup:meds-hub-afftest-signup-pre-signup"; do
+  zip=${pair%%:*}; fn=${pair#*:}
+  aws lambda update-function-code --function-name "$fn" \
+    --zip-file "fileb://$API_DIR/dist/$zip.zip" --region "$REGION" >/dev/null
 done
 aws lambda wait function-updated --function-name meds-hub-afftest-phase2-api --region "$REGION"
 
