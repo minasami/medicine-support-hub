@@ -141,14 +141,18 @@ curl -sS -o "$WORK/rds-ca.pem" https://truststore.pki.rds.amazonaws.com/us-east-
 
 # ---------------------------------------------------------------- 2. temp stack, then the real code
 say "--- creating $STACK (its functions start as placeholders)"
+# A JSON parameter file, not key=value shorthand: the CLI's shorthand parser splits a comma-containing
+# value (Subnets) into a list and CloudFormation then rejects the type.
+jq -n --arg db "$DB_HOST" --arg name "$DB_NAME" --arg res "$DB_RES" --arg tok "$TOKEN_ARN" \
+      --arg subnets "$SUBNETS" --arg sg "$SG" --arg pool "$POOL_ID" --arg client "$CLIENT_ID" \
+  '[{ParameterKey:"Enabled",ParameterValue:"true"},
+    {ParameterKey:"DbHost",ParameterValue:$db}, {ParameterKey:"DbName",ParameterValue:$name},
+    {ParameterKey:"DbResourceId",ParameterValue:$res}, {ParameterKey:"ProgramServiceTokenArn",ParameterValue:$tok},
+    {ParameterKey:"Subnets",ParameterValue:$subnets}, {ParameterKey:"LambdaSecurityGroup",ParameterValue:$sg},
+    {ParameterKey:"CognitoUserPoolId",ParameterValue:$pool}, {ParameterKey:"CognitoClientIds",ParameterValue:$client},
+    {ParameterKey:"AuthMode",ParameterValue:"cognito"}]' > "$WORK/params.json"
 aws cloudformation create-stack --stack-name "$STACK" --template-body "file://$WORK/template-afftest.yaml" \
-  --capabilities CAPABILITY_IAM --region "$REGION" --parameters \
-  "ParameterKey=Enabled,ParameterValue=true" "ParameterKey=DbHost,ParameterValue=$DB_HOST" \
-  "ParameterKey=DbName,ParameterValue=$DB_NAME" "ParameterKey=DbResourceId,ParameterValue=$DB_RES" \
-  "ParameterKey=ProgramServiceTokenArn,ParameterValue=$TOKEN_ARN" \
-  "ParameterKey=Subnets,ParameterValue=$SUBNETS" "ParameterKey=LambdaSecurityGroup,ParameterValue=$SG" \
-  "ParameterKey=CognitoUserPoolId,ParameterValue=$POOL_ID" "ParameterKey=CognitoClientIds,ParameterValue=$CLIENT_ID" \
-  "ParameterKey=AuthMode,ParameterValue=cognito" >/dev/null
+  --capabilities CAPABILITY_IAM --region "$REGION" --parameters "file://$WORK/params.json" >/dev/null
 STACK_CREATED=1
 aws cloudformation wait stack-create-complete --stack-name "$STACK" --region "$REGION"
 
