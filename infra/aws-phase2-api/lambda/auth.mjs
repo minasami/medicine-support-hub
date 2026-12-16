@@ -145,8 +145,12 @@ export class HttpError extends Error { constructor(status, message) { super(mess
 
 // Identity ONLY from the authorizer context (Lambda authorizer) or, if the API is later switched to the native HTTP API
 // JWT authorizer for Cognito, from its verified claims. Never from body, query or headers.
+// Callers disagree about the field names: withSubject reads provider/subject, while the phase-2 handler's
+// callerIdentity() reads authProvider/authSubject and passes them straight into the admin wrapper functions. It
+// read undefined twice, so those functions saw (null, null) and answered 42501 - the employer screen 403d for
+// every administrator. Both spellings are returned until the handler is updated to the canonical pair.
 const withClaims = (provider, subject, email, name) => ({
-  provider, subject,
+  provider, subject, authProvider: provider, authSubject: subject,
   ...(typeof email === 'string' && EMAIL_RE.test(email) ? { email } : {}),
   ...(typeof name === 'string' && name.trim() ? { name: name.trim().slice(0, 200) } : {}),
 });
