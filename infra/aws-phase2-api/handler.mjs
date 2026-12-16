@@ -1288,4 +1288,3 @@ export const ROUTES = Object.freeze([
   'GET /v2/supplier/profile', 'PATCH /v2/supplier/profile', 'GET /v2/supplier/team', 'POST /v2/supplier/team',
   'PATCH /v2/supplier/team/{memberId}',
 ]);
-
