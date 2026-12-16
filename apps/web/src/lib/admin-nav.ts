@@ -128,6 +128,12 @@ export const ADMIN_NAV: AdminNavItem[] = withoutDeadAdminMarketplace([
     category: "system",
   },
   {
+    href: "/admin/platform-admins",
+    label: "Platform admins",
+    description: "Who can administer the platform; add or remove by email",
+    category: "system",
+  },
+  {
     href: "/admin/users",
     label: "Users & roles",
     description: "Account tools and role inspection",
