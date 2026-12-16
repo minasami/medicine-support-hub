@@ -1,0 +1,91 @@
+name: Amplify rewrites (jobs vacancy pages)
+
+# Reads, and on a second explicit dispatch writes, the Amplify app's rewrite rules for the jobs board.
+#
+# Why this exists: the vacancy pages are static files at `jobs/opening/<slug>/index.html`. The app's last rule
+# rewrites every extension-less path to the app shell, so without a rule above it those pages are unreachable
+# and a shared vacancy link shows no title in WhatsApp or any other chat app.
+#
+# Two dispatches, by design:
+#   mode=read   prints the current rules verbatim and their sha256, and checks whether this role may update
+#               the app. It writes nothing.
+#   mode=apply  re-reads the rules, refuses if the sha256 differs from `expected_sha`, and otherwise writes
+#               the merged list: the one vacancy rule inserted before the catch-all, nothing else touched.
+#
+# The rules are read at run time rather than pinned here, so a rule someone added in the console is never
+# silently dropped. The merge itself is scripts/amplify/merge-rewrites.mjs, which is idempotent.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "read prints the current rules; apply writes the merged list"
+        type: choice
+        options: [read, apply]
+        default: read
+      expected_sha:
+        description: "apply only: the sha256 printed by the read run; the write is refused if it differs"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: us-east-1
+  AMPLIFY_APP_ID: d3lqo1ub8r4z29
+  AWS_ROLE_ARN: arn:aws:iam::243894880675:role/meds-hub-gh-amplify-deploy
+
+jobs:
+  rewrites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Read the current rewrite rules
+        id: read
+        run: |
+          set -euo pipefail
+          aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.rewriteRules' --output json > current.json
+          sha=$(sha256sum current.json | cut -d' ' -f1)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Current rewrite rules (${sha})"
+            echo '```json'
+            cat current.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Can this role update the app?
+        run: |
+          set +e
+          out=$(aws iam simulate-principal-policy \
+            --policy-source-arn "$AWS_ROLE_ARN" \
+            --action-names amplify:UpdateApp \
+            --resource-arns "arn:aws:amplify:${AWS_REGION}:243894880675:apps/${AMPLIFY_APP_ID}" \
+            --query 'EvaluationResults[0].EvalDecision' --output text 2>&1)
+          echo "amplify:UpdateApp -> $out"
+          echo "amplify:UpdateApp -> \`$out\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Merge the vacancy rule
+        run: node scripts/amplify/merge-rewrites.mjs current.json next.json && cat next.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply the merged rules
+        if: inputs.mode == 'apply'
+        run: |
+          set -euo pipefail
+          expected="${{ inputs.expected_sha }}"
+          actual="${{ steps.read.outputs.sha }}"
+          if [ -n "$expected" ] && [ "$expected" != "$actual" ]; then
+            echo "::error::the rules changed since the read run ($expected != $actual); refusing to write"
+            exit 1
+          fi
+          if cmp -s current.json next.json; then
+            echo "The vacancy rule is already present; nothing to write."
+            exit 0
+          fi
+          aws amplify update-app --app-id "$AMPLIFY_APP_ID" --rewrite-rules file://next.json
+          echo "After the write:"
+          aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.rewriteRules' --output json
