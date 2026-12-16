@@ -498,6 +498,92 @@ async function writeJobPages() {
   return urls;
 }
 
+/**
+ * The employer page as static HTML, so a link sent by WhatsApp previews with its own title.
+ *
+ * The app renders the same page at /jobs/employers once the JavaScript runs, but a chat app never runs it:
+ * it reads this file. The rewrite rule that serves it is scripts/amplify/merge-rewrites.mjs.
+ */
+function employerPageHtml(canonical) {
+  const title = "Post a pharmacy vacancy in Egypt. Free. | MedS Hub Jobs";
+  const description =
+    "A jobs page for pharmacy and healthcare vacancies in Egypt, run by a pharmacist. Posting is free, and every applicant arrives with a name and a way to reply.";
+  return `<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${htmlEscape(title)}</title>
+<meta name="description" content="${htmlEscape(description)}">
+<link rel="canonical" href="${htmlEscape(canonical)}">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MedS Hub Jobs">
+<meta property="og:title" content="${htmlEscape(title)}">
+<meta property="og:description" content="${htmlEscape(description)}">
+<meta property="og:url" content="${htmlEscape(canonical)}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="${htmlEscape(title)}">
+<meta name="twitter:description" content="${htmlEscape(description)}">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#f8fafc;color:#0f172a;font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif}
+a{color:#0f766e}
+header{border-bottom:1px solid #e2e8f0;background:#fff}
+header a{display:block;max-width:42rem;margin:0 auto;padding:14px 20px;text-decoration:none;font-weight:600}
+main{max-width:42rem;margin:0 auto;padding:24px 20px 48px}
+.badge{display:inline-block;background:#e2e8f0;color:#334155;border-radius:999px;padding:2px 10px;font-size:12px}
+h1{margin:14px 0 10px;font-size:26px;line-height:1.3}
+h2{margin:26px 0 8px;font-size:18px}
+p{margin:0 0 10px}
+ul{margin:0 0 10px;padding-inline-start:20px}
+li{margin:0 0 6px}
+.cta{display:inline-block;background:#0f766e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600}
+.card{margin:10px 0;padding:14px 16px;background:#fff;border:1px dashed #cbd5e1;border-radius:12px;font-size:14px}
+.muted{color:#64748b;font-size:14px}
+</style>
+</head>
+<body>
+<header><a href="/jobs">MedS Hub · Jobs</a></header>
+<main>
+<span class="badge">For employers</span>
+<h1>Post a pharmacy vacancy in Egypt. Free.</h1>
+<p>MedS Hub Jobs is a jobs page for pharmacy and healthcare vacancies in Egypt. It is run by a pharmacist, and it costs nothing to post.</p>
+<p><a class="cta" href="/jobs/employer">Post your first vacancy</a></p>
+<h2>What it costs</h2>
+<p>Nothing. Posting a vacancy is free, and reading the applications is free. There is no card, no trial and no invoice.</p>
+<h2>What you get</h2>
+<ul>
+<li>You post the role yourself, in a couple of minutes, and it appears on the board.</li>
+<li>Every applicant arrives with a name and a way to reply: a phone number or an email you can answer.</li>
+<li>All of them in one place, instead of scattered across WhatsApp messages and CVs in your inbox.</li>
+</ul>
+<h2>What an applicant looks like to you</h2>
+<div class="card">
+<p><strong>Pharmacist — Cairo</strong> <span class="muted">(example, not a real person)</span></p>
+<p class="muted">Name: Sara M. · Phone: 0100 000 0000 · Email: sara@example.com</p>
+<p class="muted">Note: three years in a community pharmacy in Nasr City, available from next month.</p>
+</div>
+<p class="muted">That is the whole record. The applicant's contact details are theirs, shown to you because they applied to your vacancy.</p>
+<h2>Post your first vacancy</h2>
+<p>Create a company account, post the role, and the applications come to you. If your company is new here, the first posting is checked before it goes public.</p>
+<p><a class="cta" href="/jobs/employer">Post your first vacancy</a></p>
+<p class="muted"><a href="/jobs">See the board first</a></p>
+</main>
+</body>
+</html>
+`;
+}
+
+async function writeEmployerPage() {
+  const directory = path.resolve("apps/web/public/jobs/employers");
+  await mkdir(directory, { recursive: true });
+  const canonical = canonicalPublicUrl("/jobs/employers", baseUrl);
+  await writeFile(path.join(directory, "index.html"), employerPageHtml(canonical), "utf8");
+  return [canonical];
+}
+
 async function main() {
   await rm(outputDir, { recursive: true, force: true });
   await mkdir(outputDir, { recursive: true });
@@ -567,9 +653,10 @@ async function main() {
     files.push("marketplace-sellers.xml");
   }
   const jobUrls = await writeJobPages();
-  if (jobUrls.length) {
-    await writeFile(path.join(outputDir, "jobs.xml"), urlSet(jobUrls), "utf8");
-    files.push("jobs.xml");
+  const employerUrls = await writeEmployerPage();
+  files.push("jobs.xml");
+  if (jobUrls.length || employerUrls.length) {
+    await writeFile(path.join(outputDir, "jobs.xml"), urlSet([...jobUrls, ...employerUrls]), "utf8");
   }
   await writeFile(sitemapIndexPath, sitemapIndex(files), "utf8");
   console.log(
