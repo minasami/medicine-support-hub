@@ -59,8 +59,8 @@ export default function Landing() {
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
             <ShieldCheck className="h-3.5 w-3.5" />
             {t(
-              "Egyptian medicines · Official prices · Barcode lookup",
-              "أدوية مصر · أسعار رسمية · بحث بالباركود",
+              "Egyptian medicines · Indicative prices · Barcode lookup",
+              "أدوية مصر · أسعار استرشادية · بحث بالباركود",
             )}
           </div>
 
@@ -73,8 +73,8 @@ export default function Landing() {
 
           <p className="mx-auto max-w-2xl text-base text-muted-foreground md:text-lg leading-relaxed">
             {t(
-              "Search by name, ingredient, barcode, or company. Compare official prices — and scan the box when you need a quick answer.",
-              "ابحث بالاسم أو المادة الفعالة أو الباركود أو الشركة. قارن الأسعار الرسمية — وامسح العبوة عند الحاجة لإجابة سريعة.",
+              "Search by name, ingredient, barcode, or company. See indicative prices — and scan the box when you need a quick answer.",
+              "ابحث بالاسم أو المادة الفعالة أو الباركود أو الشركة. شاهد أسعارًا استرشادية — وامسح العبوة عند الحاجة لإجابة سريعة.",
             )}
           </p>
 
@@ -271,8 +271,8 @@ export default function Landing() {
                 n: "2",
                 title: t("Review the card", "راجع البطاقة"),
                 body: t(
-                  "See official price, manufacturer, strength, form, and verified flags at a glance.",
-                  "اطّلع فوراً على السعر الرسمي والشركة والتركيز والشكل الدوائي وعلامات التوثيق.",
+                  "See indicative price, manufacturer, strength, form, and verified flags at a glance.",
+                  "اطّلع فوراً على السعر الاسترشادي والشركة والتركيز والشكل الدوائي وعلامات التوثيق.",
                 ),
               },
               {
