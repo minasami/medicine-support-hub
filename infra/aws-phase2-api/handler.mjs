@@ -97,8 +97,11 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
       // The wrapper functions resolve the caller from the verified token identity and set the actor
       // themselves, then enforce the admin rule in the database. The API never sends a user id.
       const callerIdentity = () => {
+        // identityFromEvent answers { provider, subject } (plus the email and name when the token carries them).
+        // Reading authProvider/authSubject here yielded undefined twice, so the admin wrapper functions received
+        // (null, null), found no actor, and answered 42501 - the employer screen 403d for every administrator.
         const identity = identityFromEvent(event);
-        return [identity.authProvider, identity.authSubject];
+        return [identity.provider, identity.subject];
       };
       const orderFor = async (id, lock = false) => {
         const order = await one(`SELECT *, app.order_role(id) AS my_role FROM app.orders WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [docId(id, 'order id')]);
