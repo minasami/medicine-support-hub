@@ -2,6 +2,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
 import { companyPublicPath } from "../apps/web/src/lib/seo-entities.ts";
+import { EMPLOYER_PAGE_EN } from "../apps/web/src/lib/jobs/employer-page-content.ts";
 
 const baseUrl = "https://medicinesupport.app";
 const outputDir = path.resolve("apps/web/public/sitemaps");
@@ -505,26 +506,24 @@ async function writeJobPages() {
  * it reads this file. The rewrite rule that serves it is scripts/amplify/merge-rewrites.mjs.
  */
 function employerPageHtml(canonical) {
-  const title = "Post a pharmacy vacancy in Egypt. Free. | MedS Hub Jobs";
-  const description =
-    "A jobs page for pharmacy and healthcare vacancies in Egypt, run by a pharmacist. Posting is free, and every applicant arrives with a name and a way to reply.";
+  const copy = EMPLOYER_PAGE_EN;
   return `<!doctype html>
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${htmlEscape(title)}</title>
-<meta name="description" content="${htmlEscape(description)}">
+<title>${htmlEscape(copy.title)}</title>
+<meta name="description" content="${htmlEscape(copy.description)}">
 <link rel="canonical" href="${htmlEscape(canonical)}">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MedS Hub Jobs">
-<meta property="og:title" content="${htmlEscape(title)}">
-<meta property="og:description" content="${htmlEscape(description)}">
+<meta property="og:title" content="${htmlEscape(copy.title)}">
+<meta property="og:description" content="${htmlEscape(copy.description)}">
 <meta property="og:url" content="${htmlEscape(canonical)}">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="${htmlEscape(title)}">
-<meta name="twitter:description" content="${htmlEscape(description)}">
+<meta name="twitter:title" content="${htmlEscape(copy.title)}">
+<meta name="twitter:description" content="${htmlEscape(copy.description)}">
 <style>
 :root{color-scheme:light}
 *{box-sizing:border-box}
@@ -547,29 +546,26 @@ li{margin:0 0 6px}
 <body>
 <header><a href="/jobs">MedS Hub · Jobs</a></header>
 <main>
-<span class="badge">For employers</span>
-<h1>Post a pharmacy vacancy in Egypt. Free.</h1>
-<p>MedS Hub Jobs is a jobs page for pharmacy and healthcare vacancies in Egypt. It is run by a pharmacist, and it costs nothing to post.</p>
-<p><a class="cta" href="/jobs/employer">Post your first vacancy</a></p>
-<h2>What it costs</h2>
-<p>Nothing. Posting a vacancy is free, and reading the applications is free. There is no card, no trial and no invoice.</p>
-<h2>What you get</h2>
+<span class="badge">${htmlEscape(copy.badge)}</span>
+<h1>${htmlEscape(copy.h1)}</h1>
+<p>${htmlEscape(copy.intro)}</p>
+<p><a class="cta" href="/jobs/employer">${htmlEscape(copy.ctaLabel)}</a></p>
+<h2>${htmlEscape(copy.costHeading)}</h2>
+<p>${htmlEscape(copy.costBody)}</p>
+<h2>${htmlEscape(copy.getHeading)}</h2>
 <ul>
-<li>You post the role yourself, in a couple of minutes, and it appears on the board.</li>
-<li>Every applicant arrives with a name and a way to reply: a phone number or an email you can answer.</li>
-<li>All of them in one place, instead of scattered across WhatsApp messages and CVs in your inbox.</li>
+${copy.getBullets.map((line) => `<li>${htmlEscape(line)}</li>`).join("\n")}
 </ul>
-<h2>What an applicant looks like to you</h2>
+<h2>${htmlEscape(copy.sampleHeading)}</h2>
 <div class="card">
-<p><strong>Pharmacist — Cairo</strong> <span class="muted">(example, not a real person)</span></p>
-<p class="muted">Name: Sara M. · Phone: 0100 000 0000 · Email: sara@example.com</p>
-<p class="muted">Note: three years in a community pharmacy in Nasr City, available from next month.</p>
+<p><strong>${htmlEscape(copy.sampleTitle)}</strong> <span class="muted">(${htmlEscape(copy.sampleLabel)})</span></p>
+${copy.sampleLines.map((line) => `<p class="muted">${htmlEscape(line)}</p>`).join("\n")}
 </div>
-<p class="muted">That is the whole record. The applicant's contact details are theirs, shown to you because they applied to your vacancy.</p>
-<h2>Post your first vacancy</h2>
-<p>Create a company account, post the role, and the applications come to you. If your company is new here, the first posting is checked before it goes public.</p>
-<p><a class="cta" href="/jobs/employer">Post your first vacancy</a></p>
-<p class="muted"><a href="/jobs">See the board first</a></p>
+<p class="muted">${htmlEscape(copy.sampleNote)}</p>
+<h2>${htmlEscape(copy.ctaHeading)}</h2>
+<p>${htmlEscape(copy.ctaBody)}</p>
+<p><a class="cta" href="/jobs/employer">${htmlEscape(copy.ctaLabel)}</a></p>
+<p class="muted"><a href="/jobs">${htmlEscape(copy.boardLinkLabel)}</a></p>
 </main>
 </body>
 </html>

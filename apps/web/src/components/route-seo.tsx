@@ -5,6 +5,7 @@ import { COMPANY_LISTING_STARTER_PLAN, formatListingMoney } from "@/lib/company-
 import { isMedicineAlternativesPath } from "@/lib/medicine-alternatives";
 import { isProductDetailPath, serializeJsonLd } from "@/lib/product-jsonld";
 import { absolutePublicAssetUrl, canonicalPublicUrl } from "@/lib/public-site";
+import { EMPLOYER_PAGE_EN } from "@/lib/jobs/employer-page-content";
 
 const baseUrl = "https://medshub.tech";
 const publicRobots =
@@ -175,11 +176,9 @@ const seoByPath: Record<string, SeoDefinition> = {
       "Explore professional and medical AI opportunities related to MedS Hub.",
   },
   "/jobs/employers": {
-    title: "Post a pharmacy vacancy in Egypt. Free. | MedS Hub Jobs",
-    description:
-      "MedS Hub Jobs is a jobs page for pharmacy and healthcare vacancies in Egypt, run by a pharmacist. Posting is free, and every applicant arrives with a name and a way to reply.",
-    keywords:
-      "post a pharmacy job Egypt, pharmacy vacancies Egypt, hire pharmacists, free job posting Egypt",
+    title: EMPLOYER_PAGE_EN.title,
+    description: EMPLOYER_PAGE_EN.description,
+    keywords: EMPLOYER_PAGE_EN.keywords,
   },
   "/ai": {
     title: "MCP and AI Integrations | MedS Hub",
