@@ -13,6 +13,7 @@ import {
 } from "./native-oauth";
 import { clearSessionBeforeOAuthSignIn } from "./oauth-link";
 import { mapAppwriteUserToAccess } from "./map-appwrite-user-access";
+import { authSession, authBackend } from "./auth-adapter";
 
 type StaffSession = {
   access_token: string;
@@ -73,6 +74,14 @@ function saveSession(session: StaffSession | null) {
 }
 
 function loadSession(): StaffSession | null {
+  // In cognito mode the stored mirror is not a session: the bearer token lives in the Cognito token store and is
+  // read on demand. Reading the mirror anyway made /account greet a visitor who was not signed in, with a session
+  // every API call rejected. The stale key is cleared instead, so the page asks them to sign in.
+  if (authBackend() === "cognito" && !authSession.hasCognitoSession()) {
+    localStorage.removeItem(STAFF_SESSION_KEY);
+    localStorage.removeItem(ENTERPRISE_SESSION_KEY);
+    return null;
+  }
   try {
     return JSON.parse(
       localStorage.getItem(STAFF_SESSION_KEY) ||
