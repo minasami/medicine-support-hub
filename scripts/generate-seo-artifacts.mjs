@@ -489,10 +489,10 @@ async function writeJobPages() {
   const urls = [];
   for (const job of jobs) {
     const slug = jobPageSlug(job);
-    const directory = path.join(jobsOutputDir, slug);
-    await mkdir(directory, { recursive: true });
-    const canonical = canonicalPublicUrl(`/jobs/opening/${slug}/`, baseUrl);
-    await writeFile(path.join(directory, "index.html"), jobPageHtml(job, canonical), "utf8");
+    // A flat .html file, not <slug>/index.html: the host rewrites extension-less paths to the app shell,
+    // so a directory page is unreachable even though it deployed.
+    const canonical = canonicalPublicUrl(`/jobs/opening/${slug}.html`, baseUrl);
+    await writeFile(path.join(jobsOutputDir, `${slug}.html`), jobPageHtml(job, canonical), "utf8");
     urls.push(canonical);
   }
   return urls;
