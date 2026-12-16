@@ -22,9 +22,13 @@ CREATE POLICY revoke_update ON core.memberships FOR UPDATE TO core_owner
 CREATE POLICY revoke_update ON core.module_roles FOR UPDATE TO core_owner
   USING (revoked_at IS NULL)
   WITH CHECK (revoked_at IS NOT NULL);
--- The existing audit policy only allowed 'employer.verify'; the archive action needs its own row.
-DROP POLICY verify_append ON core.audit;
+-- The audit row for an archive is written by core_owner, so it needs its own insert policy. The verify path keeps
+-- its own: core_onboarding_owner still writes 'employer.verify'. Dropping verify_append without recreating it
+-- breaks verification - the admin screen answers "Active platform employer administrator required" on a valid
+-- admin, because the audit insert is refused. Both policies exist here for that reason.
 CREATE POLICY archive_append ON core.audit FOR INSERT TO core_owner
+  WITH CHECK (action IN ('employer.verify','employer.archive'));
+CREATE POLICY verify_append ON core.audit FOR INSERT TO core_onboarding_owner
   WITH CHECK (action IN ('employer.verify','employer.archive'));
 
 -- Closing a company's postings belongs to the pharmalink schema, so it lives there and is called from here.
