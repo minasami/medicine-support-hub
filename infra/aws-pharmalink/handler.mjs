@@ -12,12 +12,12 @@ const loadS3 = async () => {
 
 // The employer notification is driven by an object in NOTIFY_BUCKET: the notifier Lambda reads it and
 // sends the email. A failure here must never fail the application the candidate just submitted.
-const enqueueApplication = async (db, { application, jobId, companyId }) => {
+const enqueueApplication = async (db, { application, jobId, companyId, recipients: given }) => {
   if (!application?.id) return;
   try {
     const client = await loadS3();
     if (!client) return;
-    const recipients = (await db.query('SELECT core.pharmalink_recipients($1) AS r', [companyId])).rows[0]?.r ?? [];
+    const recipients = given ?? (await db.query('SELECT core.pharmalink_recipients($1) AS r', [companyId])).rows[0]?.r ?? [];
     if (!recipients.length) {
       // An application must never vanish quietly. With no recruiter address there is nobody to email, so say so
       // in the log with the ids an operator needs to reach the company another way. The application row stands.
@@ -140,9 +140,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           // applies straight away reaches the employer as themselves and can be replied to. The app's own profile
           // table is not readable from this module (its policy is granted to app_api only), so it is not consulted.
           const me = (await db.query('SELECT email, display_name FROM core.users WHERE id=$1', [actor])).rows[0];
-          result = (await db.query('INSERT INTO pharmalink.applications(job_id,company_id,applicant_id,cover_note,applicant_name,applicant_email) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
-            [jobId, job.company_id, actor, cover, me?.display_name ?? null, me?.email ?? null])).rows[0];
-          await enqueueApplication(db, { application: result, jobId, companyId: job.company_id });
+          // Who can be told is decided before the row is written, so an application that reaches nobody is recorded
+          // as such in the same statement. It is then visible to an administrator, not only in a log line.
+          const recipients = (await db.query('SELECT core.pharmalink_recipients($1) AS r', [job.company_id])).rows[0]?.r ?? [];
+          if (!recipients.length) {
+            console.warn('notify skipped: no recruiter address for company',
+              JSON.stringify({ jobId, companyId: job.company_id }));
+          }
+          result = (await db.query('INSERT INTO pharmalink.applications(job_id,company_id,applicant_id,cover_note,applicant_name,applicant_email,notify_state) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',
+            [jobId, job.company_id, actor, cover, me?.display_name ?? null, me?.email ?? null, recipients.length ? 'sent' : 'no_recipient'])).rows[0];
+          if (recipients.length) await enqueueApplication(db, { application: result, jobId, companyId: job.company_id, recipients });
           status = 201; break;
         }
         case 'GET /pharmalink/jobs/{jobId}/applications': {
@@ -190,6 +197,13 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           const company = uuid(event.pathParameters?.companyId);
           await draft(company);
           result = (await db.query('SELECT id,company_id,title,description,status,created_at FROM pharmalink.jobs WHERE company_id=$1 ORDER BY created_at DESC,id LIMIT 200', [company])).rows;
+          break;
+        }
+        case 'GET /pharmalink/admin/unreached': {
+          // Applications that reached no recruiter address, with the company and posting, plus the employers who
+          // have nobody to email at all. The database decides who may look and refuses everyone else; the API only
+          // relays that answer, so no route can widen it.
+          result = (await db.query('SELECT pharmalink.admin_unreached() AS data')).rows[0].data;
           break;
         }
         default: fail(404, 'Route not found');
