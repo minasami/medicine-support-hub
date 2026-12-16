@@ -1047,6 +1047,14 @@ export function PatientAuthProvider({
   const [loading, setLoading] = useState(true);
 
   function applySession(next: SupabaseSession | null) {
+    // The stored mirror is not a credential: the bearer token is read from the Cognito token store on demand. A
+    // mirror written with no session behind it made the app look signed in while every API call answered 403, so
+    // in cognito mode it is refused outright and the visitor stays signed out.
+    if (next && authBackend() === "cognito" && !authSession.hasCognitoSession()) {
+      setSession(null);
+      saveSession(null);
+      return;
+    }
     setSession(next);
     saveSession(next);
   }
@@ -1114,7 +1122,16 @@ export function PatientAuthProvider({
         return cognitoSession;
       }
     }
-    if (backend === "cognito") return null;
+    if (backend === "cognito") {
+      // Signed out in cognito mode: drop any mirror left in storage rather than render it as a session.
+      saveSession(null);
+      try {
+        localStorage.removeItem(STAFF_STORAGE_KEY);
+      } catch {
+        /* storage unavailable: nothing to clear */
+      }
+      return null;
+    }
     return recoverAppwriteSession();
   }
 
@@ -1836,4 +1853,3 @@ export function usePatientAuth() {
   }
   return context;
 }
-
