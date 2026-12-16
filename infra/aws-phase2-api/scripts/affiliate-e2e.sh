@@ -76,8 +76,13 @@ cleanup() {
     say "                               DELETE FROM app.affiliate_partners WHERE id='$PARTNER_ID';"
   fi
 
-  # 3. The temp stack and its pool.
+  # 3. The temp stack and its pool. Before deleting, say why it failed - a rolled-back stack is otherwise
+  #    an unattributed failure, and its events disappear with it.
   if [ "$STACK_CREATED" = 1 ]; then
+    say "--- stack events that failed"
+    aws cloudformation describe-stack-events --stack-name "$STACK" --region "$REGION" \
+      --query "StackEvents[?contains(ResourceStatus,'FAILED')].[LogicalResourceId,ResourceStatus,ResourceStatusReason]" \
+      --output text 2>/dev/null | head -12 || true
     say "deleting stack $STACK"
     aws cloudformation delete-stack --stack-name "$STACK" --region "$REGION" || true
     aws cloudformation wait stack-delete-complete --stack-name "$STACK" --region "$REGION" || say "stack delete did not finish"
