@@ -38,6 +38,21 @@ export const toDoc = (row, idKey = 'id') => {
   return doc;
 };
 
+// app.affiliate_settings is numeric columns all the way down, and pg hands numeric back as a string. The two
+// screens multiply and compare these values, so the handler converts them once, here, instead of trusting every
+// consumer to remember which fields arrive as text.
+const settingsNumbers = row => (row ? { ...row,
+  supplier_rate: Number(row.supplier_rate), employer_rate: Number(row.employer_rate),
+  supplier_months: Number(row.supplier_months), employer_months: Number(row.employer_months),
+  supplier_cap_egp: Number(row.supplier_cap_egp), employer_cap_egp: Number(row.employer_cap_egp),
+  attribution_days_supplier: Number(row.attribution_days_supplier),
+  attribution_days_employer: Number(row.attribution_days_employer),
+  hold_days: Number(row.hold_days), min_payout_egp: Number(row.min_payout_egp),
+  activation_bonus_egp: Number(row.activation_bonus_egp),
+  activation_min_order_egp: Number(row.activation_min_order_egp),
+  review_threshold_egp: Number(row.review_threshold_egp),
+  review_referrals_per_month: Number(row.review_referrals_per_month) } : null);
+
 export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED === 'true', erase = makeEraser() }) => async event => {
   const response = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
   if (!enabled) return response(503, { error: 'Phase 2 API is disabled' });
@@ -1315,6 +1330,248 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           result = { is_admin: admin, email };
           break;
         }
+        // ------------------------------------------------------------ affiliate / referral program
+        // Every rule lives in the database (migrations/018-affiliate-program.sql): who may join, what a referral is
+        // worth, when an earning exists, who may pay. These cases validate the shape of the request, call those
+        // functions, and turn the pg numeric strings into the numbers the two screens format.
+        case 'GET /v2/affiliate/me': {
+          const settings = settingsNumbers(await one('SELECT * FROM app.affiliate_settings_row()'));
+          const partner = await one('SELECT * FROM app.affiliate_partners WHERE user_id=$1', [me]);
+          if (!partner) { result = { partner: null, settings, balance: null, referrals: [], earnings: [], payouts: [] }; break; }
+          const balance = await one('SELECT * FROM app.affiliate_balance($1)', [partner.id]);
+          result = {
+            partner: toDoc(partner),
+            settings,
+            balance: balance ? { accrued_egp: Number(balance.accrued_egp), payable_egp: Number(balance.payable_egp),
+              paid_egp: Number(balance.paid_egp), reversed_egp: Number(balance.reversed_egp) } : null,
+            referrals: (await all(`SELECT * FROM app.affiliate_referrals WHERE partner_id=$1
+              ORDER BY attributed_at DESC, id`, [partner.id])).map(r => toDoc(r)),
+            // The collection rows are the owner's (RLS: app.affiliate_collections is admin-only), so the
+            // collection's own timestamp is read from the earning: the API never backdates a collection, so
+            // created_at and collected_at are the same moment for every row this route can create.
+            earnings: (await all(`SELECT e.id, e.kind, e.amount_egp, e.rate, e.status, e.hold_until,
+                e.created_at AS collected_at, r.subject_name, r.subject_id
+              FROM app.affiliate_earnings e LEFT JOIN app.affiliate_referrals r ON r.id = e.referral_id
+              WHERE e.partner_id=$1 ORDER BY e.created_at DESC, e.id`, [partner.id]))
+              .map(e => ({ ...e, amount_egp: Number(e.amount_egp), rate: e.rate === null ? null : Number(e.rate) })),
+            payouts: (await all(`SELECT * FROM app.affiliate_payouts WHERE partner_id=$1 ORDER BY paid_at DESC, id`,
+              [partner.id])).map(y => ({ ...toDoc(y), amount_egp: Number(y.amount_egp) })),
+          };
+          break;
+        }
+        case 'POST /v2/affiliate/join': {
+          // One click: any signed-in user gets a code. Joining twice returns the same affiliate, never a second one.
+          const b = body(['kind', 'company_slug']);
+          const kind = b.kind === undefined || b.kind === null || b.kind === '' ? 'person' : String(b.kind);
+          if (!['person', 'company'].includes(kind)) fail(400, 'kind must be person or company');
+          const slug = b.company_slug === undefined || b.company_slug === null || b.company_slug === '' ? null : text(b.company_slug, 120);
+          try {
+            result = toDoc(await one('SELECT * FROM app.affiliate_join($1,$2)', [kind, slug]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'PUT /v2/affiliate/me': {
+          // The affiliate keeps its own payout details current; the database refuses anyone else's row, and
+          // refuses a status change from a non-admin even when it is smuggled into this body.
+          const b = body(['payout_method', 'payout_reference']);
+          const partner = await one('SELECT id FROM app.affiliate_partners WHERE user_id=$1', [me]);
+          if (!partner) fail(404, 'Join the program first');
+          const method = b.payout_method === undefined || b.payout_method === null || b.payout_method === '' ? null : text(b.payout_method, 40);
+          const reference = b.payout_reference === undefined || b.payout_reference === null || b.payout_reference === '' ? null : text(b.payout_reference, 120);
+          if (method === null && reference === null) fail(400, 'Nothing to save');
+          try {
+            result = toDoc(await one('SELECT * FROM app.affiliate_set_partner($1,NULL,$2,$3)', [partner.id, method, reference]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'POST /v2/affiliate/attribute': {
+          // Binds a company to a code's owner. The database refuses a self-referral, a supplier that already
+          // ordered, a paused code and a program that is off; a second live claim is stored as a conflict.
+          const b = body(['code', 'subject_type', 'subject_id', 'subject_name', 'source']);
+          const code = text(b.code, 16).toUpperCase();
+          const subjectType = text(b.subject_type, 20);
+          if (!['supplier', 'employer', 'pharmacy'].includes(subjectType)) fail(400, 'subject_type must be supplier, employer or pharmacy');
+          const subjectId = text(b.subject_id, 120);
+          const subjectName = b.subject_name === undefined || b.subject_name === null || b.subject_name === '' ? null : text(b.subject_name, 200);
+          const source = b.source === undefined || b.source === null || b.source === '' ? 'link' : String(b.source);
+          if (!['link', 'code', 'manual'].includes(source)) fail(400, 'source must be link, code or manual');
+          try {
+            result = toDoc(await one('SELECT * FROM app.affiliate_attribute($1,$2,$3,$4,$5)',
+              [code, subjectType, subjectId, subjectName, source]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        // ------------------------------------------------------------ the owner's affiliate screen
+        case 'GET /v2/admin/affiliates': {
+          if (!(await one('SELECT app.is_b2b_admin() AS ok')).ok) fail(403, 'Admins only');
+          const partners = await all(`SELECT p.*, app.admin_user_email(p.user_id) AS user_email,
+              b.accrued_egp, b.payable_egp, b.paid_egp, b.reversed_egp,
+              (SELECT count(*)::int FROM app.affiliate_referrals r WHERE r.partner_id = p.id) AS referrals_count,
+              (SELECT count(*)::int FROM app.affiliate_referrals r WHERE r.partner_id = p.id
+                 AND r.status IN ('pending','conflict')) AS open_count
+            FROM app.affiliate_partners p CROSS JOIN LATERAL app.affiliate_balance(p.id) b
+            ORDER BY p.joined_at DESC, p.id`);
+          const referrals = await all(`SELECT r.*, p.code AS partner_code, app.admin_user_email(p.user_id) AS partner_email
+            FROM app.affiliate_referrals r JOIN app.affiliate_partners p ON p.id = r.partner_id
+            ORDER BY r.attributed_at DESC, r.id LIMIT $1`, [limit(200, 500)]);
+          const collections = await all(`SELECT c.*,
+              (SELECT count(*)::int FROM app.affiliate_earnings e WHERE e.collection_id = c.id) AS earnings_count
+            FROM app.affiliate_collections c ORDER BY c.collected_at DESC, c.id LIMIT $1`, [limit(100, 500)]);
+          const payouts = await all(`SELECT y.*, p.code AS partner_code FROM app.affiliate_payouts y
+            JOIN app.affiliate_partners p ON p.id = y.partner_id ORDER BY y.paid_at DESC, y.id LIMIT $1`, [limit(100, 500)]);
+          const audit = await all(`SELECT a.id, a.entity, a.entity_id, a.action, a.actor_id, a.created_at,
+              app.admin_user_email(a.actor_id) AS actor_email
+            FROM app.affiliate_audit a ORDER BY a.created_at DESC, a.id DESC LIMIT 50`);
+          result = {
+            settings: settingsNumbers(await one('SELECT * FROM app.affiliate_settings_row()')),
+            partners: partners.map(p => ({ ...toDoc(p),
+              accrued_egp: Number(p.accrued_egp), payable_egp: Number(p.payable_egp), paid_egp: Number(p.paid_egp),
+              reversed_egp: Number(p.reversed_egp), referrals_count: Number(p.referrals_count), open_count: Number(p.open_count) })),
+            referrals: referrals.map(r => toDoc(r)),
+            collections: collections.map(c => ({ ...toDoc(c), base_egp: Number(c.base_egp),
+              commission_egp: Number(c.commission_egp), earnings_count: Number(c.earnings_count) })),
+            payouts: payouts.map(y => ({ ...toDoc(y), amount_egp: Number(y.amount_egp) })),
+            audit,
+          };
+          break;
+        }
+        case 'PUT /v2/admin/affiliates/program': {
+          const b = body(['program_enabled', 'supplier_rate', 'employer_rate', 'supplier_months', 'employer_months',
+            'supplier_cap_egp', 'employer_cap_egp', 'attribution_days_supplier', 'attribution_days_employer', 'hold_days',
+            'min_payout_egp', 'activation_bonus_egp', 'review_threshold_egp', 'note']);
+          if (b.program_enabled !== undefined && typeof b.program_enabled !== 'boolean') fail(400, 'program_enabled must be true or false');
+          // The screen edits a share as a percent ("20" is 20%) and the database stores the fraction (0.2). The
+          // conversion happens here once, so a number saved from the screen can never come back a hundred times off.
+          const rate = (value, what) => {
+            if (value === undefined || value === null || value === '') return undefined;
+            const percent = num(value, { min: 0 });
+            if (percent > 50) fail(400, `${what} must be a percentage between 0 and 50`);
+            return Math.round(percent * 100) / 10000;
+          };
+          const whole = (value, what, min) => {
+            if (value === undefined || value === null || value === '') return undefined;
+            const n = num(value, { min });
+            if (!Number.isInteger(n)) fail(400, `${what} must be a whole number`);
+            return n;
+          };
+          const amount = value => (value === undefined || value === null || value === '' ? undefined : num(value, { min: 0 }));
+          const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
+          try {
+            result = settingsNumbers(await one(`SELECT * FROM app.affiliate_set_settings($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, [
+              b.program_enabled ?? undefined,
+              rate(b.supplier_rate, 'Supplier share'), rate(b.employer_rate, 'Employer share'),
+              whole(b.supplier_months, 'Supplier months', 1), amount(b.supplier_cap_egp), amount(b.employer_cap_egp),
+              whole(b.employer_months, 'Employer months', 1),
+              whole(b.attribution_days_supplier, 'Supplier claim window', 1),
+              whole(b.attribution_days_employer, 'Employer claim window', 1),
+              whole(b.hold_days, 'Hold days', 0), amount(b.min_payout_egp), amount(b.activation_bonus_egp),
+              amount(b.review_threshold_egp), note]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'PUT /v2/admin/affiliates/{partnerId}': {
+          const partner = docId(p.partnerId, 'affiliate id');
+          const b = body(['status', 'note']);
+          const status = b.status === undefined || b.status === null || b.status === '' ? null : String(b.status);
+          if (status !== null && !['active', 'paused', 'banned'].includes(status)) fail(400, 'status must be active, paused or banned');
+          const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
+          try {
+            result = toDoc(await one('SELECT * FROM app.affiliate_set_partner($1,$2,NULL,NULL,$3)', [partner, status, note]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'PATCH /v2/admin/affiliates/referrals/{referralId}': {
+          const referral = docId(p.referralId, 'referral id');
+          const b = body(['decision', 'note']);
+          const decision = text(b.decision, 20);
+          if (!['qualified', 'rejected'].includes(decision)) fail(400, 'decision must be qualified or rejected');
+          const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
+          try {
+            result = toDoc(await one('SELECT * FROM app.affiliate_decide($1,$2,$3)', [referral, decision, note]));
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'POST /v2/admin/affiliates/collections': {
+          // The only thing that creates an earning. A supplier order is read from the order itself, so its
+          // amount cannot be typed wrong; an employer fee is typed because nothing records it yet.
+          const b = body(['source_type', 'source_id', 'subject_type', 'subject_id', 'base_egp', 'commission_egp', 'note']);
+          const sourceType = text(b.source_type, 20);
+          if (!['supplier_order', 'employer_hire'].includes(sourceType)) fail(400, 'source_type must be supplier_order or employer_hire');
+          const sourceId = text(b.source_id, 120);
+          const subjectType = b.subject_type === undefined || b.subject_type === null || b.subject_type === '' ? 'supplier' : String(b.subject_type);
+          const subjectId = b.subject_id === undefined || b.subject_id === null || b.subject_id === '' ? null : text(b.subject_id, 120);
+          const base = b.base_egp === undefined || b.base_egp === null || b.base_egp === '' ? null : num(b.base_egp, { min: 0 });
+          const commission = b.commission_egp === undefined || b.commission_egp === null || b.commission_egp === '' ? null : num(b.commission_egp, { min: 0 });
+          const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
+          try {
+            const row = await one('SELECT * FROM app.affiliate_record_collection($1,$2,$3,$4,$5,$6,NULL,$7)',
+              [sourceType, sourceId, subjectType, subjectId, base, commission, note]);
+            result = { ...toDoc(row), base_egp: Number(row.base_egp), commission_egp: Number(row.commission_egp) };
+            status = 201;
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'POST /v2/admin/affiliates/{partnerId}/payouts': {
+          const partner = docId(p.partnerId, 'affiliate id');
+          const b = body(['amount_egp', 'method', 'reference', 'note']);
+          const amount = num(b.amount_egp, { min: 0.01 });
+          const method = text(b.method, 40);
+          const reference = text(b.reference, 120);
+          const note = b.note === undefined || b.note === null || b.note === '' ? null : text(b.note, 500);
+          try {
+            const row = await one('SELECT * FROM app.affiliate_pay($1,$2,$3,$4,$5)', [partner, amount, method, reference, note]);
+            result = { ...toDoc(row), amount_egp: Number(row.amount_egp) };
+            status = 201;
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
+        case 'POST /v2/admin/affiliates/collections/{collectionId}/reverse': {
+          // A commission that was refunded: reverses the accruals that collection created. Money already paid out
+          // is never clawed back here - the database refuses and says to deduct it from the next payout instead.
+          const collection = docId(p.collectionId, 'collection id');
+          const b = body(['reason']);
+          const reason = text(b.reason, 500);
+          try {
+            result = { reversed: (await one('SELECT app.affiliate_reverse_collection($1,$2) AS n', [collection, reason])).n };
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
         default: fail(404, 'Route not found');
       }
       return response(status, { data: result });
@@ -1355,4 +1612,8 @@ export const ROUTES = Object.freeze([
   'GET /v2/pharmacy/{pharmacyId}/sales',
   'GET /v2/supplier/profile', 'PATCH /v2/supplier/profile', 'GET /v2/supplier/team', 'POST /v2/supplier/team',
   'PATCH /v2/supplier/team/{memberId}',
+  'GET /v2/affiliate/me', 'POST /v2/affiliate/join', 'PUT /v2/affiliate/me', 'POST /v2/affiliate/attribute',
+  'GET /v2/admin/affiliates', 'PUT /v2/admin/affiliates/program', 'PUT /v2/admin/affiliates/{partnerId}',
+  'PATCH /v2/admin/affiliates/referrals/{referralId}', 'POST /v2/admin/affiliates/collections',
+  'POST /v2/admin/affiliates/collections/{collectionId}/reverse', 'POST /v2/admin/affiliates/{partnerId}/payouts',
 ]);
