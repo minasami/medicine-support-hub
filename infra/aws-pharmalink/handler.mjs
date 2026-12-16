@@ -18,14 +18,21 @@ const enqueueApplication = async (db, { application, jobId, companyId }) => {
     const client = await loadS3();
     if (!client) return;
     const recipients = (await db.query('SELECT core.pharmalink_recipients($1) AS r', [companyId])).rows[0]?.r ?? [];
-    if (!recipients.length) return;
+    if (!recipients.length) {
+      // An application must never vanish quietly. With no recruiter address there is nobody to email, so say so
+      // in the log with the ids an operator needs to reach the company another way. The application row stands.
+      console.warn('notify skipped: no recruiter address for company',
+        JSON.stringify({ applicationId: application.id, jobId, companyId }));
+      return;
+    }
     const job = (await db.query('SELECT title FROM pharmalink.jobs WHERE id=$1', [jobId])).rows[0];
     const company = (await db.query('SELECT name FROM core.companies WHERE id=$1', [companyId])).rows[0];
     await client.s3.send(new client.PutObjectCommand({
       Bucket: notifyBucket,
       Key: `applications/${application.id}.json`,
       Body: JSON.stringify({ application_id: application.id, job_id: jobId, job_title: job?.title, company_name: company?.name,
-        applicant_name: application.applicant_name || 'A candidate', recipients }),
+        applicant_name: application.applicant_name || 'A candidate', applicant_email: application.applicant_email || null,
+        recipients }),
       ContentType: 'application/json'
     }));
   } catch (error) {
@@ -128,17 +135,11 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           const cover = text(b.cover_note, 20000, true);
           const job = (await db.query("SELECT id,company_id FROM pharmalink.jobs WHERE id=$1 AND status='published'", [jobId])).rows[0];
           if (!job) fail(404, 'Job not found');
-          // The applicant shares their name and email with the employer by applying. Both are read from the
-          // caller's own rows (the profile's self-only policy and their core.users row), never for anyone else.
-          // The profile table lives in the phase-2 schema, which a pharmalink-only database does not have, so
-          // the column is chosen before the statement is planned rather than with a CASE inside it.
-          // to_regclass raises 42501 when the caller has no USAGE on schema app, and that surfaced as a 403
-          // before the application row was ever written. Ask only when the caller is allowed to look.
-          const hasProfiles = (await db.query("SELECT CASE WHEN has_schema_privilege(current_user,'app','USAGE') THEN to_regclass('app.user_profiles') END AS t")).rows[0].t;
-          const me = (await db.query(
-            `SELECT (SELECT email FROM core.users WHERE id=$1) AS email,
-                    ${hasProfiles ? '(SELECT p.display_name FROM app.user_profiles p JOIN core.users u ON u.auth_subject = p.user_id WHERE u.id=$1)' : 'NULL::text'} AS display_name`,
-            [actor])).rows[0];
+          // The applicant shares their name and email with the employer by applying. Both come from the caller's
+          // own core.users row, which first touch fills from the verified token, so a person who signs up and
+          // applies straight away reaches the employer as themselves and can be replied to. The app's own profile
+          // table is not readable from this module (its policy is granted to app_api only), so it is not consulted.
+          const me = (await db.query('SELECT email, display_name FROM core.users WHERE id=$1', [actor])).rows[0];
           result = (await db.query('INSERT INTO pharmalink.applications(job_id,company_id,applicant_id,cover_note,applicant_name,applicant_email) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
             [jobId, job.company_id, actor, cover, me?.display_name ?? null, me?.email ?? null])).rows[0];
           await enqueueApplication(db, { application: result, jobId, companyId: job.company_id });
@@ -197,6 +198,9 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
     });
   } catch (error) {
     const status = error.status ?? ({ '42501': 403, '23505': 409, '23503': 400, '23514': 400, '22P02': 400 }[error.code] ?? 500);
+    // A 500 must leave a trace: the caller only sees "Request failed", and a silent one cannot be diagnosed.
+    if (status >= 500) console.error('pharmalink request failed',
+      JSON.stringify({ routeKey: event.routeKey, code: error.code ?? null, message: String(error.message ?? '').slice(0, 200) }));
     return response(status, { error: error.status ? error.message : ({ 403: 'Access denied', 409: 'Already exists', 400: 'Invalid request' }[status] ?? 'Request failed') });
   }
 };
