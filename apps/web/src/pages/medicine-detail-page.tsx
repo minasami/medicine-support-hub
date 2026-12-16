@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { Link, useLocation, useRoute } from "wouter";
+import { authSession } from "@/lib/auth-adapter";
 import { CircleExclamationPoint, ArrowLeft, Share2, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -703,6 +704,7 @@ export default function MedicineDetailPage() {
               </span>
             </p>
           )}
+          <ReferenceAndSupplierPrices productId={String(product.id)} />
           {(product.indications || product.description) && (
             <p className="pt-2 leading-relaxed">
               {String(product.indications || product.description)}
@@ -798,5 +800,78 @@ export default function MedicineDetailPage() {
         </a>
       </p>
     </main>
+  );
+}
+
+/**
+ * Two blocks, always two blocks, never one number: the EDA registered pack price, and the published supplier
+ * offers for the same pack. One API call, and the access rules live in the database function behind it, so this
+ * renders nothing at all when there is nothing to show rather than inventing a placeholder.
+ */
+function ReferenceAndSupplierPrices({ productId }: { productId: string }) {
+  const { t } = useLanguage();
+  const [data, setData] = useState<{
+    reference: { price_egp: number; pack_text: string; source_id: string; retrieved_at: string; eda_reg_no?: string | null } | null;
+    supplier_offers: { supplier_name: string; price_egp: number; pack_text: string; effective_date: string | null }[];
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const base = (import.meta.env.VITE_PHARMALINK_API_URL as string | undefined) ?? "";
+    if (!base) return;
+    (async () => {
+      try {
+        const token = await authSession.getToken();
+        if (!token) return;
+        const response = await fetch(`${base.replace(/\/$/, "")}/pharmalink/prices/comparison?medicine_id=${encodeURIComponent(productId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: "omit",
+          redirect: "error",
+        });
+        if (!response.ok) return;
+        const payload = (await response.json()).data;
+        if (!cancelled && payload) setData({ reference: payload.reference ?? null, supplier_offers: payload.supplier_offers ?? [] });
+      } catch {
+        /* no comparison available: show nothing rather than a broken block */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [productId]);
+
+  if (!data || (!data.reference && data.supplier_offers.length === 0)) return null;
+  const cheapest = data.supplier_offers.reduce<number | null>((min, offer) => (min === null || offer.price_egp < min ? offer.price_egp : min), null);
+
+  return (
+    <div className="mt-4 space-y-3">
+      {data.reference ? (
+        <div className="rounded-md border border-emerald-600/30 bg-emerald-50/40 p-3 dark:bg-emerald-950/20">
+          <p className="text-sm font-semibold">{t("Reference price (Egyptian Drug Authority)", "السعر المرجعي (هيئة الدواء المصرية)")}</p>
+          <p className="text-lg font-bold tabular-nums">
+            {data.reference.price_egp.toFixed(2)} {t("EGP", "ج.م")} · {data.reference.pack_text}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("Registered with the Authority", "مسجّل لدى الهيئة")}
+            {data.reference.eda_reg_no ? ` · ${data.reference.eda_reg_no}` : ""}
+            {" · "}
+            {t("last checked", "آخر استعلام")} {new Date(data.reference.retrieved_at).toLocaleDateString()}
+          </p>
+        </div>
+      ) : null}
+      {data.supplier_offers.length > 0 ? (
+        <div className="rounded-md border p-3">
+          <p className="text-sm font-semibold">
+            {t("Supplier offers", "عروض الموردين")} — {t("from", "من")} {cheapest?.toFixed(2)} {t("EGP", "ج.م")}
+          </p>
+          <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+            {data.supplier_offers.map((offer, index) => (
+              <li key={`${offer.supplier_name}-${index}`}>
+                {offer.supplier_name} · {offer.price_egp.toFixed(2)} {t("EGP", "ج.م")}
+                {offer.effective_date ? ` · ${t("effective from", "سعر ساري من")} ${new Date(offer.effective_date).toLocaleDateString()}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
   );
 }
