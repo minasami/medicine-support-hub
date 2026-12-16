@@ -31,7 +31,12 @@ type Overview = { companies: Company[]; candidates: Candidate[] };
 const NEW_COMPANY = "__new__";
 
 /** The jobs API (pharmalink) is a different API from the phase2 one the rest of this page talks to. */
-const jobsApi = createPharmalinkClient(() => authSession.getToken());
+const jobsApi = createPharmalinkClient(async () => {
+  // The client needs a token string; a signed-out caller must fail here rather than send an empty bearer.
+  const token = await authSession.getToken();
+  if (!token) throw new Error("Not signed in");
+  return token;
+});
 
 export default function AdminEmployersAws() {
   const { t } = useLanguage();
