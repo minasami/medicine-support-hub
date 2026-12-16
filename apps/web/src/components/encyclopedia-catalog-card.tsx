@@ -224,6 +224,11 @@ export function EncyclopediaCatalogCard({
             <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums leading-none tracking-tight">
               {priceLabel || t("Price on request", "السعر حسب الطلب")}
             </p>
+            {priceLabel ? (
+              <p className="text-[10px] leading-none text-muted-foreground">
+                {t("Indicative price", "سعر استرشادي")}
+              </p>
+            ) : null}
             {inn || klass ? (
               <div className="flex flex-wrap gap-1">
                 {inn ? (
