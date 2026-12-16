@@ -18,17 +18,27 @@ export const VACANCY_RULE = {
   status: "200",
 };
 
+/** The employer page: one static file, served at /jobs/employers/ so a chat app can preview it. */
+export const EMPLOYER_RULE = {
+  source: "/jobs/employers/",
+  target: "/jobs/employers/index.html",
+  status: "200",
+};
+
+const OUR_RULES = [VACANCY_RULE, EMPLOYER_RULE];
+
 /** Amplify's catch-all is written as a regex inside angle brackets, e.g. </^[^.]+$|.../>. */
 const isCatchAll = (rule) => String(rule?.source ?? "").trim().startsWith("<");
 
 export function mergeRewrites(rules) {
   const list = Array.isArray(rules) ? rules : [];
-  if (list.some((rule) => String(rule?.source ?? "").trim() === VACANCY_RULE.source)) {
-    return { rules: list, changed: false };
-  }
+  const missing = OUR_RULES.filter(
+    (rule) => !list.some((existing) => String(existing?.source ?? "").trim() === rule.source),
+  );
+  if (!missing.length) return { rules: list, changed: false };
   const at = list.findIndex(isCatchAll);
   const next = [...list];
-  next.splice(at === -1 ? next.length : at, 0, { ...VACANCY_RULE });
+  next.splice(at === -1 ? next.length : at, 0, ...missing.map((rule) => ({ ...rule })));
   return { rules: next, changed: true };
 }
 
@@ -37,5 +47,5 @@ if (inputPath && outputPath) {
   const current = JSON.parse(readFileSync(inputPath, "utf8"));
   const { rules, changed } = mergeRewrites(current);
   writeFileSync(outputPath, `${JSON.stringify(rules, null, 2)}\n`, "utf8");
-  console.log(changed ? `inserted ${VACANCY_RULE.source} before the catch-all` : "rule already present; nothing to do");
+  console.log(changed ? `inserted ${OUR_RULES.map((rule) => rule.source).join(", ")} before the catch-all` : "rules already present; nothing to do");
 }
