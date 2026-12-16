@@ -154,9 +154,9 @@ export function createAuthSession(deps: SessionDeps) {
       return read() !== null;
     },
     /** Cognito sign-up. Says whether a confirmation code is still needed and where Cognito says it sent it. */
-    async signUpWithCognito(email: string, password: string): Promise<{ requiresEmailConfirmation: boolean; delivery?: Delivery }> {
+    async signUpWithCognito(email: string, password: string, name?: string): Promise<{ requiresEmailConfirmation: boolean; delivery?: Delivery }> {
       if (!deps.cognito) throw new Error("Cognito is not configured");
-      const r = await signUp(deps.cognito, email, password);
+      const r = await signUp(deps.cognito, email, password, name);
       return { requiresEmailConfirmation: !r.userConfirmed, delivery: r.delivery };
     },
     async confirmSignUpWithCognito(email: string, code: string): Promise<void> {
