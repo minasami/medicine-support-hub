@@ -13,7 +13,10 @@ test('affiliate program: attribution, collection, ledger, payout, abuse', async 
   for (const f of ['001-app-schema', '002-user-access', '004-rx-consents', '009-company-claims',
     '010-supplier-orders', '011-pharmacy-stock-and-sales', '012-pharmacy-stock-read-grants',
     '014-commission-rules', '015-commission-owner-write', '016-commission-defaults-by-category',
-    '017-commission-modes', '018-affiliate-program']) {
+    '017-commission-modes', '018-affiliate-program',
+    // The owner screen names each affiliate through app.admin_user_email(), the admin-only lookup migration 019
+    // adds on top of the self-read-only app.user_access. Loading it keeps this schema the one the API runs on.
+    '019-admin-user-email']) {
     await sql.exec(await read(`../migrations/${f}.sql`));
   }
   await sql.exec(await read('./fixture.sql'));
@@ -182,7 +185,10 @@ test('affiliate API: the routes enforce the same rules through the handler', asy
   for (const f of ['001-app-schema', '002-user-access', '004-rx-consents', '009-company-claims',
     '010-supplier-orders', '011-pharmacy-stock-and-sales', '012-pharmacy-stock-read-grants',
     '014-commission-rules', '015-commission-owner-write', '016-commission-defaults-by-category',
-    '017-commission-modes', '018-affiliate-program']) {
+    '017-commission-modes', '018-affiliate-program',
+    // The owner screen names each affiliate through app.admin_user_email(), the admin-only lookup migration 019
+    // adds on top of the self-read-only app.user_access. Loading it keeps this schema the one the API runs on.
+    '019-admin-user-email']) {
     await sql.exec(await read(`../migrations/${f}.sql`));
   }
   await sql.exec(await read('./fixture.sql'));
