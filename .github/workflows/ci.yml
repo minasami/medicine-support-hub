@@ -42,6 +42,12 @@ jobs:
       - name: Ad placement regressions
         run: node --experimental-strip-types --test apps/web/src/lib/ad-placement.test.ts
 
+      # The jobs module grants write privileges per column and the handler's column lists grow with every
+      # feature. A column written without a matching GRANT is a silent 403 "Access denied" on that route in
+      # production, and nothing else in the build compares the two. This fails the build instead.
+      - name: Pharmalink write grants cover the handler
+        run: node scripts/check-pharmalink-grants.mjs
+
       - name: Company claims, contribution read ACL, and Apple universal links
         run: node --experimental-strip-types --test apps/web/src/lib/claim-access.test.ts apps/web/src/lib/contribution-review.test.ts apps/web/src/lib/company-claim-model.test.ts apps/web/src/lib/company-product-import.test.ts apps/web/src/lib/company-listing-billing.test.ts scripts/tests/contribution-public-read.test.mjs functions/processContribution/src/contribution-guard.test.js functions/provision-company-workspace/src/provision.test.js functions/provision-company-workspace/src/company-products.test.js functions/provision-company-workspace/src/company-billing.test.js && node --test scripts/tests/apple-app-site-association.test.mjs
 
@@ -319,4 +325,3 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
-
