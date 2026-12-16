@@ -27,6 +27,7 @@ import {
   type CompanyClaimRecord,
 } from "@/lib/company-claims-data";
 import { isPlatformAdminUser } from "@/lib/platform-admin";
+import { phase2 } from "@/lib/aws-phase2/client";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useLanguage } from "@/lib/i18n";
 
@@ -68,7 +69,7 @@ export default function AdminCommandHub() {
     String((profile as { email?: string } | null)?.email || "");
   const profileRole = String((profile as { role?: string } | null)?.role || "");
 
-  const isAdmin = useMemo(
+  const clientIsAdmin = useMemo(
     () =>
       isPlatformAdminUser({
         email,
@@ -76,6 +77,30 @@ export default function AdminCommandHub() {
       }),
     [email, profileRole],
   );
+
+  // The menu is only a convenience; authority lives on the server. Ask it, so an administrator granted by email
+  // (no local role, not on the founder list) still reaches the tools the server would let them use.
+  const [serverIsAdmin, setServerIsAdmin] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    try {
+      phase2()
+        .request<{ is_admin?: boolean }>("/v2/admin/me")
+        .then((answer) => {
+          if (alive) setServerIsAdmin(Boolean(answer?.is_admin));
+        })
+        .catch(() => {
+          /* signed out or the API is unreachable: the local check still applies */
+        });
+    } catch {
+      /* API not configured in this build */
+    }
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const isAdmin = clientIsAdmin || serverIsAdmin;
 
   const roleDisplay = profileRole
     ? profileRole.toUpperCase()
