@@ -3,6 +3,12 @@
 -- that question and nothing else.
 BEGIN;
 
+-- The definer identity matters: this function reads other users' rows, and every core table has RLS
+-- forced, so it only works as a role the owner_read policies cover. Created without a role it belongs
+-- to whoever applied the migration - on the live database that made medshub_admin the owner, which is
+-- why a replay showed a different owner for the same object. Pin it to core_owner, which owns the
+-- tables and carries the owner_read policies.
+SET LOCAL ROLE core_owner;
 
 CREATE OR REPLACE FUNCTION core.pharmalink_recipients(p_company uuid) RETURNS text[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
