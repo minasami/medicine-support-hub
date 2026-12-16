@@ -79,13 +79,18 @@ cleanup() {
   # 3. The temp stack and its pool. Before deleting, say why it failed - a rolled-back stack is otherwise
   #    an unattributed failure, and its events disappear with it.
   if [ "$STACK_CREATED" = 1 ]; then
-    say "--- stack events that failed"
+    say "--- stack events that failed (oldest first: the first line is the cause, the rest are cancellations)"
     aws cloudformation describe-stack-events --stack-name "$STACK" --region "$REGION" \
-      --query "StackEvents[?contains(ResourceStatus,'FAILED')].[LogicalResourceId,ResourceStatus,ResourceStatusReason]" \
-      --output text 2>/dev/null | head -12 || true
-    say "deleting stack $STACK"
-    aws cloudformation delete-stack --stack-name "$STACK" --region "$REGION" || true
-    aws cloudformation wait stack-delete-complete --stack-name "$STACK" --region "$REGION" || say "stack delete did not finish"
+      --query "reverse(sort_by(StackEvents,&Timestamp))[?contains(ResourceStatus,'FAILED')].[Timestamp,LogicalResourceId,ResourceStatus,ResourceStatusReason]" \
+      --output text 2>/dev/null | grep -v 'creation cancelled' | head -8 || true
+    if [ "${KEEP_STACK:-0}" = 1 ]; then say "KEEP_STACK=1: leaving $STACK in place for inspection"; fi
+    if [ "${KEEP_STACK:-0}" = 1 ]; then
+      say "KEEP_STACK=1: stack left in place; delete it by hand when done"
+    else
+      say "deleting stack $STACK"
+      aws cloudformation delete-stack --stack-name "$STACK" --region "$REGION" || true
+      aws cloudformation wait stack-delete-complete --stack-name "$STACK" --region "$REGION" || say "stack delete did not finish"
+    fi
   fi
   if [ -n "${POOL_ID:-}" ]; then
     aws cognito-idp delete-user-pool --user-pool-id "$POOL_ID" --region "$REGION" >/dev/null 2>&1 || say "pool $POOL_ID not deleted"
