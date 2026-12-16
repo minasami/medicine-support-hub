@@ -12,9 +12,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
+import { usePageSeo } from "@/components/route-seo";
 
 export default function JobsEmployersPublicPage() {
   const { t } = useLanguage();
+  // Without this the route falls through to the 404 title, so a link pasted into WhatsApp previewed as
+  // "Page Not Found | MedS Hub" even though the page rendered.
+  usePageSeo({
+    title: "Post a pharmacy vacancy in Egypt, free | MedS Hub Jobs",
+    description: "Post a vacancy for pharmacists and pharma staff in Egypt. Free to post, no card, no invoice. You write the role; applicants arrive in your desk.",
+    canonicalPath: "/jobs/employers",
+  });
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-8 px-4 py-8 sm:py-12">
