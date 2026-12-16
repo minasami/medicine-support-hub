@@ -1,0 +1,66 @@
+name: Jobs ingestion (employer careers pages)
+
+# Refreshes the external vacancy feed on the jobs board from the employers' own careers pages.
+# What may be ingested, and why each source is allowed or excluded, lives in scripts/jobs-ingest/sources.json.
+# The ingest writes apps/web/public/data/jobs-external.json only when the listing set actually changed;
+# this workflow then commits that file and dispatches the Amplify deploy, because a push made with
+# GITHUB_TOKEN does not trigger other workflows on its own.
+on:
+  schedule:
+    - cron: "0 4 * * *" # 06:00 Cairo (UTC+2)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: jobs-ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read the employer careers pages
+        run: node scripts/jobs-ingest/ingest.mjs
+      - name: Commit the feed when it changed
+        id: commit
+        run: |
+          if git diff --quiet -- apps/web/public/data/jobs-external.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No change in the vacancy feed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node -e '
+            const feed = require("./apps/web/public/data/jobs-external.json");
+            const lines = [
+              "### Employer vacancy feed refreshed",
+              "",
+              `- listings: ${feed.counts.listings}`,
+              `- employers: ${feed.counts.employers}`,
+              `- dropped as stale (older than 180 days): ${feed.counts.stale_dropped}`,
+              "",
+              "| source | status | listings |",
+              "| --- | --- | --- |",
+              ...feed.sources.map(s => `| ${s.id} | ${s.status}${s.reason ? ` (${s.reason})` : ""} | ${s.count} |`)
+            ];
+            require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+          git config user.name "MedS Hub jobs ingest"
+          git config user.email "ms@medicinesupport.app"
+          git add apps/web/public/data/jobs-external.json
+          git commit -m "Refresh the employer vacancy feed on the jobs board"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Deploy the board with the new feed
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy-amplify.yml --ref main
