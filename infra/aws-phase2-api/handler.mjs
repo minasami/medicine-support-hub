@@ -1557,6 +1557,21 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           }
           break;
         }
+        case 'POST /v2/admin/affiliates/collections/{collectionId}/reverse': {
+          // A commission that was refunded: reverses the accruals that collection created. Money already paid out
+          // is never clawed back here - the database refuses and says to deduct it from the next payout instead.
+          const collection = docId(p.collectionId, 'collection id');
+          const b = body(['reason']);
+          const reason = text(b.reason, 500);
+          try {
+            result = { reversed: (await one('SELECT app.affiliate_reverse_collection($1,$2) AS n', [collection, reason])).n };
+          } catch (error) {
+            const mapped = { '42501': 403, '22023': 400 }[error.code];
+            if (mapped) fail(mapped, error.message);
+            throw error;
+          }
+          break;
+        }
         default: fail(404, 'Route not found');
       }
       return response(status, { data: result });
@@ -1600,5 +1615,5 @@ export const ROUTES = Object.freeze([
   'GET /v2/affiliate/me', 'POST /v2/affiliate/join', 'PUT /v2/affiliate/me', 'POST /v2/affiliate/attribute',
   'GET /v2/admin/affiliates', 'PUT /v2/admin/affiliates/program', 'PUT /v2/admin/affiliates/{partnerId}',
   'PATCH /v2/admin/affiliates/referrals/{referralId}', 'POST /v2/admin/affiliates/collections',
-  'POST /v2/admin/affiliates/{partnerId}/payouts',
+  'POST /v2/admin/affiliates/collections/{collectionId}/reverse', 'POST /v2/admin/affiliates/{partnerId}/payouts',
 ]);
