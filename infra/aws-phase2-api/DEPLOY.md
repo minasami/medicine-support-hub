@@ -42,12 +42,19 @@ DbName                meds-hub
 Subnets               subnet-0929145afb845c7f5,subnet-0e0f406c13050c8fa
 LambdaSecurityGroup   sg-04e22009f32eb4c4a
 CognitoUserPoolId     us-east-1_RUj1pghUV
+CognitoClientIds      7ut48afutvqug5tb0lckknkdr
+AppwriteEndpoint      https://fra.cloud.appwrite.io/v1
 AppwriteProject       6a54ac3a00272c02d6e0
 AuthorizerCacheTtl    300
-DbResourceId          (read it, do not guess: `aws cloudformation describe-stacks --stack-name meds-hub-phase2-api --query "Stacks[0].Parameters[?ParameterKey=='DbResourceId']"`)
-ProgramServiceTokenArn (same, the Secrets Manager ARN for the Medical Aid program token)
-AuthMode              appwrite (the live value lives in SSM `/meds-hub/auth-backend`, not in the stack)
+DbResourceId          db-GX4QLYLQ4WGH4VZ676XQRV7AQ
+AuthMode              cognito (the stack's initial value and the authorizer's fallback; the live switch is
+                      the SSM parameter /meds-hub/auth-backend, which can differ without a deploy)
+ProgramServiceTokenArn (not printed here - it is a Secrets Manager ARN, read it, do not guess)
 ```
+
+A consequence worth knowing before touching this: the authorizer's fallback is `cognito`, so if the SSM
+switch cannot be read, only Cognito ID tokens are accepted. Appwrite JWTs are refused in that state, which
+looks like "every signed-in user is logged out" and is not a handler bug.
 
 ## The sequence
 
@@ -74,7 +81,7 @@ ls -l dist/*.zip
 aws cloudformation deploy --stack-name $STACK --template-file template.yaml \
   --parameter-overrides Enabled=true DbHost=... DbName=meds-hub DbResourceId=... \
     ProgramServiceTokenArn=... Subnets=subnet-...,subnet-... LambdaSecurityGroup=sg-... \
-    CognitoUserPoolId=... CognitoClientIds=... AuthMode=appwrite \
+    CognitoUserPoolId=... CognitoClientIds=... AuthMode=cognito \
   --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset
 
 # 3. Push the real code for every function the template placeholder replaced. Same shell, immediately.
