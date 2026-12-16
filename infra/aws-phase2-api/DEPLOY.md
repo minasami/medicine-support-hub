@@ -189,3 +189,11 @@ money paths therefore means switching the live program on for the length of the 
 
 `app.affiliate_audit` is append-only by design; deleting the test rows' audit entries is the one place
 this procedure writes to it, and it must be done by id, only for the ids the proof created.
+
+## A function that exists only in production
+
+A function whose definition exists only in production is a function nobody has reviewed, and this one
+decides whether money leaves. If it happens again on a money path, stop before touching it: capture the
+live definition, read it, and report it before anything is written into a migration.
+`042-affiliate-pay-review-override.sql` is the record of the one time it did, and its header says where
+that definition came from.
