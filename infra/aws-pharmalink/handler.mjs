@@ -1,5 +1,40 @@
 import { withActor, requireModuleRole, HttpError } from '../aws-core/lambda/auth.mjs';
 
+const notifyBucket = process.env.NOTIFY_BUCKET;
+// The Lambda nodejs22.x runtime ships AWS SDK v3 under /var/runtime/node_modules, which a bundled ESM
+// file cannot reach by bare specifier. Loading it by path keeps the bundle free of a new dependency;
+// the follow-up is to depend on @aws-sdk/client-s3 directly once the package has its own node_modules.
+const loadS3 = async () => {
+  if (!notifyBucket) return null;
+  const mod = await import('/var/runtime/node_modules/@aws-sdk/client-s3/dist-cjs/index.js');
+  return { s3: new mod.S3Client({}), PutObjectCommand: mod.PutObjectCommand };
+};
+
+// The employer notification is driven by an object in NOTIFY_BUCKET: the notifier Lambda reads it and
+// sends the email. A failure here must never fail the application the candidate just submitted.
+const enqueueApplication = async (db, { application, jobId, companyId }) => {
+  if (!application?.id) return;
+  try {
+    const client = await loadS3();
+    if (!client) return;
+    const recipients = (await db.query('SELECT core.pharmalink_recipients($1) AS r', [companyId])).rows[0]?.r ?? [];
+    if (!recipients.length) return;
+    const job = (await db.query('SELECT title FROM pharmalink.jobs WHERE id=$1', [jobId])).rows[0];
+    const company = (await db.query('SELECT name FROM core.companies WHERE id=$1', [companyId])).rows[0];
+    await client.s3.send(new client.PutObjectCommand({
+      Bucket: notifyBucket,
+      Key: `applications/${application.id}.json`,
+      Body: JSON.stringify({ application_id: application.id, job_id: jobId, job_title: job?.title, company_name: company?.name,
+        applicant_name: application.applicant_name || 'A candidate', recipients }),
+      ContentType: 'application/json'
+    }));
+  } catch (error) {
+    console.error('notify enqueue failed', error?.message);
+  }
+};
+
+
+
 // API Gateway HTTP API v2. Identity comes only from the configured Lambda authorizer.
 export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED === 'true' }) => async event => {
   const response = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
@@ -97,13 +132,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           // caller's own rows (the profile's self-only policy and their core.users row), never for anyone else.
           // The profile table lives in the phase-2 schema, which a pharmalink-only database does not have, so
           // the column is chosen before the statement is planned rather than with a CASE inside it.
-          const hasProfiles = (await db.query("SELECT to_regclass('app.user_profiles') AS t")).rows[0].t;
+          // to_regclass raises 42501 when the caller has no USAGE on schema app, and that surfaced as a 403
+          // before the application row was ever written. Ask only when the caller is allowed to look.
+          const hasProfiles = (await db.query("SELECT CASE WHEN has_schema_privilege(current_user,'app','USAGE') THEN to_regclass('app.user_profiles') END AS t")).rows[0].t;
           const me = (await db.query(
             `SELECT (SELECT email FROM core.users WHERE id=$1) AS email,
                     ${hasProfiles ? '(SELECT p.display_name FROM app.user_profiles p JOIN core.users u ON u.auth_subject = p.user_id WHERE u.id=$1)' : 'NULL::text'} AS display_name`,
             [actor])).rows[0];
           result = (await db.query('INSERT INTO pharmalink.applications(job_id,company_id,applicant_id,cover_note,applicant_name,applicant_email) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
             [jobId, job.company_id, actor, cover, me?.display_name ?? null, me?.email ?? null])).rows[0];
+          await enqueueApplication(db, { application: result, jobId, companyId: job.company_id });
           status = 201; break;
         }
         case 'GET /pharmalink/jobs/{jobId}/applications': {
