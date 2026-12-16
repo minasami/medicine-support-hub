@@ -139,6 +139,15 @@ export function PharmalinkPublicJobsBoard() {
         </div>
       )}
 
+      {/* The employer's door, before the aggregated list: one line, so an employer who lands on the board
+          from a WhatsApp link finds the explanation instead of guessing what "post a vacancy" costs. */}
+      <p className="border-t pt-4 text-sm text-muted-foreground">
+        {t("Hiring? Posting a vacancy is free.", "بتوظّف؟ نشر الوظيفة مجاني.")}{" "}
+        <Link href="/jobs/employers" className="font-medium text-foreground underline underline-offset-4">
+          {t("See how it works", "شوف إزاي بتنشر")}
+        </Link>
+      </p>
+
       {/* Vacancies the employers published on their own careers pages, read from the static feed the
           ingest writes. It renders nothing when the feed is empty, so the board never depends on it. */}
       <ExternalJobsSection />
