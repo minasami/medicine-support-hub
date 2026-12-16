@@ -8,6 +8,10 @@ export type Job = { id: string; company_id: string; title: string; description: 
 export type MyCompany = { id: string; name: string; status: 'pending' | 'verified' | 'suspended' | 'closed' };
 export type ReviewStatus = 'reviewing' | 'shortlisted' | 'rejected';
 export type Application = { id: string; job_id: string; company_id: string; applicant_id: string; applicant_name?: string | null; applicant_email?: string | null; cover_note: string; status: 'submitted' | ReviewStatus | 'withdrawn'; reviewed_by: string | null; created_at: string; updated_at: string };
+/** Administrator-only read: applications that reached no recruiter, and the companies with no recruiter address. */
+export type UnreachedApplication = { application_id: string; created_at: string; applicant_name: string | null; applicant_email: string | null; job_id: string; job_title: string; company_id: string; company_name: string | null };
+export type UnreachedQueue = { companies_without_address: { id: string; name: string; status: string }[]; applications: UnreachedApplication[] };
+
 export function createPharmalinkClient(getToken: () => Promise<string>, options: {
   enabled?: boolean; baseUrl?: string; fetchImpl?: typeof fetch;
 } = {}) {
@@ -43,5 +47,7 @@ export function createPharmalinkClient(getToken: () => Promise<string>, options:
     listApplications: (jobId: string) => request<Application[]>('GET', `/jobs/${encodeURIComponent(jobId)}/applications`),
     reviewApplication: (id: string, status: ReviewStatus) => request<Application>('PATCH', `/applications/${encodeURIComponent(id)}`, { status }),
     withdrawApplication: (id: string) => request<Application>('POST', `/applications/${encodeURIComponent(id)}/withdraw`),
+    /** Administrator only: the applications that reached nobody and the companies that have no recruiter address. */
+    adminUnreached: () => request<UnreachedQueue>('GET', '/admin/unreached'),
   };
 }
