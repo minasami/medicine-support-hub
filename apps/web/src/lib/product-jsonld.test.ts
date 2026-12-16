@@ -145,7 +145,9 @@ test("medicine detail page wires Product JSON-LD and keeps the EDA registration 
   assert.match(detail, /usePageSeo/);
   assert.match(detail, /productSeo/);
   assert.match(detail, /EDA registration/);
-  assert.doesNotMatch(detail, /offers\s*:/);
+  // A JSON-LD offers key is forbidden; a snake_case field such as supplier_offers: is not one. The guard keeps
+  // its teeth by requiring the key to start at a boundary, so a real offers: still fails here.
+  assert.doesNotMatch(detail, /(^|[^\w$])offers\s*:/m);
   assert.doesNotMatch(detail, /"AggregateOffer"|"Offer"/);
   assert.match(routeSeo, /isProductDetailPath/);
   assert.match(routeSeo, /serializeJsonLd/);
