@@ -12,6 +12,7 @@ Parameters:
   DbHost: {Type: String, Description: 'meds-hub-catalog output DbEndpoint'}
   DbName: {Type: String, Default: medshub}
   DbResourceId: {Type: String, Description: 'RDS DbiResourceId of meds-hub-catalog-pg (IAM database auth is already on)'}
+  ProgramServiceTokenArn: {Type: String, Description: 'Secrets Manager ARN holding the Medical Aid program service token (created outside this stack; ARN only, never the value)'}
   Subnets: {Type: 'List<AWS::EC2::Subnet::Id>', Description: 'meds-hub-private-a and meds-hub-private-b (phase 1, no NAT)'}
   LambdaSecurityGroup: {Type: 'AWS::EC2::SecurityGroup::Id', Description: 'phase 1 LambdaSg (DbSg already allows 5432 from it)'}
   AuthMode:
@@ -95,6 +96,33 @@ Resources:
       Role: !GetAtt ConfigRole.Arn
       Code: {ZipFile: "exports.handler = async () => ({statusCode: 200, headers: {'content-type': 'application/json'}, body: JSON.stringify({authBackend: 'both'})});"}
       Environment: {Variables: {AUTH_MODE_PARAM: /meds-hub/auth-backend, AUTH_MODE_FALLBACK: both, STORAGE_CONFIG_PARAM: /meds-hub/storage-config}}
+      Tags: [{Key: project, Value: meds-hub}]
+  ProgramAvailabilityRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]}
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole']
+      Policies:
+        - PolicyName: rds-iam-connect-app-api
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: rds-db:connect, Resource: !Sub 'arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DbResourceId}/app_api'}]}
+        # Server-to-server token for Medical Aid. Read at cold start, cached in memory, never logged.
+        - PolicyName: read-program-service-token
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: secretsmanager:GetSecretValue, Resource: !Ref ProgramServiceTokenArn}]}
+      Tags: [{Key: project, Value: meds-hub}]
+  ProgramAvailabilityFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-program-availability
+      Description: GET /v2/program/availability -> how many pharmacies hold stock per catalog id. Service-token auth, read-only, no prices and no pharmacy identity.
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler  # real code (dist/program-availability.zip) pushed via update-function-code
+      MemorySize: 256
+      Timeout: 15
+      Role: !GetAtt ProgramAvailabilityRole.Arn
+      Code: {ZipFile: "exports.handler = async () => ({statusCode: 503, headers: {'content-type': 'application/json'}, body: JSON.stringify({error: 'Program availability bundle not deployed'})});"}
+      Environment: {Variables: {DB_HOST: !Ref DbHost, DB_NAME: !Ref DbName, DB_USER: app_api, PROGRAM_SERVICE_SECRET_ARN: !Ref ProgramServiceTokenArn}}
+      VpcConfig: {SubnetIds: !Ref Subnets, SecurityGroupIds: [!Ref LambdaSecurityGroup]}
       Tags: [{Key: project, Value: meds-hub}]
   SignupConfirmationParam:
     Type: AWS::SSM::Parameter
@@ -186,6 +214,9 @@ Resources:
   ConfigLogs:
     Type: AWS::Logs::LogGroup
     Properties: {LogGroupName: /aws/lambda/meds-hub-phase2-config, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
+  ProgramAvailabilityLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/meds-hub-program-availability, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
   ApiLogs:
     Type: AWS::Logs::LogGroup
     Properties: {LogGroupName: /aws/lambda/meds-hub-phase2-api, RetentionInDays: 14, Tags: [{Key: project, Value: meds-hub}]}
@@ -399,12 +430,6 @@ Resources:
   AdminEmployersOnboard:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/admin/employers/onboard', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AdminEmployersVerify:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/admin/employers/{companyId}/verify', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  EmployerSelfStart:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/employer/companies', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
   AdminCommissions:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/admin/commissions', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
@@ -435,40 +460,6 @@ Resources:
   DelegateCommissionSet:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'PUT /v2/commissions/{sellerType}/{sellerId}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-# Affiliate / referral program: the affiliate's own view, and the owner's screen.
-  AffiliateMe:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/affiliate/me', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AffiliateJoin:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/affiliate/join', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AffiliateSelf:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'PUT /v2/affiliate/me', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AffiliateAttribute:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/affiliate/attribute', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AdminAffiliates:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/admin/affiliates', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AdminAffiliateProgram:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'PUT /v2/admin/affiliates/program', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AdminAffiliateSet:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'PUT /v2/admin/affiliates/{partnerId}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AdminAffiliateCollection:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/admin/affiliates/collections', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AdminAffiliateCollectionReverse:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/admin/affiliates/collections/{collectionId}/reverse', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AdminAffiliatePayout:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'POST /v2/admin/affiliates/{partnerId}/payouts', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
-  AdminAffiliateReferral:
-    Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref HttpApi, RouteKey: 'PATCH /v2/admin/affiliates/referrals/{referralId}', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
   PharmacyMine:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/pharmacy/mine', AuthorizationType: CUSTOM, AuthorizerId: !Ref Authorizer, Target: !Sub 'integrations/${Integration}'}
@@ -508,6 +499,12 @@ Resources:
   RouteGETConfig:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /config', AuthorizationType: NONE, Target: !Sub 'integrations/${ConfigIntegration}'}
+  ProgramAvailabilityIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties: {ApiId: !Ref HttpApi, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt ProgramAvailabilityFn.Arn, PayloadFormatVersion: '2.0'}
+  RouteGETProgramAvailability:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref HttpApi, RouteKey: 'GET /v2/program/availability', AuthorizationType: NONE, Target: !Sub 'integrations/${ProgramAvailabilityIntegration}'}
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:
@@ -522,6 +519,9 @@ Resources:
   ConfigInvokePerm:
     Type: AWS::Lambda::Permission
     Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ConfigFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/GET/config'}
+  ProgramAvailabilityInvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref ProgramAvailabilityFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/GET/v2/program/availability'}
   AuthorizerInvokePerm:
     Type: AWS::Lambda::Permission
     Properties: {Action: lambda:InvokeFunction, FunctionName: !Ref AuthorizerFn, Principal: apigateway.amazonaws.com, SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/authorizers/${Authorizer}'}
