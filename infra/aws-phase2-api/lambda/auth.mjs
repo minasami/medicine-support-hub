@@ -11,6 +11,7 @@
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
 
 export const SUBJECT_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/;
+export const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,255}$/;
 const BEARER_RE = /^Bearer ([A-Za-z0-9._-]{20,4096})$/;
 const deny = Object.freeze({ isAuthorized: false });
 const bearer = event => {
@@ -64,7 +65,12 @@ export const makeCognitoVerifier = ({ fetchImpl = fetch, region, userPoolId, cli
     else return null;
     const subject = claims['custom:appwrite_id'] ?? claims.sub;
     if (typeof subject !== 'string' || !SUBJECT_RE.test(subject)) return null;
-    return { authProvider: 'cognito', authSubject: subject };
+    // The verified address and name the pool already holds travel with the identity, so a person who signs up
+    // and applies straight away reaches the employer as themselves. Only a verified email is passed on, and a
+    // missing claim stays absent rather than being guessed. Nothing is read from the request itself.
+    const email = claims.email_verified === true && typeof claims.email === 'string' && EMAIL_RE.test(claims.email) ? claims.email : undefined;
+    const name = typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim().slice(0, 200) : undefined;
+    return { authProvider: 'cognito', authSubject: subject, ...(email ? { authEmail: email } : {}), ...(name ? { authName: name } : {}) };
   };
 };
 
@@ -139,14 +145,20 @@ export class HttpError extends Error { constructor(status, message) { super(mess
 
 // Identity ONLY from the authorizer context (Lambda authorizer) or, if the API is later switched to the native HTTP API
 // JWT authorizer for Cognito, from its verified claims. Never from body, query or headers.
+const withClaims = (provider, subject, email, name) => ({
+  provider, subject,
+  ...(typeof email === 'string' && EMAIL_RE.test(email) ? { email } : {}),
+  ...(typeof name === 'string' && name.trim() ? { name: name.trim().slice(0, 200) } : {}),
+});
 export const identityFromEvent = event => {
   const auth = event?.requestContext?.authorizer;
   const lambda = auth?.lambda;
   if (lambda && ['appwrite', 'cognito'].includes(lambda.authProvider) && typeof lambda.authSubject === 'string' && SUBJECT_RE.test(lambda.authSubject))
-    return { provider: lambda.authProvider, subject: lambda.authSubject };
+    return withClaims(lambda.authProvider, lambda.authSubject, lambda.authEmail, lambda.authName);
   const claims = auth?.jwt?.claims;
   const subject = claims?.['custom:appwrite_id'] ?? claims?.sub;
-  if (claims && typeof subject === 'string' && SUBJECT_RE.test(subject)) return { provider: 'cognito', subject };
+  if (claims && typeof subject === 'string' && SUBJECT_RE.test(subject))
+    return withClaims('cognito', subject, claims.email_verified === true ? claims.email : undefined, claims.name);
   throw new HttpError(401, 'Authentication required');
 };
 
