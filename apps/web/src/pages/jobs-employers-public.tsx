@@ -47,20 +47,8 @@ export default function JobsEmployersPublicPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">{copy.getHeading}</h2>
         <ul className="space-y-2 text-sm">
-          {[
-            t(
-              "You post the role yourself, in a couple of minutes, and it appears on the board.",
-              "تنشر الوظيفة بنفسك في دقيقتين، وتظهر على اللوحة.",
-            ),
-            t(
-              "Every applicant arrives with a name and a way to reply: a phone number or an email you can answer.",
-              "كل متقدم بيوصلك باسمه وطريقة ترد عليه: رقم تليفون أو إيميل تقدر تجاوبه.",
-            ),
-            t(
-              "All of them in one place, instead of scattered across WhatsApp messages and CVs in your inbox.",
-              "كلهم في مكان واحد، بدل ما يكونوا متفرقين بين رسايل واتساب وسير ذاتية في الإيميل.",
-            ),
-          ].map(line => (
+          {copy.getBullets.map(line => (
+
             <li key={line} className="flex gap-2">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
               <span>{line}</span>
@@ -94,10 +82,7 @@ export default function JobsEmployersPublicPage() {
       <section className="space-y-3 rounded-lg border bg-muted/40 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">{copy.ctaLabel}</h2>
         <p className="text-sm text-muted-foreground">
-          {t(
-            "Create a company account, post the role, and the applications come to you. If your company is new here, the first posting is checked before it goes public.",
-            "اعمل حساب شركة، انشر الوظيفة، والطلبات توصلك. ولو الشركة جديدة هنا، أول وظيفة بتتراجع قبل ما تنشر.",
-          )}
+          {copy.ctaBody}
         </p>
         <Button asChild size="lg" className="w-full sm:w-auto">
           <Link href="/jobs/employer">{copy.ctaLabel}</Link>
