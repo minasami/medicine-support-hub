@@ -98,9 +98,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
       // themselves, then enforce the admin rule in the database. The API never sends a user id.
       const callerIdentity = () => {
         const identity = identityFromEvent(event);
-        // identityFromEvent returns {provider, subject}; reading authProvider/authSubject here silently sent
-        // NULLs to every core.*_api function, so each admin route answered 403 as if the caller had no role.
-        return [identity.provider, identity.subject];
+        return [identity.authProvider, identity.authSubject];
       };
       const orderFor = async (id, lock = false) => {
         const order = await one(`SELECT *, app.order_role(id) AS my_role FROM app.orders WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [docId(id, 'order id')]);
@@ -737,7 +735,18 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           const quantity = num(b.quantity, { min: 0 });
           const cost = b.cost_price_egp === undefined || b.cost_price_egp === null ? null : num(b.cost_price_egp, { min: 0 });
           const price = b.sale_price_egp === undefined || b.sale_price_egp === null ? null : num(b.sale_price_egp, { min: 0 });
-          const catalogId = b.catalog_id === undefined || b.catalog_id === null || b.catalog_id === '' ? null : text(b.catalog_id, 64);
+          let catalogId = b.catalog_id === undefined || b.catalog_id === null || b.catalog_id === '' ? null : text(b.catalog_id, 64);
+          // The catalog id is what links stock to a medicine, and it is what program
+          // availability counts. A pharmacy scanning a box sends a barcode and a name, so
+          // resolve the id here rather than leaving the row unlinked. Barcode first (exact),
+          // then an exact name that matches one catalog row only; anything ambiguous stays
+          // null on purpose, because a wrong id would put the wrong medicine on a refill.
+          if (!catalogId && barcode) {
+            catalogId = (await one('SELECT app.catalog_id_for_barcode($1) AS id', [barcode]))?.id ?? null;
+          }
+          if (!catalogId) {
+            catalogId = (await one('SELECT app.catalog_id_for_name($1) AS id', [name]))?.id ?? null;
+          }
           // Scanning the same box again adds to the quantity instead of creating a second row.
           const row = barcode
             ? await one(`INSERT INTO app.pharmacy_stock(pharmacy_id,barcode,catalog_id,name,unit,quantity,cost_price_egp,sale_price_egp,updated_by)
@@ -824,37 +833,6 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             throw error;
           }
           break;
-        }
-        case 'POST /v2/admin/employers/{companyId}/verify': {
-          // The administrator's one click on a self-started employer. The database function owns every rule:
-          // active platform employer_admin only, pending -> verified only, and it publishes the company's
-          // drafts in the same transaction.
-          const b = body(['approval_reference']);
-          const company = uuidValue(p.companyId, 'company id');
-          const reference = text(b.approval_reference, 120);
-          if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{2,119}$/.test(reference)) fail(400, 'Approval reference must be 3-120 characters: letters, digits, dot, underscore, colon, slash or dash');
-          try {
-            result = (await one('SELECT core.verify_employer_api($1,$2,$3::uuid,$4) AS data', [...callerIdentity(), company, reference])).data;
-          } catch (error) {
-            const known = { '42501': 403, '22023': 400 }[error.code];
-            if (known) fail(known, error.message);
-            throw error;
-          }
-          break;
-        }
-        case 'POST /v2/employer/companies': {
-          // Self-serve: any active signed-in person starts their own employer company as 'pending'. No
-          // administrator is involved; nothing becomes public until an administrator verifies it.
-          const b = body(['name']);
-          const name = text(b.name, 200);
-          try {
-            result = (await one('SELECT core.employer_self_start_api($1,$2,$3) AS data', [...callerIdentity(), name])).data;
-          } catch (error) {
-            const known = { '42501': 403, '22023': 400 }[error.code];
-            if (known) fail(known, error.message);
-            throw error;
-          }
-          status = 201; break;
         }
         case 'GET /v2/b2b/admin/overview': {
           if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
@@ -1268,210 +1246,6 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             WHERE id=$1 RETURNING *`, [id, role, next]));
           break;
         }
-        // ------------------------------------------------------------ affiliate / referral program
-        // It earns only on commission the platform actually collected, never on a signup or an invoice, and the
-        // program ships off: while affiliate_settings.program_enabled is false nothing is attributed and nothing
-        // accrues. Every write below goes through the app.affiliate_* functions, which own the rules, the caps and
-        // the audit trail; the API never computes a rate.
-        case 'GET /v2/affiliate/me': {
-          const n = v => (v === null || v === undefined ? null : Number(v));
-          const settings = await one(`SELECT program_enabled, supplier_rate, employer_rate, supplier_months,
-              supplier_cap_egp, employer_cap_egp, employer_months, attribution_days_supplier, attribution_days_employer,
-              hold_days, min_payout_egp, activation_bonus_egp, review_threshold_egp FROM app.affiliate_settings WHERE id`);
-          const shown = { ...settings, supplier_rate: n(settings.supplier_rate), employer_rate: n(settings.employer_rate),
-            supplier_cap_egp: n(settings.supplier_cap_egp), employer_cap_egp: n(settings.employer_cap_egp),
-            min_payout_egp: n(settings.min_payout_egp), activation_bonus_egp: n(settings.activation_bonus_egp),
-            review_threshold_egp: n(settings.review_threshold_egp) };
-          const partner = await one(`SELECT * FROM app.affiliate_partners WHERE user_id=$1`, [me]);
-          if (!partner) { result = { partner: null, settings: shown, balance: null, referrals: [], earnings: [], payouts: [] }; break; }
-          const balance = await one(`SELECT * FROM app.affiliate_balance($1)`, [partner.id]);
-          const referrals = await all(`SELECT * FROM app.affiliate_referrals WHERE partner_id=$1
-            ORDER BY attributed_at DESC LIMIT 100`, [partner.id]);
-          const earnings = await all(`SELECT e.id, e.kind, e.basis_egp, e.rate, e.amount_egp, e.status, e.hold_until,
-              e.created_at, c.source_type, c.source_id, c.collected_at, r.subject_type, r.subject_id, r.subject_name
-            FROM app.affiliate_earnings e LEFT JOIN app.affiliate_collections c ON c.id=e.collection_id
-            LEFT JOIN app.affiliate_referrals r ON r.id=e.referral_id
-            WHERE e.partner_id=$1 ORDER BY e.created_at DESC LIMIT 100`, [partner.id]);
-          const payouts = await all(`SELECT * FROM app.affiliate_payouts WHERE partner_id=$1 ORDER BY paid_at DESC LIMIT 50`, [partner.id]);
-          result = { partner: toDoc(partner), settings: shown,
-            balance: { accrued_egp: n(balance.accrued_egp), payable_egp: n(balance.payable_egp),
-              paid_egp: n(balance.paid_egp), reversed_egp: n(balance.reversed_egp) },
-            referrals: referrals.map(toDoc),
-            earnings: earnings.map(row => ({ ...row, basis_egp: n(row.basis_egp), rate: n(row.rate), amount_egp: n(row.amount_egp) })),
-            payouts: payouts.map(row => ({ ...toDoc(row), amount_egp: n(row.amount_egp) })) };
-          break;
-        }
-        case 'POST /v2/affiliate/join': {
-          const b = body(['kind', 'company_slug']);
-          const kind = b.kind === 'company' ? 'company' : 'person';
-          const slug = kind === 'company' ? slugOf(b.company_slug) : null;
-          try {
-            result = toDoc(await one(`SELECT * FROM app.affiliate_join($1,$2)`, [kind, slug]));
-          } catch (error) {
-            const mapped = { '42501': 403, '22023': 400 }[error.code];
-            if (mapped) fail(mapped, error.message);
-            throw error;
-          }
-          break;
-        }
-        case 'PUT /v2/affiliate/me': {
-          const b = body(['payout_method', 'payout_reference']);
-          const partner = await one(`SELECT id FROM app.affiliate_partners WHERE user_id=$1`, [me]);
-          if (!partner) fail(404, 'Join the program first');
-          const method = b.payout_method === undefined || b.payout_method === '' ? null : text(b.payout_method, 40);
-          const reference = b.payout_reference === undefined || b.payout_reference === '' ? null : text(b.payout_reference, 120);
-          result = toDoc(await one(`SELECT * FROM app.affiliate_set_partner($1,NULL,$2,$3,NULL)`, [partner.id, method, reference]));
-          break;
-        }
-        case 'POST /v2/affiliate/attribute': {
-          const b = body(['code', 'subject_type', 'subject_id', 'subject_name', 'source']);
-          const source = ['link', 'code', 'manual'].includes(b.source) ? b.source : 'link';
-          try {
-            result = toDoc(await one(`SELECT * FROM app.affiliate_attribute($1,$2,$3,$4,$5)`, [
-              text(b.code, 16), text(b.subject_type, 20), text(b.subject_id, 120),
-              b.subject_name === undefined || b.subject_name === null || b.subject_name === '' ? null : text(b.subject_name, 200),
-              source]));
-          } catch (error) {
-            const mapped = { '42501': 403, '22023': 400, '23505': 409 }[error.code];
-            if (mapped) fail(mapped, error.message);
-            throw error;
-          }
-          break;
-        }
-        case 'GET /v2/admin/affiliates': {
-          if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          const n = v => (v === null || v === undefined ? null : Number(v));
-          const settings = await one(`SELECT * FROM app.affiliate_settings WHERE id`);
-          const partners = await all(`SELECT p.*, u.email AS user_email, b.accrued_egp, b.payable_egp, b.paid_egp,
-              b.reversed_egp,
-              (SELECT count(*)::int FROM app.affiliate_referrals r WHERE r.partner_id=p.id) AS referrals_count,
-              (SELECT count(*)::int FROM app.affiliate_referrals r WHERE r.partner_id=p.id AND r.status IN ('pending','conflict')) AS open_count
-            FROM app.affiliate_partners p LEFT JOIN app.user_access u ON u.user_id=p.user_id
-            CROSS JOIN LATERAL app.affiliate_balance(p.id) b ORDER BY p.joined_at DESC LIMIT 200`);
-          const referrals = await all(`SELECT r.*, p.code AS partner_code, u.email AS partner_email
-            FROM app.affiliate_referrals r JOIN app.affiliate_partners p ON p.id=r.partner_id
-            LEFT JOIN app.user_access u ON u.user_id=p.user_id
-            ORDER BY r.attributed_at DESC LIMIT 200`);
-          const collections = await all(`SELECT c.*, (SELECT count(*)::int FROM app.affiliate_earnings e
-              WHERE e.collection_id=c.id) AS earnings_count
-            FROM app.affiliate_collections c ORDER BY c.collected_at DESC LIMIT 100`);
-          const payouts = await all(`SELECT y.*, p.code AS partner_code FROM app.affiliate_payouts y
-            JOIN app.affiliate_partners p ON p.id=y.partner_id ORDER BY y.paid_at DESC LIMIT 100`);
-          const audit = await all(`SELECT a.*, u.email AS actor_email FROM app.affiliate_audit a
-            LEFT JOIN app.user_access u ON u.user_id=a.actor_id ORDER BY a.created_at DESC LIMIT 40`);
-          const money = row => ({ ...row, supplier_rate: n(row.supplier_rate), employer_rate: n(row.employer_rate),
-            supplier_cap_egp: n(row.supplier_cap_egp), employer_cap_egp: n(row.employer_cap_egp),
-            min_payout_egp: n(row.min_payout_egp), activation_bonus_egp: n(row.activation_bonus_egp),
-            review_threshold_egp: n(row.review_threshold_egp), accrued_egp: n(row.accrued_egp),
-            payable_egp: n(row.payable_egp), paid_egp: n(row.paid_egp), reversed_egp: n(row.reversed_egp),
-            base_egp: n(row.base_egp), commission_egp: n(row.commission_egp), amount_egp: n(row.amount_egp) });
-          result = { settings: money(settings), partners: partners.map(money), referrals: referrals.map(toDoc),
-            collections: collections.map(money), payouts: payouts.map(money),
-            audit: audit.map(r => ({ id: r.id, entity: r.entity, entity_id: r.entity_id, action: r.action,
-              before: r.before_json, after: r.after_json, actor_email: r.actor_email, created_at: r.created_at })) };
-          break;
-        }
-        case 'PUT /v2/admin/affiliates/program': {
-          const b = body(['program_enabled', 'supplier_rate', 'employer_rate', 'supplier_months', 'supplier_cap_egp',
-            'employer_cap_egp', 'employer_months', 'attribution_days_supplier', 'attribution_days_employer',
-            'hold_days', 'min_payout_egp', 'activation_bonus_egp', 'review_threshold_egp', 'note']);
-          const rate = v => (v === undefined || v === null || v === '' ? null : Math.round(num(v, { min: 0 }) * 100) / 10000);
-          const optNum = v => (v === undefined || v === null || v === '' ? null : num(v, { min: 0 }));
-          const optInt = v => (v === undefined || v === null || v === '' ? null : Math.round(num(v, { min: 0 })));
-          try {
-            result = await one(`SELECT * FROM app.affiliate_set_settings($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, [
-              typeof b.program_enabled === 'boolean' ? b.program_enabled : null,
-              rate(b.supplier_rate), rate(b.employer_rate), optInt(b.supplier_months), optNum(b.supplier_cap_egp),
-              optNum(b.employer_cap_egp), optInt(b.employer_months), optInt(b.attribution_days_supplier),
-              optInt(b.attribution_days_employer), optInt(b.hold_days), optNum(b.min_payout_egp),
-              optNum(b.activation_bonus_egp), optNum(b.review_threshold_egp),
-              b.note === undefined || b.note === '' ? null : text(b.note, 500)]);
-          } catch (error) {
-            const mapped = { '42501': 403, '22023': 400, '23514': 400 }[error.code];
-            if (mapped) fail(mapped, error.message);
-            throw error;
-          }
-          break;
-        }
-        case 'PUT /v2/admin/affiliates/{partnerId}': {
-          const b = body(['status', 'payout_method', 'payout_reference', 'note']);
-          const id = docId(p.partnerId, 'affiliate id');
-          try {
-            result = toDoc(await one(`SELECT * FROM app.affiliate_set_partner($1,$2,$3,$4,$5)`, [id,
-              b.status === undefined || b.status === '' ? null : text(b.status, 20),
-              b.payout_method === undefined || b.payout_method === '' ? null : text(b.payout_method, 40),
-              b.payout_reference === undefined || b.payout_reference === '' ? null : text(b.payout_reference, 120),
-              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
-          } catch (error) {
-            const mapped = { '42501': 403, '22023': 400 }[error.code];
-            if (mapped) fail(mapped, error.message);
-            throw error;
-          }
-          break;
-        }
-        case 'POST /v2/admin/affiliates/collections': {
-          const b = body(['source_type', 'source_id', 'subject_type', 'subject_id', 'base_egp', 'commission_egp',
-            'collected_at', 'note']);
-          const when = b.collected_at === undefined || b.collected_at === '' ? null : new Date(String(b.collected_at));
-          if (when && !Number.isFinite(when.getTime())) fail(400, 'collected_at must be an ISO timestamp');
-          try {
-            result = toDoc(await one(`SELECT * FROM app.affiliate_record_collection($1,$2,$3,$4,$5,$6,$7,$8)`, [
-              text(b.source_type, 20), text(b.source_id, 120),
-              b.subject_type === undefined || b.subject_type === '' ? 'supplier' : text(b.subject_type, 20),
-              b.subject_id === undefined || b.subject_id === '' ? null : text(b.subject_id, 120),
-              b.base_egp === undefined || b.base_egp === '' ? null : num(b.base_egp, { min: 0 }),
-              b.commission_egp === undefined || b.commission_egp === '' ? null : num(b.commission_egp, { min: 0 }),
-              when ? when.toISOString() : null,
-              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
-            status = 201;
-          } catch (error) {
-            const mapped = { '42501': 403, '22023': 400, '23505': 409 }[error.code];
-            if (mapped) fail(mapped, error.message);
-            throw error;
-          }
-          break;
-        }
-        case 'POST /v2/admin/affiliates/collections/{collectionId}/reverse': {
-          const b = body(['reason']);
-          const id = docId(p.collectionId, 'collection id');
-          try {
-            const reversed = await one(`SELECT app.affiliate_reverse_collection($1,$2) AS n`, [id, text(b.reason, 500)]);
-            result = { reversed: reversed.n };
-          } catch (error) {
-            const mapped = { '42501': 403, '22023': 400 }[error.code];
-            if (mapped) fail(mapped, error.message);
-            throw error;
-          }
-          break;
-        }
-        case 'POST /v2/admin/affiliates/{partnerId}/payouts': {
-          const b = body(['amount_egp', 'method', 'reference', 'note']);
-          const id = docId(p.partnerId, 'affiliate id');
-          try {
-            result = toDoc(await one(`SELECT * FROM app.affiliate_pay($1,$2,$3,$4,$5)`, [id,
-              num(b.amount_egp, { min: 0.01 }), text(b.method, 40), text(b.reference, 120),
-              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
-            status = 201;
-          } catch (error) {
-            const mapped = { '42501': 403, '22023': 400 }[error.code];
-            if (mapped) fail(mapped, error.message);
-            throw error;
-          }
-          break;
-        }
-        case 'PATCH /v2/admin/affiliates/referrals/{referralId}': {
-          const b = body(['decision', 'note']);
-          const id = docId(p.referralId, 'referral id');
-          try {
-            result = toDoc(await one(`SELECT * FROM app.affiliate_decide($1,$2,$3)`, [id, text(b.decision, 20),
-              b.note === undefined || b.note === '' ? null : text(b.note, 500)]));
-          } catch (error) {
-            const mapped = { '42501': 403, '22023': 400 }[error.code];
-            if (mapped) fail(mapped, error.message);
-            throw error;
-          }
-          break;
-        }
         default: fail(404, 'Route not found');
       }
       return response(status, { data: result });
@@ -1499,8 +1273,7 @@ export const ROUTES = Object.freeze([
   'POST /v2/b2b/suppliers', 'GET /v2/b2b/suppliers/{slug}/products', 'POST /v2/b2b/supplier/products',
   'PATCH /v2/b2b/supplier/products/{productId}', 'POST /v2/b2b/orders', 'GET /v2/b2b/orders',
   'GET /v2/b2b/orders/{orderId}', 'PATCH /v2/b2b/orders/{orderId}', 'GET /v2/b2b/admin/overview',
-  'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard', 'POST /v2/admin/employers/{companyId}/verify',
-  'POST /v2/employer/companies',
+  'GET /v2/admin/employers', 'POST /v2/admin/employers/onboard',
   'GET /v2/admin/commissions', 'PUT /v2/admin/commissions/{sellerType}/{sellerId}',
   'GET /v2/admin/delegations', 'POST /v2/admin/delegations', 'PUT /v2/admin/delegations/{userId}',
   'POST /v2/admin/delegations/{userId}/sellers', 'DELETE /v2/admin/delegations/{userId}/sellers/{sellerType}/{sellerId}',
@@ -1511,8 +1284,5 @@ export const ROUTES = Object.freeze([
   'GET /v2/pharmacy/{pharmacyId}/sales',
   'GET /v2/supplier/profile', 'PATCH /v2/supplier/profile', 'GET /v2/supplier/team', 'POST /v2/supplier/team',
   'PATCH /v2/supplier/team/{memberId}',
-  'GET /v2/affiliate/me', 'POST /v2/affiliate/join', 'PUT /v2/affiliate/me', 'POST /v2/affiliate/attribute',
-  'GET /v2/admin/affiliates', 'PUT /v2/admin/affiliates/program', 'PUT /v2/admin/affiliates/{partnerId}',
-  'POST /v2/admin/affiliates/collections', 'POST /v2/admin/affiliates/collections/{collectionId}/reverse',
-  'POST /v2/admin/affiliates/{partnerId}/payouts', 'PATCH /v2/admin/affiliates/referrals/{referralId}',
 ]);
+
