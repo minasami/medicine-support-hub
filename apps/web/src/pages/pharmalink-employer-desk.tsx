@@ -22,14 +22,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { authSession } from "@/lib/auth-adapter";
+import { usePatientAuth } from "@/lib/patient-auth";
+import { loginNextHref } from "@/lib/auth-return";
 import { createPharmalinkClient, pharmalinkAwsEnabled, type Application, type Job, type MyCompany } from "@/lib/pharmalink/api";
 import { startEmployerCompany } from "@/lib/pharmalink/employer-aws";
 
+const DESK_PATH = "/jobs/employer";
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 20000;
 
 export default function PharmalinkEmployerDeskPage() {
   const { t } = useLanguage();
+  // A recruiter arriving from a notification email is usually signed out. They get sign-in first: somebody who
+  // already recruits for a company must never be invited to start one because the page could not tell who they are.
+  const { isAuthenticated } = usePatientAuth();
   usePageSeo({
     title: t("Employer desk | MedS Hub Jobs", "مكتب صاحب العمل | وظائف ميدس هب"),
     description: t(
@@ -85,9 +91,9 @@ export default function PharmalinkEmployerDeskPage() {
   );
 
   useEffect(() => {
-    if (!pharmalinkAwsEnabled) return;
+    if (!pharmalinkAwsEnabled || !isAuthenticated) return;
     void loadCompanies();
-  }, [loadCompanies]);
+  }, [loadCompanies, isAuthenticated]);
 
   useEffect(() => {
     void loadJobs(companyId);
@@ -215,7 +221,22 @@ export default function PharmalinkEmployerDeskPage() {
         </Alert>
       ) : null}
 
-      {companies === null ? (
+      {!isAuthenticated ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("Sign in to open your employer desk", "سجّل الدخول لفتح مكتب صاحب العمل")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "Your postings and the people who applied to them sit behind your own account. Sign in and you come straight back here.",
+                "وظائفك والمتقدمون إليها خلف حسابك. سجّل الدخول وستعود إلى هنا مباشرة.",
+              )}
+            </p>
+            <Button asChild><Link href={loginNextHref(DESK_PATH)}>{t("Sign in", "تسجيل الدخول")}</Link></Button>
+          </CardContent>
+        </Card>
+      ) : companies === null ? (
         <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
       ) : companies.length === 0 ? (
         <Card>
