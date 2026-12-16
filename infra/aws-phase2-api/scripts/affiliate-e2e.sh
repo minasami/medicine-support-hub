@@ -121,7 +121,8 @@ say "--- temp Cognito pool"
 POOL_ID=$(aws cognito-idp create-user-pool --pool-name "$POOL_NAME" --region "$REGION" \
   --query 'UserPool.Id' --output text)
 CLIENT_ID=$(aws cognito-idp create-user-pool-client --user-pool-id "$POOL_ID" --client-name afftest \
-  --explicit-auth-flows ALLOW_USER_PASSWORD_AUTH ALLOW_REFRESH_TOKEN_AUTH --region "$REGION" \
+  --explicit-auth-flows ALLOW_ADMIN_USER_PASSWORD_AUTH ALLOW_USER_PASSWORD_AUTH ALLOW_REFRESH_TOKEN_AUTH \
+  --region "$REGION" \
   --query 'UserPoolClient.ClientId' --output text)
 aws cognito-idp admin-create-user --user-pool-id "$POOL_ID" --username "$TEST_EMAIL" \
   --message-action SUPPRESS --region "$REGION" >/dev/null
