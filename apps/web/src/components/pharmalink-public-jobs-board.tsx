@@ -16,6 +16,7 @@ import { useLanguage } from "@/lib/i18n";
 import { authSession } from "@/lib/auth-adapter";
 import { createPharmalinkClient } from "@/lib/pharmalink/api";
 import { listPublicJobs, type PublicJob } from "@/lib/pharmalink/public-jobs";
+import { ExternalJobsSection } from "@/components/pharmalink-external-jobs";
 
 export function PharmalinkPublicJobsBoard() {
   const { t } = useLanguage();
@@ -137,6 +138,10 @@ export function PharmalinkPublicJobsBoard() {
           ))}
         </div>
       )}
+
+      {/* Vacancies the employers published on their own careers pages, read from the static feed the
+          ingest writes. It renders nothing when the feed is empty, so the board never depends on it. */}
+      <ExternalJobsSection />
     </div>
   );
 }
