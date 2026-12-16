@@ -174,6 +174,13 @@ const seoByPath: Record<string, SeoDefinition> = {
     description:
       "Explore professional and medical AI opportunities related to MedS Hub.",
   },
+  "/jobs/employers": {
+    title: "Post a pharmacy vacancy in Egypt. Free. | MedS Hub Jobs",
+    description:
+      "MedS Hub Jobs is a jobs page for pharmacy and healthcare vacancies in Egypt, run by a pharmacist. Posting is free, and every applicant arrives with a name and a way to reply.",
+    keywords:
+      "post a pharmacy job Egypt, pharmacy vacancies Egypt, hire pharmacists, free job posting Egypt",
+  },
   "/ai": {
     title: "MCP and AI Integrations | MedS Hub",
     description:
