@@ -176,6 +176,7 @@ const AdminEmployersAws = lazy(() => import("@/pages/admin-employers-aws"));
 // Commission rules: the page itself enforces platform_admin through the API.
 const AdminCommissions = lazy(() => import("@/pages/admin-commissions"));
 const AdminDelegations = lazy(() => import("@/pages/admin-delegations"));
+const AdminPlatformAdmins = lazy(() => import("@/pages/admin-platform-admins"));
 // The workspace for someone with a commission role: only their sellers, only their limits.
 const MyCommissions = lazy(() => import("@/pages/my-commissions"));
 // Referral program: the affiliate's own page, and the owner's screen (both enforce access through the API).
@@ -379,6 +380,7 @@ export function AppRouter() {
         <Route path="/admin/employers" component={AdminEmployersAws} />
         <Route path="/admin/commissions" component={AdminCommissions} />
         <Route path="/admin/delegations" component={AdminDelegations} />
+        <Route path="/admin/platform-admins" component={AdminPlatformAdmins} />
         <Route path="/commissions" component={MyCommissions} />
         <Route path="/admin/affiliates" component={AdminAffiliates} />
         <Route path="/affiliate" component={AffiliatePage} />
