@@ -22,11 +22,19 @@ export const makeAppwriteAuthorizer = ({ fetchImpl = fetch, endpoint = process.e
   } catch { return deny; }
 };
 
+const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,255}$/;
 export const identityFromEvent = event => {
   const id = event?.requestContext?.authorizer?.lambda;
   if (!id || !['appwrite', 'cognito'].includes(id.authProvider) || typeof id.authSubject !== 'string' || !id.authSubject || id.authSubject.length > 256)
     throw new HttpError(401, 'Authentication required');
-  return { provider: id.authProvider, subject: id.authSubject };
+  // The authorizer already verified the token; the email and name it carries come along so a first-touch
+  // account can be reached. Only a validated address is passed on, and an absent claim stays absent.
+  return {
+    provider: id.authProvider,
+    subject: id.authSubject,
+    email: typeof id.authEmail === 'string' && EMAIL_RE.test(id.authEmail) ? id.authEmail : undefined,
+    name: typeof id.authName === 'string' && id.authName.trim() ? id.authName.trim().slice(0, 200) : undefined,
+  };
 };
 
 // Runs `work(db, actorId)` in one transaction with msh.user_id set (transaction-local) for RLS.
@@ -37,7 +45,10 @@ export async function withActor(pool, event, work) {
     await db.query('BEGIN');
     // First touch: a verified identity gets its core.users row here, so a brand-new account can use the
     // module at all. This creates no membership, no role and no company - those keep their own rules.
-    const { rows } = await db.query('SELECT core.provision_user($1,$2) AS id', [identity.provider, identity.subject]);
+    // First touch carries the verified email and name the token already holds, so the account is reachable
+    // from the first request. Blanks are filled; anything already stored is never overwritten.
+    const { rows } = await db.query('SELECT core.provision_user($1,$2,$3,$4) AS id',
+      [identity.provider, identity.subject, identity.email ?? null, identity.name ?? null]);
     const actor = rows[0]?.id;
     if (!actor) throw new HttpError(403, 'Active shared user required');
     await db.query("SELECT set_config('msh.user_id',$1,true)", [actor]);
