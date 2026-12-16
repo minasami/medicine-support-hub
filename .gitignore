@@ -25,3 +25,8 @@ apps/web/src/lib/careers/.programs-*.tmp.ts
 
 # generated review sheet (public label text, but large; regenerate with pnpm run interactions:review-sheet)
 artifacts/interactions/review-sheet/
+
+# TypeScript incremental build output. These were committed for a long time and made two agents read
+# the same commit differently: tsc -b treats a project as up to date from this file, so "is main clean"
+# depended on what a previous local run had written. Never commit them; CI starts from a fresh clone.
+*.tsbuildinfo
