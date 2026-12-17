@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-16T13:26:05.829Z",
+  "generated_at": "2026-12-17T10:50:43.245Z",
   "policy_version": 1,
   "counts": {
-    "listings": 91,
+    "listings": 90,
     "employers": 4,
     "sources_ok": 4,
     "sources_skipped": 0,
-    "stale_dropped": 100,
+    "stale_dropped": 99,
     "by_category": {
       "pharmacy": 18,
-      "pharmacy_adjacent": 39,
+      "pharmacy_adjacent": 38,
       "other": 34
     }
   },
@@ -32,8 +32,8 @@
       "employer": "Eva Pharma",
       "status": "ok",
       "reason": null,
-      "count": 43,
-      "stale_dropped": 54,
+      "count": 42,
+      "stale_dropped": 53,
       "robots": {
         "url": "https://apply.workable.com/robots.txt",
         "allowed": true,
@@ -682,7 +682,7 @@
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
       "employer_ar": "دلمار عطالله",
-      "title": "pharmacist-morning-Helwan",
+      "title": "Pharmacist-Morning-Helwan",
       "location": "Cairo, Egypt",
       "employment_type": "Full time",
       "experience": "1-3 years",
@@ -1335,21 +1335,6 @@
       "excerpt": "Job Purpose The Zoho Developer will be responsible for designing, developing, customizing, integrating, testing, and maintaining solutions across Zoho applications. The role requires a combination of technical development capability, business-process understanding, analytical thinking, and strong…",
       "category": "other",
       "url": "https://tsk-egypt.zohorecruit.com/jobs/Careers/612334000007869008",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "eva-pharma:CE93DD00B2",
-      "source_id": "eva-pharma",
-      "employer": "Eva Pharma",
-      "employer_ar": "إيفا فارما",
-      "title": "Medical Representative -Tripoli, Libya",
-      "location": "Tripoli, Tripoli District, Libya",
-      "employment_type": "Full-time",
-      "experience": "Entry level",
-      "posted_at": "2026-08-12",
-      "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for Health and well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary: We…",
-      "category": "pharmacy_adjacent",
-      "url": "https://apply.workable.com/eva-pharma/j/CE93DD00B2/",
       "first_seen": "2026-12-16"
     },
     {
