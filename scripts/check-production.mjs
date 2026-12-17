@@ -211,13 +211,24 @@ function checkSitemap(text, allowedRoots) {
   return null;
 }
 
+/** Sitemap: URLs advertised in robots.txt, exactly as written. */
+export function robotsSitemapUrls(text) {
+  return [...String(text).matchAll(/^[ \t]*Sitemap:[ \t]*(\S+)[ \t]*$/gim)].map(match => match[1]);
+}
+
 /** Each validator returns null when OK or a short reason string. */
 export const RESOURCES = [
   { path: '/llms.txt', type: /text\/plain/, validate: t => t.trim().length < 50 ? 'too short'
       : !/MedS Hub/i.test(t) ? 'missing site name' : null },
   { path: '/llms-full.txt', type: /text\/plain/, validate: t => t.trim().length < 50 ? 'too short' : null },
-  { path: '/robots.txt', type: /text\/plain/, validate: t =>
-      /^\s*Sitemap:\s*https:\/\/medicinesupport\.app\/sitemap\.xml\s*$/mi.test(t) ? null : 'no Sitemap: line for sitemap.xml' },
+  // The advertised host follows the domain move (medshub.tech is primary; medicinesupport.app still
+  // serves the app), so the shape is asserted here and whatever is advertised is fetched below.
+  { path: '/robots.txt', type: /text\/plain/, validate: t => {
+      const urls = robotsSitemapUrls(t);
+      if (!urls.length) return 'no Sitemap: line';
+      const bad = urls.find(url => { try { return new URL(url).protocol !== 'https:'; } catch { return true; } });
+      return bad ? `Sitemap: is not an absolute https URL (${bad})` : null;
+    } },
   { path: '/sitemap.xml', type: /xml/, validate: t => checkSitemap(t, ['sitemapindex', 'urlset']) },
   { path: '/sitemaps/static.xml', type: /xml/, validate: t => checkSitemap(t, ['urlset']) },
   { path: '/manifest.webmanifest', type: /json|manifest/, validate: t => {
@@ -318,6 +329,17 @@ export async function runChecks(base, options = {}) {
     check(r.status === 200 && !reason, `${res.path} -> ${r.status} ${r.type}${reason ? ` (${reason})` : ''}${note(r)}`);
   });
 
+
+  // Whatever sitemap robots.txt advertises must be a real sitemap whose entries are canonical URLs.
+  const robotsIndex = RESOURCES.findIndex(res => res.path === '/robots.txt');
+  const advertised = robotsIndex >= 0 && resourceResults[robotsIndex].status === 200
+    ? robotsSitemapUrls(resourceResults[robotsIndex].body) : [];
+  if (advertised.length) {
+    const sr = await get(advertised[0]);
+    const reason = sr.status !== 200 ? null : isHtml(sr) ? 'SPA fallback, file missing'
+      : !/xml/.test(sr.type) ? 'unexpected content-type' : checkSitemap(sr.body, ['sitemapindex', 'urlset']);
+    check(sr.status === 200 && !reason, `robots.txt sitemap ${advertised[0]} -> ${sr.status} ${sr.type}${reason ? ` (${reason})` : ''}${note(sr)}`);
+  }
   const manifestUrl = new URL('/data/catalog/manifest.json', base + '/');
   const mr = await get(manifestUrl.href);
   const mc = mr.status === 200 ? checkManifest(mr.body, trustedKeys) : { error: 'not served' };
