@@ -40,7 +40,7 @@ await build({
   target: 'node22',
   format: 'esm',
   outfile: path.join(dist, 'index.mjs'),
-  external: ['@aws-sdk/client-ssm', '@aws-sdk/client-s3', '@aws-sdk/rds-signer', 'pg'],
+  external: ['@aws-sdk/client-ssm', '@aws-sdk/client-s3', '@aws-sdk/rds-signer'],
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   define: { __MIGRATION_SQL__: JSON.stringify(migrations) },
 });
