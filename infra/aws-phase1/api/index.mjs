@@ -135,15 +135,30 @@ export const handler = async (ev) => {
   const hit = cached(key); if (hit) return hit;
   return remember(key, await handle(ev));
 };
+// Slow-query evidence: catalog reads only (medicines, company profiles, taxonomy), no personal data in these tables.
+// Fires only past 2s, so it cannot add noise or cost to normal traffic, and it never changes the response.
+const SLOW_MS = 2000;
+const slow = (col, sql, params, q, count, n) => console.log(JSON.stringify({
+  msg: 'slowquery', col, q, count, n,
+  sql: String(sql).replace(/\s+/g, ' ').slice(0, 600),
+  params: (params || []).slice(0, 12).map(v => (typeof v === 'string' ? v.slice(0, 120) : v)),
+}));
+
 const handle = async (ev) => {
   const path = ev.rawPath || '';
   if (path === '/health') { try { await ready(); const r = await pool.query('SELECT count(*)::int n FROM catalog.medicines'); return ok({ status: 'pass', medicines: r.rows[0].n }); } catch (e) { console.error(e); return err(503, 'general_unavailable', 'Catalog database unavailable'); } }
   const { db, col, id } = ev.pathParameters || {};
   if (db !== DB_ID) return err(404, 'database_not_found', 'Database with the requested ID could not be found.');
   if (!TABLES.has(col)) return err(404, 'collection_not_found', 'Collection with the requested ID could not be found.');
+  let dbg = null;
   try {
     if (id) {
-      const r = await pool.query(`SELECT doc FROM catalog."${col}" WHERE id = $1`, [id]);
+      const idSql = `SELECT doc FROM catalog."${col}" WHERE id = $1`;
+      dbg = { sql: idSql, params: [id] };
+      const idT0 = Date.now();
+      const r = await pool.query(idSql, [id]);
+      const idMs = Date.now() - idT0;
+      if (idMs > SLOW_MS) slow(col, idSql, [id], idMs, 0, r.rows.length);
       return r.rows[0] ? ok(r.rows[0].doc) : err(404, 'document_not_found', 'Document with the requested ID could not be found.');
     }
     const qs = ev.multiValueQueryStringParameters || {};
@@ -163,14 +178,17 @@ const handle = async (ev) => {
     const params = b.p;
     const countSql = `SELECT count(*)::int n FROM (SELECT 1 FROM ${t} ${b.where} LIMIT 5000) x`;
     const nWhere = (b.where.match(/\$\d+/g) || []).reduce((m, s) => Math.max(m, Number(s.slice(1))), 0);
+    dbg = { sql, params };
     await ready(); const t0 = Date.now(); let tq = 0, tc = 0;
     const [rows, cnt] = await Promise.all([pool.query(sql, params).then(r => (tq = Date.now() - t0, r)), pool.query(countSql, params.slice(0, nWhere)).then(r => (tc = Date.now() - t0, r))]);
     console.log(JSON.stringify({ msg: 'timing', col, q: tq, count: tc, n: rows.rows.length }));
+    if (tq > SLOW_MS || tc > SLOW_MS) slow(col, sql, params, tq, tc, rows.rows.length);
     let docs = rows.rows.map(r => project(r.doc, b.select));
     if (b.cursor && b.cursorDir === 'before') docs = docs.reverse();
     return ok({ total: cnt.rows[0].n, documents: docs });
   } catch (e) {
     console.error(e);
+    console.log(JSON.stringify({ msg: 'queryfail', col, code: e.code || null, message: String(e.message || '').slice(0, 200), ...(dbg || {}) }));
     return e.status ? err(e.status, 'general_query_invalid', e.message) : err(500, 'general_unknown', 'Server Error');
   }
 };
