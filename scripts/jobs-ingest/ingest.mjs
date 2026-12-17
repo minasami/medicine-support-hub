@@ -112,19 +112,26 @@ export function evaluateRobots(text, pathname) {
   return { allowed: best.type === "allow", reason: `${best.type} ${best.path}` };
 }
 
-async function robotsVerdict(listUrl) {
-  const url = new URL(listUrl);
+const robotsTextCache = new Map();
+
+async function robotsVerdict(targetUrl) {
+  const url = new URL(targetUrl);
   const robotsUrl = `${url.origin}/robots.txt`;
-  try {
-    const text = await fetchText(robotsUrl, "text/plain,*/*;q=0.5");
-    const verdict = evaluateRobots(text, url.pathname);
-    return { url: robotsUrl, ...verdict };
-  } catch (error) {
-    const message = String(error?.message ?? error);
-    // A missing robots.txt is not a refusal; anything else we could not read is treated as a refusal.
-    if (/HTTP 404/.test(message)) return { url: robotsUrl, allowed: true, reason: "no robots.txt (404)" };
-    return { url: robotsUrl, allowed: false, reason: `robots.txt unreadable: ${message}` };
+  let cached = robotsTextCache.get(robotsUrl);
+  if (!cached) {
+    try {
+      cached = { text: await fetchText(robotsUrl, "text/plain,*/*;q=0.5") };
+    } catch (error) {
+      const message = String(error?.message ?? error);
+      // A missing robots.txt is not a refusal; anything else we could not read is treated as a refusal.
+      cached = /HTTP 404/.test(message) ? { missing: true } : { error: message };
+    }
+    robotsTextCache.set(robotsUrl, cached);
   }
+  if (cached.missing) return { url: robotsUrl, allowed: true, reason: "no robots.txt (404)" };
+  if (cached.error) return { url: robotsUrl, allowed: false, reason: `robots.txt unreadable: ${cached.error}` };
+  const verdict = evaluateRobots(cached.text, url.pathname);
+  return { url: robotsUrl, ...verdict };
 }
 
 /* ------------------------------------------------------------------ helpers */
@@ -261,6 +268,16 @@ export function parseWorkable(json) {
 export function parseJsonLd(html) {
   const blocks = [...String(html).matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   const found = [];
+  const employmentLabels = {
+    FULL_TIME: "Full time",
+    PART_TIME: "Part time",
+    CONTRACTOR: "Contract",
+    TEMPORARY: "Temporary",
+    INTERN: "Internship",
+    VOLUNTEER: "Volunteer",
+    PER_DIEM: "Per diem",
+    JOB_SHARING: "Job sharing",
+  };
   for (const block of blocks) {
     let parsed;
     try {
@@ -272,11 +289,17 @@ export function parseJsonLd(html) {
     for (const node of nodes) {
       if (!node || node["@type"] !== "JobPosting") continue;
       const place = node.jobLocation?.address ?? node.jobLocation?.[0]?.address ?? null;
+      const countryValue = place?.addressCountry;
+      const country = typeof countryValue === "object"
+        ? countryValue.name ?? countryValue.identifier ?? ""
+        : countryValue;
+      const countryName = String(country ?? "").toUpperCase() === "EG" ? "Egypt" : country;
+      const employmentTypes = Array.isArray(node.employmentType) ? node.employmentType : [node.employmentType];
       found.push({
         external_id: clean(node.identifier?.value ?? node.url ?? node.title),
         title: clean(node.title),
-        location: place ? joinLocation(place.addressLocality, place.addressCountry) : "",
-        employment_type: clean(Array.isArray(node.employmentType) ? node.employmentType.join(", ") : node.employmentType),
+        location: place ? joinLocation(place.addressLocality ?? place.addressRegion, countryName) : "",
+        employment_type: employmentTypes.map(value => employmentLabels[String(value ?? "").toUpperCase()] ?? clean(value)).filter(Boolean).join(", "),
         experience: "",
         posted_at: normaliseDate(node.datePosted),
         description: node.description ?? "",
@@ -285,6 +308,62 @@ export function parseJsonLd(html) {
     }
   }
   return found;
+}
+
+function parseAnchorHrefs(html) {
+  return [...String(html).matchAll(/<a\b[^>]*\bhref=(["'])(.*?)\1[^>]*>/gis)]
+    .map(match => match[2]
+      .replace(/&amp;/g, "&")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'"));
+}
+
+/** Public Teamtailor career pages link to individual job pages with JobPosting JSON-LD. */
+export function parseTeamtailorJobUrls(html, baseUrl) {
+  const base = new URL(baseUrl);
+  const links = new Set();
+  for (const href of parseAnchorHrefs(html)) {
+    let url;
+    try {
+      url = new URL(href, base);
+    } catch {
+      continue;
+    }
+    if (url.origin !== base.origin || !/^\/jobs\/\d+-[a-z0-9-]+\/?$/i.test(url.pathname)) continue;
+    url.hash = "";
+    links.add(url.href);
+  }
+  return [...links].sort();
+}
+
+export function parseTeamtailorNextPageUrl(html, baseUrl) {
+  const base = new URL(baseUrl);
+  for (const href of parseAnchorHrefs(html)) {
+    let url;
+    try {
+      url = new URL(href, base);
+    } catch {
+      continue;
+    }
+    if (url.origin === base.origin && url.pathname === "/jobs/show_more" && url.searchParams.has("page")) {
+      url.hash = "";
+      return url.href;
+    }
+  }
+  return null;
+}
+
+async function mapLimit(items, limit, operation) {
+  const results = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await operation(items[index]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }
 
 /* ------------------------------------------------------------------ main */
@@ -296,6 +375,8 @@ async function ingestSource(source, previous) {
   }
 
   const jobs = [];
+  let sourceStatus = "ok";
+  let sourceReason = null;
   if (source.kind === "zoho-recruit") {
     const html = await fetchText(source.list_url);
     for (const row of parseZoho(html)) {
@@ -319,13 +400,87 @@ async function ingestSource(source, previous) {
     for (const row of parseJsonLd(html)) {
       jobs.push({ ...row, url: row.url ?? source.list_url });
     }
+  } else if (source.kind === "linked-jsonld") {
+    const jobUrls = new Set();
+    const seenListingPages = new Set();
+    let listingUrl = source.list_url;
+    let paginationIssue = false;
+
+    while (listingUrl && seenListingPages.size < 10) {
+      if (seenListingPages.has(listingUrl)) break;
+      seenListingPages.add(listingUrl);
+      const listingRobots = listingUrl === source.list_url ? robots : await robotsVerdict(listingUrl);
+      if (!listingRobots.allowed) {
+        return { jobs: [], status: "skipped", reason: `robots.txt: ${listingRobots.reason}`, robots: listingRobots };
+      }
+      const html = listingUrl === source.list_url ? await fetchText(source.list_url) : await fetchText(listingUrl);
+      for (const url of parseTeamtailorJobUrls(html, source.list_url)) jobUrls.add(url);
+      const nextPage = parseTeamtailorNextPageUrl(html, source.list_url);
+      if (!nextPage || seenListingPages.has(nextPage)) {
+        listingUrl = null;
+        break;
+      }
+      listingUrl = nextPage;
+    }
+    if (listingUrl && seenListingPages.size >= 10) paginationIssue = true;
+    if (!jobUrls.size) throw new Error("no public job detail links in the careers page");
+
+    const pages = await mapLimit([...jobUrls], 3, async url => {
+      const jobRobots = await robotsVerdict(url);
+      if (!jobRobots.allowed) return { url, refused: `robots.txt: ${jobRobots.reason}` };
+      try {
+        const detailHtml = await fetchText(url);
+        const posting = parseJsonLd(detailHtml)[0];
+        if (!posting) return { url, issue: "no JobPosting JSON-LD" };
+        return { url, posting: { ...posting, url: posting.url ?? url } };
+      } catch (error) {
+        const reason = String(error?.message ?? error);
+        if (/HTTP 403|HTTP 429/.test(reason)) return { url, refused: reason };
+        return { url, issue: reason };
+      }
+    });
+
+    const refused = pages.filter(page => page.refused);
+    if (refused.length) {
+      return {
+        jobs: [], status: "skipped",
+        reason: `source refused ${refused.length} linked job page(s); no listings ingested`, robots,
+      };
+    }
+    for (const page of pages) if (page.posting) jobs.push(page.posting);
+    const issues = pages.filter(page => page.issue);
+    if (!jobs.length) {
+      return { jobs: [], status: "failed", reason: `no readable job pages among ${jobUrls.size} links`, robots };
+    }
+    const reasons = [];
+    if (paginationIssue) reasons.push("careers listing pagination exceeded the 10-page safety limit");
+    if (issues.length) reasons.push(`${issues.length} of ${jobUrls.size} linked job page(s) unavailable or missing JobPosting data`);
+    if (reasons.length) {
+      sourceStatus = "partial";
+      sourceReason = reasons.join("; ");
+      log(`${source.id}: ${sourceReason}`);
+    }
   } else {
     return { jobs: [], status: "unsupported", reason: `no parser for kind ${source.kind}`, robots };
   }
 
-  const usable = jobs.filter(job => job.title && job.url && /^https?:\/\//.test(job.url));
+  const hasPostedDate = postedAt => typeof postedAt === "string" && !Number.isNaN(Date.parse(`${postedAt}T00:00:00Z`));
+  const missingDateCount = jobs.filter(job => !hasPostedDate(job.posted_at)).length;
+  const usable = jobs.filter(job => job.title && job.url && /^https?:\/\//.test(job.url) && hasPostedDate(job.posted_at));
+  const detailRobots = await Promise.all(usable.map(job => robotsVerdict(job.url)));
+  const disallowedDetails = detailRobots.filter(verdict => !verdict.allowed);
+  if (disallowedDetails.length) {
+    return {
+      jobs: [], status: "skipped",
+      reason: `robots.txt disallows ${disallowedDetails.length} job detail path(s); no listings ingested`, robots,
+    };
+  }
   const fresh = usable.filter(job => !isStale(job.posted_at));
   const stale = usable.length - fresh.length;
+  if (missingDateCount) {
+    sourceStatus = "partial";
+    sourceReason = [sourceReason, `${missingDateCount} listing(s) without a source-posted date excluded`].filter(Boolean).join("; ");
+  }
   return {
     stale,
     jobs: fresh.map(job => ({
@@ -343,8 +498,8 @@ async function ingestSource(source, previous) {
       url: job.url,
       first_seen: previous?.first_seen ?? new Date().toISOString().slice(0, 10),
     })),
-    status: "ok",
-    reason: null,
+    status: sourceStatus,
+    reason: sourceReason,
     robots,
   };
 }
@@ -417,7 +572,7 @@ async function main() {
       listings: unique.length,
       employers: new Set(unique.map(job => job.employer)).size,
       sources_ok: summary.filter(entry => entry.status === "ok").length,
-      sources_skipped: summary.filter(entry => entry.status === "skipped" || entry.status === "failed").length,
+      sources_skipped: summary.filter(entry => entry.status === "skipped" || entry.status === "failed" || entry.status === "partial").length,
       stale_dropped: summary.reduce((total, entry) => total + (entry.stale_dropped ?? 0), 0),
       by_category: byCategory,
     },
