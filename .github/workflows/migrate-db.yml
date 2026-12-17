@@ -1,0 +1,112 @@
+name: Migrate database
+
+# Applies named, reviewed migration files to RDS through the dedicated meds-hub-migrate function.
+#
+# Why this exists: migrations 001-050 reached the database by hand - a throwaway Lambda, or before that the
+# catalog loader's admin SQL door, and twice (041, 042) the repo was written afterwards to match what was
+# already in production. Nothing recorded which files had run. This workflow is that record.
+#
+# It is deliberately manual. There is no push trigger: a migration is applied when a person says so, with the
+# file names typed out and the word APPLY.
+
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 'Migration files, in order, relative to the repo root (space or comma separated)'
+        required: true
+        type: string
+      confirm:
+        description: 'Type APPLY to write to the database. Anything else runs as a dry run.'
+        required: true
+        default: 'dry'
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: migrate-db
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  FUNCTION_NAME: meds-hub-migrate
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Resolve the role
+        env:
+          ROLE: ${{ vars.MIGRATE_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ROLE}" ]; then
+            echo "::error::Repository variable MIGRATE_ROLE_ARN is not set. Create a role this workflow can assume"
+            echo "::error::with lambda:UpdateFunctionCode, lambda:InvokeFunction and rds-db:connect, then set its ARN."
+            echo "::error::Not falling back to another role: guessing here would fail deep inside the VPC instead."
+            exit 1
+          fi
+          echo "AWS_ROLE_ARN=${ROLE}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Fetch the RDS CA bundle
+        run: |
+          set -euo pipefail
+          curl -fsS https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o /tmp/global-bundle.pem
+          grep -q 'BEGIN CERTIFICATE' /tmp/global-bundle.pem
+          echo "RDS_CA_FILE=/tmp/global-bundle.pem" >> "$GITHUB_ENV"
+
+      - name: Install and build the runner
+        env:
+          FILES: ${{ inputs.files }}
+        run: |
+          set -euo pipefail
+          cd infra/aws-migrate
+          npm ci --no-audit --no-fund
+          # Normalise "a.sql, b.sql" and "a.sql b.sql" to one list.
+          LIST=$(printf '%s' "$FILES" | tr ',' ' ')
+          echo "FILES_RESOLVED=$LIST" >> "$GITHUB_ENV"
+          node build.mjs $LIST
+
+      - name: Upload the runner code
+        if: inputs.confirm == 'APPLY'
+        run: |
+          set -euo pipefail
+          aws lambda update-function-code --function-name "$FUNCTION_NAME" \
+            --zip-file fileb://infra/aws-migrate/dist/migrate.zip --output json > /tmp/update.json
+          aws lambda wait function-updated --function-name "$FUNCTION_NAME"
+
+      - name: Invoke
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.confirm }}" = "APPLY" ]; then PAYLOAD='{}'; else PAYLOAD='{"dryRun":true}'; fi
+          aws lambda invoke --function-name "$FUNCTION_NAME" \
+            --cli-binary-format raw-in-base64-out --payload "$PAYLOAD" --cli-read-timeout 300 /tmp/out.json > /dev/null
+          cat /tmp/out.json | jq . || cat /tmp/out.json
+
+      - name: Fail on any failed step or missing object
+        run: |
+          set -euo pipefail
+          FAILED=$(jq -r '[.steps[] | select(startswith("FAILED"))] | length' /tmp/out.json)
+          MISSING=$(jq -r '.missing | length' /tmp/out.json)
+          OK=$(jq -r '.ok' /tmp/out.json)
+          if [ "$FAILED" != "0" ] || [ "$MISSING" != "0" ] || [ "$OK" != "true" ]; then
+            echo "::error::migration run did not finish clean: failed=$FAILED missing=$MISSING ok=$OK"
+            jq -r '.steps[]' /tmp/out.json
+            jq -r '.missing[]?' /tmp/out.json
+            exit 1
+          fi
+          echo "migrations applied and read back clean: $(jq -r '.migrations | join(", ")' /tmp/out.json)"

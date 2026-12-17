@@ -1,0 +1,83 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  MedS Hub migration runner. One Lambda that applies named, reviewed migration files to RDS with IAM
+  authentication, and reports on the objects those files actually touch. A separate stack on purpose: adding
+  the function to the phase2 stack would mean a stack update, and a phase2 stack update replaces its five
+  functions with the inline placeholders in that template.
+
+Parameters:
+  ArtifactBucket:
+    Type: String
+    Description: Bucket holding the runner zip built by infra/aws-migrate/build.mjs.
+  ArtifactKey:
+    Type: String
+    Default: aws-migrate/migrate.zip
+  DbHost:
+    Type: String
+  DbName:
+    Type: String
+  DbUser:
+    Type: String
+    Default: medshub_admin
+    Description: The IAM-authenticated master user. The runner signs a token for this user; there is no password.
+  DbResourceId:
+    Type: String
+    Description: RDS resource id (db-XXXX) used to build the rds-db:connect ARN.
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: The API's private subnets.
+  SecurityGroupIds:
+    Type: List<AWS::EC2::SecurityGroup::Id>
+    Description: The API's security group, which already reaches the database.
+
+Resources:
+  MigrateRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole']
+      Policies:
+        - PolicyName: rds-iam-connect-migrate
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: rds-db:connect
+                Resource: !Sub 'arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:dbuser:${DbResourceId}/${DbUser}'
+      Tags: [{Key: project, Value: meds-hub}]
+
+  MigrateFn:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: meds-hub-migrate
+      Description: Applies named migration files to RDS. No SQL at invoke time; the files are embedded in the zip.
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 512
+      Timeout: 300
+      Role: !GetAtt MigrateRole.Arn
+      # From S3, not an inline stub: a stack update installs whatever zip is at this key, which is the zip the
+      # workflow last uploaded. The placeholders in the phase2 template are exactly the failure this avoids.
+      Code: {S3Bucket: !Ref ArtifactBucket, S3Key: !Ref ArtifactKey}
+      Environment:
+        Variables:
+          DB_HOST: !Ref DbHost
+          DB_NAME: !Ref DbName
+          DB_USER: !Ref DbUser
+      VpcConfig:
+        SubnetIds: !Ref SubnetIds
+        SecurityGroupIds: !Ref SecurityGroupIds
+      Tags: [{Key: project, Value: meds-hub}]
+
+  MigrateLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/meds-hub-migrate, RetentionInDays: 30, Tags: [{Key: project, Value: meds-hub}]}
+
+Outputs:
+  FunctionName:
+    Value: !Ref MigrateFn
+  RoleArn:
+    Value: !GetAtt MigrateRole.Arn

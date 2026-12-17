@@ -1,0 +1,8 @@
+{
+  "name": "msh-aws-migrate",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "node build.mjs", "prove": "node test/local-run.mjs"},
+  "dependencies": {"@aws-sdk/rds-signer": "^3.1147.0", "pg": "^8.23.1"},
+  "devDependencies": {"@electric-sql/pglite": "^0.5.10", "esbuild": "^0.25.0"}
+}
