@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-17T10:50:43.245Z",
+  "generated_at": "2026-12-17T12:44:31.145Z",
   "policy_version": 1,
   "counts": {
-    "listings": 90,
-    "employers": 4,
-    "sources_ok": 4,
+    "listings": 131,
+    "employers": 5,
+    "sources_ok": 5,
     "sources_skipped": 0,
     "stale_dropped": 99,
     "by_category": {
       "pharmacy": 18,
-      "pharmacy_adjacent": 38,
-      "other": 34
+      "pharmacy_adjacent": 61,
+      "other": 52
     }
   },
   "sources": [
@@ -67,10 +67,23 @@
       }
     },
     {
+      "id": "macro-group",
+      "employer": "Macro Group",
+      "status": "ok",
+      "reason": null,
+      "count": 41,
+      "stale_dropped": 0,
+      "robots": {
+        "url": "https://career.macro-egy.com/robots.txt",
+        "allowed": true,
+        "reason": "no rule matches this path"
+      }
+    },
+    {
       "id": "seif-pharmacies",
       "employer": "SEIF Pharmacies",
       "status": "disabled",
-      "reason": "no robots.txt and no stated permission; the portal showed 0 open positions when checked anyway",
+      "reason": "Manatal's terms prohibit automated requests without the provider's permission; no permission is recorded. Excluded even though a pharmacist listing is currently visible.",
       "count": 0
     },
     {
@@ -148,6 +161,90 @@
       "employer": "Abo Ali Pharmacies",
       "status": "disabled",
       "reason": "the site has an application form, not a vacancy list: no titles, no places, nothing to publish",
+      "count": 0
+    },
+    {
+      "id": "amoun",
+      "employer": "Amoun Pharmaceutical Co. S.A.E.",
+      "status": "disabled",
+      "reason": "Terms prohibit publishing/distributing site content or commercial use without a license; no license is recorded.",
+      "count": 0
+    },
+    {
+      "id": "grifols-egypt",
+      "employer": "Grifols Egypt for Plasma Derivatives",
+      "status": "disabled",
+      "reason": "Manatal terms prohibit automated requests without provider permission; no permission is recorded, and the page showed no role-specific openings.",
+      "count": 0
+    },
+    {
+      "id": "sanofi-egypt",
+      "employer": "Sanofi",
+      "status": "disabled",
+      "reason": "Corporate terms prohibit copying/distributing content without written consent, and I found no separate reuse permission for the jobs subdomain.",
+      "count": 0
+    },
+    {
+      "id": "pharco",
+      "employer": "Pharco Corporation",
+      "status": "disabled",
+      "reason": "Terms prohibit reproducing, distributing, or commercially exploiting site content without prior written consent; no consent is recorded.",
+      "count": 0
+    },
+    {
+      "id": "care-pharmacies",
+      "employer": "Care Pharmacies",
+      "status": "disabled",
+      "reason": "Terms say site text may not be copied without permission; no permission is recorded.",
+      "count": 0
+    },
+    {
+      "id": "orchidia",
+      "employer": "Orchidia Pharmaceutical Industries",
+      "status": "disabled",
+      "reason": "Could not establish what robots.txt permits; excluded rather than crawl without a readable rule set.",
+      "count": 0
+    },
+    {
+      "id": "multicare-eg",
+      "employer": "Multicare Egypt for Pharmaceutical Industries",
+      "status": "disabled",
+      "reason": "The page names six vacancies but provides no posting dates, locations, or per-vacancy links; cannot show age or a canonical job page.",
+      "count": 0
+    },
+    {
+      "id": "fpi-futurepharma",
+      "employer": "Future Pharmaceutical Industries",
+      "status": "disabled",
+      "reason": "The page lists vacancies but no posting dates or per-vacancy canonical links, so their age cannot be shown or filtered.",
+      "count": 0
+    },
+    {
+      "id": "aug-pharma",
+      "employer": "AUG Pharma",
+      "status": "disabled",
+      "reason": "The page has two open-position announcements but no posting dates or per-vacancy links, so their age cannot be shown or filtered.",
+      "count": 0
+    },
+    {
+      "id": "elixir-pharma",
+      "employer": "Elixir Pharma",
+      "status": "disabled",
+      "reason": "The page shows four role titles and locations but no posting dates or per-vacancy links; the age cannot be shown or filtered.",
+      "count": 0
+    },
+    {
+      "id": "misr-pharmacies",
+      "employer": "Misr Pharmacies",
+      "status": "disabled",
+      "reason": "The careers page contains only contact details, not role-specific openings.",
+      "count": 0
+    },
+    {
+      "id": "eipico",
+      "employer": "EIPICO",
+      "status": "disabled",
+      "reason": "The official careers page stated that there are no jobs available now.",
       "count": 0
     }
   ],
@@ -228,6 +325,21 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8877919",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Territory Manager - Cairo/Giza",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-13",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Territory Manager for Delta East (Sharkia – Dakahlia ), you will…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8877919-territory-manager-cairo-giza",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "delmar-attalla:848708000002849193",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -286,6 +398,66 @@
       "category": "pharmacy_adjacent",
       "url": "https://apply.workable.com/eva-pharma/j/25778DF95D/",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8838528",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Internal Audit Lead",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-03",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing Lead the delivery of assigned internal audit engagements under the…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8838528-internal-audit-lead",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8838713",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Legal Affairs Manager",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-03",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As Legal Affairs Lead, you will play a key role in managing the…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8838713-legal-affairs-manager",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8839081",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Alex Center",
+      "location": "Alexandria, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-03",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8839081-medical-representative-alex-center",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8839100",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Ismailia/Suez - M1",
+      "location": "Ismailia, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-03",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8839100-medical-representative-ismailia-suez-m1",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "delmar-attalla:848708000002741161",
@@ -438,6 +610,21 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8794420",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Commercial Outsourcing Project Manager",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-11-25",
+      "excerpt": "Commercial Outsourcing Project Manager TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is empowered to make an impact. Ready To Take the Lead & Leave Your Mark! Job Purpose Manage Key Strategic commercial projects and key-account operations,…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8794420-commercial-outsourcing-project-manager",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "delmar-attalla:848708000002696130",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -451,6 +638,36 @@
       "category": "pharmacy",
       "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002696130",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8787159",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Alex East",
+      "location": "Alexandria, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-11-24",
+      "excerpt": "RANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8787159-medical-representative-alex-east",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8787293",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Nasr City",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-11-24",
+      "excerpt": "RANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8787293-medical-representative-nasr-city",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "delmar-attalla:848708000002657001",
@@ -648,6 +865,21 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8656090",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - October/ Zayed",
+      "location": "Sixth of October, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-11-03",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8656090-medical-representative-october-zayed",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "delmar-attalla:848708000002525061",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -753,6 +985,36 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8634077",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Alex West",
+      "location": "Alexandria, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-29",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8634077-medical-representative-alex-west",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8631607",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Export Director",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-28",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As Export Director , you will lead our export strategy, unlock new…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8631607-export-director",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "tsk-egypt:612334000008170006",
       "source_id": "tsk-egypt",
       "employer": "TSK Global",
@@ -766,6 +1028,21 @@
       "category": "other",
       "url": "https://tsk-egypt.zohorecruit.com/jobs/Careers/612334000008170006",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8630222",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Legal Affairs Manager",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-28",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As Legal Affairs Manager, you will play a key role in managing the…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8630222-legal-affairs-manager",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "eva-pharma:A7B383F7AA",
@@ -826,6 +1103,51 @@
       "category": "other",
       "url": "https://purexhc.zohorecruit.com/jobs/Careers/797688000002732081",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8611752",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative",
+      "location": "New Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-25",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8611752-medical-representative",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8611751",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Nasr city",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-25",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8611751-medical-representative-nasr-city",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8611825",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Nasr City",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-25",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8611825-medical-representative-nasr-city",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "purex-healthcare:797688000002732096",
@@ -903,6 +1225,81 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8578558",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Territory Manager - Cairo East",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-20",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Territory Manager for Cairo East, you will take a leading role in…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8578558-territory-manager-cairo-east",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8570856",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "In-Process Control (IPC) Specialist",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-19",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Quality Assurance – In-Process Control (IPC) Specialist , you will…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8570856-in-process-control-ipc-specialist",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8569993",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Dakahlia Center",
+      "location": "Mansoura, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-19",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8569993-medical-representative-dakahlia-center",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8569936",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Nasr City",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-19",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8569936-medical-representative-nasr-city",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8569825",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - New Cairo",
+      "location": "New Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-19",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8569825-medical-representative-new-cairo",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "delmar-attalla:848708000002369278",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -978,6 +1375,21 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8565427",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Internal Audit Lead",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-18",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing Lead the delivery of assigned internal audit engagements under the…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8565427-internal-audit-lead",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "purex-healthcare:797688000002717002",
       "source_id": "purex-healthcare",
       "employer": "Purex Health Care",
@@ -1006,6 +1418,21 @@
       "category": "other",
       "url": "https://apply.workable.com/eva-pharma/j/B32A6C9CA0/",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8545998",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Oracle Fusion Technical Consultant",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-14",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As an Oracle Fusion Technical Consultant , you will be responsible for…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8545998-oracle-fusion-technical-consultant",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "eva-pharma:4643A10112",
@@ -1038,6 +1465,51 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8540711",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Sharkia (Zagazig )",
+      "location": "Zaqazeq, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-13",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8540711-medical-representative-sharkia-zagazig",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8540808",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Sharkia (Zagazig)",
+      "location": "Zaqazeq, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-13",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8540808-medical-representative-sharkia-zagazig",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8540836",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Sohag",
+      "location": "Sohag, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-13",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8540836-medical-representative-sohag",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "delmar-attalla:848708000002502026",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -1068,6 +1540,81 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8504429",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Maadi & Helwan",
+      "location": "El Maadi, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-06",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8504429-medical-representative-maadi-helwan",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8505130",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Mansoura Center",
+      "location": "Mansoura, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-06",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8505130-medical-representative-mansoura-center",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8504489",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Nasr City",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-06",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8504489-medical-representative-nasr-city",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8503187",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Shubra",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-06",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8503187-medical-representative-shubra",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8503869",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Shubra",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-06",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8503869-medical-representative-shubra",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "eva-pharma:3981801EF3",
       "source_id": "eva-pharma",
       "employer": "Eva Pharma",
@@ -1081,6 +1628,36 @@
       "category": "other",
       "url": "https://apply.workable.com/eva-pharma/j/3981801EF3/",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8498816",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Senior Financial Analyst",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-05",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Senior Financial Analyst , you will turn financial and operational…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8498816-senior-financial-analyst",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8495596",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Talent Management & Engagement Lead",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-10-04",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing We are looking for a Talent Management & Engagement Lead , who can turn…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8495596-talent-management-engagement-lead",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "delmar-attalla:848708000001719103",
@@ -1128,6 +1705,21 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8440706",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Marketing Manager",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-09-23",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As Marketing Manager , you will play a pivotal role in building the next…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8440706-marketing-manager",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "eva-pharma:7A020AD5AC",
       "source_id": "eva-pharma",
       "employer": "Eva Pharma",
@@ -1141,6 +1733,36 @@
       "category": "pharmacy_adjacent",
       "url": "https://apply.workable.com/eva-pharma/j/7A020AD5AC/",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8413579",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Brand Manager",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-09-21",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing We are seeking a high-energy, consumer-centric Brand Manager to take…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8413579-brand-manager",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8413855",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "R&D Specialist",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-09-21",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing At Macro Group, we believe innovation starts with curiosity and…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8413855-r-d-specialist",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "eva-pharma:007367C23A",
@@ -1158,6 +1780,36 @@
       "first_seen": "2026-12-16"
     },
     {
+      "id": "macro-group:8390480",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Nasr City",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-09-16",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8390480-medical-representative-nasr-city",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8390006",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - October / Zayed",
+      "location": "Sixth of October, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-09-16",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8390006-medical-representative-october-zayed",
+      "first_seen": "2026-12-17"
+    },
+    {
       "id": "eva-pharma:DB1425CB5C",
       "source_id": "eva-pharma",
       "employer": "Eva Pharma",
@@ -1171,6 +1823,21 @@
       "category": "pharmacy_adjacent",
       "url": "https://apply.workable.com/eva-pharma/j/DB1425CB5C/",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8390702",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Territory Manager - Cairo/Giza",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-09-16",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Territory Manager for Cairo & Giza, you will take a leading role in…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8390702-territory-manager-cairo-giza",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "eva-pharma:1E4DA79E92",
@@ -1201,6 +1868,36 @@
       "category": "other",
       "url": "https://purexhc.zohorecruit.com/jobs/Careers/797688000002640403",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8372688",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "HR Operations Lead",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-09-14",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As HR Operations Lead , you will transform and revamp Macro’s…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8372688-hr-operations-lead",
+      "first_seen": "2026-12-17"
+    },
+    {
+      "id": "macro-group:8369532",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Medical Representative - Nasr City",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-09-13",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
+      "category": "pharmacy_adjacent",
+      "url": "https://career.macro-egy.com/jobs/8369532-medical-representative-nasr-city",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "eva-pharma:EF8002B7FF",
@@ -1261,6 +1958,21 @@
       "category": "pharmacy_adjacent",
       "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002111712",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "macro-group:8293148",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Territory Manager - Delta East (Sharkia – Dakahlia )",
+      "location": "Mansoura, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-08-31",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Territory Manager for Delta East (Sharkia – Dakahlia – Damietta –…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8293148-territory-manager-delta-east-sharkia-dakahlia",
+      "first_seen": "2026-12-17"
     },
     {
       "id": "eva-pharma:8788F13DB5",
