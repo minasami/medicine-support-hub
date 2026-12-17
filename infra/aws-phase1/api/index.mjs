@@ -10,7 +10,7 @@ let tok = null, tokAt = 0;
 const token = async () => { if (!tok || Date.now() - tokAt > 600000) { tok = await signer.getAuthToken(); tokAt = Date.now(); } return tok; };
 // One connection per execution environment, closed after 60s idle, so warm requests still skip TLS + auth without holding a slot forever.
 // Every wait is bounded so a starved database fails the request in seconds instead of holding it for the full 15s API Gateway limit.
-const pool = new pg.Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: process.env.DB_USER, password: token, ssl: { rejectUnauthorized: false }, max: 1, idleTimeoutMillis: 60000, keepAlive: true, connectionTimeoutMillis: 3000, query_timeout: 7000, statement_timeout: 6000, options: '-c statement_timeout=6000 -c idle_in_transaction_session_timeout=15000' });
+const pool = new pg.Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: process.env.DB_USER, password: token, ssl: { rejectUnauthorized: false }, max: 1, idleTimeoutMillis: 60000, keepAlive: true, connectionTimeoutMillis: 9000, query_timeout: 7000, statement_timeout: 6000, options: '-c statement_timeout=6000 -c idle_in_transaction_session_timeout=15000' });
 pool.on('error', e => console.error('pg pool error', e.message));
 // Connect on first use, not at init: the response cache is consulted first, so a cache hit never opens a Postgres connection.
 // A failed attempt is forgotten so the next request retries instead of inheriting a dead promise.
