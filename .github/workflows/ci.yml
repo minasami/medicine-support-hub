@@ -209,7 +209,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build packaged web assets
         env:
-          BASE_PATH: ./
+          # Same base as the packaged AAB (scripts/build-android-bundle.mjs): root-absolute asset
+          # URLs, so a full document load at a nested path still finds the entry script.
+          BASE_PATH: /
           VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
           VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
           VITE_APPWRITE_DATABASE_ID: medicine_support_hub
@@ -264,7 +266,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build packaged web assets
         env:
-          BASE_PATH: ./
+          # Same base as the packaged AAB (scripts/build-android-bundle.mjs): root-absolute asset
+          # URLs, so a full document load at a nested path still finds the entry script.
+          BASE_PATH: /
           VITE_APPWRITE_ENDPOINT: https://appwrite.medicinesupport.app/v1
           VITE_APPWRITE_PROJECT_ID: 6a54ac3a00272c02d6e0
           VITE_APPWRITE_DATABASE_ID: medicine_support_hub

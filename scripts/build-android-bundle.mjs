@@ -67,10 +67,18 @@ Then re-run: pnpm mobile:build:android
 
 console.log("Starting Android Release App Bundle (.aab) build...");
 
-console.log("Building web application with BASE_PATH=./ for Capacitor assets...");
+// Root-absolute asset URLs, not relative ones. The WebView is a full document at whatever path the app
+// is on, and it reloads itself at nested paths: /auth/callback after the Google sign-in returns through
+// the app scheme, and /medicines/123 when Android restores the WebView. With BASE_PATH="./" the packaged
+// index.html asked for ./assets/index-*.js, which at /auth/callback resolves to /auth/assets/index-*.js -
+// not in the bundle. Capacitor's local server answers unknown paths with index.html, so the entry module
+// never parsed, React never mounted and the boot screen fell through to "Something went wrong loading the
+// app." BASE_PATH="/" resolves every asset from the app origin root at any depth, and matches what the
+// website build already emits.
+console.log("Building web application with BASE_PATH=/ for Capacitor assets...");
 execSync("pnpm run build", {
   stdio: "inherit",
-  env: { ...process.env, BASE_PATH: "./" },
+  env: { ...process.env, BASE_PATH: "/" },
 });
 
 console.log("Syncing Capacitor Android...");
