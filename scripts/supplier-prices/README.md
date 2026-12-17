@@ -92,3 +92,19 @@ The supplier sees the match report, not a black hole.
 Two blocks, always two blocks, never merged into one number. The comparison is the
 product: the pharmacist sees what the Authority says the pack costs and what this
 supplier charges for it.
+
+## Why the Authority's price is per product, by hand
+
+The Egyptian Drug Authority publishes no consolidated price list. Its databases page lists twelve tools and
+none of them is a price list; its periodic lists, committee decisions and decision 480/2026 (Official Gazette
+210, 23 Sep 2026) carry rules, not prices; the pricing gate is company login only. The one official
+per-product price is inside EDDB, the registered-drugs search: each product's detail page has a Packages
+table with Pack and Price, and a Pricing Status field.
+
+EDDB requires a two-character image captcha on every search submit, has no API, no export and no bulk
+download. Reading 85,920 prices would mean solving that captcha 85,920 times. We do not do that, and
+nothing here automates around it. That is the whole reason the supplier path exists: a supplier hands over
+their own list, which is the only price source that scales.
+
+So reference prices arrive one product at a time, read by a person, with the retrieval timestamp recorded on
+the row. infra/aws-pharmalink/migrations/052-reference-price-seed.sql is the first four.

@@ -173,6 +173,9 @@ Resources:
   PublicJobs:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'GET /pharmalink/public/jobs', AuthorizationType: NONE, Target: !Sub 'integrations/${Integration}'}
+  PublicPrices:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /pharmalink/public/prices', AuthorizationType: NONE, Target: !Sub 'integrations/${Integration}'}
   MyCompanies:
     Type: AWS::ApiGatewayV2::Route
     Properties:

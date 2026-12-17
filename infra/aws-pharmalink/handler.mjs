@@ -72,6 +72,22 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
       return response(500, { error: 'Request failed' });
     } finally { db.release(); }
   }
+  // The second route a signed-out visitor may read: one product's reference price and supplier offers.
+  // It answers before withActor, so no token is needed, and the database function returns display fields
+  // only - no source URLs, no supplier contacts, no list ids, no other products.
+  if (event.routeKey === 'GET /pharmalink/public/prices') {
+    const medicineId = event.queryStringParameters?.medicine_id ?? '';
+    if (typeof medicineId !== 'string' || !medicineId.trim() || medicineId.length > 120) {
+      return response(400, { error: 'medicine_id is required' });
+    }
+    const db = await pool.connect();
+    try {
+      const { rows } = await db.query('SELECT pharmalink.public_price_comparison($1) AS data', [medicineId.trim()]);
+      return response(200, { data: rows[0].data });
+    } catch {
+      return response(500, { error: 'Request failed' });
+    } finally { db.release(); }
+  }
   try {
     return await withActor(pool, event, async (db, actor) => {
       const recruit = company => requireModuleRole(db, company, 'pharmalink', ['recruiter']);
