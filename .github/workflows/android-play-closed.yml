@@ -143,16 +143,42 @@ jobs:
       - name: Install npm dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Ask Play which versionCode is next
+        id: play_version
+        env:
+          PLAY_SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PACKAGE_NAME: com.medicinesupporthub.app
+        run: |
+          set -euo pipefail
+          # The number has to come from Play, not from android/app/build.gradle. The repository copy drifts for
+          # reasons this workflow does not control - an upload from Android Studio, a push that failed, a
+          # cancelled run, a re-run of an old commit - and Play then answers "Version code N has already been
+          # used", which is how release #73 died while main still said 62. Play's record cannot drift from Play.
+          if [ -z "${PLAY_SA:-}" ]; then
+            # No service account means the upload gate below soft-skips, so there is no number to collide with.
+            echo "next_version_code=" >> "$GITHUB_OUTPUT"
+            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON is not set; leaving versionCode to the repository copy."
+            exit 0
+          fi
+          printf '%s' "$PLAY_SA" > "$RUNNER_TEMP/play-service-account.json"
+          HIGHEST=$(node scripts/play-latest-version-code.mjs --package "$PACKAGE_NAME" --service-account "$RUNNER_TEMP/play-service-account.json")
+          NEXT=$((HIGHEST + 1))
+          echo "Play has accepted up to versionCode ${HIGHEST}; this build uses ${NEXT}."
+          echo "next_version_code=${NEXT}" >> "$GITHUB_OUTPUT"
+
       - name: Bump versionCode / versionName
         id: bump
         env:
           VERSION_CODE: ${{ github.event.inputs.version_code }}
           VERSION_NAME: ${{ github.event.inputs.version_name }}
+          NEXT_VERSION_CODE: ${{ steps.play_version.outputs.next_version_code }}
         run: |
           set -euo pipefail
           ARGS=()
           if [ -n "${VERSION_CODE}" ]; then
             ARGS+=(--version-code "${VERSION_CODE}")
+          elif [ -n "${NEXT_VERSION_CODE:-}" ]; then
+            ARGS+=(--version-code "${NEXT_VERSION_CODE}")
           fi
           if [ -n "${VERSION_NAME}" ]; then
             ARGS+=(--version-name "${VERSION_NAME}")
@@ -170,6 +196,23 @@ jobs:
             echo "- **versionName:** \`$VN\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Record the version in the repository
+        env:
+          VERSION_NAME: ${{ steps.bump.outputs.version_name }}
+          VERSION_CODE: ${{ steps.bump.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- android/app/build.gradle; then
+            echo "No version file changes to commit."
+            exit 0
+          fi
+          git add android/app/build.gradle
+          git commit -m "chore(android): bump to ${VERSION_NAME} (${VERSION_CODE}) [skip ci]"
+          # Before the build rather than after the upload, and not continue-on-error: a run that cannot record
+          # the number it is about to ship has to fail here, not leave the next run to recompute it.
+          git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Decode upload keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -406,40 +449,3 @@ jobs:
           echo "- **Package:** \`${PACKAGE_NAME}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Release:** ${VERSION_NAME} (${VERSION_CODE})" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Play Console account:** octoberservice1@gmail.com" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Commit version bump (after successful upload)
-        if: |
-          (steps.uploaded_ok.outputs.uploaded == 'true')
-          && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        continue-on-error: true
-        env:
-          VERSION_NAME: ${{ steps.bump.outputs.version_name }}
-          VERSION_CODE: ${{ steps.bump.outputs.version_code }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          if git diff --quiet -- android/app/build.gradle; then
-            echo "No version file changes to commit."
-            exit 0
-          fi
-
-          git add android/app/build.gradle
-          git commit -m "chore(android): bump to ${VERSION_NAME} (${VERSION_CODE}) [skip ci]"
-
-          BRANCH="${GITHUB_REF_NAME}"
-          echo "Attempting to push version bump to origin/${BRANCH} ..."
-          if git push origin "HEAD:${BRANCH}"; then
-            echo "Version bump committed and pushed to ${BRANCH}."
-            echo "### Version commit" >> "$GITHUB_STEP_SUMMARY"
-            echo "Pushed bump to \`${BRANCH}\`." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::Could not push version bump (branch may be protected). Apply manually:"
-            echo "  versionCode ${VERSION_CODE}"
-            echo "  versionName \"${VERSION_NAME}\""
-            echo "### Version commit" >> "$GITHUB_STEP_SUMMARY"
-            echo "**Push skipped** (protected branch or missing write access)." >> "$GITHUB_STEP_SUMMARY"
-            echo "Set \`android/app/build.gradle\` to **versionCode ${VERSION_CODE}** / **versionName \"${VERSION_NAME}\"** before the next release." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
