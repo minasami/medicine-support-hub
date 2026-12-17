@@ -31,7 +31,7 @@
     "test:pwa": "node --experimental-strip-types --test apps/web/src/lib/notification-center-state.test.ts",
     "test:appwrite-auth": "node --experimental-strip-types --test apps/web/src/lib/appwrite-auth-source.test.ts",
     "test:backend-availability": "node --experimental-strip-types --test apps/web/src/lib/backend-availability.test.ts",
-    "test:oauth": "node --experimental-strip-types --test apps/web/src/lib/oauth-link.test.ts apps/web/src/lib/oauth-callback.test.ts apps/web/src/lib/appwrite-auth-source.test.ts",
+    "test:oauth": "node --experimental-strip-types --test apps/web/src/lib/oauth-link.test.ts apps/web/src/lib/oauth-callback.test.ts apps/web/src/lib/appwrite-auth-source.test.ts apps/web/src/lib/auth-adapter/hosted-redirect.test.ts",
     "test:careers-alerts": "node --experimental-strip-types --test scripts/careers-alerts/lib.test.ts",
     "test:careers": "node --experimental-strip-types --test apps/web/src/lib/careers/programs.test.ts apps/web/src/lib/careers/app-links.test.ts apps/web/src/lib/careers/careers-alerts.test.ts",
     "test:marketplace": "node --experimental-strip-types --test apps/web/src/lib/marketplace/rules.test.ts scripts/tests/marketplace-service.test.mjs",

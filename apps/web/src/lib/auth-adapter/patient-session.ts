@@ -102,6 +102,16 @@ export function callbackRedirectUri(origin: string): string {
   return `${origin.replace(/\/+$/, "")}/auth/callback`;
 }
 
+/**
+ * The redirect_uri a hosted-UI sign-in uses, and must repeat when the code comes back. On native the sign-in
+ * leaves the WebView for a Custom Tab and returns through the app scheme; on the web it returns to this
+ * origin's callback path. Cognito refuses the exchange unless the token request sends the same value the
+ * authorize request did, so both halves call this one function rather than each deciding for itself.
+ */
+export function hostedRedirectUri(origin: string, native: boolean, nativeRedirectUri: string): string {
+  return native ? nativeRedirectUri : callbackRedirectUri(origin);
+}
+
 /** What the hosted UI put on the callback URL: a code, an error, or neither. Never trusted beyond this. */
 export function parseCallbackParams(search: string): { code?: string; error?: string; state?: string } {
   const params = new URLSearchParams(search.startsWith("?") ? search : `?${search}`);

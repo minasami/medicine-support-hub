@@ -39,7 +39,7 @@ import { fetchCompanyDirectoryPage } from "./company-directory";
 import { backendFor } from "./aws-phase2/backends";
 import { profilesShimViaAws, saveSignupDisplayName } from "./aws-phase2/profiles";
 import { authBackend, authSession } from "./auth-adapter";
-import { AUTH_UNAVAILABLE, authUnavailableError, callbackRedirectUri, clearOAuthState, cognitoUnavailableError, deliverySent, deliveryUnavailableError, mirrorFromCognitoUser, newOAuthState, readOAuthState, resetMode, saveOAuthState, sessionSource, signInRoute, stateMatches } from "./auth-adapter/patient-session";
+import { AUTH_UNAVAILABLE, authUnavailableError, clearOAuthState, cognitoUnavailableError, deliverySent, deliveryUnavailableError, hostedRedirectUri, mirrorFromCognitoUser, newOAuthState, readOAuthState, resetMode, saveOAuthState, sessionSource, signInRoute, stateMatches } from "./auth-adapter/patient-session";
 import { useEffect, useState, useMemo, createContext, useContext, useRef } from "react";
 import { Client, Account as AppwriteAccount, Databases as AppwriteDatabases, Query as AppwriteQuery, ID as AppwriteID, OAuthProvider, Permission, Role } from "appwrite";
 import { rememberAuthDestination, safeInternalPath } from "@/lib/auth-return";
@@ -1599,7 +1599,11 @@ export function PatientAuthProvider({
     const expected = readOAuthState(oauthStateStorage);
     clearOAuthState(oauthStateStorage);
     if (!stateMatches(expected, state)) throw new Error("oauth_state_mismatch");
-    const who = await authSession.completeHostedSignIn(code, callbackRedirectUri(window.location.origin));
+    // Cognito requires the token request to repeat the redirect_uri the authorize request used. On native that is
+    // the app scheme, not this page's origin (the WebView's local origin), so the exchange asks the same question
+    // signInWithGoogle asked.
+    const redirectUri = hostedRedirectUri(window.location.origin, isNativePlatform(), NATIVE_COGNITO_REDIRECT_URI);
+    const who = await authSession.completeHostedSignIn(code, redirectUri);
     const next = mirrorFromCognitoUser(who);
     applySession(next);
     return next;
@@ -1617,9 +1621,7 @@ export function PatientAuthProvider({
         // Native: Google rejects a WebView user agent, so open the hosted UI in a Custom
         // Tab and let the app scheme bring the code back to the listener in bootstrap().
         const native = isNativePlatform();
-        const redirectUri = native
-          ? NATIVE_COGNITO_REDIRECT_URI
-          : callbackRedirectUri(window.location.origin);
+        const redirectUri = hostedRedirectUri(window.location.origin, native, NATIVE_COGNITO_REDIRECT_URI);
         const hostedUrl = authSession.hostedSignInUrl(redirectUri, state, "Google");
         if (native) {
           const { Browser } = await import("@capacitor/browser");
