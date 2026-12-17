@@ -81,8 +81,10 @@ jobs:
           echo "FILES_RESOLVED=$LIST" >> "$GITHUB_ENV"
           node build.mjs $LIST
 
+      # Always uploaded, dry run or not: the code carries the SQL, so a dry run of a new file set has to
+      # run the zip that was just built. Only the payload decides whether anything is written - a dry run
+      # invokes with {"dryRun":true} and the runner opens no transaction it would keep.
       - name: Upload the runner code
-        if: inputs.confirm == 'APPLY'
         run: |
           set -euo pipefail
           aws lambda update-function-code --function-name "$FUNCTION_NAME" \
