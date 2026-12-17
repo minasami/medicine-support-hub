@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import { authSession } from "@/lib/auth-adapter";
+
 import { CircleExclamationPoint, ArrowLeft, Share2, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -821,13 +822,25 @@ function ReferenceAndSupplierPrices({ productId }: { productId: string }) {
     if (!base) return;
     (async () => {
       try {
-        const token = await authSession.getToken();
-        if (!token) return;
-        const response = await fetch(`${base.replace(/\/$/, "")}/pharmalink/prices/comparison?medicine_id=${encodeURIComponent(productId)}`, {
-          headers: { Authorization: `Bearer ${token}` },
+        // Signed-out read first: the public route returns exactly the two blocks below and nothing else, so a
+        // pharmacist with no account sees the reference price too. No token is sent.
+        const root = base.replace(/\/$/, "");
+        const id = encodeURIComponent(productId);
+        let response = await fetch(`${root}/pharmalink/public/prices?medicine_id=${id}`, {
           credentials: "omit",
           redirect: "error",
         });
+        // Until the public route is deployed it answers 404. Fall back to the signed-in route so an account
+        // holder keeps exactly what they see today; a visitor without one sees nothing, as today.
+        if (!response.ok) {
+          const token = await authSession.getToken();
+          if (!token) return;
+          response = await fetch(`${root}/pharmalink/prices/comparison?medicine_id=${id}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            credentials: "omit",
+            redirect: "error",
+          });
+        }
         if (!response.ok) return;
         const payload = (await response.json()).data;
         if (!cancelled && payload) setData({ reference: payload.reference ?? null, supplier_offers: payload.supplier_offers ?? [] });
