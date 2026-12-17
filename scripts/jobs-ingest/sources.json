@@ -90,20 +90,6 @@
       "listings_at_check": 41
     },
     {
-      "id": "globe-international",
-      "employer": "GLOBE International Pharmaceuticals",
-      "kind": "zoho-recruit",
-      "list_url": "https://globe-international.zohorecruit.com/jobs/Careers",
-      "job_url_template": "https://globe-international.zohorecruit.com/jobs/Careers/{id}/{slug}",
-      "robots_url": "https://globe-international.zohorecruit.com/robots.txt",
-      "robots_verdict": "allowed",
-      "robots_note": "Zoho Recruit robots explicitly allows /jobs and /jobs/*; the official Globe careers page links to this portal.",
-      "terms_verdict": "employer-owned Zoho Recruit career portal, linked from https://www.globe-international.com/pages/careers",
-      "enabled": true,
-      "checked": "2026-12-17",
-      "listings_at_check": 4
-    },
-    {
       "id": "seif-pharmacies",
       "employer": "SEIF Pharmacies",
       "employer_ar": "صيدليات سيف",
