@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-17T12:44:31.145Z",
+  "generated_at": "2026-12-18T12:38:08.937Z",
   "policy_version": 1,
   "counts": {
-    "listings": 131,
+    "listings": 128,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
-    "stale_dropped": 99,
+    "stale_dropped": 101,
     "by_category": {
-      "pharmacy": 18,
-      "pharmacy_adjacent": 61,
+      "pharmacy": 19,
+      "pharmacy_adjacent": 57,
       "other": 52
     }
   },
@@ -19,7 +19,7 @@
       "employer": "Delmar-Attalla Chain Pharmacies",
       "status": "ok",
       "reason": null,
-      "count": 35,
+      "count": 34,
       "stale_dropped": 7,
       "robots": {
         "url": "https://delmar-attalla.zohorecruit.com/robots.txt",
@@ -32,8 +32,8 @@
       "employer": "Eva Pharma",
       "status": "ok",
       "reason": null,
-      "count": 42,
-      "stale_dropped": 53,
+      "count": 40,
+      "stale_dropped": 55,
       "robots": {
         "url": "https://apply.workable.com/robots.txt",
         "allowed": true,
@@ -249,6 +249,21 @@
     }
   ],
   "jobs": [
+    {
+      "id": "delmar-attalla:848708000002857181",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Pharmacist-between-zatoon",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-15",
+      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
+      "category": "pharmacy",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002857181",
+      "first_seen": "2026-12-18"
+    },
     {
       "id": "delmar-attalla:848708000002857100",
       "source_id": "delmar-attalla",
@@ -922,21 +937,6 @@
       "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
       "category": "pharmacy",
       "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002525049",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "delmar-attalla:848708000002525136",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "مندوب توصيل -فيصل",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-11-01",
-      "excerpt": ". توصيل الطلبات استلام الطلبات من الصيدلية والتأكد من مطابقتها للفواتير. توصيل الطلبات إلى العملاء في الوقت المحدد. التأكد من تسليم الطلبات بشكل صحيح وآمن. . التعامل مع العملاء التعامل مع العملاء بأسلوب مهذب واحترافي. تحصيل قيمة الطلبات عند التسليم (إن وجدت). الرد على استفسارات العملاء البسيطة أو…",
-      "category": "pharmacy_adjacent",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002525136",
       "first_seen": "2026-12-16"
     },
     {
@@ -1945,21 +1945,6 @@
       "first_seen": "2026-12-16"
     },
     {
-      "id": "delmar-attalla:848708000002111712",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "مندوب توصيل -شيراتون",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-09-08",
-      "excerpt": ". توصيل الطلبات استلام الطلبات من الصيدلية والتأكد من مطابقتها للفواتير. توصيل الطلبات إلى العملاء في الوقت المحدد. التأكد من تسليم الطلبات بشكل صحيح وآمن. . التعامل مع العملاء التعامل مع العملاء بأسلوب مهذب واحترافي. تحصيل قيمة الطلبات عند التسليم (إن وجدت). الرد على استفسارات العملاء البسيطة أو…",
-      "category": "pharmacy_adjacent",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002111712",
-      "first_seen": "2026-12-16"
-    },
-    {
       "id": "macro-group:8293148",
       "source_id": "macro-group",
       "employer": "Macro Group",
@@ -2182,36 +2167,6 @@
       "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for health and well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary We…",
       "category": "pharmacy_adjacent",
       "url": "https://apply.workable.com/eva-pharma/j/25D1F8F706/",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "eva-pharma:B85A49A4CC",
-      "source_id": "eva-pharma",
-      "employer": "Eva Pharma",
-      "employer_ar": "إيفا فارما",
-      "title": "Quality Assurance Specialist",
-      "location": "10th of Ramadan City, Al-Sharqia Governorate, Egypt",
-      "employment_type": "Full-time",
-      "experience": "Entry level",
-      "posted_at": "2026-06-21",
-      "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for Health and well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary We…",
-      "category": "pharmacy_adjacent",
-      "url": "https://apply.workable.com/eva-pharma/j/B85A49A4CC/",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "eva-pharma:3357EEC1C9",
-      "source_id": "eva-pharma",
-      "employer": "Eva Pharma",
-      "employer_ar": "إيفا فارما",
-      "title": "Quality Compliance Section Head",
-      "location": "Giza, El Omraniya, Egypt",
-      "employment_type": null,
-      "experience": "Mid-Senior level",
-      "posted_at": "2026-06-21",
-      "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for Health and well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary We…",
-      "category": "pharmacy_adjacent",
-      "url": "https://apply.workable.com/eva-pharma/j/3357EEC1C9/",
       "first_seen": "2026-12-16"
     }
   ]
