@@ -28,6 +28,7 @@
     "mood:review:rows": "node scripts/mood-research/build-review-rows.mjs",
     "mood:review:import": "node scripts/mood-research/import-reviewed-claims.mjs",
     "mood:research:dry": "node --experimental-strip-types scripts/mood-research/ingest-label-psychiatric.mjs",
+    "test:sitemap": "node --experimental-strip-types --test scripts/tests/seo-site-origin.test.mjs",
     "test:emergency": "node --experimental-strip-types --test apps/web/src/lib/emergency/directory.test.ts apps/web/src/lib/emergency/bundle-gate.test.ts",
     "test:pwa": "node --experimental-strip-types --test apps/web/src/lib/notification-center-state.test.ts",
     "test:appwrite-auth": "node --experimental-strip-types --test apps/web/src/lib/appwrite-auth-source.test.ts",

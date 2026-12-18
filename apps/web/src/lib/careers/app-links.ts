@@ -3,7 +3,7 @@
  * run under `node --experimental-strip-types --test`.
  */
 export const ANDROID_PACKAGE_ID = "com.medicinesupporthub.app";
-export const SITE_ORIGIN = "https://medicinesupport.app";
+export const SITE_ORIGIN = "https://medshub.tech";
 export const CAREERS_PATH = "/careers-ai";
 export const CAREERS_CAMPAIGN = { utm_source: "linkedin", utm_campaign: "careers-ai" } as const;
 /** Attribution for installs that start from the on-site banner (not LinkedIn). */

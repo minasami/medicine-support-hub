@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { arCountTotal, WEB_BANNER_CAMPAIGN, arOpportunityCount, arOpportunityNoun, androidIntentLink, careersShareLink, detectPlatform, mapCareersPath, playStoreLink, referrerTargetsCareers } from "./app-links.ts";
 
 test("share link is the canonical careers URL with LinkedIn UTM", () => {
-  assert.equal(careersShareLink(), "https://medicinesupport.app/careers-ai?utm_source=linkedin&utm_campaign=careers-ai");
+  assert.equal(careersShareLink(), "https://medshub.tech/careers-ai?utm_source=linkedin&utm_campaign=careers-ai");
 });
 
 test("play link carries package id and encoded referrer", () => {
@@ -18,7 +18,7 @@ test("play link carries package id and encoded referrer", () => {
 
 test("intent link opens app at /careers-ai with Play fallback", () => {
   const l = androidIntentLink();
-  assert.ok(l.startsWith("intent://medicinesupport.app/careers-ai#Intent;scheme=https;package=com.medicinesupporthub.app;"));
+  assert.ok(l.startsWith("intent://medshub.tech/careers-ai#Intent;scheme=https;package=com.medicinesupporthub.app;"));
   const fb = decodeURIComponent(l.match(/S\.browser_fallback_url=([^;]+)/)![1]);
   assert.equal(fb, playStoreLink(WEB_BANNER_CAMPAIGN));
   assert.ok(l.endsWith(";end"));

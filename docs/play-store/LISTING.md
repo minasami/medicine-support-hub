@@ -1,9 +1,9 @@
 # Google Play — MedS Hub (draft)
 
 Package: `com.medicinesupporthub.app`
-Privacy: https://medicinesupport.app/privacy
+Privacy: https://medshub.tech/privacy
 Contact: minasamitawfiksaad@gmail.com
-Website: https://medicinesupport.app
+Website: https://medshub.tech
 
 ## English
 
@@ -19,7 +19,7 @@ What you can do
 • Search a large Egyptian medicine catalog with pricing context
 • Open company profiles and product portfolios
 • Use scan / POS-oriented workflows on mobile
-• Access the same live platform as medicinesupport.app
+• Access the same live platform as medshub.tech
 
 This app is for information and operations support. It is not a substitute for professional medical advice, diagnosis, or treatment. Always follow a licensed healthcare professional and official product labeling.
 
@@ -37,7 +37,7 @@ This app is for information and operations support. It is not a substitute for p
 • البحث في كتالوج كبير للأدوية المصرية مع سياق أسعار
 • فتح ملفات الشركات ومحافظ المنتجات
 • استخدام تدفقات المسح / نقاط البيع على الموبايل
-• الوصول لنفس المنصة الحية على medicinesupport.app
+• الوصول لنفس المنصة الحية على medshub.tech
 
 هذا التطبيق للمعلومات والدعم التشغيلي. وهو ليس بديلاً عن الاستشارة الطبية المتخصصة أو التشخيص أو العلاج. اتبع دائماً تعليمات المختصين الصحيين المرخّصين ونشرة المنتج الرسمية.
 
