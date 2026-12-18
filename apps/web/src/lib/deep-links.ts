@@ -1,6 +1,7 @@
 /**
  * App Links / universal links → in-app navigation.
- * Replaces Firebase Dynamic Links with Appwrite Sites / medicinesupport.app URLs.
+ * Replaces Firebase Dynamic Links with App Links on medshub.tech (primary) and medicinesupport.app
+ * (still claimed while the old host serves the same deployment).
  *
  * Routes:
  *   /drug/:canonicalId  → medicine detail (canonical)
@@ -10,6 +11,7 @@
 import { Capacitor } from "@capacitor/core";
 import { App as CapApp } from "@capacitor/app";
 import { mapCareersPath, referrerTargetsCareers } from "@/lib/careers/app-links";
+import { isSiteHost } from "./app-link-hosts";
 import { publicSiteOrigin } from "./public-site";
 
 export {
@@ -25,13 +27,7 @@ export {
 export function mapDeepLinkToPath(url: string): string | null {
   try {
     const u = new URL(url, publicSiteOrigin());
-    const hostOk =
-      u.hostname === "medicinesupport.app" ||
-      u.hostname.endsWith(".medicinesupport.app") ||
-      u.hostname.includes("appwrite") ||
-      u.hostname === "localhost" ||
-      u.hostname === "app.medicinesupport.local" ||
-      u.hostname.endsWith(".local");
+    const hostOk = isSiteHost(u.hostname);
     if (!hostOk && Capacitor.isNativePlatform()) {
       // Still allow path-shaped app links if scheme is https and path matches
       if (!/^\/(drug|rx|invite|medicines|medicine|catalog|careers-ai)\b/.test(u.pathname)) {

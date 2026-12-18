@@ -32,11 +32,20 @@ export async function clearSessionBeforeOAuthSignIn(account: MinimalAccount): Pr
 
 export const LINK_QUERY = "link";
 
-/** Fixed production origin. Native builds always use this (never capacitor:// or localhost). */
-export const PRODUCTION_ORIGIN = "https://medicinesupport.app";
+/**
+ * Fixed production origin. Native builds always use this (never capacitor:// or localhost).
+ * medshub.tech is the primary domain; medicinesupport.app still serves the same deployment while it
+ * is being retired, so both stay usable, but everything the app emits points at the primary.
+ */
+export const PRODUCTION_ORIGIN = "https://medshub.tech";
 
-/** Real hosted origins: production and the Appwrite Sites staging preview (docs/APPWRITE_FEATURE_PREVIEW.md). */
-export const ALLOWED_SITE_ORIGINS = ["https://medicinesupport.app", "https://ms.appwrite.network"] as const;
+/** Real hosted origins: production (apex and www) and the Appwrite Sites staging preview (docs/APPWRITE_FEATURE_PREVIEW.md). */
+export const ALLOWED_SITE_ORIGINS = [
+  "https://medshub.tech",
+  "https://www.medshub.tech",
+  "https://medicinesupport.app",
+  "https://ms.appwrite.network",
+] as const;
 
 /** Exact-match origin allowlist. localhost is accepted only when allowLocalhost (dev builds). */
 export function isAllowedSiteOrigin(origin: string, opts: { allowLocalhost?: boolean } = {}): boolean {
@@ -73,8 +82,8 @@ export function linkGoogleUrls(origin: string, opts: { allowLocalhost?: boolean 
 
 /** Native gate copy: linking needs the website session. [EN, AR] */
 export const NATIVE_LINK_GOOGLE_COPY = [
-  "To link Google, sign in on medicinesupport.app/account in your browser with your email and password, then tap Link Google there.",
-  "لربط Google، سجّل الدخول في medicinesupport.app/account من متصفحك ببريدك وكلمة المرور، ثم اضغط «ربط Google» هناك.",
+  "To link Google, sign in on medshub.tech/account in your browser with your email and password, then tap Link Google there.",
+  "لربط Google، سجّل الدخول في medshub.tech/account من متصفحك ببريدك وكلمة المرور، ثم اضغط «ربط Google» هناك.",
 ] as const;
 
 export type LinkStatus = "ok" | "failed" | null;

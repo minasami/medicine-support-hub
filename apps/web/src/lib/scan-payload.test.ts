@@ -72,3 +72,16 @@ test("a slash-prefixed 13-digit code stays a GTIN lookup, not a product URL", ()
   assert.equal(parsed.barcode, "6221234567890");
   assert.equal(parsed.catalogId, undefined);
 });
+
+test("medshub.tech QR payloads parse, bare host and scheme-less", () => {
+  for (const raw of [
+    "https://medshub.tech/drug/42/",
+    "https://www.medshub.tech/medicines/42",
+    "medshub.tech/drug/42",
+  ]) {
+    const parsed = parseScanPayload(raw);
+    assert.equal(parsed.kind, "url", raw);
+    assert.equal(parsed.catalogId, "42", raw);
+  }
+  assert.equal(parseScanPayload("/drug/42").catalogId, "42");
+});

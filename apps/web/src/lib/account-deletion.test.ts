@@ -47,7 +47,7 @@ test("public page names the app, developer, both paths, and the support email", 
   for (const needle of ["APP_NAME", "DEVELOPER_NAME", "PRIVACY_EMAIL", "/account", "deletionRequestMailto", "DELETED_ITEMS", "RETAINED_ITEMS", "retentionText"]) {
     assert.ok(page.includes(needle), needle);
   }
-  assert.equal(ACCOUNT_DELETION_URL, "https://medicinesupport.app/account-deletion");
+  assert.equal(ACCOUNT_DELETION_URL, "https://medshub.tech/account-deletion");
   assert.match(PRIVACY_EMAIL, /^[^@\s]+@[^@\s]+\.[a-z]+$/);
 });
 

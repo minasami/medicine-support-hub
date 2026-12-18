@@ -50,9 +50,11 @@ function readScanUrl(raw: string): URL | null {
   try {
     if (/^https?:\/\//i.test(raw)) return new URL(raw);
     if (/^\/(?:catalog|medicines|medicine|drug)\b/i.test(raw)) {
-      return new URL(raw, "https://medicinesupport.app");
+      return new URL(raw, "https://medshub.tech");
     }
-    if (/^(?:www\.)?medicinesupport\.app\//i.test(raw)) return new URL(`https://${raw}`);
+    // Both hosts: medshub.tech is primary, medicinesupport.app still serves the same site and
+    // printed QR codes on existing packs point at it.
+    if (/^(?:www\.)?(?:medshub\.tech|medicinesupport\.app)\//i.test(raw)) return new URL(`https://${raw}`);
   } catch {
     return null;
   }

@@ -12,7 +12,7 @@ export const DEVELOPER_NAME = { en: "Mina Samy Tawfik Saad", ar: "مينا سا�
  */
 export const PRIVACY_EMAIL = "minasamitawfiksaad@gmail.com";
 export const ACCOUNT_DELETION_PATH = "/account-deletion";
-export const ACCOUNT_DELETION_URL = `https://medicinesupport.app${ACCOUNT_DELETION_PATH}`;
+export const ACCOUNT_DELETION_URL = `https://medshub.tech${ACCOUNT_DELETION_PATH}`;
 export const DELETE_ACCOUNT_FUNCTION_ID = "delete-account";
 export const CONFIRM_WORD = "DELETE";
 /** Days we commit to for completing an emailed request. */

@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/lib/i18n";
 import { phase2, Phase2ApiError } from "@/lib/aws-phase2/client";
+import { publicSiteOrigin } from "@/lib/public-site";
 
 type Settings = {
   program_enabled: boolean;
@@ -88,7 +89,7 @@ export default function AffiliatePage() {
     } finally { setBusy(false); }
   }
 
-  const link = data?.partner ? `https://medicinesupport.app/r/${data.partner.code}` : "";
+  const link = data?.partner ? `${publicSiteOrigin()}/r/${data.partner.code}` : "";
   const copy = async (text: string) => {
     try { await navigator.clipboard.writeText(text); setNotice(t("Copied.", "تم النسخ.")); } catch { setNotice(text); }
   };

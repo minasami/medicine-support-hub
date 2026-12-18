@@ -3,12 +3,15 @@ import assert from "node:assert/strict";
 import {
   clearSessionBeforeOAuthSignIn,
   hasGoogleIdentity,
+  isAllowedSiteOrigin,
   linkGoogleUrls,
   OAUTH_CONFLICT_MESSAGE,
+  PRODUCTION_ORIGIN,
   readLinkStatus,
   readRecoveryParams,
   recoveryRedirectUrl,
   resetPasswordHref,
+  resolveSiteOrigin,
 } from "./oauth-link.ts";
 
 test("sign-in clears an active session first so OAuth is not treated as a link", async () => {
@@ -68,8 +71,6 @@ test("recovery params are validated", () => {
   assert.equal(readRecoveryParams("?userId=../x&secret=abcdef0123456789abcd"), null);
 });
 
-import { isAllowedSiteOrigin, resolveSiteOrigin, PRODUCTION_ORIGIN } from "./oauth-link.ts";
-
 test("origin allowlist is exact-match", () => {
   assert.ok(isAllowedSiteOrigin("https://medicinesupport.app"));
   assert.ok(isAllowedSiteOrigin("https://ms.appwrite.network/"));
@@ -101,4 +102,35 @@ test("native always resolves to production origin", () => {
   assert.equal(resolveSiteOrigin({ native: false, configured: "", current: "https://ms.appwrite.network" }), "https://ms.appwrite.network");
   assert.equal(resolveSiteOrigin({ native: false, configured: "https://evil.example", current: "https://evil.example" }), PRODUCTION_ORIGIN);
   assert.equal(resolveSiteOrigin({ native: false, current: "http://localhost:5173" }), PRODUCTION_ORIGIN);
+});
+
+test("native builds point at medshub.tech, the primary domain", () => {
+  // The app is a bundled Capacitor shell: everything it sends a user out to (OAuth, recovery,
+  // external links) resolves through PRODUCTION_ORIGIN, so this is the app's only domain pointer.
+  assert.equal(PRODUCTION_ORIGIN, "https://medshub.tech");
+  assert.equal(resolveSiteOrigin({ native: true }), "https://medshub.tech");
+  assert.equal(resolveSiteOrigin({ native: false }), "https://medshub.tech");
+  assert.equal(resolveSiteOrigin({ native: false, current: "https://medshub.tech" }), "https://medshub.tech");
+  // The old host keeps working while it still serves the same deployment.
+  assert.equal(resolveSiteOrigin({ native: false, current: "https://medicinesupport.app" }), "https://medicinesupport.app");
+  // Unknown origins fall back to the primary, never to the request origin.
+  assert.equal(resolveSiteOrigin({ native: false, current: "https://evil.example" }), "https://medshub.tech");
+});
+
+test("medshub.tech and www are allowlisted; lookalikes are not", () => {
+  assert.ok(isAllowedSiteOrigin("https://medshub.tech"));
+  assert.ok(isAllowedSiteOrigin("https://www.medshub.tech"));
+  for (const bad of [
+    "https://medshub.tech.evil.example",
+    "https://evilmedshub.tech",
+    "http://medshub.tech",
+    "https://medshub.tech/account",
+    "https://user@medshub.tech",
+  ]) {
+    assert.ok(!isAllowedSiteOrigin(bad), bad);
+  }
+  assert.deepEqual(linkGoogleUrls("https://medshub.tech/"), {
+    success: "https://medshub.tech/account?link=google-ok",
+    failure: "https://medshub.tech/account?link=google-failed",
+  });
 });
