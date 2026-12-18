@@ -9,6 +9,7 @@ import {
   type ProgramCategory,
   type ReferralEnv,
 } from "@/lib/careers/programs";
+import { LINK_STALE_AFTER_DAYS, REFERRAL_PARTNERS, linkStatus } from "@/lib/careers/referral-partners";
 import { arCountTotal, arOpportunityCount } from "@/lib/careers/app-links";
 import { CareersAlertsToggle, CareersAppBanner } from "@/components/careers-app-and-alerts";
 
@@ -188,6 +189,10 @@ export default function CareersAiPage() {
 
   function renderCard(p: CareerProgram) {
     const link = resolveProgramLink(p, REFERRAL_ENV);
+    // Referral facts come from the registry, so the link, payout line and its
+    // verification date cannot drift from what the videos and emails use.
+    const partner = REFERRAL_PARTNERS.find((x) => x.id === p.id);
+    const status = partner ? linkStatus(partner) : null;
     return (
       <li key={p.id} className="flex flex-col gap-2 rounded-lg border bg-card p-4 text-sm">
         <div className="flex items-start justify-between gap-2">
@@ -200,6 +205,7 @@ export default function CareersAiPage() {
           {row(t("Pay & referral notes", "الأجر والإحالة"), pick(p.payNotes))}
           {row(t("Available in Egypt", "متاح في مصر"), egyptLabel(p.egyptEligibility))}
           {row(t("Payout methods", "طرق الدفع"), pick(p.payoutMethods))}
+          {partner && partner.programme === "public_link" && row(t("Referral payout", "عائد الإحالة"), pick(partner.payoutTerms))}
           {row(t("Last verified", "آخر تحقق"), formatDate(p.lastVerified))}
         </dl>
         {link && (
@@ -217,6 +223,36 @@ export default function CareersAiPage() {
             <span className="sr-only">{t(" (opens in a new tab)", " (يفتح في علامة تبويب جديدة)")}</span>
           </a>
         )}
+        {partner && status && partner.programme === "per_job_link" && (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              "This platform issues referral links per job; the link above goes to its own page, where each posting shows its reward.",
+              "هذه المنصة تصدر روابط إحالة لكل وظيفة؛ الرابط أعلاه يؤدي إلى صفحتها حيث يظهر مقدار المكافأة في كل إعلان.",
+            )}
+          </p>
+        )}
+        {partner && status && partner.programme === "public_link" &&
+          (status.state === "stale" ? (
+            <p
+              role="note"
+              className="rounded-md border border-amber-400 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+            >
+              {t(
+                `Referral link last checked ${formatDate(partner.verifiedAt)}, more than ${LINK_STALE_AFTER_DAYS} days ago. It may no longer work; if it does not, use the platform's own page.`,
+                `آخر تحقق من رابط الإحالة: ${formatDate(partner.verifiedAt)}، منذ أكثر من ${LINK_STALE_AFTER_DAYS} يومًا. قد لا يعمل الآن؛ وإذا لم يعمل فاستخدم صفحة المنصة الرسمية.`,
+              )}{" "}
+              <a href={partner.platformUrl} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+                {t(`${partner.displayName} on its own site`, `${partner.displayName} على موقعها`)}
+              </a>
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                `Referral link checked ${formatDate(partner.verifiedAt)}.`,
+                `تم التحقق من رابط الإحالة في ${formatDate(partner.verifiedAt)}.`,
+              )}
+            </p>
+          ))}
       </li>
     );
   }
