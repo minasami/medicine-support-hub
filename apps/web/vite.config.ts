@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import { appleAppSiteAssociationPlugin } from "./aasa-plugin.ts";
+import { emergencyReviewState } from "./src/lib/emergency/review.ts";
 
 const rawPort = process.env.PORT ?? "5173";
 const port = Number(rawPort);
@@ -60,7 +61,25 @@ function routeModulePreload(routes: Array<{ pattern: string; module: string }>):
   };
 }
 
-export default defineConfig({
+/**
+ * Build-time gate for the emergency-care clinical text.
+ *
+ * The UI gate in src/lib/emergency/review.ts hides the clinical wording at runtime, but hiding
+ * it is not enough: a runtime condition leaves the strings in a shipped chunk, where anyone can
+ * fetch and read them. So a build asks the same gate up front, and when it is shut it aliases
+ * the clinical modules to empty stubs. An unsigned build then has no protocol text and no risk
+ * statements in its output at all — not hidden, absent. `scripts/emergency-bundle-check.mjs`
+ * proves it after every build.
+ */
+export default defineConfig(async ({ command }) => {
+  const reviewOpen = command === "build" ? (await emergencyReviewState()).approved : true;
+  const emergencyAliases = reviewOpen
+    ? {}
+    : {
+        "./clinical-content.ts": path.resolve(import.meta.dirname, "src/lib/emergency/clinical-stub.ts"),
+        "./overdose-risk-rows.ts": path.resolve(import.meta.dirname, "src/lib/emergency/overdose-risk-rows.stub.ts"),
+      };
+  return {
   base: basePath,
   plugins: [
     react(),
@@ -88,6 +107,8 @@ export default defineConfig({
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
       "@assets": path.resolve(import.meta.dirname, "..", "..", "attached_assets"),
+      // Empty stubs while the clinical review gate is shut (see the note above defineConfig).
+      ...emergencyAliases,
     },
     // @vitejs/plugin-react 6 no longer adds these to resolve.dedupe.
     dedupe: ["react", "react-dom"],
@@ -130,4 +151,6 @@ export default defineConfig({
     host: "0.0.0.0",
     allowedHosts: true,
   },
+  };
 });
+

@@ -28,6 +28,8 @@
     "mood:review:rows": "node scripts/mood-research/build-review-rows.mjs",
     "mood:review:import": "node scripts/mood-research/import-reviewed-claims.mjs",
     "mood:research:dry": "node --experimental-strip-types scripts/mood-research/ingest-label-psychiatric.mjs",
+    "test:emergency": "node --experimental-strip-types --test apps/web/src/lib/emergency/content-guard.test.ts apps/web/src/lib/emergency/review.test.ts apps/web/src/lib/emergency/overdose-risk.test.ts apps/web/src/lib/emergency/search.test.ts apps/web/src/lib/emergency/numbers.test.ts apps/web/src/lib/emergency/bundle-gate.test.ts",
+    "emergency:review:hash": "node --experimental-strip-types scripts/emergency-review-hash.mjs",
     "test:pwa": "node --experimental-strip-types --test apps/web/src/lib/notification-center-state.test.ts",
     "test:appwrite-auth": "node --experimental-strip-types --test apps/web/src/lib/appwrite-auth-source.test.ts",
     "test:backend-availability": "node --experimental-strip-types --test apps/web/src/lib/backend-availability.test.ts",

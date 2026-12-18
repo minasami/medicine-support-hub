@@ -271,6 +271,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
               {t("Medicines Encyclopedia", "موسوعة الأدوية")}
             </Link>
             <span className="text-muted-foreground/40">•</span>
+            <Link href="/emergency" className="hover:text-foreground transition-colors">
+              {t("Emergency & poisoning", "الطوارئ والتسمم")}
+            </Link>
+            <span className="text-muted-foreground/40">•</span>
             <Link href="/scan" className="hover:text-foreground transition-colors">
               {t("Barcode Scanner", "ماسح الباركود")}
             </Link>
