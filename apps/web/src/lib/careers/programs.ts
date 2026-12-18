@@ -4,6 +4,8 @@
  * Never add numbers that are not on an official page.
  */
 
+import { referralPartner } from "./referral-partners.ts";
+
 export type ProgramCategory = "ai_training" | "freelance" | "medical_writing";
 export type EgyptEligibility = "yes" | "no" | "unknown";
 
@@ -30,6 +32,20 @@ export type CareerProgram = {
   lastVerified: string;
 };
 
+/**
+ * Referral facts (link, payout terms, claim rules, verification date) live in
+ * `referral-partners.ts`, the single source of truth for every partner we hold a
+ * referral link for. The entries below read their link fields from it.
+ */
+const PARTNER = {
+  mercor_medical: referralPartner("mercor_medical"),
+  mercor_general: referralPartner("mercor_general"),
+  micro1: referralPartner("micro1"),
+  begun: referralPartner("begun"),
+  turing: referralPartner("turing"),
+  outlier: referralPartner("outlier"),
+} as const;
+
 export const PROGRAMS: readonly CareerProgram[] = [
   {
     id: "mercor_medical",
@@ -53,8 +69,8 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "Stripe Connect، وفقًا لقائمة الدول المدعومة لدى Mercor (مصر مدرجة؛ الدول المعلَّمة بـ Wise يُدفع لها عبر Wise بدلًا من ذلك)",
     },
     officialUrl: "https://work.mercor.com/",
-    referralUrl: "https://t.mercor.com/ApSu3",
-    allowedHosts: ["t.mercor.com", "work.mercor.com", "mercor.com"],
+    referralUrl: PARTNER.mercor_medical.referralUrl ?? undefined,
+    allowedHosts: PARTNER.mercor_medical.allowedHosts,
     sources: [
       "https://talent.docs.mercor.com/policies/referrals",
       "https://talent.docs.mercor.com/policies/supported-countries",
@@ -83,8 +99,8 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "Stripe Connect، وفقًا لقائمة الدول المدعومة لدى Mercor (Wise في الدول المعلَّمة بـ Wise)",
     },
     officialUrl: "https://work.mercor.com/",
-    referralUrl: "https://t.mercor.com/WMfx9",
-    allowedHosts: ["t.mercor.com", "work.mercor.com", "mercor.com"],
+    referralUrl: PARTNER.mercor_general.referralUrl ?? undefined,
+    allowedHosts: PARTNER.mercor_general.allowedHosts,
     sources: [
       "https://talent.docs.mercor.com/policies/referrals",
       "https://talent.docs.mercor.com/policies/supported-countries",
@@ -113,8 +129,8 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "Wise هو معالج الدفع الأساسي لدى Begun؛ وإذا تعذّر الدفع عبر Wise، قد تستخدم Begun التحويل البنكي أو Revolut. تُدخل بلد إقامتك في صفحة إعداد الدفع، وتتحقق Begun منه وفق الولايات القضائية التي يدعمها معالجوها. ويجوز لـ Begun تغيير الولايات القضائية المدعومة للدفع في أي وقت.",
     },
     officialUrl: "https://begun.com/experts",
-    referralUrl: "https://app.begun.com/refer/hpddfqdpeiaj",
-    allowedHosts: ["app.begun.com", "begun.com", "www.begun.com"],
+    referralUrl: PARTNER.begun.referralUrl ?? undefined,
+    allowedHosts: PARTNER.begun.allowedHosts,
     sources: [
       "https://begun.com/",
       "https://begun.com/experts",
@@ -147,9 +163,8 @@ export const PROGRAMS: readonly CareerProgram[] = [
       ar: "تُحوَّل مكافآت الإحالة إلى حسابك البنكي الافتراضي المسجَّل في بوابة الإحالة، وتُعالَج بحلول يومي 6 و21 من كل شهر (ليس عبر Deel)",
     },
     officialUrl: "https://www.micro1.ai/",
-    referralUrl:
-      "https://refer.micro1.ai/referral/jobs?referralCode=143ae3d7-243c-4400-b5bd-13a47c68586f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
-    allowedHosts: ["refer.micro1.ai", "www.micro1.ai", "micro1.ai"],
+    referralUrl: PARTNER.micro1.referralUrl ?? undefined,
+    allowedHosts: PARTNER.micro1.allowedHosts,
     sources: ["https://www.micro1.ai/referral-program", "https://library.micro1.ai/more/referral-program"],
     lastVerified: "2026-11-29",
   },
@@ -172,7 +187,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     egyptEligibility: "unknown",
     payoutMethods: { en: "Payment method connected in the Turing portal", ar: "طريقة دفع تُربط في بوابة Turing" },
     officialUrl: "https://www.turing.com/",
-    allowedHosts: ["www.turing.com", "turing.com", "work.turing.com"],
+    allowedHosts: PARTNER.turing.allowedHosts,
     sources: ["https://help.turing.com/articles/4517961572-how-do-i-refer-someone"],
     lastVerified: "2026-11-29",
   },
@@ -195,7 +210,7 @@ export const PROGRAMS: readonly CareerProgram[] = [
     egyptEligibility: "unknown",
     payoutMethods: { en: "PayPal, Airtm or ACH bank transfer", ar: "PayPal أو Airtm أو تحويل بنكي ACH" },
     officialUrl: "https://outlier.ai/",
-    allowedHosts: ["outlier.ai", "www.outlier.ai"],
+    allowedHosts: PARTNER.outlier.allowedHosts,
     sources: ["https://outlier.ai/faq"],
     lastVerified: "2026-11-29",
   },
