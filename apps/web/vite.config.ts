@@ -4,7 +4,6 @@ import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import { appleAppSiteAssociationPlugin } from "./aasa-plugin.ts";
-import { emergencyReviewState } from "./src/lib/emergency/review.ts";
 
 const rawPort = process.env.PORT ?? "5173";
 const port = Number(rawPort);
@@ -62,23 +61,17 @@ function routeModulePreload(routes: Array<{ pattern: string; module: string }>):
 }
 
 /**
- * Build-time gate for the emergency-care clinical text.
+ * Build-time exclusion for the emergency screen.
  *
- * The UI gate in src/lib/emergency/review.ts hides the clinical wording at runtime, but hiding
- * it is not enough: a runtime condition leaves the strings in a shipped chunk, where anyone can
- * fetch and read them. So a build asks the same gate up front, and when it is shut it aliases
- * the clinical modules to empty stubs. An unsigned build then has no protocol text and no risk
- * statements in its output at all — not hidden, absent. `scripts/emergency-bundle-check.mjs`
- * proves it after every build.
+ * The screen is a directory of official sources and carries no clinical text of ours. To keep it
+ * that way even if someone adds wording to the clinical module, every build aliases it to an empty
+ * stub — there is no mode in which clinical text is compiled in. `scripts/emergency-bundle-check.mjs`
+ * runs after the build and fails it if any retired clinical sentence appears in the output.
  */
-export default defineConfig(async ({ command }) => {
-  const reviewOpen = command === "build" ? (await emergencyReviewState()).approved : true;
-  const emergencyAliases = reviewOpen
-    ? {}
-    : {
-        "./clinical-content.ts": path.resolve(import.meta.dirname, "src/lib/emergency/clinical-stub.ts"),
-        "./overdose-risk-rows.ts": path.resolve(import.meta.dirname, "src/lib/emergency/overdose-risk-rows.stub.ts"),
-      };
+export default defineConfig(async () => {
+  const emergencyAliases = {
+    "./clinical-content.ts": path.resolve(import.meta.dirname, "src/lib/emergency/clinical-stub.ts"),
+  };
   return {
   base: basePath,
   plugins: [
