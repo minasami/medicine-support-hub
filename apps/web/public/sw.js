@@ -32,7 +32,7 @@ if (isCapacitorLocalOrigin()) {
   // No fetch handler — never intercept Capacitor asset loads.
 } else {
 
-const CACHE_VERSION = "msh-pwa-v3-20260714";
+const CACHE_VERSION = "msh-pwa-v3-20261218";
 const APP_SHELL = [
   "/",
   "/offline.html",
@@ -41,6 +41,7 @@ const APP_SHELL = [
   "/pwa-icon.svg",
   "/pwa-maskable.svg",
   "/medicines",
+  "/emergency",
   "/companies",
   "/clinics",
   "/pharmacies",

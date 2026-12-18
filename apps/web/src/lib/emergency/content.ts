@@ -1,0 +1,39 @@
+/**
+ * Emergency screen copy.
+ *
+ * The screen is a directory of official sources: it carries no protocol text, no diagnosis, no
+ * dose and no advice about anyone's case. What it does carry is the line that keeps it honest —
+ * that this is general information, not advice about your case, and that an unresponsive, not
+ * breathing or heavily bleeding person needs 123 now.
+ */
+
+/** Shown at the top of the screen, above everything else. */
+export const EMERGENCY_DISCLAIMER = {
+  ar: "هذه صفحة أرقام ومصادر رسمية، وليست نصيحة طبية عن حالتك. إذا كان الشخص لا يستجيب أو لا يتنفس أو ينزف بشدة، اتصل بـ123 الآن ولا تتأخر لقراءة الصفحة.",
+  en: "This page lists official numbers and sources. It is not medical advice about your case. If the person is unresponsive, not breathing, or bleeding heavily, call 123 now and do not delay to read this page.",
+} as const;
+
+export const PAGE_COPY = {
+  titleAr: "الطوارئ والتسمم",
+  titleEn: "Emergency and poisoning",
+  subtitleAr: "أرقام رسمية ومصادر موثوقة. كل رقم هنا مأخوذ من صفحة الجهة نفسها، ومعه تاريخ آخر تحقق.",
+  subtitleEn: "Official numbers and sources. Every number here comes from the organisation's own page, with the date it was last checked.",
+  hotlinesHeadingAr: "اتصل الآن",
+  hotlinesHeadingEn: "Call now",
+  egyptHeadingAr: "مادة رسمية بالعربية",
+  egyptHeadingEn: "Official material in Arabic",
+  internationalHeadingAr: "مراجع دولية",
+  internationalHeadingEn: "International references",
+  sourceLabelAr: "الرقم مأخوذ من صفحة الجهة:",
+  sourceLabelEn: "Number read on the organisation's page:",
+  openLabelAr: "افتح الصفحة",
+  openLabelEn: "Open page",
+  verifiedLabelAr: "آخر تحقق",
+  verifiedLabelEn: "Checked",
+  footerAr:
+    "هذه الصفحة لا تعطي نصيحة طبية، ولا تحدد ما المشكلة، ولا تحسب أي كميات. إذا لم يرد أحد على رقم، اتصل بـ123. الروابط تفتح مواقع الجهات نفسها، ولسنا مسؤولين عن محتواها.",
+  footerEn:
+    "This page gives no medical advice, does not work out what is wrong, and does not calculate any amounts. If a number does not answer, call 123. The links open the organisations' own sites; their content is theirs.",
+  emptyAr: "لا توجد مصادر متحقق منها الآن.",
+  emptyEn: "No verified sources right now.",
+} as const;

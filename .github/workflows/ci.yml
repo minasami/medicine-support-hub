@@ -39,6 +39,11 @@ jobs:
       - name: Analytics and collection regressions
         run: node --experimental-strip-types --test apps/web/src/lib/collection-results.test.ts functions/record-pair-interest/src/counter.test.js
 
+      # Emergency care: wording rules, the clinical review gate, risk-flag derivation and the
+      # catalog-failure path. These fail the build, so the gate cannot be opened by accident.
+      - name: Emergency care guards
+        run: pnpm run test:emergency
+
       - name: Ad placement regressions
         run: node --experimental-strip-types --test apps/web/src/lib/ad-placement.test.ts
 

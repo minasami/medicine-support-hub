@@ -60,7 +60,19 @@ function routeModulePreload(routes: Array<{ pattern: string; module: string }>):
   };
 }
 
-export default defineConfig({
+/**
+ * Build-time exclusion for the emergency screen.
+ *
+ * The screen is a directory of official sources and carries no clinical text of ours. To keep it
+ * that way even if someone adds wording to the clinical module, every build aliases it to an empty
+ * stub — there is no mode in which clinical text is compiled in. `scripts/emergency-bundle-check.mjs`
+ * runs after the build and fails it if any retired clinical sentence appears in the output.
+ */
+export default defineConfig(async () => {
+  const emergencyAliases = {
+    "./clinical-content.ts": path.resolve(import.meta.dirname, "src/lib/emergency/clinical-stub.ts"),
+  };
+  return {
   base: basePath,
   plugins: [
     react(),
@@ -88,6 +100,8 @@ export default defineConfig({
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
       "@assets": path.resolve(import.meta.dirname, "..", "..", "attached_assets"),
+      // Empty stubs while the clinical review gate is shut (see the note above defineConfig).
+      ...emergencyAliases,
     },
     // @vitejs/plugin-react 6 no longer adds these to resolve.dedupe.
     dedupe: ["react", "react-dom"],
@@ -130,4 +144,6 @@ export default defineConfig({
     host: "0.0.0.0",
     allowedHosts: true,
   },
+  };
 });
+
