@@ -45,6 +45,10 @@ export type ReferralPartner = {
   platformUrl: string;
   /** The link we hand out; null when the platform only issues per-job links, or has no programme. */
   referralUrl: string | null;
+  /** Other links on the same programme or account (for example a separate vetting board). `verifiedAt` covers these too. */
+  extraLinks?: readonly { label: Bilingual; url: string }[];
+  /** Why a link or code changed, so nobody restores an old one while tidying up. Printed by `pnpm referral:check`. */
+  note?: string;
   /** ISO date (YYYY-MM-DD) when `referralUrl`, or `platformUrl` when there is no referral link, last resolved. */
   verifiedAt: string;
   /** HTTP status that check returned. */
@@ -167,7 +171,18 @@ export const REFERRAL_PARTNERS: readonly ReferralPartner[] = [
     programme: "public_link",
     platformUrl: "https://www.micro1.ai/",
     referralUrl:
-      "https://refer.micro1.ai/referral/jobs?referralCode=143ae3d7-243c-4400-b5bd-13a47c68586f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
+      "https://refer.micro1.ai/referral/jobs?referralCode=7bc164c3-1d88-4522-8382-1c8d2eb8599f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
+    // Vetting referrals are a separate board on the same micro1 account.
+    extraLinks: [
+      {
+        label: { en: "Company-vetting board", ar: "لوحة تقييم الشركات" },
+        url: "https://refer.micro1.ai/referral/company-vetting/jobs?referralCode=7bc164c3-1d88-4522-8382-1c8d2eb8599f",
+      },
+    ],
+    // The previous code, 143ae3d7-243c-4400-b5bd-13a47c68586f, still resolves and is still
+    // accepted, but it credits an account we cannot sign into, so nothing it earns can be
+    // collected. Do not restore it.
+    note: "Replaced the 143ae3d7-243c-4400-b5bd-13a47c68586f referral code on 2026-12-18: it still resolves and is accepted, but it credits a micro1 account we cannot sign into, so its earnings cannot be collected. The current code belongs to the ms@medicinesupport.app referral account. Do not restore the old one.",
     verifiedAt: "2026-12-18",
     verifiedStatus: 200,
     payoutTerms: {

@@ -46,6 +46,10 @@ test("every partner entry is complete and points at an allowlisted page", () => 
     const hostOf = (url: string) => new URL(url).hostname;
     assert.ok(partner.allowedHosts.includes(hostOf(partner.platformUrl)), `${partner.id} platformUrl host`);
     if (partner.referralUrl) assert.ok(partner.allowedHosts.includes(hostOf(partner.referralUrl)), `${partner.id} referralUrl host`);
+    for (const link of partner.extraLinks ?? []) {
+      assert.ok(partner.allowedHosts.includes(hostOf(link.url)), `${partner.id} extra link host`);
+      assert.ok(link.label.en.trim() && link.label.ar.trim(), `${partner.id} extra link label`);
+    }
 
     assert.ok(partner.claimRules.length > 0, `${partner.id} claim rules`);
     const ruleIds = new Set<string>();
@@ -75,7 +79,7 @@ test("seeded partners carry the links already in use, and never an invented one"
   assert.equal(referralPartner("begun").referralUrl, "https://app.begun.com/refer/hpddfqdpeiaj");
   assert.equal(
     referralPartner("micro1").referralUrl,
-    "https://refer.micro1.ai/referral/jobs?referralCode=143ae3d7-243c-4400-b5bd-13a47c68586f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
+    "https://refer.micro1.ai/referral/jobs?referralCode=7bc164c3-1d88-4522-8382-1c8d2eb8599f&utm_source=referral&utm_medium=share&utm_campaign=job_referral",
   );
   // Turing issues referral links per job and we hold no Outlier link: both are recorded as such.
   assert.equal(referralPartner("turing").referralUrl, null);
@@ -83,6 +87,30 @@ test("seeded partners carry the links already in use, and never an invented one"
   assert.equal(referralPartner("outlier").referralUrl, null);
   assert.equal(referralPartner("outlier").programme, "none");
   assert.throws(() => referralPartner("nope"), UnknownReferralPartnerError);
+});
+
+test("micro1 carries the ms@ referral code, the vetting board, and a note that retires the old code", () => {
+  const micro1 = referralPartner("micro1");
+  const current = "7bc164c3-1d88-4522-8382-1c8d2eb8599f";
+  const retired = "143ae3d7-243c-4400-b5bd-13a47c68586f";
+
+  assert.ok(micro1.referralUrl!.includes(current), "current referral code");
+  assert.ok(!micro1.referralUrl!.includes(retired), "the retired code is not the live link");
+  assert.deepEqual(
+    micro1.extraLinks?.map((l) => l.url),
+    [`https://refer.micro1.ai/referral/company-vetting/jobs?referralCode=${current}`],
+  );
+  assert.ok(micro1.note?.includes(retired), "the note names the retired code");
+  assert.match(micro1.note ?? "", /cannot sign into/i);
+  assert.match(micro1.note ?? "", /do not restore/i);
+
+  // No partner hands out the retired code on any live link.
+  for (const partner of REFERRAL_PARTNERS) {
+    assert.ok(!(partner.referralUrl ?? "").includes(retired), `${partner.id} referralUrl`);
+    for (const link of partner.extraLinks ?? []) assert.ok(!link.url.includes(retired), `${partner.id} extra link`);
+  }
+  // The page and the copy builders follow the registry, so they follow the swap.
+  assert.ok(buildReferralCopy(micro1, { surface: "pinned_comment", language: "en", today: TODAY }).includes(current));
 });
 
 test("link age and staleness", () => {

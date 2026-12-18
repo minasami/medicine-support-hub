@@ -60,6 +60,11 @@ function check() {
       );
     }
     if (partner.programme === "public_link" && !partner.referralUrl) fail(`${partner.id}: public_link without a referralUrl`);
+    for (const link of partner.extraLinks ?? []) {
+      const host = new URL(link.url).hostname;
+      if (!partner.allowedHosts.includes(host)) fail(`${partner.id}: extra link host ${host} is not allowlisted`);
+      if (!link.label?.en?.trim() || !link.label?.ar?.trim()) fail(`${partner.id}: extra link needs an en and ar label`);
+    }
     if (partner.programme !== "public_link" && partner.referralUrl) fail(`${partner.id}: ${partner.programme} should not carry a referralUrl`);
     for (const field of ["payoutTerms", "disclaimer"]) {
       if (!partner[field]?.en?.trim() || !partner[field]?.ar?.trim()) fail(`${partner.id}: ${field} needs en and ar text`);
@@ -85,6 +90,12 @@ function check() {
         if (problems.length) fail(`${partner.id} ${surface} ${language}: ${problems.join(", ")}`);
       }
     }
+  }
+
+  const notes = REFERRAL_PARTNERS.filter((p) => p.note);
+  if (notes.length) {
+    console.log("\nNotes carried with the entries\n");
+    for (const partner of notes) console.log(`${partner.id}: ${partner.note}`);
   }
 
   console.log(failures ? `\n${failures} problem(s)` : "\nAll partners fresh, every surface carries the disclosure, no claim-rule breaks.");

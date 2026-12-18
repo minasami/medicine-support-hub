@@ -13,6 +13,8 @@ Adding a partner is one entry there, not a project.
 | `programme` | `public_link` (we hold a link to hand out), `per_job_link` (the platform issues one per job, e.g. Turing), `none` (no referral programme, e.g. Outlier). |
 | `platformUrl` | The platform's own page. Always linked, whatever the referral state. |
 | `referralUrl` | Our referral link, or `null` when we hold none. Never invent one. |
+| `extraLinks` | Other links on the same programme or account, each labelled (e.g. micro1's company-vetting board). `verifiedAt` covers them too. |
+| `note` | Why a link or code changed, printed by `pnpm referral:check` so nobody restores an old one. |
 | `verifiedAt` | ISO date the link last resolved. Earned by `pnpm referral:verify`, not by editing a date. |
 | `verifiedStatus` / `verifiedNote` | The HTTP status that check returned, and how it was checked when a plain fetch cannot prove it (Mercor answers 403 to non-browser requests). |
 | `payoutTerms` | The programme's payout terms in one line, EN and AR. |
@@ -83,7 +85,11 @@ signed-in browser lands on `work.mercor.com` with the referral code intact.
 | --- | --- | --- | --- |
 | Mercor (medical experts) | public_link | `t.mercor.com/ApSu3` | 20% of the referred expert's earnings, capped at 4× their first hourly rate |
 | Mercor (all roles) | public_link | `t.mercor.com/WMfx9` | same Mercor terms |
-| micro1 | public_link | `refer.micro1.ai/…referralCode=143ae3d7…` | flat amount per job posting (up to $3,000), after 10 approved hours |
+| micro1 | public_link | `refer.micro1.ai/…referralCode=7bc164c3…` (plus the company-vetting board in `extraLinks`) | flat amount per job posting (up to $3,000), after 10 approved hours |
 | Begun | public_link | `app.begun.com/refer/hpddfqdpeiaj` | 20% of the first paid project's gross earnings |
 | Turing | per_job_link | none public | reward shown on each job posting, after 10 working hours |
 | Outlier | none | none | no referral programme; the page links Outlier's own site |
+
+## Changed links
+
+- **micro1, 2026-12-18**: the referral code moved from `143ae3d7-243c-4400-b5bd-13a47c68586f` to `7bc164c3-1d88-4522-8382-1c8d2eb8599f`. The old code still resolves and is still accepted, but it credits a micro1 account we cannot sign into, so nothing it earns can be collected. The current code belongs to the `ms@medicinesupport.app` referral account, and the company-vetting board uses it too. Do not restore the old code.
