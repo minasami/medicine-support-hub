@@ -8,9 +8,10 @@
 #   PLAY_SERVICE_ACCOUNT_JSON, ANDROID_KEYSTORE_BASE64,
 #   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #
-# Policy: publish only when Android/Capacitor packaging changes, or via
-# workflow_dispatch. Do NOT auto-upload on encyclopedia/catalog web merges —
-# those raced versionCode and left testers on a boot-loop AAB.
+# Policy: a push that touches Android/Capacitor packaging builds and stores the AAB as a workflow
+# artifact and never reaches Play. Only a manual dispatch with upload_to_play=true uploads, and a
+# guard step fails the run if any other event ever tries. A merge must never put a build in front of
+# testers: the last time it did, a boot-loop AAB reached them before anyone had opened it.
 
 name: Android Play Closed (+ Internal)
 
@@ -30,8 +31,12 @@ on:
           - "test"
           - "live"
         default: "off"
+      upload_to_play:
+        description: Upload the built AAB to Play. Only honoured on a manual dispatch with this true.
+        type: boolean
+        default: false
       skip_upload:
-        description: Build AAB only; skip Play upload
+        description: Force no Play upload, even with upload_to_play set
         type: boolean
         default: false
       closed_track:
@@ -396,10 +401,20 @@ jobs:
         env:
           PLAY_SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           SKIP_UPLOAD: ${{ github.event.inputs.skip_upload }}
+          UPLOAD_TO_PLAY: ${{ github.event.inputs.upload_to_play }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           UPLOADED=false
-          if [ "${SKIP_UPLOAD:-false}" = "true" ]; then
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ]; then
+            echo "::notice::event=${EVENT_NAME} — this run builds and stores the AAB; it never uploads to Play."
+            echo "### Play upload" >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped (event \`${EVENT_NAME}\`; only a manual dispatch with \`upload_to_play=true\` uploads)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${UPLOAD_TO_PLAY:-false}" != "true" ]; then
+            echo "::notice::upload_to_play is not true — AAB artifact only; Play upload skipped."
+            echo "### Play upload" >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped (\`upload_to_play\` not set)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${SKIP_UPLOAD:-false}" = "true" ]; then
             echo "::notice::skip_upload=true — AAB artifact only; Play upload skipped."
             echo "### Play upload" >> "$GITHUB_STEP_SUMMARY"
             echo "Skipped (\`skip_upload=true\`)." >> "$GITHUB_STEP_SUMMARY"
@@ -411,6 +426,15 @@ jobs:
             UPLOADED=pending
           fi
           echo "uploaded=$UPLOADED" >> "$GITHUB_OUTPUT"
+
+      # Tripwire, not the gate: the gate above already refuses every non-dispatch event. This fails the
+      # run outright if that ever stops being true, so a future edit cannot quietly put a merge in front
+      # of testers again.
+      - name: Refuse to upload outside an explicit dispatch
+        if: github.event_name != 'workflow_dispatch' && steps.upload_gate.outputs.uploaded == 'pending'
+        run: |
+          echo "::error::event=${GITHUB_EVENT_NAME} tried to reach Play. Only a manual dispatch with upload_to_play=true may upload."
+          exit 1
 
       - name: Upload to Play (Internal + Closed)
         id: play_upload
