@@ -16,6 +16,7 @@ import {
   isPublishableProduct,
   notFoundShellSeo,
   prerenderPublicSeo,
+  staticSeoForPath,
   productShellSeo,
   absoluteUrl,
   sitemapIndexXml,
@@ -115,6 +116,27 @@ describe("applySeoShell", () => {
     assert.doesNotMatch(html, /"@type":"Offer"/);
     assert.doesNotMatch(html, /"offers"/);
     assert.doesNotMatch(html, /"price"/);
+  });
+});
+
+describe("emergency route metadata", () => {
+  it("emits route-specific title, description, and canonical in the static shell", () => {
+    const seo = staticSeoForPath("/emergency");
+    assert.equal(seo.title, "Emergency and Poisoning | MedS Hub");
+    assert.equal(
+      seo.description,
+      "Official emergency numbers and sources. Every number comes from the organisation's own page, with the date it was last checked.",
+    );
+    assert.equal(seo.canonicalPath, "/emergency");
+
+    const html = applySeoShell(template, seo);
+    assert.match(html, /<title>Emergency and Poisoning \| MedS Hub<\/title>/);
+    assert.match(
+      html,
+      /name="description" content="Official emergency numbers and sources\. Every number comes from the organisation's own page, with the date it was last checked\."/,
+    );
+    assert.match(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/emergency\/"/);
+    assert.doesNotMatch(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
   });
 });
 

@@ -276,6 +276,11 @@ export const STATIC_ROUTE_SEO = {
       "Ask licensed providers about medicine availability. MedS Hub does not sell or dispense medicines; any sale happens only at a licensed pharmacy.",
   },
 
+  "/emergency": {
+    title: "Emergency and Poisoning | MedS Hub",
+    description:
+      "Official emergency numbers and sources. Every number comes from the organisation's own page, with the date it was last checked.",
+  },
   "/about": {
     title: "About MedS Hub",
     description:
