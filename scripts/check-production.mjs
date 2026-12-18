@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { loadTrustedKeys, manifestSigningBytes, verifyManifestSignature } from './publish-local-catalog.mjs';
 
-export const CANONICAL_ORIGIN = 'https://medicinesupport.app';
+export const CANONICAL_ORIGIN = 'https://medshub.tech';
 export const ANDROID_PACKAGE = 'com.medicinesupporthub.app';
 export const ROUTES = ['/', '/medicines', '/medicines/1002', '/medicine/med_1002', '/verified-products', '/companies',
   '/industry', '/generics', '/diseases', '/network', '/integrations', '/marketplace', '/physician',

@@ -3,8 +3,11 @@ import path from "node:path";
 import { canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
 import { companyPublicPath } from "../apps/web/src/lib/seo-entities.ts";
 import { EMPLOYER_PAGE_EN } from "../apps/web/src/lib/jobs/employer-page-content.ts";
+import { resolvePublicOrigin } from "./seo-site-origin.mjs";
 
-const baseUrl = "https://medicinesupport.app";
+// Sitemaps must advertise the primary domain. Hardcoding the old host here is what left
+// medshub.tech/sitemap.xml pointing every child sitemap at medicinesupport.app.
+const baseUrl = resolvePublicOrigin(process.env.VITE_PUBLIC_SITE_URL);
 const outputDir = path.resolve("apps/web/public/sitemaps");
 const sitemapIndexPath = path.resolve("apps/web/public/sitemap.xml");
 // Vacancies that employers publish on their own careers pages (scripts/jobs-ingest writes the feed).

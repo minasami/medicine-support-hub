@@ -31,11 +31,11 @@ function catalogFixture({ signWith = KEY, trusted = TRUSTED, pieceText, tamper }
 function site(overrides = {}, catalog = catalogFixture()) {
   const html = { status: 200, type: 'text/html; charset=utf-8', body: '<!doctype html><html><div id="root"></div></html>' };
   const files = {
-    '/llms.txt': { type: 'text/plain; charset=utf-8', body: '# MedS Hub\n\nCanonical website: https://medicinesupport.app/\n' },
+    '/llms.txt': { type: 'text/plain; charset=utf-8', body: '# MedS Hub\n\nCanonical website: https://medshub.tech/\n' },
     '/llms-full.txt': { type: 'text/plain; charset=utf-8', body: '# MedS Hub — Extended AI Context\n\nLots of useful text here.\n' },
-    '/robots.txt': { type: 'text/plain', body: 'User-agent: *\nAllow: /\n\nSitemap: https://medicinesupport.app/sitemap.xml\n' },
-    '/sitemap.xml': { type: 'text/xml', body: '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://medicinesupport.app/sitemaps/static.xml</loc></sitemap></sitemapindex>' },
-    '/sitemaps/static.xml': { type: 'text/xml', body: '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://medicinesupport.app/</loc></url></urlset>' },
+    '/robots.txt': { type: 'text/plain', body: 'User-agent: *\nAllow: /\n\nSitemap: https://medshub.tech/sitemap.xml\n' },
+    '/sitemap.xml': { type: 'text/xml', body: '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://medshub.tech/sitemaps/static.xml</loc></sitemap></sitemapindex>' },
+    '/sitemaps/static.xml': { type: 'text/xml', body: '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://medshub.tech/</loc></url></urlset>' },
     '/manifest.webmanifest': { type: 'application/manifest+json', body: JSON.stringify({ name: 'MedS Hub', start_url: '/medicines', icons: [{ src: './a.png', sizes: '512x512' }] }) },
     '/.well-known/assetlinks.json': { type: 'application/json', body: JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'],
       target: { namespace: 'android_app', package_name: 'com.medicinesupporthub.app', sha256_cert_fingerprints: [Array(32).fill('5E').join(':')] } }]) },
@@ -165,8 +165,8 @@ test('machine-readable essentials are enforced', async () => {
   r = await run(j('/entity-directory.json', { generatedAt: 'x', entities: [] }));
   assert.match(r.failures[0], /generatedAt/);
   r = await run({ '/sitemaps/static.xml': { status: 200, type: 'text/xml', body: '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://evil.test/</loc></url></urlset>' } });
-  assert.match(r.failures[0], /not on https:\/\/medicinesupport\.app/);
-  r = await run({ '/sitemap.xml': { status: 200, type: 'text/xml', body: '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://medicinesupport.app/a</loc></sitemapindex>' } });
+  assert.match(r.failures[0], /not on https:\/\/medshub\.tech/);
+  r = await run({ '/sitemap.xml': { status: 200, type: 'text/xml', body: '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://medshub.tech/a</loc></sitemapindex>' } });
   assert.match(r.failures[0], /sitemap\.xml.*invalid XML: Expected closing tag/);
   r = await run({ '/robots.txt': { status: 200, type: 'text/plain', body: 'User-agent: *\n' } });
   assert.match(r.failures[0], /robots.*Sitemap/);
@@ -186,49 +186,49 @@ async function sitemapFailure(body, path = '/sitemaps/static.xml') {
 }
 
 test('sitemap: valid urlset and sitemapindex pass (escaped &amp; decoded)', async () => {
-  const x = parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/search?q=a&amp;lang=ar</loc></url><!-- note -->'));
+  const x = parseSitemapXml(urlset('<url><loc>https://medshub.tech/search?q=a&amp;lang=ar</loc></url><!-- note -->'));
   assert.equal(x.error, undefined);
-  assert.deepEqual(x.locs, ['https://medicinesupport.app/search?q=a&lang=ar']);
-  const idx = parseSitemapXml(`<sitemapindex ${NS}><sitemap><loc>https://medicinesupport.app/sitemaps/static.xml</loc></sitemap></sitemapindex>`);
+  assert.deepEqual(x.locs, ['https://medshub.tech/search?q=a&lang=ar']);
+  const idx = parseSitemapXml(`<sitemapindex ${NS}><sitemap><loc>https://medshub.tech/sitemaps/static.xml</loc></sitemap></sitemapindex>`);
   assert.equal(idx.root, 'sitemapindex');
-  assert.deepEqual(await sitemapFailure(urlset('<url><loc>https://medicinesupport.app/a?x=1&amp;y=2</loc></url>')), []);
+  assert.deepEqual(await sitemapFailure(urlset('<url><loc>https://medshub.tech/a?x=1&amp;y=2</loc></url>')), []);
 });
 
 test('sitemap: unescaped & is rejected', async () => {
-  assert.match(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/?a=1&b=2</loc></url>')).error, /invalid XML/);
-  const f = await sitemapFailure(urlset('<url><loc>https://medicinesupport.app/?a=1&b=2</loc></url>'));
+  assert.match(parseSitemapXml(urlset('<url><loc>https://medshub.tech/?a=1&b=2</loc></url>')).error, /invalid XML/);
+  const f = await sitemapFailure(urlset('<url><loc>https://medshub.tech/?a=1&b=2</loc></url>'));
   assert.match(f[0], /static\.xml.*invalid XML/);
 });
 
 test('sitemap: text before the root element is rejected', async () => {
-  assert.ok(parseSitemapXml(`junk<urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url></urlset>`).error);
-  assert.match((await sitemapFailure(`hello <urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url></urlset>`))[0], /invalid XML/);
+  assert.ok(parseSitemapXml(`junk<urlset ${NS}><url><loc>https://medshub.tech/</loc></url></urlset>`).error);
+  assert.match((await sitemapFailure(`hello <urlset ${NS}><url><loc>https://medshub.tech/</loc></url></urlset>`))[0], /invalid XML/);
 });
 
 test('sitemap: text after the root element is rejected', async () => {
-  assert.ok(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/</loc></url>') + 'trailing').error);
-  assert.match((await sitemapFailure(urlset('<url><loc>https://medicinesupport.app/</loc></url>') + '<extra/>', '/sitemap.xml'))[0], /sitemap\.xml.*invalid XML/);
+  assert.ok(parseSitemapXml(urlset('<url><loc>https://medshub.tech/</loc></url>') + 'trailing').error);
+  assert.match((await sitemapFailure(urlset('<url><loc>https://medshub.tech/</loc></url>') + '<extra/>', '/sitemap.xml'))[0], /sitemap\.xml.*invalid XML/);
 });
 
 test('sitemap: DOCTYPE, external entities and undeclared entities are rejected', async () => {
-  const xxe = `<?xml version="1.0"?><!DOCTYPE urlset [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><urlset ${NS}><url><loc>https://medicinesupport.app/&xxe;</loc></url></urlset>`;
+  const xxe = `<?xml version="1.0"?><!DOCTYPE urlset [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><urlset ${NS}><url><loc>https://medshub.tech/&xxe;</loc></url></urlset>`;
   assert.match(parseSitemapXml(xxe).error, /DOCTYPE\/ENTITY/);
   assert.match((await sitemapFailure(xxe))[0], /DOCTYPE\/ENTITY/);
   assert.match(parseSitemapXml(`<!DOCTYPE urlset SYSTEM "http://evil.test/x.dtd"><urlset ${NS}/>`).error, /DOCTYPE/);
-  assert.match(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/&xxe;</loc></url>')).error, /undeclared entity/);
+  assert.match(parseSitemapXml(urlset('<url><loc>https://medshub.tech/&xxe;</loc></url>')).error, /undeclared entity/);
 });
 
 test('sitemap: mismatched and unclosed tags are rejected', async () => {
-  assert.match(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/</url></loc>')).error, /invalid XML/);
-  assert.match(parseSitemapXml(`<urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url>`).error, /invalid XML/);
-  assert.match((await sitemapFailure(urlset('<url><loc>https://medicinesupport.app/</loc></uri>')))[0], /invalid XML/);
+  assert.match(parseSitemapXml(urlset('<url><loc>https://medshub.tech/</url></loc>')).error, /invalid XML/);
+  assert.match(parseSitemapXml(`<urlset ${NS}><url><loc>https://medshub.tech/</loc></url>`).error, /invalid XML/);
+  assert.match((await sitemapFailure(urlset('<url><loc>https://medshub.tech/</loc></uri>')))[0], /invalid XML/);
 });
 
 test('sitemap: namespace, allowed root and canonical-origin checks still apply', async () => {
-  assert.match((await sitemapFailure('<urlset><url><loc>https://medicinesupport.app/</loc></url></urlset>'))[0], /namespace/);
-  assert.match((await sitemapFailure(`<feed ${NS}><url><loc>https://medicinesupport.app/</loc></url></feed>`))[0], /root <feed>/);
-  assert.match((await sitemapFailure(`<sitemapindex ${NS}><sitemap><loc>https://medicinesupport.app/a.xml</loc></sitemap></sitemapindex>`))[0], /root <sitemapindex> not urlset/);
-  assert.match((await sitemapFailure(urlset('<url><loc>http://medicinesupport.app/</loc></url>')))[0], /not on https:\/\/medicinesupport\.app/);
+  assert.match((await sitemapFailure('<urlset><url><loc>https://medshub.tech/</loc></url></urlset>'))[0], /namespace/);
+  assert.match((await sitemapFailure(`<feed ${NS}><url><loc>https://medshub.tech/</loc></url></feed>`))[0], /root <feed>/);
+  assert.match((await sitemapFailure(`<sitemapindex ${NS}><sitemap><loc>https://medshub.tech/a.xml</loc></sitemap></sitemapindex>`))[0], /root <sitemapindex> not urlset/);
+  assert.match((await sitemapFailure(urlset('<url><loc>http://medshub.tech/</loc></url>')))[0], /not on https:\/\/medshub\.tech/);
   assert.match((await sitemapFailure(urlset('<url><lastmod>2026-09-27</lastmod></url>')))[0], /entry without <loc>/);
   assert.match((await sitemapFailure(urlset('')))[0], /no <loc> entries/);
 });
@@ -238,64 +238,64 @@ const one = loc => urlset(`<url><loc>${loc}</loc></url>`);
 
 test('sitemap: inherited Object properties are not accepted as entities', async () => {
   for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf', 'isPrototypeOf', 'propertyIsEnumerable']) {
-    const x = parseSitemapXml(one(`https://medicinesupport.app/&${name};`));
+    const x = parseSitemapXml(one(`https://medshub.tech/&${name};`));
     assert.match(x.error ?? '', new RegExp(`undeclared entity &${name};`), name);
     assert.match(scanXmlMarkup(`<a>&${name};</a>`) ?? '', /undeclared entity/, name);
   }
-  assert.match((await sitemapFailure(one('https://medicinesupport.app/&constructor;')))[0], /static\.xml.*undeclared entity &constructor;/);
-  assert.match(parseSitemapXml(`<urlset ${NS} a="&valueOf;"><url><loc>https://medicinesupport.app/</loc></url></urlset>`).error, /undeclared entity &valueOf;/);
+  assert.match((await sitemapFailure(one('https://medshub.tech/&constructor;')))[0], /static\.xml.*undeclared entity &constructor;/);
+  assert.match(parseSitemapXml(`<urlset ${NS} a="&valueOf;"><url><loc>https://medshub.tech/</loc></url></urlset>`).error, /undeclared entity &valueOf;/);
 });
 
 test('sitemap: predefined and numeric entities decode; invalid character references are rejected', () => {
-  assert.deepEqual(parseSitemapXml(one('https://medicinesupport.app/a?x=1&amp;y=&#50;&#x33;&lt;')).locs, ['https://medicinesupport.app/a?x=1&y=23<']);
-  assert.match(parseSitemapXml(one('https://medicinesupport.app/&#0;')).error, /invalid character reference/);
-  assert.match(parseSitemapXml(one('https://medicinesupport.app/&#xD800;')).error, /invalid character reference/);
+  assert.deepEqual(parseSitemapXml(one('https://medshub.tech/a?x=1&amp;y=&#50;&#x33;&lt;')).locs, ['https://medshub.tech/a?x=1&y=23<']);
+  assert.match(parseSitemapXml(one('https://medshub.tech/&#0;')).error, /invalid character reference/);
+  assert.match(parseSitemapXml(one('https://medshub.tech/&#xD800;')).error, /invalid character reference/);
 });
 
 test('sitemap: comment contents are skipped (entity-like text and <!DOCTYPE inside comments are fine)', async () => {
-  const doc = urlset('<!-- &example; &constructor; <!DOCTYPE x [<!ENTITY y "z">]> & < --><url><loc>https://medicinesupport.app/</loc><!-- <loc>https://evil.test/</loc> --></url>');
+  const doc = urlset('<!-- &example; &constructor; <!DOCTYPE x [<!ENTITY y "z">]> & < --><url><loc>https://medshub.tech/</loc><!-- <loc>https://evil.test/</loc> --></url>');
   const x = parseSitemapXml(doc);
   assert.equal(x.error, undefined);
-  assert.deepEqual(x.locs, ['https://medicinesupport.app/']);
+  assert.deepEqual(x.locs, ['https://medshub.tech/']);
   assert.deepEqual(await sitemapFailure(doc), []);
-  assert.equal(parseSitemapXml(`<!-- before --><urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url></urlset><!-- after -->`).error, undefined);
+  assert.equal(parseSitemapXml(`<!-- before --><urlset ${NS}><url><loc>https://medshub.tech/</loc></url></urlset><!-- after -->`).error, undefined);
 });
 
 test("sitemap: '--' inside a comment and unterminated comments are rejected", () => {
-  assert.match(parseSitemapXml(urlset('<!-- a -- b --><url><loc>https://medicinesupport.app/</loc></url>')).error, /'--' is not allowed/);
-  assert.match(parseSitemapXml(urlset('<!-- ends with dash ---><url><loc>https://medicinesupport.app/</loc></url>')).error, /'--' is not allowed/);
-  assert.match(parseSitemapXml(`<urlset ${NS}><!-- never closed <url><loc>https://medicinesupport.app/</loc></url></urlset>`).error, /unterminated comment/);
+  assert.match(parseSitemapXml(urlset('<!-- a -- b --><url><loc>https://medshub.tech/</loc></url>')).error, /'--' is not allowed/);
+  assert.match(parseSitemapXml(urlset('<!-- ends with dash ---><url><loc>https://medshub.tech/</loc></url>')).error, /'--' is not allowed/);
+  assert.match(parseSitemapXml(`<urlset ${NS}><!-- never closed <url><loc>https://medshub.tech/</loc></url></urlset>`).error, /unterminated comment/);
 });
 
 test('sitemap: CDATA content is preserved literally with no entity decoding', async () => {
-  let x = parseSitemapXml(one('<![CDATA[https://medicinesupport.app/a?x=1&y=2]]>'));
+  let x = parseSitemapXml(one('<![CDATA[https://medshub.tech/a?x=1&y=2]]>'));
   assert.equal(x.error, undefined);
-  assert.deepEqual(x.locs, ['https://medicinesupport.app/a?x=1&y=2']);
-  x = parseSitemapXml(one('https://medicinesupport.app/?q=<![CDATA[&amp;]]>'));
-  assert.deepEqual(x.locs, ['https://medicinesupport.app/?q=&amp;']);
-  x = parseSitemapXml(one('https://medicinesupport.app/?a=1&amp;<![CDATA[b=&lt;&constructor;]]>&amp;c'));
-  assert.deepEqual(x.locs, ['https://medicinesupport.app/?a=1&b=&lt;&constructor;&c'], 'text decoded, CDATA literal, order kept');
-  assert.deepEqual(await sitemapFailure(one('<![CDATA[https://medicinesupport.app/a?x=1&y=2]]>')), []);
-  assert.match((await sitemapFailure(one('<![CDATA[https://evil.test/?a&b]]>')))[0], /not on https:\/\/medicinesupport\.app/);
-  assert.match(parseSitemapXml(one('<![CDATA[https://medicinesupport.app/')).error, /unterminated CDATA/);
+  assert.deepEqual(x.locs, ['https://medshub.tech/a?x=1&y=2']);
+  x = parseSitemapXml(one('https://medshub.tech/?q=<![CDATA[&amp;]]>'));
+  assert.deepEqual(x.locs, ['https://medshub.tech/?q=&amp;']);
+  x = parseSitemapXml(one('https://medshub.tech/?a=1&amp;<![CDATA[b=&lt;&constructor;]]>&amp;c'));
+  assert.deepEqual(x.locs, ['https://medshub.tech/?a=1&b=&lt;&constructor;&c'], 'text decoded, CDATA literal, order kept');
+  assert.deepEqual(await sitemapFailure(one('<![CDATA[https://medshub.tech/a?x=1&y=2]]>')), []);
+  assert.match((await sitemapFailure(one('<![CDATA[https://evil.test/?a&b]]>')))[0], /not on https:\/\/medshub\.tech/);
+  assert.match(parseSitemapXml(one('<![CDATA[https://medshub.tech/')).error, /unterminated CDATA/);
 });
 
 test('sitemap: <!DOCTYPE text inside CDATA is not a declaration', () => {
-  const x = parseSitemapXml(one('<![CDATA[https://medicinesupport.app/?d=<!DOCTYPE x [<!ENTITY y SYSTEM "file:///etc/passwd">]>]]>'));
+  const x = parseSitemapXml(one('<![CDATA[https://medshub.tech/?d=<!DOCTYPE x [<!ENTITY y SYSTEM "file:///etc/passwd">]>]]>'));
   assert.equal(x.error, undefined);
-  assert.deepEqual(x.locs, ['https://medicinesupport.app/?d=<!DOCTYPE x [<!ENTITY y SYSTEM "file:///etc/passwd">]>']);
+  assert.deepEqual(x.locs, ['https://medshub.tech/?d=<!DOCTYPE x [<!ENTITY y SYSTEM "file:///etc/passwd">]>']);
 });
 
 test('sitemap: DOCTYPE/ENTITY outside comments and CDATA are still rejected', () => {
-  assert.match(parseSitemapXml(`<!-- ok --><!DOCTYPE urlset><urlset ${NS}><url><loc>https://medicinesupport.app/</loc></url></urlset>`).error, /DOCTYPE\/ENTITY/);
-  assert.match(parseSitemapXml(urlset('<![CDATA[x]]><!ENTITY y "z"><url><loc>https://medicinesupport.app/</loc></url>')).error, /DOCTYPE\/ENTITY/);
-  assert.match(parseSitemapXml(urlset('<url><loc>https://medicinesupport.app/</loc></url><!doctype x>')).error, /DOCTYPE\/ENTITY/);
+  assert.match(parseSitemapXml(`<!-- ok --><!DOCTYPE urlset><urlset ${NS}><url><loc>https://medshub.tech/</loc></url></urlset>`).error, /DOCTYPE\/ENTITY/);
+  assert.match(parseSitemapXml(urlset('<![CDATA[x]]><!ENTITY y "z"><url><loc>https://medshub.tech/</loc></url>')).error, /DOCTYPE\/ENTITY/);
+  assert.match(parseSitemapXml(urlset('<url><loc>https://medshub.tech/</loc></url><!doctype x>')).error, /DOCTYPE\/ENTITY/);
 });
 
 test('sitemap: mixed content in one <loc> decodes text &amp; but keeps adjacent CDATA &amp; literal, in order', async () => {
-  const doc = one('https://medicinesupport.app/a?x=1&amp;y=<![CDATA[&amp;z]]>&amp;w');
+  const doc = one('https://medshub.tech/a?x=1&amp;y=<![CDATA[&amp;z]]>&amp;w');
   const x = parseSitemapXml(doc);
   assert.equal(x.error, undefined);
-  assert.deepEqual(x.locs, ['https://medicinesupport.app/a?x=1&y=&amp;z&w']);
+  assert.deepEqual(x.locs, ['https://medshub.tech/a?x=1&y=&amp;z&w']);
   assert.deepEqual(await sitemapFailure(doc), []);
 });
