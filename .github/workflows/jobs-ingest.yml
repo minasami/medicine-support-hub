@@ -6,12 +6,19 @@ name: Jobs ingestion (employer careers pages)
 # this workflow then commits that file and dispatches the Amplify deploy, because a push made with
 # GITHUB_TOKEN does not trigger other workflows on its own.
 on:
+  # GitHub's own schedule is not dependable in this repository: a 04:00Z fire landed at 10:50Z, and
+  # two fires of a six-hourly schedule produced nothing at all. So the refresh does not depend on it.
+  # It runs on every push to main, and after every completed Platform Health run - that workflow is
+  # itself scheduled and has delivered at least once a day for months. The schedule stays as a
+  # fallback. A run costs about fifteen seconds, and the ingest writes nothing (so nothing is
+  # committed and nothing is deployed) when the listing set has not changed.
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Platform Health and Safe Maintenance"]
+    types: [completed]
   schedule:
-    # GitHub delays scheduled runs under load and can drop them, and the top of the hour is the
-    # worst time for it (see the schedule event docs), so the refresh takes several chances a day
-    # at an off-the-hour minute instead of one. The ingest writes nothing when the listing set is
-    # unchanged, so an extra fire costs a few Actions minutes and no commit or deploy.
-    - cron: "13 */6 * * *" # every 6 hours at :13: ~05:13, 11:13, 17:13, 23:13 Cairo
+    - cron: "13 */6 * * *" # every 6 hours at :13, fallback only
   workflow_dispatch:
 
 permissions:
