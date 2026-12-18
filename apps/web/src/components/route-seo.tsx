@@ -165,6 +165,11 @@ const seoByPath: Record<string, SeoDefinition> = {
     keywords:
       "medicine availability, licensed pharmacy referral, find nearby medicine, EDA",
   },
+  "/emergency": {
+    title: "Emergency and Poisoning | MedS Hub",
+    description:
+      "Official emergency numbers and sources. Every number comes from the organisation's own page, with the date it was last checked.",
+  },
   "/about": {
     title: "About MedS Hub",
     description:

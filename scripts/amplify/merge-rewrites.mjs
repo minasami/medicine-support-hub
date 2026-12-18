@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 /**
- * Insert the jobs vacancy-page rewrite into an Amplify app's existing rule list.
+ * Insert explicit rewrites for static public pages into an Amplify app's existing rule list.
+ * The SPA catch-all would otherwise send extension-less URLs to the app shell instead of their
+ * route-specific HTML files. This keeps the vacancy pages and emergency directory reachable while
+ * preserving the other current rules.
  *
- * The vacancy pages are static files at `jobs/opening/<slug>/index.html`. The app's last rule rewrites every
- * extension-less path to the app shell, so without a rule above it those pages can never be served and a
- * shared vacancy link has no title for WhatsApp or any other chat app to show.
- *
- * This inserts exactly one rule, before the catch-all, and changes nothing else. Running it twice is a no-op.
+ * Missing rules are inserted before the catch-all. Running the merge twice is a no-op.
  *
  * Usage: node scripts/amplify/merge-rewrites.mjs current.json next.json
  */
@@ -25,7 +24,12 @@ export const EMPLOYER_RULE = {
   status: "200",
 };
 
-const OUR_RULES = [VACANCY_RULE, EMPLOYER_RULE];
+export const EMERGENCY_RULES = [
+  { source: "/emergency", target: "/emergency/index.html", status: "200" },
+  { source: "/emergency/", target: "/emergency/index.html", status: "200" },
+];
+
+const OUR_RULES = [VACANCY_RULE, EMPLOYER_RULE, ...EMERGENCY_RULES];
 
 /** Amplify's catch-all is written as a regex inside angle brackets, e.g. </^[^.]+$|.../>. */
 const isCatchAll = (rule) => String(rule?.source ?? "").trim().startsWith("<");
