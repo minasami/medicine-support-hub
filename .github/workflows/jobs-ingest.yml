@@ -7,7 +7,11 @@ name: Jobs ingestion (employer careers pages)
 # GITHUB_TOKEN does not trigger other workflows on its own.
 on:
   schedule:
-    - cron: "0 4 * * *" # 06:00 Cairo (UTC+2)
+    # GitHub delays scheduled runs under load and can drop them, and the top of the hour is the
+    # worst time for it (see the schedule event docs), so the refresh takes several chances a day
+    # at an off-the-hour minute instead of one. The ingest writes nothing when the listing set is
+    # unchanged, so an extra fire costs a few Actions minutes and no commit or deploy.
+    - cron: "13 */6 * * *" # every 6 hours at :13: ~05:13, 11:13, 17:13, 23:13 Cairo
   workflow_dispatch:
 
 permissions:
