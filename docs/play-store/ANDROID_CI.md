@@ -20,15 +20,16 @@ Manual run inputs:
 | Input | Default | Purpose |
 |---|---|---|
 | `release_notes` | Bug fixes and improvements | en-US Play release notes |
-| `skip_upload` | `false` | Build + artifact only |
+| `upload_to_play` | `false` | Upload the AAB to Play. **Required** for any upload; without it a dispatch builds and stores the artifact only |
+| `skip_upload` | `false` | Force no upload even when `upload_to_play` is set |
 | `closed_track` | `alpha` | Closed testing track name |
 | `internal_track` | `internal` | Internal track (`internal` or `qa`) |
 | `version_code` / `version_name` | (empty) | Optional overrides; else auto-bump |
 
 ## Triggers
 
-- **`workflow_dispatch`** — manual release from Actions
-- **`push` to `main`** when these paths change:
+- **`workflow_dispatch`** — manual release from Actions; uploads only with `upload_to_play=true`
+- **`push` to `main`** when these paths change — builds and stores the AAB, never uploads:
   - `apps/web/**`, `android/**`, `capacitor.config.*`
   - `package.json`, `pnpm-lock.yaml`
   - `scripts/build-android-bundle.mjs`, `scripts/bump-android-version.mjs`
@@ -95,7 +96,11 @@ If `PLAY_SERVICE_ACCOUNT_JSON` is unset:
 2. The AAB is uploaded as a **workflow artifact**.
 3. Play upload is **skipped with a warning** and the job **succeeds** (soft-fail), so other CD workflows are not blocked.
 
-Set `skip_upload=true` on `workflow_dispatch` for the same artifact-only behavior on purpose.
+Every dispatch without `upload_to_play=true` is artifact-only, which is the default.
+
+A `push` run never uploads: it builds the signed AAB and stores it as a workflow artifact, and a guard
+step fails the run if any non-dispatch event ever reaches the upload step. Merging Android changes is
+therefore always safe; putting a build in front of testers takes a person dispatching with the flag.
 
 ## Version bumps
 
