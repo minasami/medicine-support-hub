@@ -5,14 +5,12 @@ import App from "./App";
 import "./index.css";
 import "./mobile-platform.css";
 import { installTolerantUrlInputs } from "./lib/url-inputs";
-import { isLocalCatalogEnabled } from "./lib/local-catalog";
-import { warmLocalCatalog } from "./lib/catalog-client";
 
-// Medicine routes use the offline catalog: start its (worker-side) download/verify before React renders,
-// instead of after the page mounts. Other routes keep loading it on demand.
-if (typeof window !== "undefined" && /^\/(medicines|encyclopedia)(\/|$)/.test(window.location.pathname) && isLocalCatalogEnabled()) {
-  try { warmLocalCatalog(); } catch { /* the page falls back to its normal path */ }
-}
+// The signed catalog snapshot is a fallback, not a preload: it is fetched only once a live read has
+// actually failed (the search path warms the worker inside its snapshot fallback). Starting the 5.3 MB
+// download/verify at boot made a cold visitor's first live search share the connection and the CPU with
+// it, which is how a healthy API still ended up behind a two-month-old snapshot and its banner.
+// Routes that need the snapshot offline ask for it themselves.
 
 installTolerantUrlInputs();
 
