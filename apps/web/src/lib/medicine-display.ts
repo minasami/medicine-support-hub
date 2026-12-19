@@ -1,3 +1,5 @@
+import { scrubCatalogNameRaw } from "./encyclopedia-catalog";
+
 export type MedicineDisplaySource = "provided" | "inferred" | "planned";
 
 export type MedicineDisplayField = {
