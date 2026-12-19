@@ -8,12 +8,22 @@ import { normalizeUnicodeForMatch } from "./unicode-normalize";
 import type { MedicineListItem } from "./medicines-appwrite-page";
 import { cleanAttribute } from "./product-type";
 
-/** Strip leading junk (-, –, —, bullets) and collapse whitespace for display. */
+/**
+ * Placeholder bracket groups the legacy import left behind: "(N/A)", "(n.a.)", "()", "( - )", "[na]".
+ * Presentation only - the stored catalogue name is never rewritten.
+ */
+const PLACEHOLDER_BRACKETS = /\s*[([{]\s*(?:n\/?a\.?|n\.?a|na|none|null|[-–—.]{1,3}|)\s*[)\]}]\s*/gi;
+
+/** Strip leading junk (-, –, —, bullets), empty/placeholder brackets, stray separators, and collapse whitespace for display. */
 export function scrubCatalogNameRaw(name: string | null | undefined): string {
   let s = String(name ?? "").trim();
   if (!s) return "";
+  // Import debris: "(N/A)" and other placeholder or empty bracket groups
+  s = s.replace(PLACEHOLDER_BRACKETS, " ");
   // Leading punctuation / bullets / hyphens often present in legacy imports
   s = s.replace(/^[\s\-–—•·*_./\\|:;,'"`~]+/u, "");
+  // Trailing separators left where a bracket group was removed
+  s = s.replace(/[\s;,:/\\|\-–—_]+$/u, "");
   s = s.replace(/\s+/g, " ").trim();
   return s;
 }
