@@ -826,9 +826,9 @@ export async function fetchMedicinesPage(opts: {
   const cursorAfter = opts.cursorAfter || null;
   const term = (filters.query || "").trim();
   if (isLocalCatalogEnabled() && !filters.includeHidden) {
-    // Serve from the verified local catalog; if none is available, continue with the cloud path below.
-    // Local cursors are "<version>:<id>"; cloud cursors are plain $ids and stay on the cloud path.
-    // A first page does not wait for the first catalog download: the cloud answers now while it loads.
+    // A new public AWS search tries live prices first, even with a signed snapshot ready.
+    // Local cursors are "<version>:<id>" and stay pinned to the snapshot that supplied them;
+    // cloud cursors stay on the live path. Never mix the two versions within one page sequence.
     const localCursor = Boolean(cursorAfter && cursorAfter.includes(":"));
     const firstPage = !cursorAfter && !opts.offset;
     if (localCursor || (!cursorAfter && opts.offset)) {
@@ -838,11 +838,9 @@ export async function fetchMedicinesPage(opts: {
     } else if (!CATALOG_API_IS_AWS) {
       // Appwrite-backed builds keep the original rule (wait for the catalog; no cloud medicines reads).
       if (await isLocalCatalogReadyInWorker()) return staticPage(term, limit, cursorAfter, filters, opts.offset);
-    } else if (firstPage && await isLocalCatalogReadyNow()) {
-      return staticPage(term, limit, cursorAfter, filters, opts.offset, true);
     } else {
-      // The worker has started loading. Give the live API one bounded query, not the old
-      // cascade of field-by-field retries. A live result (including zero hits) is authoritative.
+      // Give the live API one bounded query, not the old cascade of retries. A successful
+      // live result (including zero hits) is authoritative, even with the snapshot ready.
       const queries = buildQueries({ limit, cursorAfter, filters, mode: "browse" });
       if (looksLikeBarcode(term)) {
         queries.push(Query.equal("barcode", [term.replace(/[\s-]/g, "")]));
@@ -850,7 +848,8 @@ export async function fetchMedicinesPage(opts: {
         queries.push(Query.or(FULLTEXT_SEARCH_ATTRS.map(attr => term.length < 3
           ? Query.startsWith(attr, term) : Query.search(attr, term))));
       }
-      const live = await readPublicMedicines(ENDPOINT, queries);
+      // A new explicit search gets a live attempt even if an earlier lookup hit the backoff.
+      const live = await readPublicMedicines(ENDPOINT, queries, { fresh: firstPage });
       if (live) return toResult(live, limit, null, false, filters);
       if (firstPage) return staticPage(term, limit, null, filters, 0, true);
       // Live cursors are not valid against the snapshot. Ask for a fresh first page instead of mixing lists.
