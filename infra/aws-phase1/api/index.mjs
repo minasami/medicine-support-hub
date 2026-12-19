@@ -37,6 +37,13 @@ function parseQ(raw) {
   try { return JSON.parse(raw); } catch { throw Object.assign(new Error(`Invalid query: ${String(raw).slice(0, 100)}`), { status: 400 }); }
 }
 function build(queries, col) {
+  // One search word becomes one case-insensitive regex across five columns, so a pasted ingredient list turns a
+  // single request into hundreds of predicates, the planner stops using the trigram indexes and the statement
+  // times out: two production timeouts on 2026-12-19 came from 32-word pastes (141 and 161 predicates each).
+  // Eight words covers a real search. Raising this re-opens those timeouts, so change it only with a measured
+  // query plan in hand.
+  const MAX_SEARCH_WORDS = 8;
+  let searchTruncated = false;
   const p = []; const add = v => { p.push(v); return `$${p.length}`; };
   const where = []; const order = []; let limit = 25, offset = 0, cursor = null, cursorDir = 'after', select = null;
   const jv = a => META[a] ? META[a] : `NULLIF(doc->'${a.replace(/'/g, "''")}','null'::jsonb)`;
@@ -68,7 +75,11 @@ function build(queries, col) {
         if (exact) return `${col_(a)} ~* ${add('(^|[^[:alnum:]_])' + reEsc(clean) + '($|[^[:alnum:]_])')}`;
         // MariaDB utf8mb4 general collation ignores Arabic diacritics (harakat); strip them on both sides.
         const AR_MARKS = /[\u064B-\u065F\u0670]/g;
-        const words = clean.replace(AR_MARKS, '').split(' ').filter(Boolean);
+        const allWords = clean.replace(AR_MARKS, '').split(' ').filter(Boolean);
+        // Cap before any predicate is built: ranking inside the cap is untouched, because the words used are
+        // exactly the first words the visitor typed.
+        const words = allWords.slice(0, MAX_SEARCH_WORDS);
+        if (allWords.length > words.length) searchTruncated = true;
         const conds = words.map((w, i) => {
           const last = i === words.length - 1;
           if (!last && (w.length < 3 || FT_STOP.has(w.toLowerCase()))) return null;
@@ -115,7 +126,7 @@ function build(queries, col) {
     return `(CASE WHEN jsonb_typeof(doc->'${k}')='string' THEN upper(doc->>'${k}') END) COLLATE "C" ${d} ${nulls}, NULLIF(doc->'${k}','null'::jsonb) ${d} ${nulls}`;
   });
   if (!order.some(([a]) => a === '$sequence' || a === '$id')) ob.push('seq ASC'); // Appwrite tiebreak: internal sequence ascending (verified against prod)
-  return { p, add, where: where.length ? 'WHERE ' + where.join(' AND ') : '', ob: ob.join(', '), limit, offset, cursor, cursorDir, select };
+  return { p, add, where: where.length ? 'WHERE ' + where.join(' AND ') : '', ob: ob.join(', '), limit, offset, cursor, cursorDir, select, searchTruncated };
 }
 function project(doc, select) {
   if (!select || select.includes('*')) return doc;
@@ -185,7 +196,7 @@ const handle = async (ev) => {
     if (tq > SLOW_MS || tc > SLOW_MS) slow(col, sql, params, tq, tc, rows.rows.length);
     let docs = rows.rows.map(r => project(r.doc, b.select));
     if (b.cursor && b.cursorDir === 'before') docs = docs.reverse();
-    return ok({ total: cnt.rows[0].n, documents: docs });
+    return ok({ total: cnt.rows[0].n, documents: docs, ...(b.searchTruncated ? { search_truncated: true } : {}) });
   } catch (e) {
     console.error(e);
     console.log(JSON.stringify({ msg: 'queryfail', col, code: e.code || null, message: String(e.message || '').slice(0, 200), ...(dbg || {}) }));
