@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Regression: a warmed, signed snapshot must not take priority over healthy live search.
+/** Regression: the signed snapshot is a fallback, never a preload, and never takes priority over live search.
  * Use a production AWS-catalog web build. Requires Playwright and Chromium, like the other e2e scripts.
  * node scripts/e2e/catalog-search-live-first.mjs [--dist apps/web/dist/public] [--chrome /path/to/chrome]
  */
@@ -34,20 +34,11 @@ let browser;
 try {
   browser = await chromium.launch({ executablePath: arg('chrome', process.env.CHROME_PATH) });
   const context = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
-  await context.addInitScript(() => {
-    // Observe the real worker without warming it in a way the visitor would not.
-    window.Worker = new Proxy(window.Worker, { construct(target, args) {
-      const worker = Reflect.construct(target, args);
-      if (String(args[0]).includes('catalog-worker')) {
-        worker.addEventListener('message', ({ data }) => {
-          if (data.ok && data.result?.rows > 0) window.catalogSnapshotReadyForTest = true;
-        });
-      }
-      return worker;
-    }});
-  });
   let mode = 'healthy';
   const reads = [];
+  // A cold visitor must not download the snapshot at all while live is answering.
+  let snapshotRequests = 0;
+  await context.route('**/data/catalog/**', route => { snapshotRequests += 1; return route.continue(); });
   // A live answer abandoned for the snapshot must be logged, never silent.
   const abandoned = [];
 
@@ -72,36 +63,34 @@ try {
   });
   const box = page.getByPlaceholder('Name, barcode, company, or ingredient…');
   const banner = page.getByText(/Showing the catalog snapshot from/);
+
+  // Leg 1 - cold first page, slow but working live: live wins, nothing from the snapshot is fetched.
   mode = 'slow';
   await page.goto(`${base}/medicines?q=panadol`, { waitUntil: 'domcontentloaded' });
   await page.getByText('Panadol live regression test', { exact: true }).waitFor({ timeout: 20000 });
   assert.equal(await banner.count(), 0, 'a slow but working cold first search must render live, not the snapshot');
   assert.equal(abandoned.length, 0, 'a live answer inside the first-page budget must not be logged as abandoned');
-  mode = 'healthy';
-  await page.waitForFunction(() => window.catalogSnapshotReadyForTest === true, null, { timeout: 20000 });
+  assert.equal(snapshotRequests, 0, 'a cold visitor whose live search works must not download the snapshot');
 
-  await box.fill('aspirin');
-  await page.getByText('Aspirin live regression test', { exact: true }).waitFor({ timeout: 10000 });
-  assert.ok(reads.some(x => x.mode === 'healthy' && x.queries.includes('aspirin')), 'healthy search must make a live request despite a warm snapshot');
-  assert.equal(await banner.count(), 0, 'live results must not carry a snapshot banner');
-
+  // Leg 2 - live genuinely down: the snapshot renders, with its banner, and the abandonment is logged.
   mode = 'down';
-  await box.fill('panadol');
-  await banner.waitFor({ timeout: 10000 });
-  assert.ok(reads.some(x => x.mode === 'down' && x.queries.includes('panadol')), 'the snapshot must follow an attempted live request');
-  assert.equal(await page.getByText('Panadol live regression test', { exact: true }).count(), 0);
-  assert.ok(await page.getByText(/Panadol/i).count() > 1, 'fallback must display matching snapshot products');
+  await box.fill('amoxicillin');
+  await banner.waitFor({ timeout: 40000 });
+  assert.ok(reads.some(x => x.mode === 'down' && x.queries.includes('amoxicillin')), 'the snapshot must follow an attempted live request');
+  assert.ok(await page.getByText(/Amoxicillin/i).count() > 1, 'fallback must display matching snapshot products');
   assert.ok(
     abandoned.some(entry => entry.includes('abandoned') && entry.includes('http')),
     'a live 503 that falls back to the snapshot must be logged as an abandoned live answer',
   );
 
+  // Leg 3 - snapshot now warm, live healthy again: live still wins and the banner clears.
   mode = 'recovered';
   await box.fill('aspirin');
   await page.getByText('Aspirin live regression test', { exact: true }).waitFor({ timeout: 10000 });
   assert.ok(reads.some(x => x.mode === 'recovered' && x.queries.includes('aspirin')), 'a new search must retry live instead of reusing an earlier outage backoff');
-  assert.equal(await banner.count(), 0, 'a new live result must clear the snapshot banner');
-  console.log('PASS: slow cold first page stays live, warm snapshot + healthy live, live 503 + snapshot banner (logged), live recovery clears banner');
+  assert.equal(await banner.count(), 0, 'a live result must clear the snapshot banner even with a warm snapshot');
+
+  console.log('PASS: cold first page never preloads the snapshot, slow live still wins, live 503 shows the snapshot banner and logs it, a warm snapshot never beats live');
 } finally {
   await browser?.close();
   server.close();
