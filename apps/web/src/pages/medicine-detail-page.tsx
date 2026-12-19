@@ -29,6 +29,7 @@ import {
   parseNameKeyedCatalogId,
 } from "@/lib/catalog-links";
 import { catalogNamesMatch, classifyCatalogRouteId, decodeCatalogRouteParam, parseLiveKeyedCatalogId, preferExactCatalogNameMatch, publicCatalogRouteId } from "@/lib/catalog-live-links";
+import { isLiveCatalogQueryEnabled } from "@/lib/catalog-live-query-flag";
 import { isLikelyWhoEssential, searchWhoEmlLocal } from "@/lib/medicine-aggregator";
 import { scoreProductFields } from "@/lib/arabic-fuzzy-match";
 import {
@@ -161,7 +162,7 @@ async function resolveCatalogProduct(
   if (nameKey || route.kind === "name") {
     let byName = await fetchMedicineByName(searchKey);
     const localExact = Boolean(byName && catalogNamesMatch(searchKey, byName.name_en, byName.name_ar));
-    if (!localExact) {
+    if (!localExact && isLiveCatalogQueryEnabled()) {
       try {
         const liveByName = await fetchLiveMedicineByName(searchKey, { fresh });
         byName = preferExactCatalogNameMatch(searchKey, byName, liveByName);
