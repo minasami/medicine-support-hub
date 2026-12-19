@@ -1,5 +1,5 @@
 import { CATALOG_API_IS_AWS, CATALOG_ENDPOINT } from "./catalog-endpoint";
-import { CATALOG_BRIDGE_DEADLINE_MS, CATALOG_BRIDGE_FIRST_PAGE_DEADLINE_MS, readPublicMedicines } from "./catalog-live-bridge";
+import { CATALOG_BRIDGE_DEADLINE_MS, CATALOG_BRIDGE_FIRST_PAGE_DEADLINE_MS, CATALOG_BRIDGE_UPGRADE_DEADLINE_MS, readPublicMedicines } from "./catalog-live-bridge";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItemStrict, searchLocalCatalogStrict } from "./catalog-client";
 /**
@@ -119,6 +119,11 @@ export type MedicinePageResult = {
   hasMore: boolean;
   connectionError?: boolean;
   errorMessage?: string | null;
+  /**
+   * Snapshot page rendered first, with a live answer still in flight. The caller swaps to it when it lands,
+   * which is why the banner may only ever be cleared by that swap or by a live page.
+   */
+  liveUpgrade?: Promise<MedicinePageResult | null> | null;
 };
 
 const FULLTEXT_SEARCH_ATTRS = [
@@ -851,12 +856,22 @@ export async function fetchMedicinesPage(opts: {
       // A new explicit search gets a live attempt even if an earlier lookup hit the backoff.
       // The first page of a cold visit may be genuinely slow (cold TLS, cold Lambda, busy browser),
       // so it gets a realistic budget; anything after it keeps the fast-fail.
-      const live = await readPublicMedicines(ENDPOINT, queries, {
+      let liveAnswer: { documents: unknown[]; total: number } | null | undefined;
+      const livePromise = readPublicMedicines(ENDPOINT, queries, {
         fresh: firstPage,
-        timeoutMs: firstPage ? CATALOG_BRIDGE_FIRST_PAGE_DEADLINE_MS : CATALOG_BRIDGE_DEADLINE_MS,
-      });
+        // With the snapshot already on screen the live answer is an upgrade, not a blocker, so it is
+        // never thrown away at the first-page budget.
+        timeoutMs: firstPage ? CATALOG_BRIDGE_UPGRADE_DEADLINE_MS : CATALOG_BRIDGE_DEADLINE_MS,
+      }).then((answer) => { liveAnswer = answer; return answer; });
+      if (firstPage) {
+        // Render the snapshot immediately, then swap to live when it lands: a visitor sees a page at once
+        // and still ends on live prices. The banner marks the snapshot until that swap clears it.
+        const snapshot = await staticPage(term, limit, null, filters, 0, true);
+        if (liveAnswer) return toResult(liveAnswer, limit, null, false, filters);
+        return { ...snapshot, liveUpgrade: livePromise.then((answer) => (answer ? toResult(answer, limit, null, false, filters) : null)) };
+      }
+      const live = await livePromise;
       if (live) return toResult(live, limit, null, false, filters);
-      if (firstPage) return staticPage(term, limit, null, filters, 0, true);
       // Live cursors are not valid against the snapshot. Ask for a fresh first page instead of mixing lists.
       return { items: [], total: 0, limit, source: "appwrite", nextCursor: null, hasMore: false,
         connectionError: true, errorMessage: "Catalog connection changed. Start a new search to see cached results." };
