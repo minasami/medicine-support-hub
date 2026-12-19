@@ -1,5 +1,11 @@
 #!/usr/bin/env node
-/** Regression: a cold first search may paint the snapshot, but it must always end on live results.
+/** Regression: how the catalogue behaves around the snapshot.
+ *
+ * VITE_CATALOG_LIVE_QUERY_ENABLED=true - a cold first search may paint the snapshot, but it must end on live
+ * results, and a page the visitor is reading is never rewritten under them.
+ * Unset or false (the default) - pages are served from the snapshot: results and a price render, the snapshot
+ * banner stays, and no live catalogue request is made at all.
+ *
  * Use a production AWS-catalog web build. Requires Playwright and Chromium, like the other e2e scripts.
  * node scripts/e2e/catalog-search-live-first.mjs [--dist apps/web/dist/public] [--chrome /path/to/chrome]
  */
@@ -14,6 +20,7 @@ const arg = (name, fallback) => {
   return i < 0 ? fallback : process.argv[i + 1];
 };
 const dist = path.resolve(arg('dist', 'apps/web/dist/public'));
+const liveEnabled = process.env.VITE_CATALOG_LIVE_QUERY_ENABLED === 'true';
 const manifest = JSON.parse(fs.readFileSync(path.join(dist, 'data/catalog/manifest.json'), 'utf8'));
 assert.equal(manifest.signature.alg, 'Ed25519', 'test requires a signed snapshot');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
@@ -69,6 +76,18 @@ try {
   const bannerShown = async () => await banner.first().isVisible().catch(() => false);
   const liveRow = page.getByText('Panadol live regression test', { exact: true });
 
+  if (!liveEnabled) {
+    // Snapshot-only build: the page must answer from the snapshot, keep its banner and never call live.
+    mode = 'recovered';
+    await page.goto(`${base}/medicines?q=panadol`, { waitUntil: 'domcontentloaded' });
+    await banner.first().waitFor({ state: 'visible', timeout: 20000 });
+    assert.ok(await bannerShown(), 'a snapshot-only page carries its banner');
+    await page.getByText(/matches/).first().waitFor({ timeout: 20000 });
+    assert.ok(/EGP/.test(await page.locator('#main-content').innerText()), 'a snapshot-only page still shows a price');
+    await page.waitForTimeout(2000);
+    assert.equal(reads.length, 0, 'a snapshot-only page must make no live catalogue request');
+    console.log('PASS: snapshot-only build renders results and a price from the snapshot, keeps its banner and makes no live catalogue request');
+  } else {
   // Leg 1 - cold first page, live answers after 6s: the snapshot paints first, then the page ends on live.
   mode = 'slow';
   await page.goto(`${base}/medicines?q=panadol`, { waitUntil: 'domcontentloaded' });
@@ -118,6 +137,7 @@ try {
   assert.equal(await bannerShown(), false, 'a live first page must clear the snapshot banner');
 
   console.log('PASS: snapshot paints first and upgrades to live, a scrolled page is never rewritten, live 503 keeps the banner and logs it, a live first page carries no banner');
+  }
 } finally {
   await browser?.close();
   server.close();
