@@ -1,4 +1,4 @@
-import { isLiveCatalogQueryEnabled } from "./catalog-live-query-flag";
+import { isLiveCatalogQueryEnabled } from "./catalog-live-query-flag.ts";
 /** One bounded, anonymous GET for cold public catalog visits. No SDK retries or account data. */
 export const CATALOG_BRIDGE_DEADLINE_MS = 1_250;
 /**

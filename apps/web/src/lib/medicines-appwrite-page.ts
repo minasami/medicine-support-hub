@@ -1,7 +1,7 @@
 import { CATALOG_API_IS_AWS, CATALOG_ENDPOINT } from "./catalog-endpoint";
 import { CATALOG_BRIDGE_DEADLINE_MS, CATALOG_BRIDGE_FIRST_PAGE_DEADLINE_MS, CATALOG_BRIDGE_UPGRADE_DEADLINE_MS, readPublicMedicines } from "./catalog-live-bridge";
 import { isLocalCatalogEnabled } from "./local-catalog";
-import { isLiveCatalogQueryEnabled } from "./catalog-live-query-flag";
+import { isLiveCatalogQueryEnabled } from "./catalog-live-query-flag.ts";
 import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItemStrict, searchLocalCatalogStrict } from "./catalog-client";
 /**
  * Appwrite-backed medicines catalog page loader.

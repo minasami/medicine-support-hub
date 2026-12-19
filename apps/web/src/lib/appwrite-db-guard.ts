@@ -1,4 +1,4 @@
-import { isLiveCatalogQueryEnabled } from "./catalog-live-query-flag";
+import { isLiveCatalogQueryEnabled } from "./catalog-live-query-flag.ts";
 /**
  * Appwrite database read guard (installed once, before any Databases client is used).
  *
