@@ -221,6 +221,9 @@ export default function MedicinesEncyclopediaPage() {
                 return;
               }
               const upgraded = adaptiveRankMedicineResults(applyLocalProductUpdates(live.items) as MedicineListItem[], nextQuery);
+              // Pagination after a swap must continue on the live page's terms, not the snapshot's:
+              // a stale search attribute makes the next page thin or empty.
+              searchAttrRef.current = live.searchAttr ?? null;
               setItems(upgraded);
               setTotal(live.total);
               setCatalogDataAsOf(undefined);

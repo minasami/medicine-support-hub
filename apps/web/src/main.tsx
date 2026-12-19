@@ -69,12 +69,25 @@ function paintMountError(err: unknown) {
   `;
 }
 
+// Boot timing: a slow first paint is otherwise invisible. The shell's "Still loading" note only says the
+// app has not mounted yet; this says how long it actually took, and whether the entry chunk was the cost.
+const bootStartedAt = typeof performance !== "undefined" ? performance.now() : 0;
 try {
   const el = document.getElementById("root");
   if (!el) {
     throw new Error("Missing #root element");
   }
   createRoot(el).render(<App />);
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => {
+      const ms = Math.round((typeof performance !== "undefined" ? performance.now() : 0) - bootStartedAt);
+      const nav = typeof performance !== "undefined" ? performance.getEntriesByType("navigation")[0] : undefined;
+      const entry = typeof performance !== "undefined"
+        ? performance.getEntriesByType("resource").find((r) => /\/assets\/index-[^/]+\.js$/.test(r.name))
+        : undefined;
+      console.info("[MSH][boot] app mounted", { ms, navMs: nav ? Math.round(nav.duration) : null, entryMs: entry ? Math.round(entry.duration) : null });
+    });
+  }
 } catch (err) {
   paintMountError(err);
 }
