@@ -183,14 +183,29 @@ export default function B2BRegisterPage() {
         {language === "ar" ? FORWARD_NOTICE[1] : FORWARD_NOTICE[0]}
       </p>
       {!isAuthenticated ? (
-        <p>
-          <Link href={loginNextHref(B2B_REGISTER_PATH)} className="text-sky-700 underline">
+        <div className="space-y-3 rounded-md border p-3">
+          <p className="text-sm">
             {t(
-              "Sign in to register your business.",
-              "سجّل الدخول لتسجيل نشاطك.",
+              "Registering puts your pharmacy or warehouse in front of the pharma companies on MedS Hub: you send them order requests and they answer with their price and stock. You need a MedS Hub account first, and a person checks your licence before companies see you as verified.",
+              "التسجيل يضع صيدليتك أو مخزنك أمام شركات الأدوية على MedS Hub: ترسل لهم طلبات التوريد ويردّون بالسعر والمخزون. تحتاج حسابًا على MedS Hub أولًا، ويراجع شخص ترخيصك قبل أن تظهر للشركات كموثّق.",
             )}
-          </Link>
-        </p>
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button asChild>
+              <Link
+                href={`/signup?next=${encodeURIComponent(B2B_REGISTER_PATH)}`}
+              >
+                {t("Create an account", "أنشئ حسابًا")}
+              </Link>
+            </Button>
+            <Link
+              href={loginNextHref(B2B_REGISTER_PATH)}
+              className="text-sm text-sky-700 underline"
+            >
+              {t("I already have an account", "لديّ حساب بالفعل")}
+            </Link>
+          </div>
+        </div>
       ) : (
         <>
           {error ? (
