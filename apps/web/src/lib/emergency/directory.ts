@@ -47,10 +47,16 @@ export type DirectoryEntry = {
   alsoPublished?: string[];
   /** ISO date this entry was checked live. */
   verifiedOn: string;
+  /**
+   * Set only when the organisation's own site does not serve HTTPS at all. The page then says so,
+   * because an emergency number on a plain-HTTP page is still better than no number, but the reader
+   * deserves to know.
+   */
+  tlsUnavailable?: boolean;
 };
 
-/** Read live on 2026-12-18. Each entry's own verifiedOn carries the same date. */
-export const DIRECTORY_CHECKED_ON = "2026-12-18";
+/** Read live on 2026-12-20. Each entry's own verifiedOn carries the same date. */
+export const DIRECTORY_CHECKED_ON = "2026-12-20";
 
 export const DIRECTORY: DirectoryEntry[] = [
   {
@@ -110,6 +116,26 @@ export const DIRECTORY: DirectoryEntry[] = [
     verifiedOn: DIRECTORY_CHECKED_ON,
   },
   {
+    id: "poison-alexandria",
+    kind: "hotline",
+    scope: "egypt",
+    orgAr: "مركز الإسكندرية للسموم — كلية الطب، جامعة الإسكندرية",
+    orgEn: "Alexandria Poison Centre — Faculty of Medicine, Alexandria University",
+    titleAr: "استشارة في حالات التسمم — الإسكندرية",
+    titleEn: "Poisoning advice — Alexandria",
+    whyAr: "مركز السموم التابع لكلية الطب في الإسكندرية، ومنشور على صفحة خدمات الطوارئ بالمحافظة نفسها.",
+    whyEn: "The medical school's poison centre in Alexandria, listed on the governorate's own emergency services page.",
+    lang: "ar",
+    url: "http://www.alexandria.gov.eg/services/Urgent.aspx",
+    dial: "034862244",
+    display: "03 486 2244",
+    evidenceUrl: "http://www.alexandria.gov.eg/services/Urgent.aspx",
+    noteAr: "صفحة محافظة الإسكندرية تنشر الرقم 4862244 بدون مقدمة. أضفنا مقدمة الإسكندرية 03 ليصل الرقم من المحمول، وهذا هو الرقم الوحيد في الصفحة الذي أضفنا إليه شيئًا.",
+    noteEn: "The governorate's page prints the number as 4862244 without an area code. We added Alexandria's 03 so it connects from a mobile; this is the only number on this page we have added anything to.",
+    tlsUnavailable: true,
+    verifiedOn: DIRECTORY_CHECKED_ON,
+  },
+  {
     id: "ehc-first-aid",
     kind: "reference",
     scope: "egypt",
@@ -149,6 +175,20 @@ export const DIRECTORY: DirectoryEntry[] = [
     whyEn: "The national Red Crescent society runs first aid courses for the public and for pharmacy staff.",
     lang: "ar",
     url: "https://www.egyptianrc.org/ar",
+    verifiedOn: DIRECTORY_CHECKED_ON,
+  },
+  {
+    id: "ifrc-poisoning-ar",
+    kind: "reference",
+    scope: "international",
+    orgAr: "الاتحاد الدولي لجمعيات الصليب الأحمر والهلال الأحمر — المركز العالمي المرجعي للإسعافات الأولية",
+    orgEn: "IFRC Global First Aid Reference Centre",
+    titleAr: "الإسعافات الأولية في حالات التسمم",
+    titleEn: "First aid for poisoning",
+    whyAr: "صفحة عربية رسمية بخطوات الإسعافات الأولية للتسمم وما يجب ألا تفعله، بالترتيب الذي ينشره الاتحاد الدولي. نرسل إليها ولا نعيد كتابتها هنا، حتى لا يتغير نصنا بعيدًا عن مصدره.",
+    whyEn: "The official Arabic first aid steps for poisoning, including what not to do, in the order the IFRC publishes them. We send people here instead of restating it, so our copy can never drift from the source.",
+    lang: "ar",
+    url: "https://www.globalfirstaidcentre.org/ar/poisoning/",
     verifiedOn: DIRECTORY_CHECKED_ON,
   },
   {

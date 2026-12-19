@@ -32,7 +32,11 @@ const ALL_STRINGS = DIRECTORY.flatMap((e) => [
 
 test("every entry points at an https page and carries the date it was checked", () => {
   for (const e of DIRECTORY) {
-    assert.match(e.url, /^https:\/\//, `${e.id} url`);
+    // HTTPS everywhere, except an organisation whose own site does not serve it at all; those entries
+    // must say so, and the screen shows the reader that the page is not encrypted.
+    const scheme = e.tlsUnavailable ? /^http:\/\// : /^https:\/\//;
+    assert.match(e.url, scheme, `${e.id} url`);
+    if (e.tlsUnavailable) assert.equal(e.url.startsWith("http://"), true, `${e.id} tlsUnavailable must be a plain-http entry`);
     assert.match(e.verifiedOn, /^\d{4}-\d{2}-\d{2}$/, `${e.id} verifiedOn`);
     assert.equal(e.verifiedOn, DIRECTORY_CHECKED_ON, `${e.id} verifiedOn must be the date it was read`);
     assert.ok(e.orgAr.trim() && e.orgEn.trim(), `${e.id} needs the organisation in both languages`);
@@ -56,7 +60,7 @@ test("every hotline number comes from a page of the same organisation, with its 
     assert.equal(telHref(h.dial!), `tel:${h.dial}`);
     assert.ok(h.display && /\d/.test(h.display), `${h.id} display`);
     assert.ok(h.evidenceUrl, `${h.id} must name the page the number was read on`);
-    assert.match(h.evidenceUrl!, /^https:\/\//, `${h.id} evidenceUrl`);
+    assert.match(h.evidenceUrl!, h.tlsUnavailable ? /^http:\/\// : /^https:\/\//, `${h.id} evidenceUrl`);
     assert.equal(hostOf(h.evidenceUrl!), hostOf(h.url), `${h.id} evidence must be the organisation's own site`);
   }
 });
