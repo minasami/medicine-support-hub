@@ -707,6 +707,7 @@ export default function MedicineDetailPage() {
             </p>
           )}
           <ReferenceAndSupplierPrices productId={String(product.id)} />
+          <CheckOnAuthority tradeName={String(product.name_en || product.name_ar || "")} />
           {(product.indications || product.description) && (
             <p className="pt-2 leading-relaxed">
               {String(product.indications || product.description)}
@@ -802,6 +803,54 @@ export default function MedicineDetailPage() {
         </a>
       </p>
     </main>
+  );
+}
+
+/**
+ * Where the page has no reference price, the visitor can still check the Authority itself. There is no URL to
+ * pre-fill: the Authority's search form posts back, its "View" links are JavaScript postbacks, and every search
+ * needs the image code printed on the page. So this hands over the trade name in one tap and opens the search,
+ * rather than a link that looks pre-filled and lands on an empty form.
+ */
+function CheckOnAuthority({ tradeName }: { tradeName: string }) {
+  const { t } = useLanguage();
+  const [copied, setCopied] = useState(false);
+  if (!tradeName) return null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(tradeName);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="mt-3 rounded-md border border-dashed p-3">
+      <p className="text-sm font-semibold">
+        {t("Check this product on the Egyptian Drug Authority", "تحقق من هذا المستحضر لدى هيئة الدواء المصرية")}
+      </p>
+      <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+        {t(
+          "The Authority's drug database is the only official price. Copy the trade name, open its search, paste it into Trade Name and type the code the page shows.",
+          "قاعدة بيانات هيئة الدواء هي المصدر الرسمي الوحيد للسعر. انسخ الاسم التجاري، وافتح البحث، والصقه في خانة Trade Name، واكتب الكود الظاهر على الصفحة.",
+        )}
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <code className="rounded bg-muted px-2 py-1 font-mono text-[11px]">{tradeName}</code>
+        <button type="button" onClick={() => void copy()} className="rounded border px-2 py-1 text-[11px] font-semibold">
+          {copied ? t("Copied", "تم النسخ") : t("Copy trade name", "انسخ الاسم التجاري")}
+        </button>
+        <a
+          href="https://eservices.edaegypt.gov.eg/EDASearch/SearchRegDrugs.aspx"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[11px] text-sky-700 underline underline-offset-4"
+        >
+          {t("Open the Authority's search", "افتح بحث الهيئة")}
+        </a>
+      </div>
+    </div>
   );
 }
 
