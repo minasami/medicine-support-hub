@@ -52,9 +52,13 @@ try {
     // A cold first search on a slow connection: the snapshot paints first, live lands well after it.
     if (mode === 'slow') await new Promise(resolve => setTimeout(resolve, 9000));
     const term = queries.includes('aspirin') ? 'Aspirin' : 'Panadol';
-    const row = { $id: 'med_10002', $sequence: 10002, canonical_id: 10002, name_en: `${term} live regression test`,
-      current_price_egp: 123.45, is_hidden: false, lifecycle_status: 'published' };
-    return route.fulfill({ status: 200, headers, body: JSON.stringify({ total: 1, documents: [row] }) });
+    // A full first page, so pagination is exercisable after a swap.
+    const documents = Array.from({ length: 24 }, (_, i) => ({
+      $id: `med_${10002 + i}`, $sequence: 10002 + i, canonical_id: 10002 + i,
+      name_en: i === 0 ? `${term} live regression test` : `${term} live row ${i + 1}`,
+      current_price_egp: 123.45, is_hidden: false, lifecycle_status: 'published',
+    }));
+    return route.fulfill({ status: 200, headers, body: JSON.stringify({ total: 100, documents }) });
   });
   const page = await context.newPage();
   page.on('console', message => {
@@ -75,6 +79,16 @@ try {
   assert.equal(await bannerShown(), false, 'the live upgrade must clear the snapshot banner');
   assert.equal(abandoned.length, 0, 'a live answer that arrives must not be logged as abandoned');
   assert.ok(snapshotRequests > 0, 'the snapshot painted first, so it was fetched');
+
+  // Leg 1b - pagination after a swap must continue on live, not on the snapshot's cursor.
+  const readsBefore = reads.length;
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  for (let i = 0; i < 30 && reads.length === readsBefore; i += 1) await page.waitForTimeout(500);
+  assert.ok(reads.length > readsBefore, 'load more after a swap must page on live');
+  assert.ok(
+    reads.slice(readsBefore).some(entry => entry.queries.includes('cursorAfter')),
+    'the append must carry the live cursor',
+  );
 
   // Leg 2 - the visitor scrolls before live lands: keep what they are reading, do not swap under them.
   mode = 'slow';
