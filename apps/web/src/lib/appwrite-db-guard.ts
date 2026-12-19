@@ -1,3 +1,4 @@
+import { isLiveCatalogQueryEnabled } from "./catalog-live-query-flag";
 /**
  * Appwrite database read guard (installed once, before any Databases client is used).
  *
@@ -88,6 +89,9 @@ export async function listCatalogDocumentsFromCloud(db: Databases, databaseId: s
   queries: string[], options: { fresh?: boolean } = {}): Promise<{ documents: unknown[]; total: number }> {
   // `fresh`: a user-initiated retry sends one real request even while the read-limit breaker is open.
   if (!options.fresh && !CATALOG_API_IS_AWS && isCloudDataPaused()) throw new CloudDataUnavailableError();
+  // Browsing never reads the catalogue database while the live query is switched off: an empty answer
+  // keeps every caller on its snapshot path instead of making it wait for a connection.
+  if (!isLiveCatalogQueryEnabled()) return { documents: [], total: 0 };
   const list = unguardedList || (Databases.prototype as unknown as { listDocuments: ReadFn }).listDocuments;
   try {
     return await list.call(db, databaseId, collectionId, queries) as { documents: unknown[]; total: number };
