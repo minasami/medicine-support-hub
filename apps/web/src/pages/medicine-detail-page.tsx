@@ -15,6 +15,7 @@ import { MedicineInteractionsSection } from "@/components/interactions/medicine-
 import { MoodIndicatorPanel } from "@/components/mood-indicator-panel";
 import { ingredientKeysFromScientificName } from "@/lib/mood-indicator/core";
 import { useLanguage } from "@/lib/i18n";
+import { scrubCatalogNameRaw } from "@/lib/encyclopedia-catalog";
 import { shareDrugLink } from "@/lib/share-links";
 import { PackshotFrame } from "@/components/packshot-frame";
 import {
@@ -374,10 +375,13 @@ export default function MedicineDetailPage() {
     return searchWhoEmlLocal(q, 3, 70);
   }, [product]);
 
+  // Display only: the imported names carry debris like "(N/A)"; scrub it here, never in the stored row.
   const productTitle = product
-    ? (ar ? product.name_ar || product.name_en : product.name_en || product.name_ar) ||
-      product.scientific_name ||
-      product.id
+    ? scrubCatalogNameRaw(
+        (ar ? product.name_ar || product.name_en : product.name_en || product.name_ar) ||
+          product.scientific_name ||
+          product.id,
+      )
     : "";
   const alternativesHref = product
     ? medicineAlternativesUrl(product.canonical_id, {
@@ -707,7 +711,7 @@ export default function MedicineDetailPage() {
             </p>
           )}
           <ReferenceAndSupplierPrices productId={String(product.id)} />
-          <CheckOnAuthority tradeName={String(product.name_en || product.name_ar || "")} />
+          <CheckOnAuthority tradeName={scrubCatalogNameRaw(String(product.name_en || product.name_ar || ""))} />
           {(product.indications || product.description) && (
             <p className="pt-2 leading-relaxed">
               {String(product.indications || product.description)}
