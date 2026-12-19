@@ -1,6 +1,7 @@
 import { CATALOG_API_IS_AWS, CATALOG_ENDPOINT } from "./catalog-endpoint";
 import { CATALOG_BRIDGE_DEADLINE_MS, CATALOG_BRIDGE_FIRST_PAGE_DEADLINE_MS, CATALOG_BRIDGE_UPGRADE_DEADLINE_MS, readPublicMedicines } from "./catalog-live-bridge";
 import { isLocalCatalogEnabled } from "./local-catalog";
+import { isLiveCatalogQueryEnabled } from "./catalog-live-query-flag";
 import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItemStrict, searchLocalCatalogStrict } from "./catalog-client";
 /**
  * Appwrite-backed medicines catalog page loader.
@@ -831,6 +832,11 @@ export async function fetchMedicinesPage(opts: {
   const cursorAfter = opts.cursorAfter || null;
   const term = (filters.query || "").trim();
   if (isLocalCatalogEnabled() && !filters.includeHidden) {
+    // Live catalogue query switched off (VITE_CATALOG_LIVE_QUERY_ENABLED): answer from the verified
+    // snapshot only, so the database is never asked for a connection it cannot serve.
+    if (CATALOG_API_IS_AWS && !isLiveCatalogQueryEnabled()) {
+      return staticPage(term, limit, cursorAfter, filters, opts.offset, true);
+    }
     // A new public AWS search tries live prices first, even with a signed snapshot ready.
     // Local cursors are "<version>:<id>" and stay pinned to the snapshot that supplied them;
     // cloud cursors stay on the live path. Never mix the two versions within one page sequence.
@@ -1044,4 +1050,4 @@ export async function fetchMedicinesPage(opts: {
       errorMessage: String((err as { message?: string })?.message || err),
     };
   }
-            }
+}
