@@ -26,6 +26,8 @@ export const b2bOrders = {
     licence_number?: string;
     city?: string;
     phone?: string;
+    address?: string;
+    map_pin?: { lat: number; lng: number } | null;
   }) => phase2().request<BuyerAccount>("/v2/b2b/buyers", { method: "POST", body }),
   suppliers: () => phase2().request<SupplierSummary[]>("/v2/b2b/suppliers"),
   products: (slug: string, scope?: "manage") =>
