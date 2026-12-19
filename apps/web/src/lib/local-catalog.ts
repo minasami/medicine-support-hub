@@ -107,6 +107,7 @@ const configuredManifest = (import.meta as any).env?.VITE_CATALOG_MANIFEST_URL;
 const manifestUrl = configuredManifest || DEFAULT_MANIFEST;
 let active: Stored | null = null;
 let pending: Promise<CatalogSnapshot> | null = null;
+let restoring: Promise<void> | null = null;
 let lastAttempt = 0;
 let lastFailure = 0;
 let lastError: unknown = null;
@@ -339,38 +340,53 @@ function startLifecycle() {
   document.addEventListener('visibilitychange', check);
   window.setInterval(check, CHECK_INTERVAL);
 }
-export async function getLocalCatalog(): Promise<CatalogSnapshot> {
-  startLifecycle();
+function refreshCatalog(): Promise<CatalogSnapshot> {
   if (pending) return pending;
+  if (active && Date.now() - Math.max(active.checkedAt, lastAttempt) < CHECK_INTERVAL) {
+    return Promise.resolve(active.snapshot);
+  }
+  if (!active && lastError && Date.now() - lastFailure < RETRY_AFTER_FAILURE) {
+    return Promise.reject(lastError);
+  }
+  lastAttempt = Date.now();
   pending = (async () => {
-    if (!active) active = await readStored();
-    if (active && Date.now() - Math.max(active.checkedAt, lastAttempt) < CHECK_INTERVAL) return active.snapshot;
-    if (!active && lastError && Date.now() - lastFailure < RETRY_AFTER_FAILURE) throw lastError;
-    lastAttempt = Date.now();
     try {
       let snapshot: CatalogSnapshot;
       try { snapshot = await download(manifestUrl); }
       catch (error) {
-        if (active) throw error;
-        if (manifestUrl === DEFAULT_MANIFEST) throw error;
+        if (active || manifestUrl === DEFAULT_MANIFEST) throw error;
         snapshot = await download(DEFAULT_MANIFEST); // Native bundle bootstrap while offline.
       }
       const next = { snapshot, checkedAt: Date.now() };
-      // A single transaction replaces the whole version, including deleted records.
-      // If persistence is unavailable (private browsing/storage quota), memory still works.
-      if (active && snapshot === active.snapshot) await writeChecked(next.checkedAt).catch(() => {});
-      else await writeStored(next).catch(() => {});
+      const unchanged = active?.snapshot === snapshot;
       active = next;
       lastError = null;
+      // Serve the verified in-memory version now. Reading it must not wait for a large IndexedDB write.
+      void (unchanged ? writeChecked(next.checkedAt) : writeStored(next)).catch(() => {});
       return snapshot;
     } catch (error) {
-      if (active) return active.snapshot; // Keep the last verified version.
+      if (active) return active.snapshot;
       lastFailure = Date.now();
       lastError = error;
-      throw error; // Never fabricate data; callers use getLocalCatalogOrNull to fall back to the cloud.
+      throw error;
     }
-  })();
-  try { return await pending; } finally { pending = null; }
+  })().finally(() => { pending = null; });
+  return pending;
+}
+
+/** A verified snapshot already restored in this worker, with no I/O. */
+export function peekLocalCatalog(): CatalogSnapshot | null { return active?.snapshot ?? null; }
+
+export async function getLocalCatalog(): Promise<CatalogSnapshot> {
+  startLifecycle();
+  if (!active) {
+    restoring ??= readStored().then(stored => { if (stored && !active) active = stored; });
+    await restoring;
+  }
+  if (!active) return refreshCatalog();
+  // A last-known-good signed snapshot does not wait for the CDN to refresh it.
+  void refreshCatalog().catch(() => {});
+  return active.snapshot;
 }
 
 /**

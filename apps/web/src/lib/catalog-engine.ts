@@ -3,8 +3,8 @@
  * when Web Workers are unavailable. Loads + verifies the signed catalog once per version
  * (local-catalog.ts), then answers queries from an in-memory CatalogSearchIndex.
  */
-import { getLocalCatalog, readCatalogDerived, writeCatalogDerived, type CatalogSnapshot } from "./local-catalog";
-import { CatalogSearchIndex, computeSearchKeys, isUsableSearchKeys, type CatalogSearchKeys, type SearchRequest } from "./catalog-search-core";
+import { getLocalCatalog, peekLocalCatalog, readCatalogDerived, writeCatalogDerived, type CatalogSnapshot } from "./local-catalog";
+import { CatalogSearchIndex, catalogRowToListItem, computeSearchKeys, isUsableSearchKeys, type CatalogSearchKeys, type SearchRequest } from "./catalog-search-core";
 import approvedAliases from "../data/search-aliases.approved.json";
 import { buildAliasLookup } from "./search-aliases/aliases";
 import { searchAliasesEnabled } from "./search-aliases/flags";
@@ -35,8 +35,6 @@ async function buildIndex(snapshot: CatalogSnapshot): Promise<CatalogSearchIndex
   const next = new CatalogSearchIndex(snapshot, keys);
   // Collaborative aliases: OFF by default; only pharmacist-approved entries are ever loaded.
   if (searchAliasesEnabled()) next.setAliases(buildAliasLookup(approvedAliases.entries as SearchAlias[]));
-  // Warm the token index for 1-2 letter queries without delaying the first answer.
-  setTimeout(() => { try { next.search({ term: "a", limit: 1 }); } catch { /* ignore */ } }, 0);
   return next;
 }
 
@@ -65,8 +63,15 @@ async function ensureIndex(): Promise<CatalogSearchIndex> {
 export async function runCatalogOp(message: CatalogOp): Promise<unknown> {
   if (message.op === "status") {
     // Non-blocking: report what is loaded now and start loading in the background if needed.
-    if (!index) void ensureIndex().catch(() => {});
-    return { version: index?.version ?? null, rows: index?.size ?? 0 };
+    const snapshot = peekLocalCatalog();
+    if (!snapshot) void getLocalCatalog().catch(() => {});
+    return { version: snapshot?.version ?? null, rows: snapshot?.medicines.length ?? 0 };
+  }
+  if (message.op === "byId") {
+    // A direct lookup need not wait for search keys or a full-text index of the entire snapshot.
+    const snapshot = await getLocalCatalog();
+    const row = snapshot.medicines.find(item => item.canonical_id === message.id);
+    return row ? { ...catalogRowToListItem(row), catalog_data_as_of: snapshot.dataAsOf } : null;
   }
   const idx = await ensureIndex();
   switch (message.op) {
@@ -74,10 +79,6 @@ export async function runCatalogOp(message: CatalogOp): Promise<unknown> {
       return { version: idx.version, rows: idx.size };
     case "search":
       return idx.search(message.req);
-    case "byId": {
-      const item = idx.getItem(message.id);
-      return item ? { ...item, catalog_data_as_of: idx.dataAsOf } : null;
-    }
     case "byBarcode":
       return idx.byBarcode(message.barcode, message.limit);
     case "company": {

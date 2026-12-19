@@ -1,7 +1,7 @@
 import { CATALOG_API_IS_AWS, CATALOG_ENDPOINT } from "./catalog-endpoint";
 import { readPublicMedicines } from "./catalog-live-bridge";
 import { isLocalCatalogEnabled } from "./local-catalog";
-import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItem, searchLocalCatalogStrict } from "./catalog-client";
+import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItemStrict, searchLocalCatalogStrict } from "./catalog-client";
 /**
  * Appwrite-backed medicines catalog page loader.
  * Resilient: retries without order on failure; static JSON fallback;
@@ -439,7 +439,9 @@ async function staticPage(
   offset = 0,
   signedOnly = false,
 ): Promise<MedicinePageResult> {
-  if (!isLocalCatalogEnabled()) return legacyStaticPage(term, limit, cursorAfter, filters);
+  if (!isLocalCatalogEnabled() || (!signedOnly && !await isLocalCatalogReadyInWorker())) {
+    return legacyStaticPage(term, limit, cursorAfter && cursorAfter.includes(":") ? null : cursorAfter, filters);
+  }
   try {
     const page = await searchLocalCatalogStrict({ term, limit, cursorAfter, offset,
       filters: { ...filters, query: undefined, searchAttr: undefined, includeHidden: undefined } });
@@ -543,12 +545,11 @@ export async function fetchMedicineByCanonicalId(canonicalId: number, opts: Look
     const answer = await readPublicMedicines(ENDPOINT, [Query.equal("canonical_id", [id]), Query.limit(1)], opts);
     // An authoritative live miss or a record with a new visibility status must not fall back.
     if (answer) return answer.documents.length ? mapDoc(answer.documents[0] as Record<string, unknown>) : null;
-    if (!await isLocalCatalogReadyInWorker()) throw new CatalogVerificationError();
-    const cached = await localCatalogItem(id);
+    const cached = await localCatalogItemStrict(id).catch(error => { throw new CatalogVerificationError(error); });
     if (!cached) throw new CatalogVerificationError(); // Absence from a dated snapshot is not a live 404.
     return { ...cached, visibility_source: "signed_catalog" };
   }
-  const item = await localCatalogItem(id);
+  const item = await localCatalogItemStrict(id).catch(error => { throw new CatalogVerificationError(error); });
   return item ? { ...item, visibility_source: "signed_catalog" } : null;
 }
 

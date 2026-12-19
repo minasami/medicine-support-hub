@@ -7,6 +7,8 @@ import type { SearchRequest, SearchResponse } from "./catalog-search-core";
 import type { MedicineListItem } from "./medicines-appwrite-page";
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void; message: CatalogOp };
+const STATUS_DEADLINE_MS = 500;
+const LOOKUP_DEADLINE_MS = 18_000;
 let worker: Worker | null | undefined;
 let seq = 0;
 const pending = new Map<number, Pending>();
@@ -44,12 +46,18 @@ function getWorker(): Worker | null {
 }
 
 function call<T>(message: CatalogOp): Promise<T> {
-  const w = getWorker();
-  if (!w) return inline(message) as Promise<T>;
   return new Promise<T>((resolve, reject) => {
     const id = ++seq;
-    pending.set(id, { resolve: resolve as (v: unknown) => void, reject, message });
-    try { w.postMessage({ id, message }); } catch (error) { pending.delete(id); reject(error as Error); }
+    const timeout = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error("Verified catalog did not answer in time"));
+    }, message.op === "status" ? STATUS_DEADLINE_MS : LOOKUP_DEADLINE_MS);
+    const answer = (value: unknown) => { clearTimeout(timeout); resolve(value as T); };
+    const fail = (error: Error) => { clearTimeout(timeout); reject(error); };
+    const w = getWorker();
+    if (!w) { inline(message).then(answer, fail); return; }
+    pending.set(id, { resolve: answer, reject: fail, message });
+    try { w.postMessage({ id, message }); } catch (error) { pending.delete(id); fail(error as Error); }
   });
 }
 
@@ -69,10 +77,10 @@ export function isLocalCatalogReadyInWorker(): Promise<boolean> {
 export const searchLocalCatalog = (req: SearchRequest) => orNull<SearchResponse>({ op: "search", req });
 /** Unlike the others, errors like "Catalog updated" (stale cursor) are rethrown to the caller. */
 export async function searchLocalCatalogStrict(req: SearchRequest): Promise<SearchResponse | null> {
-  if (!(await isLocalCatalogReadyInWorker())) return null;
   return call<SearchResponse>({ op: "search", req });
 }
 export const localCatalogItem = (id: number) => orNull<MedicineListItem | null>({ op: "byId", id });
+export const localCatalogItemStrict = (id: number) => call<MedicineListItem | null>({ op: "byId", id });
 export const localCatalogBarcode = (barcode: string, limit = 10) =>
   orNull<MedicineListItem[]>({ op: "byBarcode", barcode, limit });
 export const localCatalogCompany = (slug: string, query: string, limit: number, offset: number) =>

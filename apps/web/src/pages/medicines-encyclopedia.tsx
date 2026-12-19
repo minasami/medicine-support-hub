@@ -140,7 +140,7 @@ export default function MedicinesEncyclopediaPage() {
   const load = useCallback(
     async (nextQuery: string, nextFilters: Filters, mode: "replace" | "append" = "replace") => {
       const id = mode === "replace" ? ++requestId.current : requestId.current;
-      if (mode === "replace") setLoading(true);
+      if (mode === "replace") { setLoading(true); setError(null); }
       else setLoadingMore(true);
       try {
         const term = nextQuery.trim();
@@ -311,8 +311,8 @@ export default function MedicinesEncyclopediaPage() {
         {catalogDataAsOf !== undefined && (
           <p className="mb-2 text-xs text-muted-foreground" role="status">
             {catalogDataAsOf
-              ? t(`Catalog updated ${new Date(catalogDataAsOf).toLocaleDateString()}.`, `آخر تحديث للكتالوج ${new Date(catalogDataAsOf).toLocaleDateString()}.`)
-              : t("Catalog update date unavailable.", "تاريخ تحديث الكتالوج غير متاح.")}
+              ? t(`Showing the catalog snapshot from ${new Date(catalogDataAsOf).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}.`, `نعرض نسخة الكتالوج بتاريخ ${new Date(catalogDataAsOf).toLocaleDateString("ar-EG", { dateStyle: "long", timeZone: "UTC" })}.`)
+              : t("Showing a catalog snapshot. The snapshot date is unavailable.", "نعرض نسخة من الكتالوج. تاريخ النسخة غير متاح.")}
             {" "}{t("Prices are estimates; confirm price and availability with the pharmacy.", "الأسعار استرشادية؛ تأكد من السعر والتوفر لدى الصيدلية.")}
           </p>
         )}
@@ -420,8 +420,13 @@ export default function MedicinesEncyclopediaPage() {
           <CircleExclamationPoint className="h-4 w-4" />
           <AlertDescription>
             {t(
-              "The catalog is taking longer than usual. Check your connection and try again — or scan a barcode.",
-              "الكتالوج يستغرق وقتًا أطول من المعتاد. تحقق من الاتصال وحاول مجددًا — أو امسح باركودًا.",
+              "The catalog could not load. Try again to see if the live catalog or snapshot is available.",
+              "تعذّر تحميل الكتالوج. حاول مرة أخرى للتحقق من توفر الكتالوج المباشر أو نسخته المحفوظة.",
+            )}
+            {items.length === 0 && (
+              <Button size="sm" variant="outline" className="mt-2 block" onClick={() => void load(query, filters)}>
+                {t("Try again", "حاول مرة أخرى")}
+              </Button>
             )}
           </AlertDescription>
         </Alert>
