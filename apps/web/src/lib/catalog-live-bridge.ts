@@ -7,6 +7,11 @@ export const CATALOG_BRIDGE_DEADLINE_MS = 1_250;
  * the tight budget: the point is to lose the endless spinner, not to lose a working search.
  */
 export const CATALOG_BRIDGE_FIRST_PAGE_DEADLINE_MS = 4_000;
+/**
+ * Once the snapshot is already on screen there is nothing left to wait for, so the live answer behind it
+ * is allowed to run well past the first-page budget: it is an upgrade, not a blocker.
+ */
+export const CATALOG_BRIDGE_UPGRADE_DEADLINE_MS = 20_000;
 const BACKOFF_MS = 30_000;
 let retryAfter = 0;
 type CatalogAnswer = { documents: unknown[]; total: number } | null;
