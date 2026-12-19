@@ -1,3 +1,4 @@
+import { isLiveCatalogQueryEnabled } from "./catalog-live-query-flag";
 /** One bounded, anonymous GET for cold public catalog visits. No SDK retries or account data. */
 export const CATALOG_BRIDGE_DEADLINE_MS = 1_250;
 /**
@@ -59,6 +60,9 @@ export function readPublicMedicines(
   queries: string[],
   { fresh = false, timeoutMs = CATALOG_BRIDGE_DEADLINE_MS } = {},
 ): Promise<CatalogAnswer> {
+  // One switch for every live catalogue read: search, browse, documents and product lookups all come
+  // through here. Off by default, so browsing never asks the database for a connection.
+  if (!isLiveCatalogQueryEnabled()) return Promise.resolve(null);
   if (!fresh && Date.now() < retryAfter) return Promise.resolve(null);
   const url = new URL(`${endpoint.replace(/\/$/, "")}/databases/medicine_support_hub/collections/medicines/documents`);
   for (const q of queries) url.searchParams.append("queries[]", q);
