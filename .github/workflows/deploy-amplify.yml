@@ -56,6 +56,9 @@ jobs:
       AMPLIFY_BRANCH: ${{ matrix.amplify_branch }}
       # Empty for main = the signed offline catalog stays ON in production; 'false' only for the aws-phase1 test build.
       VITE_LOCAL_CATALOG_ENABLED: ${{ matrix.local_catalog }}
+      # Live catalogue reads are off unless this repository variable is set to true. Flipping it is a
+      # settings change plus a deploy, never a code change.
+      VITE_CATALOG_LIVE_QUERY_ENABLED: ${{ vars.VITE_CATALOG_LIVE_QUERY_ENABLED || '' }}
       # The app fetches the brotli copies (<part>.br) written by scripts/precompress-catalog.mjs, falling back to plain parts.
       VITE_CATALOG_BROTLI_PARTS: 'true'
       # Collaborative search aliases (infra/aws-search-aliases). Empty = OFF. Set as repository variables, not secrets (public values).
