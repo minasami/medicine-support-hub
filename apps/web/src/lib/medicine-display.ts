@@ -58,9 +58,10 @@ export function localeMedicineNames(
   nameAr?: string | null,
   fallback?: string | null,
 ): { primary: string; secondary: string | null } {
-  const en = String(nameEn ?? "").trim();
-  const ar = String(nameAr ?? "").trim();
-  const fb = String(fallback ?? "").trim();
+  // Display only: strip legacy-import debris such as "(N/A)" without touching the stored name.
+  const en = scrubCatalogNameRaw(nameEn);
+  const ar = scrubCatalogNameRaw(nameAr);
+  const fb = scrubCatalogNameRaw(fallback);
   if (language === "ar") {
     const primary = ar || en || fb;
     const secondary = ar && en && ar !== en ? en : null;
