@@ -67,6 +67,24 @@ async function orNull<T>(message: CatalogOp): Promise<T | null> {
 
 /** Start loading/verifying the catalog in the worker (no-op if already loaded). */
 export function warmLocalCatalog(): void { void orNull({ op: "warm" }); }
+/**
+ * Warm the snapshot once the page is idle, after the visitor already has live results on screen.
+ * That keeps the offline catalog available without the 5.3 MB download competing with the first search,
+ * which is what made a cold visitor's live answer lose to the snapshot and its banner.
+ */
+let idleWarmTimer: number | null = null;
+let idleWarmStarted = false;
+export function warmLocalCatalogWhenIdle(): void {
+  if (idleWarmStarted) return;
+  // Debounced: a page can commit a browse page and then the visitor's own search a moment later, so
+  // the download waits until live has been quiet for a while and can never race a live request.
+  if (idleWarmTimer !== null) window.clearTimeout(idleWarmTimer);
+  idleWarmTimer = window.setTimeout(() => {
+    idleWarmStarted = true;
+    idleWarmTimer = null;
+    try { warmLocalCatalog(); } catch { /* the fallback still warms on demand */ }
+  }, 5000);
+}
 /** True only if the verified catalog is already loaded; never waits for a download (starts one if needed). */
 export function isLocalCatalogReadyNow(): Promise<boolean> {
   return orNull<{ rows: number }>({ op: "status" }).then(r => Boolean(r && r.rows > 0));

@@ -1,4 +1,5 @@
 import { rememberRecentSearch } from "@/lib/recent-searches";
+import { warmLocalCatalogWhenIdle } from "@/lib/catalog-client";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CircleExclamationPoint,
@@ -178,6 +179,8 @@ export default function MedicinesEncyclopediaPage() {
         nextCursorRef.current = page.nextCursor;
         if (mode === "replace") {
           setItems(ranked);
+          // Live results are on screen; only now is it free to cache the offline snapshot.
+          if (page.source !== "local_catalog") warmLocalCatalogWhenIdle();
           const q = nextQuery.trim();
           setDidYouMean(q ? suggestDidYouMean(q, ranked) : null);
           if (q) {
