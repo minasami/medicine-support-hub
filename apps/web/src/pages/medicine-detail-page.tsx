@@ -832,14 +832,14 @@ function CheckOnAuthority({ tradeName }: { tradeName: string }) {
       </p>
       <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
         {t(
-          "The Authority's drug database is the only official price. Copy the trade name, open its search, paste it into Trade Name and type the code the page shows.",
-          "قاعدة بيانات هيئة الدواء هي المصدر الرسمي الوحيد للسعر. انسخ الاسم التجاري، وافتح البحث، والصقه في خانة Trade Name، واكتب الكود الظاهر على الصفحة.",
+          "The Authority's drug database is the only official price. Its search wants the whole trade name, including strength and pack size - a short name can come back empty even for a registered drug. Copy the full name, open the search, paste it into Trade Name, and type the code the page shows.",
+          "قاعدة بيانات هيئة الدواء هي المصدر الرسمي الوحيد للسعر. البحث يقبل الاسم التجاري كاملًا، بما فيه التركيز وحجم العلبة، والاسم المختصر قد لا يرجع نتيجة حتى للمستحضر المسجل. انسخ الاسم كاملًا، وافتح البحث، والصقه في خانة Trade Name، واكتب الكود الظاهر على الصفحة.",
         )}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <code className="rounded bg-muted px-2 py-1 font-mono text-[11px]">{tradeName}</code>
         <button type="button" onClick={() => void copy()} className="rounded border px-2 py-1 text-[11px] font-semibold">
-          {copied ? t("Copied", "تم النسخ") : t("Copy trade name", "انسخ الاسم التجاري")}
+          {copied ? t("Copied", "تم النسخ") : t("Copy the full trade name", "انسخ الاسم التجاري كاملًا")}
         </button>
         <a
           href="https://eservices.edaegypt.gov.eg/EDASearch/SearchRegDrugs.aspx"
