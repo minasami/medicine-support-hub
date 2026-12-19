@@ -551,7 +551,7 @@ export default function MedicineDetailPage() {
       {product.catalog_data_as_of !== undefined && (
         <p className="text-xs text-muted-foreground" role="status">
           {product.catalog_data_as_of
-            ? t(`Catalog snapshot: ${new Date(product.catalog_data_as_of).toLocaleDateString()}.`, `نسخة الكتالوج بتاريخ ${new Date(product.catalog_data_as_of).toLocaleDateString()}.`)
+            ? t(`Showing the catalog snapshot from ${new Date(product.catalog_data_as_of).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}.`, `نعرض نسخة الكتالوج بتاريخ ${new Date(product.catalog_data_as_of).toLocaleDateString("ar-EG", { dateStyle: "long", timeZone: "UTC" })}.`)
             : t("Catalog snapshot date unavailable.", "تاريخ نسخة الكتالوج غير متاح.")}
           {" "}{t("Confirm current price and availability with the pharmacy.", "تأكد من السعر الحالي والتوفر لدى الصيدلية.")}
         </p>
