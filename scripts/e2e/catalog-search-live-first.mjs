@@ -36,9 +36,15 @@ try {
   const context = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
   let mode = 'healthy';
   const reads = [];
-  // A cold visitor must not download the snapshot at all while live is answering.
+  // A cold visitor's live request must not share the connection with the snapshot download.
   let snapshotRequests = 0;
-  await context.route('**/data/catalog/**', route => { snapshotRequests += 1; return route.continue(); });
+  let firstSnapshotAt = 0;
+  let lastLiveAnswerAt = 0;
+  await context.route('**/data/catalog/**', route => {
+    snapshotRequests += 1;
+    if (!firstSnapshotAt) firstSnapshotAt = Date.now();
+    return route.continue();
+  });
   // A live answer abandoned for the snapshot must be logged, never silent.
   const abandoned = [];
 
@@ -49,12 +55,13 @@ try {
     if (!url.pathname.endsWith('/collections/medicines/documents')) return route.fulfill({ status: 404, headers });
     const queries = url.searchParams.getAll('queries[]').join(' ');
     reads.push({ mode, queries });
-    if (mode === 'down') return route.fulfill({ status: 503, headers, body: '{"message":"catalog unavailable"}' });
+    if (mode === 'down') { lastLiveAnswerAt = Date.now(); return route.fulfill({ status: 503, headers, body: '{"message":"catalog unavailable"}' }); }
     // A cold first search on a cold connection: slower than the old 1.25s budget, still working.
     if (mode === 'slow') await new Promise(resolve => setTimeout(resolve, 3000));
     const term = queries.includes('aspirin') ? 'Aspirin' : 'Panadol';
     const row = { $id: 'med_10002', $sequence: 10002, canonical_id: 10002, name_en: `${term} live regression test`,
       current_price_egp: 123.45, is_hidden: false, lifecycle_status: 'published' };
+    lastLiveAnswerAt = Date.now();
     return route.fulfill({ status: 200, headers, body: JSON.stringify({ total: 1, documents: [row] }) });
   });
   const page = await context.newPage();
@@ -70,7 +77,15 @@ try {
   await page.getByText('Panadol live regression test', { exact: true }).waitFor({ timeout: 20000 });
   assert.equal(await banner.count(), 0, 'a slow but working cold first search must render live, not the snapshot');
   assert.equal(abandoned.length, 0, 'a live answer inside the first-page budget must not be logged as abandoned');
-  assert.equal(snapshotRequests, 0, 'a cold visitor whose live search works must not download the snapshot');
+  assert.ok(lastLiveAnswerAt > 0, 'the cold first search must go live');
+  assert.ok(
+    !firstSnapshotAt || firstSnapshotAt > lastLiveAnswerAt,
+    'the snapshot download must not start before the live answer has arrived',
+  );
+  // Offline stays available: the snapshot warms once the page is idle, after the live results rendered.
+  for (let i = 0; i < 24 && snapshotRequests === 0; i += 1) await page.waitForTimeout(500);
+  assert.ok(snapshotRequests > 0, 'the snapshot must still warm after the live results are on screen, so offline keeps working');
+  assert.equal(await banner.count(), 0, 'the idle warm must not put a snapshot banner next to live results');
 
   // Leg 2 - live genuinely down: the snapshot renders, with its banner, and the abandonment is logged.
   mode = 'down';
@@ -90,7 +105,7 @@ try {
   assert.ok(reads.some(x => x.mode === 'recovered' && x.queries.includes('aspirin')), 'a new search must retry live instead of reusing an earlier outage backoff');
   assert.equal(await banner.count(), 0, 'a live result must clear the snapshot banner even with a warm snapshot');
 
-  console.log('PASS: cold first page never preloads the snapshot, slow live still wins, live 503 shows the snapshot banner and logs it, a warm snapshot never beats live');
+  console.log('PASS: cold first page keeps the snapshot download off the live request, the idle warm still caches it for offline, slow live wins, live 503 shows the banner and logs it, a warm snapshot never beats live');
 } finally {
   await browser?.close();
   server.close();
