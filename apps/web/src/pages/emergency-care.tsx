@@ -19,7 +19,7 @@ import {
  * Every row is an organisation's own page. Hotline numbers are printed exactly as that page gives
  * them, with the evidence URL and the date they were read. The screen makes no diagnosis, gives no
  * dose and says nothing about anyone's case; it points people at the bodies that publish that
- * material, and at 123.
+ * material, including the IFRC's own Arabic first aid page, and at 123.
  */
 
 function HotlineCard({ entry }: { entry: DirectoryEntry }) {
@@ -66,6 +66,14 @@ function HotlineCard({ entry }: { entry: DirectoryEntry }) {
           <span dir="ltr" className="whitespace-nowrap tabular-nums">
             {entry.verifiedOn}
           </span>
+        </p>
+      ) : null}
+      {entry.tlsUnavailable ? (
+        <p className="mt-1 text-xs text-amber-800">
+          {t(
+            "This organisation's site does not use HTTPS, so the page opens unencrypted.",
+            "موقع هذه الجهة لا يستخدم HTTPS، لذلك تُفتح الصفحة غير مشفرة.",
+          )}
         </p>
       ) : null}
     </li>
