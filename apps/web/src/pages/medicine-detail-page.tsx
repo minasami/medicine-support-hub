@@ -826,7 +826,11 @@ function ReferenceAndSupplierPrices({ productId }: { productId: string }) {
         // Signed-out read first: the public route returns exactly the two blocks below and nothing else, so a
         // pharmacist with no account sees the reference price too. No token is sent.
         const root = base.replace(/\/$/, "");
-        const id = encodeURIComponent(productId);
+        // The October snapshot documents carry no $id, so a product loaded from the snapshot has its numeric
+        // canonical id here while the reference table keys medicines as med_<canonical id>. Normalise, so both
+        // paths ask about the same medicine.
+        const medicineId = /^\d+$/.test(productId) ? `med_${productId}` : productId;
+        const id = encodeURIComponent(medicineId);
         let response = await fetch(`${root}/pharmalink/public/prices?medicine_id=${id}`, {
           credentials: "omit",
           redirect: "error",
