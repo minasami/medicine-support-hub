@@ -207,16 +207,18 @@ async function main() {
 
   // Matchers: other ingredients by name, ingredients via label class phrases, non-drug vocabulary.
   const matchers = [];
+  const namesByIngredient = new Map();
   for (const ing of ingredients) {
     const syn = Object.entries(INGREDIENT_SYNONYMS).filter(([, v]) => v === ing.key).map(([k]) => k);
     const names = [ing.key, ing.rxnorm_name, ...ing.aliases, ...syn].map((n) => n.replace(/_/g, " "));
-    matchers.push({ subject: { type: "medicine_ingredient", key: ing.key }, regex: nameRegex(names), matchType: "name", sections: DDI_SECTIONS });
+    namesByIngredient.set(ing.key, names);
+    matchers.push({ subject: { type: "medicine_ingredient", key: ing.key }, regex: nameRegex(names), matchType: "name", sections: DDI_SECTIONS, names });
   }
   for (const cls of DRUG_CLASS_PHRASES) {
     const regex = new RegExp(cls.patterns.join("|"), "i");
     for (const ing of ingredients) {
       if (!ing.atc.some((code) => cls.atc.some((p) => code.startsWith(p)))) continue;
-      matchers.push({ subject: { type: "medicine_ingredient", key: ing.key }, regex, matchType: "class", classKey: cls.key, sections: DDI_SECTIONS });
+      matchers.push({ subject: { type: "medicine_ingredient", key: ing.key }, regex, matchType: "class", classKey: cls.key, sections: DDI_SECTIONS, names: namesByIngredient.get(ing.key) || [] });
     }
   }
   for (const v of NON_DRUG_VOCAB) {
