@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import PharmacyPicker from "./PharmacyPicker";
+import PrescriptionInteractionCheck from "./PrescriptionInteractionCheck";
 import { addManualPrescriptionItem, loadPrescription, removePrescriptionItem, savePrescriptionItem } from "./rx-data";
 import {
   type PrescriptionDoc,
@@ -111,6 +112,7 @@ export default function PrescriptionReview() {
           </tbody>
         </table>
       </div>
+      {items.length > 0 ? <PrescriptionInteractionCheck items={items} /> : null}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => void addManual()}>{t("+ Add medicine manually", "+ إضافة دواء يدويًا")}</Button>
         <Button className="bg-teal-700" disabled={items.length === 0} onClick={() => setPicker(true)}>{t("Choose pharmacy", "اختيار الصيدلية")}</Button>

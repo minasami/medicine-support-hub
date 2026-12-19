@@ -19,6 +19,8 @@ export interface Matcher {
   sections: readonly string[];
   /** For class matches: the class phrase key, recorded in flags. */
   classKey?: string;
+  /** For name matchers: the subject's synonym names, used to check label enumerations. */
+  names?: readonly string[];
 }
 
 export interface LabelDoc {
@@ -32,11 +34,27 @@ export interface ExcludedMention {
   label: string;
   other: string;
   section: string;
-  reason: "negative_statement" | "no_coadministration_context" | "population_section_not_restrictive" | "hypersensitivity_statement" | "condition_without_caution_wording" | "lab_section_none";
+  reason: "negative_statement" | "no_coadministration_context" | "population_section_not_restrictive" | "hypersensitivity_statement" | "condition_without_caution_wording" | "lab_section_none" | "coadministration_recommended" | "cross_reference_only" | "contraindication_is_about_another_combination" | "class_phrase_enumerates_other_members";
   sentence: string;
 }
 
-const NEGATIVE = /\bno (?:clinically )?(?:significant|relevant|meaningful|important|apparent|notable)\b|\bdid not (?:alter|affect|change|increase|decrease|significantly)\b|\bhad no (?:clinically |significant )?(?:effect|influence)\b|\bnot (?:clinically )?(?:significant|meaningful|relevant)\b|\bno (?:dose|dosage) adjustment\b|\bno (?:pharmacokinetic )?interaction\b|\bwere not (?:affected|altered)\b|\b(?:dose|dosage) adjustments? (?:is |are )?not (?:recommended|needed|necessary|required)\b|\bwithout (?:a )?(?:dose|dosage) adjustment\b/i;
+const NEGATIVE = /\bno (?:clinically )?(?:significant|relevant|meaningful|important|apparent|notable)\b|\bdid not (?:alter|affect|change|increase|decrease|significantly)\b|\bhad no (?:clinically |significant )?(?:effect|influence)\b|\bnot (?:clinically )?(?:significant|meaningful|relevant)\b|\bno (?:dose|dosage) adjustment\b|\bno (?:pharmacokinetic )?interaction\b|\bwere not (?:affected|altered)\b|\b(?:dose|dosage) adjustments? (?:is |are )?not (?:recommended|needed|necessary|required)\b|\bwithout (?:a )?(?:dose|dosage) adjustment\b|\bno contraindications?\b|\bnot a reason to\b|\bno evidence of\b|\bno (?:drug-related )?(?:findings|teratogenicity)\b|\bwere not observed\b|\bnot (?:been )?(?:shown to be )?(?:teratogenic|embryotoxic)\b/i;
+/**
+ * Sentences that recommend giving the two together (pretreatment, premedication) describe the opposite
+ * of an interaction and must never become a candidate.
+ */
+const PRETREATMENT = /\bpretreat|\bpre-?medicat|\bpatients? should (?:receive|be given|be pretreated)\b|\bshould be administered (?:prior to|before)\b/i;
+/** For a condition subject only "contraindicated" is a contraindication; OTC "do not use" wording is not. */
+const CONTRA_STRICT = /\bcontraindicated\b/i;
+/** A cross-reference to another product's Contraindications section carries no content about this pair. */
+const CROSS_REFERENCE = /\brefer to the (?:contraindications?|package insert|prescribing information|full prescribing)|\bfor (?:more |further )?information (?:about|on) (?:the )?contraindications?\b|\brefer to (?:their|the) (?:contraindications?|package inserts?)\b/i;
+/** A PLR row about a fixed combination product ("Combination Therapy with X and Y") is not an interaction. */
+const COMBINATION_PRODUCT = /^\s*(?:\d+(\.\d+)*\s*)?combination therapy with\b/i;
+/**
+ * Narrower co-administration wording for condition subjects: it must name another drug being given,
+ * not the loose "in patients taking" that appears in ordinary condition warnings.
+ */
+const COADMIN_DRUG = /\bco-?administ(?:er|rat)|\bconcomitant(?:ly)?\b|\bin combination with\b|\bcombined (?:use|therapy|administration) with\b/i;
 const HYPERSENSITIVITY = /\bhypersensitiv|\ballerg|\banaphyla|\bcross-?(?:reactiv|sensitiv)/i;
 const COADMIN = /\bconcomit|\bco-?administ|\bin combination\b|\bcombined\b|\btogether\b|\btaking\b|\breceiving\b|\bwith (?:the )?use of\b|\bconcurrent|\bused with\b|\bgiven with\b|\bin patients (?:on|taking|treated)\b/i;
 const CONTRA_WORDS = /\bcontraindicated\b|\bmust not\b|\bdo not (?:co-?administer|use|take|initiate)\b/i;
@@ -102,10 +120,11 @@ function plrChunks(context: string, mentionAt: number): { impact: string | null;
   return { impact: impact || null, intervention: intervention || null };
 }
 
-function severityFor(section: string, sentence: string): { severity: Severity; basis: string } {
+function severityFor(section: string, sentence: string, isCondition = false): { severity: Severity; basis: string } {
   if (section === "contraindications") return { severity: "contraindicated", basis: "label_section:contraindications" };
   if (section === "drug_and_or_laboratory_test_interactions") return { severity: "minor", basis: "label_section:drug_and_or_laboratory_test_interactions" };
-  if (CONTRA_WORDS.test(sentence)) return { severity: "contraindicated", basis: `label_wording:contraindicated/do-not in ${section}` };
+  // A condition subject is only contraindicated when the label says so; "do not use" in OTC text is not that.
+  if (isCondition ? CONTRA_STRICT.test(sentence) : CONTRA_WORDS.test(sentence)) return { severity: "contraindicated", basis: `label_wording:contraindicated/do-not in ${section}` };
   if (section === "boxed_warning") return { severity: "major", basis: "label_section:boxed_warning" };
   if (MAJOR_WORDS.test(sentence)) return { severity: "major", basis: `label_wording:avoid/serious/not-recommended in ${section}` };
   return { severity: "moderate", basis: `label_section:${section} (default)` };
@@ -135,7 +154,7 @@ function buildRecord(
   const mentionAt = context.indexOf(sentence);
   const plr = plrChunks(context, mentionAt === -1 ? 0 : mentionAt + sentence.length);
   // PLR table rows put "Contraindicated"/"Avoid" in the Clinical Impact / Intervention cells.
-  const { severity, basis } = severityFor(section, [sentence, plr.impact, plr.intervention].filter(Boolean).join(" "));
+  const { severity, basis } = severityFor(section, [sentence, plr.impact, plr.intervention].filter(Boolean).join(" "), other.type === "condition");
   // Only the sentence that names the pair (or its PLR table row) is used: neighbouring
   // sentences/rows often describe a different drug, especially in flattened tables.
   const mechanism = MECHANISM.test(sentence) ? sentence : null;
@@ -153,6 +172,7 @@ function buildRecord(
     return redactDoseText(t);
   };
   const excerpt = redact(windowAround(sentence, matchIndexInSentence)) as string;
+  if (sentence.length > 500) flags.push("excerpt_is_a_window_of_a_long_label_run");
   return {
     id: recordId(kind, self, other),
     kind,
@@ -189,6 +209,24 @@ export function mergeRecords(x: InteractionRecord, y: InteractionRecord): Intera
     match_type: primary.match_type === "name" || secondary.match_type === "name" ? "name" : "class",
     flags: [...new Set([...(primary.flags || []), ...(secondary.flags || [])])],
   };
+}
+
+/**
+ * A class phrase followed by an enumerated list of members ("(lovastatin or simvastatin)") names the
+ * members it applies to. When the other subject is not one of them the class match is an over-reach
+ * (e.g. atorvastatin/rosuvastatin pulled in by "statins that are extensively metabolized by CYP3A4").
+ */
+export function classPhraseEnumeratesOtherMembers(sentence: string, matcher: Matcher): boolean {
+  if (matcher.matchType !== "class") return false;
+  const names = (matcher.names || []).map((n) => n.toLowerCase());
+  for (const m of sentence.match(/\b(?:e\.g\.,?|such as|including)?\s*\(([^)]{8,200})\)/gi) || []) {
+    const inner = m.slice(m.indexOf("(") + 1, -1).toLowerCase();
+    if (!/\b(?:or|and)\b|,/.test(inner)) continue;
+    if (!/[a-z]{4,}/.test(inner)) continue;
+    if (names.some((n) => n.length >= 4 && inner.includes(n))) continue;
+    return true;
+  }
+  return false;
 }
 
 export function extractFromLabel(doc: LabelDoc, matchers: readonly Matcher[]): { records: InteractionRecord[]; excluded: ExcludedMention[] } {
@@ -238,6 +276,40 @@ export function extractFromLabel(doc: LabelDoc, matchers: readonly Matcher[]): {
             continue;
           }
           const isDrugish = m.subject.type !== "condition";
+          if (CROSS_REFERENCE.test(sentence)) {
+            excluded.push({ label: doc.ingredientKey, other: otherLabel, section, reason: "cross_reference_only", sentence: windowAround(sentence, hit.index, 300) });
+            continue;
+          }
+          if (isDrugish && (PRETREATMENT.test(sentence) || COMBINATION_PRODUCT.test(sentence))) {
+            excluded.push({ label: doc.ingredientKey, other: otherLabel, section, reason: "coadministration_recommended", sentence: windowAround(sentence, hit.index, 300) });
+            continue;
+          }
+          // A condition named inside a co-administration sentence belongs to the other drug combination
+          // ("do not co-administer aliskiren ... in patients with diabetes"), not to this medicine.
+          if (!isDrugish && population === null && COADMIN_DRUG.test(sentence)) {
+            excluded.push({ label: doc.ingredientKey, other: otherLabel, section, reason: "contraindication_is_about_another_combination", sentence: windowAround(sentence, hit.index, 300) });
+            continue;
+          }
+          // A conditional contraindication ("contraindicated in patients for whom a statin is contraindicated")
+          // is inherited from another product, not a statement about this pair.
+          if (/\bfor whom\b[^.]{0,200}\bcontraindicated\b/i.test(sentence)) {
+            excluded.push({ label: doc.ingredientKey, other: otherLabel, section, reason: "cross_reference_only", sentence: windowAround(sentence, hit.index, 300) });
+            continue;
+          }
+          if (classPhraseEnumeratesOtherMembers(sentence, m)) {
+            excluded.push({ label: doc.ingredientKey, other: otherLabel, section, reason: "class_phrase_enumerates_other_members", sentence: windowAround(sentence, hit.index, 300) });
+            continue;
+          }
+          // A label that names specific class members ("lovastatin or simvastatin") is not talking about the
+          // other members of that class; a class match only stands when this subject is not outnumbered by names.
+          if (m.matchType === "class" && namedDrugs >= 2) {
+            const selfNames = (m.names || []).filter((n) => n.length >= 4);
+            const selfNamed = selfNames.some((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(sentence));
+            if (!selfNamed) {
+              excluded.push({ label: doc.ingredientKey, other: otherLabel, section, reason: "class_phrase_enumerates_other_members", sentence: windowAround(sentence, hit.index, 300) });
+              continue;
+            }
+          }
           if (!isDrugish && population === null && /^(warnings_and_cautions|warnings|precautions)$/.test(section) && !CONDITION_CAUTION.test(sentence)) {
             excluded.push({ label: doc.ingredientKey, other: otherLabel, section, reason: "condition_without_caution_wording", sentence: windowAround(sentence, hit.index, 300) });
             continue;
@@ -278,5 +350,6 @@ export function nameRegex(names: readonly string[]): RegExp {
     .sort((a, b) => b.length - a.length)
     .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[_\s]+/g, "[\\s_-]+"));
   if (!esc.length) return /(?!)/;
-  return new RegExp(`\\b(?:${esc.join("|")})\\b`, "i");
+  // Never match a name inside a compound ("sacubitril/valsartan", "hydrochlorothiazide-").
+  return new RegExp(`(?<![\\w/-])(?:${esc.join("|")})\\b`, "i");
 }
