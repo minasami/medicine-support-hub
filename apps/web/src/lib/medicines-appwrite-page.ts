@@ -1,5 +1,5 @@
 import { CATALOG_API_IS_AWS, CATALOG_ENDPOINT } from "./catalog-endpoint";
-import { readPublicMedicines } from "./catalog-live-bridge";
+import { CATALOG_BRIDGE_DEADLINE_MS, CATALOG_BRIDGE_FIRST_PAGE_DEADLINE_MS, readPublicMedicines } from "./catalog-live-bridge";
 import { isLocalCatalogEnabled } from "./local-catalog";
 import { isLocalCatalogReadyInWorker, isLocalCatalogReadyNow, localCatalogItemStrict, searchLocalCatalogStrict } from "./catalog-client";
 /**
@@ -849,7 +849,12 @@ export async function fetchMedicinesPage(opts: {
           ? Query.startsWith(attr, term) : Query.search(attr, term))));
       }
       // A new explicit search gets a live attempt even if an earlier lookup hit the backoff.
-      const live = await readPublicMedicines(ENDPOINT, queries, { fresh: firstPage });
+      // The first page of a cold visit may be genuinely slow (cold TLS, cold Lambda, busy browser),
+      // so it gets a realistic budget; anything after it keeps the fast-fail.
+      const live = await readPublicMedicines(ENDPOINT, queries, {
+        fresh: firstPage,
+        timeoutMs: firstPage ? CATALOG_BRIDGE_FIRST_PAGE_DEADLINE_MS : CATALOG_BRIDGE_DEADLINE_MS,
+      });
       if (live) return toResult(live, limit, null, false, filters);
       if (firstPage) return staticPage(term, limit, null, filters, 0, true);
       // Live cursors are not valid against the snapshot. Ask for a fresh first page instead of mixing lists.
