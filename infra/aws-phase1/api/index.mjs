@@ -1,7 +1,7 @@
 // Read-only, Appwrite-compatible catalog API (subset of GET /v1/databases/{db}/collections/{col}/documents[/{id}]).
 // Mirrors Appwrite semantics used by apps/web: equal/notEqual/<,>/between/isNull/startsWith/endsWith/contains/search/or/and,
 // orderAsc/orderDesc, limit/offset/cursorAfter/cursorBefore, select; total capped at 5000 like Appwrite Cloud.
-import pg from 'pg'; import { Signer } from '@aws-sdk/rds-signer';
+import pg from 'pg'; import { Signer } from '@aws-sdk/rds-signer'; import { promises as dnsP } from 'node:dns';
 const DB_ID = 'medicine_support_hub';
 const TABLES = new Set(['medicines','company_profiles','company_portfolios','medicine_facets','pharmacy_inventory_items','manufacturer_stock_batches','manufacturer_stock_lots','platform_taxonomy','catalog_quality_flags','pair_interest']);
 const signer = new Signer({ hostname: process.env.DB_HOST, port: 5432, username: process.env.DB_USER, region: process.env.AWS_REGION });
@@ -15,7 +15,22 @@ pool.on('error', e => console.error('pg pool error', e.message));
 // Connect on first use, not at init: the response cache is consulted first, so a cache hit never opens a Postgres connection.
 // A failed attempt is forgotten so the next request retries instead of inheriting a dead promise.
 let warm = null;
-const ready = () => (warm ||= token().then(() => { const t0 = Date.now(); return pool.connect().then(c => { c.release(); console.log(JSON.stringify({ msg: 'connect', ms: Date.now() - t0 })); }); })
+// Stage timings for the cold connect path: IAM signing, DNS resolution, then TCP/TLS + auth.
+// A line is emitted whenever the whole handshake passes 2s, naming the stage that ate the time.
+const ready = () => (warm ||= (async () => {
+  const t0 = Date.now();
+  const tSign = Date.now(); await token(); const signMs = Date.now() - tSign;
+  const tDns = Date.now(); let dnsN = -1, dnsErr = null;
+  try { dnsN = (await dnsP.lookup(process.env.DB_HOST, { all: true })).length; } catch (e) { dnsErr = String(e.code || e.message); }
+  const dnsMs = Date.now() - tDns;
+  const tCon = Date.now(); let conErr = null, conMsg = null;
+  try { const c = await pool.connect(); c.release(); } catch (e) { conErr = String(e.code || e.message); conMsg = String(e.message || ''); }
+  const conMs = Date.now() - tCon;
+  const total = Date.now() - t0;
+  if (total > 2000 || conErr) console.log(JSON.stringify({ msg: conErr ? 'connectfail' : 'connectstage', total, signMs, dnsMs, conMs, dnsN, dnsErr, conErr }));
+  else console.log(JSON.stringify({ msg: 'connect', ms: total }));
+  if (conErr) throw Object.assign(new Error(conMsg || conErr), { code: conErr });
+})()
   .catch(e => { console.error('warm', e.message); warm = null; throw e; }));
 // Appwrite rejects search() on attributes without a fulltext index; mirror that (schema from dump/_tables.json).
 const FULLTEXT = { medicines: new Set(['name_en','name_ar','scientific_name','manufacturer','barcode','toll_manufacturer']),
