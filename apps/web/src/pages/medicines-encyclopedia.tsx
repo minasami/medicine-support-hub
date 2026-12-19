@@ -138,11 +138,31 @@ export default function MedicinesEncyclopediaPage() {
     }
   };
 
+  // Guards for the snapshot-to-live swap: it must never rewrite what the visitor is reading.
+  const appendedSinceRef = useRef(false);
+  const userScrolledRef = useRef(false);
+  const scrollAtLoadRef = useRef(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - scrollAtLoadRef.current) > 150) userScrolledRef.current = true;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   const load = useCallback(
     async (nextQuery: string, nextFilters: Filters, mode: "replace" | "append" = "replace") => {
       const id = mode === "replace" ? ++requestId.current : requestId.current;
-      if (mode === "replace") { setLoading(true); setError(null); }
-      else setLoadingMore(true);
+      if (mode === "replace") {
+        setLoading(true); setError(null);
+        appendedSinceRef.current = false;
+        userScrolledRef.current = false;
+        scrollAtLoadRef.current = typeof window === "undefined" ? 0 : window.scrollY;
+      } else {
+        setLoadingMore(true);
+        appendedSinceRef.current = true;
+      }
       try {
         const term = nextQuery.trim();
         const pagePromise = fetchMedicinesPage({
@@ -188,6 +208,26 @@ export default function MedicinesEncyclopediaPage() {
               type: ranked.length > 0 ? "search_success" : "search_empty",
               query: resolveAdaptiveQuery(q).primary,
             });
+          }
+          // A live answer that arrived after the snapshot is on screen replaces it whole: never a mix of
+          // sources on one page, and never a rewrite of a page the visitor has scrolled or paged into.
+          if (page.liveUpgrade) {
+            const upgradeFor = id;
+            void page.liveUpgrade.then((live) => {
+              if (!live || live.source === "local_catalog") return;
+              if (upgradeFor !== requestId.current) return;
+              if (appendedSinceRef.current || userScrolledRef.current) {
+                console.info("[MSH][catalog-live] live upgrade skipped to keep the page being read", { term: nextQuery, total: live.total });
+                return;
+              }
+              const upgraded = adaptiveRankMedicineResults(applyLocalProductUpdates(live.items) as MedicineListItem[], nextQuery);
+              setItems(upgraded);
+              setTotal(live.total);
+              setCatalogDataAsOf(undefined);
+              setHasMore(live.hasMore);
+              nextCursorRef.current = live.nextCursor;
+              console.info("[MSH][catalog-live] snapshot upgraded to live", { term: nextQuery, total: live.total });
+            }).catch(() => {});
           }
         } else {
           setItems((prev) => {
