@@ -165,7 +165,7 @@ export default function MedicinesEncyclopediaPage() {
 
         const page = await pagePromise;
 
-        if (mode === "replace" && id !== requestId.current) return;
+        if (id !== requestId.current) return;
 
         if (page.searchAttr) searchAttrRef.current = page.searchAttr;
         // The signed offline catalog (worker) already returns tiered, re-ranked results (exact > approved alias >
@@ -206,7 +206,7 @@ export default function MedicinesEncyclopediaPage() {
             : null,
         );
       } catch (err: unknown) {
-        if (mode === "replace" && id !== requestId.current) return;
+        if (id !== requestId.current) return;
         setError(err instanceof Error ? err.message : String(err));
       } finally {
         if (mode === "replace") {
