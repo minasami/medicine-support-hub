@@ -42,6 +42,7 @@ canonical_id,name_en,scientific_name,category,clinical_class,rule,ingredient_cou
 3235,ATECTURA 150/160 MICRO 30 CAP,Active Ingredient,General Medicine,medicine,medicine_name,0,medicine_needs_ingredient
 3236,ATECTURA 150/80 MICRO 30 CAP,Active Ingredient,General Medicine,medicine,medicine_name,0,medicine_needs_ingredient
 3254,ATOREZA 10 / 10 MG 28 TAB,Active Ingredient,General Medicine,medicine,medicine_name,0,medicine_needs_ingredient
+3462,AVENT. DISPOSABLE ببرونة مع 10 اكياس معقمين,Active Ingredient,General Medicine,medicine,medicine_name,0,medicine_needs_ingredient
 3463,AVENT. اكياس تعقيم 40 كيس كود 4145,Active Ingredient,General Medicine,medicine,medicine_name,0,medicine_needs_ingredient
 3836,B- PURE. MAXI 64 TAB اقراص تعقيم,Active Ingredient,General Medicine,medicine,medicine_name,0,medicine_needs_ingredient
 4444,BACTIZOLID 600 MG I.V. INFUSION 300 ML,Active Ingredient,General Medicine,medicine,medicine_name,0,medicine_needs_ingredient
@@ -132,6 +133,7 @@ canonical_id,name_en,scientific_name,category,clinical_class,rule,ingredient_cou
 10722,ALLINPHI 8 B 30 TABS,VITAMIN B COMPLEX 8 FORMS: VITAMIN B1+VIT B2+VIT B3+VIT B5+VIT B6+VIT B7+VIT B9+VIT B12,VITAMIN B COMPLEX,medicine,ingredient_list_unresolved,8,medicine_needs_ingredient
 10723,ALLINPHI ADULT 30 TABS,26 NUTRIENTS 13 VITAMIN A+B COMPLEX+C+D+E+K+13 MINERALS  FE+CA+ZN+SE+CU+P+MO+CR+K+CL+MG+MN,MULTIVITAMIN,medicine,ingredient_list_unresolved,18,medicine_needs_ingredient
 10721,ALLIAVERATOL 20 TABLET,ALPHALIPOIC ACID+L CARENTIN+RESVERATROL+B12+BIOTIN,DIETARY SUPPLEMENTS,medicine,ingredient_list_unresolved,5,medicine_needs_ingredient
+10732,ALLOZEM-NANO ANTISEPTIC GEL 75 ML,,.,medicine,clinical_category,0,medicine_needs_ingredient
 10730,ALLMOUTH M. W & GARGLE,CLOVE+MENTOL OIL+TEA TREE OIL+THYME OIL+CHLOROHEXIDINE DIGLUCONATE+VITAMIN E+EUCALYPTUS OIL+CINNAMON EXTRACT+HONEY ETRACT+SODIUM FLUORIDE+HYDROXYETHYLCELLULOSE+SODIUM SACCHRAIN+CETYLPYRIDINIUM CHLORIDE+DISODIUM PHOSPHATE+OTHERS,MOUTH WASH & GARGLES,medicine,ingredient_list_unresolved,15,medicine_needs_ingredient
 10773,ALPHA HEPADOX 20 CAPS.,GLUTATHIONE+SILYMARIN+VITAMIN(B1+B2+B6+B12+C+E)+METHIONINE+INOSITOL+WHEY PROTEIN,LIVER SUPPORT SUPPLEMENT,medicine,ingredient_list_unresolved,11,medicine_needs_ingredient
 10776,ALPHA MORE 15 SACHETS,,LACTAGAUGE,medicine,medicine_name,0,medicine_needs_ingredient
@@ -225,6 +227,7 @@ canonical_id,name_en,scientific_name,category,clinical_class,rule,ingredient_cou
 12044,AXIRED 20 TAB.,IRON+LACTOFERRIN+FOLIC ACID+COPPER+POTASSIUM IODIDE+MANGANESE,IRON SUPPLEMENT,medicine,ingredient_list_unresolved,6,medicine_needs_ingredient
 12038,AXIBONE 30 TABS.,CALCIUM+MAGNESIUM+ZINC+VITAMIN D3+COPPER+MANGANESE+SELENIUM+BORON,CALCIUM SUPPLEMENT,medicine,ingredient_list_unresolved,8,medicine_needs_ingredient
 12096,AZIRA 10 SACHETS,LACTOFERRIN+IRON+FOLIC ACID+ZINC+VITAMIN B12,MULTIVITAMIN,medicine,ingredient_list_unresolved,5,medicine_needs_ingredient
+12120,AZOR TOPICAL LIQUID 100 ML,ALCOHOL 70%+SALICYLIC ACID+VITAMIN A+GLYCERIN+TEA TREE OIL,ANTISEPTIC,medicine,ingredient_list_unresolved,5,medicine_needs_ingredient
 12149,B.S.S. IRRIGATING SOLUTION 15 ML,CALCIUM CHLORIDE+MAGNESIUM CHLORIDE+POTASSIUM CHLORIDE+SODIUM ACETATE+SODIUM CHLORIDE+SODIUM CITRATE,.,medicine,ingredient_list_unresolved,6,medicine_needs_ingredient
 12156,BABETONE SYRUP 120 ML,THYME+FENNEL+BEE PROPOLIS+ROSE HIP+HONEY BASE,COUGH PRODUCTS,medicine,ingredient_list_unresolved,5,medicine_needs_ingredient
 12166,BABY DRINK 12 SACHETS,CHAMOMILE OIL+THYME OIL+ANISE OIL+PEPPERMINT OIL+LIQUORICE,.,medicine,ingredient_list_unresolved,5,medicine_needs_ingredient
@@ -396,6 +399,7 @@ canonical_id,name_en,scientific_name,category,clinical_class,rule,ingredient_cou
 13784,CARTULA 10 SACHETS,COLLAGEN+GLUCOSAMINE SULPHATE+CHONDROITIN SULPHATE+MSM+HYALURONIC ACID,MULTIVITAMINS,medicine,ingredient_list_unresolved,5,medicine_needs_ingredient
 13799,CASHO TOPICAL LOTION 120 ML,CHAMOMILE+ZINC OXIDE+PANTHENOL+VITAMIN A+ETHYL ALCOHOL,SOOTHING TOPICAL,medicine,ingredient_list_unresolved,5,medicine_needs_ingredient
 13804,CASSENDA 100 GM CREAM,ONION OIL+OLIVE OIL+CASTER OIL+GLYCERIN+PANTHENOL+CHAMOMILE EXTRACT+ALOE VERA EXTRACT+ZINC OXIDE+JOJOBA OIL+CALENDULA OFFICINALIS EXTRACT+ALLANTOIN+TOCOPHEROL VITAMIN E+PARAFFINUM LIQUIDUM+BEESWAX+LANOLIN+CHLORHEXIDINE+TRIETHANOLAMINE+JASMINE PERFUME,EMOLIANT  HEALING  ANTI ULCER  MOISTURISE CREAM,medicine,ingredient_list_unresolved,18,medicine_needs_ingredient
+13809,CATACARE ANTISEPTIC  SPRAY 120 ML,CHLORHEXIDINE+ETHANOL 95%+GRAPE SEED EXT+EUCALYPTUS EXT+THYME EXT+CHAMOMILE EXT+BORAX,ANTISEPTIC,medicine,ingredient_list_unresolved,7,medicine_needs_ingredient
 13823,CATTOMEGA 120 ML SYRUP,EACH 10 ML CONTAINS: OMEGA3 (EPA&DHA) 811 MG+VITAMIN E  6 MG+VITAMIN A 800 IU+VITAMIN K2 30 MCG+VITAMIN D3 100 IU,OMEGA 3,medicine,ingredient_list_unresolved,6,medicine_needs_ingredient
 13835,CAVERNOSA 20 TABS.,,,medicine,medicine_name,0,medicine_needs_ingredient
 13832,CAVENTOL SYRUP 120 ML,HONEY+THYME OIL WHITE+VIT C+FENNEL OIL+EUCALYPTUS OIL+MARSHMALLOW EXT+IVY EXT+ZINC GLUCONATE+PROPOLIS EXT,ANTI-COUGH.ANTITUSSIVE AND EXPECTORANT,medicine,ingredient_list_unresolved,9,medicine_needs_ingredient
@@ -1922,6 +1926,7 @@ SELENIUM 150 MCG +ZINC 25 MG",MULTIVITAMIN,medicine,ingredient_list_unresolved,9
 29205,RIVASINE CARE ANTISEPTIC SOL. 60 ML (N/A),CHLORHEXIDINE+TRICLOSAN+CHAMOMILE EXTRACT+THYMOL+MENTHOL+BETAINE,ANTISEPTIC,medicine,ingredient_list_unresolved,6,medicine_needs_ingredient
 29222,RIXALL CREAM 100 GM,,.,medicine,clinical_category,0,medicine_needs_ingredient
 29236,ROBESTA 15 SACHETS,LACTOFERRIN+COLOSTRUM+IRON+ZINC+VITAMIN B COMPLEX,IRON SUPPLEMENT,medicine,ingredient_list_unresolved,5,medicine_needs_ingredient
+29204,RIVASINE CARE ANTISEPTIC SOL. 200 ML,CHLORHEXIDINE+TRICLOSAN+CHAMOMILE EXTRACT+THYMOL+MENTHOL+BETAINE,ANTISEPTIC,medicine,ingredient_list_unresolved,6,medicine_needs_ingredient
 29252,RODEVO 30 PIECES,IRON+ZINC+COPPER+MOLYBDENUM+VITAMIN(B1+B2+B3+B12)+ FOLIC ACID+VITAMIN C+VITAMIN E,MULTIVITAMINS,medicine,ingredient_list_unresolved,11,medicine_needs_ingredient
 29256,RODIN GEL 60 GRAM,GLYCOLIC ACID+SALICYLIC ACID+SULFUR+DEAD SEA SALTS+ROSEMARY+ALGAE EXTRACT+ARCTIUM LAPPA+MELIA AZA DI RACHTA+PEPPERMINT+TEA TREE,ANTI-ACNE,medicine,ingredient_list_unresolved,10,medicine_needs_ingredient
 29264,ROFITIN 24 CHEW. PIECES,FERROUS FUMARATE+VITAMIN C+VITAMIN B12+FOLIC ACID+WHEY PROTEIN,IRON SUPPLEMENT,medicine,ingredient_list_unresolved,5,medicine_needs_ingredient
@@ -2529,6 +2534,7 @@ SELENIUM 150 MCG +ZINC 25 MG",MULTIVITAMIN,medicine,ingredient_list_unresolved,9
 36933,ATECTURA 150/160 MICRO 30 CAP,,,medicine,medicine_name,0,medicine_needs_ingredient
 36934,ATECTURA 150/80 MICRO 30 CAP,,,medicine,medicine_name,0,medicine_needs_ingredient
 36947,ATOREZA 10 / 10 MG 28 TAB,,,medicine,medicine_name,0,medicine_needs_ingredient
+37146,AVENT. DISPOSABLE ببرونة مع 10 اكياس معقمين,,,medicine,medicine_name,0,medicine_needs_ingredient
 37147,AVENT. اكياس تعقيم 40 كيس كود 4145,,,medicine,medicine_name,0,medicine_needs_ingredient
 37432,B- PURE. MAXI 64 TAB اقراص تعقيم,Active Ingredient,General Medicine,medicine,medicine_name,0,medicine_needs_ingredient
 38026,BACTIZOLID 600 MG I.V. INFUSION 300 ML,Active Ingredient,General Medicine,medicine,medicine_name,0,medicine_needs_ingredient
@@ -3125,10 +3131,12 @@ SELENIUM 150 MCG +ZINC 25 MG",MULTIVITAMIN,medicine,ingredient_list_unresolved,9
 78986,BENPHORA 30 F.C.TABLETS,,,medicine,medicine_name,0,medicine_needs_ingredient
 78955,PLENDIL 5MG 30 PROLONGED RELEASE F.C. TAB,,الكالسيوم للعظام,medicine,clinical_category,0,medicine_needs_ingredient
 79016,POTASPIRONO 25MG 10 TAB,,,medicine,medicine_name,0,medicine_needs_ingredient
+79017,POTASSIUM CHLORIDE 15% 10 ML CONC. INF. 100 AMP,,,medicine,medicine_name,0,medicine_needs_ingredient
 79013,BUPROFUTAL 150MG 30 TAB,,,medicine,medicine_name,0,medicine_needs_ingredient
 78984,PENCITARD 1200000 I.U./VIAL,,,medicine,medicine_name,0,medicine_needs_ingredient
 79020,POTAFEN 25MG 20 F.C. TAB,,,medicine,medicine_name,0,medicine_needs_ingredient
 79021,POTAFEN 50MG 20 F.C. TAB,,,medicine,medicine_name,0,medicine_needs_ingredient
+79019,POTASSIUM CHLORIDE 15% CONC. AMP. FOR I.V INF,,,medicine,medicine_name,0,medicine_needs_ingredient
 79074,BONEFIT 10000 I.U. 30 TABS,,,medicine,medicine_name,0,medicine_needs_ingredient
 79066,POLYSACC PLUS 30 CAP,,,medicine,medicine_name,0,medicine_needs_ingredient
 79070,BONAVIDEA FERTINA 30+30 CAPS,,,medicine,medicine_name,0,medicine_needs_ingredient
@@ -3501,6 +3509,7 @@ SELENIUM 150 MCG +ZINC 25 MG",MULTIVITAMIN,medicine,ingredient_list_unresolved,9
 83674,VANCOMYCINE MYLAN 500 MG VIAL,,,medicine,medicine_name,0,medicine_needs_ingredient
 83655,VALTREX 500MG 42 TAB,,مضاد فيروسات,medicine,clinical_category,0,medicine_needs_ingredient
 83665,FAMFERRIN  30 CAPSULES,,,medicine,medicine_name,0,medicine_needs_ingredient
+83675,VANCOMYCIN HCL 500MG VIAL(N/A),,,medicine,medicine_name,0,medicine_needs_ingredient
 83790,FLACORT 30MG 20 TABS,,,medicine,medicine_name,0,medicine_needs_ingredient
 83791,FLACORT 6MG 20 TABS,,,medicine,medicine_name,0,medicine_needs_ingredient
 83794,FLAMOTAL 5% TOPICAL GEL 20 GM,,ادوية المسكنات,medicine,clinical_category,0,medicine_needs_ingredient
@@ -3570,6 +3579,7 @@ SELENIUM 150 MCG +ZINC 25 MG",MULTIVITAMIN,medicine,ingredient_list_unresolved,9
 84358,CARDIO-MEP 200 MG 30 TABS,,,medicine,medicine_name,0,medicine_needs_ingredient
 84361,CARVID 25MG 30TAB,,,medicine,medicine_name,0,medicine_needs_ingredient
 84357,CARDIO MEP 150MG/3ML 6 I.V. AMP,,,medicine,medicine_name,0,medicine_needs_ingredient
+84396,CAFTOHIST EYE DROPS 3 ML,,,medicine,medicine_name,0,medicine_needs_ingredient
 84395,CAVALIFLU 30 ORODISPERSIBLE FILMS GRAPE FLAVOR,,,medicine,medicine_name,0,medicine_needs_ingredient
 84397,COUGHSED PARACETAMOL INFANTS 12 SUPP NEW,,,medicine,medicine_name,0,medicine_needs_ingredient
 84398,CAVIGEN 15 CAPSULES,,,medicine,medicine_name,0,medicine_needs_ingredient

@@ -60,15 +60,15 @@ The default is refusal: 9, and every path that is not 1, bars the row. A row wit
 
 | | Rows | Share |
 |---|---|---|
-| medicine | 23,418 | 27.3% |
-| not_medicine | 34,892 | 40.6% |
-| unclassified | 27,610 | 32.1% |
-| **clinically eligible** | **19,014** | **22.1%** |
-| medicine but not eligible (the queue) | 4,404 | 5.1% |
+| medicine | 23,608 | 27.5% |
+| not_medicine | 34,603 | 40.3% |
+| unclassified | 27,709 | 32.3% |
+| **clinically eligible** | **19,194** | **22.3%** |
+| medicine but not eligible (the queue) | 4,414 | 5.1% |
 
-By rule: `no_evidence` 27,610 · `consumer_name` 21,769 · `ingredient_named` 19,014 · `ingredient_placeholder`
-8,565 · `ingredient_list_on_consumer_product` 2,642 · `ingredient_list_unresolved` 2,193 · `consumer_category`
-1,916 · `medicine_name` 1,873 · `clinical_category` 338.
+By rule: `no_evidence` 27,709 · `consumer_name` 21,638 · `ingredient_named` 19,194 · `ingredient_placeholder`
+8,590 · `ingredient_list_on_consumer_product` 2,459 · `ingredient_list_unresolved` 2,196 · `consumer_category`
+1,916 · `medicine_name` 1,879 · `clinical_category` 339.
 
 ## Accuracy against a person reading the rows
 
@@ -94,6 +94,12 @@ Known and deliberate: medicated shampoos, antiseptic washes and oral antiseptic 
 `SERVI LIGHT`-style washes) are barred by the consumer rule even though a pharmacy keeps them on the medicine
 shelf. They are barred either way, so nothing unsafe reaches a clinical path; separating them from cosmetics
 needs a drug-substance vocabulary, which is the next step and not a quick one.
+
+One defect the live check found, fixed in the same day: the Arabic consumer list carried "كلور" (chlorine),
+which sits inside "كلورايد" (chloride), and "معقم"/"مطهر" (antiseptic), which describe real medicines. Between
+them they barred every Arabic-named chloride product and antiseptic solution, including sodium chloride I.V.
+fluids and a levetiracetam tablet. Removing those four words recovered 180 medicines (eligible 19,014 →
+19,194) with no change to the measured accuracy.
 
 ## Strength parsing on the rows that matter
 
@@ -136,8 +142,10 @@ regulator or company data can.
    rows never classified, with a reason. `artifacts/catalog/clinical-backlog.csv` is the same list for the 4,404
    medicines, 655 KB.
 5. **The clinical surfaces read the gate.** `medicine-alternatives.ts` will not group a product as an alternative
-   unless it is eligible; the medicine page's interaction section shows a plain "this product is not a medicine"
-   instead of interaction content for a row that is not eligible.
+   unless it is eligible. The medicine page's interaction section asks the gate before it asks whether the
+   interaction dataset is published, and answers in the product's own terms: "no interaction check is shown"
+   for a product that is not a medicine, and "this medicine's active ingredient is not recorded yet" for a
+   medicine that has no resolvable ingredient. It does not tell a user what our classifier decided.
 
 Not done, and it needs one step from someone with database access: running the classification over the 85,920
 rows and filling the columns. `scripts/catalog/classify-clinical.mjs --emit-sql` writes the batch; the migration

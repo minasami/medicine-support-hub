@@ -173,3 +173,27 @@ test("ingredient part counting ignores placeholders and blank values", () => {
   assert.equal(ingredientPartCount(null), 0);
   assert.equal(ingredientPartCount("  "), 0);
 });
+
+test("an Arabic name mentioning chloride is not read as a household chemical", () => {
+  // Regression: "كلور" (chlorine) inside "كلورايد" (chloride) barred every Arabic-named chloride
+  // product, including I.V. fluids, in the first version.
+  const c = classifyClinical(row({
+    name_en: "SODIUM CHLORIDE 0.45% (EL NASR) I.V INF. 500 ML",
+    name_ar: "صوديوم كلورايد 0.45% (النصر) محلول وريد 500 مل",
+    scientific_name: "SODIUM CHLORIDE",
+    category: "STERILE SOLUTION",
+  }));
+  assert.equal(c.clinical_class, "medicine");
+  assert.equal(c.clinical_eligible, true);
+});
+
+test("an Arabic name mentioning an antiseptic is not read as a consumer product", () => {
+  const c = classifyClinical(row({
+    name_en: "DICLORAPID 50MG 30 F.C.TAB.",
+    name_ar: "ديكلورابيد 50 مجم 30 قرص",
+    scientific_name: "DICLOFENAC POTASSIUM",
+    category: "NSAID.ACETIC ACID DERIVATIVES",
+  }));
+  assert.equal(c.clinical_class, "medicine");
+  assert.equal(c.clinical_eligible, true);
+});
