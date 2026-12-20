@@ -37,6 +37,22 @@ curl -sS -X POST https://o3emoudzrtuz4jo5toio2mfmzq0iodao.lambda-url.us-east-1.o
 
 `GET` on the same URL returns health plus the instance's live limit counters.
 
+## Interaction check (added 20 December 2026)
+
+- `GET https://mcp.medshub.tech/interactions?medicines=linezolid,sertraline` (also `POST`, and a bare
+  `GET /interactions` that lists the verified set). CORS `*`, no auth.
+- MCP tool `check_interactions` exposes the same check to assistants.
+- Data: the site's published file, `MSH_INTERACTIONS_DATA_URL`
+  (default `https://medshub.tech/data/interactions/interactions.v1.json`), cached five minutes. It is
+  read-only, holds no patient data, and touches no database except to turn a brand name or id into an
+  active ingredient through the catalog API.
+- It never answers that a combination is safe. An unreviewed pair is `not_covered`; if the data cannot
+  be loaded the route answers 503 rather than an empty result.
+- Counters: per-client via `lib/limits.mjs` (shared with the MCP surface) plus its own durable
+  `ix#day#…` / `ix#month#…` items in the budget table, capped by `MSH_IX_DAY_CAP` (20,000) and
+  `MSH_IX_MONTH_CAP` (600,000).
+- Tests: `node --test apps/mcp-catalog/test/interactions.test.mjs`.
+
 ## Public hostname (added 20 December 2026)
 
 - **https://mcp.medshub.tech** is the address to give to assistants and to connector directories.
