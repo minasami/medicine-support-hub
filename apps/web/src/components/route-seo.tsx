@@ -70,6 +70,12 @@ const seoByPath: Record<string, SeoDefinition> = {
     canonicalPath: "/privacy",
     robots: privateRobots,
   },
+  "/mcp-privacy": {
+    title: "AI Connector Privacy Notice | MedS Hub",
+    description:
+      "What the MedS Hub catalogue connector (mcp.medshub.tech) receives, what it stores, and what it never collects.",
+    canonicalPath: "/mcp-privacy",
+  },
   "/vision": {
     title: "Vision | MedS Hub",
     description:

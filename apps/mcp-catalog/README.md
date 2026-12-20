@@ -36,3 +36,34 @@ curl -sS -X POST https://o3emoudzrtuz4jo5toio2mfmzq0iodao.lambda-url.us-east-1.o
 ```
 
 `GET` on the same URL returns health plus the instance's live limit counters.
+
+## Public hostname (added 20 December 2026)
+
+- **https://mcp.medshub.tech** is the address to give to assistants and to connector directories.
+  It is an API Gateway HTTP API (`meds-hub-mcp`, id `9rzt0v1767`, `$default` route and stage) with a
+  regional custom domain, a TLS 1.2 security policy and an ACM certificate in `us-east-1`; the DNS record
+  is a DNS-only CNAME in Cloudflare pointing at `d-orlj9cir60.execute-api.us-east-1.amazonaws.com`.
+  The Lambda Function URL stays live and is what the API Gateway integration invokes.
+- `GET /privacy` on the same hostname serves the connector privacy notice from `lib/privacy.mjs`.
+  The same notice is on the site at `/mcp-privacy` (`apps/web/src/pages/mcp-privacy.tsx`); change both together.
+- `index.mjs` is the Lambda entry point and adapts both the Function URL event and the API Gateway
+  HTTP API (payload format 2.0) event, so the handler is unchanged between the two.
+
+## Cost ceiling (added 20 December 2026)
+
+The endpoint is free to use and capped so it can never become a bill.
+
+- **Durable counters** in DynamoDB table `meds-hub-mcp-budget`: one item per UTC day (`day#YYYY-MM-DD`)
+  and one per UTC month (`month#YYYY-MM`), incremented with `UpdateItem ADD` before any work is done.
+  Caps: `MSH_MCP_DAY_CAP` (default 20,000 requests a day) and `MSH_MCP_MONTH_CAP` (default 600,000 a
+  month). Past a cap the endpoint answers HTTP 503 with a JSON-RPC error saying the endpoint is at
+  capacity and to try later, plus `Retry-After`.
+- Because the counters live in DynamoDB, a cold start, a scale-out or a redeploy does not reset them.
+  The table is provisioned at 5 RCU / 5 WCU, which is inside DynamoDB's always-free allowance, and
+  expired counter items are removed by TTL at no charge.
+- If the counter cannot be written, the endpoint **fails closed** (temporarily unavailable) rather than
+  serving uncapped traffic.
+- Belt and braces, all free to configure: Lambda reserved concurrency 5, API Gateway `$default` stage
+  throttling at 5 requests/second with a burst of 20, and the per-IP limiter in `limits.mjs`
+  (20/minute, 300/day per client) which remains as a per-caller speed bump.
+- `GET /` reports the caps but does not increment them, so health checks are free.
