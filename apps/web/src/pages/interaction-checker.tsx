@@ -121,6 +121,13 @@ export default function InteractionCheckerPage() {
         </p>
       </header>
 
+      <p className="text-sm text-muted-foreground">
+        {t(
+          "Each warning below is the medicine label's own sentence, with the label and its date.",
+          "كل تحذير أدناه هو نص نشرة الدواء نفسها، مع اسم النشرة وتاريخها.",
+        )}
+      </p>
+
       <InteractionsDisclaimer />
 
       <Card>
@@ -245,11 +252,20 @@ export default function InteractionCheckerPage() {
             ) : null,
           )}
 
-          {result.uncovered.length > 0 && items.length >= 2 ? (
+          {result.unknown.length > 0 && items.length >= 2 ? (
             <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-              {t("Not yet in our interaction sources: ", "غير موجود بعد في مصادر التفاعلات لدينا: ")}
-              {result.uncovered.map(labelOf).join(sep)}{". "}
+              {t("Nothing reviewed yet for: ", "لا توجد مراجعة بعد بخصوص: ")}
+              {result.unknown.map(labelOf).join(sep)}{". "}
               {t("We can't say anything about these — ask your pharmacist.", "لا يمكننا قول شيء عنها — اسأل الصيدلي.")}
+            </p>
+          ) : null}
+
+          {items.length >= 2 && result.unknown.length < items.length ? (
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "Any combination not listed above has not been reviewed here. That is not evidence that it is safe.",
+                "أي جمع غير مذكور أعلاه لم تتم مراجعته هنا. وهذا لا يعني أنه آمن.",
+              )}
             </p>
           ) : null}
 
