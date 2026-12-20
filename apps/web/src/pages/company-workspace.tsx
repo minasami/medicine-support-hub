@@ -383,8 +383,8 @@ export default function CompanyWorkspace() {
               <p className="text-sm font-bold">{t("Orders and commission", "الطلبات والعمولة")}</p>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "See the orders addressed to this company, move them through fulfilment, and see the 2% commission recorded on each one.",
-                  "اعرض الطلبات الواردة لهذه الشركة، وحرّكها خلال التنفيذ، واطّلع على عمولة ٢٪ المسجلة على كل طلب.",
+                  "See the orders addressed to this company, move them through fulfilment, and see the commission recorded on each one.",
+                  "اعرض الطلبات الواردة لهذه الشركة، وحرّكها خلال التنفيذ، واطّلع على العمولة المسجلة على كل طلب.",
                 )}
               </p>
             </div>
