@@ -132,3 +132,12 @@ test("a concentration per gram keeps the gram", () => {
 test("a percentage followed by OFFER is a promotion too", () => {
   assert.equal(parseStrength("EVA SUN & SEA SUN SCREEN (SPF+50) 200 ML 10% OFFER").value, null);
 });
+
+test("Arabic-Indic digits are read as digits, not ignored", () => {
+  const r = parseStrength("مثالبراند ٥٠٠ مجم أقراص");
+  assert.equal(r.value, 500);
+  assert.equal(r.unit, "mg");
+  assert.equal(r.form, "tablet");
+  // A pack count written in Arabic-Indic digits is still a pack count.
+  assert.equal(parseStrength("سويتال ١٠٠ قرص سكر").reason, "only a pack count, no dose");
+});

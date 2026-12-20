@@ -172,10 +172,23 @@ function unitOf(raw: string): StrengthUnit {
 }
 
 /**
+ * Arabic-Indic and Persian digits to ASCII. The Arabic name is not always written with Latin digits
+ * ("بنادول اكسترا ٥٠٠ مجم"), and every pattern below is built on \d, which only matches 0-9.
+ */
+const ARABIC_DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/g;
+
+export function normaliseDigits(value: string): string {
+  return String(value || "").replace(ARABIC_DIGITS, (d) => {
+    const code = d.codePointAt(0) as number;
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+  });
+}
+
+/**
  * Parse one product name. Never throws, always returns a reason.
  */
 export function parseStrength(name: string): ParsedStrength {
-  const text = String(name || "").trim();
+  const text = normaliseDigits(String(name || "").trim());
   const none = (reason: string, form: string | null = null): ParsedStrength => ({
     value: null,
     unit: null,
@@ -270,7 +283,7 @@ export function parseStrength(name: string): ParsedStrength {
 
 /** Every number+unit-looking token in a name, used to check that a parsed value is the only candidate. */
 export function doseTokens(name: string): string[] {
-  const text = String(name || "").replace(PROMO, " ").replace(THOUSANDS, "$1000");
+  const text = normaliseDigits(String(name || "")).replace(PROMO, " ").replace(THOUSANDS, "$1000");
   const conc = [...text.matchAll(CONCENTRATION)].map((m) => `${toNumber(m[1])}${unitOf(m[2])}/${toNumber(m[3])}`);  // A concentration swallows the plain tokens inside it, which is also how parseStrength reads it.
   if (conc.length) return conc;
   const perOne = text.match(CONCENTRATION_PER_ONE);
