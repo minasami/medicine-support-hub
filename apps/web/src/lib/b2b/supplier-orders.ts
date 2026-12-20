@@ -121,6 +121,8 @@ export type BuyerAccount = {
     address?: string;
     map_pin?: { lat: number; lng: number } | null;
     consent?: { version: string; at: string } | null;
+    /** The admin's decision, written when the status was last changed. */
+    review?: { status: string; note: string; at: string; by: string } | null;
   };
 };
 
