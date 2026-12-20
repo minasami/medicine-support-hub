@@ -1,0 +1,332 @@
+// The public interaction check: read-only, no accounts, no patient data, no database writes.
+//
+// Data: the same published file the website reads (apps/web/public/data/interactions/interactions.v1.json,
+// served at /data/interactions/interactions.v1.json). Only pharmacist-or-label-verified pairs are in it.
+//
+// The one rule that shapes every answer: this endpoint never says two medicines are safe together.
+// A pair that is not in the published file is reported as NOT COVERED, never as "no interaction", and
+// if the file cannot be loaded the endpoint fails closed instead of answering.
+import { searchMedicines, resolveMedicine } from "./catalog.mjs";
+
+export const DATA_URL = process.env.MSH_INTERACTIONS_DATA_URL || "https://medshub.tech/data/interactions/interactions.v1.json";
+const TIMEOUT_MS = Number(process.env.MSH_INTERACTIONS_TIMEOUT_MS || 6000);
+const CACHE_TTL_MS = Number(process.env.MSH_INTERACTIONS_CACHE_TTL_MS || 300000);
+export const MAX_ITEMS = 10;
+
+export const NOT_COVERED_NOTE =
+  "This pair is not in the reviewed set, so nothing is known here. That is not evidence that the combination is safe.";
+
+export const DISCLAIMER = {
+  en: "Educational information taken from official drug labels, not medical advice. It covers only the pairs listed as verified and says nothing about any other pair. Always ask your pharmacist or doctor before starting, stopping or combining medicines.",
+  ar: "معلومات تثقيفية مأخوذة من النشرات الرسمية للأدوية وليست نصيحة طبية. وهي تغطي فقط الأزواج المذكورة كمراجَعة ولا تقول شيئًا عن أي زوج آخر. اسأل الصيدلي أو الطبيب دائمًا قبل بدء أي دواء أو إيقافه أو الجمع بين الأدوية.",
+};
+
+// ---------------------------------------------------------------------------------------------------
+// Ingredient keys: the same normalisation the website uses (apps/web/src/lib/interactions/keys.ts),
+// so a name typed here and a name typed on the site land on the same record.
+const SYNONYMS = {
+  acetaminophen: "paracetamol",
+  albuterol: "salbutamol",
+  levalbuterol: "levosalbutamol",
+  glyburide: "glibenclamide",
+  meperidine: "pethidine",
+  cyclosporine: "ciclosporin",
+  cyclosporin: "ciclosporin",
+  rifampin: "rifampicin",
+  epinephrine: "adrenaline",
+  norepinephrine: "noradrenaline",
+  acetylsalicylic_acid: "aspirin",
+  frusemide: "furosemide",
+  ethanol: "alcohol",
+};
+
+const MINERAL_SALT =
+  /^(potassium|calcium|magnesium|zinc|ferrous|ferric|iron)(?:_(?:chloride|carbonate|bicarbonate|gluconate|oxide|lactate|citrate|sulfate|sulphate|fumarate|phosphate|acetate|aspartate|glycinate|bisglycinate|hydroxide|polymaltose|orotate|picolinate|succinate|pidolate))?$/;
+
+const DOSE = /\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|iu|%|mg\/ml|mcg\/ml)\b/i;
+
+export function ingredientKey(raw) {
+  let t = String(raw || "").toLowerCase().replace(/\(.*?\)/g, " ");
+  const dose = t.search(DOSE);
+  if (dose >= 0) t = t.slice(0, dose);
+  const tidy = (v) =>
+    v
+      .replace(/[^a-z0-9\s-]/g, " ")
+      .trim()
+      .replace(/\s+/g, "_")
+      .replace(/^[^a-z]+|[_-]+$/g, "")
+      .slice(0, 64);
+  const key = tidy(t);
+  if (!key) return "";
+  const mineral = MINERAL_SALT.exec(key);
+  const folded = mineral ? (mineral[1] === "ferrous" || mineral[1] === "ferric" ? "iron" : mineral[1]) : key;
+  return SYNONYMS[folded] || folded;
+}
+
+const COMBINATIONS = {
+  "co-trimoxazole": ["sulfamethoxazole", "trimethoprim"],
+  cotrimoxazole: ["sulfamethoxazole", "trimethoprim"],
+  "co-amoxiclav": ["amoxicillin", "clavulanic_acid"],
+  coamoxiclav: ["amoxicillin", "clavulanic_acid"],
+};
+
+const PLACEHOLDERS = new Set(["active_ingredient", "active_ingredients", "unknown", "n_a", "na", "none"]);
+
+/** "Paracetamol(acetaminophen)+Caffeine" -> ["paracetamol", "caffeine"] */
+export function ingredientKeys(scientificName) {
+  const out = new Set();
+  for (const part of String(scientificName || "").split(/\s*(?:\+|\/|,|&|\band\b)\s*/i)) {
+    const k = ingredientKey(part);
+    if (!k) continue;
+    if (COMBINATIONS[k]) for (const c of COMBINATIONS[k]) out.add(c);
+    else if (k.length >= 3 && !PLACEHOLDERS.has(k)) out.add(k);
+  }
+  return [...out].slice(0, 6);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// The published file.
+
+let state = { at: 0, value: null, promise: null };
+
+export function resetInteractionsCacheForTesting() {
+  state = { at: 0, value: null, promise: null };
+}
+
+async function fetchDataset() {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(DATA_URL, { signal: ctl.signal, headers: { Accept: "application/json" } });
+    if (!res.ok) throw new Error(`interaction data ${res.status}`);
+    const body = await res.json();
+    if (!Array.isArray(body?.records) || !body.records.length) throw new Error("interaction data is empty");
+    const byPair = new Map();
+    const ingredients = new Map(); // key -> display name
+    for (const r of body.records) {
+      if (r.review_status !== "approved") continue;
+      const key = pairKey(r.a.key, r.b.key);
+      if (!byPair.has(key)) byPair.set(key, []);
+      byPair.get(key).push(r);
+      ingredients.set(r.a.key, displayName(r.a.key));
+      ingredients.set(r.b.key, displayName(r.b.key));
+    }
+    return { dataset: body, byPair, ingredients };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function loadInteractions(now = Date.now()) {
+  if (state.value && now - state.at < CACHE_TTL_MS) return state.value;
+  if (state.promise) return state.promise;
+  state.promise = fetchDataset()
+    .then((value) => {
+      state = { at: Date.now(), value, promise: null };
+      return value;
+    })
+    .catch((err) => {
+      state.promise = null;
+      throw err;
+    });
+  return state.promise;
+}
+
+const pairKey = (a, b) => [a, b].sort().join("|");
+const displayName = (key) => String(key || "").replace(/_/g, " ");
+
+const isoDate = (yyyymmdd) => {
+  const s = String(yyyymmdd || "");
+  return /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : s || null;
+};
+
+/**
+ * Read a check request off the wire, for both GET (repeated or comma-separated `medicines`) and POST
+ * ({"medicines": [...]}). Returns { inputs, language, error } where error is { status, body }.
+ */
+export function parseCheckRequest(req) {
+  let inputs = [];
+  let language = "en";
+  if (req.method === "POST") {
+    let body = req.body;
+    if (typeof body === "string") {
+      try {
+        body = JSON.parse(body);
+      } catch {
+        return { inputs: [], language, error: { status: 400, body: { error: "invalid_json", message: "The body must be JSON." } } };
+      }
+    }
+    if (Array.isArray(body?.medicines)) inputs = body.medicines;
+    else if (typeof body?.medicines === "string") inputs = body.medicines.split(",");
+    if (body?.language === "ar") language = "ar";
+  } else {
+    const q = req.query || {};
+    inputs = [...(q.medicines || []), ...(q.medicine || []), ...(q.m || [])];
+    if ((q.language || [])[0] === "ar") language = "ar";
+  }
+  inputs = inputs.flatMap((v) => String(v ?? "").split(",")).map((v) => v.trim()).filter(Boolean);
+  return { inputs, language, error: null };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Resolving what the caller typed to an ingredient.
+
+async function resolveOne(input, index) {
+  const raw = String(input || "").trim();
+  if (!raw) return { input, status: "unresolved", reason: "empty" };
+
+  const direct = ingredientKey(raw);
+  if (direct && index.ingredients.has(direct)) {
+    return { input, status: "resolved", ingredient: direct, name: index.ingredients.get(direct), via: "ingredient_name" };
+  }
+
+  // A catalogue id or a brand: ask the catalogue, which is the only place a trade name lives.
+  let product = null;
+  try {
+    if (/^[0-9]{6,}$/.test(raw) || /^[0-9a-f]{20}$/i.test(raw)) product = await resolveMedicine(raw);
+    if (!product) {
+      const { rows } = await searchMedicines(raw, 5);
+      product = rows.find((r) => r.active_ingredient) || null;
+    }
+  } catch (err) {
+    return { input, status: "unresolved", reason: "catalogue_unavailable" };
+  }
+  if (!product) return { input, status: "unresolved", reason: "not_found" };
+
+  const keys = ingredientKeys(product.active_ingredient);
+  if (!keys.length) return { input, status: "unresolved", reason: "no_active_ingredient", product: product.name_en || null };
+  return {
+    input,
+    status: "resolved",
+    ingredients: keys,
+    name: product.active_ingredient,
+    via: "catalog_product",
+    product: { id: product.id, name: product.name_en || null, name_ar: product.name_ar || null },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * Check a list of medicines.
+ * Returns the public response body. Throws if the published file cannot be loaded (caller answers 503).
+ */
+export async function checkInteractions(inputs, { language = "en" } = {}) {
+  const index = await loadInteractions();
+  const list = (Array.isArray(inputs) ? inputs : [inputs]).map((v) => String(v || "").trim()).filter(Boolean).slice(0, MAX_ITEMS);
+
+  const resolved = [];
+  for (const input of list) resolved.push(await resolveOne(input, index));
+
+  // Flatten to one entry per ingredient, remembering which input it came from.
+  const items = [];
+  for (const r of resolved) {
+    if (r.status !== "resolved") continue;
+    const keys = r.ingredients || [r.ingredient];
+    for (const key of keys) items.push({ key, input: r.input, name: index.ingredients.get(key) || r.name || displayName(key) });
+  }
+
+  const pairs = [];
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i];
+      const b = items[j];
+      if (a.key === b.key) {
+        pairs.push({
+          a: a.key,
+          b: b.key,
+          status: "same_ingredient",
+          note: "Both inputs resolve to the same active ingredient. Two products with the same ingredient can add up; ask the pharmacist.",
+        });
+        continue;
+      }
+      const found = index.byPair.get(pairKey(a.key, b.key)) || [];
+      if (!found.length) {
+        pairs.push({ a: a.key, b: b.key, status: "not_covered", note: NOT_COVERED_NOTE });
+        continue;
+      }
+      for (const record of found) {
+        const cite = record.citations?.[0] || {};
+        pairs.push({
+          a: record.a.key,
+          b: record.b.key,
+          status: "interaction_found",
+          severity: record.severity,
+          warning: record.clinical_effect,
+          source_text: record.source_excerpt,
+          source: {
+            label: cite.title || null,
+            set_id: cite.set_id || null,
+            section: cite.section || null,
+            label_effective: isoDate(cite.effective),
+            url: cite.url || null,
+            checked_on: record.verification?.checked_on || record.last_reviewed || null,
+            checked_by: record.reviewed_by || null,
+          },
+        });
+      }
+    }
+  }
+
+  const unresolved = resolved.filter((r) => r.status !== "resolved");
+  const found = pairs.filter((p) => p.status === "interaction_found");
+  const dataset = index.dataset;
+
+  return {
+    api_version: "1.0",
+    checked_at: new Date().toISOString(),
+    request: { medicines: list, language },
+    resolved: resolved.map((r) =>
+      r.status === "resolved"
+        ? { input: r.input, status: "resolved", ingredient: r.ingredients ? r.ingredients.join("+") : r.ingredient, name: r.name || null, via: r.via, ...(r.product ? { product: r.product } : {}) }
+        : { input: r.input, status: "unresolved", reason: r.reason, ...(r.product ? { product: r.product } : {}) },
+    ),
+    pairs,
+    summary: {
+      pairs_checked: pairs.length,
+      interactions_found: found.length,
+      not_covered: pairs.filter((p) => p.status === "not_covered").length,
+      unresolved_inputs: unresolved.length,
+    },
+    coverage: {
+      verified_pairs: dataset.records.length,
+      fully_reviewed_ingredients: (dataset.coverage?.medicine_ingredient || []).length,
+      note:
+        dataset.coverage_note ||
+        "No ingredient is marked fully reviewed, so this check never answers 'no known interaction'.",
+      source_file: DATA_URL,
+      data_generated_at: dataset.generated_at || null,
+      verified_on: dataset.verification?.checked_on || null,
+    },
+    disclaimer: DISCLAIMER,
+  };
+}
+
+/** The published set, for callers that want to know what is covered without querying a pair. */
+export async function listVerifiedPairs() {
+  const index = await loadInteractions();
+  const rows = [];
+  for (const [, records] of index.byPair) {
+    for (const r of records) {
+      const cite = r.citations?.[0] || {};
+      rows.push({
+        a: r.a.key,
+        b: r.b.key,
+        severity: r.severity,
+        warning: r.clinical_effect,
+        label: cite.title || null,
+        label_effective: isoDate(cite.effective),
+        url: cite.url || null,
+      });
+    }
+  }
+  rows.sort((x, y) => x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
+  return {
+    api_version: "1.0",
+    count: rows.length,
+    verified_on: index.dataset.verification?.checked_on || null,
+    coverage_note: index.dataset.coverage_note || null,
+    pairs: rows,
+    disclaimer: DISCLAIMER,
+  };
+}
