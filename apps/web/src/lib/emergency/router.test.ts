@@ -91,6 +91,17 @@ test("an unknown or missing choice shows nothing rather than guessing", () => {
   assert.equal(route(null, null).guide, null);
 });
 
+test("the not-breathing answer carries no note above the number", () => {
+  assert.equal(route("not-breathing", null).note, null, "nothing above the number on the call-only screen");
+  assert.equal(route("poisoning", "no").note, null, "not breathing wins and still shows no note");
+  // A situation that has no guide and is not the call-only screen must still say why.
+  for (const s of SITUATIONS) {
+    if (s.guide !== null || s.id === "not-breathing") continue;
+    const n = route(s.id, "yes").note;
+    assert.ok(n && n.ar && n.en, `${s.id} has no guide, so it must explain itself`);
+  }
+});
+
 test("poisoning offers the ambulance and every poison centre on the page", () => {
   const r = route("poisoning", "yes");
   assert.equal(r.callOnly, false);
