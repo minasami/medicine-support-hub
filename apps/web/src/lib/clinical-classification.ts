@@ -128,7 +128,10 @@ const CONSUMER_NAME = [
   // "60 tablets" and would otherwise be taken for a dosage form.
   /\b(mosquito|repellent|insecticide|pesticide|mothball|rodenticide|disinfect(ant)?\s*(spray|fluid)|bleach)\b/i,
   /(طارد\s*(للناموس|حشرات)|مبيد|ناموس)/i,
-  /(شامبو|بلسم|صابون|غسول|مزيل\s*عرق|عطر|برفان|معجون\s*أسنان|معجون\s*اسنان|غسول\s*فم|أحمر\s*شفاه|ماسكارا|طلاء\s*أظافر|زيت\s*شعر|سيرم\s*شعر|ماسك\s*شعر|حفاضات|مناديل|فوط\s*صحية|شفرة\s*حلاقة|بطاريات|ترمومتر|ضمادة|شاش|معقم|مطهر|منظف|كلور|تواليت|كريم\s*أساس)/i,
+  // Arabic consumer words. Deliberately without "كلور" (chlorine), "معقم", "مطهر" and "منظف":
+  // "كلور" sits inside "كلورايد" (chloride) and the other three describe real antiseptic medicines,
+  // so they barred sodium chloride I.V. fluids and antiseptic solutions in the first version.
+  /(شامبو|بلسم|صابون|غسول|مزيل\s*عرق|عطر|برفان|معجون\s*أسنان|معجون\s*اسنان|غسول\s*فم|أحمر\s*شفاه|ماسكارا|طلاء\s*أظافر|زيت\s*شعر|سيرم\s*شعر|ماسك\s*شعر|حفاضات|مناديل|فوط\s*صحية|شفرة\s*حلاقة|بطاريات|ترمومتر|ضمادة|شاش|مبيض|تواليت|كريم\s*أساس)/i,
 ];
 
 /**
