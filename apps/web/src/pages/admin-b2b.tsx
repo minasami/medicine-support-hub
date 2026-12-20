@@ -62,6 +62,9 @@ export default function AdminB2BPage() {
   const [status, setStatus] = useState("");
   const [companySlug, setCompanySlug] = useState("");
   const [orders, setOrders] = useState<AdminOrderRow[]>([]);
+  // The pilot request list still lives in the old Appwrite store. When that store cannot be reached the page
+  // must say so in its own place, not raise a red banner that reads like the whole admin page is down.
+  const [ordersUnavailable, setOrdersUnavailable] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
   // Filters actually used for the loaded rows; "Load more" always continues with these.
   const [applied, setApplied] = useState<{
@@ -100,10 +103,13 @@ export default function AdminB2BPage() {
           append ? [...prev, ...res.requests] : res.requests,
         );
         setCursor(res.next_cursor);
-      } catch (cause) {
-        setError(
-          cause instanceof Error ? cause.message : "Could not load requests.",
-        );
+        setOrdersUnavailable(false);
+      } catch {
+        // Not an error the admin can act on: the pilot store is simply not reachable from this build, so the
+        // card explains that in place instead of the page raising a red banner that reads like an outage.
+        setOrders([]);
+        setCursor(null);
+        setOrdersUnavailable(true);
       } finally {
         setLoading(false);
       }
@@ -368,7 +374,33 @@ export default function AdminB2BPage() {
                 </tr>
               </thead>
               <tbody>
-                {orders.length === 0 && !loading ? (
+                {ordersUnavailable ? (
+                  <tr>
+                    <td colSpan={10} className="p-4 text-sm">
+                      <p className="font-medium">
+                        {t(
+                          "This list is not on AWS yet.",
+                          "هذه القائمة ليست على AWS بعد.",
+                        )}
+                      </p>
+                      <p className="mt-1 text-muted-foreground">
+                        {t(
+                          "Pilot order requests still live in the old pilot store, which this page cannot reach. Nothing is lost: orders placed through MedS Hub are on the supplier order screens, and this table moves to AWS with the rest of the pilot.",
+                          "طلبات التوريد التجريبية ما زالت في المخزن التجريبي القديم، ولا تستطيع هذه الصفحة الوصول إليه. لا شيء مفقود: الطلبات المقدَّمة عبر MedS Hub موجودة في شاشات طلبات الموردين، وسينتقل هذا الجدول إلى AWS مع بقية التجربة.",
+                        )}
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-2"
+                        disabled={loading}
+                        onClick={() => void loadOrders()}
+                      >
+                        {t("Try again", "إعادة المحاولة")}
+                      </Button>
+                    </td>
+                  </tr>
+                ) : orders.length === 0 && !loading ? (
                   <tr>
                     <td
                       colSpan={10}
