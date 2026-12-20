@@ -31,6 +31,15 @@ const slugOf = value => {
   return slug;
 };
 const iso = v => (v instanceof Date ? v.toISOString() : v == null ? v : new Date(v).toISOString());
+// The buyer's own free-form record (street address, map pin, consent) lives in `extra`, which toDoc strips
+// from every table by default. A buyer is the one place where that column is the caller's own data, so it
+// is put back explicitly rather than exposing `extra` from every other table.
+export const buyerDoc = (row) => {
+  const doc = toDoc(row);
+  if (doc && row && row.extra !== undefined) doc.extra = row.extra;
+  return doc;
+};
+
 export const toDoc = (row, idKey = 'id') => {
   if (!row) return row;
   const doc = { $id: row[idKey], $createdAt: iso(row.created_at), $updatedAt: iso(row.updated_at) };
@@ -525,7 +534,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             FROM app.supplier_representatives r JOIN app.supplier_profiles p ON p.company_slug = r.company_slug
             WHERE r.user_id=$1 AND r.status='verified' ORDER BY p.company_name, r.company_slug`, [me]);
           const admin = !!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok;
-          result = { buyer: toDoc(buyer) ?? null, supplier_roles: roles, is_admin: admin };
+          result = { buyer: buyerDoc(buyer) ?? null, supplier_roles: roles, is_admin: admin };
           break;
         }
         case 'POST /v2/b2b/buyers': {
@@ -555,7 +564,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           });
           const existing = await one(`SELECT status FROM app.b2b_buyers WHERE user_id=$1`, [me]);
           if (existing?.status === 'verified') fail(409, 'This account is already a verified buyer');
-          result = toDoc(existing
+          result = buyerDoc(existing
             ? await one(`UPDATE app.b2b_buyers SET buyer_type=$2, org_name=$3, licence_number=$4, city=$5, phone=$6, extra=$7::jsonb, status='pending'
                 WHERE user_id=$1 RETURNING *`, [me, buyerType, ...fields, extra])
             : await one(`INSERT INTO app.b2b_buyers(user_id,buyer_type,org_name,licence_number,city,phone,extra)
@@ -569,7 +578,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           const row = await one(`UPDATE app.b2b_buyers SET status=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING *`,
             [docId(p.buyerId, 'buyer id'), b.status, me]);
           if (!row) fail(404, 'Buyer not found');
-          result = toDoc(row); break;
+          result = buyerDoc(row); break;
         }
         case 'GET /v2/b2b/suppliers':
           result = (await all(`SELECT company_slug, company_name FROM app.supplier_profiles WHERE is_orderable
@@ -923,7 +932,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             gmv_egp: sum.gmv_egp + Number(s.gmv_egp), commission_egp: sum.commission_egp + Number(s.commission_egp),
             commission_delivered_egp: sum.commission_delivered_egp + Number(s.commission_delivered_egp) }),
             { orders: 0, gmv_egp: 0, commission_egp: 0, commission_delivered_egp: 0 });
-          result = { pending_buyers: pending.map(r => toDoc(r)), suppliers: suppliers.map(r => ({ ...r,
+          result = { pending_buyers: pending.map(r => buyerDoc(r)), suppliers: suppliers.map(r => ({ ...r,
             gmv_egp: Number(r.gmv_egp), commission_egp: Number(r.commission_egp),
             commission_delivered_egp: Number(r.commission_delivered_egp) })), totals };
           break;
