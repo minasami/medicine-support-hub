@@ -9,6 +9,7 @@ import {
   findCompanyProfile,
   findCompanyCandidates,
 } from "./catalog.mjs";
+import { checkInteractions } from "./interactions.mjs";
 
 export const SERVER = {
   name: "meds-hub-catalog",
@@ -23,6 +24,7 @@ export const INSTRUCTIONS = [
   "Use search_medicines for any brand, Arabic name or active-ingredient question; get_medicine when you already have an id from a previous result; find_alternatives for same-active-ingredient price comparisons; search_companies and get_company for the companies behind a product.",
   "Always pass the disclaimer when you quote a price, and never state a price the tool did not return. Catalog prices are indicative and are not a pharmacy quote or medical advice.",
   "These tools are read-only and hold no patient data and no account data.",
+  "For two or more medicines use check_interactions. It only covers pairs whose label sentence has been verified; when it says a pair is not covered, that means nothing is known about that pair, not that it is safe, and you must say so rather than telling anyone a combination is safe.",
 ].join(" ");
 
 const annotations = (title) => ({
@@ -92,6 +94,28 @@ export const TOOLS = [
         limit: { type: "integer", minimum: 1, maximum: 20, default: 8 },
       },
       required: ["query"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "check_interactions",
+    title: "Check two or more medicines for a known interaction",
+    annotations: annotations("Check interactions"),
+    description:
+      "Check two or more medicines against MedS Hub's verified drug-interaction set. Accepts brand names (English or Arabic), active ingredients (INN) or MedS Hub catalogue ids. Returns, for each pair, either an interaction with its severity, the label's own warning, the source label and its effective date, or the status 'not_covered' meaning that pair has not been reviewed. NEVER treat 'not_covered' as safe: say plainly that nothing is known about that pair and that a pharmacist should be asked. This tool never answers that a combination is safe.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        medicines: {
+          type: "array",
+          items: { type: "string", minLength: 1 },
+          minItems: 2,
+          maxItems: 10,
+          description: "Two or more medicines: brand names, active ingredients, or catalogue ids from search_medicines.",
+        },
+        language: { type: "string", enum: ["en", "ar"], default: "en", description: "Language for the fixed wording around the answer. Label text is English." },
+      },
+      required: ["medicines"],
       additionalProperties: false,
     },
   },
@@ -170,6 +194,13 @@ export async function callTool(name, args = {}) {
     case "search_companies": {
       const { total, rows } = await searchCompanies(args.query, args.limit ?? 8);
       return ok({ query: args.query, total, count: rows.length, companies: rows });
+    }
+    case "check_interactions": {
+      const medicines = Array.isArray(args.medicines) ? args.medicines.filter((v) => String(v || "").trim()) : [];
+      if (medicines.length < 2) return fail("Pass two or more medicines in `medicines`.");
+      if (medicines.length > 10) return fail("Check at most 10 medicines at a time.");
+      const result = await checkInteractions(medicines, { language: args.language === "ar" ? "ar" : "en" });
+      return ok(result);
     }
     case "get_company": {
       const company = await findCompanyProfile({ slug: args.slug });
