@@ -114,6 +114,7 @@ export default function AdminB2BPage() {
   // Buyers: the AWS overview returns the pending queue (newest first); it has no status filter and no
   // cursor, so the tab shows that queue rather than a filter that cannot change what comes back.
   const [buyers, setBuyers] = useState<AdminBuyer[]>([]);
+  const [reviewed, setReviewed] = useState<AdminBuyer[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
   const loadBuyers = useCallback(async () => {
@@ -122,6 +123,7 @@ export default function AdminB2BPage() {
     try {
       const overview = await b2bOrders.adminOverview();
       setBuyers(overview.pending_buyers || []);
+      setReviewed(overview.reviewed_buyers || []);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -614,6 +616,49 @@ export default function AdminB2BPage() {
                 </div>
               ))
             )}
+            {reviewed.length > 0 ? (
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-sm font-medium">
+                  {t("Recently decided", "قرارات حديثة")}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "Read from the same records as the queue above, so a decision and its reason cannot differ between the two.",
+                    "تُقرأ من نفس السجلات التي تُقرأ منها القائمة أعلاه، فلا يختلف القرار وسببه بينهما.",
+                  )}
+                </p>
+                {reviewed.map((row) => (
+                  <div
+                    key={row.$id}
+                    className="rounded-lg border p-2 text-xs"
+                  >
+                    <p className="font-medium">
+                      <bdi>{row.org_name}</bdi> ·{" "}
+                      {t(
+                        ...(BUYER_TYPE_LABELS[row.buyer_type as BuyerType] ||
+                          BUYER_TYPE_LABELS.pharmacy),
+                      )}{" "}
+                      · <bdi>{row.city || "—"}</bdi>
+                    </p>
+                    <p className="text-muted-foreground">
+                      {row.status === "verified"
+                        ? t("Approved", "تمت الموافقة")
+                        : t("Rejected", "مرفوض")}
+                      {row.extra?.review?.at
+                        ? ` · ${date(row.extra.review.at)}`
+                        : row.$updatedAt
+                          ? ` · ${date(row.$updatedAt)}`
+                          : ""}
+                    </p>
+                    {row.extra?.review?.note ? (
+                      <p>
+                        {t("Reason", "السبب")}: <bdi>{row.extra.review.note}</bdi>
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       )}
