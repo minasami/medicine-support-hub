@@ -605,7 +605,10 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             [slug, text(b.company_name ?? slug, 200), rate, b.is_orderable !== false]), 'company_slug');
           // A rate typed on this screen is that supplier's commission rule. Writing it through the audited
           // function keeps one source of truth: the commissions screen and this form can never disagree.
-          await one(`SELECT app.set_commission_rule('supplier',$1,true,'percentage',$2,NULL,NULL,NULL,NULL,now(),$3)`,
+          // The function's third argument is the rule mode ('custom', 'waived' or 'inherit'), not a boolean.
+          // It took a boolean before migration 017; passing `true` stopped matching any signature and every
+          // add-supplier call answered 500. A rate typed here is a custom rule.
+          await one(`SELECT app.set_commission_rule('supplier',$1,'custom','percentage',$2,NULL,NULL,NULL,NULL,now(),$3)`,
             [slug, rate, 'Set from the supplier screen']);
           result = profile;
           status = 201; break;
