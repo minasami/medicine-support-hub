@@ -2,6 +2,7 @@ import { BuildingComplex } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { companyProductsFilterUrl } from "@/lib/catalog-links";
 import { useLanguage } from "@/lib/i18n";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 
 /** Opens the filterable /company-products collection from a company profile. */
 export function CompanyPortfolioFilterCta({
@@ -9,6 +10,7 @@ export function CompanyPortfolioFilterCta({
 }: {
   companyName?: string | null;
 }) {
+  useCanonicalIdMapPrefetch();
   const { t } = useLanguage();
   const name = String(companyName || "").trim();
   if (!name) return null;

@@ -24,6 +24,7 @@ import {
 import { PlatformAdminProductMenu } from "@/components/platform-admin-product-menu";
 import { Badge } from "@/components/ui/badge";
 import { FindNearbyAvailability } from "@/components/find-nearby-availability";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 
 type View = "grid" | "comfortable" | "list";
 
@@ -89,6 +90,7 @@ export function EncyclopediaCatalogCard({
   showManufacturer: boolean;
   onAdminChanged?: (patch: Partial<CatalogCardModel>) => void;
 }) {
+  useCanonicalIdMapPrefetch();
   const { t, language } = useLanguage();
   const href = monographHref(item);
   const { primary, secondary } = localeMedicineNames(

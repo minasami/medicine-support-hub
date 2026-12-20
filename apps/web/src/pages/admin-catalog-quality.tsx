@@ -23,8 +23,10 @@ import {
 } from "@/lib/catalog-admin-actions";
 import { encyclopediaProductUrl } from "@/lib/catalog-links";
 import { functions } from "@/lib/appwrite";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 
 export default function AdminCatalogQualityPage() {
+  useCanonicalIdMapPrefetch();
   const { t } = useLanguage();
   const { session, profile, isAuthenticated } = usePatientAuth();
   const { user } = useRole();

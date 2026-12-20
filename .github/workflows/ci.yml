@@ -55,6 +55,11 @@ jobs:
       # The jobs module grants write privileges per column and the handler's column lists grow with every
       # feature. A column written without a matching GRANT is a silent 403 "Access denied" on that route in
       # production, and nothing else in the build compares the two. This fails the build instead.
+      # The canonical ID map is ~5.2 MB decoded. It used to load on every route from the
+      # global layout; these guards keep it on the pages that actually build product links.
+      - name: Canonical ID map loads only where product links are built
+        run: pnpm run test:catalog-id-map
+
       - name: Pharmalink write grants cover the handler
         run: node scripts/check-pharmalink-grants.mjs
 
