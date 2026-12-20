@@ -143,7 +143,10 @@ export function buildPublished(
 export function validatePublished(ds: InteractionDataset): DatasetIssue[] {
   const issues = validateDataset(ds);
   if (!ds.disclaimer?.en || !ds.disclaimer?.ar || !/not medical advice/i.test(ds.disclaimer.en)) issues.push({ id: "-", problem: "educational disclaimer (en + ar) required" });
-  if (!ds.records?.length) issues.push({ id: "-", problem: "no records" });
+  // An empty published set is valid only when the file says so out loud: nothing is publishable until a
+  // pharmacist has reviewed it, and the site must be able to load the file and say "under review"
+  // instead of treating a missing record as an all-clear.
+  if (!ds.records?.length && ds.review_state !== "awaiting_pharmacist_review") issues.push({ id: "-", problem: "no records" });
   for (const r of ds.records || []) {
     if (r.review_status !== "approved") issues.push({ id: r.id, problem: "published records must be approved" });
     for (const f of ["clinical_effect", "management", "mechanism"] as const) {
