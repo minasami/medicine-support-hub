@@ -167,17 +167,26 @@ export function isCallOnly(id: SituationId): boolean {
  * "Not breathing" always wins: whatever was chosen first, if the person is not breathing the answer
  * is 123 and nothing else.
  */
+export type RouteNote = { ar: string; en: string };
+
 export function route(id: SituationId | null, breathing: "yes" | "no" | null): {
   situation: Situation | null;
   callOnly: boolean;
   hotlines: string[];
   guide: Guide | null;
+  /**
+   * The "there is no guide for this one" line, or null when the screen must show nothing above the
+   * number. The call-only answer never carries a note: someone whose person is not breathing should
+   * read the number and nothing else.
+   */
+  note: RouteNote | null;
 } {
   if (id === "not-breathing" || breathing === "no") {
     const s = SITUATION_BY_ID.get("not-breathing")!;
-    return { situation: s, callOnly: true, hotlines: s.hotlines, guide: null };
+    return { situation: s, callOnly: true, hotlines: s.hotlines, guide: null, note: null };
   }
   const s = id ? SITUATION_BY_ID.get(id) ?? null : null;
-  if (!s) return { situation: null, callOnly: false, hotlines: [], guide: null };
-  return { situation: s, callOnly: false, hotlines: s.hotlines, guide: s.guide };
+  if (!s) return { situation: null, callOnly: false, hotlines: [], guide: null, note: null };
+  const note = s.guide === null && s.noGuideAr && s.noGuideEn ? { ar: s.noGuideAr, en: s.noGuideEn } : null;
+  return { situation: s, callOnly: false, hotlines: s.hotlines, guide: s.guide, note };
 }

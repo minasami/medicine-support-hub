@@ -12,6 +12,7 @@ import { ProductActionCard } from "@/components/product-action-card";
 import { FindNearbyAvailability } from "@/components/find-nearby-availability";
 import { ProductQrCard } from "@/components/product-qr-card";
 import { MedicineInteractionsSection } from "@/components/interactions/medicine-interactions-section";
+import PriceComparisonCard from "@/components/price-comparison-card";
 import { MoodIndicatorPanel } from "@/components/mood-indicator-panel";
 import { ingredientKeysFromScientificName } from "@/lib/mood-indicator/core";
 import { useLanguage } from "@/lib/i18n";
@@ -63,6 +64,7 @@ type Product = {
   name_en?: string | null;
   name_ar?: string | null;
   scientific_name?: string | null;
+  category?: string | null;
   manufacturer?: string | null;
   drug_class?: string | null;
   dosage_form?: string | null;
@@ -83,6 +85,7 @@ function fromAppwriteItem(item: MedicineListItem): Product {
     name_en: item.name_en,
     name_ar: item.name_ar,
     scientific_name: item.scientific_name,
+    category: item.category,
     manufacturer: item.manufacturer,
     drug_class: item.drug_class,
     dosage_form: item.dosage_form,
@@ -731,6 +734,14 @@ export default function MedicineDetailPage() {
       />
 
       {id ? <ProductQrCard canonicalId={product ? publicCatalogRouteId({ canonical_id: product.canonical_id, name_en: product.name_en, name_ar: product.name_ar, id_source: typeof product.id_source === "string" ? product.id_source : null }) || decodeCatalogRouteParam(id) : decodeCatalogRouteParam(id)} productName={title} /> : null}
+
+      <PriceComparisonCard
+        productId={String(product.canonical_id ?? id ?? "")}
+        nameAsPrinted={String(product.name_en || product.name_ar || title || "")}
+        scientificName={product.scientific_name || null}
+        priceEgp={typeof product.price_egp === "number" ? product.price_egp : null}
+        category={typeof product.category === "string" ? product.category : null}
+      />
 
       <MedicineInteractionsSection
         canonicalId={product.canonical_id ?? id}

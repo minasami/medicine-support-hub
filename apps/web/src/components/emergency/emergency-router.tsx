@@ -68,9 +68,9 @@ export default function EmergencyRouter() {
 
       {decided ? (
         <div className="space-y-2">
-          {r.callOnly ? (
+          {r.note ? (
             <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-900">
-              {r.situation ? t(r.situation.noGuideEn || "", r.situation.noGuideAr || "") : null}
+              {t(r.note.en, r.note.ar)}
             </p>
           ) : null}
           <ul className="space-y-2">
