@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-18T12:38:08.937Z",
+  "generated_at": "2026-12-20T10:28:53.088Z",
   "policy_version": 1,
   "counts": {
-    "listings": 128,
+    "listings": 127,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
-    "stale_dropped": 101,
+    "stale_dropped": 99,
     "by_category": {
-      "pharmacy": 19,
+      "pharmacy": 18,
       "pharmacy_adjacent": 57,
       "other": 52
     }
@@ -19,7 +19,7 @@
       "employer": "Delmar-Attalla Chain Pharmacies",
       "status": "ok",
       "reason": null,
-      "count": 34,
+      "count": 33,
       "stale_dropped": 7,
       "robots": {
         "url": "https://delmar-attalla.zohorecruit.com/robots.txt",
@@ -33,7 +33,7 @@
       "status": "ok",
       "reason": null,
       "count": 40,
-      "stale_dropped": 55,
+      "stale_dropped": 53,
       "robots": {
         "url": "https://apply.workable.com/robots.txt",
         "allowed": true,
@@ -922,21 +922,6 @@
       "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for Health and well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary We…",
       "category": "pharmacy_adjacent",
       "url": "https://apply.workable.com/eva-pharma/j/F8850E77C1/",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "delmar-attalla:848708000002525049",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "Pharmacist-Morning-Helwan",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": "1-3 years",
-      "posted_at": "2026-11-01",
-      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
-      "category": "pharmacy",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002525049",
       "first_seen": "2026-12-16"
     },
     {
