@@ -2,9 +2,9 @@
 
 Written by `scripts/interactions/build-verified-seed.mjs` from `scripts/interactions/verified-seed.mjs`. Every row below was checked against the FDA label it cites on 2026-12-20: the claim was extracted from that label's own text and compared character for character. Re-run the script to re-prove it.
 
-Published file: `apps/web/public/data/interactions/interactions.v1.json` (18 records).
+These 18 pairs passed the label check. **None of them is published.** The published file carries `records: []` and the review queue, and a pair moves into `records` only when a pharmacist's decision is recorded.
 
-These records are **label-verified, not pharmacist-reviewed**. Everything else in the review sheet stays unpublished, and the site and API answer "not covered" for any pair that is not in this list.
+A character-for-character match proves the source sentence exists; it does not make it a clinical decision, and openFDA's own terms say its data must not be relied on for medical care.
 
 | Pair | Severity | Label set id | Label effective | Claim as published |
 | --- | --- | --- | --- | --- |
