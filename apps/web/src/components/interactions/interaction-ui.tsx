@@ -7,6 +7,12 @@ import type { InteractionKind, InteractionRecord, Severity, SubjectRef } from "@
 
 type T = (en: string, ar: string) => string;
 
+/** "20261207" -> "2026-12-07". */
+function formatLabelDate(value: string): string {
+  const s = String(value || "");
+  return /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : s;
+}
+
 export function severityLabel(s: Severity, t: T): string {
   switch (s) {
     case "contraindicated": return t("Do not combine (contraindicated)", "لا يجوز الجمع (موانع استعمال)");
@@ -119,11 +125,22 @@ export function InteractionRecordCard({ record, title }: { record: InteractionRe
                 <ExternalLink className="h-3 w-3 shrink-0" />
               </a>
               {c.section ? <span dir="ltr"> · {c.section.replace(/_/g, " ")}</span> : null}
+              {c.effective ? (
+                <span dir="ltr">
+                  {" · "}
+                  {t("label effective ", "تاريخ نشرة الملصق ")}
+                  {formatLabelDate(c.effective)}
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>
         {record.last_reviewed ? (
-          <p className="mt-1">{t("Last reviewed by a pharmacist: ", "آخر مراجعة بواسطة صيدلي: ")}{record.last_reviewed}</p>
+          <p className="mt-1">
+            {t("Checked against the label on ", "تم التحقق من الملصق في ")}
+            {record.last_reviewed}
+            {record.reviewed_by ? <span dir="ltr"> · {record.reviewed_by}</span> : null}
+          </p>
         ) : null}
       </details>
     </div>
