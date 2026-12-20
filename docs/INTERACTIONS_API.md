@@ -10,7 +10,7 @@ sentence exists; it is not a pharmacist's decision, so it is not published as an
 
 - **Base URL:** `https://mcp.medshub.tech` (same Lambda as the catalog MCP server)
 - **Check:** `GET /interactions?medicines=warfarin,linezolid` · `POST /interactions`
-- **Covered set:** `GET /interactions` (no parameters) lists every verified pair with its label
+- **Covered set:** `GET /interactions` (no parameters) lists the reviewed pairs with their labels, plus `under_review`: the pairs waiting for a pharmacist
 - **Human page:** https://medshub.tech/interactions
 - **MCP tool:** `check_interactions` on the same server
 
