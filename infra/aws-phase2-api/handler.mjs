@@ -573,10 +573,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
         }
         case 'PATCH /v2/b2b/buyers/{buyerId}': {
           if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          const b = body(['status']);
+          const b = body(['status', 'note']);
           if (!['verified', 'rejected', 'pending'].includes(b.status)) fail(400, 'status must be verified, rejected or pending');
-          const row = await one(`UPDATE app.b2b_buyers SET status=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING *`,
-            [docId(p.buyerId, 'buyer id'), b.status, me]);
+          // The decision is written onto the buyer record itself: who decided, when (server clock), and why.
+          // A rejection with no reason recorded is a decision nobody can explain to the pharmacy later.
+          const note = text(b.note ?? '', 500, { empty: true });
+          const review = JSON.stringify({ status: b.status, note, at: new Date().toISOString(), by: me });
+          const row = await one(`UPDATE app.b2b_buyers SET status=$2, reviewed_by=$3, reviewed_at=now(),
+              extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('review', $4::jsonb)
+              WHERE id=$1 RETURNING *`,
+            [docId(p.buyerId, 'buyer id'), b.status, me, review]);
           if (!row) fail(404, 'Buyer not found');
           result = buyerDoc(row); break;
         }
@@ -920,6 +926,10 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
         case 'GET /v2/b2b/admin/overview': {
           if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
           const pending = await all(`SELECT * FROM app.b2b_buyers WHERE status='pending' ORDER BY created_at DESC LIMIT $1`, [limit(50, 200)]);
+          // The same table and the same row shape as the queue: a decision is read from the record it was written
+          // to, so this list cannot drift from the queue. Only decided rows, newest decision first.
+          const reviewed = await all(`SELECT * FROM app.b2b_buyers WHERE status <> 'pending'
+            ORDER BY reviewed_at DESC NULLS LAST, created_at DESC LIMIT $1`, [limit(20, 100)]);
           // Commission is read from the orders themselves, never typed in: this is the pilot's ledger.
           const suppliers = await all(`SELECT p.company_slug, p.company_name, p.is_orderable, p.commission_rate,
               count(o.id) FILTER (WHERE o.status <> 'cancelled')::int AS orders_count,
@@ -932,7 +942,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
             gmv_egp: sum.gmv_egp + Number(s.gmv_egp), commission_egp: sum.commission_egp + Number(s.commission_egp),
             commission_delivered_egp: sum.commission_delivered_egp + Number(s.commission_delivered_egp) }),
             { orders: 0, gmv_egp: 0, commission_egp: 0, commission_delivered_egp: 0 });
-          result = { pending_buyers: pending.map(r => buyerDoc(r)), suppliers: suppliers.map(r => ({ ...r,
+          result = { pending_buyers: pending.map(r => buyerDoc(r)), reviewed_buyers: reviewed.map(r => buyerDoc(r)), suppliers: suppliers.map(r => ({ ...r,
             gmv_egp: Number(r.gmv_egp), commission_egp: Number(r.commission_egp),
             commission_delivered_egp: Number(r.commission_delivered_egp) })), totals };
           break;

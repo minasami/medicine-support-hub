@@ -56,7 +56,10 @@ export const b2bOrders = {
       "/v2/b2b/suppliers",
       { method: "POST", body },
     ),
-  approveBuyer: (buyerId: string, status: "verified" | "rejected") =>
-    phase2().request<BuyerAccount>(`/v2/b2b/buyers/${id(buyerId)}`, { method: "PATCH", body: { status } }),
+  approveBuyer: (buyerId: string, status: "verified" | "rejected", note?: string) =>
+    phase2().request<BuyerAccount>(`/v2/b2b/buyers/${id(buyerId)}`, {
+      method: "PATCH",
+      body: note ? { status, note } : { status },
+    }),
   adminOverview: () => phase2().request<AdminOverview>("/v2/b2b/admin/overview"),
 };

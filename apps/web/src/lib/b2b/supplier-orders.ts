@@ -110,6 +110,7 @@ export type BuyerAccount = {
   $id: string;
   /** Set by the API on rows it returns; absent from a freshly built object in tests. */
   $createdAt?: string;
+  $updatedAt?: string;
   buyer_type: "pharmacy" | "warehouse";
   org_name: string;
   licence_number: string;
@@ -121,6 +122,8 @@ export type BuyerAccount = {
     address?: string;
     map_pin?: { lat: number; lng: number } | null;
     consent?: { version: string; at: string } | null;
+    /** The admin's decision, written when the status was last changed. */
+    review?: { status: string; note: string; at: string; by: string } | null;
   };
 };
 
@@ -148,6 +151,8 @@ export type AdminSupplierTotals = {
 
 export type AdminOverview = {
   pending_buyers: BuyerAccount[];
+  /** Decided registrations, newest decision first. Same rows, same shape as the queue. */
+  reviewed_buyers: BuyerAccount[];
   suppliers: AdminSupplierTotals[];
   totals: { orders: number; gmv_egp: number; commission_egp: number; commission_delivered_egp: number };
 };
