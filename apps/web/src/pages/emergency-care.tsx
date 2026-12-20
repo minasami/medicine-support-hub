@@ -3,6 +3,7 @@ import { ArrowLeft, ExternalLink, Info, Phone, ShieldCheck } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
 import { EMERGENCY_DISCLAIMER, PAGE_COPY } from "@/lib/emergency/content";
+import EmergencyRouter from "@/components/emergency/emergency-router";
 import {
   DIRECTORY_CHECKED_ON,
   EGYPT_REFERENCES,
@@ -162,6 +163,8 @@ export default function EmergencyCarePage() {
       <p role="note" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium leading-relaxed text-red-900">
         {t(EMERGENCY_DISCLAIMER.en, EMERGENCY_DISCLAIMER.ar)}
       </p>
+
+      <EmergencyRouter />
 
       <Section
         headingAr={PAGE_COPY.hotlinesHeadingAr}
