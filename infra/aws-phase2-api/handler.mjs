@@ -733,7 +733,10 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           const b = body(['status', 'note']);
           const next = text(b.status, 20);
           if (!SUPPLIER_ORDER_STATUSES.includes(next)) fail(400, 'Invalid order status');
-          const note = text(b.note ?? '', 2000, { optional: true, empty: true }) ?? null;
+          // Only a note that was actually sent is written. `b.note ?? ''` turned "no note in this request" into an
+          // empty string, and the COALESCE below then wiped the buyer's note on every status change: the supplier
+          // pressed Confirm and the delivery instructions disappeared.
+          const note = b.note === undefined ? null : text(b.note, 2000, { empty: true });
           const order = await one(`SELECT *, app.b2b_order_role(id) AS my_role FROM app.supplier_orders WHERE id=$1 FOR UPDATE`,
             [docId(p.orderId, 'order id')]);
           if (!order) fail(404, 'Order not found');
