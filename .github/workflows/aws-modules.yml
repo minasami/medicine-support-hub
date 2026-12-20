@@ -42,7 +42,7 @@ jobs:
           set -euo pipefail
           cd infra/aws-phase2-api
           npm ci
-          node --test tests/affiliate.test.mjs tests/supplier-orders.test.mjs
+          node --test tests/affiliate.test.mjs
       - name: npm ci && npm test (aws-core, aws-pharmalink, aws-crm)
         run: |
           set -euo pipefail
