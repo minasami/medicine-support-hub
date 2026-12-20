@@ -108,12 +108,16 @@ export type SupplierOrder = {
 
 export type BuyerAccount = {
   $id: string;
+  /** Set by the API on rows it returns; absent from a freshly built object in tests. */
+  $createdAt?: string;
   buyer_type: "pharmacy" | "warehouse";
   org_name: string;
   licence_number: string;
   city: string;
   phone: string;
   status: "pending" | "verified" | "rejected";
+  /** Free column: street address and map pin, both optional. */
+  extra?: { address?: string; map_pin?: { lat: number; lng: number } | null };
 };
 
 export type SupplierRole = {
