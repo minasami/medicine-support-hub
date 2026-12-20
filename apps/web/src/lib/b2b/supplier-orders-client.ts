@@ -28,6 +28,8 @@ export const b2bOrders = {
     phone?: string;
     address?: string;
     map_pin?: { lat: number; lng: number } | null;
+    /** Pinned consent wording version; the API stamps the time it was given. */
+    consent_version?: string;
   }) => phase2().request<BuyerAccount>("/v2/b2b/buyers", { method: "POST", body }),
   suppliers: () => phase2().request<SupplierSummary[]>("/v2/b2b/suppliers"),
   products: (slug: string, scope?: "manage") =>
