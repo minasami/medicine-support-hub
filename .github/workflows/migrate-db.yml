@@ -21,6 +21,11 @@ on:
         required: true
         default: 'dry'
         type: string
+      generate:
+        description: 'Optional command run before the build that writes SQL to /tmp/generated.sql (empty = do nothing)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -68,6 +73,22 @@ jobs:
           curl -fsS https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o /tmp/global-bundle.pem
           grep -q 'BEGIN CERTIFICATE' /tmp/global-bundle.pem
           echo "RDS_CA_FILE=/tmp/global-bundle.pem" >> "$GITHUB_ENV"
+
+      - name: Generate the migration SQL
+        if: ${{ inputs.generate != '' }}
+        env:
+          GENERATE: ${{ inputs.generate }}
+        run: |
+          set -euo pipefail
+          echo "generate command: $GENERATE"
+          bash -c "$GENERATE"
+          test -s /tmp/generated.sql
+          echo "generated file: $(wc -c < /tmp/generated.sql) bytes"
+          echo "generated tuples: $(grep -c "^('" /tmp/generated.sql || true)"
+          if [ -f /tmp/generated-summary.json ]; then
+            echo "classifier counts:"
+            jq -c '{total, by_class, eligible, not_eligible}' /tmp/generated-summary.json
+          fi
 
       - name: Install and build the runner
         env:
