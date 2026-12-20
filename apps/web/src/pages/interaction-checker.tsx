@@ -252,21 +252,42 @@ export default function InteractionCheckerPage() {
             ) : null,
           )}
 
-          {result.unknown.length > 0 && items.length >= 2 ? (
-            <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-              {t("Still under review, nothing verified yet: ", "قيد المراجعة ولم يتم التحقق بعد: ")}
-              {result.unknown.map(labelOf).join(sep)}{". "}
-              {t("We can't say anything about these — ask your pharmacist.", "لا يمكننا قول شيء عنها — اسأل الصيدلي.")}
-            </p>
+          {result.pendingPairs.length > 0 ? (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              <p className="font-semibold">{t("Under review, nothing verified yet", "قيد المراجعة ولم يتم التحقق بعد")}</p>
+              <ul className="mt-1 space-y-1">
+                {result.pendingPairs.map((p) => (
+                  <li key={`${p.itemA}|${p.itemB}`} className="break-words">
+                    {labelOf(p.itemA)} + {labelOf(p.itemB)}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">
+                {t(
+                  "A pharmacist has not checked these yet. We assert nothing about them, and this is not an all-clear.",
+                  "لم يراجعها صيدلي بعد. لا نؤكد شيئًا عنها، وهذا ليس تطمينًا.",
+                )}
+              </p>
+            </div>
           ) : null}
 
-          {items.length >= 2 && result.unknown.length < items.length ? (
-            <p className="text-sm text-muted-foreground">
-              {t(
-                "Any combination not listed above has not been reviewed here. That is not evidence that it is safe.",
-                "أي جمع غير مذكور أعلاه لم تتم مراجعته هنا. وهذا لا يعني أنه آمن.",
-              )}
-            </p>
+          {result.notCoveredPairs.length > 0 ? (
+            <div className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+              <p className="font-semibold">{t("Not in our reviewed set", "غير موجود في مجموعتنا المراجَعة")}</p>
+              <ul className="mt-1 space-y-1">
+                {result.notCoveredPairs.map((p) => (
+                  <li key={`${p.itemA}|${p.itemB}`} className="break-words">
+                    {labelOf(p.itemA)} + {labelOf(p.itemB)}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">
+                {t(
+                  "We know nothing about these. That is not evidence that the combination is safe — ask your pharmacist.",
+                  "لا نعرف شيئًا عنها. وهذا ليس دليلًا على أن الجمع آمن — اسأل الصيدلي.",
+                )}
+              </p>
+            </div>
           ) : null}
 
           {result.noKnownInteraction ? (
