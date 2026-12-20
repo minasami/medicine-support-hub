@@ -37,15 +37,23 @@ export function MedicineInteractionsSection({ canonicalId, title, scientificName
           <h2 className="text-base font-semibold">{t("Interactions", "التفاعلات")}</h2>
           <Button asChild size="sm" variant="outline"><Link href={checkerHref}>{t("Check with my other medicines", "افحص مع أدويتي الأخرى")}</Link></Button>
         </div>
-        {loaded === undefined ? null : loaded === null ? (
-          <NotPublishedNotice />
-        ) : !clinical.clinical_eligible ? (
+        {loaded === undefined ? null : !clinical.clinical_eligible ? (
+          // Asked before the dataset state, because "is this a medicine" does not depend on whether
+          // the interaction dataset is published, and a shampoo must never be told that its
+          // interaction data is "being reviewed".
           <p className="text-sm text-muted-foreground">
-            {t(
-              "This product is not a medicine, so interactions are not shown for it. Ask your pharmacist.",
-              "هذا المنتج ليس دواءً، لذلك لا نعرض تفاعلاته. اسأل الصيدلي.",
-            )}
+            {clinical.clinical_class === "medicine"
+              ? t(
+                  "This medicine's active ingredient is not recorded yet, so no interaction check is shown. Ask your pharmacist.",
+                  "المادة الفعالة لهذا الدواء غير مسجّلة بعد، لذلك لا نعرض فحص التفاعلات. اسأل الصيدلي.",
+                )
+              : t(
+                  "No interaction check is shown for this product. Ask your pharmacist.",
+                  "لا نعرض فحص تفاعلات لهذا المنتج. اسأل الصيدلي.",
+                )}
           </p>
+        ) : loaded === null ? (
+          <NotPublishedNotice />
         ) : keys.length === 0 || !info?.covered ? (
           <p className="text-sm text-muted-foreground">{t("This medicine's active ingredient is not yet in our interaction sources. Ask your pharmacist.", "المادة الفعالة لهذا الدواء غير موجودة بعد في مصادر التفاعلات لدينا. اسأل الصيدلي.")}</p>
         ) : info.records.length === 0 ? (
