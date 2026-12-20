@@ -32,11 +32,11 @@ jq -c 'sort_by(.backlog_reason)[]' /tmp/backlog.json || true
 EXPECTED_CLASSES='[{"clinical_class":"medicine","clinical_eligible":false,"n":4414},{"clinical_class":"medicine","clinical_eligible":true,"n":19194},{"clinical_class":"not_medicine","clinical_eligible":false,"n":34603},{"clinical_class":"unclassified","clinical_eligible":false,"n":27709}]'
 EXPECTED_BACKLOG='[{"backlog_reason":"medicine_needs_ingredient","n":4414},{"backlog_reason":"never_classified","n":27709}]'
 
-if ! jq -e --argjson want "$EXPECTED_CLASSES" 'sort_by(.clinical_class, .clinical_eligible) == $want' /tmp/classes.json > /dev/null; then
+if ! jq -e --argjson want "$EXPECTED_CLASSES" 'sort_by(.clinical_class, .clinical_eligible) | map(.n |= tonumber) == $want' /tmp/classes.json > /dev/null; then
   echo "MISMATCH: class counts differ from the expected values above"
   exit 1
 fi
-if ! jq -e --argjson want "$EXPECTED_BACKLOG" 'sort_by(.backlog_reason) == $want' /tmp/backlog.json > /dev/null; then
+if ! jq -e --argjson want "$EXPECTED_BACKLOG" 'sort_by(.backlog_reason) | map(.n |= tonumber) == $want' /tmp/backlog.json > /dev/null; then
   echo "MISMATCH: backlog counts differ from the expected values above"
   exit 1
 fi
