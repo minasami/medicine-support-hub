@@ -70,6 +70,32 @@ export default function AiMcpPage() {
             </ul>
           </article>
 
+          <article className="rounded-2xl border p-6 shadow-sm">
+            <h2 className="text-xl font-bold">{t("Drug interaction check (read-only)", "فحص التفاعلات الدوائية (قراءة فقط)")}</h2>
+            <p className="mt-3 text-sm leading-6 text-slate-600">
+              {t(
+                "Two or more medicines in, one answer out: either the interaction with its severity, the label's own warning and the label's date, or a plain \"not covered\". It never says a combination is safe. Free, no key, CORS open to any origin.",
+                "أدخل دواءين أو أكثر لتحصل على إجابة واحدة: إما التفاعل بدرجته وتحذير النشرة نفسها وتاريخها، أو \"غير مغطى\" بوضوح. ولا يقول أبدًا إن الجمع آمن. مجاني وبدون مفتاح ومفتوح لأي مصدر.",
+              )}
+            </p>
+            <p className="mt-3 break-all rounded-lg bg-slate-50 p-3 font-mono text-xs">
+              GET /interactions?medicines=linezolid,sertraline
+            </p>
+            <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-950 p-4 text-left text-xs text-slate-100">
+              {`curl -s '${MCP_URL}interactions?medicines=linezolid,sertraline'`}
+            </pre>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Button asChild variant="outline">
+                <Link href="/interactions">{t("Open the checker", "افتح الفاحص")}</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <a href={`${MCP_URL}interactions`} target="_blank" rel="noreferrer">
+                  {t("What is covered", "ما هو المغطى")}
+                </a>
+              </Button>
+            </div>
+          </article>
+
           <article className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
             <div className="flex items-start gap-3">
               <ShieldExclamationPoint className="mt-0.5 h-5 w-5 text-amber-700" />
@@ -95,4 +121,3 @@ export default function AiMcpPage() {
     </main>
   );
 }
-
