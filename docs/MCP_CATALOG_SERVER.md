@@ -20,8 +20,23 @@ The public, read-only MCP server over the MedS Hub catalog of Egyptian medicines
 | `find_alternatives` | other products with the same active ingredient, exact matches first, then same dosage form, then cheapest |
 | `search_companies` | the company directory with product counts and catalog price range |
 | `get_company` | one company profile by slug |
+| `check_interactions` | two or more medicines: a known interaction with its label and date, or "not covered" |
 
 Read-only throughout: no accounts, no patient data, no writes, no auth token.
+
+## Interaction check (added 20 December 2026)
+
+The same function also serves a plain REST route for people and for other systems:
+
+- `GET /interactions?medicines=warfarin,linezolid` and `POST /interactions` ({"medicines":[…]})
+- `GET /interactions` with no parameters lists the verified pairs
+- Contract, examples and error codes: `docs/INTERACTIONS_API.md`
+
+It answers from one static file (`/data/interactions/interactions.v1.json` on the site), not from the
+database, and it fails closed: if that file cannot be loaded the answer is 503, never "nothing found".
+It never says a pair is safe; unreviewed pairs come back as `not_covered`. Its own durable counters
+(`ix#day#…`, `ix#month#…`) sit beside the MCP ones in `meds-hub-mcp-budget`, so the two surfaces cannot
+spend each other's budget.
 
 ## Limits
 
