@@ -16,7 +16,13 @@ import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
-const SKIP = new Set(['043-b2b-extra-grant-and-owner-admin.sql']);
+const SKIP = new Set([
+  // Carries the platform-administrator grant for one real account and raises when that email is absent.
+  '043-b2b-extra-grant-and-owner-admin.sql',
+  // A one-off cleanup of a specific production row, not schema: it raises when that row is gone, which is
+  // exactly what should happen in production and exactly what must not happen here.
+  '045-cleanup-b2b-test-registrant.sql',
+]);
 
 /** Schemas, roles and tables owned by the other stacks that share this database. */
 const OTHER_STACKS = `
