@@ -16,6 +16,9 @@ export const MAX_ITEMS = 10;
 export const NOT_COVERED_NOTE =
   "This pair is not in the reviewed set, so nothing is known here. That is not evidence that the combination is safe.";
 
+export const UNDER_REVIEW_NOTE =
+  "This pair is in the review queue and no pharmacist has verified it yet. Nothing is asserted about it, and it is not an all-clear.";
+
 export const DISCLAIMER = {
   en: "Educational information taken from official drug labels, not medical advice. It covers only the pairs listed as verified and says nothing about any other pair. Always ask your pharmacist or doctor before starting, stopping or combining medicines.",
   ar: "معلومات تثقيفية مأخوذة من النشرات الرسمية للأدوية وليست نصيحة طبية. وهي تغطي فقط الأزواج المذكورة كمراجَعة ولا تقول شيئًا عن أي زوج آخر. اسأل الصيدلي أو الطبيب دائمًا قبل بدء أي دواء أو إيقافه أو الجمع بين الأدوية.",
@@ -112,10 +115,19 @@ async function fetchDataset() {
     const res = await fetch(DATA_URL, { signal: ctl.signal, headers: { Accept: "application/json" } });
     if (!res.ok) throw new Error(`interaction data ${res.status}`);
     const body = await res.json();
-    if (!Array.isArray(body?.records) || !body.records.length) throw new Error("interaction data is empty");
+    // Fail closed on a file that carries neither answers nor a review queue. An empty published set is
+    // not a failure: it is the honest state before a pharmacist signs anything, and it must still load
+    // so the endpoint can answer "under review" instead of 503.
+    const hasRecords = Array.isArray(body?.records) && body.records.length > 0;
+    const hasQueue = Array.isArray(body?.candidates) && body.candidates.length > 0;
+    if (!hasRecords && !hasQueue) throw new Error("interaction data is empty");
     const byPair = new Map();
     const ingredients = new Map(); // key -> display name
-    for (const r of body.records) {
+    const pending = new Set(); // pair keys in the review queue
+    for (const c of body.candidates || []) {
+      if (c?.a && c?.b) pending.add(pairKey(c.a, c.b));
+    }
+    for (const r of body.records || []) {
       if (r.review_status !== "approved") continue;
       const key = pairKey(r.a.key, r.b.key);
       if (!byPair.has(key)) byPair.set(key, []);
@@ -123,7 +135,7 @@ async function fetchDataset() {
       ingredients.set(r.a.key, displayName(r.a.key));
       ingredients.set(r.b.key, displayName(r.b.key));
     }
-    return { dataset: body, byPair, ingredients };
+    return { dataset: body, byPair, ingredients, pending };
   } finally {
     clearTimeout(timer);
   }
@@ -254,7 +266,11 @@ export async function checkInteractions(inputs, { language = "en" } = {}) {
       }
       const found = index.byPair.get(pairKey(a.key, b.key)) || [];
       if (!found.length) {
-        pairs.push({ a: a.key, b: b.key, status: "not_covered", note: NOT_COVERED_NOTE });
+        pairs.push(
+          index.pending.has(pairKey(a.key, b.key))
+            ? { a: a.key, b: b.key, status: "under_review", note: UNDER_REVIEW_NOTE }
+            : { a: a.key, b: b.key, status: "not_covered", note: NOT_COVERED_NOTE },
+        );
         continue;
       }
       for (const record of found) {
@@ -298,10 +314,13 @@ export async function checkInteractions(inputs, { language = "en" } = {}) {
       pairs_checked: pairs.length,
       interactions_found: found.length,
       not_covered: pairs.filter((p) => p.status === "not_covered").length,
+      under_review: pairs.filter((p) => p.status === "under_review").length,
       unresolved_inputs: unresolved.length,
     },
     coverage: {
-      verified_pairs: dataset.records.length,
+      verified_pairs: (dataset.records || []).length,
+      review_queue: (dataset.candidates || []).length,
+      review_state: dataset.review_state || "published",
       fully_reviewed_ingredients: (dataset.coverage?.medicine_ingredient || []).length,
       note:
         dataset.coverage_note ||
@@ -314,7 +333,7 @@ export async function checkInteractions(inputs, { language = "en" } = {}) {
   };
 }
 
-/** The published set, for callers that want to know what is covered without querying a pair. */
+/** What is covered, and what is only in the review queue. Never clinical text for an unreviewed pair. */
 export async function listVerifiedPairs() {
   const index = await loadInteractions();
   const rows = [];
@@ -333,12 +352,19 @@ export async function listVerifiedPairs() {
     }
   }
   rows.sort((x, y) => x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
+  const queue = [...index.pending].map((k) => {
+    const [a, b] = k.split("|");
+    return { a, b, review: "awaiting_pharmacist_review" };
+  });
   return {
     api_version: "1.0",
     count: rows.length,
+    review_state: index.dataset.review_state || "published",
+    review_note: index.dataset.review_note || null,
+    review_queue_count: queue.length,
     verified_on: index.dataset.verification?.checked_on || null,
-    coverage_note: index.dataset.coverage_note || null,
     pairs: rows,
+    under_review: queue,
     disclaimer: DISCLAIMER,
   };
 }
