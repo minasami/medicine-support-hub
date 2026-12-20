@@ -1,0 +1,1050 @@
+{
+ "sheet": "openFDA feed 500",
+ "exported_on": "2026-12-20",
+ "count": 149,
+ "pairs": [
+  {
+   "id": "drug_drug:medicine_ingredient:diclofenac|medicine_ingredient:urea",
+   "a": "diclofenac",
+   "b": "urea",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:empagliflozin|medicine_ingredient:glucose",
+   "a": "empagliflozin",
+   "b": "glucose",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:acetaminophen|medicine_ingredient:lidocaine",
+   "a": "acetaminophen",
+   "b": "lidocaine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:amoxicillin|medicine_ingredient:glucose",
+   "a": "amoxicillin",
+   "b": "glucose",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ascorbic_acid|medicine_ingredient:glucose",
+   "a": "ascorbic acid",
+   "b": "glucose",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ciprofloxacin|medicine_ingredient:glucose",
+   "a": "ciprofloxacin",
+   "b": "glucose",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ciprofloxacin|medicine_ingredient:iron",
+   "a": "ciprofloxacin",
+   "b": "iron",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:citrate|medicine_ingredient:gentamicin",
+   "a": "citrate",
+   "b": "gentamicin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:dexamethasone|medicine_ingredient:glucose",
+   "a": "dexamethasone",
+   "b": "glucose",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:esomeprazole|medicine_ingredient:iron",
+   "a": "esomeprazole",
+   "b": "iron",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:glucose|medicine_ingredient:levofloxacin",
+   "a": "glucose",
+   "b": "levofloxacin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:glucose|medicine_ingredient:metformin",
+   "a": "glucose",
+   "b": "metformin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:iron|medicine_ingredient:levofloxacin",
+   "a": "iron",
+   "b": "levofloxacin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lactate|medicine_ingredient:metformin",
+   "a": "lactate",
+   "b": "metformin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:niacin|medicine_ingredient:simvastatin",
+   "a": "niacin",
+   "b": "simvastatin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:albuterol|medicine_ingredient:glimepiride",
+   "a": "albuterol",
+   "b": "glimepiride",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:cefotaxime|medicine_ingredient:ethanol",
+   "a": "cefotaxime",
+   "b": "ethanol",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ethanol|medicine_ingredient:olanzapine",
+   "a": "ethanol",
+   "b": "olanzapine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ethinyl_estradiol|medicine_ingredient:fluconazole",
+   "a": "ethinyl estradiol",
+   "b": "fluconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ethinyl_estradiol|medicine_ingredient:levetiracetam",
+   "a": "ethinyl estradiol",
+   "b": "levetiracetam",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:folate|medicine_ingredient:methotrexate",
+   "a": "folate",
+   "b": "methotrexate",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ondansetron|medicine_ingredient:tramadol",
+   "a": "ondansetron",
+   "b": "tramadol",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:alprazolam|medicine_ingredient:fluoxetine",
+   "a": "alprazolam",
+   "b": "fluoxetine",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:atomoxetine|medicine_ingredient:linezolid",
+   "a": "atomoxetine",
+   "b": "linezolid",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:linezolid|medicine_ingredient:sertraline",
+   "a": "linezolid",
+   "b": "sertraline",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:linezolid|medicine_ingredient:venlafaxine",
+   "a": "linezolid",
+   "b": "venlafaxine",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:clopidogrel|medicine_ingredient:repaglinide",
+   "a": "clopidogrel",
+   "b": "repaglinide",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:furosemide|medicine_ingredient:tobramycin",
+   "a": "furosemide",
+   "b": "tobramycin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:mannitol|medicine_ingredient:tobramycin",
+   "a": "mannitol",
+   "b": "tobramycin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:tranexamic_acid|medicine_ingredient:tretinoin",
+   "a": "tranexamic acid",
+   "b": "tretinoin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:alendronate|medicine_ingredient:aspirin",
+   "a": "alendronate",
+   "b": "aspirin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:alprazolam|medicine_ingredient:carbamazepine",
+   "a": "alprazolam",
+   "b": "carbamazepine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:alprazolam|medicine_ingredient:clarithromycin",
+   "a": "alprazolam",
+   "b": "clarithromycin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:alprazolam|medicine_ingredient:venlafaxine",
+   "a": "alprazolam",
+   "b": "venlafaxine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:apixaban|medicine_ingredient:clopidogrel",
+   "a": "apixaban",
+   "b": "clopidogrel",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aspirin|medicine_ingredient:duloxetine",
+   "a": "aspirin",
+   "b": "duloxetine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aspirin|medicine_ingredient:sertraline",
+   "a": "aspirin",
+   "b": "sertraline",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aspirin|medicine_ingredient:valproate",
+   "a": "aspirin",
+   "b": "valproate",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aspirin|medicine_ingredient:venlafaxine",
+   "a": "aspirin",
+   "b": "venlafaxine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:atomoxetine|medicine_ingredient:sertraline",
+   "a": "atomoxetine",
+   "b": "sertraline",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carbamazepine|medicine_ingredient:cefixime",
+   "a": "carbamazepine",
+   "b": "cefixime",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carbamazepine|medicine_ingredient:sertraline",
+   "a": "carbamazepine",
+   "b": "sertraline",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carbamazepine|medicine_ingredient:sofosbuvir",
+   "a": "carbamazepine",
+   "b": "sofosbuvir",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carbamazepine|medicine_ingredient:valproate",
+   "a": "carbamazepine",
+   "b": "valproate",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:fluoxetine",
+   "a": "carvedilol",
+   "b": "fluoxetine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ceftazidime|medicine_ingredient:chloramphenicol",
+   "a": "ceftazidime",
+   "b": "chloramphenicol",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:chloramphenicol|medicine_ingredient:glyburide",
+   "a": "chloramphenicol",
+   "b": "glyburide",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:clarithromycin|medicine_ingredient:repaglinide",
+   "a": "clarithromycin",
+   "b": "repaglinide",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:clarithromycin|medicine_ingredient:valproate",
+   "a": "clarithromycin",
+   "b": "valproate",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:clopidogrel|medicine_ingredient:sertraline",
+   "a": "clopidogrel",
+   "b": "sertraline",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:duloxetine|medicine_ingredient:fluoxetine",
+   "a": "duloxetine",
+   "b": "fluoxetine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fluoxetine|medicine_ingredient:metoclopramide",
+   "a": "fluoxetine",
+   "b": "metoclopramide",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fluoxetine|medicine_ingredient:nebivolol",
+   "a": "fluoxetine",
+   "b": "nebivolol",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fluoxetine|medicine_ingredient:repaglinide",
+   "a": "fluoxetine",
+   "b": "repaglinide",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fluoxetine|medicine_ingredient:venlafaxine",
+   "a": "fluoxetine",
+   "b": "venlafaxine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:mannitol|medicine_ingredient:phosphorus",
+   "a": "mannitol",
+   "b": "phosphorus",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:nebivolol|medicine_ingredient:sertraline",
+   "a": "nebivolol",
+   "b": "sertraline",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:paclitaxel|medicine_ingredient:repaglinide",
+   "a": "paclitaxel",
+   "b": "repaglinide",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:sertraline|medicine_ingredient:venlafaxine",
+   "a": "sertraline",
+   "b": "venlafaxine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:sulfamethoxazole|medicine_ingredient:terbinafine",
+   "a": "sulfamethoxazole",
+   "b": "terbinafine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:colchicine|medicine_ingredient:itraconazole",
+   "a": "colchicine",
+   "b": "itraconazole",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:colchicine|medicine_ingredient:ketoconazole",
+   "a": "colchicine",
+   "b": "ketoconazole",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:ivabradine",
+   "a": "itraconazole",
+   "b": "ivabradine",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:rifampin",
+   "a": "itraconazole",
+   "b": "rifampin",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:rifampin",
+   "a": "ketoconazole",
+   "b": "rifampin",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenytoin|medicine_ingredient:rifampin",
+   "a": "phenytoin",
+   "b": "rifampin",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:rifampin|medicine_ingredient:verapamil",
+   "a": "rifampin",
+   "b": "verapamil",
+   "severity_hint": "contraindicated",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aluminum_hydroxide|medicine_ingredient:tacrolimus",
+   "a": "aluminum hydroxide",
+   "b": "tacrolimus",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:colchicine|medicine_ingredient:verapamil",
+   "a": "colchicine",
+   "b": "verapamil",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:dexlansoprazole|medicine_ingredient:rifampin",
+   "a": "dexlansoprazole",
+   "b": "rifampin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:enalapril|medicine_ingredient:rifampin",
+   "a": "enalapril",
+   "b": "rifampin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fentanyl|medicine_ingredient:itraconazole",
+   "a": "fentanyl",
+   "b": "itraconazole",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fentanyl|medicine_ingredient:ketoconazole",
+   "a": "fentanyl",
+   "b": "ketoconazole",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fentanyl|medicine_ingredient:phenytoin",
+   "a": "fentanyl",
+   "b": "phenytoin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fentanyl|medicine_ingredient:rifampin",
+   "a": "fentanyl",
+   "b": "rifampin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:phenobarbital",
+   "a": "itraconazole",
+   "b": "phenobarbital",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:phenytoin",
+   "a": "itraconazole",
+   "b": "phenytoin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:salmeterol",
+   "a": "itraconazole",
+   "b": "salmeterol",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:tacrolimus",
+   "a": "itraconazole",
+   "b": "tacrolimus",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:tamsulosin",
+   "a": "itraconazole",
+   "b": "tamsulosin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ivabradine|medicine_ingredient:verapamil",
+   "a": "ivabradine",
+   "b": "verapamil",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:tacrolimus",
+   "a": "ketoconazole",
+   "b": "tacrolimus",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:tamsulosin",
+   "a": "ketoconazole",
+   "b": "tamsulosin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lansoprazole|medicine_ingredient:rifampin",
+   "a": "lansoprazole",
+   "b": "rifampin",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lansoprazole|medicine_ingredient:tacrolimus",
+   "a": "lansoprazole",
+   "b": "tacrolimus",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:levothyroxine|medicine_ingredient:orlistat",
+   "a": "levothyroxine",
+   "b": "orlistat",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenytoin|medicine_ingredient:tinidazole",
+   "a": "phenytoin",
+   "b": "tinidazole",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:tacrolimus|medicine_ingredient:tinidazole",
+   "a": "tacrolimus",
+   "b": "tinidazole",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:tacrolimus|medicine_ingredient:verapamil",
+   "a": "tacrolimus",
+   "b": "verapamil",
+   "severity_hint": "major",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aluminum_hydroxide|medicine_ingredient:cefaclor",
+   "a": "aluminum hydroxide",
+   "b": "cefaclor",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aluminum_hydroxide|medicine_ingredient:itraconazole",
+   "a": "aluminum hydroxide",
+   "b": "itraconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aluminum_hydroxide|medicine_ingredient:ketoconazole",
+   "a": "aluminum hydroxide",
+   "b": "ketoconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aluminum_hydroxide|medicine_ingredient:phenytoin",
+   "a": "aluminum hydroxide",
+   "b": "phenytoin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:benazepril|medicine_ingredient:spironolactone",
+   "a": "benazepril",
+   "b": "spironolactone",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:cabergoline|medicine_ingredient:itraconazole",
+   "a": "cabergoline",
+   "b": "itraconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:captopril|medicine_ingredient:nitroglycerin",
+   "a": "captopril",
+   "b": "nitroglycerin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:captopril|medicine_ingredient:spironolactone",
+   "a": "captopril",
+   "b": "spironolactone",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carbidopa|medicine_ingredient:levodopa",
+   "a": "carbidopa",
+   "b": "levodopa",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carboplatin|medicine_ingredient:phenytoin",
+   "a": "carboplatin",
+   "b": "phenytoin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:celecoxib|medicine_ingredient:indomethacin",
+   "a": "celecoxib",
+   "b": "indomethacin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:celecoxib|medicine_ingredient:rifampin",
+   "a": "celecoxib",
+   "b": "rifampin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:cilostazol|medicine_ingredient:itraconazole",
+   "a": "cilostazol",
+   "b": "itraconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:cilostazol|medicine_ingredient:ketoconazole",
+   "a": "cilostazol",
+   "b": "ketoconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:citalopram|medicine_ingredient:paroxetine",
+   "a": "citalopram",
+   "b": "paroxetine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:dexlansoprazole|medicine_ingredient:ketoconazole",
+   "a": "dexlansoprazole",
+   "b": "ketoconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:dexlansoprazole|medicine_ingredient:tacrolimus",
+   "a": "dexlansoprazole",
+   "b": "tacrolimus",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:doxorubicin|medicine_ingredient:phenytoin",
+   "a": "doxorubicin",
+   "b": "phenytoin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:doxorubicin|medicine_ingredient:verapamil",
+   "a": "doxorubicin",
+   "b": "verapamil",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:enalapril|medicine_ingredient:indomethacin",
+   "a": "enalapril",
+   "b": "indomethacin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:enalapril|medicine_ingredient:spironolactone",
+   "a": "enalapril",
+   "b": "spironolactone",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:eszopiclone|medicine_ingredient:itraconazole",
+   "a": "eszopiclone",
+   "b": "itraconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:eszopiclone|medicine_ingredient:ketoconazole",
+   "a": "eszopiclone",
+   "b": "ketoconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:ketoconazole",
+   "a": "itraconazole",
+   "b": "ketoconazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:oxybutynin",
+   "a": "itraconazole",
+   "b": "oxybutynin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:rabeprazole",
+   "a": "itraconazole",
+   "b": "rabeprazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:verapamil",
+   "a": "itraconazole",
+   "b": "verapamil",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ivabradine|medicine_ingredient:phenytoin",
+   "a": "ivabradine",
+   "b": "phenytoin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:lansoprazole",
+   "a": "ketoconazole",
+   "b": "lansoprazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:oxybutynin",
+   "a": "ketoconazole",
+   "b": "oxybutynin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:phenytoin",
+   "a": "ketoconazole",
+   "b": "phenytoin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:rabeprazole",
+   "a": "ketoconazole",
+   "b": "rabeprazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:salmeterol",
+   "a": "ketoconazole",
+   "b": "salmeterol",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:tinidazole",
+   "a": "ketoconazole",
+   "b": "tinidazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:verapamil",
+   "a": "ketoconazole",
+   "b": "verapamil",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lamotrigine|medicine_ingredient:phenobarbital",
+   "a": "lamotrigine",
+   "b": "phenobarbital",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lamotrigine|medicine_ingredient:phenytoin",
+   "a": "lamotrigine",
+   "b": "phenytoin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lamotrigine|medicine_ingredient:rifampin",
+   "a": "lamotrigine",
+   "b": "rifampin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:levothyroxine|medicine_ingredient:phenobarbital",
+   "a": "levothyroxine",
+   "b": "phenobarbital",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:levothyroxine|medicine_ingredient:phenytoin",
+   "a": "levothyroxine",
+   "b": "phenytoin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:levothyroxine|medicine_ingredient:rifampin",
+   "a": "levothyroxine",
+   "b": "rifampin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:oxybutynin|medicine_ingredient:rivastigmine",
+   "a": "oxybutynin",
+   "b": "rivastigmine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:paroxetine|medicine_ingredient:phenobarbital",
+   "a": "paroxetine",
+   "b": "phenobarbital",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:paroxetine|medicine_ingredient:phenytoin",
+   "a": "paroxetine",
+   "b": "phenytoin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:paroxetine|medicine_ingredient:tamsulosin",
+   "a": "paroxetine",
+   "b": "tamsulosin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:paroxetine|medicine_ingredient:vortioxetine",
+   "a": "paroxetine",
+   "b": "vortioxetine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenobarbital|medicine_ingredient:phenytoin",
+   "a": "phenobarbital",
+   "b": "phenytoin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenobarbital|medicine_ingredient:progesterone",
+   "a": "phenobarbital",
+   "b": "progesterone",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenobarbital|medicine_ingredient:tacrolimus",
+   "a": "phenobarbital",
+   "b": "tacrolimus",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenobarbital|medicine_ingredient:tinidazole",
+   "a": "phenobarbital",
+   "b": "tinidazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenobarbital|medicine_ingredient:verapamil",
+   "a": "phenobarbital",
+   "b": "verapamil",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenytoin|medicine_ingredient:tacrolimus",
+   "a": "phenytoin",
+   "b": "tacrolimus",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenytoin|medicine_ingredient:topiramate",
+   "a": "phenytoin",
+   "b": "topiramate",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenytoin|medicine_ingredient:verapamil",
+   "a": "phenytoin",
+   "b": "verapamil",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenytoin|medicine_ingredient:vortioxetine",
+   "a": "phenytoin",
+   "b": "vortioxetine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:progesterone|medicine_ingredient:rifampin",
+   "a": "progesterone",
+   "b": "rifampin",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:rabeprazole|medicine_ingredient:tacrolimus",
+   "a": "rabeprazole",
+   "b": "tacrolimus",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:rifampin|medicine_ingredient:tacrolimus",
+   "a": "rifampin",
+   "b": "tacrolimus",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:rifampin|medicine_ingredient:tinidazole",
+   "a": "rifampin",
+   "b": "tinidazole",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:rifampin|medicine_ingredient:vortioxetine",
+   "a": "rifampin",
+   "b": "vortioxetine",
+   "severity_hint": "moderate",
+   "source": "openFDA feed 500, review sheet, 20 Dec 2026"
+  }
+ ]
+}
