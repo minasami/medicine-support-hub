@@ -1,0 +1,824 @@
+{
+ "schema_version": 1,
+ "generated_at": "2026-12-20T00:00:00.000Z",
+ "disclaimer": {
+  "en": "Educational information from official sources, not medical advice. It does not cover every possible interaction. Always ask your pharmacist or doctor before starting, stopping or combining medicines, and never change a dose on your own.",
+  "ar": "معلومات تثقيفية من مصادر رسمية وليست نصيحة طبية، ولا تغطي كل التفاعلات الممكنة. اسأل الصيدلي أو الطبيب دائمًا قبل بدء أي دواء أو إيقافه أو الجمع بين الأدوية، ولا تغيّر الجرعة بنفسك."
+ },
+ "sources": [
+  {
+   "id": "openfda_label",
+   "name": "openFDA Drug Label API (FDA SPL)",
+   "url": "https://open.fda.gov/apis/drug/label/",
+   "license": "CC0 1.0 / public domain (US Government work); openFDA terms https://open.fda.gov/terms/",
+   "commercial_use": "allowed",
+   "used": true
+  },
+  {
+   "id": "dailymed",
+   "name": "DailyMed (NLM) label pages — citation links",
+   "url": "https://dailymed.nlm.nih.gov/",
+   "license": "Public domain label content (FDA SPL); NLM terms https://www.nlm.nih.gov/web_policies.html",
+   "commercial_use": "allowed",
+   "used": true
+  }
+ ],
+ "coverage": {
+  "medicine_ingredient": []
+ },
+ "records": [
+  {
+   "id": "drug_drug:medicine_ingredient:linezolid|medicine_ingredient:sertraline",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "linezolid"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "sertraline"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: 'contraindicated in patients taking MAOIs, including MAOIs such as linezolid'",
+   "mechanism": null,
+   "clinical_effect": "Sertraline hydrochloride is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+   "management": null,
+   "source_excerpt": "Sertraline hydrochloride is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=205ecf52-8138-44a7-ad9a-b3aa7f4fa11a",
+     "title": "SERTRALINE HYDROCHLORIDE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "205ecf52-8138-44a7-ad9a-b3aa7f4fa11a",
+     "effective": "20261207",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "205ecf52-8138-44a7-ad9a-b3aa7f4fa11a",
+    "label_effective": "20261207",
+    "label_name": "SERTRALINE HYDROCHLORIDE",
+    "claim_text": "Sertraline hydrochloride is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+    "row_text": null,
+    "excerpt": "Sertraline hydrochloride is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:linezolid|medicine_ingredient:venlafaxine",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "linezolid"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "venlafaxine"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: 'contraindicated in patients taking MAOIs, including MAOIs such as linezolid'",
+   "mechanism": null,
+   "clinical_effect": "Concomitant use of venlafaxine hydrochloride extended-release capsules is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+   "management": null,
+   "source_excerpt": "Concomitant use of venlafaxine hydrochloride extended-release capsules is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0c404290-2806-4756-bca3-2d639b400963",
+     "title": "Venlafaxine Hydrochloride — FDA label",
+     "section": "drug_interactions",
+     "set_id": "0c404290-2806-4756-bca3-2d639b400963",
+     "effective": "20261028",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "0c404290-2806-4756-bca3-2d639b400963",
+    "label_effective": "20261028",
+    "label_name": "Venlafaxine Hydrochloride",
+    "claim_text": "Concomitant use of venlafaxine hydrochloride extended-release capsules is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+    "row_text": null,
+    "excerpt": "Concomitant use of venlafaxine hydrochloride extended-release capsules is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:atomoxetine|medicine_ingredient:linezolid",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "atomoxetine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "linezolid"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: 'Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid'",
+   "mechanism": null,
+   "clinical_effect": "Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue, or in patients who stopped an MAOI within 14 days.",
+   "management": null,
+   "source_excerpt": "Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue, or in patients who stopped an MAOI within 14 days.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=35b42f0c-a183-478b-bced-652dc12b33ec",
+     "title": "Atomoxetine — FDA label",
+     "section": "drug_interactions",
+     "set_id": "35b42f0c-a183-478b-bced-652dc12b33ec",
+     "effective": "20261203",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "35b42f0c-a183-478b-bced-652dc12b33ec",
+    "label_effective": "20261203",
+    "label_name": "Atomoxetine",
+    "claim_text": "Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue, or in patients who stopped an MAOI within 14 days.",
+    "row_text": null,
+    "excerpt": "Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue, or in patients who stopped an MAOI within 14 days."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:colchicine|medicine_ingredient:itraconazole",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "colchicine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: 'Patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Colchicine — patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Colchicine — patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment.",
+    "row_text": "Patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment",
+    "excerpt": "Patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:colchicine|medicine_ingredient:ketoconazole",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "colchicine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "ketoconazole"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: colchicine named in 'the following other drugs are contraindicated with ketoconazole tablets'",
+   "mechanism": null,
+   "clinical_effect": "The following other drugs are contraindicated with ketoconazole tablets: methadone, disopyramide, dronedarone, ergot alkaloids such as dihydroergotamine, ergometrine, ergotamine, methylergometrine, irinotecan, lurasidone, oral midazolam, alprazolam, triazolam, felodipine, nisoldipine, ranolazine, tolvaptan, eplerenone, lovastatin, simvastatin and colchicine.",
+   "management": null,
+   "source_excerpt": "the following other drugs are contraindicated with ketoconazole tablets: methadone, disopyramide, dronedarone, ergot alkaloids such as dihydroergotamine, ergometrine, ergotamine, methylergometrine, irinotecan, lurasidone, oral midazolam, alprazolam, triazolam, felodipine, nisoldipine, ranolazine, tolvaptan, eplerenone, lovastatin, simvastatin and colchicine.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1d598696-c6f3-4b7c-ad73-949d2089df35",
+     "title": "KETOCONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "1d598696-c6f3-4b7c-ad73-949d2089df35",
+     "effective": "20260810",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "1d598696-c6f3-4b7c-ad73-949d2089df35",
+    "label_effective": "20260810",
+    "label_name": "KETOCONAZOLE",
+    "claim_text": "The following other drugs are contraindicated with ketoconazole tablets: methadone, disopyramide, dronedarone, ergot alkaloids such as dihydroergotamine, ergometrine, ergotamine, methylergometrine, irinotecan, lurasidone, oral midazolam, alprazolam, triazolam, felodipine, nisoldipine, ranolazine, tolvaptan, eplerenone, lovastatin, simvastatin and colchicine.",
+    "row_text": null,
+    "excerpt": "the following other drugs are contraindicated with ketoconazole tablets: methadone, disopyramide, dronedarone, ergot alkaloids such as dihydroergotamine, ergometrine, ergotamine, methylergometrine, irinotecan, lurasidone, oral midazolam, alprazolam, triazolam, felodipine, nisoldipine, ranolazine, tolvaptan, eplerenone, lovastatin, simvastatin and colchicine."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:ivabradine",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "ivabradine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: ivabradine row, 'Contraindicated during and 2 weeks after itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Ivabradine — contraindicated during and 2 weeks after itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Contraindicated during and 2 weeks after itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Ivabradine — contraindicated during and 2 weeks after itraconazole treatment.",
+    "row_text": "Contraindicated during and 2 weeks after itraconazole treatment",
+    "excerpt": "Contraindicated during and 2 weeks after itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:niacin|medicine_ingredient:simvastatin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "niacin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "simvastatin"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Cases of myopathy and rhabdomyolysis have been observed'",
+   "mechanism": null,
+   "clinical_effect": "Cases of myopathy and rhabdomyolysis have been observed with concomitant use of lipid modifying dosages of niacin-containing products (≥1 gram/day niacin) with simvastatin.",
+   "management": null,
+   "source_excerpt": "Cases of myopathy and rhabdomyolysis have been observed with concomitant use of lipid modifying dosages of niacin-containing products (≥1 gram/day niacin) with simvastatin.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3f6fad0b-0278-433f-86db-761b673a5803",
+     "title": "SIMVASTATIN — FDA label",
+     "section": "drug_interactions",
+     "set_id": "3f6fad0b-0278-433f-86db-761b673a5803",
+     "effective": "20260831",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "3f6fad0b-0278-433f-86db-761b673a5803",
+    "label_effective": "20260831",
+    "label_name": "SIMVASTATIN",
+    "claim_text": "Cases of myopathy and rhabdomyolysis have been observed with concomitant use of lipid modifying dosages of niacin-containing products (≥1 gram/day niacin) with simvastatin.",
+    "row_text": null,
+    "excerpt": "Cases of myopathy and rhabdomyolysis have been observed with concomitant use of lipid modifying dosages of niacin-containing products (≥1 gram/day niacin) with simvastatin."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:clopidogrel|medicine_ingredient:repaglinide",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "clopidogrel"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "repaglinide"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Avoid concomitant use of repaglinide with clopidogrel'",
+   "mechanism": null,
+   "clinical_effect": "Clopidogrel increased repaglinide exposures by 3.9 to 5.1 fold.",
+   "management": null,
+   "source_excerpt": "Clopidogrel increased repaglinide exposures by 3.9 to 5.1 fold [see Clinical Pharmacology (12.3) ] Intervention: Avoid concomitant use of repaglinide with clopidogrel.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=6ae28683-28cc-408e-90f9-6a3dddfc668d",
+     "title": "Repaglinide — FDA label",
+     "section": "drug_interactions",
+     "set_id": "6ae28683-28cc-408e-90f9-6a3dddfc668d",
+     "effective": "20251104",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "6ae28683-28cc-408e-90f9-6a3dddfc668d",
+    "label_effective": "20251104",
+    "label_name": "Repaglinide",
+    "claim_text": "Clopidogrel increased repaglinide exposures by 3.9 to 5.1 fold.",
+    "row_text": null,
+    "excerpt": "Clopidogrel increased repaglinide exposures by 3.9 to 5.1 fold [see Clinical Pharmacology (12.3) ] Intervention: Avoid concomitant use of repaglinide with clopidogrel."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:tacrolimus|medicine_ingredient:verapamil",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "tacrolimus"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "verapamil"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: verapamil named among mild or moderate CYP3A inhibitors that 'May increase tacrolimus whole blood trough concentrations'",
+   "mechanism": null,
+   "clinical_effect": "May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+   "management": null,
+   "source_excerpt": "Mild or Moderate CYP3A Inhibitors: Clotrimazole, antibiotics (e.g., erythromycin, fluconazole), calcium channel blockers (e.g., verapamil, diltiazem, nifedipine, nicardipine), amiodarone, danazol, ethinyl estradiol, cimetidine, lansoprazole and omeprazole May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+     "title": "Tacrolimus — FDA label",
+     "section": "drug_interactions",
+     "set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+     "effective": "20261130",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+    "label_effective": "20261130",
+    "label_name": "Tacrolimus",
+    "claim_text": "May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+    "row_text": null,
+    "excerpt": "Mild or Moderate CYP3A Inhibitors: Clotrimazole, antibiotics (e.g., erythromycin, fluconazole), calcium channel blockers (e.g., verapamil, diltiazem, nifedipine, nicardipine), amiodarone, danazol, ethinyl estradiol, cimetidine, lansoprazole and omeprazole May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation)."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:phenytoin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "phenytoin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: phenytoin row, 'Not recommended 2 weeks before and during itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Phenytoin — not recommended 2 weeks before and during itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Not recommended 2 weeks before and during itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Phenytoin — not recommended 2 weeks before and during itraconazole treatment.",
+    "row_text": "Not recommended 2 weeks before and during itraconazole treatment",
+    "excerpt": "Not recommended 2 weeks before and during itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fentanyl|medicine_ingredient:itraconazole",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "fentanyl"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: fentanyl row, 'Not recommended during and 2 weeks after itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Fentanyl — not recommended during and 2 weeks after itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Not recommended during and 2 weeks after itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Fentanyl — not recommended during and 2 weeks after itraconazole treatment.",
+    "row_text": "Not recommended during and 2 weeks after itraconazole treatment",
+    "excerpt": "Not recommended during and 2 weeks after itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ivabradine|medicine_ingredient:verapamil",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "ivabradine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "verapamil"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Avoid concomitant use of ivabradine and verapamil'",
+   "mechanism": null,
+   "clinical_effect": "Avoid concomitant use of ivabradine and verapamil.",
+   "management": null,
+   "source_excerpt": "Avoid concomitant use of ivabradine and verapamil.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=18f6d349-8c5c-4443-ac65-16bf6619ecdc",
+     "title": "Verapamil Hydrochloride — FDA label",
+     "section": "drug_interactions",
+     "set_id": "18f6d349-8c5c-4443-ac65-16bf6619ecdc",
+     "effective": "20261203",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "18f6d349-8c5c-4443-ac65-16bf6619ecdc",
+    "label_effective": "20261203",
+    "label_name": "Verapamil Hydrochloride",
+    "claim_text": "Avoid concomitant use of ivabradine and verapamil.",
+    "row_text": null,
+    "excerpt": "Avoid concomitant use of ivabradine and verapamil."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:levothyroxine|medicine_ingredient:orlistat",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "levothyroxine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "orlistat"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Levothyroxine: Avoid simultaneous coadministration'",
+   "mechanism": null,
+   "clinical_effect": "Levothyroxine — avoid simultaneous coadministration with XENICAL.",
+   "management": null,
+   "source_excerpt": "Avoid simultaneous coadministration with XENICAL",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=6240792b-9224-2d10-e053-2a91aa0a2c3e",
+     "title": "Xenical — FDA label",
+     "section": "drug_interactions",
+     "set_id": "6240792b-9224-2d10-e053-2a91aa0a2c3e",
+     "effective": "20260930",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "6240792b-9224-2d10-e053-2a91aa0a2c3e",
+    "label_effective": "20260930",
+    "label_name": "Xenical",
+    "claim_text": "Levothyroxine — avoid simultaneous coadministration with XENICAL.",
+    "row_text": "Avoid simultaneous coadministration with XENICAL",
+    "excerpt": "Avoid simultaneous coadministration with XENICAL"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:colchicine|medicine_ingredient:verapamil",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "colchicine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "verapamil"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'should be avoided due to the potential for serious and life-threatening toxicity'",
+   "mechanism": null,
+   "clinical_effect": "The concomitant use of colchicine capsules and CYP3A4 inhibitors (e.g., clarithromycin, ketoconazole, grapefruit juice, erythromycin, verapamil, etc.) should be avoided due to the potential for serious and life-threatening toxicity.",
+   "management": null,
+   "source_excerpt": "The concomitant use of colchicine capsules and CYP3A4 inhibitors (e.g., clarithromycin, ketoconazole, grapefruit juice, erythromycin, verapamil, etc.) should be avoided due to the potential for serious and life-threatening toxicity.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=4cdda5d9-e13b-4ed6-8787-8342314dfe89",
+     "title": "Colchicine — FDA label",
+     "section": "drug_interactions",
+     "set_id": "4cdda5d9-e13b-4ed6-8787-8342314dfe89",
+     "effective": "20261211",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "4cdda5d9-e13b-4ed6-8787-8342314dfe89",
+    "label_effective": "20261211",
+    "label_name": "Colchicine",
+    "claim_text": "The concomitant use of colchicine capsules and CYP3A4 inhibitors (e.g., clarithromycin, ketoconazole, grapefruit juice, erythromycin, verapamil, etc.) should be avoided due to the potential for serious and life-threatening toxicity.",
+    "row_text": null,
+    "excerpt": "The concomitant use of colchicine capsules and CYP3A4 inhibitors (e.g., clarithromycin, ketoconazole, grapefruit juice, erythromycin, verapamil, etc.) should be avoided due to the potential for serious and life-threatening toxicity."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:furosemide|medicine_ingredient:tobramycin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "furosemide"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tobramycin"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'is not recommended due to possible enhancement of aminoglycoside toxicity'",
+   "mechanism": null,
+   "clinical_effect": "Concomitant administration with ethacrynic acid, furosemide, urea, or intravenous mannitol is not recommended due to possible enhancement of aminoglycoside toxicity.",
+   "management": null,
+   "source_excerpt": "Concurrent and/or sequential use of tobramycin inhalation solution with other drugs with neurotoxic, nephrotoxic, or ototoxic potential should be avoided ( 7.1 ) Concomitant administration with ethacrynic acid, furosemide, urea, or intravenous mannitol is not recommended due to possible enhancement of aminoglycoside toxicity.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5563e8af-c6c9-42a2-974d-7d364a47f00a",
+     "title": "TOBRAMYCIN — FDA label",
+     "section": "drug_interactions",
+     "set_id": "5563e8af-c6c9-42a2-974d-7d364a47f00a",
+     "effective": "20260729",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "5563e8af-c6c9-42a2-974d-7d364a47f00a",
+    "label_effective": "20260729",
+    "label_name": "TOBRAMYCIN",
+    "claim_text": "Concomitant administration with ethacrynic acid, furosemide, urea, or intravenous mannitol is not recommended due to possible enhancement of aminoglycoside toxicity.",
+    "row_text": null,
+    "excerpt": "Concurrent and/or sequential use of tobramycin inhalation solution with other drugs with neurotoxic, nephrotoxic, or ototoxic potential should be avoided ( 7.1 ) Concomitant administration with ethacrynic acid, furosemide, urea, or intravenous mannitol is not recommended due to possible enhancement of aminoglycoside toxicity."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lansoprazole|medicine_ingredient:tacrolimus",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "lansoprazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tacrolimus"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: lansoprazole named among mild or moderate CYP3A inhibitors that 'May increase tacrolimus whole blood trough concentrations'",
+   "mechanism": null,
+   "clinical_effect": "May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+   "management": null,
+   "source_excerpt": "Mild or Moderate CYP3A Inhibitors: Clotrimazole, antibiotics (e.g., erythromycin, fluconazole), calcium channel blockers (e.g., verapamil, diltiazem, nifedipine, nicardipine), amiodarone, danazol, ethinyl estradiol, cimetidine, lansoprazole and omeprazole May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+     "title": "Tacrolimus — FDA label",
+     "section": "drug_interactions",
+     "set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+     "effective": "20261130",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+    "label_effective": "20261130",
+    "label_name": "Tacrolimus",
+    "claim_text": "May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+    "row_text": null,
+    "excerpt": "Mild or Moderate CYP3A Inhibitors: Clotrimazole, antibiotics (e.g., erythromycin, fluconazole), calcium channel blockers (e.g., verapamil, diltiazem, nifedipine, nicardipine), amiodarone, danazol, ethinyl estradiol, cimetidine, lansoprazole and omeprazole May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation)."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:tamsulosin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "tamsulosin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: tamsulosin row, 'Not recommended during and 2 weeks after itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Tamsulosin — not recommended during and 2 weeks after itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Not recommended during and 2 weeks after itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Tamsulosin — not recommended during and 2 weeks after itraconazole treatment.",
+    "row_text": "Not recommended during and 2 weeks after itraconazole treatment",
+    "excerpt": "Not recommended during and 2 weeks after itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:tranexamic_acid|medicine_ingredient:tretinoin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "tranexamic_acid"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tretinoin"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid'",
+   "mechanism": null,
+   "clinical_effect": "Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid for remission induction because of possible exacerbation of the procoagulant effect of all-trans retinoic acid.",
+   "management": null,
+   "source_excerpt": "Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid for remission induction because of possible exacerbation of the procoagulant effect of all-trans retinoic acid.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=40e3e10f-a787-42f2-a2c0-0ce2cb1ab916",
+     "title": "Tranexamic Acid — FDA label",
+     "section": "drug_interactions",
+     "set_id": "40e3e10f-a787-42f2-a2c0-0ce2cb1ab916",
+     "effective": "20261031",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-20",
+   "review_status": "approved",
+   "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "40e3e10f-a787-42f2-a2c0-0ce2cb1ab916",
+    "label_effective": "20261031",
+    "label_name": "Tranexamic Acid",
+    "claim_text": "Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid for remission induction because of possible exacerbation of the procoagulant effect of all-trans retinoic acid.",
+    "row_text": null,
+    "excerpt": "Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid for remission induction because of possible exacerbation of the procoagulant effect of all-trans retinoic acid."
+   }
+  }
+ ],
+ "coverage_note": "No ingredient is marked fully reviewed yet, so the site and the API never answer 'no known interaction'. A pair that is not listed is reported as not covered.",
+ "verification": {
+  "checked_on": "2026-12-20",
+  "method": "Each record's claim was extracted from the FDA label the record cites and compared with the label text character for character.",
+  "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
+  "pharmacist_review": "Not yet. These records are label-verified, not pharmacist-reviewed; the review sheet remains the gate for every other pair.",
+  "excluded": [
+   {
+    "a": "itraconazole",
+    "b": "salmeterol",
+    "reason": "the row's sentence in the review sheet carries a dose-redaction marker inside it, so it is not verbatim; the label's own row text needs a separate check before it can go in"
+   },
+   {
+    "a": "aluminum hydroxide",
+    "b": "tacrolimus",
+    "reason": "the Egyptian catalogue has no product whose active ingredient is aluminum/aluminium hydroxide (0 rows either spelling), so the pair can never match a real product; left out rather than shipped dead"
+   }
+  ]
+ }
+}
