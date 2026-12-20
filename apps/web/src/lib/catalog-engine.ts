@@ -6,6 +6,7 @@
 import { getLocalCatalog, peekLocalCatalog, readCatalogDerived, writeCatalogDerived, type CatalogSnapshot } from "./local-catalog";
 import { CatalogSearchIndex, catalogRowToListItem, computeSearchKeys, isUsableSearchKeys, type CatalogSearchKeys, type SearchRequest } from "./catalog-search-core";
 import approvedAliases from "../data/search-aliases.approved.json";
+import seededMisspellings from "../data/search-misspellings.json";
 import { buildAliasLookup } from "./search-aliases/aliases";
 import { searchAliasesEnabled } from "./search-aliases/flags";
 import type { SearchAlias } from "./search-aliases/types";
@@ -34,7 +35,14 @@ async function buildIndex(snapshot: CatalogSnapshot): Promise<CatalogSearchIndex
   }
   const next = new CatalogSearchIndex(snapshot, keys);
   // Collaborative aliases: OFF by default; only pharmacist-approved entries are ever loaded.
-  if (searchAliasesEnabled()) next.setAliases(buildAliasLookup(approvedAliases.entries as SearchAlias[]));
+  // The seeded typo list (data/search-misspellings.json) rides the same flag and the same lookup, so
+  // one switch turns both off and every correction stays reversible by deleting its entry.
+  if (searchAliasesEnabled()) {
+    next.setAliases(buildAliasLookup([
+      ...(approvedAliases.entries as SearchAlias[]),
+      ...(seededMisspellings.entries as SearchAlias[]),
+    ]));
+  }
   return next;
 }
 
