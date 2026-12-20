@@ -529,18 +529,30 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           break;
         }
         case 'POST /v2/b2b/buyers': {
-          const b = body(['buyer_type', 'org_name', 'licence_number', 'city', 'phone']);
+          const b = body(['buyer_type', 'org_name', 'licence_number', 'city', 'phone', 'address', 'map_pin']);
           const buyerType = text(b.buyer_type, 20);
           if (!BUYER_TYPES.includes(buyerType)) fail(400, 'buyer_type must be pharmacy or warehouse');
           const fields = [text(b.org_name, 200), text(b.licence_number ?? '', 60, { empty: true }),
             text(b.city ?? '', 120, { empty: true }), text(b.phone ?? '', 40, { empty: true })];
+          // Street address and map pin are optional and kept in the free `extra` column: no schema change, and a
+          // buyer who sends neither registers exactly as before.
+          const address = text(b.address ?? '', 300, { empty: true });
+          let mapPin = null;
+          if (b.map_pin !== undefined && b.map_pin !== null) {
+            if (typeof b.map_pin !== 'object' || Array.isArray(b.map_pin)) fail(400, 'map_pin must be an object');
+            const lat = Number(b.map_pin.lat), lng = Number(b.map_pin.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
+              fail(400, 'map_pin must be {lat, lng} in degrees');
+            mapPin = { lat, lng };
+          }
+          const extra = JSON.stringify({ address, map_pin: mapPin });
           const existing = await one(`SELECT status FROM app.b2b_buyers WHERE user_id=$1`, [me]);
           if (existing?.status === 'verified') fail(409, 'This account is already a verified buyer');
           result = toDoc(existing
-            ? await one(`UPDATE app.b2b_buyers SET buyer_type=$2, org_name=$3, licence_number=$4, city=$5, phone=$6, status='pending'
-                WHERE user_id=$1 RETURNING *`, [me, buyerType, ...fields])
-            : await one(`INSERT INTO app.b2b_buyers(user_id,buyer_type,org_name,licence_number,city,phone)
-                VALUES($1,$2,$3,$4,$5,$6) RETURNING *`, [me, buyerType, ...fields]));
+            ? await one(`UPDATE app.b2b_buyers SET buyer_type=$2, org_name=$3, licence_number=$4, city=$5, phone=$6, extra=$7::jsonb, status='pending'
+                WHERE user_id=$1 RETURNING *`, [me, buyerType, ...fields, extra])
+            : await one(`INSERT INTO app.b2b_buyers(user_id,buyer_type,org_name,licence_number,city,phone,extra)
+                VALUES($1,$2,$3,$4,$5,$6,$7::jsonb) RETURNING *`, [me, buyerType, ...fields, extra]));
           status = 201; break;
         }
         case 'PATCH /v2/b2b/buyers/{buyerId}': {
