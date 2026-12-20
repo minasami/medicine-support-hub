@@ -88,8 +88,19 @@ export interface SourceLicense {
   note?: string;
 }
 
+export interface InteractionCandidate {
+  a: string;
+  b: string;
+  severity_hint?: string;
+  review: "awaiting_pharmacist_review";
+}
+
 export interface InteractionDataset {
   schema_version: 1;
+  /** Present when nothing is publishable yet: the file carries the review queue, not clinical answers. */
+  review_state?: "awaiting_pharmacist_review";
+  review_note?: string;
+  candidates?: InteractionCandidate[];
   generated_at: string;
   /** Present on published files; the UI always shows its own disclaimer too. */
   disclaimer?: { en: string; ar: string };
