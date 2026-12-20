@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "generated_at": "2026-12-20T09:51:13.646Z",
+ "source": "catalog-api",
+ "classifier": "apps/web/src/lib/clinical-classification.ts",
+ "classifier_version": "2026-12-20.1",
+ "total": 85920,
+ "by_class": {
+  "medicine": 23418,
+  "not_medicine": 34892,
+  "unclassified": 27610
+ },
+ "eligible": 19014,
+ "not_eligible": 66906,
+ "by_rule": {
+  "no_evidence": 27610,
+  "consumer_name": 21769,
+  "ingredient_named": 19014,
+  "ingredient_placeholder": 8565,
+  "ingredient_list_on_consumer_product": 2642,
+  "ingredient_list_unresolved": 2193,
+  "consumer_category": 1916,
+  "medicine_name": 1873,
+  "clinical_category": 338
+ },
+ "eligible_by_rule": {
+  "ingredient_named": 19014
+ }
+}

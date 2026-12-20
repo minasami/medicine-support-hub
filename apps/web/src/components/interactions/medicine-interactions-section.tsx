@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
 import { interactionsForMedicine, otherSide } from "@/lib/interactions/core";
 import { ingredientKeysFromScientificName } from "@/lib/interactions/keys";
+import { classifyClinical } from "@/lib/clinical-classification";
 import { loadInteractions, type LoadedInteractions } from "@/lib/interactions/dataset";
 import { InteractionRecordCard, NotPublishedNotice, subjectLabel } from "./interaction-ui";
 
@@ -21,7 +22,10 @@ export function MedicineInteractionsSection({ canonicalId, title, scientificName
     return () => { alive = false; };
   }, []);
 
-  const keys = useMemo(() => ingredientKeysFromScientificName(scientificName), [scientificName]);
+  // No classification, no clinical use: a row the catalogue cannot show to be a medicine with a
+  // resolvable ingredient gets no interaction content at all, rather than a blank "no interactions".
+  const clinical = useMemo(() => classifyClinical({ name_en: title, scientific_name: scientificName }), [title, scientificName]);
+  const keys = useMemo(() => (clinical.clinical_eligible ? ingredientKeysFromScientificName(scientificName) : []), [clinical, scientificName]);
   const info = useMemo(() => (loaded ? interactionsForMedicine(scientificName, loaded.index) : null), [loaded, scientificName]);
   const checkerHref = `/interactions?${new URLSearchParams({ med: String(canonicalId ?? ""), name: title || "", sci: scientificName || "" }).toString()}`;
   const shown = info ? (expanded ? info.records : info.records.slice(0, COLLAPSED)) : [];
@@ -35,6 +39,13 @@ export function MedicineInteractionsSection({ canonicalId, title, scientificName
         </div>
         {loaded === undefined ? null : loaded === null ? (
           <NotPublishedNotice />
+        ) : !clinical.clinical_eligible ? (
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "This product is not a medicine, so interactions are not shown for it. Ask your pharmacist.",
+              "هذا المنتج ليس دواءً، لذلك لا نعرض تفاعلاته. اسأل الصيدلي.",
+            )}
+          </p>
         ) : keys.length === 0 || !info?.covered ? (
           <p className="text-sm text-muted-foreground">{t("This medicine's active ingredient is not yet in our interaction sources. Ask your pharmacist.", "المادة الفعالة لهذا الدواء غير موجودة بعد في مصادر التفاعلات لدينا. اسأل الصيدلي.")}</p>
         ) : info.records.length === 0 ? (

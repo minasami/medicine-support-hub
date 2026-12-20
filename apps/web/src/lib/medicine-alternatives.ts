@@ -14,6 +14,7 @@ import {
   type ProductJsonLdSource,
 } from "./product-jsonld.ts";
 import { canonicalPublicUrl } from "./public-site.ts";
+import { isClinicallyEligible } from "./clinical-classification.ts";
 
 export const MIN_ALTERNATIVES = 2;
 export const ALTERNATIVES_PATH_PREFIX = "/alternatives";
@@ -30,6 +31,9 @@ export type AlternativeRecord = {
   name_en?: string | null;
   name_ar?: string | null;
   scientific_name?: string | null;
+  /** Read by the clinical gate, not shown: a consumer product is never an alternative to a medicine. */
+  category?: string | null;
+  drug_class?: string | null;
   strength?: string | null;
   dosage_form?: string | null;
   manufacturer?: string | null;
@@ -142,6 +146,10 @@ function isPlaceholderCatalogStub(record: AlternativeRecord | null | undefined):
 export function isUsableAlternativeRecord(record: AlternativeRecord | null | undefined): boolean {
   if (!record || !hasTradeName(record) || !ingredientKey(record)) return false;
   if (isPlaceholderCatalogStub(record)) return false;
+  // The same gate the interaction checker uses. A shampoo that lists argan oil and biotin in
+  // scientific_name shares a "recorded ingredient" with nothing a pharmacist would substitute, and a
+  // row with no classification at all is barred by default.
+  if (!isClinicallyEligible(record)) return false;
   return true;
 }
 
