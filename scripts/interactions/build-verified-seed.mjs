@@ -177,9 +177,16 @@ if (problems.length) {
   process.exit(1);
 }
 
-const dataset = { schema_version: 1, generated_at: new Date().toISOString(), sources: SOURCES, coverage: { medicine_ingredient: [] }, records };
+const candidatesFile = JSON.parse(readFileSync(resolve(ROOT, "artifacts/interactions/candidates-149.json"), "utf8"));
+const candidates = candidatesFile.pairs.map((p) => {
+  const a = ingredientKey(p.a);
+  const b = ingredientKey(p.b);
+  return a && b ? { a, b, severity_hint: p.severity_hint, review: "awaiting_pharmacist_review" } : null;
+}).filter(Boolean);
+
+const dataset = { schema_version: 1, generated_at: new Date().toISOString(), sources: SOURCES, coverage: { medicine_ingredient: [] }, records: [] };
 const decisions = Object.fromEntries(records.map((r) => [r.id, { status: "approve" }]));
-const result = buildPublished(dataset, decisions, {
+const result = buildPublished({ ...dataset, records }, decisions, {
   reviewedBy: REVIEWED_BY,
   reviewDate: CHECKED_ON,
   reviewedIngredients: new Set(),
@@ -192,6 +199,13 @@ if (result.problems.length) {
 
 const published = {
   ...result.published,
+  records: [],
+  review_state: "awaiting_pharmacist_review",
+  review_note:
+    "No interaction is published yet. Every pair below is a candidate from the review sheet; a pharmacist has not verified any of them. The site and the API therefore answer 'under review' for a candidate pair and 'not covered' for anything else, and never that a combination is safe.",
+  candidates,
+  verified_but_unpublished: records.map((r) => ({ a: r.a.key, b: r.b.key, severity: r.severity, label_set_id: r.citations[0].set_id, checked_on: CHECKED_ON })),
+  published_records: [],
   coverage_note:
     "No ingredient is marked fully reviewed yet, so the site and the API never answer 'no known interaction'. A pair that is not listed is reported as not covered.",
   verification: {
@@ -215,9 +229,9 @@ if (WRITE) {
     "",
     `Written by \`scripts/interactions/build-verified-seed.mjs\` from \`scripts/interactions/verified-seed.mjs\`. Every row below was checked against the FDA label it cites on ${CHECKED_ON}: the claim was extracted from that label's own text and compared character for character. Re-run the script to re-prove it.`,
     "",
-    `Published file: \`apps/web/public/data/interactions/interactions.v1.json\` (${records.length} records).`,
+    `These ${records.length} pairs passed the label check. **None of them is published.** The published file carries \`records: []\` and the review queue, and a pair moves into \`records\` only when a pharmacist's decision is recorded.`,
     "",
-    "These records are **label-verified, not pharmacist-reviewed**. Everything else in the review sheet stays unpublished, and the site and API answer \"not covered\" for any pair that is not in this list.",
+    "A character-for-character match proves the source sentence exists; it does not make it a clinical decision, and openFDA's own terms say its data must not be relied on for medical care.",
     "",
     "| Pair | Severity | Label set id | Label effective | Claim as published |",
     "| --- | --- | --- | --- | --- |",
