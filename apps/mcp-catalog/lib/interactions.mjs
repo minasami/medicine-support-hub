@@ -43,24 +43,36 @@ const SYNONYMS = {
 const MINERAL_SALT =
   /^(potassium|calcium|magnesium|zinc|ferrous|ferric|iron)(?:_(?:chloride|carbonate|bicarbonate|gluconate|oxide|lactate|citrate|sulfate|sulphate|fumarate|phosphate|acetate|aspartate|glycinate|bisglycinate|hydroxide|polymaltose|orotate|picolinate|succinate|pidolate))?$/;
 
-const DOSE = /\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|iu|%|mg\/ml|mcg\/ml)\b/i;
+const SALT_WORDS =
+  /\b(hydrochloride|hcl|sodium|potassium|calcium|magnesium|maleate|mesylate|besylate|besilate|succinate|tartrate|citrate|sulfate|sulphate|phosphate|acetate|fumarate|bromide|monohydrate|dihydrate|trihydrate|anhydrous|as)\b/g;
+const INORGANIC_ANIONS = new Set(["carbonate", "chloride", "oxide", "hydroxide", "gluconate", "lactate", "bicarbonate", "iodide", "fluoride", "glycinate", "aspartate", "orotate", "pidolate"]);
+const DOSE = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|g|ml|iu|%|units?|million|mio)(?![a-z])/i;
 
-export function ingredientKey(raw) {
+const tidy = (v) =>
+  v
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .trim()
+    .replace(/\s+/g, "_")
+    .replace(/^[^a-z]+|[_-]+$/g, "")
+    .slice(0, 64);
+
+/** Same as the site's subjectKey: lowercase, salts and doses removed, digits kept. */
+export function subjectKey(raw) {
   let t = String(raw || "").toLowerCase().replace(/\(.*?\)/g, " ");
   const dose = t.search(DOSE);
   if (dose >= 0) t = t.slice(0, dose);
-  const tidy = (v) =>
-    v
-      .replace(/[^a-z0-9\s-]/g, " ")
-      .trim()
-      .replace(/\s+/g, "_")
-      .replace(/^[^a-z]+|[_-]+$/g, "")
-      .slice(0, 64);
-  const key = tidy(t);
+  const stripped = tidy(t.replace(SALT_WORDS, " "));
+  const onlyAnions = !stripped || stripped.split("_").every((w) => INORGANIC_ANIONS.has(w));
+  return onlyAnions ? tidy(t.replace(/\b(as|anhydrous|monohydrate|dihydrate|trihydrate)\b/g, " ")) : stripped;
+}
+
+export function ingredientKey(raw) {
+  let key = subjectKey(raw);
   if (!key) return "";
   const mineral = MINERAL_SALT.exec(key);
-  const folded = mineral ? (mineral[1] === "ferrous" || mineral[1] === "ferric" ? "iron" : mineral[1]) : key;
-  return SYNONYMS[folded] || folded;
+  if (mineral) key = mineral[1] === "ferrous" || mineral[1] === "ferric" ? "iron" : mineral[1];
+  key = SYNONYMS[key] || key;
+  return /^[a-z][a-z0-9_]{0,63}$/.test(key) ? key : "";
 }
 
 const COMBINATIONS = {
