@@ -53,6 +53,12 @@ export interface CheckResult {
   duplicates: DuplicateIngredient[];
   /** Item ids with at least one subject key not covered by any source. */
   uncovered: string[];
+  /**
+   * Item ids nothing is published about at all: no reviewed record names any of their ingredients.
+   * Distinct from `uncovered`, which is true of almost every medicine while the set is partial: a
+   * medicine with one reviewed pair is not "unknown", it is only partly reviewed.
+   */
+  unknown: string[];
   pairsChecked: number;
   /** True only when ≥2 items, ≥1 medicine pair compared, every item covered, and no hits/duplicates. */
   noKnownInteraction: boolean;
@@ -186,9 +192,12 @@ export function checkInteractions(items: readonly CheckerItem[], index: Interact
     .sort((a, b) => a.key.localeCompare(b.key));
 
   const uncovered = items.filter((it) => !isItemCovered(it, index)).map((it) => it.id);
+  const unknown = items
+    .filter((it) => !it.keys.some((k) => (index.bySubject.get(subjectId(it.type, k)) || []).length > 0))
+    .map((it) => it.id);
   // Never claim "no known interaction" when nothing was actually compared (e.g. only foods/conditions).
   const noKnownInteraction = items.length >= 2 && pairsChecked > 0 && hits.length === 0 && duplicates.length === 0 && uncovered.length === 0;
-  return { hits, bySeverity, duplicates, uncovered, pairsChecked, noKnownInteraction };
+  return { hits, bySeverity, duplicates, uncovered, unknown, pairsChecked, noKnownInteraction };
 }
 
 export interface SubjectInteractions {
