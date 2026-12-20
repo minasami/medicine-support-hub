@@ -100,7 +100,7 @@ export default function PriceComparisonCard({ productId, nameAsPrinted, scientif
   const row = (r: ComparisonRow) => (
     <li key={r.id} className={`flex items-start justify-between gap-3 py-2 ${r.isCurrent ? "font-semibold" : ""}`}>
       <span className="min-w-0">
-        <span className="block text-sm leading-snug">{r.nameAsPrinted}</span>
+        <span dir="auto" className="block text-sm leading-snug">{r.nameAsPrinted}</span>
         {r.isCurrent ? (
           <span className="block text-[11px] font-normal text-muted-foreground">
             {t(COMPARISON_COPY.currentEn, COMPARISON_COPY.currentAr)}

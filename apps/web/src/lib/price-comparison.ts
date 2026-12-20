@@ -84,15 +84,30 @@ export function buildComparison(current: ComparisonProduct, products: readonly C
   return dedupeAndSort(current, products).slice(0, COMPARISON_LIMIT + 1);
 }
 
+/** The printed name, normalized, for rows that arrive without an id at all. */
+function nameKey(nameAsPrinted: string): string {
+  return String(nameAsPrinted || "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The id, normalized. The page and the catalogue API do not always spell it the same way: a product
+ * page can carry canonical_id 34945 while the API answers $id "med_34945", and keying on the raw
+ * string then lists the product being read as another product, next to itself.
+ */
+function idKey(id: string): string {
+  return String(id || "").replace(/^med_/i, "").trim().toLowerCase();
+}
+
 /** One row per product, the current one marked, cheapest first, unpriced last. No cap. */
 function dedupeAndSort(current: ComparisonProduct, products: readonly ComparisonProduct[]): ComparisonRow[] {
+  const currentKey = idKey(current.id) || nameKey(current.nameAsPrinted);
   const seen = new Set<string>();
   const rows: ComparisonRow[] = [];
   for (const p of [current, ...products]) {
-    const key = p.id || p.nameAsPrinted;
+    const key = idKey(p.id) || nameKey(p.nameAsPrinted);
     if (seen.has(key)) continue;
     seen.add(key);
-    rows.push({ ...p, isCurrent: key === (current.id || current.nameAsPrinted) });
+    rows.push({ ...p, isCurrent: key === currentKey });
   }
   return rows.sort((a, b) => {
     const pa = a.priceEgp;

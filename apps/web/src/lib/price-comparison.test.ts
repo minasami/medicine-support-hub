@@ -152,3 +152,15 @@ test("the matched group is still not a substitution claim, and the pharmacist li
   assert.match(COMPARISON_COPY.matchedNoticeAr, /راجع القوة والشكل مع الصيدلي/);
   assert.match(COMPARISON_COPY.matchedHeadingEn, /recorded/i, "it says what the catalogue records, not what is true of the medicine");
 });
+
+test("the product being read never appears twice, whatever id the page and the API give it", () => {
+  // The page carries canonical_id 34945, the catalogue API answers $id "med_34945": the same product.
+  const current = { id: "34945", nameAsPrinted: "ZODIUM 10MG 10 F.C. TAB.", scientificName: "ZOLPIDEM TARTRATE", priceEgp: 12.6 };
+  const twin = { id: "med_34945", nameAsPrinted: "ZODIUM 10MG 10 F.C. TAB.", scientificName: "ZOLPIDEM TARTRATE", priceEgp: 12.6 };
+  const rows = buildComparison(current, [twin]);
+  assert.equal(rows.length, 1, "one row, not the product next to itself");
+  assert.equal(rows[0].isCurrent, true);
+  const groups = groupComparison(current, [twin]);
+  assert.equal(groups.matched.length, 0, "a group of one is not a group");
+  assert.equal(comparisonIsUseful(groups.general), false, "nothing to compare, so the card stays away");
+});
