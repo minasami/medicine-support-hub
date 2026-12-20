@@ -2,6 +2,7 @@ import { SERVER, INSTRUCTIONS, TOOLS, callTool } from "../lib/tools.mjs";
 import { takeToken, cacheKey, cacheGet, cacheSet, stats, CONFIG } from "../lib/limits.mjs";
 import { takeBudget, BUDGET } from "../lib/budget.mjs";
 import { PRIVACY_HTML } from "../lib/privacy.mjs";
+import { checkInteractions, listVerifiedPairs, parseCheckRequest, MAX_ITEMS as MAX_INTERACTION_ITEMS } from "../lib/interactions.mjs";
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -99,6 +100,69 @@ async function handleMessage(message) {
   }
 }
 
+/**
+ * GET /interactions                 the verified set (what is covered, with its labels)
+ * GET /interactions?medicines=a,b   check two or more
+ * POST /interactions                {"medicines":["a","b"],"language":"en"|"ar"}
+ *
+ * Answers 503 when the published file cannot be read: an unreachable safety dataset must never look
+ * like "nothing found".
+ */
+async function serveInteractions(req, res, path) {
+  if (!["GET", "POST"].includes(req.method)) {
+    res.setHeader("Allow", "GET, POST, OPTIONS");
+    res.status(405).json({ error: "method_not_allowed", message: "Use GET or POST." });
+    return;
+  }
+
+  const limit = takeToken(req);
+  if (!limit.ok) {
+    res.setHeader("Retry-After", String(limit.retryAfter));
+    res.status(429).json({ error: "rate_limited", scope: limit.scope, retry_after_seconds: limit.retryAfter });
+    return;
+  }
+  const budget = await takeBudget(Date.now(), {
+    prefix: "ix#",
+    dayCap: BUDGET.interactionsDayCap,
+    monthCap: BUDGET.interactionsMonthCap,
+  });
+  if (!budget.ok) {
+    res.setHeader("Retry-After", String(budget.retryAfter));
+    res.status(503).json({ error: "at_capacity", scope: budget.scope, used: budget.used, limit: budget.limit, retry_after_seconds: budget.retryAfter });
+    return;
+  }
+
+  const { inputs, language, error } = parseCheckRequest(req);
+  if (error) {
+    res.status(error.status).json(error.body);
+    return;
+  }
+
+  try {
+    if (!inputs.length) {
+      res.status(200).json(await listVerifiedPairs());
+      return;
+    }
+    if (inputs.length < 2) {
+      res.status(400).json({ error: "need_at_least_two_medicines", message: "Pass two or more medicines, as names, active ingredients or catalogue ids." });
+      return;
+    }
+    if (inputs.length > MAX_INTERACTION_ITEMS) {
+      res.status(400).json({ error: "too_many_medicines", message: `Check at most ${MAX_INTERACTION_ITEMS} at a time.` });
+      return;
+    }
+    res.status(200).json(await checkInteractions(inputs, { language }));
+  } catch (err) {
+    // Fail closed: no answer is better than an answer built on a file we could not read.
+    res.setHeader("Retry-After", "60");
+    res.status(503).json({
+      error: "interaction_data_unavailable",
+      message: "The verified interaction data could not be loaded, so no answer can be given. This is not a statement that the combination is safe.",
+      detail: String(err?.message || err).slice(0, 200),
+    });
+  }
+}
+
 export default async function handler(req, res) {
   cors(res);
 
@@ -117,6 +181,13 @@ export default async function handler(req, res) {
     return;
   }
 
+  // The public interaction check: a plain read-only REST surface next to the MCP one, for people and
+  // for other systems. Same CORS, same per-client limiter, its own durable daily/monthly counters.
+  if (path === "/interactions" || path === "/interactions/check" || path === "/v1/interactions" || path === "/v1/interactions/check") {
+    await serveInteractions(req, res, path);
+    return;
+  }
+
   if (req.method === "GET") {
     res.status(200).json({
       ok: true,
@@ -126,6 +197,12 @@ export default async function handler(req, res) {
       transport: "streamable-http",
       endpoint: "/mcp",
       tools: TOOLS.map((t) => t.name),
+      interaction_check: {
+        endpoint: "/interactions",
+        methods: "GET /interactions?medicines=warfarin,linezolid  ·  POST /interactions {\"medicines\":[...]}",
+        covers: "verified pairs only; never answers that a pair is safe",
+        docs: "https://medshub.tech/interactions-api",
+      },
       source: "MedS Hub public catalog (read-only)",
       limits: stats(),
       budget: {
