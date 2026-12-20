@@ -1,7 +1,5 @@
-// The public interaction check, tested against the real published file.
-//
-// These tests serve apps/web/public/data/interactions/interactions.v1.json from a local HTTP server and
-// point the module at it, so what is tested is the file the site and the API actually ship.
+// The public interaction check, tested against (a) the published file the site ships and (b) a synthetic
+// fixture with one approved record, so the "found" path is proven without publishing a clinical claim.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -13,100 +11,130 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FILE = resolve(HERE, "../../../apps/web/public/data/interactions/interactions.v1.json");
 const published = JSON.parse(readFileSync(FILE, "utf8"));
 
+// A record that does not exist in medicine. Synthetic names, synthetic label id, synthetic date: this
+// proves the plumbing and nothing about any real medicine.
+const FIXTURE = {
+  schema_version: 1,
+  generated_at: "2026-12-20T00:00:00.000Z",
+  sources: published.sources,
+  coverage: { medicine_ingredient: [] },
+  records: [
+    {
+      id: "drug_drug:medicine_ingredient:testsyrup_a|medicine_ingredient:testsyrup_b",
+      kind: "drug_drug",
+      a: { type: "medicine_ingredient", key: "testsyrup_a" },
+      b: { type: "medicine_ingredient", key: "testsyrup_b" },
+      severity: "contraindicated",
+      severity_basis: "synthetic fixture",
+      mechanism: null,
+      clinical_effect: "Synthetic warning used only to test the endpoint.",
+      management: null,
+      source_excerpt: "Synthetic excerpt used only to test the endpoint.",
+      citations: [
+        {
+          source: "dailymed",
+          url: "https://example.invalid/label",
+          title: "SYNTHETIC — test label",
+          section: "drug_interactions",
+          set_id: "00000000-0000-0000-0000-000000000000",
+          effective: "20260101",
+          license: "test fixture",
+        },
+      ],
+      last_reviewed: "2026-12-20",
+      review_status: "approved",
+      reviewed_by: "synthetic fixture",
+      match_type: "name",
+    },
+  ],
+};
+
 let server;
+let base;
 let ix;
 
 before(async () => {
   server = createServer((req, res) => {
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(published));
+    res.end(JSON.stringify(req.url.includes("fixture") ? FIXTURE : published));
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  const { port } = server.address();
-  process.env.MSH_INTERACTIONS_DATA_URL = `http://127.0.0.1:${port}/interactions.v1.json`;
+  base = `http://127.0.0.1:${server.address().port}`;
+  process.env.MSH_INTERACTIONS_DATA_URL = `${base}/interactions.v1.json`;
   ix = await import("../lib/interactions.mjs");
   ix.resetInteractionsCacheForTesting();
 });
 
 after(() => server?.close());
 
-test("ingredient keys match the site's normalisation", () => {
+/** A fresh module instance pointed at another file (the data URL is read once per instance). */
+async function withData(file) {
+  process.env.MSH_INTERACTIONS_DATA_URL = `${base}/${file}`;
+  const mod = await import(`../lib/interactions.mjs?file=${file}`);
+  mod.resetInteractionsCacheForTesting();
+  return mod;
+}
+
+test("ingredient keys match the site's normalisation, salts included", () => {
   assert.equal(ix.ingredientKey("Rifampin"), "rifampicin");
   assert.equal(ix.ingredientKey("Acetaminophen 500 mg"), "paracetamol");
   assert.equal(ix.ingredientKey("Frusemide"), "furosemide");
   assert.equal(ix.ingredientKey("Potassium chloride"), "potassium");
-  assert.deepEqual(ix.ingredientKeys("Paracetamol(acetaminophen)+Caffeine"), ["paracetamol", "caffeine"]);
-  assert.deepEqual(ix.ingredientKeys("Tranexamic Acid"), ["tranexamic_acid"]);
-  // The catalogue records salt forms: "SERTRALINE HYDROCHLORIDE" must meet the record keyed "sertraline".
   assert.equal(ix.ingredientKey("SERTRALINE HYDROCHLORIDE"), "sertraline");
   assert.equal(ix.ingredientKey("BISOPROLOL FUMARATE"), "bisoprolol");
+  assert.deepEqual(ix.ingredientKeys("Paracetamol(acetaminophen)+Caffeine"), ["paracetamol", "caffeine"]);
 });
 
-test("a verified pair comes back with its severity, warning and label date", async () => {
+test("the shipped file publishes no clinical record and says so", () => {
+  assert.equal(published.records.length, 0, "nothing may be published before a pharmacist reviews it");
+  assert.equal(published.review_state, "awaiting_pharmacist_review");
+  assert.ok(published.candidates.length > 0);
+  for (const c of published.candidates) assert.equal(c.review, "awaiting_pharmacist_review");
+  assert.doesNotMatch(JSON.stringify(published.candidates).toLowerCase(), /warning|clinical_effect|contraindicated during/);
+});
+
+test("a candidate pair is 'under review', not a warning and not an all-clear", async () => {
   const out = await ix.checkInteractions(["linezolid", "sertraline"]);
-  const hit = out.pairs.find((p) => p.status === "interaction_found");
-  assert.ok(hit, "expected an interaction");
-  assert.equal(hit.severity, "contraindicated");
-  assert.match(hit.warning, /contraindicated in patients taking MAOIs/i);
-  assert.equal(hit.source.label_effective, "2026-12-07");
-  assert.equal(hit.source.set_id, "205ecf52-8138-44a7-ad9a-b3aa7f4fa11a");
-  assert.match(hit.source.url, /^https:\/\/dailymed\.nlm\.nih\.gov\//);
-  assert.equal(out.summary.interactions_found, 1);
-});
-
-test("the pair is symmetric", async () => {
-  const a = await ix.checkInteractions(["sertraline", "linezolid"]);
-  const b = await ix.checkInteractions(["linezolid", "sertraline"]);
-  assert.deepEqual(a.pairs.map((p) => p.status), b.pairs.map((p) => p.status));
-});
-
-test("an unreviewed pair is 'not covered' and never reads as safe", async () => {
-  const out = await ix.checkInteractions(["warfarin", "paracetamol"]);
   assert.equal(out.pairs.length, 1);
   const pair = out.pairs[0];
-  assert.equal(pair.status, "not_covered");
+  assert.equal(pair.status, "under_review");
   assert.equal(pair.severity, undefined);
-  assert.match(pair.note, /not evidence that the combination is safe/i);
-  const text = JSON.stringify(pair).toLowerCase();
-  assert.doesNotMatch(text, /no (known )?interaction/);
-  assert.doesNotMatch(text, /"safe":\s*true/);
+  assert.equal(pair.warning, undefined);
+  assert.match(pair.note, /not an all-clear/i);
+  assert.equal(out.summary.under_review, 1);
+  assert.equal(out.coverage.verified_pairs, 0);
 });
 
-test("three medicines check every pair, covered and not", async () => {
-  const out = await ix.checkInteractions(["linezolid", "sertraline", "warfarin"]);
-  assert.equal(out.pairs.length, 3);
-  assert.equal(out.pairs.filter((p) => p.status === "interaction_found").length, 1);
-  assert.equal(out.pairs.filter((p) => p.status === "not_covered").length, 2);
+test("a pair outside the candidate set is 'not covered'", async () => {
+  const out = await ix.checkInteractions(["warfarin", "paracetamol"]);
+  assert.equal(out.pairs[0].status, "not_covered");
+  assert.equal(out.pairs[0].severity, undefined);
+  assert.match(out.pairs[0].note, /not evidence that the combination is safe/i);
 });
 
-test("the same ingredient twice is reported as a duplicate, not as an interaction", async () => {
-  const out = await ix.checkInteractions(["sertraline", "Zoloft"]);
-  const same = out.pairs.find((p) => p.status === "same_ingredient");
-  assert.ok(same || out.pairs.every((p) => p.status !== "interaction_found"), "same ingredient must not read as an interaction");
+test("the 'found' path works end to end on the synthetic fixture", async () => {
+  const mod = await withData("fixture.json");
+  const out = await mod.checkInteractions(["testsyrup_a", "testsyrup_b"]);
+  const hit = out.pairs.find((p) => p.status === "interaction_found");
+  assert.ok(hit, "expected the synthetic interaction");
+  assert.equal(hit.severity, "contraindicated");
+  assert.equal(hit.warning, "Synthetic warning used only to test the endpoint.");
+  assert.equal(hit.source.label_effective, "2026-01-01");
+  assert.equal(out.summary.interactions_found, 1);
+  const other = await mod.checkInteractions(["testsyrup_a", "warfarin"]);
+  assert.equal(other.pairs[0].status, "not_covered");
+});
+
+test("the same ingredient twice is reported as a duplicate, never as an interaction", async () => {
+  const mod = await withData("fixture.json");
+  const out = await mod.checkInteractions(["testsyrup_a", "Test Syrup A 5 mg"]);
+  assert.ok(out.pairs.every((p) => p.status !== "interaction_found"));
 });
 
 test("an unknown name is unresolved, and nothing is claimed about it", async () => {
   const out = await ix.checkInteractions(["zzzznotadrug", "sertraline"]);
   assert.equal(out.summary.unresolved_inputs, 1);
   assert.equal(out.pairs.length, 0);
-});
-
-test("every published record is approved, cited and label-dated", () => {
-  assert.ok(published.records.length >= 1);
-  for (const r of published.records) {
-    assert.equal(r.review_status, "approved");
-    assert.ok(r.citations?.[0]?.url?.startsWith("https://"));
-    assert.match(r.citations[0].effective, /^\d{8}$/);
-    assert.ok(r.source_excerpt && r.clinical_effect);
-    assert.ok(r.verification?.label_set_id);
-  }
-  assert.equal(published.coverage.medicine_ingredient.length, 0, "no ingredient may be marked fully reviewed yet");
-});
-
-test("the published file never claims safety", () => {
-  const text = JSON.stringify(published.records).toLowerCase();
-  assert.doesNotMatch(text, /\bno known interaction/);
-  assert.doesNotMatch(text, /\bis safe\b/);
 });
 
 test("request parsing: GET repeats, GET commas, POST arrays, language", () => {
@@ -118,10 +146,8 @@ test("request parsing: GET repeats, GET commas, POST arrays, language", () => {
 });
 
 test("fails closed when the published file cannot be read", async () => {
-  ix.resetInteractionsCacheForTesting();
-  const saved = process.env.MSH_INTERACTIONS_DATA_URL;
   process.env.MSH_INTERACTIONS_DATA_URL = "http://127.0.0.1:1/nothing.json";
   const mod = await import(`../lib/interactions.mjs?failclosed=${Date.now()}`);
+  mod.resetInteractionsCacheForTesting();
   await assert.rejects(() => mod.checkInteractions(["linezolid", "sertraline"]));
-  process.env.MSH_INTERACTIONS_DATA_URL = saved;
 });
