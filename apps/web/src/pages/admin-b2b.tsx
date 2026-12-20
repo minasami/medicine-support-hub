@@ -15,6 +15,10 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { executeB2B } from "@/lib/b2b/client";
+// Buyer accounts are read and approved on the AWS phase-2 API (app.b2b_buyers), the same store the
+// registration form writes to. The order-requests table below is still the Appwrite pilot store.
+import { b2bOrders } from "@/lib/b2b/supplier-orders-client";
+import type { BuyerAccount as AdminBuyer } from "@/lib/b2b/supplier-orders";
 import {
   BUYER_TYPE_LABELS,
   ORDER_STATUSES,
@@ -27,22 +31,6 @@ import {
   type OrderStatus,
 } from "@/lib/b2b/rules";
 
-type AdminBuyer = {
-  $id: string;
-  $createdAt: string;
-  $updatedAt: string;
-  user_id: string;
-  buyer_type: string;
-  buyer_name: string;
-  licence_number: string;
-  phone: string;
-  city: string;
-  status: string;
-  reviewed_at: string | null;
-  review_note: string;
-  consented_at?: string | null;
-  consent_version?: string;
-};
 type Draft = { status: string; agreed: string; note: string };
 
 const egp = (n: number | null | undefined) =>
@@ -123,46 +111,26 @@ export default function AdminB2BPage() {
     [status, companySlug, applied],
   );
 
-  // Buyers
-  const [buyerStatus, setBuyerStatus] = useState("pending");
+  // Buyers: the AWS overview returns the pending queue (newest first); it has no status filter and no
+  // cursor, so the tab shows that queue rather than a filter that cannot change what comes back.
   const [buyers, setBuyers] = useState<AdminBuyer[]>([]);
-  const [buyerCursor, setBuyerCursor] = useState<string | null>(null);
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [appliedBuyerStatus, setAppliedBuyerStatus] = useState("pending");
 
-  const loadBuyers = useCallback(
-    async (append = false, after: string | null = null) => {
-      const filter = append ? appliedBuyerStatus : buyerStatus;
-      setLoading(true);
-      setError("");
-      if (!append) {
-        setBuyers([]);
-        setBuyerCursor(null);
-        setAppliedBuyerStatus(filter);
-      }
-      try {
-        const res = await executeB2B<{
-          buyers: AdminBuyer[];
-          next_cursor: string | null;
-        }>("admin_list_buyers", {
-          status: filter,
-          cursor: append ? after : undefined,
-          limit: 25,
-        });
-        setBuyers((prev) => (append ? [...prev, ...res.buyers] : res.buyers));
-        setBuyerCursor(res.next_cursor);
-      } catch (cause) {
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "Could not load registrations.",
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [buyerStatus, appliedBuyerStatus],
-  );
+  const loadBuyers = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const overview = await b2bOrders.adminOverview();
+      setBuyers(overview.pending_buyers || []);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not load registrations.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -217,25 +185,25 @@ export default function AdminB2BPage() {
   }
 
   async function review(row: AdminBuyer, decision: "approve" | "reject") {
-    if (decision === "reject" && (reasons[row.$id] || "").trim().length < 3) {
-      return setError(
+    const name = row.org_name || row.$id;
+    if (
+      decision === "reject" &&
+      !window.confirm(
         t(
-          "Add a short reason before rejecting.",
-          "أضف سبباً مختصراً قبل الرفض.",
+          `Reject the registration from ${name}? It is marked rejected and leaves the queue. Reject reasons are not recorded on this backend yet.`,
+          `رفض تسجيل ${name}؟ سيُعلّم كمرفوض ويخرج من القائمة. أسباب الرفض لا تُسجّل على هذا الخادم بعد.`,
         ),
-      );
-    }
+      )
+    )
+      return;
     setBusy(row.$id);
     setError("");
     try {
-      // One registration per call; what is shown on screen must still match on the server.
-      await executeB2B("admin_review_buyer", {
-        buyer_account_id: row.$id,
-        decision,
-        confirm_licence: row.licence_number,
-        confirm_updated_at: row.$updatedAt,
-        note: reasons[row.$id] || "",
-      });
+      // One registration per call; the server re-checks that the caller is a B2B admin.
+      await b2bOrders.approveBuyer(
+        row.$id,
+        decision === "approve" ? "verified" : "rejected",
+      );
       setBuyers((prev) => prev.filter((b) => b.$id !== row.$id));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Review failed.");
@@ -554,23 +522,14 @@ export default function AdminB2BPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-              <select
-                aria-label={t("Registration status", "حالة التسجيل")}
-                className={selectClass}
-                value={buyerStatus}
-                onChange={(e) => setBuyerStatus(e.target.value)}
-              >
-                <option value="pending">{t("Pending", "قيد المراجعة")}</option>
-                <option value="verified">{t("Checked", "مُراجع")}</option>
-                <option value="rejected">{t("Rejected", "مرفوض")}</option>
-              </select>
+              {t("Pending registrations", "التسجيلات قيد المراجعة")}
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => void loadBuyers()}
                 disabled={loading}
               >
-                <RefreshCw className="h-4 w-4" /> {t("Apply", "تطبيق")}
+                <RefreshCw className="h-4 w-4" /> {t("Refresh", "تحديث")}
               </Button>
             </CardTitle>
             <p className="text-xs text-muted-foreground">
@@ -589,78 +548,53 @@ export default function AdminB2BPage() {
               buyers.map((row) => (
                 <div key={row.$id} className="rounded-lg border p-3 text-sm">
                   <p className="font-medium">
-                    <bdi>{row.buyer_name}</bdi> ·{" "}
+                    <bdi>{row.org_name}</bdi> ·{" "}
                     {t(
                       ...(BUYER_TYPE_LABELS[row.buyer_type as BuyerType] ||
                         BUYER_TYPE_LABELS.pharmacy),
                     )}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t("Licence", "ترخيص")}: <bdi>{row.licence_number}</bdi> ·{" "}
-                    <bdi>{row.city}</bdi> · <bdi dir="ltr">{row.phone}</bdi> ·{" "}
-                    {date(row.$createdAt)}
+                    {t("Licence", "ترخيص")}: <bdi>{row.licence_number || "—"}</bdi> ·{" "}
+                    <bdi>{row.city || "—"}</bdi> ·{" "}
+                    <bdi dir="ltr">{row.phone || "—"}</bdi> ·{" "}
+                    {row.$createdAt ? date(row.$createdAt) : "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {row.consented_at
-                      ? t(
-                          `Data-use consent: ${date(row.consented_at)} (${row.consent_version || "version unknown"})`,
-                          `الموافقة على استخدام البيانات: ${date(row.consented_at)} (${row.consent_version || "الإصدار غير معروف"})`,
-                        )
-                      : t(
-                          "Data-use consent: not recorded",
-                          "الموافقة على استخدام البيانات: غير مسجّلة",
-                        )}
-                  </p>
-                  {row.review_note ? (
-                    <p className="text-xs">
-                      {t("Note", "ملاحظة")}: <bdi>{row.review_note}</bdi>
+                  {row.extra?.address || row.extra?.map_pin ? (
+                    <p className="text-xs text-muted-foreground">
+                      {row.extra?.address ? (
+                        <bdi>{row.extra.address}</bdi>
+                      ) : null}
+                      {row.extra?.map_pin ? (
+                        <>
+                          {row.extra.address ? " · " : null}
+                          <span dir="ltr">
+                            {row.extra.map_pin.lat}, {row.extra.map_pin.lng}
+                          </span>
+                        </>
+                      ) : null}
                     </p>
                   ) : null}
-                  {row.status === "pending" ? (
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Input
-                        className="h-8 w-64"
-                        maxLength={500}
-                        placeholder={t(
-                          "Reason (required to reject)",
-                          "السبب (مطلوب للرفض)",
-                        )}
-                        value={reasons[row.$id] || ""}
-                        onChange={(e) =>
-                          setReasons({ ...reasons, [row.$id]: e.target.value })
-                        }
-                      />
-                      <Button
-                        size="sm"
-                        disabled={Boolean(busy)}
-                        onClick={() => void review(row, "approve")}
-                      >
-                        <Check className="h-4 w-4" /> {t("Approve", "موافقة")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={Boolean(busy)}
-                        onClick={() => void review(row, "reject")}
-                      >
-                        <X className="h-4 w-4" /> {t("Reject", "رفض")}
-                      </Button>
-                    </div>
-                  ) : null}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      disabled={Boolean(busy)}
+                      onClick={() => void review(row, "approve")}
+                    >
+                      <Check className="h-4 w-4" /> {t("Approve", "موافقة")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={Boolean(busy)}
+                      onClick={() => void review(row, "reject")}
+                    >
+                      <X className="h-4 w-4" /> {t("Reject", "رفض")}
+                    </Button>
+                  </div>
                 </div>
               ))
             )}
-            {buyerCursor ? (
-              <div className="flex justify-center">
-                <Button
-                  variant="outline"
-                  disabled={loading}
-                  onClick={() => void loadBuyers(true, buyerCursor)}
-                >
-                  {t("Load more", "تحميل المزيد")}
-                </Button>
-              </div>
-            ) : null}
           </CardContent>
         </Card>
       )}
