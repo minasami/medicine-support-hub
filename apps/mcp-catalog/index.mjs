@@ -21,7 +21,14 @@ export const handler = async (event = {}) => {
     }
   }
 
-  const req = { method, headers, body: parsed, path };
+  // Query parameters, multi-value aware: both the Function URL and the HTTP API (payload 2.0) carry the
+  // raw query string, and a caller may repeat a parameter (medicines=a&medicines=b).
+  const query = {};
+  for (const [key, value] of new URLSearchParams(event.rawQueryString || "")) {
+    (query[key] ||= []).push(value);
+  }
+
+  const req = { method, headers, body: parsed, path, query, rawQueryString: event.rawQueryString || "" };
   const out = {
     statusCode: 200,
     headers: {},
