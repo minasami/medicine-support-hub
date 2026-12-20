@@ -175,6 +175,36 @@ function hasWordPrefix(hay: string, token: string): boolean {
   }
 }
 
+/**
+ * Optimal string alignment distance (Levenshtein plus adjacent transpositions).
+ * Typing on a phone and handwriting both swap neighbouring letters constantly: "gaelna" for GALENA is
+ * one swap, but two plain insert/delete edits, which the old plain-Levenshtein budget rejected.
+ */
+export function osaDistance(a: string, b: string): number {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  // Three rolling rows (i-2, i-1, i) keep this allocation-free per token: the fuzzy stage compares a
+  // query word against tens of thousands of vocabulary tokens on every keystroke.
+  let prev2 = new Array<number>(n + 1).fill(0);
+  let prev = new Array<number>(n + 1);
+  let curr = new Array<number>(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+      let v = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && a.charCodeAt(i - 1) === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === b.charCodeAt(j - 1)) {
+        v = Math.min(v, prev2[j - 2] + 1);
+      }
+      curr[j] = v;
+    }
+    const swap = prev2; prev2 = prev; prev = curr; curr = swap;
+  }
+  return prev[n];
+}
+
 type Predicate = { tokens: Array<{ t: string; prefix: boolean }> } | { sub: string; prefix: boolean };
 
 export type SearchRequest = {
@@ -204,6 +234,7 @@ export class CatalogSearchIndex {
   private postings: Uint32Array[] | null = null;
   private soundIndex: Map<string, number[]> | null = null;
   private aliasLookup: AliasLookup | null = null;
+  private ingrIndex: { exact: Map<string, number[]>; token: Map<string, number[]> } | null = null;
 
   /** Pharmacist-approved aliases (whole query → brand name prefixes). Pass null to disable. */
   setAliases(lookup: AliasLookup | null) {
@@ -232,6 +263,60 @@ export class CatalogSearchIndex {
   getItem(canonicalId: number): MedicineListItem | null {
     const row = this.getRow(canonicalId);
     return row ? catalogRowToListItem(row) : null;
+  }
+
+  /**
+   * Rows keyed by their real active ingredient (`scientific_name`), built once on first need.
+   * Brand-family hints are deliberately excluded: they are guesses shared by a brand, and a guess must
+   * never outrank a row that actually lists the ingredient.
+   */
+  private ensureIngrIndex() {
+    if (this.ingrIndex) return this.ingrIndex;
+    const exact = new Map<string, number[]>();
+    const token = new Map<string, number[]>();
+    for (let i = 0; i < this.rows.length; i++) {
+      const sci = this.rows[i].scientific_name;
+      if (sci == null || sci === "" || isPlaceholderIngredient(sci)) continue;
+      const key = normalizeSearchKey(String(sci));
+      if (!key) continue;
+      const at = exact.get(key);
+      if (at) at.push(i); else exact.set(key, [i]);
+      const seen = new Set<string>();
+      for (const t of key.split(WORD_SPLIT)) {
+        if (t.length < 4 || seen.has(t)) continue;
+        seen.add(t);
+        const list = token.get(t);
+        if (list) list.push(i); else token.set(t, [i]);
+      }
+    }
+    this.ingrIndex = { exact, token };
+    return this.ingrIndex;
+  }
+
+  /**
+   * Rows whose active ingredient is what was typed: the exact ingredient string, or every query word
+   * being an ingredient word that the row's ingredient contains. Empty when the query is not an
+   * ingredient at all (a brand name), so brand ranking is untouched.
+   */
+  private ingredientRowsFor(primary: string): Set<number> {
+    const out = new Set<number>();
+    if (!primary) return out;
+    const { exact, token } = this.ensureIngrIndex();
+    const direct = exact.get(primary);
+    if (direct) { for (const i of direct) out.add(i); return out; }
+    const words = primary.split(WORD_SPLIT).filter(t => t.length >= 4 && !/^\d+$/.test(t));
+    if (!words.length) return out;
+    const lists: number[][] = [];
+    for (const w of words) {
+      const list = token.get(w);
+      if (!list) return out;
+      lists.push(list);
+    }
+    lists.sort((a, b) => a.length - b.length);
+    const [first, ...rest] = lists;
+    const sets = rest.map(l => new Set(l));
+    for (const i of first) if (sets.every(s => s.has(i))) out.add(i);
+    return out;
   }
 
   /** Sorted unique word tokens with posting lists; built once, on first need. */
@@ -309,8 +394,9 @@ export class CatalogSearchIndex {
   }
 
   /** Row indices matching the text term (unordered), plus which ones only matched by fuzziness. */
-  private match(term: string): { hits: number[]; fuzzy: Set<number>; strongFuzzy: Set<number>; primary: string; probes: string[]; aliasTargets: string[] } {
+  private match(term: string): { hits: number[]; fuzzy: Set<number>; strongFuzzy: Set<number>; primary: string; probes: string[]; aliasTargets: string[]; ingredientRows: Set<number> } {
     const { preds, primary, probes, aliasTargets } = this.predicates(term);
+    const ingredientRows = this.ingredientRowsFor(primary);
     const hay = this.keys.hay;
     const n = hay.length;
     const mark = new Uint8Array(n);
@@ -357,18 +443,33 @@ export class CatalogSearchIndex {
         const rowsFor = new Uint8Array(n);
         const mark2 = (v: number, level: number) => { for (const i of this.postings![v]) if (rowsFor[i] < level) rowsFor[i] = level; };
         const threshold = q.length <= 4 ? 0.75 : q.length <= 6 ? 0.78 : 0.7;
-        const maxEdits = Math.floor(q.length * (1 - threshold) + 1e-9);
+        const baseEdits = Math.floor(q.length * (1 - threshold) + 1e-9);
+        // Candidates are collected first and marked afterwards, so the safety rule below can see them all.
+        const base: Array<{ v: number; strong: boolean }> = [];
+        const extra: number[] = [];
         for (let v = 0; v < vocab.length; v++) {
           const tok = vocab[v];
           if (tok.length < 3) continue;
           // Prefix of a longer word (typing in progress) with one typo, or whole-word typo.
-          const cand = tok.length > q.length + maxEdits ? tok.slice(0, q.length) : tok;
-          if (Math.abs(cand.length - q.length) > maxEdits) continue;
-          const d = levenshteinRaw(q, cand);
-          if (d <= maxEdits && 1 - d / Math.max(q.length, cand.length) >= threshold) {
-            mark2(v, cand === tok && d <= 1 && q.length >= 5 ? 2 : 1);
+          const cand = tok.length > q.length + baseEdits + 1 ? tok.slice(0, q.length) : tok;
+          const budget = baseEdits + (q.length >= 6 && cand[0] === q[0] ? 1 : 0);
+          if (Math.abs(cand.length - q.length) > budget) continue;
+          // Transpositions only matter when the word still starts with the same letter, so the plain
+          // (cheaper) distance covers the rest.
+          const d = cand[0] === q[0] ? osaDistance(q, cand) : levenshteinRaw(q, cand);
+          if (d > budget) continue;
+          if (d <= baseEdits) {
+            if (1 - d / Math.max(q.length, cand.length) < threshold) continue;
+            base.push({ v, strong: cand === tok && d <= 1 && q.length >= 5 });
+          } else {
+            extra.push(v);
           }
         }
+        for (const c of base) mark2(c.v, c.strong ? 2 : 1);
+        // A word reachable only through the extra edit ("slieva" → SLEEVAR, "atilne" → ARTILANE) is
+        // used when it is the single such word and nothing closer matched. Two equally close words mean
+        // the drug is ambiguous, and guessing would show the wrong medicine, so neither is marked.
+        if (!base.length && extra.length === 1) mark2(extra[0], 1);
         if (/^[a-z]+$/.test(q)) {
           // English/Arabizi sound-alike ("bandol" → PANADOL): same skeleton AND a bounded edit distance.
           const ls = latinSoundToken(q);
@@ -393,7 +494,7 @@ export class CatalogSearchIndex {
         }
       }
     }
-    return { hits, fuzzy, strongFuzzy, primary, probes, aliasTargets };
+    return { hits, fuzzy, strongFuzzy, primary, probes, aliasTargets, ingredientRows };
   }
 
   /**
@@ -401,7 +502,7 @@ export class CatalogSearchIndex {
    * Arabic sound-alike/skeleton key) ranks just below names that start with the query (tier 1.5),
    * never above an exact name or a whole-word prefix.
    */
-  private tier(i: number, q: string, fuzzy: Set<number>, strongFuzzy?: Set<number>, probes: string[] = [], aliasTargets: string[] = []): number {
+  private tier(i: number, q: string, fuzzy: Set<number>, strongFuzzy?: Set<number>, probes: string[] = [], aliasTargets: string[] = [], ingredientRows?: Set<number>): number {
     // Single-word queries only: for "كيتوفان حقن" rows matching both words exactly must win.
     if (strongFuzzy?.has(i)) return q.includes(" ") ? 5.5 : 1.5;
     if (fuzzy.has(i)) return 6;
@@ -422,6 +523,10 @@ export class CatalogSearchIndex {
     }
     if (en.includes(" " + q) || ar.includes(" " + q)) return 2;
     if (en.includes(q) || ar.includes(q)) return 3;
+    // Typed active ingredient ("ibuprofen paracetamol", "oseltamivir"): a product that actually lists
+    // it ranks above products that only matched through a token combination or a brand-family hint.
+    // Rows whose NAME matches keep their name tier above this.
+    if (ingredientRows?.has(i)) return 1.2;
     // Generic → brand: the query (or its transliteration, "باراسيتامول" → "paracetamol") is a whole word of
     // the active ingredient. Ranks after products whose NAME has the word, before plain substring matches.
     const ing = this.keys.ingr[i];
@@ -470,12 +575,12 @@ export class CatalogSearchIndex {
       // Dosage-form / audience words are optional: match on the rest, boost rows of that form.
       const { core, groups } = splitFormWords(normalizeSearchKey(term));
       const matchTerm = groups.length ? core : term;
-      const { hits, fuzzy, strongFuzzy, primary, probes, aliasTargets } = this.match(matchTerm);
+      const { hits, fuzzy, strongFuzzy, primary, probes, aliasTargets, ingredientRows } = this.match(matchTerm);
       const filtered = useFilters ? hits.filter(i => medicineMatchesFilters(this.rows[i] as FilterableMedicine, rest)) : hits;
       if (sort === "search_score") {
         const tiers = new Map<number, number>();
         for (const i of filtered) {
-          const t = this.tier(i, primary, fuzzy, strongFuzzy, probes, aliasTargets);
+          const t = this.tier(i, primary, fuzzy, strongFuzzy, probes, aliasTargets, ingredientRows);
           // Within its tier only (never across tiers): rows whose name has the requested form first.
           const formBoost = groups.length && (nameHasForm(this.keys.nameEn[i], groups) || nameHasForm(this.keys.nameAr[i], groups));
           tiers.set(i, formBoost ? t - 0.001 : t);

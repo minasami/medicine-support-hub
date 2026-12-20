@@ -47,6 +47,11 @@ jobs:
       - name: Ad placement regressions
         run: node --experimental-strip-types --test apps/web/src/lib/ad-placement.test.ts
 
+      # Catalog search decides which medicine a pharmacist sees. These cover the active-ingredient
+      # tier and the typo layer (a correction is only used when exactly one catalogue word fits).
+      - name: Catalog search (ingredient lookup, typo layer)
+        run: pnpm run test:catalog-search
+
       # The jobs module grants write privileges per column and the handler's column lists grow with every
       # feature. A column written without a matching GRANT is a silent 403 "Access denied" on that route in
       # production, and nothing else in the build compares the two. This fails the build instead.
