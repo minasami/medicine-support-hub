@@ -114,6 +114,7 @@ export default function AdminB2BPage() {
   // Buyers: the AWS overview returns the pending queue (newest first); it has no status filter and no
   // cursor, so the tab shows that queue rather than a filter that cannot change what comes back.
   const [buyers, setBuyers] = useState<AdminBuyer[]>([]);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
 
   const loadBuyers = useCallback(async () => {
     setLoading(true);
@@ -185,24 +186,24 @@ export default function AdminB2BPage() {
   }
 
   async function review(row: AdminBuyer, decision: "approve" | "reject") {
-    const name = row.org_name || row.$id;
-    if (
-      decision === "reject" &&
-      !window.confirm(
+    const note = (reasons[row.$id] || "").trim();
+    if (decision === "reject" && note.length < 3) {
+      return setError(
         t(
-          `Reject the registration from ${name}? It is marked rejected and leaves the queue. Reject reasons are not recorded on this backend yet.`,
-          `رفض تسجيل ${name}؟ سيُعلّم كمرفوض ويخرج من القائمة. أسباب الرفض لا تُسجّل على هذا الخادم بعد.`,
+          "Add a short reason before rejecting. It is kept on the pharmacy's record.",
+          "أضف سبباً مختصراً قبل الرفض. يُحفظ السبب في سجل الصيدلية.",
         ),
-      )
-    )
-      return;
+      );
+    }
     setBusy(row.$id);
     setError("");
     try {
-      // One registration per call; the server re-checks that the caller is a B2B admin.
+      // One registration per call; the server re-checks that the caller is a B2B admin and stamps the
+      // decision with its own clock.
       await b2bOrders.approveBuyer(
         row.$id,
         decision === "approve" ? "verified" : "rejected",
+        note || undefined,
       );
       setBuyers((prev) => prev.filter((b) => b.$id !== row.$id));
     } catch (cause) {
@@ -575,7 +576,25 @@ export default function AdminB2BPage() {
                       ) : null}
                     </p>
                   ) : null}
+                  {row.extra?.review?.note ? (
+                    <p className="text-xs">
+                      {t("Reason on record", "السبب المسجّل")}:{" "}
+                      <bdi>{row.extra.review.note}</bdi>
+                    </p>
+                  ) : null}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Input
+                      className="h-8 w-64"
+                      maxLength={500}
+                      placeholder={t(
+                        "Reason (required to reject)",
+                        "السبب (مطلوب للرفض)",
+                      )}
+                      value={reasons[row.$id] || ""}
+                      onChange={(e) =>
+                        setReasons({ ...reasons, [row.$id]: e.target.value })
+                      }
+                    />
                     <Button
                       size="sm"
                       disabled={Boolean(busy)}
