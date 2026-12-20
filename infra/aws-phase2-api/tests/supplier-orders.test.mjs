@@ -14,7 +14,8 @@ const data = r => JSON.parse(r.body).data;
 test('a verified pharmacy orders from a supplier and the 2% is recorded by the database', async t => {
   const sql = new PGlite();
   for (const f of ['../migrations/001-app-schema.sql', '../migrations/002-user-access.sql', './fixture.sql',
-    '../migrations/004-rx-consents.sql', '../migrations/009-company-claims.sql', '../migrations/010-supplier-orders.sql'])
+    '../migrations/004-rx-consents.sql', '../migrations/009-company-claims.sql', '../migrations/010-supplier-orders.sql',
+    '../migrations/044-b2b-extra-grant-only.sql'])
     await sql.exec(await read(f));
   const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION app_api'); return { query: (q, p) => sql.query(q, p), release() {} }; } };
   // The API role itself: what the handler can do, and nothing more.
