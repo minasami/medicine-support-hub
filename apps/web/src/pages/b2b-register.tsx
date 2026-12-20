@@ -24,6 +24,7 @@ import { BUYER_TYPE_LABELS, type BuyerAccount } from "@/lib/b2b/supplier-orders"
 type BuyerType = "pharmacy" | "warehouse";
 import { B2BDataUseNotice } from "@/components/b2b-data-use-notice";
 import {
+  B2B_CONSENT_VERSION,
   B2B_DATA_CONSENT_REQUIRED,
   FORWARD_NOTICE,
   STATUS_LABELS,
@@ -185,6 +186,7 @@ export default function B2BRegisterPage() {
         phone: form.phone.trim(),
         address: form.address.trim() || undefined,
         map_pin: pin,
+        consent_version: B2B_CONSENT_VERSION,
       });
       setBuyer(created);
       setMessage(
