@@ -21,7 +21,6 @@ import {
   BUYER_TYPE_LABELS,
   ORDER_NOTICE,
   cartSubtotal,
-  commissionFor,
   formatEgp,
   type B2BMe,
   type SupplierOrder,
@@ -78,7 +77,6 @@ export default function B2BSupplierCatalogPage() {
     [products, quantities],
   );
   const subtotal = cartSubtotal(lines);
-  const commission = commissionFor(subtotal);
 
   async function placeOrder() {
     setBusy(true);
@@ -225,10 +223,6 @@ export default function B2BSupplierCatalogPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{t("Order value", "قيمة الطلب")}</span>
             <span className="font-medium">{formatEgp(subtotal)}</span>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{t("Commission MedS Hub records from the supplier (2%)", "العمولة التي تسجلها MedS Hub على المورد (٢٪)")}</span>
-            <span>{formatEgp(commission)}</span>
           </div>
           <Input
             placeholder={t("Note for the supplier (optional)", "ملاحظة للمورد (اختياري)")}

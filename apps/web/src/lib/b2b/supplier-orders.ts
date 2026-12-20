@@ -181,11 +181,11 @@ export function formatEgp(value: string | number | null | undefined): string {
  * the buyer and earns 2% of the order value from the supplier only.
  */
 export const ORDER_NOTICE: [string, string] = [
-  "MedS Hub does not sell medicines and takes no payment from you. This order goes to the supplier, who confirms it and handles supply, pricing and invoicing directly. MedS Hub charges the supplier a 2% commission on orders placed through the platform.",
-  "منصة MedS Hub لا تبيع الأدوية ولا تحصّل منك أي مبالغ. يذهب طلبك إلى المورد، وهو من يؤكده ويتولى التوريد والتسعير والفوترة مباشرة. وتحصّل المنصة من المورد عمولة ٢٪ على الطلبات التي تُقدَّم من خلالها.",
+  "MedS Hub does not sell medicines and takes no payment from you. This order goes to the supplier, who confirms it and handles supply, pricing and invoicing directly. MedS Hub records its commission with the supplier on orders placed through the platform; the rate is agreed with each supplier and is not charged to you.",
+  "منصة MedS Hub لا تبيع الأدوية ولا تحصّل منك أي مبالغ. يذهب طلبك إلى المورد، وهو من يؤكده ويتولى التوريد والتسعير والفوترة مباشرة. وتسجّل المنصة عمولتها على المورد في الطلبات التي تُقدَّم من خلالها؛ وتُتفق النسبة مع كل مورد ولا تُحصَّل منك.",
 ];
 
 export const SUPPLIER_CONSOLE_NOTICE: [string, string] = [
-  "Orders your customers placed through MedS Hub. Move each one as you fulfil it; the 2% commission is already recorded on the order and is not affected by these buttons.",
-  "الطلبات التي قدّمها عملاؤك عبر MedS Hub. حرّك كل طلب حسب مراحل التوريد؛ عمولة ٢٪ مسجّلة على الطلب مسبقاً ولا تتأثر بهذه الأزرار.",
+  "Orders your customers placed through MedS Hub. Move each one as you fulfil it; the commission is already recorded on the order and is not affected by these buttons.",
+  "الطلبات التي قدّمها عملاؤك عبر MedS Hub. حرّك كل طلب حسب مراحل التوريد؛ العمولة مسجّلة على الطلب مسبقاً ولا تتأثر بهذه الأزرار.",
 ];

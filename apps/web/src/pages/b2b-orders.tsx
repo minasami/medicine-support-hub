@@ -46,7 +46,7 @@ export default function B2BOrdersPage() {
   usePageSeo({
     title: "Supplier orders and commission | MedS Hub",
     description:
-      "Order from a supplier's price list, follow the order through fulfilment, and see the 2% commission MedS Hub records on each order.",
+      "Order from a supplier's price list, follow the order through fulfilment, and see the commission MedS Hub records on each order.",
     canonicalPath: PATH,
   });
 
@@ -79,7 +79,9 @@ export default function B2BOrdersPage() {
       const [supplierList, mine] = await Promise.all([b2bOrders.suppliers(), b2bOrders.myOrders()]);
       setSuppliers(supplierList);
       setBuyerOrders(mine);
-      const roles = profile.supplier_roles.filter((role) => role.is_orderable);
+      // Every verified role gets its console, orderable or not: a company MedS Hub has not opened for orders yet
+      // still has to be able to build its price list, or the two switches can never both be right.
+      const roles = profile.supplier_roles;
       const orders = await Promise.all(roles.map(async (role) => [role.company_slug, await b2bOrders.incomingOrders(role.company_slug)] as const));
       setIncoming(Object.fromEntries(orders));
       const lists = await Promise.all(roles.map(async (role) => [role.company_slug, await b2bOrders.products(role.company_slug, "manage")] as const));
@@ -284,11 +286,13 @@ export default function B2BOrdersPage() {
         </CardContent>
       </Card>
 
-      {roles.filter((role) => role.is_orderable).map((role) => (
+      {roles.map((role) => (
         <Card key={role.company_slug}>
           <CardHeader>
             <CardTitle className="text-base">
-              {t("Orders for", "طلبات إلى")} {role.company_name || role.company_slug}
+              {role.is_orderable
+                ? `${t("Orders for", "طلبات إلى")} ${role.company_name || role.company_slug}`
+                : `${role.company_name || role.company_slug} · ${t("not open for orders yet", "غير مفتوحة للطلبات بعد")}`}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
