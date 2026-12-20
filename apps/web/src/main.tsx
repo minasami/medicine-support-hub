@@ -5,6 +5,7 @@ import App from "./App";
 import "./index.css";
 import "./mobile-platform.css";
 import { installTolerantUrlInputs } from "./lib/url-inputs";
+import { shouldReloadForBuild } from "./lib/chunk-reload";
 
 // The signed catalog snapshot is a fallback, not a preload: it is fetched only once a live read has
 // actually failed (the search path warms the worker inside its snapshot fallback). Starting the 5.3 MB
@@ -13,6 +14,16 @@ import { installTolerantUrlInputs } from "./lib/url-inputs";
 // Routes that need the snapshot offline ask for it themselves.
 
 installTolerantUrlInputs();
+
+// A deploy replaces every asset, so a chunk from the build this tab loaded can 404 when the visitor
+// navigates. Vite reports that as a preload error: reload once for the new build instead of leaving the
+// route on its loading state. The guard is per build, so a chunk that is genuinely missing still throws
+// rather than reloading forever.
+window.addEventListener("vite:preloadError", (event) => {
+  if (!shouldReloadForBuild()) return;
+  event.preventDefault();
+  window.location.reload();
+});
 
 // Appwrite serves generated static route entry points as directory URLs. Keep
 // the browser URL aligned with Wouter's canonical route definitions.
