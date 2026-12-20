@@ -25,22 +25,29 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Each delete is conditional on the row being there, so this file also applies to a database built from
+-- scratch (the tests build one): in production the row is present and the delete must remove exactly one, and
+-- anywhere else it is a no-op rather than a failed build.
 DO $$
 DECLARE
   test_order constant text := 'd34cf0286a554f4d8fbd';
   test_rep constant text := 'b2b0e2e0-0000-4000-8000-000000000001';
   removed integer;
 BEGIN
-  DELETE FROM app.supplier_orders WHERE id = test_order AND note = 'e2e path check';
-  GET DIAGNOSTICS removed = ROW_COUNT;
-  IF removed <> 1 THEN
-    RAISE EXCEPTION 'expected to remove exactly one test order %, removed %', test_order, removed;
+  IF EXISTS (SELECT FROM app.supplier_orders WHERE id = test_order AND note = 'e2e path check') THEN
+    DELETE FROM app.supplier_orders WHERE id = test_order AND note = 'e2e path check';
+    GET DIAGNOSTICS removed = ROW_COUNT;
+    IF removed <> 1 THEN
+      RAISE EXCEPTION 'expected to remove exactly one test order %, removed %', test_order, removed;
+    END IF;
   END IF;
 
-  DELETE FROM app.supplier_representatives WHERE user_id = test_rep;
-  GET DIAGNOSTICS removed = ROW_COUNT;
-  IF removed <> 1 THEN
-    RAISE EXCEPTION 'expected to remove exactly one test representative row for %, removed %', test_rep, removed;
+  IF EXISTS (SELECT FROM app.supplier_representatives WHERE user_id = test_rep) THEN
+    DELETE FROM app.supplier_representatives WHERE user_id = test_rep;
+    GET DIAGNOSTICS removed = ROW_COUNT;
+    IF removed <> 1 THEN
+      RAISE EXCEPTION 'expected to remove exactly one test representative row for %, removed %', test_rep, removed;
+    END IF;
   END IF;
 
   RAISE NOTICE 'supplier orders now %, order events %, representatives %',
