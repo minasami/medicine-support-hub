@@ -22,6 +22,7 @@ const SKIP = new Set([
   // A one-off cleanup of a specific production row, not schema: it raises when that row is gone, which is
   // exactly what should happen in production and exactly what must not happen here.
   '045-cleanup-b2b-test-registrant.sql',
+  '046-erase-b2b-buyer-and-cleanup-test-row.sql',
 ]);
 
 /** Schemas, roles and tables owned by the other stacks that share this database. */
