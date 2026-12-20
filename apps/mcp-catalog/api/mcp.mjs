@@ -1,5 +1,6 @@
 import { SERVER, INSTRUCTIONS, TOOLS, callTool } from "../lib/tools.mjs";
 import { takeToken, cacheKey, cacheGet, cacheSet, stats, CONFIG } from "../lib/limits.mjs";
+import { takeBudget, BUDGET } from "../lib/budget.mjs";
 import { PRIVACY_HTML } from "../lib/privacy.mjs";
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -14,6 +15,21 @@ function cors(res) {
 
 function rpcError(id, code, message, data) {
   return { jsonrpc: "2.0", id: id ?? null, error: { code, message, ...(data ? { data } : {}) } };
+}
+
+// The endpoint-level ceiling. A caller that hits it gets a plain, honest answer, not a timeout.
+function budgetExhausted(id, budget) {
+  const scope = budget.scope === "monthly_budget" ? "monthly" : budget.scope === "daily_budget" ? "daily" : "temporary";
+  const message =
+    budget.scope === "budget_unavailable"
+      ? "MedS Hub catalog MCP is temporarily unavailable. Please try again later."
+      : `MedS Hub catalog MCP has reached its ${scope} capacity (${budget.used} of ${budget.limit} requests). It is free to use and capped on purpose. Please try again later.`;
+  return rpcError(id, -32002, message, {
+    scope: budget.scope,
+    used: budget.used,
+    limit: budget.limit,
+    retry_after_seconds: budget.retryAfter,
+  });
 }
 
 function rateLimited(id, limit) {
@@ -112,6 +128,11 @@ export default async function handler(req, res) {
       tools: TOOLS.map((t) => t.name),
       source: "MedS Hub public catalog (read-only)",
       limits: stats(),
+      budget: {
+        scope: "endpoint-wide, stored in DynamoDB",
+        day_cap: BUDGET.dayCap,
+        month_cap: BUDGET.monthCap,
+      },
     });
     return;
   }
@@ -149,6 +170,15 @@ export default async function handler(req, res) {
     res.setHeader("Retry-After", String(limit.retryAfter));
     const body = messages.map((m) => rateLimited(m?.id, limit));
     res.status(429).json(batch ? body : body[0]);
+    return;
+  }
+
+  // Durable, account-wide ceiling: survives cold starts, scale-out and redeploys.
+  const budget = await takeBudget();
+  if (!budget.ok) {
+    res.setHeader("Retry-After", String(budget.retryAfter));
+    const body = messages.map((m) => budgetExhausted(m?.id, budget));
+    res.status(503).json(batch ? body : body[0]);
     return;
   }
 

@@ -15,8 +15,12 @@ export const CONFIG = {
   ipPerMinute: num(process.env.MSH_MCP_IP_PER_MIN, 20),
   /** Requests one client (IP) may make per UTC day. */
   ipPerDay: num(process.env.MSH_MCP_IP_PER_DAY, 300),
-  /** Total tool calls the whole endpoint may serve per UTC day, across every client. */
-  globalPerDay: num(process.env.MSH_MCP_GLOBAL_PER_DAY, 5000),
+  /**
+   * Per-instance backstop for total calls per UTC day. The authoritative ceiling is the durable
+   * counter in budget.mjs; this one only keeps a single hot instance from doing more than its share,
+   * so it is set to the same number rather than below it.
+   */
+  globalPerDay: num(process.env.MSH_MCP_GLOBAL_PER_DAY, 20000),
   /** How long an identical query result is reused, in ms. */
   cacheTtlMs: num(process.env.MSH_MCP_CACHE_TTL_MS, 300000),
   /** Maximum cached entries per instance. */
