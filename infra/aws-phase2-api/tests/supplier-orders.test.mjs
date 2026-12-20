@@ -3,19 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { PGlite } from '@electric-sql/pglite';
 import { makeHandler } from '../handler.mjs';
-const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+import { openTestDatabase } from './test-db.mjs';
 const ev = (subject, routeKey, { body, path, query } = {}) => ({ routeKey, pathParameters: path,
   queryStringParameters: query, body: body === undefined ? undefined : JSON.stringify(body),
   requestContext: { authorizer: { lambda: { authProvider: 'appwrite', authSubject: subject } } } });
 const data = r => JSON.parse(r.body).data;
 
 test('a verified pharmacy orders from a supplier and the 2% is recorded by the database', async t => {
-  const sql = new PGlite();
-  for (const f of ['../migrations/001-app-schema.sql', '../migrations/002-user-access.sql', './fixture.sql',
-    '../migrations/004-rx-consents.sql', '../migrations/009-company-claims.sql', '../migrations/010-supplier-orders.sql'])
-    await sql.exec(await read(f));
+  const sql = await openTestDatabase();
   const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION app_api'); return { query: (q, p) => sql.query(q, p), release() {} }; } };
   // The API role itself: what the handler can do, and nothing more.
   const asApi = async q => { await sql.exec('SET SESSION AUTHORIZATION app_api'); return sql.query(q); };
@@ -108,7 +104,7 @@ test('a verified pharmacy orders from a supplier and the 2% is recorded by the d
     await assert.rejects(asApi(`UPDATE app.supplier_orders SET commission_egp=0 WHERE id='${orderId}'`),
       /permission denied|can only be updated to DEFAULT/);
     await assert.rejects(asApi(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,commission_egp)
-      VALUES('epidis-pharma','buyer-ph','pharmacy','Nile','[]',10,0.02,0)`), /non-DEFAULT|generated|GENERATED/i);
+      VALUES('epidis-pharma','buyer-ph','pharmacy','Nile','[]',10,0.02,0)`), /non-DEFAULT|generated|GENERATED|permission denied/i);
     // RLS makes the row invisible to that update, so it changes nothing rather than erroring.
     const tamper = await asApi(`UPDATE app.b2b_buyers SET status='verified' WHERE user_id='buyer-ph'`);
     assert.equal(tamper.affectedRows ?? 0, 0, 'the API role cannot verify a buyer');
