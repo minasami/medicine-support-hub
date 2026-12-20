@@ -254,7 +254,7 @@ export default function InteractionCheckerPage() {
 
           {result.unknown.length > 0 && items.length >= 2 ? (
             <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-              {t("Nothing reviewed yet for: ", "لا توجد مراجعة بعد بخصوص: ")}
+              {t("Still under review, nothing verified yet: ", "قيد المراجعة ولم يتم التحقق بعد: ")}
               {result.unknown.map(labelOf).join(sep)}{". "}
               {t("We can't say anything about these — ask your pharmacist.", "لا يمكننا قول شيء عنها — اسأل الصيدلي.")}
             </p>
