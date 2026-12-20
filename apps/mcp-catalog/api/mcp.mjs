@@ -1,5 +1,6 @@
 import { SERVER, INSTRUCTIONS, TOOLS, callTool } from "../lib/tools.mjs";
 import { takeToken, cacheKey, cacheGet, cacheSet, stats, CONFIG } from "../lib/limits.mjs";
+import { PRIVACY_HTML } from "../lib/privacy.mjs";
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -87,6 +88,16 @@ export default async function handler(req, res) {
 
   if (req.method === "OPTIONS") {
     res.status(204).end();
+    return;
+  }
+
+  // The privacy notice a connector listing points at. Served from the connector itself so the address
+  // always describes the code that is running. Not part of the MCP protocol surface.
+  const path = String(req.path || "/").replace(/\/+$/, "") || "/";
+  if (req.method === "GET" && (path === "/privacy" || path === "/connector-privacy")) {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.status(200).send(PRIVACY_HTML);
     return;
   }
 

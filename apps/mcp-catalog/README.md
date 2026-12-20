@@ -36,3 +36,15 @@ curl -sS -X POST https://o3emoudzrtuz4jo5toio2mfmzq0iodao.lambda-url.us-east-1.o
 ```
 
 `GET` on the same URL returns health plus the instance's live limit counters.
+
+## Public hostname (added 20 December 2026)
+
+- **https://mcp.medshub.tech** is the address to give to assistants and to connector directories.
+  It is an API Gateway HTTP API (`meds-hub-mcp`, id `9rzt0v1767`, `$default` route and stage) with a
+  regional custom domain, a TLS 1.2 security policy and an ACM certificate in `us-east-1`; the DNS record
+  is a DNS-only CNAME in Cloudflare pointing at `d-orlj9cir60.execute-api.us-east-1.amazonaws.com`.
+  The Lambda Function URL stays live and is what the API Gateway integration invokes.
+- `GET /privacy` on the same hostname serves the connector privacy notice from `lib/privacy.mjs`.
+  The same notice is on the site at `/mcp-privacy` (`apps/web/src/pages/mcp-privacy.tsx`); change both together.
+- `index.mjs` is the Lambda entry point and adapts both the Function URL event and the API Gateway
+  HTTP API (payload format 2.0) event, so the handler is unchanged between the two.
