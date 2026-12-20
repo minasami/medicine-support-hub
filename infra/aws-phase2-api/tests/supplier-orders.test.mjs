@@ -88,7 +88,11 @@ test('a verified pharmacy orders from a supplier and the 2% is recorded by the d
     assert.equal(order.status, 'placed');
     assert.equal(order.buyer_org_name, 'Nile Pharmacy');
     assert.equal(order.items_json.length, 2, 'two priced lines are stored on the order');
-    assert.deepEqual(order.items_json.map(l => l.line_total_egp), [502, 176.5]);
+    // Lines are stored sorted by product id, and ids are random, so the array order is not the basket order.
+    // Assert the money per product instead: that is the claim the test is making, and it does not depend on
+    // which random id happened to sort first.
+    const lineTotals = Object.fromEntries(order.items_json.map(l => [l.name, l.line_total_egp]));
+    assert.deepEqual(lineTotals, { 'Augmentin 1g': 502, 'Augmentin 457mg': 176.5 });
   });
 
   await t.test('a client cannot send its own prices, totals or commission', async () => {
