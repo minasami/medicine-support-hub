@@ -529,7 +529,7 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
           break;
         }
         case 'POST /v2/b2b/buyers': {
-          const b = body(['buyer_type', 'org_name', 'licence_number', 'city', 'phone', 'address', 'map_pin']);
+          const b = body(['buyer_type', 'org_name', 'licence_number', 'city', 'phone', 'address', 'map_pin', 'consent_version']);
           const buyerType = text(b.buyer_type, 20);
           if (!BUYER_TYPES.includes(buyerType)) fail(400, 'buyer_type must be pharmacy or warehouse');
           const fields = [text(b.org_name, 200), text(b.licence_number ?? '', 60, { empty: true }),
@@ -545,7 +545,14 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
               fail(400, 'map_pin must be {lat, lng} in degrees');
             mapPin = { lat, lng };
           }
-          const extra = JSON.stringify({ address, map_pin: mapPin });
+          // The consent checkbox on the form is only a gate unless its version and the moment it was given are
+          // recorded: the timestamp is taken here, on the server, so a client clock cannot backdate it.
+          const consentVersion = text(b.consent_version ?? '', 40, { empty: true });
+          const extra = JSON.stringify({
+            address,
+            map_pin: mapPin,
+            consent: consentVersion ? { version: consentVersion, at: new Date().toISOString() } : null,
+          });
           const existing = await one(`SELECT status FROM app.b2b_buyers WHERE user_id=$1`, [me]);
           if (existing?.status === 'verified') fail(409, 'This account is already a verified buyer');
           result = toDoc(existing
