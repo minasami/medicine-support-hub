@@ -23,6 +23,9 @@ export const BUDGET = {
   table: process.env.MSH_MCP_BUDGET_TABLE || "meds-hub-mcp-budget",
   dayCap: num(process.env.MSH_MCP_DAY_CAP, 20000),
   monthCap: num(process.env.MSH_MCP_MONTH_CAP, 600000),
+  /** The public interaction check keeps its own counters: a busy safety page must not spend the assistants' budget. */
+  interactionsDayCap: num(process.env.MSH_IX_DAY_CAP, 20000),
+  interactionsMonthCap: num(process.env.MSH_IX_MONTH_CAP, 600000),
 };
 
 const client = new DynamoDBClient({ region: process.env.AWS_REGION || "us-east-1" });
@@ -62,20 +65,28 @@ async function bump(pk, expiresAt) {
 /**
  * Charge one request against the durable budget.
  * Returns { ok: true, dayUsed, monthUsed } or { ok: false, scope, used, limit, retryAfter }.
+ *
+ * `prefix` separates counters for a different public surface sharing the same table; the caps default
+ * to the endpoint's own. Nothing here is shared between surfaces unless a caller asks for it.
  */
-export async function takeBudget(now = Date.now()) {
-  const { day, month } = periodKeys(now);
+export async function takeBudget(now = Date.now(), opts = {}) {
+  const prefix = opts.prefix || "";
+  const dayCap = num(opts.dayCap, BUDGET.dayCap);
+  const monthCap = num(opts.monthCap, BUDGET.monthCap);
+  const periods = periodKeys(now);
+  const day = `${prefix}${periods.day}`;
+  const month = `${prefix}${periods.month}`;
   const nowSec = Math.floor(now / 1000);
 
   try {
     // Month first: once the month is spent there is no reason to spend a day-counter write.
     const monthUsed = await bump(month, nowSec + 70 * 86400);
-    if (monthUsed > BUDGET.monthCap) {
-      return { ok: false, scope: "monthly_budget", used: monthUsed, limit: BUDGET.monthCap, retryAfter: secondsUntilNextMonth(now) };
+    if (monthUsed > monthCap) {
+      return { ok: false, scope: "monthly_budget", used: monthUsed, limit: monthCap, retryAfter: secondsUntilNextMonth(now) };
     }
     const dayUsed = await bump(day, nowSec + 8 * 86400);
-    if (dayUsed > BUDGET.dayCap) {
-      return { ok: false, scope: "daily_budget", used: dayUsed, limit: BUDGET.dayCap, retryAfter: secondsUntilTomorrow(now) };
+    if (dayUsed > dayCap) {
+      return { ok: false, scope: "daily_budget", used: dayUsed, limit: dayCap, retryAfter: secondsUntilTomorrow(now) };
     }
     return { ok: true, dayUsed, monthUsed };
   } catch (err) {
