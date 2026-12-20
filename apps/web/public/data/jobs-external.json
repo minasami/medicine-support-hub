@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-20T10:28:53.088Z",
+  "generated_at": "2026-12-20T16:05:51.713Z",
   "policy_version": 1,
   "counts": {
-    "listings": 127,
+    "listings": 126,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
     "stale_dropped": 99,
     "by_category": {
-      "pharmacy": 18,
+      "pharmacy": 17,
       "pharmacy_adjacent": 57,
       "other": 52
     }
@@ -19,7 +19,7 @@
       "employer": "Delmar-Attalla Chain Pharmacies",
       "status": "ok",
       "reason": null,
-      "count": 33,
+      "count": 32,
       "stale_dropped": 7,
       "robots": {
         "url": "https://delmar-attalla.zohorecruit.com/robots.txt",
@@ -832,21 +832,6 @@
       "excerpt": "Job Brief We are looking for a creative, results-driven Influencer & Blogger Marketing Specialist to plan, execute, and scale our brand’s influencer a...",
       "category": "other",
       "url": "https://purexhc.zohorecruit.com/jobs/Careers/797688000002769002",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "delmar-attalla:848708000002525038",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "معاون -دجلة",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-11-04",
-      "excerpt": "أعمال النظافة اليومية تنظيف الأرضيات والمكاتب والأسطح بانتظام. تنظيف وتعقيم دورات المياه. جمع القمامة والتخلص منها في الأماكن المخصصة. 2. الحفاظ على نظافة المكان تنظيف المداخل والممرات. ترتيب أماكن العمل والمناطق المشتركة. التأكد من نظافة المكان قبل وبعد ساعات العمل. 3. استخدام أدوات التنظيف…",
-      "category": "pharmacy",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002525038",
       "first_seen": "2026-12-16"
     },
     {
