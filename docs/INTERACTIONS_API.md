@@ -1,7 +1,12 @@
 # MedS Hub interaction check — public read-only API
 
-A free, public, machine-readable check for drug–drug interactions, built from FDA label text that has
-been verified word for word. No account, no API key, no writes, CORS open to any origin.
+A free, public, machine-readable check for drug–drug interactions. No account, no API key, no writes,
+CORS open to any origin.
+
+**Current state (20 December 2026): nothing is published yet.** Every pair is either "under review" or
+"not covered". A pair becomes publishable only after a pharmacist has reviewed it and the review is
+recorded in the published file. A label sentence matching the source word for word is evidence that the
+sentence exists; it is not a pharmacist's decision, so it is not published as an answer.
 
 - **Base URL:** `https://mcp.medshub.tech` (same Lambda as the catalog MCP server)
 - **Check:** `GET /interactions?medicines=warfarin,linezolid` · `POST /interactions`
@@ -11,10 +16,17 @@ been verified word for word. No account, no API key, no writes, CORS open to any
 
 ## What it will not do
 
-It never says two medicines are safe together. A pair that is not in the verified set comes back as
-`not_covered`, which means nothing is known about that pair. If the published data cannot be loaded
-the endpoint answers `503` rather than guessing. There is no "no interaction" answer anywhere in the
-contract.
+It never says two medicines are safe together, and it never states a warning for a pair a pharmacist has
+not reviewed. There are three states and no fourth:
+
+| `status` | Meaning |
+| --- | --- |
+| `interaction_found` | A pharmacist-reviewed pair. Carries severity, the label's own warning, and the source label with its effective date. |
+| `under_review` | The pair is in the review queue and no pharmacist has verified it yet. Nothing is asserted about it, and it is not an all-clear. |
+| `not_covered` | The pair is not in the review set at all. Nothing is known about it, and that is not evidence of safety. |
+
+If the published data cannot be loaded the endpoint answers `503` rather than guessing. There is no
+"no interaction" answer anywhere in the contract.
 
 ## Request
 
@@ -32,8 +44,9 @@ contract.
 { "medicines": ["Concor 5 mg", "linezolid"], "language": "en" }
 ```
 
-`GET /interactions` with no parameters returns the verified set itself: every pair, its severity, the
-label it comes from and the label's effective date. Useful for a client that wants to cache coverage.
+`GET /interactions` with no parameters returns what is covered (the reviewed pairs, with severity and
+label) plus `under_review`: the pair keys waiting for a pharmacist. Useful for a client that wants to
+cache coverage.
 
 ## Response
 
@@ -56,9 +69,11 @@ label it comes from and the label's effective date. Useful for a client that wan
   ],
   "summary": { "pairs_checked": 1, "interactions_found": 0, "not_covered": 1, "unresolved_inputs": 0 },
   "coverage": {
-    "verified_pairs": 18,
+    "verified_pairs": 0,
+    "review_queue": 149,
+    "review_state": "awaiting_pharmacist_review",
     "fully_reviewed_ingredients": 0,
-    "note": "No ingredient is marked fully reviewed, so the site and the API never answer 'no known interaction'. A pair that is not listed is reported as not covered.",
+    "note": "Nothing is published until a pharmacist reviews it, so the site and the API never answer 'no known interaction'. A candidate pair is reported as under review; anything else as not covered.",
     "source_file": "https://medshub.tech/data/interactions/interactions.v1.json",
     "data_generated_at": "2026-12-20T00:00:00.000Z",
     "verified_on": "2026-12-20"
@@ -67,7 +82,8 @@ label it comes from and the label's effective date. Useful for a client that wan
 }
 ```
 
-A covered pair, same endpoint:
+A reviewed pair (this shape; no real pair is published yet, so today the endpoint answers `under_review`
+for a candidate and `not_covered` for anything else):
 
 ```json
 {
@@ -93,12 +109,13 @@ A covered pair, same endpoint:
 
 | Field | Meaning |
 | --- | --- |
-| `pairs[].status` | `interaction_found`, `not_covered`, or `same_ingredient` (two inputs resolving to one ingredient) |
+| `pairs[].status` | `interaction_found`, `under_review`, `not_covered`, or `same_ingredient` (two inputs resolving to one ingredient) |
 | `pairs[].severity` | `contraindicated`, `major`, `moderate`, `minor` — taken from the label's wording, and stated in the record's `severity_basis` |
 | `pairs[].warning` | The label's own statement, as published in the verified set |
 | `pairs[].source_text` | The verbatim label text the record was built from |
 | `pairs[].source` | Which label, which section, its effective date, its DailyMed URL, and when the sentence was checked against it |
 | `resolved[].via` | `ingredient_name` (typed an ingredient) or `catalog_product` (resolved a brand or id through the catalogue) |
+| `summary.under_review` | How many pairs are waiting for a pharmacist |
 | `summary.not_covered` | How many pairs this answer says nothing about |
 
 ### Errors
@@ -134,15 +151,16 @@ curl -s 'https://mcp.medshub.tech/interactions?medicines=linezolid,sertraline' |
 ## Where the data comes from
 
 `apps/web/public/data/interactions/interactions.v1.json`, built by
-`scripts/interactions/build-verified-seed.mjs` from `scripts/interactions/verified-seed.mjs`. Each
-record's claim is extracted from the FDA label it cites and compared character for character at build
-time; a pair whose sentence does not match is refused. The audit table is
-`docs/interactions/verified-seed.md`.
+`scripts/interactions/build-verified-seed.mjs`. Today it carries `records: []` and the 149-pair review
+queue from `artifacts/interactions/candidates-149.json`.
 
-The set is label-verified, not pharmacist-reviewed, and the site says so on every record. The
-pharmacist review sheet remains the gate: pairs it rejects disappear the next time the file is built,
-and no ingredient is marked fully reviewed until every candidate pair involving it is decided.
+The build still proves each candidate's label sentence character for character against the FDA label it
+cites (`scripts/interactions/verified-seed.mjs`, audit in `docs/interactions/verified-seed.md`). That
+check is a preparation step, not a gate: a record moves into `records` only when a pharmacist's decision
+is recorded. The ten pairs already with Mena are the first review batch; when he answers, his corrections
+are applied and those pairs become the first published records.
 
 ## Changes
 
-- **2026-12-20** — first version: 18 verified pairs, read-only, no auth, CORS open.
+- **2026-12-20** — first version: read-only, no auth, CORS open, 149-pair review queue, no clinical pair
+  published until a pharmacist reviews it.
