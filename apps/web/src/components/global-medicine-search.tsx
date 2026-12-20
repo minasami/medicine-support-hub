@@ -11,6 +11,7 @@ import { localeMedicineNames } from "@/lib/medicine-display";
 import { fetchMedicinesPage } from "@/lib/medicines-appwrite-page";
 import { warmLocalCatalog } from "@/lib/catalog-client";
 import { isLocalCatalogEnabled } from "@/lib/local-catalog";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 
 /** Search runs in the catalog worker, so a short debounce keeps typing responsive. */
 const SEARCH_DEBOUNCE_MS = 150;
@@ -106,6 +107,10 @@ export function GlobalMedicineSearch({
     useState<RecentSearch[]>(readRecentSearches);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [loading, setLoading] = useState(false);
+  // The header field sits on every page, so it must not pull the ~5.2 MB canonical
+  // ID map until the person actually reaches for it. Touching the field is enough:
+  // suggestions and their product links only exist after that.
+  useCanonicalIdMapPrefetch(interacted || query.trim().length > 0);
 
   useEffect(() => {
     const refresh = () => setRecentSearches(readRecentSearches());

@@ -16,6 +16,7 @@ import {
   fetchMedicineByCanonicalId,
   fetchMedicineByName,
 } from "@/lib/medicines-appwrite-page";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 import {
   isNameKeyedCatalogId,
   parseNameKeyedCatalogId,
@@ -47,6 +48,7 @@ export function MedicineObservedCompanionsPanel({
 }: {
   catalogId?: string;
 }) {
+  useCanonicalIdMapPrefetch();
   const [agent, setAgent] = useState("");
   const [items, setItems] = useState<CombinationSourceItem[]>([]);
   const [interestEpoch, setInterestEpoch] = useState(0);

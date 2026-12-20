@@ -55,6 +55,7 @@ import {
 } from "@/lib/publication-eligibility";
 import { usePageSeo } from "@/components/route-seo";
 import { buildProductPageSeo } from "@/lib/product-jsonld";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 
 type Product = {
   id: string;
@@ -302,6 +303,7 @@ function useCatalogProduct(idOrName: string | undefined, retryNonce = 0): {
 }
 
 export default function MedicineDetailPage() {
+  useCanonicalIdMapPrefetch();
   const [, p1] = useRoute("/medicines/:id");
   const [, p2] = useRoute("/medicine/:id");
   const [, p3] = useRoute("/catalog/:id");

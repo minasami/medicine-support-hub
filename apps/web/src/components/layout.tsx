@@ -12,7 +12,6 @@ import {
   MobilePlatformNav,
   PlatformDiscovery,
 } from "@/components/platform-discovery";
-import { prefetchCanonicalIdMap } from "@/lib/canonical-id-map";
 import { b2bPilotEnabled } from "@/lib/b2b/flags";
 import { publicB2bNavItem } from "@/lib/b2b/nav";
 import { CanonicalMapStatusBanner } from "@/components/canonical-map-status-banner";
@@ -78,10 +77,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     if (window.location.hash) return;
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [location]);
-
-  useEffect(() => {
-    prefetchCanonicalIdMap();
-  }, []);
 
   const RoleIcon = role ? ROLE_ICONS[role] : null;
   const isStaffPage = role !== null;

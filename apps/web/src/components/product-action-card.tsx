@@ -14,6 +14,7 @@ import {
 } from "@/lib/catalog-links";
 import { useLanguage } from "@/lib/i18n";
 import { localeMedicineNames } from "@/lib/medicine-display";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 
 export type ProductActionFields = {
   name_en?: string | null;
@@ -36,6 +37,7 @@ export function ProductActionCard({
   product: ProductActionFields;
   showMonograph?: boolean;
 }) {
+  useCanonicalIdMapPrefetch();
   const { t, language } = useLanguage();
   const { primary, secondary } = localeMedicineNames(
     language,

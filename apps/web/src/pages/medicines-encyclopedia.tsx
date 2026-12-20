@@ -55,6 +55,7 @@ import { recordSearchClick } from "@/lib/search-aliases/api";
 import { usePatientAuth } from "@/lib/patient-auth";
 import { useRole } from "@/lib/role";
 import { isPlatformAdminUser } from "@/lib/platform-admin";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 
 type Filters = EncyclopediaFilters;
 const defaultFilters: Filters = emptyEncyclopediaFilters;
@@ -88,6 +89,7 @@ function syncMedicinesQueryUrl(term: string, nextFilters: Filters = defaultFilte
 }
 
 export default function MedicinesEncyclopediaPage() {
+  useCanonicalIdMapPrefetch();
   const { t } = useLanguage();
   const { session, profile } = usePatientAuth();
   const { user } = useRole();

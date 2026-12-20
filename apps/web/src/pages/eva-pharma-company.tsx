@@ -40,6 +40,7 @@ import {
   getFallbackSourceProfile,
 } from "@/lib/company-profile-fallbacks";
 import { matchesCompanyInDataset } from "@/lib/resolve-public-company";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 import {
   companyProductsFilterUrl,
   encyclopediaProductUrl,
@@ -58,6 +59,7 @@ type ProductRow = {
 };
 
 export default function EvaPharmaCompanyPage() {
+  useCanonicalIdMapPrefetch();
   const { t } = useLanguage();
   const [location] = useLocation();
   const subdomain = useCompanySubdomain();

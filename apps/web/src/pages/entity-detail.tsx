@@ -58,6 +58,7 @@ import {
 } from "@/lib/medicine-companies";
 import { resolveCompanyPortfolioLinks } from "@/lib/company-canonical-match";
 import { encyclopediaProductUrl } from "@/lib/catalog-links";
+import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 
 const B2B_PILOT_ON = b2bPilotEnabled();
 
@@ -225,6 +226,7 @@ function pageTitle(entity: SeoEntity) {
 }
 
 export default function EntityDetail() {
+  useCanonicalIdMapPrefetch();
   const [companyRoute, companyParams] = useRoute("/companies/:slug");
   const [genericRoute, genericParams] = useRoute("/generics/:slug");
   const [, diseaseParams] = useRoute("/diseases/:slug");
