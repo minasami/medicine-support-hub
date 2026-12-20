@@ -37,6 +37,9 @@ test("ingredient keys match the site's normalisation", () => {
   assert.equal(ix.ingredientKey("Potassium chloride"), "potassium");
   assert.deepEqual(ix.ingredientKeys("Paracetamol(acetaminophen)+Caffeine"), ["paracetamol", "caffeine"]);
   assert.deepEqual(ix.ingredientKeys("Tranexamic Acid"), ["tranexamic_acid"]);
+  // The catalogue records salt forms: "SERTRALINE HYDROCHLORIDE" must meet the record keyed "sertraline".
+  assert.equal(ix.ingredientKey("SERTRALINE HYDROCHLORIDE"), "sertraline");
+  assert.equal(ix.ingredientKey("BISOPROLOL FUMARATE"), "bisoprolol");
 });
 
 test("a verified pair comes back with its severity, warning and label date", async () => {
