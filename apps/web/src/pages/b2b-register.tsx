@@ -14,20 +14,20 @@ import { Label } from "@/components/ui/label";
 import { usePageSeo } from "@/components/route-seo";
 import { useLanguage } from "@/lib/i18n";
 import { usePatientAuth } from "@/lib/patient-auth";
-import {
-  executeB2B,
-  type BuyerAccount,
-  type BuyerRequest,
-} from "@/lib/b2b/client";
+import { executeB2B, type BuyerRequest } from "@/lib/b2b/client";
+// Buyer accounts live on the AWS phase-2 API (app.b2b_buyers); order requests to companies are still
+// read from the Appwrite pilot store below. The two are separate reads so one failing cannot block the other.
+import { b2bOrders } from "@/lib/b2b/supplier-orders-client";
+import { BUYER_TYPE_LABELS, type BuyerAccount } from "@/lib/b2b/supplier-orders";
+
+/** The AWS buyer record knows two kinds: pharmacy and warehouse (the old pilot store called the second "distributor"). */
+type BuyerType = "pharmacy" | "warehouse";
 import { B2BDataUseNotice } from "@/components/b2b-data-use-notice";
 import {
-  B2B_CONSENT_VERSION,
   B2B_DATA_CONSENT_REQUIRED,
-  BUYER_TYPE_LABELS,
   FORWARD_NOTICE,
   STATUS_LABELS,
   isValidPhone,
-  type BuyerType,
   type OrderStatus,
 } from "@/lib/b2b/rules";
 import { loginNextHref } from "@/lib/auth-return";
@@ -52,10 +52,13 @@ export default function B2BRegisterPage() {
   const [requests, setRequests] = useState<BuyerRequest[]>([]);
   const emptyForm = () => ({
     buyer_type: "pharmacy" as BuyerType,
-    buyer_name: "",
+    org_name: "",
     licence_number: "",
     phone: "",
     city: "",
+    address: "",
+    lat: "",
+    lng: "",
     licence_declared: false,
     data_consent: false,
     website: "",
@@ -72,20 +75,19 @@ export default function B2BRegisterPage() {
     setLoadFailed(false);
     setError("");
     try {
-      const res = await executeB2B<{
-        buyer: BuyerAccount | null;
-        requests: BuyerRequest[];
-      }>("my_b2b_status");
-      setBuyer(res.buyer);
-      setRequests(res.requests || []);
-      if (res.buyer)
+      const me = await b2bOrders.me();
+      setBuyer(me.buyer);
+      if (me.buyer)
         setForm((f) => ({
           ...f,
-          buyer_type: res.buyer!.buyer_type as BuyerType,
-          buyer_name: res.buyer!.buyer_name,
-          licence_number: res.buyer!.licence_number,
-          phone: res.buyer!.phone,
-          city: res.buyer!.city,
+          buyer_type: me.buyer!.buyer_type as BuyerType,
+          org_name: me.buyer!.org_name,
+          licence_number: me.buyer!.licence_number,
+          phone: me.buyer!.phone,
+          city: me.buyer!.city,
+          address: me.buyer!.extra?.address || "",
+          lat: me.buyer!.extra?.map_pin?.lat != null ? String(me.buyer!.extra.map_pin.lat) : "",
+          lng: me.buyer!.extra?.map_pin?.lng != null ? String(me.buyer!.extra.map_pin.lng) : "",
         }));
     } catch (cause) {
       setLoadFailed(true);
@@ -96,6 +98,13 @@ export default function B2BRegisterPage() {
       );
     } finally {
       setLoading(false);
+    }
+    // Order requests are still read from the pilot store; an empty or failed read must not block registering.
+    try {
+      const res = await executeB2B<{ requests: BuyerRequest[] }>("my_b2b_status");
+      setRequests(res.requests || []);
+    } catch {
+      setRequests([]);
     }
   }
   useEffect(() => {
@@ -118,7 +127,7 @@ export default function B2BRegisterPage() {
     setError("");
     setMessage("");
     if (
-      form.buyer_name.trim().length < 2 ||
+      form.org_name.trim().length < 2 ||
       form.licence_number.trim().length < 3 ||
       form.city.trim().length < 2
     ) {
@@ -139,14 +148,45 @@ export default function B2BRegisterPage() {
         ),
       );
     if (!form.data_consent) return setError(t(...B2B_DATA_CONSENT_REQUIRED));
+    const pin =
+      form.lat.trim() && form.lng.trim()
+        ? { lat: Number(form.lat), lng: Number(form.lng) }
+        : null;
+    if (
+      pin &&
+      (!Number.isFinite(pin.lat) ||
+        !Number.isFinite(pin.lng) ||
+        Math.abs(pin.lat) > 90 ||
+        Math.abs(pin.lng) > 180)
+    )
+      return setError(
+        t(
+          "The map pin is not a valid latitude and longitude. Clear it or use “Use my current location” again.",
+          "إحداثيات الموقع غير صحيحة. امسحها أو استخدم «استخدم موقعي الحالي» مرة أخرى.",
+        ),
+      );
+    // Honeypot: a filled hidden field means a bot. Answer exactly like a real submission, store nothing.
+    if (form.website.trim()) {
+      setMessage(
+        t(
+          "Registration sent. An admin will review your licence; until then companies see it as not yet checked.",
+          "تم إرسال التسجيل. سيراجع المشرف الترخيص، وحتى ذلك الحين ستظهر للشركات كغير مُراجع.",
+        ),
+      );
+      return;
+    }
     setBusy(true);
     try {
-      const res = await executeB2B<{ buyer: BuyerAccount }>("register_buyer", {
-        ...form,
-        data_consent: form.data_consent,
-        consent_version: B2B_CONSENT_VERSION,
+      const created = await b2bOrders.registerBuyer({
+        buyer_type: form.buyer_type,
+        org_name: form.org_name.trim(),
+        licence_number: form.licence_number.trim(),
+        city: form.city.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim() || undefined,
+        map_pin: pin,
       });
-      setBuyer(res.buyer);
+      setBuyer(created);
       setMessage(
         t(
           "Registration sent. An admin will review your licence; until then companies see it as not yet checked.",
@@ -243,13 +283,19 @@ export default function B2BRegisterPage() {
               ) : verified ? (
                 <div className="space-y-3">
                   <p className="text-sm">
-                    <bdi className="font-medium">{buyer?.buyer_name}</bdi> ·{" "}
+                    <bdi className="font-medium">{buyer?.org_name}</bdi> ·{" "}
                     {t(
                       ...(BUYER_TYPE_LABELS[buyer?.buyer_type as BuyerType] ||
                         BUYER_TYPE_LABELS.pharmacy),
                     )}{" "}
                     · <bdi>{buyer?.licence_number}</bdi> ·{" "}
                     <bdi>{buyer?.city}</bdi>
+                    {buyer?.extra?.address ? (
+                      <>
+                        {" "}
+                        · <bdi>{buyer.extra.address}</bdi>
+                      </>
+                    ) : null}
                     <br />
                     <span className="text-xs text-muted-foreground">
                       {t(
@@ -303,9 +349,9 @@ export default function B2BRegisterPage() {
                     <Input
                       id="reg-name"
                       maxLength={160}
-                      value={form.buyer_name}
+                      value={form.org_name}
                       onChange={(e) =>
-                        setForm({ ...form, buyer_name: e.target.value })
+                        setForm({ ...form, org_name: e.target.value })
                       }
                     />
                   </div>
@@ -345,6 +391,88 @@ export default function B2BRegisterPage() {
                         setForm({ ...form, city: e.target.value })
                       }
                     />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label htmlFor="reg-address">
+                      {t(
+                        "Street address (optional)",
+                        "عنوان الشارع (اختياري)",
+                      )}
+                    </Label>
+                    <Input
+                      id="reg-address"
+                      maxLength={300}
+                      value={form.address}
+                      onChange={(e) =>
+                        setForm({ ...form, address: e.target.value })
+                      }
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        "Helps the supplier find you for delivery. You can add it later.",
+                        "يساعد المورد في الوصول إليك للتوريد. يمكنك إضافته لاحقًا.",
+                      )}
+                    </p>
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label>
+                      {t("Map pin (optional)", "موقع على الخريطة (اختياري)")}
+                    </Label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (!navigator.geolocation)
+                            return setError(
+                              t(
+                                "This browser cannot share a location. Type the address instead.",
+                                "هذا المتصفح لا يستطيع مشاركة الموقع. اكتب العنوان بدلاً من ذلك.",
+                              ),
+                            );
+                          navigator.geolocation.getCurrentPosition(
+                            (pos) =>
+                              setForm((f) => ({
+                                ...f,
+                                lat: String(
+                                  Number(pos.coords.latitude.toFixed(6)),
+                                ),
+                                lng: String(
+                                  Number(pos.coords.longitude.toFixed(6)),
+                                ),
+                              })),
+                            () =>
+                              setError(
+                                t(
+                                  "Could not read your location. Type the address instead.",
+                                  "تعذّر قراءة موقعك. اكتب العنوان بدلاً من ذلك.",
+                                ),
+                              ),
+                          );
+                        }}
+                      >
+                        {t("Use my current location", "استخدم موقعي الحالي")}
+                      </Button>
+                      {form.lat && form.lng ? (
+                        <span className="text-xs text-muted-foreground" dir="ltr">
+                          {form.lat}, {form.lng}{" "}
+                          <button
+                            type="button"
+                            className="underline"
+                            onClick={() =>
+                              setForm({ ...form, lat: "", lng: "" })
+                            }
+                          >
+                            {t("clear", "مسح")}
+                          </button>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {t("No pin saved.", "لا يوجد موقع محفوظ.")}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div
                     aria-hidden="true"
