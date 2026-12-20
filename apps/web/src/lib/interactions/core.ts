@@ -59,12 +59,18 @@ export interface CheckResult {
    * medicine with one reviewed pair is not "unknown", it is only partly reviewed.
    */
   unknown: string[];
+  /** Compared pairs that are in the review queue: say "under review", never "nothing found". */
+  pendingPairs: { itemA: string; itemB: string }[];
+  /** Compared pairs nobody has reviewed and nobody has queued: say "not covered". */
+  notCoveredPairs: { itemA: string; itemB: string }[];
   pairsChecked: number;
   /** True only when ≥2 items, ≥1 medicine pair compared, every item covered, and no hits/duplicates. */
   noKnownInteraction: boolean;
 }
 
 export interface InteractionIndex {
+  /** Pairs waiting for a pharmacist, as "a|b" with the two keys sorted. Nothing is asserted about them. */
+  pending: Set<string>;
   byPair: Map<string, InteractionRecord[]>;
   bySubject: Map<string, InteractionRecord[]>;
   covered: Set<string>;
@@ -105,7 +111,11 @@ export function buildIndex(dataset: InteractionDataset | null | undefined, opts:
   const byPair = new Map<string, InteractionRecord[]>();
   const bySubject = new Map<string, InteractionRecord[]>();
   const covered = new Set<string>();
-  if (!dataset) return { byPair, bySubject, covered };
+  const pending = new Set<string>();
+  for (const c of dataset?.candidates || []) {
+    if (c?.a && c?.b) pending.add([c.a, c.b].sort().join("|"));
+  }
+  if (!dataset) return { byPair, bySubject, covered, pending };
   for (const [type, keys] of Object.entries(dataset.coverage || {})) {
     for (const k of keys || []) covered.add(subjectId(type, k));
   }
@@ -119,7 +129,7 @@ export function buildIndex(dataset: InteractionDataset | null | undefined, opts:
       (bySubject.get(sk) ?? bySubject.set(sk, []).get(sk)!).push(r);
     }
   }
-  return { byPair, bySubject, covered };
+  return { byPair, bySubject, covered, pending };
 }
 
 function emptyBySeverity(): Record<Severity, InteractionHit[]> {
@@ -153,6 +163,8 @@ function subjectsOf(item: CheckerItem, index: InteractionIndex): SubjectRef[] {
 export function checkInteractions(items: readonly CheckerItem[], index: InteractionIndex): CheckResult {
   const hits: InteractionHit[] = [];
   const seen = new Set<string>();
+  const pendingPairs: { itemA: string; itemB: string }[] = [];
+  const notCoveredPairs: { itemA: string; itemB: string }[] = [];
   let pairsChecked = 0;
   for (let i = 0; i < items.length; i++) {
     for (let j = i + 1; j < items.length; j++) {
@@ -163,7 +175,12 @@ export function checkInteractions(items: readonly CheckerItem[], index: Interact
           if (!kindFor(sa.type, sb.type)) continue;
           if (sa.type === sb.type && sa.key === sb.key) continue; // same ingredient: reported as duplicate
           pairsChecked += 1;
-          const recs = index.byPair.get(pairIndexKey(sa, sb)) || [];
+          const pk = pairIndexKey(sa, sb);
+          const recs = index.byPair.get(pk) || [];
+          if (!recs.length) {
+            const list = index.pending.has([sa.key, sb.key].sort().join("|")) ? pendingPairs : notCoveredPairs;
+            if (!list.some((p) => p.itemA === A.id && p.itemB === B.id)) list.push({ itemA: A.id, itemB: B.id });
+          }
           for (const record of recs) {
             const dedupe = `${record.id}|${A.id}|${B.id}`;
             if (seen.has(dedupe)) continue;
@@ -197,7 +214,7 @@ export function checkInteractions(items: readonly CheckerItem[], index: Interact
     .map((it) => it.id);
   // Never claim "no known interaction" when nothing was actually compared (e.g. only foods/conditions).
   const noKnownInteraction = items.length >= 2 && pairsChecked > 0 && hits.length === 0 && duplicates.length === 0 && uncovered.length === 0;
-  return { hits, bySeverity, duplicates, uncovered, unknown, pairsChecked, noKnownInteraction };
+  return { hits, bySeverity, duplicates, uncovered, unknown, pendingPairs, notCoveredPairs, pairsChecked, noKnownInteraction };
 }
 
 export interface SubjectInteractions {
