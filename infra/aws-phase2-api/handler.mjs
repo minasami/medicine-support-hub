@@ -573,10 +573,16 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
         }
         case 'PATCH /v2/b2b/buyers/{buyerId}': {
           if (!(await one(`SELECT app.is_b2b_admin() AS ok`)).ok) fail(403, 'Admins only');
-          const b = body(['status']);
+          const b = body(['status', 'note']);
           if (!['verified', 'rejected', 'pending'].includes(b.status)) fail(400, 'status must be verified, rejected or pending');
-          const row = await one(`UPDATE app.b2b_buyers SET status=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING *`,
-            [docId(p.buyerId, 'buyer id'), b.status, me]);
+          // The decision is written onto the buyer record itself: who decided, when (server clock), and why.
+          // A rejection with no reason recorded is a decision nobody can explain to the pharmacy later.
+          const note = text(b.note ?? '', 500, { empty: true });
+          const review = JSON.stringify({ status: b.status, note, at: new Date().toISOString(), by: me });
+          const row = await one(`UPDATE app.b2b_buyers SET status=$2, reviewed_by=$3, reviewed_at=now(),
+              extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('review', $4::jsonb)
+              WHERE id=$1 RETURNING *`,
+            [docId(p.buyerId, 'buyer id'), b.status, me, review]);
           if (!row) fail(404, 'Buyer not found');
           result = buyerDoc(row); break;
         }
