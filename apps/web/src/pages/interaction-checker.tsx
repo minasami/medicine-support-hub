@@ -121,13 +121,6 @@ export default function InteractionCheckerPage() {
         </p>
       </header>
 
-      <p className="text-sm text-muted-foreground">
-        {t(
-          "Each warning below is the medicine label's own sentence, with the label and its date.",
-          "كل تحذير أدناه هو نص نشرة الدواء نفسها، مع اسم النشرة وتاريخها.",
-        )}
-      </p>
-
       <InteractionsDisclaimer />
 
       <Card>
@@ -238,6 +231,14 @@ export default function InteractionCheckerPage() {
 
       {loaded ? (
         <section className="space-y-4" aria-live="polite">
+          {result.hits.length > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "Each warning below is the medicine label's own sentence, with the label and its date.",
+                "كل تحذير أدناه هو نص نشرة الدواء نفسها، مع اسم النشرة وتاريخها.",
+              )}
+            </p>
+          ) : null}
           {SEVERITY_ORDER.map((sev) =>
             result.bySeverity[sev].length ? (
               <div key={sev} className="space-y-2">
