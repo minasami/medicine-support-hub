@@ -116,8 +116,12 @@ export type BuyerAccount = {
   city: string;
   phone: string;
   status: "pending" | "verified" | "rejected";
-  /** Free column: street address and map pin, both optional. */
-  extra?: { address?: string; map_pin?: { lat: number; lng: number } | null };
+  /** Free column: street address, map pin and the consent record, all optional. */
+  extra?: {
+    address?: string;
+    map_pin?: { lat: number; lng: number } | null;
+    consent?: { version: string; at: string } | null;
+  };
 };
 
 export type SupplierRole = {
