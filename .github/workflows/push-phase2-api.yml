@@ -58,7 +58,8 @@ jobs:
         working-directory: infra/aws-phase2-api
         run: |
           set -euo pipefail
-          npm ci --no-audit --no-fund
+          ls -la
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
           npm run build
           ls -l dist/
           test -s dist/api.zip
