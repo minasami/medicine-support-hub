@@ -54,6 +54,13 @@ jobs:
           role-to-assume: ${{ env.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      - name: Fetch the RDS CA bundle
+        run: |
+          set -euo pipefail
+          curl -fsS https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o /tmp/global-bundle.pem
+          grep -q 'BEGIN CERTIFICATE' /tmp/global-bundle.pem
+          echo "RDS_CA_FILE=/tmp/global-bundle.pem" >> "$GITHUB_ENV"
+
       - name: Build the function bundle
         working-directory: infra/aws-phase2-api
         run: |
