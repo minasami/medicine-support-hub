@@ -75,6 +75,12 @@ export interface InteractionRecord {
   reviewed_by?: string | null;
   /** "name" = the other subject is named in the source; "class" = matched through a drug class. */
   match_type: "name" | "class";
+  /**
+   * Where the warning text comes from: "label_sentence" (the label's own sentence, quoted verbatim) or
+   * "written_from_row" (a MedS Hub summary of the label's table row, with the row quoted verbatim in
+   * source_excerpt). The UI must never present the second kind as the label's own sentence.
+   */
+  source_kind?: "label_sentence" | "written_from_row";
   flags?: string[];
   /**
    * How the claim was checked. `method` starting with "summary" means the warning was written from the
