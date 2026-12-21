@@ -237,9 +237,13 @@ Resources:
       LifecycleConfiguration:
         Rules:
           - {Id: 'abort-incomplete-uploads', Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}}
+      # Origins a browser may PUT an upload from. medshub.tech is the primary domain since 18 Dec 2026 and was missing
+      # here until 21 Dec: uploads from the live site were refused by the browser as CORS failures while the API was fine.
+      # medicinesupport.app stays on purpose for now - it redirects, so no upload originates there, but a stale tab or an
+      # old link costs nothing to allow; it comes out deliberately, later.
       CorsConfiguration:
         CorsRules:
-          - AllowedOrigins: ['https://medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com']
+          - AllowedOrigins: ['https://medshub.tech', 'https://www.medshub.tech', 'https://medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com']
             AllowedMethods: [PUT]
             AllowedHeaders: ['content-type']
             MaxAge: 300
@@ -255,9 +259,13 @@ Resources:
       LifecycleConfiguration:
         Rules:
           - {Id: 'abort-incomplete-uploads', Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}}
+      # Origins a browser may PUT an upload from. medshub.tech is the primary domain since 18 Dec 2026 and was missing
+      # here until 21 Dec: uploads from the live site were refused by the browser as CORS failures while the API was fine.
+      # medicinesupport.app stays on purpose for now - it redirects, so no upload originates there, but a stale tab or an
+      # old link costs nothing to allow; it comes out deliberately, later.
       CorsConfiguration:
         CorsRules:
-          - AllowedOrigins: ['https://medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com', 'https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com']
+          - AllowedOrigins: ['https://medshub.tech', 'https://www.medshub.tech', 'https://medicinesupport.app', 'https://main.d3lqo1ub8r4z29.amplifyapp.com', 'https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com']
             AllowedMethods: [PUT]
             AllowedHeaders: ['content-type']
             MaxAge: 300
