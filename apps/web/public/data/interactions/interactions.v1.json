@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-21T06:31:32.309Z",
+ "generated_at": "2026-12-21T06:39:11.837Z",
  "disclaimer": {
   "en": "Educational information from official sources, not medical advice. It does not cover every possible interaction. Always ask your pharmacist or doctor before starting, stopping or combining medicines, and never change a dose on your own.",
   "ar": "معلومات تثقيفية من مصادر رسمية وليست نصيحة طبية، ولا تغطي كل التفاعلات الممكنة. اسأل الصيدلي أو الطبيب دائمًا قبل بدء أي دواء أو إيقافه أو الجمع بين الأدوية، ولا تغيّر الجرعة بنفسك."
@@ -1850,9 +1850,555 @@
     "claim_text": "Drugs known to induce the hepatic cytochrome-P450-3A4 system (such as rifampin, carbamazepine) may increase the elimination of progesterone.",
     "excerpt": "Drugs known to induce the hepatic cytochrome-P450-3A4 system (such as rifampin, carbamazepine) may increase the elimination of progesterone."
    }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carbamazepine|medicine_ingredient:sofosbuvir",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "carbamazepine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "sofosbuvir"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Carbamazepine lowers the concentration of sofosbuvir, which can reduce the effect of SOVALDI; concomitant use is not recommended.",
+   "management": null,
+   "source_excerpt": "Coadministration of SOVALDI with carbamazepine, phenytoin, phenobarbital or oxcarbazepine is expected to decrease the concentration of sofosbuvir, leading to reduced therapeutic effect of SOVALDI",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=80beab2c-396e-4a37-a4dc-40fdb62859cf",
+     "title": "Sovaldi — FDA label",
+     "section": "drug interactions",
+     "set_id": "80beab2c-396e-4a37-a4dc-40fdb62859cf",
+     "effective": "20261202",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "80beab2c-396e-4a37-a4dc-40fdb62859cf",
+    "label_effective": "20261202",
+    "label_name": "Sovaldi",
+    "claim_text": "Carbamazepine lowers the concentration of sofosbuvir, which can reduce the effect of SOVALDI; concomitant use is not recommended.",
+    "row_text": "Coadministration of SOVALDI with carbamazepine, phenytoin, phenobarbital or oxcarbazepine is expected to decrease the concentration of sofosbuvir, leading to reduced therapeutic effect of SOVALDI"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:clarithromycin|medicine_ingredient:valproate",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "clarithromycin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "valproate"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "There have been postmarketing reports of interactions of clarithromycin with drugs not thought to be metabolized by CYP3A, including valproate.",
+   "management": null,
+   "source_excerpt": "There have been postmarketing reports of interactions of clarithromycin with drugs not thought to be metabolized by CYP3A, including hexobarbital, phenytoin, and valproate",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1d328f5d-73c1-4df7-a3df-71d0e0221181",
+     "title": "Clarithromycin — FDA label",
+     "section": "drug interactions",
+     "set_id": "1d328f5d-73c1-4df7-a3df-71d0e0221181",
+     "effective": "20261112",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "1d328f5d-73c1-4df7-a3df-71d0e0221181",
+    "label_effective": "20261112",
+    "label_name": "Clarithromycin",
+    "claim_text": "There have been postmarketing reports of interactions of clarithromycin with drugs not thought to be metabolized by CYP3A, including valproate.",
+    "row_text": "There have been postmarketing reports of interactions of clarithromycin with drugs not thought to be metabolized by CYP3A, including hexobarbital, phenytoin, and valproate"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:phenobarbital",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "phenobarbital"
+   },
+   "severity": "major",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Phenobarbital: not recommended 2 weeks before and during itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Not recommended 2 weeks before and during itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Phenobarbital: not recommended 2 weeks before and during itraconazole treatment.",
+    "row_text": "Not recommended 2 weeks before and during itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:salmeterol",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "salmeterol"
+   },
+   "severity": "major",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Salmeterol: not recommended during and 2 weeks after itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Not recommended during and 2 weeks after itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Salmeterol: not recommended during and 2 weeks after itraconazole treatment.",
+    "row_text": "Not recommended during and 2 weeks after itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:benazepril|medicine_ingredient:spironolactone",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "benazepril"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "spironolactone"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Spironolactone is a potassium-sparing diuretic and can increase the risk of hyperkalemia.",
+   "management": null,
+   "source_excerpt": "Potassium-sparing diuretics (spironolactone, amiloride, triamterene, and others) can increase the risk of hyperkalemia",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1a7b373a-9b74-4b9d-93fb-081614222e30",
+     "title": "Benazepril Hydrochloride — FDA label",
+     "section": "drug interactions",
+     "set_id": "1a7b373a-9b74-4b9d-93fb-081614222e30",
+     "effective": "20261111",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "1a7b373a-9b74-4b9d-93fb-081614222e30",
+    "label_effective": "20261111",
+    "label_name": "Benazepril Hydrochloride",
+    "claim_text": "Spironolactone is a potassium-sparing diuretic and can increase the risk of hyperkalemia.",
+    "row_text": "Potassium-sparing diuretics (spironolactone, amiloride, triamterene, and others) can increase the risk of hyperkalemia"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:captopril|medicine_ingredient:spironolactone",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "captopril"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "spironolactone"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Spironolactone should be given only for documented hypokalemia, and then with caution, since it may lead to a significant increase of serum potassium.",
+   "management": null,
+   "source_excerpt": "Potassium-sparing diuretics such as spironolactone, triamterene, or amiloride, or potassium supplements should be given only for documented hypokalemia, and then with caution, since they may lead to a significant increase of serum potassium",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1a91ac7f-b75d-d111-e063-6394a90a2a93",
+     "title": "captopril — FDA label",
+     "section": "drug interactions",
+     "set_id": "1a91ac7f-b75d-d111-e063-6394a90a2a93",
+     "effective": "20261213",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "1a91ac7f-b75d-d111-e063-6394a90a2a93",
+    "label_effective": "20261213",
+    "label_name": "captopril",
+    "claim_text": "Spironolactone should be given only for documented hypokalemia, and then with caution, since it may lead to a significant increase of serum potassium.",
+    "row_text": "Potassium-sparing diuretics such as spironolactone, triamterene, or amiloride, or potassium supplements should be given only for documented hypokalemia, and then with caution, since they may lead to a significant increase of serum potassium"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:dexlansoprazole|medicine_ingredient:tacrolimus",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "dexlansoprazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tacrolimus"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Tacrolimus exposure may increase, especially in transplant patients who are intermediate or poor metabolizers of CYP2C19.",
+   "management": null,
+   "source_excerpt": "Potentially increased exposure of tacrolimus, especially in transplant patients who are intermediate or poor metabolizers of CYP2C19",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=fbd34b9c-1644-4343-af50-cb7c7ca1d6e6",
+     "title": "Dexlansoprazole — FDA label",
+     "section": "drug interactions",
+     "set_id": "fbd34b9c-1644-4343-af50-cb7c7ca1d6e6",
+     "effective": "20261209",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "fbd34b9c-1644-4343-af50-cb7c7ca1d6e6",
+    "label_effective": "20261209",
+    "label_name": "Dexlansoprazole",
+    "claim_text": "Tacrolimus exposure may increase, especially in transplant patients who are intermediate or poor metabolizers of CYP2C19.",
+    "row_text": "Potentially increased exposure of tacrolimus, especially in transplant patients who are intermediate or poor metabolizers of CYP2C19"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:enalapril|medicine_ingredient:spironolactone",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "enalapril"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "spironolactone"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Potassium-sparing diuretics such as spironolactone may lead to significant increases in serum potassium.",
+   "management": null,
+   "source_excerpt": "Potassium-sparing diuretics (e.g., spironolactone, triamterene, or amiloride), potassium supplements, or potassium-containing salt substitutes may lead to significant increases in serum potassium",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2061543d-67e7-46b6-aa56-cafa11ae4b93",
+     "title": "Enalapril Maleate — FDA label",
+     "section": "drug interactions",
+     "set_id": "2061543d-67e7-46b6-aa56-cafa11ae4b93",
+     "effective": "20261110",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "2061543d-67e7-46b6-aa56-cafa11ae4b93",
+    "label_effective": "20261110",
+    "label_name": "Enalapril Maleate",
+    "claim_text": "Potassium-sparing diuretics such as spironolactone may lead to significant increases in serum potassium.",
+    "row_text": "Potassium-sparing diuretics (e.g., spironolactone, triamterene, or amiloride), potassium supplements, or potassium-containing salt substitutes may lead to significant increases in serum potassium"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:verapamil",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "verapamil"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Verapamil: monitor for adverse reactions.",
+   "management": null,
+   "source_excerpt": "Monitor for adverse reactions",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Verapamil: monitor for adverse reactions.",
+    "row_text": "Monitor for adverse reactions"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:levothyroxine|medicine_ingredient:phenobarbital",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "levothyroxine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "phenobarbital"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Phenobarbital increases L-thyroxine metabolism and leads to lower T4 serum levels.",
+   "management": null,
+   "source_excerpt": "Phenobarbital increases L-thyroxine metabolism by inducing uridine 5'-diphospho-glucuronosyltransferase (UGT) and leads to a lower T4 serum levels",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=028c0d6e-fb4c-4121-a8fb-340a2ef96371",
+     "title": "THYQUIDITY — FDA label",
+     "section": "drug interactions",
+     "set_id": "028c0d6e-fb4c-4121-a8fb-340a2ef96371",
+     "effective": "20261215",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "028c0d6e-fb4c-4121-a8fb-340a2ef96371",
+    "label_effective": "20261215",
+    "label_name": "THYQUIDITY",
+    "claim_text": "Phenobarbital increases L-thyroxine metabolism and leads to lower T4 serum levels.",
+    "row_text": "Phenobarbital increases L-thyroxine metabolism by inducing uridine 5'-diphospho-glucuronosyltransferase (UGT) and leads to a lower T4 serum levels"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:oxybutynin|medicine_ingredient:rivastigmine",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "oxybutynin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "rivastigmine"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Rivastigmine may increase the cholinergic effects of other cholinomimetic medicines and may interfere with anticholinergic medicines such as oxybutynin.",
+   "management": null,
+   "source_excerpt": "Rivastigmine tartrate may increase the cholinergic effects of other cholinomimetic medications and may also interfere with the activity of anticholinergic medications (e.g., oxybutynin, tolterodine)",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=39aadc39-0f4f-44f7-88de-83a0ea2ac332",
+     "title": "Rivastigmine Tartrate — FDA label",
+     "section": "drug interactions",
+     "set_id": "39aadc39-0f4f-44f7-88de-83a0ea2ac332",
+     "effective": "20261123",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "39aadc39-0f4f-44f7-88de-83a0ea2ac332",
+    "label_effective": "20261123",
+    "label_name": "Rivastigmine Tartrate",
+    "claim_text": "Rivastigmine may increase the cholinergic effects of other cholinomimetic medicines and may interfere with anticholinergic medicines such as oxybutynin.",
+    "row_text": "Rivastigmine tartrate may increase the cholinergic effects of other cholinomimetic medications and may also interfere with the activity of anticholinergic medications (e.g., oxybutynin, tolterodine)"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenytoin|medicine_ingredient:topiramate",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "phenytoin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "topiramate"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Phenytoin with topiramate resulted in a clinically significant decrease in plasma concentrations of topiramate when compared to topiramate given alone.",
+   "management": null,
+   "source_excerpt": "Concomitant administration of phenytoin or carbamazepine with topiramate resulted in a clinically significant decrease in plasma concentrations of topiramate when compared to topiramate given alone",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1f327383-beb3-4d15-add6-5f1c749f2b3f",
+     "title": "Topiramate — FDA label",
+     "section": "drug interactions",
+     "set_id": "1f327383-beb3-4d15-add6-5f1c749f2b3f",
+     "effective": "20261111",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "1f327383-beb3-4d15-add6-5f1c749f2b3f",
+    "label_effective": "20261111",
+    "label_name": "Topiramate",
+    "claim_text": "Phenytoin with topiramate resulted in a clinically significant decrease in plasma concentrations of topiramate when compared to topiramate given alone.",
+    "row_text": "Concomitant administration of phenytoin or carbamazepine with topiramate resulted in a clinically significant decrease in plasma concentrations of topiramate when compared to topiramate given alone"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:rabeprazole|medicine_ingredient:tacrolimus",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "rabeprazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tacrolimus"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_row:drug interactions",
+   "mechanism": null,
+   "clinical_effect": "Tacrolimus exposure may increase, especially in transplant patients who are intermediate or poor metabolizers of CYP2C19.",
+   "management": null,
+   "source_excerpt": "Potentially increased exposure of tacrolimus, especially in transplant patients who are intermediate or poor metabolizers of CYP2C19",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8d8c1a72-b4c4-4699-b9c3-3a39a9df44f2",
+     "title": "Rabeprazole Sodium — FDA label",
+     "section": "drug interactions",
+     "set_id": "8d8c1a72-b4c4-4699-b9c3-3a39a9df44f2",
+     "effective": "20261209",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "summary written from the label's table row; row quoted verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "8d8c1a72-b4c4-4699-b9c3-3a39a9df44f2",
+    "label_effective": "20261209",
+    "label_name": "Rabeprazole Sodium",
+    "claim_text": "Tacrolimus exposure may increase, especially in transplant patients who are intermediate or poor metabolizers of CYP2C19.",
+    "row_text": "Potentially increased exposure of tacrolimus, especially in transplant patients who are intermediate or poor metabolizers of CYP2C19"
+   }
   }
  ],
- "review_note": "Mena Saad reviewed the 149 staged pairs on 21 Dec 2026 and approved two piles. 43 pairs are published here, each as a sentence matched word for word to the FDA label it cites. The rest of the approved set is not published yet: the label states those pairs in a table row rather than a sentence, so they need a written sentence before they can go out. Pairs that are not in this file are not covered by it, and that is not evidence that a combination is safe.",
+ "review_note": "Mena Saad reviewed the 149 staged pairs on 21 Dec 2026 and approved two piles. 56 pairs are published here, each as a sentence matched word for word to the FDA label it cites. The rest of the approved set is not published yet: the label states those pairs in a table row rather than a sentence, so they need a written sentence before they can go out. Pairs that are not in this file are not covered by it, and that is not evidence that a combination is safe.",
  "candidates": [
   {
    "a": "ciprofloxacin",
@@ -1925,13 +2471,6 @@
    "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
-   "a": "carbamazepine",
-   "b": "sofosbuvir",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
    "a": "chloramphenicol",
    "b": "glibenclamide",
    "severity_hint": "moderate",
@@ -1941,13 +2480,6 @@
   {
    "a": "clarithromycin",
    "b": "repaglinide",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
-   "a": "clarithromycin",
-   "b": "valproate",
    "severity_hint": "moderate",
    "review": "awaiting_pharmacist_review",
    "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
@@ -2052,20 +2584,6 @@
   },
   {
    "a": "itraconazole",
-   "b": "phenobarbital",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
-   "a": "itraconazole",
-   "b": "salmeterol",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
-   "a": "itraconazole",
    "b": "tacrolimus",
    "severity_hint": "major",
    "review": "awaiting_pharmacist_review",
@@ -2100,13 +2618,6 @@
    "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
-   "a": "benazepril",
-   "b": "spironolactone",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
    "a": "cabergoline",
    "b": "itraconazole",
    "severity_hint": "moderate",
@@ -2116,13 +2627,6 @@
   {
    "a": "captopril",
    "b": "nitroglycerin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
-   "a": "captopril",
-   "b": "spironolactone",
    "severity_hint": "moderate",
    "review": "awaiting_pharmacist_review",
    "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
@@ -2156,13 +2660,6 @@
    "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
-   "a": "dexlansoprazole",
-   "b": "tacrolimus",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
    "a": "doxorubicin",
    "b": "phenytoin",
    "severity_hint": "moderate",
@@ -2184,13 +2681,6 @@
    "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
-   "a": "enalapril",
-   "b": "spironolactone",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
    "a": "eszopiclone",
    "b": "itraconazole",
    "severity_hint": "moderate",
@@ -2207,13 +2697,6 @@
   {
    "a": "itraconazole",
    "b": "rabeprazole",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
-   "a": "itraconazole",
-   "b": "verapamil",
    "severity_hint": "moderate",
    "review": "awaiting_pharmacist_review",
    "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
@@ -2269,24 +2752,10 @@
   },
   {
    "a": "levothyroxine",
-   "b": "phenobarbital",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: no single label sentence names both medicines."
-  },
-  {
-   "a": "levothyroxine",
    "b": "rifampicin",
    "severity_hint": "moderate",
    "review": "awaiting_pharmacist_review",
    "note": "Approved for publication on 21 Dec 2026, not published yet: no single label sentence names both medicines."
-  },
-  {
-   "a": "oxybutynin",
-   "b": "rivastigmine",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "paroxetine",
@@ -2346,13 +2815,6 @@
   },
   {
    "a": "phenytoin",
-   "b": "topiramate",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
-   "a": "phenytoin",
    "b": "verapamil",
    "severity_hint": "moderate",
    "review": "awaiting_pharmacist_review",
@@ -2361,13 +2823,6 @@
   {
    "a": "phenytoin",
    "b": "vortioxetine",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review",
-   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
-  },
-  {
-   "a": "rabeprazole",
-   "b": "tacrolimus",
    "severity_hint": "moderate",
    "review": "awaiting_pharmacist_review",
    "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
