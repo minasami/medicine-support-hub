@@ -28,6 +28,23 @@ node scripts/map-static-to-live-ids.mjs --dry-run --strict
 | `scripts/reports/static-to-live-id-map.json` | Full row-level mapping |
 | `apps/web/public/data/static-to-live-id-map.json` | Client map + `ambiguous_names` |
 
+## How the browser fetches the map
+
+The public map is ~5.2 MB decoded / ~1.48 MB brotli, so how it is fetched decides the hosting bill.
+
+- `scripts/stamp-canonical-id-map.mjs` runs first in the web build and in `pnpm dev`. It writes
+  `data/canonical-id-map/<sha256-16>.json` (a byte-identical copy under a content-addressed name)
+  and `data/canonical-id-map-version.json` (`{"version","bytes","generated_at"}`). Both are
+  generated, not committed.
+- The client (`apps/web/src/lib/canonical-id-map.ts`) fetches the ~100-byte stamp first, then the
+  content-addressed copy, which the browser keeps: a changed map has a different file name, so a
+  stale id map cannot be served. A repeat visit that already holds the named version fetches the
+  map from cache with no request at all.
+- If the stamp cannot be read, or the named copy is missing, the client fetches
+  `/data/static-to-live-id-map.json` itself with `no-cache`. It never falls back to a cached guess.
+- Regenerating the map only needs the usual rebuild; the stamp and the hashed copy follow the
+  bytes automatically.
+
 ## Duplicate names
 
 When several live rows share the same normalized trade name:
