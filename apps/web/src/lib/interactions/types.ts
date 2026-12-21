@@ -76,6 +76,21 @@ export interface InteractionRecord {
   /** "name" = the other subject is named in the source; "class" = matched through a drug class. */
   match_type: "name" | "class";
   flags?: string[];
+  /**
+   * How the claim was checked. `method` starting with "summary" means the warning was written from the
+   * label's table row and the row is quoted verbatim in source_excerpt, so the UI must not present it
+   * as the label's own sentence.
+   */
+  verification?: {
+    method?: string;
+    checked_on?: string;
+    label_set_id?: string;
+    label_effective?: string;
+    label_name?: string;
+    claim_text?: string;
+    excerpt?: string;
+    row_text?: string;
+  };
 }
 
 export interface SourceLicense {
