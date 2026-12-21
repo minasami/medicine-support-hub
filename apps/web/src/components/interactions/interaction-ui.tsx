@@ -114,6 +114,14 @@ export function InteractionRecordCard({ record, title }: { record: InteractionRe
         {record.management && record.management !== record.clinical_effect ? <span dir="ltr" className="inline">{record.management} </span> : null}
         <span>{adviceFor(record.kind, t)}</span>
       </p>
+      {String(record.verification?.method || "").startsWith("summary") ? (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "This warning is written by MedS Hub from the label's table row. The label's own words are quoted below.",
+            "هذا التحذير من إعداد MedS Hub من جدول نشرة الدواء، وكلمات النشرة نفسها منقولة أدناه.",
+          )}
+        </p>
+      ) : null}
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none">{t("Source text and citations", "النص المصدر والمراجع")}</summary>
         <blockquote dir="ltr" className="mt-2 border-s-2 ps-2 italic">{record.source_excerpt}</blockquote>
