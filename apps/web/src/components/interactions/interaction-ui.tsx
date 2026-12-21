@@ -19,6 +19,7 @@ export function severityLabel(s: Severity, t: T): string {
     case "major": return t("Major", "خطير");
     case "moderate": return t("Moderate", "متوسط");
     case "minor": return t("Minor", "بسيط");
+    case "not_stated": return t("Severity not stated in the label row", "لم تذكر نشرة الدواء درجة الخطورة");
   }
 }
 
@@ -27,6 +28,7 @@ export const SEVERITY_CLASS: Record<Severity, string> = {
   major: "bg-orange-600 text-white hover:bg-orange-600",
   moderate: "bg-amber-400 text-amber-950 hover:bg-amber-400",
   minor: "bg-slate-200 text-slate-800 hover:bg-slate-200",
+  not_stated: "bg-white text-slate-700 border border-slate-300 hover:bg-white",
 };
 
 export function kindLabel(k: InteractionKind, t: T): string {
