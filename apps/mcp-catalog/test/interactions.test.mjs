@@ -85,16 +85,32 @@ test("ingredient keys match the site's normalisation, salts included", () => {
   assert.deepEqual(ix.ingredientKeys("Paracetamol(acetaminophen)+Caffeine"), ["paracetamol", "caffeine"]);
 });
 
-test("the shipped file publishes no clinical record and says so", () => {
-  assert.equal(published.records.length, 0, "nothing may be published before a pharmacist reviews it");
-  assert.equal(published.review_state, "awaiting_pharmacist_review");
+test("the shipped file's counts and provenance match its own records", () => {
+  // The file now publishes records. The counts it states must be generated from the records, so a
+  // summary can never claim more (or a different kind) than the records actually carry.
+  const records = published.records;
+  assert.ok(records.length > 0);
+  const kinds = { label_sentence: 0, written_from_row: 0 };
+  for (const r of records) {
+    assert.ok(["label_sentence", "written_from_row"].includes(r.source_kind), `${r.id} needs a source_kind`);
+    kinds[r.source_kind] += 1;
+    assert.equal(r.review_status, "approved");
+    assert.ok(r.source_excerpt && r.source_excerpt.length > 10, `${r.id} must quote the label text`);
+    assert.doesNotMatch(String(r.reviewed_by || ""), /mena/i, "no record may claim Mena reviewed it");
+  }
+  assert.equal(published.provenance.published_pairs, records.length);
+  assert.deepEqual(published.provenance.by_source_kind, kinds);
+  assert.match(published.review_note, new RegExp(`${records.length} pairs are published`));
+  assert.match(published.review_note, new RegExp(`${kinds.written_from_row} are a summary`));
+  assert.doesNotMatch(published.review_note, /Mena Saad reviewed/i);
   assert.ok(published.candidates.length > 0);
   for (const c of published.candidates) assert.equal(c.review, "awaiting_pharmacist_review");
   assert.doesNotMatch(JSON.stringify(published.candidates).toLowerCase(), /warning|clinical_effect|contraindicated during/);
 });
 
 test("a candidate pair is 'under review', not a warning and not an all-clear", async () => {
-  const out = await ix.checkInteractions(["linezolid", "sertraline"]);
+  const candidate = published.candidates[0];
+  const out = await ix.checkInteractions([candidate.a, candidate.b]);
   assert.equal(out.pairs.length, 1);
   const pair = out.pairs[0];
   assert.equal(pair.status, "under_review");
@@ -102,7 +118,8 @@ test("a candidate pair is 'under review', not a warning and not an all-clear", a
   assert.equal(pair.warning, undefined);
   assert.match(pair.note, /not an all-clear/i);
   assert.equal(out.summary.under_review, 1);
-  assert.equal(out.coverage.verified_pairs, 0);
+  assert.equal(out.coverage.published_pairs, published.records.length);
+  assert.deepEqual(out.coverage.by_source_kind, published.provenance.by_source_kind);
 });
 
 test("a pair outside the candidate set is 'not covered'", async () => {
