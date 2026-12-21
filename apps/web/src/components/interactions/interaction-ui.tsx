@@ -114,7 +114,7 @@ export function InteractionRecordCard({ record, title }: { record: InteractionRe
         {record.management && record.management !== record.clinical_effect ? <span dir="ltr" className="inline">{record.management} </span> : null}
         <span>{adviceFor(record.kind, t)}</span>
       </p>
-      {String(record.verification?.method || "").startsWith("summary") ? (
+      {record.source_kind === "written_from_row" ? (
         <p className="text-xs text-muted-foreground">
           {t(
             "This warning is written by MedS Hub from the label's table row. The label's own words are quoted below.",
