@@ -34,6 +34,7 @@ const batch2 = JSON.parse(readFileSync("/tmp/ixbuild/batch2.json", "utf8"));
 const batch3 = process.env.MSH_INCLUDE_BATCH3 === "1" && existsSync("/tmp/ixbuild/batch3.json")
   ? JSON.parse(readFileSync("/tmp/ixbuild/batch3.json", "utf8"))
   : { records: [] };
+const batch4 = process.env.MSH_INCLUDE_BATCH4 === "1" && existsSync("/tmp/ixbuild/batch4.json") ? JSON.parse(readFileSync("/tmp/ixbuild/batch4.json","utf8")) : { records: [] };
 const triage = JSON.parse(readFileSync(resolve(ROOT, "artifacts/interactions/triage-2026-12-21.json"), "utf8")).triage;
 const cands = JSON.parse(readFileSync(resolve(ROOT, "artifacts/interactions/candidates-149.json"), "utf8")).pairs;
 
@@ -87,7 +88,7 @@ for (const b of batch.records) {
 
 // Tranche 2: the label states the pair as a table row, so the warning is a summary written from that
 // row and the row itself is quoted verbatim underneath. The summary may only say what the row says.
-for (const b of [...batch2.records, ...batch3.records]) {
+for (const b of [...batch2.records, ...batch3.records, ...batch4.records]) {
   const a = { type: "medicine_ingredient", key: ingredientKey(b.a) };
   const bb = { type: "medicine_ingredient", key: ingredientKey(b.b) };
   if (!a.key || !bb.key) throw new Error(`ingredient key missing for ${b.a} + ${b.b}`);
@@ -96,8 +97,8 @@ for (const b of [...batch2.records, ...batch3.records]) {
     kind: "drug_drug",
     a,
     b: bb,
-    severity: SEVERITY_FIX[b.idx] || b.severity,
-    severity_basis: `label_row:${b.section || "drug_interactions"}`,
+    severity: b.severity_stated || "not_stated",
+    severity_basis: `label_row:${b.section || "drug_interactions"}${b.severity_stated ? "; stated in the row itself" : "; the label row does not assign a severity"}`,
     mechanism: null,
     clinical_effect: b.summary,
     management: null,
@@ -187,4 +188,4 @@ if (issues.length) {
   process.exit(1);
 }
 writeFileSync(OUT, `${JSON.stringify(dataset, null, 1)}\n`);
-console.log(`wrote ${records.length} records (${seed.length} label-verified seed + ${batch.records.length} label-sentence batch + ${batch2.records.length + batch3.records.length} row-summary batch); ${candidates.length} still under review; ${rejected.length} listed as not publishable`);
+console.log(`wrote ${records.length} records (${seed.length} label-verified seed + ${batch.records.length} label-sentence batch + ${batch2.records.length + batch3.records.length + batch4.records.length} row-summary batch); ${candidates.length} still under review; ${rejected.length} listed as not publishable`);
