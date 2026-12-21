@@ -234,8 +234,8 @@ export default function InteractionCheckerPage() {
           {result.hits.length > 0 ? (
             <p className="text-sm text-muted-foreground">
               {t(
-                "Each warning below is the medicine label's own sentence, with the label and its date.",
-                "كل تحذير أدناه هو نص نشرة الدواء نفسها، مع اسم النشرة وتاريخها.",
+                "Each warning below comes from the medicine label: either the label's own sentence, or a summary we wrote from the label's table row. The label's own words are quoted under each one, with the label and its date.",
+                "كل تحذير أدناه مستخرج من نشرة الدواء: إما جملة النشرة نفسها، وإما ملخص كتبناه من جدول النشرة. وكلمات النشرة نفسها منقولة تحت كل تحذير، مع اسم النشرة وتاريخها.",
               )}
             </p>
           ) : null}
