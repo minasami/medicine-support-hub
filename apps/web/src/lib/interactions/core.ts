@@ -133,7 +133,7 @@ export function buildIndex(dataset: InteractionDataset | null | undefined, opts:
 }
 
 function emptyBySeverity(): Record<Severity, InteractionHit[]> {
-  return { contraindicated: [], major: [], moderate: [], minor: [] };
+  return { contraindicated: [], major: [], moderate: [], minor: [], not_stated: [] };
 }
 
 /**
