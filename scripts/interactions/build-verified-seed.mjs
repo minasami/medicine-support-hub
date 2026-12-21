@@ -177,6 +177,8 @@ if (problems.length) {
   process.exit(1);
 }
 
+writeFileSync("/tmp/msh-seed-records.json", JSON.stringify(records, null, 1));
+
 const candidatesFile = JSON.parse(readFileSync(resolve(ROOT, "artifacts/interactions/candidates-149.json"), "utf8"));
 const candidates = candidatesFile.pairs.map((p) => {
   const a = ingredientKey(p.a);
