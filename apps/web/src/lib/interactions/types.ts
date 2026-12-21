@@ -24,10 +24,10 @@ export type InteractionKind =
   | "drug_condition"
   | "drug_lab";
 
-export type Severity = "contraindicated" | "major" | "moderate" | "minor";
+export type Severity = "contraindicated" | "major" | "moderate" | "minor" | "not_stated";
 
 /** Most severe first. */
-export const SEVERITY_ORDER: readonly Severity[] = ["contraindicated", "major", "moderate", "minor"];
+export const SEVERITY_ORDER: readonly Severity[] = ["contraindicated", "major", "moderate", "minor", "not_stated"];
 
 export type ReviewStatus = "pending_review" | "approved" | "rejected";
 
