@@ -110,7 +110,7 @@ for a candidate and `not_covered` for anything else):
 | Field | Meaning |
 | --- | --- |
 | `pairs[].status` | `interaction_found`, `under_review`, `not_covered`, or `same_ingredient` (two inputs resolving to one ingredient) |
-| `pairs[].severity` | `contraindicated`, `major`, `moderate`, `minor` — taken from the label's wording, and stated in the record's `severity_basis` |
+| `pairs[].severity` | `contraindicated`, `major`, `moderate`, `minor`, or `not_stated` — taken from the label's wording and stated in the record's `severity_basis`. `not_stated` means the record is a summary of a label table row and the row itself assigns no severity; it is never a guess at one. |
 | `pairs[].warning` | The label's own statement, as published in the verified set |
 | `pairs[].source_text` | The verbatim label text the record was built from |
 | `pairs[].source` | Which label, which section, its effective date, its DailyMed URL, and when the sentence was checked against it |
