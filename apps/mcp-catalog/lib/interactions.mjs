@@ -157,7 +157,23 @@ export async function loadInteractions(now = Date.now()) {
 }
 
 const pairKey = (a, b) => [a, b].sort().join("|");
+
+/**
+ * Which kind of record this is. A "label_sentence" record quotes the label's own sentence word for word;
+ * a "written_from_row" record is a MedS Hub summary of the label's table row, with that row quoted
+ * verbatim in source_excerpt. The kind is read off the record so it cannot drift from the text.
+ */
+const sourceKind = (r) =>
+  r.source_kind === "written_from_row" || String(r.verification?.method || "").startsWith("summary")
+    ? "written_from_row"
+    : "label_sentence";
 const displayName = (key) => String(key || "").replace(/_/g, " ");
+
+const kindCounts = (records) => {
+  const out = { label_sentence: 0, written_from_row: 0 };
+  for (const r of records || []) out[sourceKind(r)] += 1;
+  return out;
+};
 
 const isoDate = (yyyymmdd) => {
   const s = String(yyyymmdd || "");
@@ -281,6 +297,8 @@ export async function checkInteractions(inputs, { language = "en" } = {}) {
           status: "interaction_found",
           severity: record.severity,
           warning: record.clinical_effect,
+          source_kind: sourceKind(record),
+          summary_written_by: sourceKind(record) === "written_from_row" ? "medshub" : null,
           source_text: record.source_excerpt,
           source: {
             label: cite.title || null,
@@ -318,7 +336,8 @@ export async function checkInteractions(inputs, { language = "en" } = {}) {
       unresolved_inputs: unresolved.length,
     },
     coverage: {
-      verified_pairs: (dataset.records || []).length,
+      published_pairs: (dataset.records || []).length,
+      by_source_kind: kindCounts(dataset.records),
       review_queue: (dataset.candidates || []).length,
       review_state: dataset.review_state || "published",
       fully_reviewed_ingredients: (dataset.coverage?.medicine_ingredient || []).length,
@@ -345,6 +364,8 @@ export async function listVerifiedPairs() {
         b: r.b.key,
         severity: r.severity,
         warning: r.clinical_effect,
+        source_kind: sourceKind(r),
+        quoted_label_text: r.source_excerpt,
         label: cite.title || null,
         label_effective: isoDate(cite.effective),
         url: cite.url || null,
@@ -359,6 +380,8 @@ export async function listVerifiedPairs() {
   return {
     api_version: "1.0",
     count: rows.length,
+    by_source_kind: kindCounts(index.dataset.records),
+    provenance: index.dataset.provenance || null,
     review_state: index.dataset.review_state || "published",
     review_note: index.dataset.review_note || null,
     review_queue_count: queue.length,
