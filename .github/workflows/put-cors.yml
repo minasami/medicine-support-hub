@@ -1,0 +1,77 @@
+name: One-shot CORS fix
+
+# TEMPORARY. Applies the CORS fix for the two upload buckets, and exists only until it has run.
+#
+# Why: since the domain move on 18 Dec 2026 the site is served from medshub.tech, but both buckets only allowed
+# medicinesupport.app and the Amplify hostnames as upload origins. A browser on the live site therefore refused every
+# presigned PUT - prescription photos and company-claim proof documents alike - with "Failed to fetch", while the API
+# itself was healthy. The template now carries medshub.tech; this puts the same rules on the live buckets.
+#
+# Needs, and nothing more: a role the workflow can assume with s3:PutBucketCors on these two buckets, plus id-token:
+# write to assume it. It writes no object, reads no data, and touches nothing else. The CORS configuration is written
+# back from this file, and is the same list the template now declares.
+#
+# Delete this file and the grant as soon as the run is green.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: one-shot-cors
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  cors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Resolve the role
+        env:
+          ROLE: ${{ vars.MIGRATE_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ROLE}" ]; then echo "::error::Repository variable MIGRATE_ROLE_ARN is not set."; exit 1; fi
+          echo "AWS_ROLE_ARN=${ROLE}" >> "$GITHUB_ENV"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Write the two CORS documents
+        run: |
+          set -euo pipefail
+          cat > /tmp/rx-cors.json <<'JSON'
+          {"CORSRules":[{"AllowedOrigins":["https://medshub.tech","https://www.medshub.tech","https://medicinesupport.app","https://main.d3lqo1ub8r4z29.amplifyapp.com"],"AllowedMethods":["PUT"],"AllowedHeaders":["content-type"],"MaxAgeSeconds":300}]}
+          JSON
+          cat > /tmp/proof-cors.json <<'JSON'
+          {"CORSRules":[{"AllowedOrigins":["https://medshub.tech","https://www.medshub.tech","https://medicinesupport.app","https://main.d3lqo1ub8r4z29.amplifyapp.com","https://aws-phase1.d3lqo1ub8r4z29.amplifyapp.com"],"AllowedMethods":["PUT"],"AllowedHeaders":["content-type"],"MaxAgeSeconds":300}]}
+          JSON
+          jq . /tmp/rx-cors.json > /dev/null && jq . /tmp/proof-cors.json > /dev/null
+
+      - name: Apply to the prescription bucket
+        run: |
+          set -uo pipefail
+          if ! aws s3api put-bucket-cors --bucket meds-hub-rx-images-243894880675-us-east-1 \
+                 --cors-configuration file:///tmp/rx-cors.json 2> /tmp/err1.txt; then
+            echo "::error::put-bucket-cors on the rx bucket failed: $(head -c 400 /tmp/err1.txt | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "rx bucket CORS applied"
+
+      - name: Apply to the claim-proof bucket
+        run: |
+          set -uo pipefail
+          if ! aws s3api put-bucket-cors --bucket meds-hub-claim-proofs-243894880675-us-east-1 \
+                 --cors-configuration file:///tmp/proof-cors.json 2> /tmp/err2.txt; then
+            echo "::error::put-bucket-cors on the claim-proof bucket failed: $(head -c 400 /tmp/err2.txt | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "claim-proof bucket CORS applied"
