@@ -203,6 +203,10 @@ const seoByPath: Record<string, SeoDefinition> = {
     description:
       "Connect AI assistants to public MedS Hub medicine intelligence through the Model Context Protocol.",
   },
+"/interactions": {
+      title: "Drug Interaction Checker | MedS Hub",
+      description: "Check whether two or more medicines, foods, drinks, supplements or conditions are listed as interacting in official label text, with the label and its date quoted.",
+},
   "/categories": {
     title: "Therapeutic Categories and Medicine Classes | MedS Hub",
     description:
