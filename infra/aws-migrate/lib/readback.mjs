@@ -14,8 +14,11 @@ const RULES = [
   { kind: 'function', re: new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+${QNAME}`, 'gi') },
   { kind: 'view', re: new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?${QNAME}`, 'gi') },
   { kind: 'index', re: new RegExp(String.raw`\bcreate\s+(?:unique\s+)?index\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?(${ID})\s+on\s+${QNAME}`, 'gi'), onTable: true },
-  { kind: 'policy', re: new RegExp(String.raw`\bcreate\s+policy\s+(${ID})\s+on\s+${QNAME}`, 'gi'), policy: true },
-  { kind: 'policy', re: new RegExp(String.raw`\bdrop\s+policy\s+(?:if\s+exists\s+)?(${ID})\s+on\s+${QNAME}`, 'gi'), policy: true, dropped: true },
+  // (?![A-Za-z0-9_$'".]) after the table name: a migration that builds its statement in a string - 'CREATE POLICY owner_erase ON app.'
+  // || quote_ident(t) - would otherwise parse as a policy on a table called "app", and the runner would report an object
+  // missing that no database could ever hold. A real statement never has a quote directly after the table name.
+  { kind: 'policy', re: new RegExp(String.raw`\bcreate\s+policy\s+(${ID})\s+on\s+${QNAME}(?![A-Za-z0-9_$'".])`, 'gi'), policy: true },
+  { kind: 'policy', re: new RegExp(String.raw`\bdrop\s+policy\s+(?:if\s+exists\s+)?(${ID})\s+on\s+${QNAME}(?![A-Za-z0-9_$'".])`, 'gi'), policy: true, dropped: true },
 ];
 
 const unquote = (v) => v.trim().replace(/^"|"$/g, '').replace(/\s+/g, '');
