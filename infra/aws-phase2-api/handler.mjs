@@ -102,8 +102,11 @@ export const makeHandler = ({ pool, enabled = process.env.PHASE2_API_ENABLED ===
       if (!erase.configured) fail(503, 'Account deletion is not configured');
       const { subject } = identityFromEvent(event);
       step = 'images'; const images = await erase.deleteImages(subject);
+      // Company-claim proof documents are the same kind of object as prescription photos: once the claim row goes, nothing
+      // points at the file. Optional so an eraser without it (the tests' stub) still works.
+      step = 'proofs'; const proofs = erase.deleteProofs ? await erase.deleteProofs(subject) : 0;
       step = 'data'; const summary = await withSubject(pool, event, async db => (await db.query('SELECT app.delete_my_data() AS summary')).rows[0].summary);
-      return response(200, { data: { deleted: true, images, summary } });
+      return response(200, { data: { deleted: true, images, proofs, summary } });
     } catch (error) {
       if (error.status) return response(error.status, { error: error.message });
       console.error(JSON.stringify({ msg: 'phase2-api delete-account failed', step, code: error.code ?? error.name ?? null }));
