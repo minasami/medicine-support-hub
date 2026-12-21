@@ -90,14 +90,7 @@ jobs:
             echo "::error::update-function-code failed: $(head -c 400 /tmp/err.txt | tr '\n' ' ')"
             exit 1
           fi
-          if ! aws lambda wait function-updated --function-name "$FUNCTION_NAME" 2> /tmp/waiterr.txt; then
-            echo "::error::function-updated wait failed: $(head -c 400 /tmp/waiterr.txt | tr '\n' ' ')"
-            exit 1
-          fi
+          # No waiter and no get-function-configuration here on purpose: the temporary grant is lambda:UpdateFunctionCode
+          # alone, and widening it to read the function back would be a bigger grant than this push needs. The call's own
+          # response is the record: it names the function, the code size and the time AWS accepted the new code.
           jq '{FunctionName: .FunctionName, CodeSize: .CodeSize, LastModified: .LastModified, State: .State}' /tmp/update.json
-
-      - name: Read the deployed environment back
-        run: |
-          set -euo pipefail
-          aws lambda get-function-configuration --function-name "$FUNCTION_NAME" \
-            --query '{State: State, LastModified: LastModified, Env: Environment.Variables}' --output json
