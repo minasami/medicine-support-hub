@@ -89,7 +89,6 @@ function syncMedicinesQueryUrl(term: string, nextFilters: Filters = defaultFilte
 }
 
 export default function MedicinesEncyclopediaPage() {
-  useCanonicalIdMapPrefetch();
   const { t } = useLanguage();
   const { session, profile } = usePatientAuth();
   const { user } = useRole();
@@ -109,6 +108,8 @@ export default function MedicinesEncyclopediaPage() {
   const [filters, setFilters] = useState<Filters>(() => readFiltersFromWindow());
   const [filtersOpen, setFiltersOpen] = useState(() => countActiveFilters(readFiltersFromWindow()) > 0);
   const [items, setItems] = useState<MedicineListItem[]>([]);
+  // The map is only needed when a result is a static-dataset row; the offline catalog is all live_db.
+  useCanonicalIdMapPrefetch(items.some((item) => item.id_source !== "live_db"));
   const [companies, setCompanies] = useState<CompanyHit[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);

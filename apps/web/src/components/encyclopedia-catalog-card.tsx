@@ -90,7 +90,9 @@ export function EncyclopediaCatalogCard({
   showManufacturer: boolean;
   onAdminChanged?: (patch: Partial<CatalogCardModel>) => void;
 }) {
-  useCanonicalIdMapPrefetch();
+  // Only a row whose id_source is not live_db is resolved through the map (see monographHref).
+  // Fetching it for live rows downloaded 1.48 MB on every catalogue page view for nothing.
+  useCanonicalIdMapPrefetch(item.id_source !== "live_db");
   const { t, language } = useLanguage();
   const href = monographHref(item);
   const { primary, secondary } = localeMedicineNames(

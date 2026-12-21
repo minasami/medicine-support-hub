@@ -13,10 +13,8 @@ import {
 } from "@/lib/global-drug-search";
 import { encyclopediaSearchUrl } from "@/lib/catalog-links";
 import { useLanguage } from "@/lib/i18n";
-import { useCanonicalIdMapPrefetch } from "@/lib/use-canonical-id-map-prefetch";
 
 export default function MedicineWorldSearchPage() {
-  useCanonicalIdMapPrefetch();
   const { language } = useLanguage();
   const ar = language === "ar";
   const t = (en: string, arText: string) => (ar ? arText : en);
