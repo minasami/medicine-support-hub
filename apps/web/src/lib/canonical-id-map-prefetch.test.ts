@@ -27,7 +27,6 @@ const COMPONENTS_THAT_RENDER_PRODUCT_LINKS = [
   "apps/web/src/components/company-portfolio-filter-cta.tsx",
   "apps/web/src/pages/medicine-detail-page.tsx",
   "apps/web/src/pages/medicines-encyclopedia.tsx",
-  "apps/web/src/pages/medicine-world-search.tsx",
   "apps/web/src/pages/entity-detail.tsx",
   "apps/web/src/pages/eva-pharma-company.tsx",
   "apps/web/src/pages/admin-catalog-quality.tsx",
@@ -42,6 +41,29 @@ for (const rel of COMPONENTS_THAT_RENDER_PRODUCT_LINKS) {
     assert.match(src, /\n\s*useCanonicalIdMapPrefetch\(/);
   });
 }
+
+// /world-search renders external source links and a link to the encyclopedia search; it never
+// resolves a canonical id, so it must not pull the 1.48 MB map at all.
+test("the world search route never loads the canonical ID map", () => {
+  const src = read("apps/web/src/pages/medicine-world-search.tsx");
+  assert.doesNotMatch(src, /canonical-id-map/);
+  assert.doesNotMatch(src, /useCanonicalIdMapPrefetch/);
+});
+
+// A catalogue card resolves through the map only when the row is not live_db (see monographHref).
+// Live rows are every row of the published snapshot, so an unconditional prefetch bought nothing.
+test("the catalogue card asks for the map only for rows that are not live_db", () => {
+  const src = read("apps/web/src/components/encyclopedia-catalog-card.tsx");
+  assert.doesNotMatch(src, /useCanonicalIdMapPrefetch\(\)/);
+  assert.match(src, /useCanonicalIdMapPrefetch\(item\.id_source !== "live_db"\)/);
+});
+
+// Same rule at page level: the encyclopedia only needs the map when a result is not live_db.
+test("the encyclopedia page gates its prefetch on the rows it is showing", () => {
+  const src = read("apps/web/src/pages/medicines-encyclopedia.tsx");
+  assert.doesNotMatch(src, /useCanonicalIdMapPrefetch\(\)/);
+  assert.match(src, /useCanonicalIdMapPrefetch\(items\.some\(\(item\) => item\.id_source !== "live_db"\)\)/);
+});
 
 // The header search renders inside the layout on every route, so a mount-time
 // prefetch there would put the map straight back on every page. It has to wait
