@@ -262,3 +262,201 @@ test('affiliate API: the routes enforce the same rules through the handler', asy
     assert.equal(overview.settings.program_enabled, true);
   });
 });
+
+// The eleven affiliate routes, as the handler implements them, on the schema production runs.
+//
+// The API test above stops at migration 019, and that is how the product shipped a bug this file could not
+// see: production never granted app_api EXECUTE on app.affiliate_settings_row(), so every affiliate route
+// answered 403 {"error":"Access denied"} for weeks, for the owner's own admin account, while the suite was
+// green. 051 is that grant. 042 (the seven-argument app.affiliate_pay captured from production) is not
+// loaded here because it builds on 041, which needs the core schema these tests do not create; the handler
+// calls affiliate_pay with five arguments, which both the 018 and the 042 definitions accept.
+const PRODUCTION_MIGRATIONS = ['001-app-schema', '002-user-access', '004-rx-consents', '009-company-claims',
+  '010-supplier-orders', '011-pharmacy-stock-and-sales', '012-pharmacy-stock-read-grants',
+  '014-commission-rules', '015-commission-owner-write', '016-commission-defaults-by-category',
+  '017-commission-modes', '018-affiliate-program', '019-admin-user-email',
+  '051-grant-affiliate-settings-row-to-app-api'];
+
+test('affiliate API: every route answers for a signed-in user on the schema production runs', async t => {
+  const sql = new PGlite();
+  for (const f of PRODUCTION_MIGRATIONS) await sql.exec(await read(`../migrations/${f}.sql`));
+  await sql.exec(await read('./fixture.sql'));
+  await sql.exec(`
+    INSERT INTO app.supplier_profiles(company_slug, company_name, is_orderable) VALUES
+      ('acme-pharma','Acme Pharma',true),('beta-pharma','Beta Pharma',true),('gamma-pharma','Gamma Pharma',true);
+    INSERT INTO app.user_access(user_id, email, labels) VALUES ('patient-b','b@example.test','{}');
+  `);
+  const pool = { connect: async () => { await sql.exec('SET SESSION AUTHORIZATION app_api'); return { query: (q, p) => sql.query(q, p), release() {} }; } };
+  const admin = async q => { await sql.exec('SET SESSION AUTHORIZATION postgres'); try { return sql.query(q); } finally { await sql.exec('RESET SESSION AUTHORIZATION'); } };
+  const h = makeHandler({ pool, enabled: true });
+  const ev = (subject, routeKey, { body, path } = {}) => ({ routeKey, pathParameters: path, queryStringParameters: null,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    requestContext: { authorizer: subject ? { lambda: { authProvider: 'appwrite', authSubject: subject } } : undefined } });
+  const call = async (subject, routeKey, opts) => { const r = await h(ev(subject, routeKey, opts)); return { status: r.statusCode, body: JSON.parse(r.body) }; };
+  const data = r => r.body.data;
+
+  await t.test('the privilege production was missing is granted in this schema', async () => {
+    const ok = (await admin(`SELECT has_function_privilege('app_api','app.affiliate_settings_row()','EXECUTE') AS ok`)).rows[0].ok;
+    assert.equal(ok, true, 'app_api must execute app.affiliate_settings_row(): without migration 051 every affiliate route answers 403 "Access denied"');
+  });
+
+  await t.test('without that grant the route answers the generic text, and only then', async () => {
+    // Production's ACL carried 018's revoke and not its grant, so app_api could not execute
+    // app.affiliate_settings_row() and every affiliate route answered 403 {"error":"Access denied"}.
+    // That state is reproduced here on purpose: it pins the shape the owner actually saw, and it proves
+    // these routes depend on the grant rather than passing for some other reason.
+    const asOwner = async text => { await sql.exec('SET SESSION AUTHORIZATION postgres'); try { await sql.exec(text); } finally { await sql.exec('RESET SESSION AUTHORIZATION'); } };
+    await asOwner('REVOKE EXECUTE ON FUNCTION app.affiliate_settings_row() FROM app_api');
+    let r = await call('patient-b', 'GET /v2/affiliate/me');
+    assert.equal(r.status, 403, JSON.stringify(r.body));
+    assert.equal(r.body.error, 'Access denied', 'this is the exact text production answered');
+    await asOwner('GRANT EXECUTE ON FUNCTION app.affiliate_settings_row() TO app_api');
+    r = await call('patient-b', 'GET /v2/affiliate/me');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  });
+
+  await t.test('a signed-in user with no affiliate row gets an empty dashboard, not a refusal', async () => {
+    const r = await call('patient-b', 'GET /v2/affiliate/me');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const d = data(r);
+    assert.equal(d.partner, null);
+    assert.equal(d.balance, null);
+    assert.deepEqual([d.referrals.length, d.earnings.length, d.payouts.length], [0, 0, 0]);
+    assert.equal(d.settings.program_enabled, false, 'it ships off');
+    assert.equal(typeof d.settings.supplier_rate, 'number', 'the page formats a number, never a pg numeric string');
+  });
+
+  await t.test('no affiliate route answers with the generic permission text', async () => {
+    const routes = [
+      ['GET /v2/affiliate/me', {}],
+      ['POST /v2/affiliate/join', { body: { kind: 'person' } }],
+      ['PUT /v2/affiliate/me', { body: { payout_method: 'instapay', payout_reference: 'sweep@example.test' } }],
+      ['POST /v2/affiliate/attribute', { body: { code: 'ZZZZZZ', subject_type: 'supplier', subject_id: 'acme-pharma' } }],
+      ['GET /v2/admin/affiliates', {}],
+      ['PUT /v2/admin/affiliates/program', { body: { program_enabled: true } }],
+      ['PUT /v2/admin/affiliates/{partnerId}', { path: { partnerId: 'x' }, body: { status: 'paused' } }],
+      ['PATCH /v2/admin/affiliates/referrals/{referralId}', { path: { referralId: 'x' }, body: { decision: 'qualified' } }],
+      ['POST /v2/admin/affiliates/collections', { body: { source_type: 'supplier_order', source_id: 'x' } }],
+      ['POST /v2/admin/affiliates/collections/{collectionId}/reverse', { path: { collectionId: 'x' }, body: { reason: 'test' } }],
+      ['POST /v2/admin/affiliates/{partnerId}/payouts', { path: { partnerId: 'x' }, body: { amount_egp: 1, method: 'instapay', reference: 'x' } }],
+    ];
+    assert.equal(routes.length, 11, 'the eleven routes template.yaml declares');
+    for (const [route, opts] of routes) {
+      const r = await call('sweep-user', route, opts);
+      assert.notEqual(r.body.error, 'Access denied',
+        `${route} answered the generic permission text: a database privilege is missing (see 051)`);
+      assert.ok(r.body.data !== undefined || r.body.error !== undefined, `${route} answered neither data nor an error: ${JSON.stringify(r.body)}`);
+      assert.ok(r.status < 500, `${route} answered ${r.status}: ${JSON.stringify(r.body)}`);
+    }
+  });
+
+  await t.test('a user joins once and keeps their own payout details', async () => {
+    let r = await call('patient-b', 'POST /v2/affiliate/join', { body: { kind: 'person' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const code = data(r).code;
+    assert.match(code, /^[A-Z0-9]{6}$/);
+    r = await call('patient-b', 'POST /v2/affiliate/join', { body: { kind: 'person' } });
+    assert.equal(data(r).code, code, 'joining twice returns the same affiliate, never a second one');
+
+    r = await call('patient-b', 'PUT /v2/affiliate/me', { body: { payout_method: 'instapay', payout_reference: '01000000000' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(data(r).payout_method, 'instapay');
+    assert.equal(data(r).payout_reference, '01000000000');
+
+    r = await call('patient-b', 'PUT /v2/affiliate/me', { body: {} });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /Nothing to save/);
+
+    r = await call('nobody-yet', 'PUT /v2/affiliate/me', { body: { payout_method: 'instapay' } });
+    assert.equal(r.status, 404);
+    assert.match(r.body.error, /Join the program first/);
+  });
+
+  await t.test('switch it on, attribute, collect, then pay the balance out', async () => {
+    // The screen sends a percentage and the database stores the fraction.
+    let r = await call('patient-a', 'PUT /v2/admin/affiliates/program',
+      { body: { program_enabled: true, supplier_rate: 20, min_payout_egp: 0, hold_days: 0 } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(data(r).program_enabled, true);
+    assert.equal(data(r).supplier_rate, 0.2, '20 percent is stored as 0.2');
+
+    const code = (await admin(`SELECT code FROM app.affiliate_partners WHERE user_id='patient-b'`)).rows[0].code;
+    r = await call('patient-b', 'POST /v2/affiliate/attribute',
+      { body: { code, subject_type: 'supplier', subject_id: 'acme-pharma', subject_name: 'Acme Pharma' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(data(r).status, 'pending');
+
+    const order = (await admin(`INSERT INTO app.supplier_orders(company_slug,buyer_user_id,buyer_type,buyer_org_name,items_json,subtotal_egp,commission_rate,status)
+      VALUES ('acme-pharma','pharmacist-a','pharmacy','Pharmacy A','[]',10000,0.02,'delivered') RETURNING id`)).rows[0].id;
+    r = await call('patient-a', 'POST /v2/admin/affiliates/collections', { body: { source_type: 'supplier_order', source_id: order } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(Number(data(r).commission_egp), 200, '2% of a 10,000 order');
+    const collectionId = data(r).$id;
+
+    const mine = data(await call('patient-b', 'GET /v2/affiliate/me'));
+    assert.equal(mine.earnings.length, 1);
+    assert.equal(mine.earnings[0].amount_egp, 40, '20% of the 200 commission');
+    assert.equal(mine.balance.payable_egp, 40, 'hold_days is 0, so it is payable now');
+    const partnerId = mine.partner.$id;
+
+    r = await call('patient-a', 'POST /v2/admin/affiliates/{partnerId}/payouts',
+      { path: { partnerId }, body: { amount_egp: 40, method: 'instapay', reference: 'PAY-1' } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(Number(data(r).amount_egp), 40);
+
+    const after = data(await call('patient-b', 'GET /v2/affiliate/me'));
+    assert.equal(after.balance.paid_egp, 40);
+    assert.equal(after.payouts.length, 1);
+    assert.equal(after.payouts[0].amount_egp, 40);
+
+    // Nothing is payable now, and the database refuses rather than the handler.
+    r = await call('patient-a', 'POST /v2/admin/affiliates/{partnerId}/payouts',
+      { path: { partnerId }, body: { amount_egp: 10, method: 'instapay', reference: 'PAY-2' } });
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+
+    // A refunded commission cannot claw back money already paid out; it says to deduct it next time.
+    r = await call('patient-a', 'POST /v2/admin/affiliates/collections/{collectionId}/reverse',
+      { path: { collectionId }, body: { reason: 'order refunded' } });
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.match(r.body.error, /paid/i);
+  });
+
+  await t.test('the owner decides a referral, and a paused affiliate cannot claim', async () => {
+    const code = (await admin(`SELECT code FROM app.affiliate_partners WHERE user_id='patient-b'`)).rows[0].code;
+    let r = await call('patient-b', 'POST /v2/affiliate/attribute',
+      { body: { code, subject_type: 'supplier', subject_id: 'beta-pharma', subject_name: 'Beta Pharma' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const referralId = data(r).$id;
+
+    r = await call('patient-a', 'PATCH /v2/admin/affiliates/referrals/{referralId}',
+      { path: { referralId }, body: { decision: 'rejected', note: 'not a new customer' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(data(r).status, 'rejected');
+
+    const id = (await admin(`SELECT id FROM app.affiliate_partners WHERE user_id='patient-b'`)).rows[0].id;
+    r = await call('patient-a', 'PUT /v2/admin/affiliates/{partnerId}', { path: { partnerId: id }, body: { status: 'paused' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(data(r).status, 'paused');
+
+    r = await call('patient-b', 'POST /v2/affiliate/attribute',
+      { body: { code, subject_type: 'supplier', subject_id: 'gamma-pharma', subject_name: 'Gamma Pharma' } });
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.match(r.body.error, /not active/i, 'a paused affiliate stops earning');
+  });
+
+  await t.test('the owner screen gets the shapes its page reads', async () => {
+    const r = await call('patient-a', 'GET /v2/admin/affiliates');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const o = data(r);
+    assert.equal(typeof o.settings.program_enabled, 'boolean');
+    assert.equal(o.partners.length, 2, 'patient-b and the sweep user who joined');
+    assert.equal(typeof o.partners[0].accrued_egp, 'number');
+    assert.ok(o.partners.some(p => p.user_email === 'b@example.test'), 'the page names each affiliate by email');
+    assert.ok(o.collections.length >= 1);
+    assert.equal(typeof o.collections[0].commission_egp, 'number');
+    assert.equal(o.payouts.length, 1);
+    assert.equal(typeof o.payouts[0].amount_egp, 'number');
+    assert.ok(o.audit.length >= 3, 'switch on, collection, payout and the decision are all audited');
+    assert.ok(o.audit.some(a => a.actor_email === 'a@example.test'), 'the audit names the admin who acted');
+  });
+});
