@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_at": "2026-12-20T00:00:00.000Z",
+ "generated_at": "2026-12-21T06:31:32.309Z",
  "disclaimer": {
   "en": "Educational information from official sources, not medical advice. It does not cover every possible interaction. Always ask your pharmacist or doctor before starting, stopping or combining medicines, and never change a dose on your own.",
   "ar": "معلومات تثقيفية من مصادر رسمية وليست نصيحة طبية، ولا تغطي كل التفاعلات الممكنة. اسأل الصيدلي أو الطبيب دائمًا قبل بدء أي دواء أو إيقافه أو الجمع بين الأدوية، ولا تغيّر الجرعة بنفسك."
@@ -10,7 +10,7 @@
    "id": "openfda_label",
    "name": "openFDA Drug Label API (FDA SPL)",
    "url": "https://open.fda.gov/apis/drug/label/",
-   "license": "CC0 1.0 / public domain (US Government work); openFDA terms https://open.fda.gov/terms/",
+   "license": "CC0 1.0 / public domain (US Government work)",
    "commercial_use": "allowed",
    "used": true
   },
@@ -18,7 +18,7 @@
    "id": "dailymed",
    "name": "DailyMed (NLM) label pages — citation links",
    "url": "https://dailymed.nlm.nih.gov/",
-   "license": "Public domain label content (FDA SPL); NLM terms https://www.nlm.nih.gov/web_policies.html",
+   "license": "Public domain label content (FDA SPL)",
    "commercial_use": "allowed",
    "used": true
   }
@@ -26,1051 +26,2526 @@
  "coverage": {
   "medicine_ingredient": []
  },
- "records": [],
- "review_state": "awaiting_pharmacist_review",
- "review_note": "No interaction is published yet. Every pair below is a candidate from the review sheet; a pharmacist has not verified any of them. The site and the API therefore answer 'under review' for a candidate pair and 'not covered' for anything else, and never that a combination is safe.",
+ "records": [
+  {
+   "id": "drug_drug:medicine_ingredient:linezolid|medicine_ingredient:sertraline",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "linezolid"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "sertraline"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: 'contraindicated in patients taking MAOIs, including MAOIs such as linezolid'",
+   "mechanism": null,
+   "clinical_effect": "Sertraline hydrochloride is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+   "management": null,
+   "source_excerpt": "Sertraline hydrochloride is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=205ecf52-8138-44a7-ad9a-b3aa7f4fa11a",
+     "title": "SERTRALINE HYDROCHLORIDE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "205ecf52-8138-44a7-ad9a-b3aa7f4fa11a",
+     "effective": "20261207",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "205ecf52-8138-44a7-ad9a-b3aa7f4fa11a",
+    "label_effective": "20261207",
+    "label_name": "SERTRALINE HYDROCHLORIDE",
+    "claim_text": "Sertraline hydrochloride is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+    "row_text": null,
+    "excerpt": "Sertraline hydrochloride is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:linezolid|medicine_ingredient:venlafaxine",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "linezolid"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "venlafaxine"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: 'contraindicated in patients taking MAOIs, including MAOIs such as linezolid'",
+   "mechanism": null,
+   "clinical_effect": "Concomitant use of venlafaxine hydrochloride extended-release capsules is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+   "management": null,
+   "source_excerpt": "Concomitant use of venlafaxine hydrochloride extended-release capsules is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0c404290-2806-4756-bca3-2d639b400963",
+     "title": "Venlafaxine Hydrochloride — FDA label",
+     "section": "drug_interactions",
+     "set_id": "0c404290-2806-4756-bca3-2d639b400963",
+     "effective": "20261028",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "0c404290-2806-4756-bca3-2d639b400963",
+    "label_effective": "20261028",
+    "label_name": "Venlafaxine Hydrochloride",
+    "claim_text": "Concomitant use of venlafaxine hydrochloride extended-release capsules is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue.",
+    "row_text": null,
+    "excerpt": "Concomitant use of venlafaxine hydrochloride extended-release capsules is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:atomoxetine|medicine_ingredient:linezolid",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "atomoxetine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "linezolid"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: 'Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid'",
+   "mechanism": null,
+   "clinical_effect": "Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue, or in patients who stopped an MAOI within 14 days.",
+   "management": null,
+   "source_excerpt": "Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue, or in patients who stopped an MAOI within 14 days.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=35b42f0c-a183-478b-bced-652dc12b33ec",
+     "title": "Atomoxetine — FDA label",
+     "section": "drug_interactions",
+     "set_id": "35b42f0c-a183-478b-bced-652dc12b33ec",
+     "effective": "20261203",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "35b42f0c-a183-478b-bced-652dc12b33ec",
+    "label_effective": "20261203",
+    "label_name": "Atomoxetine",
+    "claim_text": "Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue, or in patients who stopped an MAOI within 14 days.",
+    "row_text": null,
+    "excerpt": "Atomoxetine is contraindicated in patients taking MAOIs, including MAOIs such as linezolid or intravenous methylene blue, or in patients who stopped an MAOI within 14 days."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:colchicine|medicine_ingredient:itraconazole",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "colchicine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: 'Patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Colchicine — patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Colchicine — patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment.",
+    "row_text": "Patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment",
+    "excerpt": "Patients with renal or hepatic impairment: Contraindicated during and 2 weeks after itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:colchicine|medicine_ingredient:ketoconazole",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "colchicine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "ketoconazole"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: colchicine named in 'the following other drugs are contraindicated with ketoconazole tablets'",
+   "mechanism": null,
+   "clinical_effect": "The following other drugs are contraindicated with ketoconazole tablets: methadone, disopyramide, dronedarone, ergot alkaloids such as dihydroergotamine, ergometrine, ergotamine, methylergometrine, irinotecan, lurasidone, oral midazolam, alprazolam, triazolam, felodipine, nisoldipine, ranolazine, tolvaptan, eplerenone, lovastatin, simvastatin and colchicine.",
+   "management": null,
+   "source_excerpt": "the following other drugs are contraindicated with ketoconazole tablets: methadone, disopyramide, dronedarone, ergot alkaloids such as dihydroergotamine, ergometrine, ergotamine, methylergometrine, irinotecan, lurasidone, oral midazolam, alprazolam, triazolam, felodipine, nisoldipine, ranolazine, tolvaptan, eplerenone, lovastatin, simvastatin and colchicine.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1d598696-c6f3-4b7c-ad73-949d2089df35",
+     "title": "KETOCONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "1d598696-c6f3-4b7c-ad73-949d2089df35",
+     "effective": "20260810",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "1d598696-c6f3-4b7c-ad73-949d2089df35",
+    "label_effective": "20260810",
+    "label_name": "KETOCONAZOLE",
+    "claim_text": "The following other drugs are contraindicated with ketoconazole tablets: methadone, disopyramide, dronedarone, ergot alkaloids such as dihydroergotamine, ergometrine, ergotamine, methylergometrine, irinotecan, lurasidone, oral midazolam, alprazolam, triazolam, felodipine, nisoldipine, ranolazine, tolvaptan, eplerenone, lovastatin, simvastatin and colchicine.",
+    "row_text": null,
+    "excerpt": "the following other drugs are contraindicated with ketoconazole tablets: methadone, disopyramide, dronedarone, ergot alkaloids such as dihydroergotamine, ergometrine, ergotamine, methylergometrine, irinotecan, lurasidone, oral midazolam, alprazolam, triazolam, felodipine, nisoldipine, ranolazine, tolvaptan, eplerenone, lovastatin, simvastatin and colchicine."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:ivabradine",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "ivabradine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "contraindicated",
+   "severity_basis": "label section drug_interactions: ivabradine row, 'Contraindicated during and 2 weeks after itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Ivabradine — contraindicated during and 2 weeks after itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Contraindicated during and 2 weeks after itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Ivabradine — contraindicated during and 2 weeks after itraconazole treatment.",
+    "row_text": "Contraindicated during and 2 weeks after itraconazole treatment",
+    "excerpt": "Contraindicated during and 2 weeks after itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:niacin|medicine_ingredient:simvastatin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "niacin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "simvastatin"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Cases of myopathy and rhabdomyolysis have been observed'",
+   "mechanism": null,
+   "clinical_effect": "Cases of myopathy and rhabdomyolysis have been observed with concomitant use of lipid modifying dosages of niacin-containing products (≥1 gram/day niacin) with simvastatin.",
+   "management": null,
+   "source_excerpt": "Cases of myopathy and rhabdomyolysis have been observed with concomitant use of lipid modifying dosages of niacin-containing products (≥1 gram/day niacin) with simvastatin.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3f6fad0b-0278-433f-86db-761b673a5803",
+     "title": "SIMVASTATIN — FDA label",
+     "section": "drug_interactions",
+     "set_id": "3f6fad0b-0278-433f-86db-761b673a5803",
+     "effective": "20260831",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "3f6fad0b-0278-433f-86db-761b673a5803",
+    "label_effective": "20260831",
+    "label_name": "SIMVASTATIN",
+    "claim_text": "Cases of myopathy and rhabdomyolysis have been observed with concomitant use of lipid modifying dosages of niacin-containing products (≥1 gram/day niacin) with simvastatin.",
+    "row_text": null,
+    "excerpt": "Cases of myopathy and rhabdomyolysis have been observed with concomitant use of lipid modifying dosages of niacin-containing products (≥1 gram/day niacin) with simvastatin."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:clopidogrel|medicine_ingredient:repaglinide",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "clopidogrel"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "repaglinide"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Avoid concomitant use of repaglinide with clopidogrel'",
+   "mechanism": null,
+   "clinical_effect": "Clopidogrel increased repaglinide exposures by 3.9 to 5.1 fold.",
+   "management": null,
+   "source_excerpt": "Clopidogrel increased repaglinide exposures by 3.9 to 5.1 fold [see Clinical Pharmacology (12.3) ] Intervention: Avoid concomitant use of repaglinide with clopidogrel.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=6ae28683-28cc-408e-90f9-6a3dddfc668d",
+     "title": "Repaglinide — FDA label",
+     "section": "drug_interactions",
+     "set_id": "6ae28683-28cc-408e-90f9-6a3dddfc668d",
+     "effective": "20251104",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "6ae28683-28cc-408e-90f9-6a3dddfc668d",
+    "label_effective": "20251104",
+    "label_name": "Repaglinide",
+    "claim_text": "Clopidogrel increased repaglinide exposures by 3.9 to 5.1 fold.",
+    "row_text": null,
+    "excerpt": "Clopidogrel increased repaglinide exposures by 3.9 to 5.1 fold [see Clinical Pharmacology (12.3) ] Intervention: Avoid concomitant use of repaglinide with clopidogrel."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:tacrolimus|medicine_ingredient:verapamil",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "tacrolimus"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "verapamil"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: verapamil named among mild or moderate CYP3A inhibitors that 'May increase tacrolimus whole blood trough concentrations'",
+   "mechanism": null,
+   "clinical_effect": "May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+   "management": null,
+   "source_excerpt": "Mild or Moderate CYP3A Inhibitors: Clotrimazole, antibiotics (e.g., erythromycin, fluconazole), calcium channel blockers (e.g., verapamil, diltiazem, nifedipine, nicardipine), amiodarone, danazol, ethinyl estradiol, cimetidine, lansoprazole and omeprazole May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+     "title": "Tacrolimus — FDA label",
+     "section": "drug_interactions",
+     "set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+     "effective": "20261130",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+    "label_effective": "20261130",
+    "label_name": "Tacrolimus",
+    "claim_text": "May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+    "row_text": null,
+    "excerpt": "Mild or Moderate CYP3A Inhibitors: Clotrimazole, antibiotics (e.g., erythromycin, fluconazole), calcium channel blockers (e.g., verapamil, diltiazem, nifedipine, nicardipine), amiodarone, danazol, ethinyl estradiol, cimetidine, lansoprazole and omeprazole May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation)."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:phenytoin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "phenytoin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: phenytoin row, 'Not recommended 2 weeks before and during itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Phenytoin — not recommended 2 weeks before and during itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Not recommended 2 weeks before and during itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Phenytoin — not recommended 2 weeks before and during itraconazole treatment.",
+    "row_text": "Not recommended 2 weeks before and during itraconazole treatment",
+    "excerpt": "Not recommended 2 weeks before and during itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fentanyl|medicine_ingredient:itraconazole",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "fentanyl"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: fentanyl row, 'Not recommended during and 2 weeks after itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Fentanyl — not recommended during and 2 weeks after itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Not recommended during and 2 weeks after itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Fentanyl — not recommended during and 2 weeks after itraconazole treatment.",
+    "row_text": "Not recommended during and 2 weeks after itraconazole treatment",
+    "excerpt": "Not recommended during and 2 weeks after itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ivabradine|medicine_ingredient:verapamil",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "ivabradine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "verapamil"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Avoid concomitant use of ivabradine and verapamil'",
+   "mechanism": null,
+   "clinical_effect": "Avoid concomitant use of ivabradine and verapamil.",
+   "management": null,
+   "source_excerpt": "Avoid concomitant use of ivabradine and verapamil.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=18f6d349-8c5c-4443-ac65-16bf6619ecdc",
+     "title": "Verapamil Hydrochloride — FDA label",
+     "section": "drug_interactions",
+     "set_id": "18f6d349-8c5c-4443-ac65-16bf6619ecdc",
+     "effective": "20261203",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "18f6d349-8c5c-4443-ac65-16bf6619ecdc",
+    "label_effective": "20261203",
+    "label_name": "Verapamil Hydrochloride",
+    "claim_text": "Avoid concomitant use of ivabradine and verapamil.",
+    "row_text": null,
+    "excerpt": "Avoid concomitant use of ivabradine and verapamil."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:levothyroxine|medicine_ingredient:orlistat",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "levothyroxine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "orlistat"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Levothyroxine: Avoid simultaneous coadministration'",
+   "mechanism": null,
+   "clinical_effect": "Levothyroxine — avoid simultaneous coadministration with XENICAL.",
+   "management": null,
+   "source_excerpt": "Avoid simultaneous coadministration with XENICAL",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=6240792b-9224-2d10-e053-2a91aa0a2c3e",
+     "title": "Xenical — FDA label",
+     "section": "drug_interactions",
+     "set_id": "6240792b-9224-2d10-e053-2a91aa0a2c3e",
+     "effective": "20260930",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "6240792b-9224-2d10-e053-2a91aa0a2c3e",
+    "label_effective": "20260930",
+    "label_name": "Xenical",
+    "claim_text": "Levothyroxine — avoid simultaneous coadministration with XENICAL.",
+    "row_text": "Avoid simultaneous coadministration with XENICAL",
+    "excerpt": "Avoid simultaneous coadministration with XENICAL"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:colchicine|medicine_ingredient:verapamil",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "colchicine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "verapamil"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'should be avoided due to the potential for serious and life-threatening toxicity'",
+   "mechanism": null,
+   "clinical_effect": "The concomitant use of colchicine capsules and CYP3A4 inhibitors (e.g., clarithromycin, ketoconazole, grapefruit juice, erythromycin, verapamil, etc.) should be avoided due to the potential for serious and life-threatening toxicity.",
+   "management": null,
+   "source_excerpt": "The concomitant use of colchicine capsules and CYP3A4 inhibitors (e.g., clarithromycin, ketoconazole, grapefruit juice, erythromycin, verapamil, etc.) should be avoided due to the potential for serious and life-threatening toxicity.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=4cdda5d9-e13b-4ed6-8787-8342314dfe89",
+     "title": "Colchicine — FDA label",
+     "section": "drug_interactions",
+     "set_id": "4cdda5d9-e13b-4ed6-8787-8342314dfe89",
+     "effective": "20261211",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "4cdda5d9-e13b-4ed6-8787-8342314dfe89",
+    "label_effective": "20261211",
+    "label_name": "Colchicine",
+    "claim_text": "The concomitant use of colchicine capsules and CYP3A4 inhibitors (e.g., clarithromycin, ketoconazole, grapefruit juice, erythromycin, verapamil, etc.) should be avoided due to the potential for serious and life-threatening toxicity.",
+    "row_text": null,
+    "excerpt": "The concomitant use of colchicine capsules and CYP3A4 inhibitors (e.g., clarithromycin, ketoconazole, grapefruit juice, erythromycin, verapamil, etc.) should be avoided due to the potential for serious and life-threatening toxicity."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:furosemide|medicine_ingredient:tobramycin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "furosemide"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tobramycin"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'is not recommended due to possible enhancement of aminoglycoside toxicity'",
+   "mechanism": null,
+   "clinical_effect": "Concomitant administration with ethacrynic acid, furosemide, urea, or intravenous mannitol is not recommended due to possible enhancement of aminoglycoside toxicity.",
+   "management": null,
+   "source_excerpt": "Concurrent and/or sequential use of tobramycin inhalation solution with other drugs with neurotoxic, nephrotoxic, or ototoxic potential should be avoided ( 7.1 ) Concomitant administration with ethacrynic acid, furosemide, urea, or intravenous mannitol is not recommended due to possible enhancement of aminoglycoside toxicity.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5563e8af-c6c9-42a2-974d-7d364a47f00a",
+     "title": "TOBRAMYCIN — FDA label",
+     "section": "drug_interactions",
+     "set_id": "5563e8af-c6c9-42a2-974d-7d364a47f00a",
+     "effective": "20260729",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "5563e8af-c6c9-42a2-974d-7d364a47f00a",
+    "label_effective": "20260729",
+    "label_name": "TOBRAMYCIN",
+    "claim_text": "Concomitant administration with ethacrynic acid, furosemide, urea, or intravenous mannitol is not recommended due to possible enhancement of aminoglycoside toxicity.",
+    "row_text": null,
+    "excerpt": "Concurrent and/or sequential use of tobramycin inhalation solution with other drugs with neurotoxic, nephrotoxic, or ototoxic potential should be avoided ( 7.1 ) Concomitant administration with ethacrynic acid, furosemide, urea, or intravenous mannitol is not recommended due to possible enhancement of aminoglycoside toxicity."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lansoprazole|medicine_ingredient:tacrolimus",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "lansoprazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tacrolimus"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: lansoprazole named among mild or moderate CYP3A inhibitors that 'May increase tacrolimus whole blood trough concentrations'",
+   "mechanism": null,
+   "clinical_effect": "May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+   "management": null,
+   "source_excerpt": "Mild or Moderate CYP3A Inhibitors: Clotrimazole, antibiotics (e.g., erythromycin, fluconazole), calcium channel blockers (e.g., verapamil, diltiazem, nifedipine, nicardipine), amiodarone, danazol, ethinyl estradiol, cimetidine, lansoprazole and omeprazole May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+     "title": "Tacrolimus — FDA label",
+     "section": "drug_interactions",
+     "set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+     "effective": "20261130",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
+    "label_effective": "20261130",
+    "label_name": "Tacrolimus",
+    "claim_text": "May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation).",
+    "row_text": null,
+    "excerpt": "Mild or Moderate CYP3A Inhibitors: Clotrimazole, antibiotics (e.g., erythromycin, fluconazole), calcium channel blockers (e.g., verapamil, diltiazem, nifedipine, nicardipine), amiodarone, danazol, ethinyl estradiol, cimetidine, lansoprazole and omeprazole May increase tacrolimus whole blood trough concentrations and increase the risk of serious adverse reactions (e.g., neurotoxicity, QT prolongation)."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:itraconazole|medicine_ingredient:tamsulosin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "tamsulosin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "itraconazole"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: tamsulosin row, 'Not recommended during and 2 weeks after itraconazole treatment'",
+   "mechanism": null,
+   "clinical_effect": "Tamsulosin — not recommended during and 2 weeks after itraconazole treatment.",
+   "management": null,
+   "source_excerpt": "Not recommended during and 2 weeks after itraconazole treatment",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "title": "ITRACONAZOLE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+     "effective": "20260917",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label table row, row text verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
+    "label_effective": "20260917",
+    "label_name": "ITRACONAZOLE",
+    "claim_text": "Tamsulosin — not recommended during and 2 weeks after itraconazole treatment.",
+    "row_text": "Not recommended during and 2 weeks after itraconazole treatment",
+    "excerpt": "Not recommended during and 2 weeks after itraconazole treatment"
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:tranexamic_acid|medicine_ingredient:tretinoin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "tranexamic_acid"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tretinoin"
+   },
+   "severity": "major",
+   "severity_basis": "label section drug_interactions: 'Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid'",
+   "mechanism": null,
+   "clinical_effect": "Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid for remission induction because of possible exacerbation of the procoagulant effect of all-trans retinoic acid.",
+   "management": null,
+   "source_excerpt": "Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid for remission induction because of possible exacerbation of the procoagulant effect of all-trans retinoic acid.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=40e3e10f-a787-42f2-a2c0-0ce2cb1ab916",
+     "title": "Tranexamic Acid — FDA label",
+     "section": "drug_interactions",
+     "set_id": "40e3e10f-a787-42f2-a2c0-0ce2cb1ab916",
+     "effective": "20261031",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-20",
+    "label_set_id": "40e3e10f-a787-42f2-a2c0-0ce2cb1ab916",
+    "label_effective": "20261031",
+    "label_name": "Tranexamic Acid",
+    "claim_text": "Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid for remission induction because of possible exacerbation of the procoagulant effect of all-trans retinoic acid.",
+    "row_text": null,
+    "excerpt": "Tranexamic acid is not recommended in patients with acute promyelocytic leukemia taking all-trans retinoic acid for remission induction because of possible exacerbation of the procoagulant effect of all-trans retinoic acid."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:iron|medicine_ingredient:levofloxacin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "iron"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "levofloxacin"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Tablets with antacids containing magnesium, aluminum, as well as sucralfate, metal cations such as iron, and multivitamin preparations with zinc or didanosine may substantially interfere with the gastrointestinal absorption of levofloxacin, resulting in systemic levels considerably lower than desire.",
+   "management": null,
+   "source_excerpt": "Tablets with antacids containing magnesium, aluminum, as well as sucralfate, metal cations such as iron, and multivitamin preparations with zinc or didanosine may substantially interfere with the gastrointestinal absorption of levofloxacin, resulting in systemic levels considerably lower than desire.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=46a3c619-b2a3-3f28-e063-6394a90a2309",
+     "title": "Levofloxacin — FDA label",
+     "section": "drug_interactions",
+     "set_id": "46a3c619-b2a3-3f28-e063-6394a90a2309",
+     "effective": "20261029",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "46a3c619-b2a3-3f28-e063-6394a90a2309",
+    "label_effective": "20261029",
+    "label_name": "Levofloxacin",
+    "claim_text": "Tablets with antacids containing magnesium, aluminum, as well as sucralfate, metal cations such as iron, and multivitamin preparations with zinc or didanosine may substantially interfere with the gastrointestinal absorption of levofloxacin, resulting in systemic levels considerably lower than desire.",
+    "excerpt": "Tablets with antacids containing magnesium, aluminum, as well as sucralfate, metal cations such as iron, and multivitamin preparations with zinc or didanosine may substantially interfere with the gastrointestinal absorption of levofloxacin, resulting in systemic levels considerably lower than desire."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ondansetron|medicine_ingredient:tramadol",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "ondansetron"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tramadol"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Monitor patients to ensure adequate pain control when ondansetron is administered with tramadol.",
+   "management": null,
+   "source_excerpt": "Monitor patients to ensure adequate pain control when ondansetron is administered with tramadol.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=18063a64-a4c0-4bad-911b-00df5c7bb65d",
+     "title": "Ondansetron — FDA label",
+     "section": "drug_interactions",
+     "set_id": "18063a64-a4c0-4bad-911b-00df5c7bb65d",
+     "effective": "20261209",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "18063a64-a4c0-4bad-911b-00df5c7bb65d",
+    "label_effective": "20261209",
+    "label_name": "Ondansetron",
+    "claim_text": "Monitor patients to ensure adequate pain control when ondansetron is administered with tramadol.",
+    "excerpt": "Monitor patients to ensure adequate pain control when ondansetron is administered with tramadol."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:alprazolam|medicine_ingredient:fluoxetine",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "alprazolam"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "fluoxetine"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions; corrected from contraindicated on review",
+   "mechanism": null,
+   "clinical_effect": "Coadministration of alprazolam and fluoxetine has resulted in increased alprazolam plasma concentrations and in further psychomotor performance decrement due to increased alprazolam levels.",
+   "management": null,
+   "source_excerpt": "Coadministration of alprazolam and fluoxetine has resulted in increased alprazolam plasma concentrations and in further psychomotor performance decrement due to increased alprazolam levels.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=24926986-7552-4f1a-8366-f035bbd07104",
+     "title": "Fluoxetine — FDA label",
+     "section": "drug_interactions",
+     "set_id": "24926986-7552-4f1a-8366-f035bbd07104",
+     "effective": "20260717",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "24926986-7552-4f1a-8366-f035bbd07104",
+    "label_effective": "20260717",
+    "label_name": "Fluoxetine",
+    "claim_text": "Coadministration of alprazolam and fluoxetine has resulted in increased alprazolam plasma concentrations and in further psychomotor performance decrement due to increased alprazolam levels.",
+    "excerpt": "Coadministration of alprazolam and fluoxetine has resulted in increased alprazolam plasma concentrations and in further psychomotor performance decrement due to increased alprazolam levels."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:mannitol|medicine_ingredient:tobramycin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "mannitol"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tobramycin"
+   },
+   "severity": "major",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Tobramycin inhalation solution should not be administered concomitantly with ethacrynic acid, furosemide, urea, or intravenous mannitol.",
+   "management": null,
+   "source_excerpt": "Tobramycin inhalation solution should not be administered concomitantly with ethacrynic acid, furosemide, urea, or intravenous mannitol.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5563e8af-c6c9-42a2-974d-7d364a47f00a",
+     "title": "TOBRAMYCIN — FDA label",
+     "section": "drug_interactions",
+     "set_id": "5563e8af-c6c9-42a2-974d-7d364a47f00a",
+     "effective": "20260729",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "5563e8af-c6c9-42a2-974d-7d364a47f00a",
+    "label_effective": "20260729",
+    "label_name": "TOBRAMYCIN",
+    "claim_text": "Tobramycin inhalation solution should not be administered concomitantly with ethacrynic acid, furosemide, urea, or intravenous mannitol.",
+    "excerpt": "Tobramycin inhalation solution should not be administered concomitantly with ethacrynic acid, furosemide, urea, or intravenous mannitol."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aspirin|medicine_ingredient:valproate",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "aspirin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "valproate"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Valproate free fraction was increased 4-fold in the presence of aspirin compared to valproate alone.",
+   "management": null,
+   "source_excerpt": "Valproate free fraction was increased 4-fold in the presence of aspirin compared to valproate alone.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8d5fc1c1-d3c0-497e-971b-6c4dba9a3fad",
+     "title": "Valproate Sodium — FDA label",
+     "section": "drug_interactions",
+     "set_id": "8d5fc1c1-d3c0-497e-971b-6c4dba9a3fad",
+     "effective": "20260312",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "8d5fc1c1-d3c0-497e-971b-6c4dba9a3fad",
+    "label_effective": "20260312",
+    "label_name": "Valproate Sodium",
+    "claim_text": "Valproate free fraction was increased 4-fold in the presence of aspirin compared to valproate alone.",
+    "excerpt": "Valproate free fraction was increased 4-fold in the presence of aspirin compared to valproate alone."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:aspirin|medicine_ingredient:venlafaxine",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "aspirin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "venlafaxine"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:warnings_and_cautions",
+   "mechanism": null,
+   "clinical_effect": "Patients should be cautioned about the increased risk of bleeding associated with the concomitant use of venlafaxine extended-release tablets and NSAIDs, aspirin, or other drugs that affect coagulation.",
+   "management": null,
+   "source_excerpt": "Patients should be cautioned about the increased risk of bleeding associated with the concomitant use of venlafaxine extended-release tablets and NSAIDs, aspirin, or other drugs that affect coagulation.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1ce5786e-22e6-4afa-8052-6eababc6aa4e",
+     "title": "Venlafaxine — FDA label",
+     "section": "warnings_and_cautions",
+     "set_id": "1ce5786e-22e6-4afa-8052-6eababc6aa4e",
+     "effective": "20261208",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "1ce5786e-22e6-4afa-8052-6eababc6aa4e",
+    "label_effective": "20261208",
+    "label_name": "Venlafaxine",
+    "claim_text": "Patients should be cautioned about the increased risk of bleeding associated with the concomitant use of venlafaxine extended-release tablets and NSAIDs, aspirin, or other drugs that affect coagulation.",
+    "excerpt": "Patients should be cautioned about the increased risk of bleeding associated with the concomitant use of venlafaxine extended-release tablets and NSAIDs, aspirin, or other drugs that affect coagulation."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carbamazepine|medicine_ingredient:cefixime",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "carbamazepine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "cefixime"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Elevated carbamazepine levels have been reported in postmarketing experience when cefixime is administered concomitantly.",
+   "management": null,
+   "source_excerpt": "Elevated carbamazepine levels have been reported in postmarketing experience when cefixime is administered concomitantly.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=a5128554-118a-4d8e-8425-c0000037c59d",
+     "title": "Cefixime — FDA label",
+     "section": "drug_interactions",
+     "set_id": "a5128554-118a-4d8e-8425-c0000037c59d",
+     "effective": "20261208",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "a5128554-118a-4d8e-8425-c0000037c59d",
+    "label_effective": "20261208",
+    "label_name": "Cefixime",
+    "claim_text": "Elevated carbamazepine levels have been reported in postmarketing experience when cefixime is administered concomitantly.",
+    "excerpt": "Elevated carbamazepine levels have been reported in postmarketing experience when cefixime is administered concomitantly."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carbamazepine|medicine_ingredient:valproate",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "carbamazepine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "valproate"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Monitor concentrations of valproate when carbamazepine is introduced or withdrawn in patients using valproic acid.",
+   "management": null,
+   "source_excerpt": "Monitor concentrations of valproate when carbamazepine is introduced or withdrawn in patients using valproic acid.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=40bf2923-24b1-4af1-8d20-03cf06b455a5",
+     "title": "Carbamazepine — FDA label",
+     "section": "drug_interactions",
+     "set_id": "40bf2923-24b1-4af1-8d20-03cf06b455a5",
+     "effective": "20260928",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "40bf2923-24b1-4af1-8d20-03cf06b455a5",
+    "label_effective": "20260928",
+    "label_name": "Carbamazepine",
+    "claim_text": "Monitor concentrations of valproate when carbamazepine is introduced or withdrawn in patients using valproic acid.",
+    "excerpt": "Monitor concentrations of valproate when carbamazepine is introduced or withdrawn in patients using valproic acid."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carvedilol|medicine_ingredient:fluoxetine",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "carvedilol"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "fluoxetine"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Interactions of carvedilol with potent inhibitors of CYP2D6 isoenzyme (such as quinidine, fluoxetine, paroxetine, and propafenone) have not been studied, but these drugs would be expected to increase blood levels of the R(+) enantiomer of carvedilo.",
+   "management": null,
+   "source_excerpt": "Interactions of carvedilol with potent inhibitors of CYP2D6 isoenzyme (such as quinidine, fluoxetine, paroxetine, and propafenone) have not been studied, but these drugs would be expected to increase blood levels of the R(+) enantiomer of carvedilo.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=08aa41bb-38a1-4679-8236-04942538d4d6",
+     "title": "Carvedilol — FDA label",
+     "section": "drug_interactions",
+     "set_id": "08aa41bb-38a1-4679-8236-04942538d4d6",
+     "effective": "20261119",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "08aa41bb-38a1-4679-8236-04942538d4d6",
+    "label_effective": "20261119",
+    "label_name": "Carvedilol",
+    "claim_text": "Interactions of carvedilol with potent inhibitors of CYP2D6 isoenzyme (such as quinidine, fluoxetine, paroxetine, and propafenone) have not been studied, but these drugs would be expected to increase blood levels of the R(+) enantiomer of carvedilo.",
+    "excerpt": "Interactions of carvedilol with potent inhibitors of CYP2D6 isoenzyme (such as quinidine, fluoxetine, paroxetine, and propafenone) have not been studied, but these drugs would be expected to increase blood levels of the R(+) enantiomer of carvedilo."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:fluoxetine|medicine_ingredient:nebivolol",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "fluoxetine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "nebivolol"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Use caution when nebivolol is co-administered with CYP2D6 inhibitors (quinidine, propafenone, fluoxetine, paroxetine, etc.) [see Clinical Pharmacology ( 12.5 )].",
+   "management": null,
+   "source_excerpt": "Use caution when nebivolol is co-administered with CYP2D6 inhibitors (quinidine, propafenone, fluoxetine, paroxetine, etc.) [see Clinical Pharmacology ( 12.5 )].",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3ebcc539-efe0-4545-bd83-37c20de7efb0",
+     "title": "Nebivolol — FDA label",
+     "section": "drug_interactions",
+     "set_id": "3ebcc539-efe0-4545-bd83-37c20de7efb0",
+     "effective": "20261204",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "3ebcc539-efe0-4545-bd83-37c20de7efb0",
+    "label_effective": "20261204",
+    "label_name": "Nebivolol",
+    "claim_text": "Use caution when nebivolol is co-administered with CYP2D6 inhibitors (quinidine, propafenone, fluoxetine, paroxetine, etc.) [see Clinical Pharmacology ( 12.5 )].",
+    "excerpt": "Use caution when nebivolol is co-administered with CYP2D6 inhibitors (quinidine, propafenone, fluoxetine, paroxetine, etc.) [see Clinical Pharmacology ( 12.5 )]."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:paclitaxel|medicine_ingredient:repaglinide",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "paclitaxel"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "repaglinide"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Caution should also be exercised when paclitaxel is concomitantly administered with known substrates (e.g., repaglinide and rosiglitazone), inhibitors (e.g., gemfibrozil), and inducers (e.g., rifampin) of CYP2C8.",
+   "management": null,
+   "source_excerpt": "Caution should also be exercised when paclitaxel is concomitantly administered with known substrates (e.g., repaglinide and rosiglitazone), inhibitors (e.g., gemfibrozil), and inducers (e.g., rifampin) of CYP2C8.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=59906bd2-8337-4cd8-9288-65b90eac2a7a",
+     "title": "Paclitaxel — FDA label",
+     "section": "drug_interactions",
+     "set_id": "59906bd2-8337-4cd8-9288-65b90eac2a7a",
+     "effective": "20260520",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "59906bd2-8337-4cd8-9288-65b90eac2a7a",
+    "label_effective": "20260520",
+    "label_name": "Paclitaxel",
+    "claim_text": "Caution should also be exercised when paclitaxel is concomitantly administered with known substrates (e.g., repaglinide and rosiglitazone), inhibitors (e.g., gemfibrozil), and inducers (e.g., rifampin) of CYP2C8.",
+    "excerpt": "Caution should also be exercised when paclitaxel is concomitantly administered with known substrates (e.g., repaglinide and rosiglitazone), inhibitors (e.g., gemfibrozil), and inducers (e.g., rifampin) of CYP2C8."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:dexlansoprazole|medicine_ingredient:rifampicin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "dexlansoprazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "rifampicin"
+   },
+   "severity": "major",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "John’s Wort, rifampin : Avoid concomitant use with dexlansoprazole.",
+   "management": null,
+   "source_excerpt": "John’s Wort, rifampin : Avoid concomitant use with dexlansoprazole.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=fbd34b9c-1644-4343-af50-cb7c7ca1d6e6",
+     "title": "Dexlansoprazole — FDA label",
+     "section": "drug_interactions",
+     "set_id": "fbd34b9c-1644-4343-af50-cb7c7ca1d6e6",
+     "effective": "20261209",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "fbd34b9c-1644-4343-af50-cb7c7ca1d6e6",
+    "label_effective": "20261209",
+    "label_name": "Dexlansoprazole",
+    "claim_text": "John’s Wort, rifampin : Avoid concomitant use with dexlansoprazole.",
+    "excerpt": "John’s Wort, rifampin : Avoid concomitant use with dexlansoprazole."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lansoprazole|medicine_ingredient:rifampicin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "lansoprazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "rifampicin"
+   },
+   "severity": "major",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "St John’s Wort, rifampin: Avoid concomitant use with lansoprazole delayed-release capsules.",
+   "management": null,
+   "source_excerpt": "St John’s Wort, rifampin: Avoid concomitant use with lansoprazole delayed-release capsules.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=47a8618c-e768-41bf-9116-634b564405d4",
+     "title": "Lansoprazole — FDA label",
+     "section": "drug_interactions",
+     "set_id": "47a8618c-e768-41bf-9116-634b564405d4",
+     "effective": "20261029",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "47a8618c-e768-41bf-9116-634b564405d4",
+    "label_effective": "20261029",
+    "label_name": "Lansoprazole",
+    "claim_text": "St John’s Wort, rifampin: Avoid concomitant use with lansoprazole delayed-release capsules.",
+    "excerpt": "St John’s Wort, rifampin: Avoid concomitant use with lansoprazole delayed-release capsules."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:carboplatin|medicine_ingredient:phenytoin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "carboplatin"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "phenytoin"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "A decrease in phenytoin serum levels has been observed with concurrent administration of carboplatin and phenytoin/fosphenytoin.",
+   "management": null,
+   "source_excerpt": "A decrease in phenytoin serum levels has been observed with concurrent administration of carboplatin and phenytoin/fosphenytoin.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=47677091-fd20-49af-933c-c9dd2be21de9",
+     "title": "Carboplatin — FDA label",
+     "section": "drug_interactions",
+     "set_id": "47677091-fd20-49af-933c-c9dd2be21de9",
+     "effective": "20240821",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "47677091-fd20-49af-933c-c9dd2be21de9",
+    "label_effective": "20240821",
+    "label_name": "Carboplatin",
+    "claim_text": "A decrease in phenytoin serum levels has been observed with concurrent administration of carboplatin and phenytoin/fosphenytoin.",
+    "excerpt": "A decrease in phenytoin serum levels has been observed with concurrent administration of carboplatin and phenytoin/fosphenytoin."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:celecoxib|medicine_ingredient:rifampicin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "celecoxib"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "rifampicin"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Co-administration of celecoxib with drugs that are known to inhibit CYP2C9 (e.g., fluconazole) may enhance the exposure and toxicity of celecoxib whereas co-administration with CYP2C9 inducers (e.g., rifampin) may lead to compromised efficacy of celecoxib.",
+   "management": null,
+   "source_excerpt": "Co-administration of celecoxib with drugs that are known to inhibit CYP2C9 (e.g., fluconazole) may enhance the exposure and toxicity of celecoxib whereas co-administration with CYP2C9 inducers (e.g., rifampin) may lead to compromised efficacy of celecoxib.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3191c9dc-bfdf-0591-e054-00144ff8d46c",
+     "title": "CELECOXIB — FDA label",
+     "section": "drug_interactions",
+     "set_id": "3191c9dc-bfdf-0591-e054-00144ff8d46c",
+     "effective": "20261111",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "3191c9dc-bfdf-0591-e054-00144ff8d46c",
+    "label_effective": "20261111",
+    "label_name": "CELECOXIB",
+    "claim_text": "Co-administration of celecoxib with drugs that are known to inhibit CYP2C9 (e.g., fluconazole) may enhance the exposure and toxicity of celecoxib whereas co-administration with CYP2C9 inducers (e.g., rifampin) may lead to compromised efficacy of celecoxib.",
+    "excerpt": "Co-administration of celecoxib with drugs that are known to inhibit CYP2C9 (e.g., fluconazole) may enhance the exposure and toxicity of celecoxib whereas co-administration with CYP2C9 inducers (e.g., rifampin) may lead to compromised efficacy of celecoxib."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:cilostazol|medicine_ingredient:ketoconazole",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "cilostazol"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "ketoconazole"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Coadministration of strong (e.g., ketoconazole) and moderate (e.g., erythromycin, diltiazem and grapefruit juice) CYP3A4 inhibitors can increase exposure to cilostazol tablets.",
+   "management": null,
+   "source_excerpt": "Coadministration of strong (e.g., ketoconazole) and moderate (e.g., erythromycin, diltiazem and grapefruit juice) CYP3A4 inhibitors can increase exposure to cilostazol tablets.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7c841eed-a98f-43c3-baaf-bf5502207a69",
+     "title": "CILOSTAZOL — FDA label",
+     "section": "drug_interactions",
+     "set_id": "7c841eed-a98f-43c3-baaf-bf5502207a69",
+     "effective": "20261001",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "7c841eed-a98f-43c3-baaf-bf5502207a69",
+    "label_effective": "20261001",
+    "label_name": "CILOSTAZOL",
+    "claim_text": "Coadministration of strong (e.g., ketoconazole) and moderate (e.g., erythromycin, diltiazem and grapefruit juice) CYP3A4 inhibitors can increase exposure to cilostazol tablets.",
+    "excerpt": "Coadministration of strong (e.g., ketoconazole) and moderate (e.g., erythromycin, diltiazem and grapefruit juice) CYP3A4 inhibitors can increase exposure to cilostazol tablets."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:eszopiclone|medicine_ingredient:ketoconazole",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "eszopiclone"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "ketoconazole"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "The exposure of eszopiclone was increased by coadministration of ketoconazole, a potent inhibitor of CYP3A4.",
+   "management": null,
+   "source_excerpt": "The exposure of eszopiclone was increased by coadministration of ketoconazole, a potent inhibitor of CYP3A4.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=4832cfbf-a540-46af-bb7d-3ba8e6bc783e",
+     "title": "Eszopiclone — FDA label",
+     "section": "drug_interactions",
+     "set_id": "4832cfbf-a540-46af-bb7d-3ba8e6bc783e",
+     "effective": "20261112",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "4832cfbf-a540-46af-bb7d-3ba8e6bc783e",
+    "label_effective": "20261112",
+    "label_name": "Eszopiclone",
+    "claim_text": "The exposure of eszopiclone was increased by coadministration of ketoconazole, a potent inhibitor of CYP3A4.",
+    "excerpt": "The exposure of eszopiclone was increased by coadministration of ketoconazole, a potent inhibitor of CYP3A4."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:ketoconazole|medicine_ingredient:tinidazole",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "ketoconazole"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tinidazole"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Simultaneous administration of drugs that inhibit the activity of liver microsomal enzymes, i.e., CYP3A4 inhibitors such as cimetidine and ketoconazole, may prolong the half-life and decrease the plasma clearance of tinidazole, increasing the plasma concentrations of tinidazole.",
+   "management": null,
+   "source_excerpt": "Simultaneous administration of drugs that inhibit the activity of liver microsomal enzymes, i.e., CYP3A4 inhibitors such as cimetidine and ketoconazole, may prolong the half-life and decrease the plasma clearance of tinidazole, increasing the plasma concentrations of tinidazole.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f55bcc41-2e8d-4ee5-9993-05c7d86f2d2c",
+     "title": "Tinidazole — FDA label",
+     "section": "drug_interactions",
+     "set_id": "f55bcc41-2e8d-4ee5-9993-05c7d86f2d2c",
+     "effective": "20261203",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "f55bcc41-2e8d-4ee5-9993-05c7d86f2d2c",
+    "label_effective": "20261203",
+    "label_name": "Tinidazole",
+    "claim_text": "Simultaneous administration of drugs that inhibit the activity of liver microsomal enzymes, i.e., CYP3A4 inhibitors such as cimetidine and ketoconazole, may prolong the half-life and decrease the plasma clearance of tinidazole, increasing the plasma concentrations of tinidazole.",
+    "excerpt": "Simultaneous administration of drugs that inhibit the activity of liver microsomal enzymes, i.e., CYP3A4 inhibitors such as cimetidine and ketoconazole, may prolong the half-life and decrease the plasma clearance of tinidazole, increasing the plasma concentrations of tinidazole."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lamotrigine|medicine_ingredient:phenobarbital",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "lamotrigine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "phenobarbital"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%.",
+   "management": null,
+   "source_excerpt": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=243a427f-8526-415f-b8d0-6b7f6d39d758",
+     "title": "Lamotrigine — FDA label",
+     "section": "drug_interactions",
+     "set_id": "243a427f-8526-415f-b8d0-6b7f6d39d758",
+     "effective": "20261119",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "243a427f-8526-415f-b8d0-6b7f6d39d758",
+    "label_effective": "20261119",
+    "label_name": "Lamotrigine",
+    "claim_text": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%.",
+    "excerpt": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lamotrigine|medicine_ingredient:phenytoin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "lamotrigine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "phenytoin"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%.",
+   "management": null,
+   "source_excerpt": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=243a427f-8526-415f-b8d0-6b7f6d39d758",
+     "title": "Lamotrigine — FDA label",
+     "section": "drug_interactions",
+     "set_id": "243a427f-8526-415f-b8d0-6b7f6d39d758",
+     "effective": "20261119",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "243a427f-8526-415f-b8d0-6b7f6d39d758",
+    "label_effective": "20261119",
+    "label_name": "Lamotrigine",
+    "claim_text": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%.",
+    "excerpt": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:lamotrigine|medicine_ingredient:rifampicin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "lamotrigine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "rifampicin"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%.",
+   "management": null,
+   "source_excerpt": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=243a427f-8526-415f-b8d0-6b7f6d39d758",
+     "title": "Lamotrigine — FDA label",
+     "section": "drug_interactions",
+     "set_id": "243a427f-8526-415f-b8d0-6b7f6d39d758",
+     "effective": "20261119",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "243a427f-8526-415f-b8d0-6b7f6d39d758",
+    "label_effective": "20261119",
+    "label_name": "Lamotrigine",
+    "claim_text": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%.",
+    "excerpt": "Carbamazepine, phenytoin, phenobarbital, primidone, and rifampin decrease lamotrigine concentrations by approximately 40%."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:levothyroxine|medicine_ingredient:phenytoin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "levothyroxine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "phenytoin"
+   },
+   "severity": "minor",
+   "severity_basis": "label_section:drug_interactions; corrected from moderate on review",
+   "mechanism": null,
+   "clinical_effect": "Phenytoin and carbamazepine reduce serum protein binding of levothyroxine, and total and free T4 may be reduced by 20% to 40%, but most patients have normal serum TSH levels and are clinically euthyroid.",
+   "management": null,
+   "source_excerpt": "Phenytoin and carbamazepine reduce serum protein binding of levothyroxine, and total and free T4 may be reduced by 20% to 40%, but most patients have normal serum TSH levels and are clinically euthyroid.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=028c0d6e-fb4c-4121-a8fb-340a2ef96371",
+     "title": "THYQUIDITY — FDA label",
+     "section": "drug_interactions",
+     "set_id": "028c0d6e-fb4c-4121-a8fb-340a2ef96371",
+     "effective": "20261215",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "028c0d6e-fb4c-4121-a8fb-340a2ef96371",
+    "label_effective": "20261215",
+    "label_name": "THYQUIDITY",
+    "claim_text": "Phenytoin and carbamazepine reduce serum protein binding of levothyroxine, and total and free T4 may be reduced by 20% to 40%, but most patients have normal serum TSH levels and are clinically euthyroid.",
+    "excerpt": "Phenytoin and carbamazepine reduce serum protein binding of levothyroxine, and total and free T4 may be reduced by 20% to 40%, but most patients have normal serum TSH levels and are clinically euthyroid."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:paroxetine|medicine_ingredient:tamsulosin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "paroxetine"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "tamsulosin"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Concomitant treatment with paroxetine (a strong inhibitor of CYP2D6) resulted in an increase in the C max and AUC of tamsulosin by a factor of 1.3 and 1.6, respectively [ see Warnings and Precautions (5.2) and Clinical Pharmacology (12.3) ].",
+   "management": null,
+   "source_excerpt": "Concomitant treatment with paroxetine (a strong inhibitor of CYP2D6) resulted in an increase in the C max and AUC of tamsulosin by a factor of 1.3 and 1.6, respectively [ see Warnings and Precautions (5.2) and Clinical Pharmacology (12.3) ].",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=14db58df-7584-410b-8cf4-4b928dada859",
+     "title": "Tamsulosin Hydrochloride — FDA label",
+     "section": "drug_interactions",
+     "set_id": "14db58df-7584-410b-8cf4-4b928dada859",
+     "effective": "20261203",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "14db58df-7584-410b-8cf4-4b928dada859",
+    "label_effective": "20261203",
+    "label_name": "Tamsulosin Hydrochloride",
+    "claim_text": "Concomitant treatment with paroxetine (a strong inhibitor of CYP2D6) resulted in an increase in the C max and AUC of tamsulosin by a factor of 1.3 and 1.6, respectively [ see Warnings and Precautions (5.2) and Clinical Pharmacology (12.3) ].",
+    "excerpt": "Concomitant treatment with paroxetine (a strong inhibitor of CYP2D6) resulted in an increase in the C max and AUC of tamsulosin by a factor of 1.3 and 1.6, respectively [ see Warnings and Precautions (5.2) and Clinical Pharmacology (12.3) ]."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:phenobarbital|medicine_ingredient:verapamil",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "phenobarbital"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "verapamil"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Phenobarbital therapy may increase verapamil clearance.",
+   "management": null,
+   "source_excerpt": "Phenobarbital therapy may increase verapamil clearance.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=18f6d349-8c5c-4443-ac65-16bf6619ecdc",
+     "title": "Verapamil Hydrochloride — FDA label",
+     "section": "drug_interactions",
+     "set_id": "18f6d349-8c5c-4443-ac65-16bf6619ecdc",
+     "effective": "20261203",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "18f6d349-8c5c-4443-ac65-16bf6619ecdc",
+    "label_effective": "20261203",
+    "label_name": "Verapamil Hydrochloride",
+    "claim_text": "Phenobarbital therapy may increase verapamil clearance.",
+    "excerpt": "Phenobarbital therapy may increase verapamil clearance."
+   }
+  },
+  {
+   "id": "drug_drug:medicine_ingredient:progesterone|medicine_ingredient:rifampicin",
+   "kind": "drug_drug",
+   "a": {
+    "type": "medicine_ingredient",
+    "key": "progesterone"
+   },
+   "b": {
+    "type": "medicine_ingredient",
+    "key": "rifampicin"
+   },
+   "severity": "moderate",
+   "severity_basis": "label_section:drug_interactions",
+   "mechanism": null,
+   "clinical_effect": "Drugs known to induce the hepatic cytochrome-P450-3A4 system (such as rifampin, carbamazepine) may increase the elimination of progesterone.",
+   "management": null,
+   "source_excerpt": "Drugs known to induce the hepatic cytochrome-P450-3A4 system (such as rifampin, carbamazepine) may increase the elimination of progesterone.",
+   "citations": [
+    {
+     "source": "dailymed",
+     "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=fcdde0d0-4329-4725-a76b-684f9d97fe95",
+     "title": "PROGESTERONE — FDA label",
+     "section": "drug_interactions",
+     "set_id": "fcdde0d0-4329-4725-a76b-684f9d97fe95",
+     "effective": "20260519",
+     "license": "Public domain (FDA SPL via openFDA, CC0)"
+    }
+   ],
+   "last_reviewed": "2026-12-21",
+   "review_status": "approved",
+   "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+   "match_type": "name",
+   "verification": {
+    "method": "label sentence, verbatim",
+    "checked_on": "2026-12-21",
+    "label_set_id": "fcdde0d0-4329-4725-a76b-684f9d97fe95",
+    "label_effective": "20260519",
+    "label_name": "PROGESTERONE",
+    "claim_text": "Drugs known to induce the hepatic cytochrome-P450-3A4 system (such as rifampin, carbamazepine) may increase the elimination of progesterone.",
+    "excerpt": "Drugs known to induce the hepatic cytochrome-P450-3A4 system (such as rifampin, carbamazepine) may increase the elimination of progesterone."
+   }
+  }
+ ],
+ "review_note": "Mena Saad reviewed the 149 staged pairs on 21 Dec 2026 and approved two piles. 43 pairs are published here, each as a sentence matched word for word to the FDA label it cites. The rest of the approved set is not published yet: the label states those pairs in a table row rather than a sentence, so they need a written sentence before they can go out. Pairs that are not in this file are not covered by it, and that is not evidence that a combination is safe.",
  "candidates": [
-  {
-   "a": "diclofenac",
-   "b": "urea",
-   "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "empagliflozin",
-   "b": "glucose",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "paracetamol",
-   "b": "lidocaine",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "amoxicillin",
-   "b": "glucose",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "ascorbic_acid",
-   "b": "glucose",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "ciprofloxacin",
-   "b": "glucose",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
   {
    "a": "ciprofloxacin",
    "b": "iron",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "citrate",
-   "b": "gentamicin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "dexamethasone",
-   "b": "glucose",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: no single label sentence names both medicines."
   },
   {
    "a": "esomeprazole",
    "b": "iron",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "glucose",
-   "b": "levofloxacin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "glucose",
-   "b": "metformin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "iron",
-   "b": "levofloxacin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "lactate",
-   "b": "metformin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "niacin",
-   "b": "simvastatin",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "salbutamol",
-   "b": "glimepiride",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "cefotaxime",
-   "b": "alcohol",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "alcohol",
-   "b": "olanzapine",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "ethinyl_estradiol",
-   "b": "fluconazole",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "ethinyl_estradiol",
-   "b": "levetiracetam",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "folate",
-   "b": "methotrexate",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "ondansetron",
-   "b": "tramadol",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "alprazolam",
-   "b": "fluoxetine",
-   "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "atomoxetine",
-   "b": "linezolid",
-   "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "linezolid",
-   "b": "sertraline",
-   "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "linezolid",
-   "b": "venlafaxine",
-   "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "clopidogrel",
-   "b": "repaglinide",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "furosemide",
-   "b": "tobramycin",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "mannitol",
-   "b": "tobramycin",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "tranexamic_acid",
-   "b": "tretinoin",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "alendronate",
    "b": "aspirin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: no single label sentence names both medicines."
   },
   {
    "a": "alprazolam",
    "b": "carbamazepine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "alprazolam",
    "b": "clarithromycin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "alprazolam",
-   "b": "venlafaxine",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "apixaban",
    "b": "clopidogrel",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "aspirin",
    "b": "duloxetine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "aspirin",
    "b": "sertraline",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "aspirin",
-   "b": "valproate",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "aspirin",
-   "b": "venlafaxine",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "atomoxetine",
    "b": "sertraline",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "carbamazepine",
-   "b": "cefixime",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "carbamazepine",
    "b": "sertraline",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "carbamazepine",
    "b": "sofosbuvir",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "carbamazepine",
-   "b": "valproate",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "carvedilol",
-   "b": "fluoxetine",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "ceftazidime",
-   "b": "chloramphenicol",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "chloramphenicol",
    "b": "glibenclamide",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "clarithromycin",
    "b": "repaglinide",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "clarithromycin",
    "b": "valproate",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "clopidogrel",
    "b": "sertraline",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "duloxetine",
    "b": "fluoxetine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "fluoxetine",
    "b": "metoclopramide",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "fluoxetine",
-   "b": "nebivolol",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "fluoxetine",
    "b": "repaglinide",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "fluoxetine",
    "b": "venlafaxine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "mannitol",
-   "b": "phosphorus",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "nebivolol",
    "b": "sertraline",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "paclitaxel",
-   "b": "repaglinide",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "sertraline",
    "b": "venlafaxine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "sulfamethoxazole",
-   "b": "terbinafine",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "colchicine",
-   "b": "itraconazole",
-   "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "colchicine",
-   "b": "ketoconazole",
-   "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "itraconazole",
-   "b": "ivabradine",
-   "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "itraconazole",
    "b": "rifampicin",
    "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ketoconazole",
    "b": "rifampicin",
    "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenytoin",
    "b": "rifampicin",
    "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "rifampicin",
    "b": "verapamil",
    "severity_hint": "contraindicated",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "aluminum_hydroxide",
-   "b": "tacrolimus",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "colchicine",
-   "b": "verapamil",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "dexlansoprazole",
-   "b": "rifampicin",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "enalapril",
-   "b": "rifampicin",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "fentanyl",
-   "b": "itraconazole",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "fentanyl",
    "b": "ketoconazole",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "fentanyl",
    "b": "phenytoin",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "fentanyl",
    "b": "rifampicin",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "itraconazole",
    "b": "phenobarbital",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "itraconazole",
-   "b": "phenytoin",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "itraconazole",
    "b": "salmeterol",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "itraconazole",
    "b": "tacrolimus",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "itraconazole",
-   "b": "tamsulosin",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "ivabradine",
-   "b": "verapamil",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ketoconazole",
    "b": "tacrolimus",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ketoconazole",
    "b": "tamsulosin",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "lansoprazole",
-   "b": "rifampicin",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "lansoprazole",
-   "b": "tacrolimus",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "levothyroxine",
-   "b": "orlistat",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenytoin",
    "b": "tinidazole",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "tacrolimus",
    "b": "tinidazole",
    "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "tacrolimus",
-   "b": "verapamil",
-   "severity_hint": "major",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "aluminum_hydroxide",
-   "b": "cefaclor",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "aluminum_hydroxide",
-   "b": "itraconazole",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "aluminum_hydroxide",
-   "b": "ketoconazole",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "aluminum_hydroxide",
-   "b": "phenytoin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "benazepril",
    "b": "spironolactone",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "cabergoline",
    "b": "itraconazole",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "captopril",
    "b": "nitroglycerin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "captopril",
    "b": "spironolactone",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "carbidopa",
-   "b": "levodopa",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "carboplatin",
-   "b": "phenytoin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "celecoxib",
    "b": "indomethacin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "celecoxib",
-   "b": "rifampicin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "cilostazol",
    "b": "itraconazole",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "cilostazol",
-   "b": "ketoconazole",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "citalopram",
    "b": "paroxetine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "dexlansoprazole",
    "b": "ketoconazole",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "dexlansoprazole",
    "b": "tacrolimus",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "doxorubicin",
    "b": "phenytoin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "doxorubicin",
    "b": "verapamil",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "enalapril",
    "b": "indomethacin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "enalapril",
    "b": "spironolactone",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "eszopiclone",
    "b": "itraconazole",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "eszopiclone",
-   "b": "ketoconazole",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "itraconazole",
-   "b": "ketoconazole",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "itraconazole",
    "b": "oxybutynin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "itraconazole",
    "b": "rabeprazole",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "itraconazole",
    "b": "verapamil",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ivabradine",
    "b": "phenytoin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ketoconazole",
    "b": "lansoprazole",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ketoconazole",
    "b": "oxybutynin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ketoconazole",
    "b": "phenytoin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ketoconazole",
    "b": "rabeprazole",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ketoconazole",
    "b": "salmeterol",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "ketoconazole",
-   "b": "tinidazole",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "ketoconazole",
    "b": "verapamil",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "lamotrigine",
-   "b": "phenobarbital",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "lamotrigine",
-   "b": "phenytoin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "lamotrigine",
-   "b": "rifampicin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: no single label sentence names both medicines."
   },
   {
    "a": "levothyroxine",
    "b": "phenobarbital",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "levothyroxine",
-   "b": "phenytoin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: no single label sentence names both medicines."
   },
   {
    "a": "levothyroxine",
    "b": "rifampicin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: no single label sentence names both medicines."
   },
   {
    "a": "oxybutynin",
    "b": "rivastigmine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "paroxetine",
    "b": "phenobarbital",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "paroxetine",
    "b": "phenytoin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "paroxetine",
-   "b": "tamsulosin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "paroxetine",
    "b": "vortioxetine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenobarbital",
    "b": "phenytoin",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenobarbital",
    "b": "progesterone",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenobarbital",
    "b": "tacrolimus",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenobarbital",
    "b": "tinidazole",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "phenobarbital",
-   "b": "verapamil",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenytoin",
    "b": "tacrolimus",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenytoin",
    "b": "topiramate",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenytoin",
    "b": "verapamil",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "phenytoin",
    "b": "vortioxetine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
-  },
-  {
-   "a": "progesterone",
-   "b": "rifampicin",
-   "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "rabeprazole",
    "b": "tacrolimus",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "rifampicin",
    "b": "tacrolimus",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "rifampicin",
    "b": "tinidazole",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   },
   {
    "a": "rifampicin",
    "b": "vortioxetine",
    "severity_hint": "moderate",
-   "review": "awaiting_pharmacist_review"
+   "review": "awaiting_pharmacist_review",
+   "note": "Approved for publication on 21 Dec 2026, not published yet: the label does not state this as a sentence naming both medicines."
   }
  ],
- "verified_but_unpublished": [
+ "rejected": [
   {
-   "a": "linezolid",
-   "b": "sertraline",
-   "severity": "contraindicated",
-   "label_set_id": "205ecf52-8138-44a7-ad9a-b3aa7f4fa11a",
-   "checked_on": "2026-12-20"
+   "a": "diclofenac",
+   "b": "urea",
+   "reason": "The quoted sentence is about two NSAIDs taken together, not about urea; urea is a topical keratolytic and the pair is an extraction artefact."
   },
   {
-   "a": "linezolid",
+   "a": "empagliflozin",
+   "b": "glucose",
+   "reason": "A laboratory-test caveat (urine glucose testing on an SGLT2 inhibitor), not a drug interaction."
+  },
+  {
+   "a": "paracetamol",
+   "b": "lidocaine",
+   "reason": "The quoted text is an unrelated list of medicines; nothing in it concerns lidocaine with paracetamol."
+  },
+  {
+   "a": "amoxicillin",
+   "b": "glucose",
+   "reason": "A urine-glucose test false positive with ampicillin, not a drug interaction."
+  },
+  {
+   "a": "ascorbic_acid",
+   "b": "glucose",
+   "reason": "Laboratory-test interference with glucose strips, not an interaction with a medicine."
+  },
+  {
+   "a": "ciprofloxacin",
+   "b": "glucose",
+   "reason": "The label sentence is about antidiabetic drugs; glucose is the wrong subject, so the pair says nothing real."
+  },
+  {
+   "a": "citrate",
+   "b": "gentamicin",
+   "reason": "The quoted sentence is about anaesthetics and neuromuscular blockers; citrate is not in it."
+  },
+  {
+   "a": "dexamethasone",
+   "b": "glucose",
+   "reason": "Corticosteroids raise blood glucose; the interaction is with antidiabetic drugs, not with glucose itself."
+  },
+  {
+   "a": "glucose",
+   "b": "levofloxacin",
+   "reason": "The sentence is about antidiabetic agents; glucose is the wrong subject."
+  },
+  {
+   "a": "glucose",
+   "b": "metformin",
+   "reason": "Same mapping error: the label is about drugs that raise glucose, not about glucose as a medicine."
+  },
+  {
+   "a": "lactate",
+   "b": "metformin",
+   "reason": "Lactate is a metabolite, not a medicine; the quoted sentence is about alcohol and metformin."
+  },
+  {
+   "a": "salbutamol",
+   "b": "glimepiride",
+   "reason": "The list the extractor quoted does not contain salbutamol; the claim is unsupported."
+  },
+  {
+   "a": "cefotaxime",
+   "b": "alcohol",
+   "reason": "The label reports that no disulfiram-like reaction occurred. Publishing it would state the opposite of what it says."
+  },
+  {
+   "a": "alcohol",
+   "b": "olanzapine",
+   "reason": "The label reports that ethanol did not change olanzapine levels. An absence presented as an interaction."
+  },
+  {
+   "a": "ethinyl_estradiol",
+   "b": "fluconazole",
+   "reason": "The mean change in ethinylestradiol exposure was 6 percent with a range crossing zero: clinically negligible, and a warning would frighten contraceptive users for nothing."
+  },
+  {
+   "a": "ethinyl_estradiol",
+   "b": "levetiracetam",
+   "reason": "The label reports that levetiracetam did not affect the oral contraceptive. An absence presented as an interaction."
+  },
+  {
+   "a": "folate",
+   "b": "methotrexate",
+   "reason": "The quoted sentence is about nitrous oxide with methotrexate, not folate."
+  },
+  {
+   "a": "alprazolam",
    "b": "venlafaxine",
-   "severity": "contraindicated",
-   "label_set_id": "0c404290-2806-4756-bca3-2d639b400963",
-   "checked_on": "2026-12-20"
+   "reason": "The label reports that venlafaxine did not inhibit alprazolam metabolism. An absence presented as an interaction."
   },
   {
-   "a": "atomoxetine",
-   "b": "linezolid",
-   "severity": "contraindicated",
-   "label_set_id": "35b42f0c-a183-478b-bced-652dc12b33ec",
-   "checked_on": "2026-12-20"
+   "a": "ceftazidime",
+   "b": "chloramphenicol",
+   "reason": "In-vitro antagonism only, never a clinical rule; publishing it could push a prescriber off a needed combination in meningitis."
   },
   {
-   "a": "colchicine",
-   "b": "itraconazole",
-   "severity": "contraindicated",
-   "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
-   "checked_on": "2026-12-20"
+   "a": "mannitol",
+   "b": "phosphorus",
+   "reason": "Laboratory-test interference in a phosphorus assay, not a drug interaction."
   },
   {
-   "a": "colchicine",
-   "b": "ketoconazole",
-   "severity": "contraindicated",
-   "label_set_id": "1d598696-c6f3-4b7c-ad73-949d2089df35",
-   "checked_on": "2026-12-20"
+   "a": "sulfamethoxazole",
+   "b": "terbinafine",
+   "reason": "The label says the effect was not clinically significant. An absence presented as an interaction."
   },
   {
-   "a": "ivabradine",
-   "b": "itraconazole",
-   "severity": "contraindicated",
-   "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "niacin",
-   "b": "simvastatin",
-   "severity": "major",
-   "label_set_id": "3f6fad0b-0278-433f-86db-761b673a5803",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "clopidogrel",
-   "b": "repaglinide",
-   "severity": "major",
-   "label_set_id": "6ae28683-28cc-408e-90f9-6a3dddfc668d",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "tacrolimus",
-   "b": "verapamil",
-   "severity": "major",
-   "label_set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "phenytoin",
-   "b": "itraconazole",
-   "severity": "major",
-   "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "fentanyl",
-   "b": "itraconazole",
-   "severity": "major",
-   "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "ivabradine",
-   "b": "verapamil",
-   "severity": "major",
-   "label_set_id": "18f6d349-8c5c-4443-ac65-16bf6619ecdc",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "levothyroxine",
-   "b": "orlistat",
-   "severity": "major",
-   "label_set_id": "6240792b-9224-2d10-e053-2a91aa0a2c3e",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "colchicine",
-   "b": "verapamil",
-   "severity": "major",
-   "label_set_id": "4cdda5d9-e13b-4ed6-8787-8342314dfe89",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "furosemide",
-   "b": "tobramycin",
-   "severity": "major",
-   "label_set_id": "5563e8af-c6c9-42a2-974d-7d364a47f00a",
-   "checked_on": "2026-12-20"
-  },
-  {
-   "a": "lansoprazole",
+   "a": "aluminum_hydroxide",
    "b": "tacrolimus",
-   "severity": "major",
-   "label_set_id": "34ec4989-6933-4237-ae1e-50a0cb90a2fe",
-   "checked_on": "2026-12-20"
+   "reason": "No product in the Egyptian catalogue has aluminium or aluminum hydroxide as its active ingredient, so the pair can never match a real product; the row also merges antacids with metoclopramide."
   },
   {
-   "a": "tamsulosin",
+   "a": "enalapril",
+   "b": "rifampicin",
+   "reason": "The quoted text is an unrelated table window; nothing in it concerns enalapril with rifampicin."
+  },
+  {
+   "a": "aluminum_hydroxide",
+   "b": "cefaclor",
+   "reason": "No aluminium-hydroxide product exists in the catalogue, so this pair can never fire."
+  },
+  {
+   "a": "aluminum_hydroxide",
    "b": "itraconazole",
-   "severity": "major",
-   "label_set_id": "23126370-8d6a-4027-bd8f-860e2776ba3a",
-   "checked_on": "2026-12-20"
+   "reason": "No aluminium-hydroxide product in the catalogue, and the quoted text is cut off mid-sentence."
   },
   {
-   "a": "tranexamic_acid",
-   "b": "tretinoin",
-   "severity": "major",
-   "label_set_id": "40e3e10f-a787-42f2-a2c0-0ce2cb1ab916",
-   "checked_on": "2026-12-20"
+   "a": "aluminum_hydroxide",
+   "b": "ketoconazole",
+   "reason": "No aluminium-hydroxide product in the catalogue."
+  },
+  {
+   "a": "aluminum_hydroxide",
+   "b": "phenytoin",
+   "reason": "No aluminium-hydroxide product in the catalogue, and the quoted text is an unrelated list."
+  },
+  {
+   "a": "carbidopa",
+   "b": "levodopa",
+   "reason": "Carbidopa and levodopa are the two components of one tablet, not two medicines a patient combines; a warning about taking them together is nonsense."
+  },
+  {
+   "a": "itraconazole",
+   "b": "ketoconazole",
+   "reason": "Two azole antifungals are never co-prescribed, and the quoted sentence is a note about how the table was built."
   }
  ],
- "published_records": [],
- "coverage_note": "No ingredient is marked fully reviewed yet, so the site and the API never answer 'no known interaction'. A pair that is not listed is reported as not covered.",
+ "coverage_note": "No ingredient is marked fully reviewed, so the site and the API never answer 'no known interaction'. A pair that is not in this file is reported as not covered.",
  "verification": {
-  "checked_on": "2026-12-20",
-  "method": "Each record's claim was extracted from the FDA label the record cites and compared with the label text character for character.",
-  "reviewed_by": "MedS Hub label verification (agent check against the FDA label text)",
-  "pharmacist_review": "Not yet. These records are label-verified, not pharmacist-reviewed; the review sheet remains the gate for every other pair.",
-  "excluded": [
-   {
-    "a": "itraconazole",
-    "b": "salmeterol",
-    "reason": "the row's sentence in the review sheet carries a dose-redaction marker inside it, so it is not verbatim; the label's own row text needs a separate check before it can go in"
-   },
-   {
-    "a": "aluminum hydroxide",
-    "b": "tacrolimus",
-    "reason": "the Egyptian catalogue has no product whose active ingredient is aluminum/aluminium hydroxide (0 rows either spelling), so the pair can never match a real product; left out rather than shipped dead"
-   }
-  ]
+  "checked_on": "2026-12-21",
+  "method": "Each published statement is a sentence extracted from the FDA label the record cites and re-found in the label text character for character.",
+  "reviewed_by": "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub",
+  "pharmacist_review": "Pile-level review by Mena Saad on 21 Dec 2026; see docs/interactions/review-batch-2026-12-21.md"
  }
 }
