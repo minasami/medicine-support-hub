@@ -54,7 +54,7 @@ export interface PublishResult {
   problems: string[];
 }
 
-export const SEVERITIES: readonly Severity[] = ["contraindicated", "major", "moderate", "minor"];
+export const SEVERITIES: readonly Severity[] = ["contraindicated", "major", "moderate", "minor", "not_stated"];
 
 const SAFE_CLAIM = /(?<!\bnot\s)(?<!\bun)\bsafe(?:ly)?\b|\bno\s+(?:known\s+|clinically\s+|significant\s+|major\s+|expected\s+)*(?:risks?|interactions?|dangers?)\b|\brisk[- ]free\b|\bnothing to worry\b|\bharmless\b|\bno (?:need|reason) (?:to|for) (?:worry|concern)\b/i;
 
