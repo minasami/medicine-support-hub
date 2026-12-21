@@ -41,7 +41,12 @@ BEGIN
                            'data_reports','source_trust','platform_admin_grants','pharmacy_stock','pharmacy_sales'] LOOP
     IF to_regclass('app.' || t) IS NOT NULL
        AND NOT EXISTS (SELECT FROM pg_policies WHERE schemaname = 'app' AND tablename = t AND policyname = 'owner_erase') THEN
-      EXECUTE format('CREATE POLICY owner_erase ON app.%I FOR ALL TO app_owner USING (true) WITH CHECK (true)', t);
+      -- Built with quote_ident() rather than format('...%I...') so the migration runner's object readback sees a plain
+      -- EXECUTE string here instead of a CREATE POLICY statement on a table called "%I" (it reported one such object
+      -- missing on the first production run of this file, and a readback that reports a phantom object is a readback
+      -- nobody trusts).
+      EXECUTE 'CREATE POLICY owner_erase ON app.' || quote_ident(t)
+              || ' FOR ALL TO app_owner USING (true) WITH CHECK (true)';
     END IF;
   END LOOP;
 END $$;
