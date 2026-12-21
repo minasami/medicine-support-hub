@@ -100,6 +100,102 @@ export function subscribeCanonicalIdMapStatus(fn: StatusListener): () => void {
   };
 }
 
+/*
+ * Where the map is fetched from, and why.
+ *
+ * /data/static-to-live-id-map.json is not content-hashed, so it can only be fetched with
+ * `cache: "no-cache"`: every catalogue page revalidated it, and any visitor without a warm
+ * cache downloaded the whole 1.48 MB again. Caching it for long would risk a stale id pointing
+ * a visitor at the wrong product.
+ *
+ * The build (scripts/stamp-canonical-id-map.mjs) writes two more files next to it: a tiny
+ * version stamp, and a copy of the map under a name derived from the sha256 of its bytes. This
+ * loader asks for the stamp first; when the stamp names a version, it fetches that exact file,
+ * which the browser may keep for as long as it likes because a changed map has a different
+ * name. If the stamp cannot be read, or the named file is not there, it fetches the plain file
+ * with `no-cache` — a failed version check falls back to the real file, never to a guess.
+ */
+const VERSION_URL = "/data/canonical-id-map-version.json";
+const HASHED_URL = (version: string) => `/data/canonical-id-map/${version}.json`;
+const FULL_URL = "/data/static-to-live-id-map.json";
+const VERSION_KEY = "msh.canonical-id-map.version";
+const VERSION_PATTERN = /^[a-f0-9]{12,64}$/;
+
+type VersionStamp = { version: string; bytes?: number };
+
+function rememberVersion(version: string): void {
+  try {
+    globalThis.localStorage?.setItem(VERSION_KEY, version);
+  } catch {
+    /* Private mode or storage disabled: the browser's HTTP cache still holds the file. */
+  }
+}
+
+function knownVersion(): string | null {
+  try {
+    const value = globalThis.localStorage?.getItem(VERSION_KEY);
+    return value && VERSION_PATTERN.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** ~100 bytes, never cached, so a regenerated map is picked up on the next visit. */
+async function fetchVersionStamp(): Promise<VersionStamp | null> {
+  try {
+    const res = await fetch(VERSION_URL, { cache: "no-store", credentials: "omit" });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { version?: unknown; bytes?: unknown };
+    const version =
+      typeof data?.version === "string" ? data.version.trim().toLowerCase() : "";
+    if (!VERSION_PATTERN.test(version)) return null;
+    return { version, bytes: typeof data?.bytes === "number" ? data.bytes : undefined };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchMapFile(
+  url: string,
+  cacheMode: RequestCache,
+): Promise<CanonicalIdMapFile | null> {
+  try {
+    const res = await fetch(url, { cache: cacheMode, credentials: "omit" });
+    if (!res.ok) return null;
+    const data: unknown = await res.json();
+    if (!isValidMap(data)) return null;
+    return {
+      version: data.version || 1,
+      generated_at: data.generated_at,
+      static_to_live: data.static_to_live || {},
+      name_to_live: data.name_to_live || {},
+      ambiguous_names: data.ambiguous_names || {},
+      accuracy_summary: data.accuracy_summary,
+      stats: data.stats,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function loadMap(): Promise<CanonicalIdMapFile> {
+  const stamp = await fetchVersionStamp();
+  if (stamp) {
+    // Content-addressed, so reusing a stored copy cannot serve a stale id. "force-cache" skips
+    // even the revalidation once this browser holds the exact version the stamp named.
+    const cacheMode: RequestCache =
+      knownVersion() === stamp.version ? "force-cache" : "default";
+    const hashed = await fetchMapFile(HASHED_URL(stamp.version), cacheMode);
+    if (hashed) {
+      rememberVersion(stamp.version);
+      return hashed;
+    }
+  }
+  const full = await fetchMapFile(FULL_URL, "no-cache");
+  if (full) return full;
+  throw new Error("ID map could not be loaded");
+}
+
 export async function loadCanonicalIdMap(): Promise<CanonicalIdMapFile> {
   if (cache && status === "ready") return cache;
   if (loadPromise) {
@@ -111,34 +207,7 @@ export async function loadCanonicalIdMap(): Promise<CanonicalIdMapFile> {
 
   loadPromise = (async () => {
     try {
-      const res = await fetch("/data/static-to-live-id-map.json", {
-        cache: "no-cache",
-      });
-      if (!res.ok) {
-        setStatus("error", `Could not load ID map (HTTP ${res.status})`);
-        return EMPTY;
-      }
-      let data: unknown;
-      try {
-        data = await res.json();
-      } catch {
-        setStatus("error", "ID map file is not valid JSON");
-        return EMPTY;
-      }
-      if (!isValidMap(data)) {
-        setStatus("error", "ID map schema is invalid");
-        return EMPTY;
-      }
-
-      cache = {
-        version: data.version || 1,
-        generated_at: data.generated_at,
-        static_to_live: data.static_to_live || {},
-        name_to_live: data.name_to_live || {},
-        ambiguous_names: data.ambiguous_names || {},
-        accuracy_summary: data.accuracy_summary,
-        stats: data.stats,
-      };
+      cache = await loadMap();
 
       const mapped = Object.keys(cache.static_to_live).length;
       if (mapped > 0) {
