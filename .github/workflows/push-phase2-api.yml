@@ -75,16 +75,25 @@ jobs:
         working-directory: infra/aws-phase2-api
         run: |
           set -euo pipefail
+          ls -l dist/
           unzip -p dist/api.zip index.mjs | grep -c 'deleteProofs' || true
           unzip -l dist/api.zip | tail -3
 
       - name: Update the function code
         working-directory: infra/aws-phase2-api
         run: |
-          set -euo pipefail
-          aws lambda update-function-code --function-name "$FUNCTION_NAME" \
-            --zip-file fileb://dist/api.zip --output json > /tmp/update.json
-          aws lambda wait function-updated --function-name "$FUNCTION_NAME"
+          set -uo pipefail
+          # Every failure becomes an annotation with the service's own words: the step log is not always readable from
+          # outside, and "it failed" without the reason is what turns one push into four.
+          if ! aws lambda update-function-code --function-name "$FUNCTION_NAME" \
+                 --zip-file fileb://dist/api.zip --output json > /tmp/update.json 2> /tmp/err.txt; then
+            echo "::error::update-function-code failed: $(head -c 400 /tmp/err.txt | tr '\n' ' ')"
+            exit 1
+          fi
+          if ! aws lambda wait function-updated --function-name "$FUNCTION_NAME" 2> /tmp/waiterr.txt; then
+            echo "::error::function-updated wait failed: $(head -c 400 /tmp/waiterr.txt | tr '\n' ' ')"
+            exit 1
+          fi
           jq '{FunctionName: .FunctionName, CodeSize: .CodeSize, LastModified: .LastModified, State: .State}' /tmp/update.json
 
       - name: Read the deployed environment back
