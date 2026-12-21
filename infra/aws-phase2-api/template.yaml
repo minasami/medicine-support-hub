@@ -54,8 +54,11 @@ Resources:
         - PolicyName: prescription-images
           PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['s3:PutObject', 's3:GetObject', 's3:DeleteObject'], Resource: !Sub '${RxImageBucket.Arn}/*'}, {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt RxImageBucket.Arn, Condition: {StringLike: {'s3:prefix': 'rx/*'}}}]}
         # Company claim proofs: the API signs the upload and later a short read link. The bucket itself stays private.
+        # s3:DeleteObject is here because "delete my account" erases the claimant's proof document with their rows: once the
+        # claim row is gone nothing points at the object, so leaving it would strand a licence document in the bucket for
+        # ever. Same shape as the prescription-images policy above, which already carries DeleteObject for the same reason.
         - PolicyName: claim-proofs
-          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['s3:PutObject', 's3:GetObject'], Resource: !Sub '${ClaimProofBucket.Arn}/*'}, {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt ClaimProofBucket.Arn, Condition: {StringLike: {'s3:prefix': 'claims/*'}}}]}
+          PolicyDocument: {Version: '2012-10-17', Statement: [{Effect: Allow, Action: ['s3:PutObject', 's3:GetObject', 's3:DeleteObject'], Resource: !Sub '${ClaimProofBucket.Arn}/*'}, {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt ClaimProofBucket.Arn, Condition: {StringLike: {'s3:prefix': 'claims/*'}}}]}
       Tags: [{Key: project, Value: meds-hub}]
   AuthorizerRole:
     Type: AWS::IAM::Role
