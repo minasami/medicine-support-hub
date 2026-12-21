@@ -12,7 +12,7 @@
  * review queue, and the rejected pairs are listed with their reason so they can never be published
  * by accident.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validatePublished } from "../../apps/web/src/lib/interactions/publish.ts";
@@ -22,17 +22,25 @@ import { ingredientKey } from "../../apps/web/src/lib/interactions/keys.ts";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT = resolve(ROOT, "apps/web/public/data/interactions/interactions.v1.json");
 const REVIEW_DATE = "2026-12-21";
-const REVIEWED_BY = "Mena Saad approved piles 1 and 2 of the 149-pair review on 21 Dec 2026; each statement matched to its FDA label by MedS Hub";
+// No pharmacist has read these rows one by one. What is true, and all the file may say: MedS Hub wrote each
+// record from the FDA label text it quotes, and the pairs were sorted for review on 21 Dec 2026.
+const WRITTEN_BY = "MedS Hub, written from the FDA label text quoted in each record. Not a pharmacist review of the row.";
 const LICENCE = "Public domain (FDA SPL via openFDA, CC0)";
 
 const seed = JSON.parse(readFileSync("/tmp/msh-seed-records.json", "utf8"));
 const batch = JSON.parse(readFileSync("/tmp/ixbuild/batch.json", "utf8"));
+const batch2 = JSON.parse(readFileSync("/tmp/ixbuild/batch2.json", "utf8"));
+// Tranche 3 is written but held back until the corrected provenance is live on the endpoint.
+const batch3 = process.env.MSH_INCLUDE_BATCH3 === "1" && existsSync("/tmp/ixbuild/batch3.json")
+  ? JSON.parse(readFileSync("/tmp/ixbuild/batch3.json", "utf8"))
+  : { records: [] };
 const triage = JSON.parse(readFileSync(resolve(ROOT, "artifacts/interactions/triage-2026-12-21.json"), "utf8")).triage;
 const cands = JSON.parse(readFileSync(resolve(ROOT, "artifacts/interactions/candidates-149.json"), "utf8")).pairs;
 
 const SEVERITY_FIX = { 23: "moderate", 35: "major", 40: "minor", 57: "minor", 66: "moderate", 67: "moderate", 129: "minor" };
 
-const records = seed.map((r) => ({ ...r, last_reviewed: REVIEW_DATE, reviewed_by: REVIEWED_BY }));
+const sourceKind = (r) => (String(r.verification?.method || "").startsWith("summary") ? "written_from_row" : "label_sentence");
+const records = seed.map((r) => ({ ...r, last_reviewed: REVIEW_DATE, reviewed_by: WRITTEN_BY, source_kind: sourceKind(r) }));
 
 for (const b of batch.records) {
   const a = { type: "medicine_ingredient", key: ingredientKey(b.a) };
@@ -62,8 +70,9 @@ for (const b of batch.records) {
     }],
     last_reviewed: REVIEW_DATE,
     review_status: "approved",
-    reviewed_by: REVIEWED_BY,
+    reviewed_by: WRITTEN_BY,
     match_type: "name",
+    source_kind: "label_sentence",
     verification: {
       method: "label sentence, verbatim",
       checked_on: REVIEW_DATE,
@@ -76,10 +85,55 @@ for (const b of batch.records) {
   });
 }
 
+// Tranche 2: the label states the pair as a table row, so the warning is a summary written from that
+// row and the row itself is quoted verbatim underneath. The summary may only say what the row says.
+for (const b of [...batch2.records, ...batch3.records]) {
+  const a = { type: "medicine_ingredient", key: ingredientKey(b.a) };
+  const bb = { type: "medicine_ingredient", key: ingredientKey(b.b) };
+  if (!a.key || !bb.key) throw new Error(`ingredient key missing for ${b.a} + ${b.b}`);
+  records.push({
+    id: recordId("drug_drug", a, bb),
+    kind: "drug_drug",
+    a,
+    b: bb,
+    severity: SEVERITY_FIX[b.idx] || b.severity,
+    severity_basis: `label_row:${b.section || "drug_interactions"}`,
+    mechanism: null,
+    clinical_effect: b.summary,
+    management: null,
+    source_excerpt: b.row_text,
+    citations: [{
+      source: "dailymed",
+      url: `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${b.setid}`,
+      title: `${b.label_name} — FDA label`,
+      section: b.section || "drug_interactions",
+      set_id: b.setid,
+      effective: b.effective,
+      license: LICENCE,
+    }],
+    last_reviewed: REVIEW_DATE,
+    review_status: "approved",
+    reviewed_by: WRITTEN_BY,
+    match_type: "name",
+    source_kind: "written_from_row",
+    verification: {
+      method: "summary written from the label's table row; row quoted verbatim",
+      checked_on: REVIEW_DATE,
+      label_set_id: b.setid,
+      label_effective: b.effective,
+      label_name: b.label_name,
+      claim_text: b.summary,
+      row_text: b.row_text,
+    },
+  });
+}
+
 const publishedKeys = new Set(records.map((r) => r.id));
 const key = (x, y) => recordId("drug_drug", { type: "medicine_ingredient", key: ingredientKey(x) }, { type: "medicine_ingredient", key: ingredientKey(y) });
 
 const skipByIdx = new Map(batch.skips.map((s) => [s.idx, s.reason]));
+const counts = { label_sentence: 0, written_from_row: 0 };
+for (const r of records) counts[r.source_kind === "written_from_row" ? "written_from_row" : "label_sentence"] += 1;
 const candidates = [];
 const rejected = [];
 cands.forEach((p, i) => {
@@ -103,17 +157,28 @@ const dataset = {
   ],
   coverage: { medicine_ingredient: [] },
   records,
-  review_note: `Mena Saad reviewed the 149 staged pairs on 21 Dec 2026 and approved two piles. ${records.length} pairs are published here, each as a sentence matched word for word to the FDA label it cites. The rest of the approved set is not published yet: the label states those pairs in a table row rather than a sentence, so they need a written sentence before they can go out. Pairs that are not in this file are not covered by it, and that is not evidence that a combination is safe.`,
+  // Counts and provenance are generated from the records themselves, so the summary cannot drift from the data.
+  review_note: `${records.length} pairs are published here, all written by MedS Hub from FDA label text. ${counts.label_sentence} quote the label's own sentence word for word. ${counts.written_from_row} are a summary MedS Hub wrote from the label's table row, with the row's exact words quoted in the record. No pharmacist has reviewed these rows one by one: the 149 staged pairs were sorted for review on 21 Dec 2026, and a pair that is not in this file is not covered by it, which is not evidence that a combination is safe.`,
+  provenance: {
+    published_pairs: records.length,
+    by_source_kind: counts,
+    note: "source_kind on each record says which kind it is: label_sentence (the label's own sentence, verbatim) or written_from_row (a MedS Hub summary of the label's table row, with the row quoted verbatim in source_excerpt).",
+  },
   candidates,
   rejected,
   coverage_note: "No ingredient is marked fully reviewed, so the site and the API never answer 'no known interaction'. A pair that is not in this file is reported as not covered.",
   verification: {
     checked_on: REVIEW_DATE,
-    method: "Each published statement is a sentence extracted from the FDA label the record cites and re-found in the label text character for character.",
-    reviewed_by: REVIEWED_BY,
-    pharmacist_review: "Pile-level review by Mena Saad on 21 Dec 2026; see docs/interactions/review-batch-2026-12-21.md",
+    method: "Every record was written from the FDA label it cites. label_sentence records quote a label sentence re-found in the label text character for character; written_from_row records are a summary of the label's table row with that row quoted verbatim in source_excerpt.",
+    written_by: WRITTEN_BY,
+    pharmacist_review: "None. No pharmacist has reviewed these rows one by one; the pairs were sorted for review on 21 Dec 2026 and the 149-pair review document records what was accepted and what was rejected.",
   },
 };
+
+// The per-record verification block duplicated source_excerpt and made the file too large to commit
+// through the web UI; source_kind, source_excerpt and citations carry the same provenance, and the
+// dataset-level verification block records how the file was checked.
+for (const r of records) delete r.verification;
 
 const issues = validatePublished(dataset);
 if (issues.length) {
@@ -122,4 +187,4 @@ if (issues.length) {
   process.exit(1);
 }
 writeFileSync(OUT, `${JSON.stringify(dataset, null, 1)}\n`);
-console.log(`wrote ${records.length} records (${seed.length} label-verified seed + ${records.length - seed.length} review batch); ${candidates.length} still under review; ${rejected.length} listed as not publishable`);
+console.log(`wrote ${records.length} records (${seed.length} label-verified seed + ${batch.records.length} label-sentence batch + ${batch2.records.length + batch3.records.length} row-summary batch); ${candidates.length} still under review; ${rejected.length} listed as not publishable`);
