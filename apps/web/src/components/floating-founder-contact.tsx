@@ -28,7 +28,7 @@ export function FloatingFounderContact() {
                   Talk to the Founder
                 </div>
                 <div className="mt-2 text-lg font-bold">
-                  Mina Samy Tawfik Saad
+                  Mina Sami
                 </div>
                 <div className="mt-1 text-sm text-slate-300">
                   Partnerships · Product data · Pilots · Collaboration
@@ -79,7 +79,7 @@ export function FloatingFounderContact() {
         onClick={() => setOpen((value) => !value)}
         className="flex items-center gap-2 rounded-full bg-[#0B1F33] px-4 py-3 font-semibold text-white shadow-xl shadow-slate-900/25 transition hover:-translate-y-0.5 hover:bg-slate-800"
         aria-expanded={open}
-        aria-label="Talk to the Founder — contact Mina Samy Tawfik Saad"
+        aria-label="Talk to the Founder — contact Mina Sami"
       >
         <MessageCircle className="h-5 w-5 text-[#10B981]" />
         <span className="hidden sm:inline">Talk to the Founder</span>
