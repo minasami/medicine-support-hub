@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-21T15:05:11.131Z",
+  "generated_at": "2026-12-22T00:29:36.895Z",
   "policy_version": 1,
   "counts": {
-    "listings": 123,
+    "listings": 128,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
     "stale_dropped": 99,
     "by_category": {
-      "pharmacy": 15,
-      "pharmacy_adjacent": 56,
-      "other": 52
+      "pharmacy_adjacent": 58,
+      "other": 54,
+      "pharmacy": 16
     }
   },
   "sources": [
@@ -19,7 +19,7 @@
       "employer": "Delmar-Attalla Chain Pharmacies",
       "status": "ok",
       "reason": null,
-      "count": 29,
+      "count": 34,
       "stale_dropped": 7,
       "robots": {
         "url": "https://delmar-attalla.zohorecruit.com/robots.txt",
@@ -250,6 +250,66 @@
   ],
   "jobs": [
     {
+      "id": "delmar-attalla:848708000002881485",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Assistant-between-ain shams",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-20",
+      "excerpt": "مساعدة الصيدلي في إدارة وتشغيل الصيدلية من خلال خدمة العملاء، تجهيز الأدوية، تنظيم المنتجات، ومتابعة المخزون لضمان سير العمل بكفاءة وتقديم خدمة صحية متميزة للعملاء. 1. خدمة العملاء استقبال العملاء داخل الصيدلية والترحيب بهم. مساعدة العملاء في اختيار الأدوية والمستحضرات المناسبة. تقديم معلومات مبسطة…",
+      "category": "pharmacy_adjacent",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002881485",
+      "first_seen": "2026-12-22"
+    },
+    {
+      "id": "delmar-attalla:848708000002881476",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "مشرف مناديب",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-19",
+      "excerpt": "- متابعة الحضور والانصراف للمندوبين بشكل يومى - تدريب المندوبين الجدد وتأهيلهم للعمل بصيدليات دلمار وعطالله - اعداد جداول المواعيد طبقا لحاجة العمل - الاشراف الادارى على حملات التنشيط الخاصة بالمندوبين - متابعة التسليم وتنفيذ الاوردرات وحل المشاكل الخاصة بها - التأكد من اتمام التحصيلات والسدادات…",
+      "category": "other",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002881476",
+      "first_seen": "2026-12-22"
+    },
+    {
+      "id": "delmar-attalla:848708000002881139",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Pharmacist-Day-Syria",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-18",
+      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
+      "category": "pharmacy",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002881139",
+      "first_seen": "2026-12-22"
+    },
+    {
+      "id": "delmar-attalla:848708000002881027",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "خدمة عملاء",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-17",
+      "excerpt": "· إدارة كميات كبيرة من المكالمات الواردة والصادرة في الوقت المناسب . · استقبال مختلف الاستعلامات والشكاوى من العملاء ويستجيب لها في أسرع وقت . · التعامل مع العميل وشكوته بالطريقة التي تناسب مكانة المؤسسة التي يعمل بها . · اتباع سيناريو النصوص والتعليمات المخصصة للمكالمات . · حضور التدريبات…",
+      "category": "other",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002881027",
+      "first_seen": "2026-12-22"
+    },
+    {
       "id": "delmar-attalla:848708000002857147",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -293,6 +353,21 @@
       "category": "pharmacy_adjacent",
       "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002857114",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "delmar-attalla:848708000002857138",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "مندوب توصيل -وسط البلد",
+      "location": "Cairo, Tabasco, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-14",
+      "excerpt": ". توصيل الطلبات استلام الطلبات من الصيدلية والتأكد من مطابقتها للفواتير. توصيل الطلبات إلى العملاء في الوقت المحدد. التأكد من تسليم الطلبات بشكل صحيح وآمن. . التعامل مع العملاء التعامل مع العملاء بأسلوب مهذب واحترافي. تحصيل قيمة الطلبات عند التسليم (إن وجدت). الرد على استفسارات العملاء البسيطة أو…",
+      "category": "pharmacy_adjacent",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002857138",
+      "first_seen": "2026-12-22"
     },
     {
       "id": "delmar-attalla:848708000002849007",
@@ -472,21 +547,6 @@
       "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
       "category": "pharmacy",
       "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002782008",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "delmar-attalla:848708000002741035",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "Pharmacist-Morning -Alkasr Alainy 2",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": "1-3 years",
-      "posted_at": "2026-12-02",
-      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
-      "category": "pharmacy",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002741035",
       "first_seen": "2026-12-16"
     },
     {
@@ -863,6 +923,21 @@
       "category": "pharmacy_adjacent",
       "url": "https://apply.workable.com/eva-pharma/j/F8850E77C1/",
       "first_seen": "2026-12-16"
+    },
+    {
+      "id": "delmar-attalla:848708000002525049",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Pharmacist-Morning-Helwan",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-11-01",
+      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
+      "category": "pharmacy",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002525049",
+      "first_seen": "2026-12-22"
     },
     {
       "id": "delmar-attalla:848708000002461193",
