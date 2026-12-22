@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-22T00:29:36.895Z",
+  "generated_at": "2026-12-22T13:55:15.064Z",
   "policy_version": 1,
   "counts": {
-    "listings": 128,
+    "listings": 125,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
     "stale_dropped": 99,
     "by_category": {
-      "pharmacy_adjacent": 58,
-      "other": 54,
-      "pharmacy": 16
+      "other": 53,
+      "pharmacy": 16,
+      "pharmacy_adjacent": 56
     }
   },
   "sources": [
@@ -19,7 +19,7 @@
       "employer": "Delmar-Attalla Chain Pharmacies",
       "status": "ok",
       "reason": null,
-      "count": 34,
+      "count": 33,
       "stale_dropped": 7,
       "robots": {
         "url": "https://delmar-attalla.zohorecruit.com/robots.txt",
@@ -32,7 +32,7 @@
       "employer": "Eva Pharma",
       "status": "ok",
       "reason": null,
-      "count": 40,
+      "count": 39,
       "stale_dropped": 53,
       "robots": {
         "url": "https://apply.workable.com/robots.txt",
@@ -71,7 +71,7 @@
       "employer": "Macro Group",
       "status": "ok",
       "reason": null,
-      "count": 41,
+      "count": 40,
       "stale_dropped": 0,
       "robots": {
         "url": "https://career.macro-egy.com/robots.txt",
@@ -249,21 +249,6 @@
     }
   ],
   "jobs": [
-    {
-      "id": "delmar-attalla:848708000002881485",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "Assistant-between-ain shams",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": "1-3 years",
-      "posted_at": "2026-12-20",
-      "excerpt": "مساعدة الصيدلي في إدارة وتشغيل الصيدلية من خلال خدمة العملاء، تجهيز الأدوية، تنظيم المنتجات، ومتابعة المخزون لضمان سير العمل بكفاءة وتقديم خدمة صحية متميزة للعملاء. 1. خدمة العملاء استقبال العملاء داخل الصيدلية والترحيب بهم. مساعدة العملاء في اختيار الأدوية والمستحضرات المناسبة. تقديم معلومات مبسطة…",
-      "category": "pharmacy_adjacent",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002881485",
-      "first_seen": "2026-12-22"
-    },
     {
       "id": "delmar-attalla:848708000002881476",
       "source_id": "delmar-attalla",
@@ -1045,21 +1030,6 @@
       "first_seen": "2026-12-17"
     },
     {
-      "id": "eva-pharma:A7B383F7AA",
-      "source_id": "eva-pharma",
-      "employer": "Eva Pharma",
-      "employer_ar": "إيفا فارما",
-      "title": "Product Manager",
-      "location": "Giza, El Omraniya, Egypt",
-      "employment_type": null,
-      "experience": null,
-      "posted_at": "2026-10-27",
-      "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for Health and well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary We…",
-      "category": "pharmacy_adjacent",
-      "url": "https://apply.workable.com/eva-pharma/j/A7B383F7AA/",
-      "first_seen": "2026-12-16"
-    },
-    {
       "id": "tsk-egypt:612334000008162065",
       "source_id": "tsk-egypt",
       "employer": "TSK Global",
@@ -1747,21 +1717,6 @@
       "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing We are seeking a high-energy, consumer-centric Brand Manager to take…",
       "category": "other",
       "url": "https://career.macro-egy.com/jobs/8413579-brand-manager",
-      "first_seen": "2026-12-17"
-    },
-    {
-      "id": "macro-group:8413855",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "R&D Specialist",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-09-21",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing At Macro Group, we believe innovation starts with curiosity and…",
-      "category": "other",
-      "url": "https://career.macro-egy.com/jobs/8413855-r-d-specialist",
       "first_seen": "2026-12-17"
     },
     {
