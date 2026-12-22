@@ -1,7 +1,7 @@
 # Founder letter — A faithful enterprise for medicine access
 
 **For:** Public manifesto / about context  
-**From:** Mina Samy Tawfik Saad  
+**From:** Mina Sami  
 **Platform:** https://medicinesupport.app  
 **Date:** 2026-08-16
 
@@ -44,7 +44,7 @@ If you hold me to this letter when I drift, you do me a service.
 
 The sick are not a market segment first. They are neighbors. This company exists to serve that fact with competence and truth—as far as God gives us strength.
 
-**Mina Samy Tawfik Saad**  
+**Mina Sami**  
 Giza / Cairo, Egypt  
 minasamitawfiksaad@gmail.com  
 WhatsApp: +20 128 459 0503  

@@ -163,4 +163,4 @@ Internal tools for the platform assistant only; not a public Goodstack MCP.
 ## Contact
 
 Platform: https://medicinesupport.app/ngos  
-Maintainer: Mina Samy Tawfik Saad — minasamitawfiksaad@gmail.com
+Maintainer: Mina Sami — minasamitawfiksaad@gmail.com
