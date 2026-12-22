@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-22T13:55:15.064Z",
+  "generated_at": "2026-12-22T23:00:32.538Z",
   "policy_version": 1,
   "counts": {
-    "listings": 125,
+    "listings": 118,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
     "stale_dropped": 99,
     "by_category": {
-      "other": 53,
+      "other": 52,
       "pharmacy": 16,
-      "pharmacy_adjacent": 56
+      "pharmacy_adjacent": 50
     }
   },
   "sources": [
@@ -71,7 +71,7 @@
       "employer": "Macro Group",
       "status": "ok",
       "reason": null,
-      "count": 40,
+      "count": 33,
       "stale_dropped": 0,
       "robots": {
         "url": "https://career.macro-egy.com/robots.txt",
@@ -460,21 +460,6 @@
       "first_seen": "2026-12-17"
     },
     {
-      "id": "macro-group:8838713",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Legal Affairs Manager",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-12-03",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As Legal Affairs Lead, you will play a key role in managing the…",
-      "category": "other",
-      "url": "https://career.macro-egy.com/jobs/8838713-legal-affairs-manager",
-      "first_seen": "2026-12-17"
-    },
-    {
       "id": "macro-group:8839081",
       "source_id": "macro-group",
       "employer": "Macro Group",
@@ -487,21 +472,6 @@
       "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
       "category": "pharmacy_adjacent",
       "url": "https://career.macro-egy.com/jobs/8839081-medical-representative-alex-center",
-      "first_seen": "2026-12-17"
-    },
-    {
-      "id": "macro-group:8839100",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - Ismailia/Suez - M1",
-      "location": "Ismailia, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-12-03",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8839100-medical-representative-ismailia-suez-m1",
       "first_seen": "2026-12-17"
     },
     {
@@ -863,21 +833,6 @@
       "category": "other",
       "url": "https://apply.workable.com/eva-pharma/j/100D1DEBD7/",
       "first_seen": "2026-12-16"
-    },
-    {
-      "id": "macro-group:8656090",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - October/ Zayed",
-      "location": "Sixth of October, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-11-03",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8656090-medical-representative-october-zayed",
-      "first_seen": "2026-12-17"
     },
     {
       "id": "delmar-attalla:848708000002525061",
@@ -1255,21 +1210,6 @@
       "first_seen": "2026-12-17"
     },
     {
-      "id": "macro-group:8569825",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - New Cairo",
-      "location": "New Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-10-19",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8569825-medical-representative-new-cairo",
-      "first_seen": "2026-12-17"
-    },
-    {
       "id": "delmar-attalla:848708000002369278",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -1435,36 +1375,6 @@
       "first_seen": "2026-12-16"
     },
     {
-      "id": "macro-group:8540711",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - Sharkia (Zagazig )",
-      "location": "Zaqazeq, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-10-13",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8540711-medical-representative-sharkia-zagazig",
-      "first_seen": "2026-12-17"
-    },
-    {
-      "id": "macro-group:8540808",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - Sharkia (Zagazig)",
-      "location": "Zaqazeq, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-10-13",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8540808-medical-representative-sharkia-zagazig",
-      "first_seen": "2026-12-17"
-    },
-    {
       "id": "macro-group:8540836",
       "source_id": "macro-group",
       "employer": "Macro Group",
@@ -1522,21 +1432,6 @@
       "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
       "category": "pharmacy_adjacent",
       "url": "https://career.macro-egy.com/jobs/8504429-medical-representative-maadi-helwan",
-      "first_seen": "2026-12-17"
-    },
-    {
-      "id": "macro-group:8505130",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - Mansoura Center",
-      "location": "Mansoura, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-10-06",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8505130-medical-representative-mansoura-center",
       "first_seen": "2026-12-17"
     },
     {
