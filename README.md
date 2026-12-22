@@ -192,7 +192,7 @@ MedS Hub is an evolving independent platform and is not yet represented as a cli
 
 ## Creator
 
-**Mina Samy Tawfik Saad**  
+**Mina Sami**  
 Digital health, public health, healthcare operations, and medicine-access innovation.
 
 - Website: https://minasami.github.io/

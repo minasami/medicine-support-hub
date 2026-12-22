@@ -5,7 +5,7 @@
  */
 
 export const APP_NAME = { en: "MedS Hub", ar: "ميدس هب" } as const;
-export const DEVELOPER_NAME = { en: "Mina Samy Tawfik Saad", ar: "مينا سامي توفيق سعد" } as const;
+export const DEVELOPER_NAME = { en: "Mina Sami", ar: "مينا سامي توفيق سعد" } as const;
 /**
  * Developer contact already published on the Google Play listing (docs/play-store/LISTING.md).
  * Not privacy@medicinesupport.app: that domain has no MX record today, so mail to it bounces.
