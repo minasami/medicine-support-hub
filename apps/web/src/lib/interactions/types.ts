@@ -113,7 +113,12 @@ export interface InteractionCandidate {
   a: string;
   b: string;
   severity_hint?: string;
-  review: "awaiting_pharmacist_review";
+  /** Source-grounding state of a staged pair. "awaiting_pharmacist_review" is the default for a pair nobody has classified yet. */
+  review:
+    | "awaiting_pharmacist_review"
+    | "grounded_pending_approval"
+    | "borderline_source"
+    | "no_source_statement";
 }
 
 export interface InteractionDataset {
