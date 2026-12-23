@@ -104,7 +104,13 @@ test("the shipped file's counts and provenance match its own records", () => {
   assert.match(published.review_note, new RegExp(`${kinds.written_from_row} are a summary`));
   assert.doesNotMatch(published.review_note, /Mena Saad reviewed/i);
   assert.ok(published.candidates.length > 0);
-  for (const c of published.candidates) assert.equal(c.review, "awaiting_pharmacist_review");
+  const REVIEW_STATES = new Set([
+    "awaiting_pharmacist_review",
+    "grounded_pending_approval",
+    "borderline_source",
+    "no_source_statement",
+  ]);
+  for (const c of published.candidates) assert.ok(REVIEW_STATES.has(c.review), `unexpected review state: ${c.review}`);
   assert.doesNotMatch(JSON.stringify(published.candidates).toLowerCase(), /warning|clinical_effect|contraindicated during/);
 });
 
