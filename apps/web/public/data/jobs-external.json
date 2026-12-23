@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T23:00:32.538Z",
+  "generated_at": "2026-12-23T17:21:53.903Z",
   "policy_version": 1,
   "counts": {
     "listings": 118,
@@ -8,8 +8,8 @@
     "sources_skipped": 0,
     "stale_dropped": 99,
     "by_category": {
-      "other": 52,
-      "pharmacy": 16,
+      "other": 53,
+      "pharmacy": 15,
       "pharmacy_adjacent": 50
     }
   },
@@ -249,6 +249,21 @@
     }
   ],
   "jobs": [
+    {
+      "id": "delmar-attalla:848708000002902005",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "امن",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-21",
+      "excerpt": "1. مساعدة مدير المخازن في وضع خطة تامين المخازن ضد اي مخاطر 2. مراقبة حركة الدخول الي المخازن اثناء ورديتي النهار والمساء وتسجيل بيانات الزائرين للمخازن والطلبيات الوارده اليه والاحتفاظ بالدفاتر المثبت بها هذه البيانات وتقديمها للاداره وقت الحاجه اليها 3. القيام بعمليات تفتيش الموظفين وقت دخولهم…",
+      "category": "other",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002902005",
+      "first_seen": "2026-12-23"
+    },
     {
       "id": "delmar-attalla:848708000002881476",
       "source_id": "delmar-attalla",
@@ -1208,21 +1223,6 @@
       "category": "pharmacy_adjacent",
       "url": "https://career.macro-egy.com/jobs/8569936-medical-representative-nasr-city",
       "first_seen": "2026-12-17"
-    },
-    {
-      "id": "delmar-attalla:848708000002369278",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "Pharmacist-Day-abboud",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": "1-3 years",
-      "posted_at": "2026-10-19",
-      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
-      "category": "pharmacy",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002369278",
-      "first_seen": "2026-12-16"
     },
     {
       "id": "delmar-attalla:848708000002369306",
