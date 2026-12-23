@@ -373,9 +373,14 @@ export async function listVerifiedPairs() {
     }
   }
   rows.sort((x, y) => x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
+  const CLASSIFIED = new Set(["grounded_pending_approval", "borderline_source", "no_source_statement"]);
+  const priorStates = new Map(
+    (index.dataset.candidates || []).map((c) => [`${c.a}|${c.b}`, c.review]),
+  );
   const queue = [...index.pending].map((k) => {
     const [a, b] = k.split("|");
-    return { a, b, review: "awaiting_pharmacist_review" };
+    const prior = priorStates.get(k);
+    return { a, b, review: CLASSIFIED.has(prior) ? prior : "awaiting_pharmacist_review" };
   });
   return {
     api_version: "1.0",
