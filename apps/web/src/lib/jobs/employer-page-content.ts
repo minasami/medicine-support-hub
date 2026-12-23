@@ -45,18 +45,18 @@ export const EMPLOYER_PAGE_EN: EmployerPageCopy = {
     "MedS Hub Jobs is a jobs page for pharmacy and healthcare vacancies in Egypt. It is run by a pharmacist, and it costs nothing to post.",
   costHeading: "What it costs",
   costBody:
-    "Nothing. Posting a vacancy is free, and reading the applications is free. There is no card, no trial and no invoice.",
+    "Posting and applying are free. Employers pay 15% of the hired candidate's first month's salary only after a confirmed hire.",
   getHeading: "What you get",
   getBullets: [
     "You post the role yourself, in a couple of minutes, and it appears on the board.",
-    "Every applicant arrives with a name and a way to reply: a phone number or an email you can answer.",
+    "Every applicant arrives with a name and an email address you can reply to.",
     "All of them in one place, instead of scattered across WhatsApp messages and CVs in your inbox.",
   ],
   sampleHeading: "What an applicant looks like to you",
   sampleTitle: "Pharmacist — Cairo",
   sampleLabel: "Example, not a real person",
   sampleLines: [
-    "Name: Sara M. · Phone: 0100 000 0000 · Email: sara@example.com",
+    "Name: Sara M. · Email: sara@example.com",
     "Note: three years in a community pharmacy in Nasr City, available from next month.",
   ],
   sampleNote:
@@ -79,18 +79,18 @@ export const EMPLOYER_PAGE_AR: EmployerPageCopy = {
     "ميدس هب جوبز صفحة وظائف للصيدلة والقطاع الصحي في مصر، بيديرها صيدلي، والنشر عليها مجاني.",
   costHeading: "التكلفة",
   costBody:
-    "ولا حاجة. نشر الوظيفة مجاني، وقراءة المتقدمين مجانية. مفيش كارت ولا فترة تجريبية ولا فاتورة.",
+    "النشر والتقديم مجاني. صاحب العمل بيدفع 15% من راتب أول شهر للمرشح اللي اتعيّن، بعد تأكيد التعيين بس.",
   getHeading: "بتاخد إيه",
   getBullets: [
     "تنشر الوظيفة بنفسك في دقيقتين، وتظهر على اللوحة.",
-    "كل متقدم بيوصلك باسمه وطريقة ترد عليه: رقم تليفون أو إيميل تقدر تجاوبه.",
+    "كل متقدم بيوصلك باسمه وإيميله تقدر ترد عليه.",
     "كلهم في مكان واحد، بدل ما يكونوا متفرقين بين رسايل واتساب وسير ذاتية في الإيميل.",
   ],
   sampleHeading: "المتقدم بيظهرلك إزاي",
   sampleTitle: "صيدلي — القاهرة",
   sampleLabel: "مثال، مش شخص حقيقي",
   sampleLines: [
-    "الاسم: سارة م. · تليفون: 0100 000 0000 · إيميل: sara@example.com",
+    "الاسم: سارة م. · إيميل: sara@example.com",
     "ملاحظة: ثلاث سنين في صيدلية مجتمعية في مدينة نصر، ومتاحة من الشهر الجاي.",
   ],
   sampleNote:
