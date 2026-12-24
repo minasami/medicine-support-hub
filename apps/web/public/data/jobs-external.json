@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T17:21:53.903Z",
+  "generated_at": "2026-12-24T13:46:15.280Z",
   "policy_version": 1,
   "counts": {
     "listings": 118,
@@ -8,9 +8,9 @@
     "sources_skipped": 0,
     "stale_dropped": 99,
     "by_category": {
+      "pharmacy_adjacent": 50,
       "other": 53,
-      "pharmacy": 15,
-      "pharmacy_adjacent": 50
+      "pharmacy": 15
     }
   },
   "sources": [
@@ -250,6 +250,21 @@
   ],
   "jobs": [
     {
+      "id": "delmar-attalla:848708000002902203",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Assistant -Between-Tagamoaa",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-23",
+      "excerpt": "مساعدة الصيدلي في إدارة وتشغيل الصيدلية من خلال خدمة العملاء، تجهيز الأدوية، تنظيم المنتجات، ومتابعة المخزون لضمان سير العمل بكفاءة وتقديم خدمة صحية متميزة للعملاء. 1. خدمة العملاء استقبال العملاء داخل الصيدلية والترحيب بهم. مساعدة العملاء في اختيار الأدوية والمستحضرات المناسبة. تقديم معلومات مبسطة…",
+      "category": "pharmacy_adjacent",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002902203",
+      "first_seen": "2026-12-24"
+    },
+    {
       "id": "delmar-attalla:848708000002902005",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -368,21 +383,6 @@
       "category": "pharmacy_adjacent",
       "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002857138",
       "first_seen": "2026-12-22"
-    },
-    {
-      "id": "delmar-attalla:848708000002849007",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "BRANCH MANAGER -Roxy",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": "1-3 years",
-      "posted_at": "2026-12-13",
-      "excerpt": "Operational Management Distribute overall and sub-targets received from the Area Manager fairly among shifts and team members. Plan and coordinate shift schedules to ensure adequate staffing levels; submit finalized schedules to the HR Department. Oversee the execution of daily operations to ensure…",
-      "category": "pharmacy_adjacent",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002849007",
-      "first_seen": "2026-12-16"
     },
     {
       "id": "macro-group:8877919",
