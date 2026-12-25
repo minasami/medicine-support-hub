@@ -26,6 +26,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 import { loginNextHref } from "@/lib/auth-return";
 import { createPharmalinkClient, pharmalinkAwsEnabled, type Application, type Job, type MyCompany } from "@/lib/pharmalink/api";
 import { startEmployerCompany } from "@/lib/pharmalink/employer-aws";
+import { FEE_TERMS } from "@/lib/jobs/employer-fee-terms";
 
 const DESK_PATH = "/jobs/employer";
 const TITLE_MAX = 200;
@@ -58,6 +59,10 @@ export default function PharmalinkEmployerDeskPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [newCompany, setNewCompany] = useState("");
+  // The fee is accepted when a posting goes live, so the checkbox is required to publish and irrelevant to a draft.
+  const [feeAccepted, setFeeAccepted] = useState(false);
+  // The employer's own figure for the first month, per application, before they confirm the hire.
+  const [salaryDraft, setSalaryDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -125,11 +130,19 @@ export default function PharmalinkEmployerDeskPage() {
 
   async function saveVacancy(status: "draft" | "published") {
     if (!companyId) return;
+    if (status === "published" && !feeAccepted) {
+      setError(t("Accept the fee terms before publishing.", "اقبل شروط العمولة قبل النشر."));
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await client.saveVacancy({ company_id: companyId, title: title.trim(), description: description.trim() }, status);
+      await client.saveVacancy(
+        { company_id: companyId, title: title.trim(), description: description.trim() },
+        status,
+        status === "published" ? FEE_TERMS.version : undefined,
+      );
       setTitle("");
       setDescription("");
       setNotice(
@@ -174,12 +187,46 @@ export default function PharmalinkEmployerDeskPage() {
     }
   }
 
-  async function setJobStatus(job: Job, status: "draft" | "published" | "closed") {
+  /**
+   * The employer's own record of a hire. The salary they type is the base of the fee, so it is asked for plainly
+   * and the fee is shown back to them before anything leaves the page.
+   */
+  async function confirmHire(jobId: string, applicationId: string) {
+    const amount = Number((salaryDraft[applicationId] ?? "").replace(/[^0-9.]/g, ""));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError(t("Enter the agreed first month salary in EGP.", "اكتب إجمالي راتب أول شهر بالجنيه."));
+      return;
+    }
     setError("");
     setNotice("");
     try {
+      const updated = await client.confirmHire(applicationId, amount);
+      setApplications(current => ({
+        ...current,
+        [jobId]: (current[jobId] ?? []).map(row => (row.id === applicationId ? updated : row)),
+      }));
+      setNotice(
+        t(
+          `Hire recorded. The fee is ${FEE_TERMS.ratePercent}% of ${amount.toLocaleString()} EGP, invoiced after your accountant's review.`,
+          `تم تسجيل التعيين. العمولة ${FEE_TERMS.ratePercent}% من ${amount.toLocaleString()} جنيه، والفاتورة تتبع بعد مراجعة المحاسب.`,
+        ),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("The hire was not recorded.", "لم يتم تسجيل التعيين."));
+    }
+  }
+
+  async function setJobStatus(job: Job, status: "draft" | "published" | "closed") {
+    setError("");
+    setNotice("");
+    if (status === "published" && !feeAccepted) {
+      setError(t("Accept the fee terms before publishing.", "اقبل شروط العمولة قبل النشر."));
+      return;
+    }
+    try {
       if (status === "closed") await client.closeJob(job.id);
-      else await client.publishJob(job.id);
+      else if (job.status === "closed") await client.reopenJob(job.id, FEE_TERMS.version);
+      else await client.publishJob(job.id, FEE_TERMS.version);
       await loadJobs(companyId);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("The posting was not updated.", "لم يتم تحديث الوظيفة."));
@@ -333,6 +380,19 @@ export default function PharmalinkEmployerDeskPage() {
                   placeholder={t("Requirements, hours, pay and how to apply.", "المتطلبات، المواعيد، الراتب وطريقة التقديم.")}
                 />
               </div>
+              <div className="rounded-md border bg-muted/40 p-3 text-sm">
+                <p className="font-medium">{t("The fee, before you publish", "العمولة، قبل ما تنشر")}</p>
+                <p className="mt-1 text-muted-foreground">{t(FEE_TERMS.summary.en, FEE_TERMS.summary.ar)}</p>
+                <label className="mt-2 flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={feeAccepted}
+                    onChange={event => setFeeAccepted(event.target.checked)}
+                  />
+                  <span>{t(FEE_TERMS.acceptance.en, FEE_TERMS.acceptance.ar)}</span>
+                </label>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
@@ -436,6 +496,39 @@ export default function PharmalinkEmployerDeskPage() {
                                     </Button>
                                   </div>
                                 </div>
+                                {row.status === "hired" ? (
+                                  <p className="mt-2 rounded bg-muted px-2 py-1 text-xs">
+                                    {t(
+                                      `Hired. First month ${Number(row.first_month_salary ?? 0).toLocaleString()} EGP, fee ${Number(row.fee_amount ?? 0).toLocaleString()} EGP at ${Number(row.fee_rate ?? FEE_TERMS.ratePercent)}%.`,
+                                      `تم التعيين. أول شهر ${Number(row.first_month_salary ?? 0).toLocaleString()} جنيه، والعمولة ${Number(row.fee_amount ?? 0).toLocaleString()} جنيه بنسبة ${Number(row.fee_rate ?? FEE_TERMS.ratePercent)}%.`,
+                                    )}
+                                  </p>
+                                ) : (
+                                  <div className="mt-2 flex flex-wrap items-end gap-2">
+                                    <div className="space-y-1">
+                                      <Label htmlFor={`salary-${row.id}`} className="text-xs">
+                                        {t("First month gross, EGP", "إجمالي أول شهر، جنيه")}
+                                      </Label>
+                                      <Input
+                                        id={`salary-${row.id}`}
+                                        className="h-8 w-40"
+                                        inputMode="numeric"
+                                        value={salaryDraft[row.id] ?? ""}
+                                        onChange={event => setSalaryDraft(current => ({ ...current, [row.id]: event.target.value }))}
+                                        placeholder={t("e.g. 12000", "مثال: 12000")}
+                                      />
+                                    </div>
+                                    <Button size="sm" variant="outline" onClick={() => void confirmHire(job.id, row.id)}>
+                                      {t("I hired this person", "عيّنت الشخص ده")}
+                                    </Button>
+                                    <span className="text-xs text-muted-foreground">
+                                      {t(
+                                        `The fee is ${FEE_TERMS.ratePercent}% of that figure.`,
+                                        `العمولة ${FEE_TERMS.ratePercent}% من الرقم ده.`,
+                                      )}
+                                    </span>
+                                  </div>
+                                )}
                                 {row.cover_note ? <p className="mt-1 whitespace-pre-wrap">{row.cover_note}</p> : null}
                               </div>
                             ))
