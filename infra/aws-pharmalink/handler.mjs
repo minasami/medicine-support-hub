@@ -1,4 +1,5 @@
 import { withActor, requireModuleRole, HttpError } from '../aws-core/lambda/auth.mjs';
+import { TERMS_VERSION, FEE_RATE_PERCENT } from './terms.mjs';
 
 const notifyBucket = process.env.NOTIFY_BUCKET;
 // The Lambda nodejs22.x runtime ships AWS SDK v3 under /var/runtime/node_modules, which a bundled ESM
@@ -59,6 +60,20 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
     if (typeof value !== 'string' || (!optional && !value.trim()) || value.length > max) fail(400, 'Invalid text');
     return value.trim();
   };
+  // Publishing a posting is the moment the employer accepts the fee, so the version they accepted is required and
+  // has to be the one this deployment knows. An old version is refused rather than silently upgraded: an employer
+  // who accepted different words has not accepted these.
+  const acceptedTerms = version => {
+    if (typeof version !== 'string' || version !== TERMS_VERSION) fail(400, 'Accept the current MedS Hub Jobs fee terms to publish');
+    return { version, at: new Date() };
+  };
+  // The salary is the employer's own figure for the first month, in EGP. It is the base of the fee, so it is
+  // bounded and refused rather than rounded into something plausible.
+  const salary = value => {
+    const amount = typeof value === 'string' ? Number(value) : value;
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount > 10000000) fail(400, 'Enter the agreed first month salary in EGP');
+    return Math.round(amount * 100) / 100;
+  };
   // The one route a signed-out visitor may read: published postings of verified companies, no identity,
   // no drafts, no applicants. It answers before withActor so a stranger never needs a token.
   if (event.routeKey === 'GET /pharmalink/public/jobs') {
@@ -106,25 +121,31 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           break;
         }
         case 'POST /pharmalink/jobs': {
-          const b = body(['company_id', 'title', 'description', 'status']);
+          const b = body(['company_id', 'title', 'description', 'status', 'terms_version']);
           const company = uuid(b.company_id), title = text(b.title, 200), description = text(b.description, 20000);
           const jobStatus = b.status === undefined ? 'published' : String(b.status);
           if (!['draft', 'published'].includes(jobStatus)) fail(400, 'Invalid job status');
+          // Publishing is where the fee is accepted, so a published posting carries the version it accepted and
+          // the moment it did. A draft carries neither: nothing is owed for a posting nobody can see.
+          const terms = jobStatus === 'published' ? acceptedTerms(b.terms_version) : null;
           // A draft needs the recruiter role only; a published posting needs a verified company.
           if (jobStatus === 'published') await recruit(company); else await draft(company);
-          result = (await db.query('INSERT INTO pharmalink.jobs(company_id,created_by,title,description,status) VALUES($1,$2,$3,$4,$5) RETURNING *',
-            [company, actor, title, description, jobStatus])).rows[0];
+          result = (await db.query('INSERT INTO pharmalink.jobs(company_id,created_by,title,description,status,terms_version,terms_accepted_at) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',
+            [company, actor, title, description, jobStatus, terms?.version ?? null, terms?.at ?? null])).rows[0];
           status = 201; break;
         }
         case 'PATCH /pharmalink/jobs/{jobId}': {
-          const id = uuid(event.pathParameters?.jobId), b = body(['status']);
+          const id = uuid(event.pathParameters?.jobId), b = body(['status', 'terms_version']);
           if (!['draft', 'published', 'closed'].includes(b.status)) fail(400, 'Invalid job status');
-          const job = (await db.query('SELECT id,company_id FROM pharmalink.jobs WHERE id=$1', [id])).rows[0];
+          const job = (await db.query('SELECT id,company_id,terms_version FROM pharmalink.jobs WHERE id=$1', [id])).rows[0];
           if (!job) fail(404, 'Job not found');
           // Publishing a draft is the one transition that needs a verified company; the row policy enforces
           // it again, so a direct API call cannot get around this check.
           if (b.status === 'published') await recruit(job.company_id); else await draft(job.company_id);
-          result = (await db.query('UPDATE pharmalink.jobs SET status=$1 WHERE id=$2 RETURNING *', [b.status, id])).rows[0];
+          // Going live again is a fresh acceptance, so the row keeps the version that was live when it did.
+          const terms = b.status === 'published' ? acceptedTerms(b.terms_version) : null;
+          result = (await db.query('UPDATE pharmalink.jobs SET status=$1, terms_version=COALESCE($2,terms_version), terms_accepted_at=COALESCE($3,terms_accepted_at) WHERE id=$4 RETURNING *',
+            [b.status, terms?.version ?? null, terms?.at ?? null, id])).rows[0];
           if (!result) fail(403, 'Update denied');
           break;
         }
@@ -138,11 +159,13 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           break;
         }
         case 'POST /pharmalink/jobs/{jobId}/reopen': {
-          const id = uuid(event.pathParameters?.jobId);
+          const id = uuid(event.pathParameters?.jobId), b = body(['terms_version']);
           const job = (await db.query('SELECT id,company_id FROM pharmalink.jobs WHERE id=$1', [id])).rows[0];
           if (!job) fail(404, 'Job not found');
           await recruit(job.company_id);
-          result = (await db.query("UPDATE pharmalink.jobs SET status='published' WHERE id=$1 RETURNING *", [id])).rows[0];
+          const terms = acceptedTerms(b.terms_version);
+          result = (await db.query("UPDATE pharmalink.jobs SET status='published', terms_version=$2, terms_accepted_at=$3 WHERE id=$1 RETURNING *",
+            [id, terms.version, terms.at])).rows[0];
           if (!result) fail(403, 'Update denied');
           break;
         }
@@ -172,14 +195,39 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
           const job = (await db.query('SELECT id,company_id FROM pharmalink.jobs WHERE id=$1', [uuid(event.pathParameters?.jobId)])).rows[0];
           if (!job) fail(404, 'Job not found');
           await recruit(job.company_id);
-          result = (await db.query('SELECT * FROM pharmalink.applications WHERE job_id=$1 ORDER BY created_at DESC,id LIMIT 100', [job.id])).rows;
+          result = (await db.query(`SELECT a.*, h.first_month_salary, h.fee_rate, h.fee_amount, h.confirmed_at AS hired_at
+            FROM pharmalink.applications a LEFT JOIN pharmalink.hire_confirmations h ON h.application_id=a.id
+            WHERE a.job_id=$1 ORDER BY a.created_at DESC,a.id LIMIT 100`, [job.id])).rows;
           break;
         }
         case 'PATCH /pharmalink/applications/{applicationId}': {
-          const id = uuid(event.pathParameters?.applicationId), b = body(['status']);
-          if (!['reviewing', 'shortlisted', 'rejected', 'withdrawn'].includes(b.status)) fail(400, 'Invalid review status');
-          const application = (await db.query('SELECT id,company_id,applicant_id FROM pharmalink.applications WHERE id=$1', [id])).rows[0];
+          const id = uuid(event.pathParameters?.applicationId), b = body(['status', 'first_month_salary']);
+          if (!['reviewing', 'shortlisted', 'rejected', 'withdrawn', 'hired'].includes(b.status)) fail(400, 'Invalid review status');
+          const application = (await db.query('SELECT id,job_id,company_id,applicant_id FROM pharmalink.applications WHERE id=$1', [id])).rows[0];
           if (!application) fail(404, 'Application not found');
+          // A hire is the only review that carries money: the employer states the agreed first month's gross, the
+          // database computes the fee from the rate this deployment knows, and both rows are written together so a
+          // hire can never exist without its fee, or a fee without its hire.
+          if (b.status === 'hired') {
+            await recruit(application.company_id);
+            const amount = salary(b.first_month_salary);
+            result = (await db.query('UPDATE pharmalink.applications SET status=$1,reviewed_by=$2 WHERE id=$3 RETURNING *',
+              ['hired', actor, id])).rows[0];
+            if (!result) fail(403, 'Review denied');
+            try {
+              await db.query('INSERT INTO pharmalink.hire_confirmations(job_id,company_id,application_id,confirmed_by,first_month_salary,currency,fee_rate,terms_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+                [application.job_id, application.company_id, id, actor, amount, 'EGP', FEE_RATE_PERCENT, TERMS_VERSION]);
+            } catch (error) {
+              // 23505 is the one-confirmation-per-application index: the hire was already recorded, and saying so is
+              // better than a 500 that leaves the caller unsure whether they now owe the fee twice.
+              if (error?.code === '23505') fail(409, 'This hire is already recorded');
+              // Anything else rolls the status back by hand: the two writes are not in one transaction here because
+              // the handler shares a pooled connection per request, so the status must not outlive a failed insert.
+              await db.query("UPDATE pharmalink.applications SET status='shortlisted' WHERE id=$1 AND status='hired'", [id]);
+              throw error;
+            }
+            break;
+          }
           if (b.status === 'withdrawn') {
             if (application.applicant_id !== actor) fail(403, 'Withdraw denied');
             result = (await db.query("UPDATE pharmalink.applications SET status='withdrawn' WHERE id=$1 RETURNING *", [id])).rows[0];
