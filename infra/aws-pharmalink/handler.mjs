@@ -68,11 +68,15 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
     return { version, at: new Date() };
   };
   // The salary is the employer's own figure for the first month, in EGP. It is the base of the fee, so it is
-  // bounded and refused rather than rounded into something plausible.
+  // bounded and refused rather than rounded into something plausible. The bounds apply to the value that is
+  // actually written, not to the one that arrived: 0.004 is above zero and still rounds to nothing, which the
+  // database refuses, so it has to be refused here first as the field error it is.
   const salary = value => {
     const amount = typeof value === 'string' ? Number(value) : value;
-    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount > 10000000) fail(400, 'Enter the agreed first month salary in EGP');
-    return Math.round(amount * 100) / 100;
+    if (typeof amount !== 'number' || !Number.isFinite(amount)) fail(400, 'Enter the agreed first month salary in EGP');
+    const rounded = Math.round(amount * 100) / 100;
+    if (rounded < 0.01 || rounded > 10000000) fail(400, 'Enter the agreed first month salary in EGP');
+    return rounded;
   };
   // The one route a signed-out visitor may read: published postings of verified companies, no identity,
   // no drafts, no applicants. It answers before withActor so a stranger never needs a token.
@@ -221,9 +225,10 @@ export const makeHandler = ({ pool, enabled = process.env.PHARMALINK_ENABLED ===
               // 23505 is the one-confirmation-per-application index: the hire was already recorded, and saying so is
               // better than a 500 that leaves the caller unsure whether they now owe the fee twice.
               if (error?.code === '23505') fail(409, 'This hire is already recorded');
-              // Anything else rolls the status back by hand: the two writes are not in one transaction here because
-              // the handler shares a pooled connection per request, so the status must not outlive a failed insert.
-              await db.query("UPDATE pharmalink.applications SET status='shortlisted' WHERE id=$1 AND status='hired'", [id]);
+              // Anything else is rethrown and needs no rollback here. withActor runs the whole request in one
+              // transaction, so a failed insert takes the status update down with it; a statement written in this
+              // catch would run in an already-aborted transaction, fail with 25P02, and replace the real error
+              // with a 500 that says nothing about the salary the employer typed.
               throw error;
             }
             break;
