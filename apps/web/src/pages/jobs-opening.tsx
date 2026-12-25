@@ -40,10 +40,26 @@ export default function JobsOpeningPage() {
     if (!job) return;
     const previousTitle = document.title;
     document.title = `${job.title} — ${job.employer} | MedS Hub Jobs`;
-    const meta = document.createElement("meta");
-    meta.setAttribute("name", "description");
-    meta.setAttribute("content", job.excerpt.slice(0, 300));
-    document.head.appendChild(meta);
+
+    const firstLine = job.excerpt.split(/\r?\n/, 1)[0]?.trim() || job.title;
+    const description = firstLine.slice(0, 300);
+    const existingMeta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const previousDescription = existingMeta?.getAttribute("content") ?? null;
+    const meta = existingMeta ?? document.createElement("meta");
+    if (!existingMeta) {
+      meta.setAttribute("name", "description");
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute("content", description);
+
+    const existingCanonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const previousCanonical = existingCanonical?.getAttribute("href") ?? null;
+    const canonical = existingCanonical ?? document.createElement("link");
+    if (!existingCanonical) {
+      canonical.setAttribute("rel", "canonical");
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute("href", `${window.location.origin}${window.location.pathname}`);
     const structured = document.createElement("script");
     structured.type = "application/ld+json";
     structured.textContent = JSON.stringify({
@@ -60,7 +76,14 @@ export default function JobsOpeningPage() {
     document.head.appendChild(structured);
     return () => {
       document.title = previousTitle;
-      meta.remove();
+      if (existingMeta) {
+        if (previousDescription === null) meta.removeAttribute("content");
+        else meta.setAttribute("content", previousDescription);
+      } else meta.remove();
+      if (existingCanonical) {
+        if (previousCanonical === null) canonical.removeAttribute("href");
+        else canonical.setAttribute("href", previousCanonical);
+      } else canonical.remove();
       structured.remove();
     };
   }, [job]);
