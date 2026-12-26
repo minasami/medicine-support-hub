@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { EMERGENCY_RULES, mergeRewrites } from "../amplify/merge-rewrites.mjs";
+import { EMERGENCY_RULES, SPA_CATCH_ALL, mergeRewrites } from "../amplify/merge-rewrites.mjs";
 
 describe("Amplify emergency route rewrites", () => {
   it("inserts slash and no-slash emergency routes before the SPA catch-all", () => {
@@ -44,5 +44,22 @@ describe("Amplify emergency route rewrites", () => {
     assert.equal(second.changed, false);
     assert.deepEqual(second.rules, first.rules);
     assert.ok(second.rules.some((rule) => rule.source === "/private"));
+  });
+
+  it("never writes a set without the SPA catch-all", () => {
+    // 26 Dec: the read asked for a field the Amplify app does not have, came back null, and the
+    // merge wrote the static-route rules alone. Every route without a file of its own then answered
+    // 404 with an empty body. The catch-all is part of the invariant, not of the input.
+    const fromNothing = mergeRewrites(null);
+    assert.equal(fromNothing.changed, true);
+    assert.equal(fromNothing.rules.at(-1).source, SPA_CATCH_ALL.source);
+
+    const withoutCatchAll = mergeRewrites([
+      { source: "/private", target: "/index.html", status: "200" },
+    ]);
+    assert.equal(withoutCatchAll.rules.at(-1).source, SPA_CATCH_ALL.source);
+    assert.ok(withoutCatchAll.rules.some((rule) => rule.source === "/private"));
+
+    assert.equal(mergeRewrites(withoutCatchAll.rules).changed, false);
   });
 });
