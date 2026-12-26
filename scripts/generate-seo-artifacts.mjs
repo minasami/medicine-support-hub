@@ -4,6 +4,7 @@ import { canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
 import { companyPublicPath } from "../apps/web/src/lib/seo-entities.ts";
 import { EMPLOYER_PAGE_EN } from "../apps/web/src/lib/jobs/employer-page-content.ts";
 import { resolvePublicOrigin } from "./seo-site-origin.mjs";
+import { writeMedicinePages } from "./medicine-pages/prerender.mjs";
 
 // Sitemaps must advertise the primary domain. Hardcoding the old host here is what left
 // medshub.tech/sitemap.xml pointing every child sitemap at medicinesupport.app.
@@ -651,6 +652,19 @@ async function main() {
     );
     files.push("marketplace-sellers.xml");
   }
+  // Medicine pages: only the products in apps/web/public/data/medicine-pages.json, each of
+  // which cleared the quality bar in scripts/medicine-pages/quality-bar.mjs.
+  let medicineUrls = [];
+  try {
+    medicineUrls = await writeMedicinePages({ baseUrl });
+  } catch (error) {
+    console.warn(`Medicine pages: skipped (${error.message})`);
+  }
+  if (medicineUrls.length) {
+    await writeFile(path.join(outputDir, "medicines.xml"), urlSet(medicineUrls), "utf8");
+    files.push("medicines.xml");
+  }
+
   const jobUrls = await writeJobPages();
   const employerUrls = await writeEmployerPage();
   files.push("jobs.xml");
