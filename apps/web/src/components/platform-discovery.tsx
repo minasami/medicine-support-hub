@@ -9,7 +9,6 @@ import {
   Dna,
   FlaskConical,
   GraduationCap,
-  Hospital,
   Layers,
   LayoutDashboard,
   LifeBuoy,
@@ -89,34 +88,6 @@ export const DISCOVERY_TILES: DiscoveryTile[] = [
     metricEn: "646 companies",
     metricAr: "646 شركة",
   },
-  {
-    id: "clinics",
-    href: "/clinics",
-    titleEn: "Care & Diagnostic Network",
-    titleAr: "شبكة الرعاية والفحوصات",
-    descEn: "Clinics, labs, radiology centers, and specialized care partners.",
-    descAr: "العيادات، معامل التحاليل، مراكز الأشعة والخدمات الطبية المساندة.",
-    badgeEn: "Care Access",
-    badgeAr: "مراكز الرعاية",
-    icon: Hospital,
-    accent: "rose",
-    metricEn: "Nationwide Hubs",
-    metricAr: "تغطية شاملة",
-  },
-  {
-    id: "learn",
-    href: "/learn",
-    titleEn: "Medical Knowledge Center",
-    titleAr: "مركز المعرفة الطبية",
-    descEn: "Patient education, safe usage guides, and clinical protocol courses.",
-    descAr: "التثقيف الدوائي، أدلة الاستخدام الآمن ودورات الرعاية الصحية.",
-    badgeEn: "Education",
-    badgeAr: "التثقيف الصحي",
-    icon: GraduationCap,
-    accent: "blue",
-    metricEn: "Free Courses",
-    metricAr: "دورات مجانية",
-  },
 ];
 
 const ACCENT_STYLES = {
@@ -173,12 +144,12 @@ export function PlatformDiscovery({ currentHref }: { currentHref?: string }) {
               <span>{t("Explore more", "استكشف المزيد")}</span>
             </div>
             <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
-              {t("Care, aid, and directories", "رعاية ومساعدات وأدلة")}
+              {t("Directories and tools", "أدلة وأدوات")}
             </h2>
             <p className="hidden sm:block text-sm text-muted-foreground">
               {t(
-                "Medicines, NGO aid, PSPs, and company stock — one tap away.",
-                "الأدوية ومساعدات الجمعيات وبرامج الدعم ومخزون الشركات — بضغطة واحدة.",
+                "Medicines, barcode lookup, company profiles, and B2B order requests.",
+                "الأدوية، الباركود، ملفات الشركات، وطلبات الشركات.",
               )}
             </p>
           </div>
