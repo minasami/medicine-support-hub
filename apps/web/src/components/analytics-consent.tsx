@@ -5,12 +5,13 @@
  * Switching to Decline after Accept deletes the Google cookies we can reach and reloads so GTM does not run again.
  */
 import { useEffect, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import {
   ANALYTICS_CHOICES_EVENT,
   googleAnalyticsCookieNames,
+  isAnalyticsFreeRoute,
   readAnalyticsChoice,
   saveAnalyticsChoice,
   type AnalyticsChoice,
@@ -37,7 +38,10 @@ export function openAnalyticsChoices() {
 /** Footer link that reopens the bar so a visitor can change their choice. Hidden in the native app shell. */
 export function CookieChoicesButton({ className }: { className?: string }) {
   const { t } = useLanguage();
+  const [location] = useLocation();
   if (typeof window !== "undefined" && (window as AnalyticsWindow).__MSH_NATIVE_SHELL__) return null;
+  // Nothing to choose on a page that loads no analytics.
+  if (isAnalyticsFreeRoute(location)) return null;
   return (
     <button type="button" className={className ?? "underline hover:text-foreground"} onClick={openAnalyticsChoices}>
       {t("Cookie choices", "خيارات ملفات تعريف الارتباط")}
@@ -47,6 +51,7 @@ export function CookieChoicesButton({ className }: { className?: string }) {
 
 export function AnalyticsConsent() {
   const { t } = useLanguage();
+  const [location] = useLocation();
   const [open, setOpen] = useState(false);
   const [previous, setPrevious] = useState<AnalyticsChoice | null>(null);
 
@@ -64,6 +69,8 @@ export function AnalyticsConsent() {
     return () => window.removeEventListener(ANALYTICS_CHOICES_EVENT, reopen);
   }, []);
 
+  // The emergency screen asks the reader nothing: no bar, and nothing from Google.
+  if (isAnalyticsFreeRoute(location)) return null;
   if (!open) return null;
 
   function choose(choice: AnalyticsChoice) {
