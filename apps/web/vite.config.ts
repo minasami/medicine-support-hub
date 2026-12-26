@@ -74,6 +74,13 @@ export default defineConfig(async () => {
   };
   return {
   base: basePath,
+  // A build id the page can put on the service worker's URL. The CDN in front of the site serves
+  // /sw.js with a long shared-cache lifetime, so a plain URL can keep answering with an older
+  // worker; a per-build query string makes every deploy a cache miss and the browser fetches the
+  // worker this build actually shipped.
+  define: {
+    __MSH_BUILD_ID__: JSON.stringify(process.env.MSH_BUILD_ID || `b${Date.now().toString(36)}`),
+  },
   plugins: [
     react(),
     tailwindcss(),
