@@ -43,7 +43,7 @@ export type Situation = {
   noGuideEn?: string;
 };
 
-export const ROUTER_CHECKED_ON = "2026-12-20";
+export const ROUTER_CHECKED_ON = "2026-12-26";
 
 const GFA = {
   orgAr: "الاتحاد الدولي لجمعيات الصليب الأحمر والهلال الأحمر — المركز العالمي المرجعي للإسعافات الأولية",
@@ -110,7 +110,15 @@ export const SITUATIONS: Situation[] = [
     id: "poisoning",
     labelAr: "تسمم أو بلع شيء",
     labelEn: "Poisoning or swallowed something",
-    hotlines: ["ambulance-123", "poison-ain-shams", "poison-cairo-university", "poison-alexandria"],
+    hotlines: [
+      "ambulance-123",
+      "poison-ain-shams",
+      "poison-cairo-university",
+      "poison-alexandria",
+      "poison-zagazig",
+      "poison-mansoura",
+      "poison-tanta",
+    ],
     guide: {
       ...GFA,
       titleAr: "التسمم",

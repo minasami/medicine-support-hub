@@ -4,7 +4,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
 import { EMERGENCY_DISCLAIMER, PAGE_COPY } from "@/lib/emergency/content";
 import EmergencyRouter from "@/components/emergency/emergency-router";
+import GovernorateCard from "@/components/emergency/governorate-card";
 import {
+  CENTRES_WITHOUT_NUMBER,
   DIRECTORY_CHECKED_ON,
   EGYPT_REFERENCES,
   HOTLINES,
@@ -164,7 +166,22 @@ export default function EmergencyCarePage() {
         {t(EMERGENCY_DISCLAIMER.en, EMERGENCY_DISCLAIMER.ar)}
       </p>
 
+      <a
+        href="tel:123"
+        className="flex min-h-16 w-full items-center justify-between gap-3 rounded-lg bg-red-700 px-4 py-3 text-white hover:bg-red-800"
+      >
+        <span className="text-base font-semibold">{t(PAGE_COPY.ambulanceTopEn, PAGE_COPY.ambulanceTopAr)}</span>
+        <span className="flex shrink-0 items-center gap-2">
+          <span dir="ltr" className="text-2xl font-bold tabular-nums">
+            123
+          </span>
+          <Phone className="h-6 w-6" aria-hidden />
+        </span>
+      </a>
+
       <EmergencyRouter />
+
+      <GovernorateCard />
 
       <Section
         headingAr={PAGE_COPY.hotlinesHeadingAr}
@@ -178,6 +195,17 @@ export default function EmergencyCarePage() {
         entries={EGYPT_REFERENCES}
         kind="reference"
       />
+      <Section
+        headingAr={PAGE_COPY.noNumberHeadingAr}
+        headingEn={PAGE_COPY.noNumberHeadingEn}
+        entries={CENTRES_WITHOUT_NUMBER}
+        kind="reference"
+      />
+      {CENTRES_WITHOUT_NUMBER.length ? (
+        <p className="-mt-2 text-xs leading-relaxed text-muted-foreground">
+          {t(PAGE_COPY.noNumberNoteEn, PAGE_COPY.noNumberNoteAr)}
+        </p>
+      ) : null}
       <Section
         headingAr={PAGE_COPY.internationalHeadingAr}
         headingEn={PAGE_COPY.internationalHeadingEn}
