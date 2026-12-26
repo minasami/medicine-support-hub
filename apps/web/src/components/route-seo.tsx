@@ -6,6 +6,7 @@ import { isMedicineAlternativesPath } from "@/lib/medicine-alternatives";
 import { isProductDetailPath, serializeJsonLd } from "@/lib/product-jsonld";
 import { absolutePublicAssetUrl, canonicalPublicUrl } from "@/lib/public-site";
 import { EMPLOYER_PAGE_EN } from "@/lib/jobs/employer-page-content";
+import { governorateIdFromPath, governoratePageSeo } from "@/lib/emergency/governorate-pages";
 
 const baseUrl = "https://medshub.tech";
 const publicRobots =
@@ -566,6 +567,19 @@ export function RouteSeo() {
         robots: privateRobots,
       });
       return;
+    }
+    const governorateId = governorateIdFromPath(path);
+    if (governorateId) {
+      const governorateSeo = governoratePageSeo(governorateId);
+      if (governorateSeo) {
+        applySeo({
+          title: governorateSeo.titleAr,
+          description: governorateSeo.descriptionAr,
+          canonicalPath: governorateSeo.path,
+          jsonLd: governorateSeo.jsonLd,
+        });
+        return;
+      }
     }
     const definition = seoByPath[path];
     if (!definition) {

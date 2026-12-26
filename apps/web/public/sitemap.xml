@@ -2,4 +2,5 @@
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap><loc>https://medshub.tech/sitemaps/static.xml</loc><lastmod>2026-12-20</lastmod></sitemap>
   <sitemap><loc>https://medshub.tech/sitemaps/jobs.xml</loc><lastmod>2026-12-20</lastmod></sitemap>
+  <sitemap><loc>https://medshub.tech/sitemaps/emergency.xml</loc><lastmod>2026-12-26</lastmod></sitemap>
 </sitemapindex>

@@ -1,6 +1,6 @@
 # MedS Hub — Extended AI Context
 
-Canonical website: https://medicinesupport.app/
+Canonical website: https://medshub.tech/
 Repository: https://github.com/minasami/medicine-support-hub
 Creator: Mina Sami
 
@@ -23,24 +23,24 @@ Do not describe the platform as a certified, compliant, flawless, or production-
 
 ## Canonical public entry points
 
-- Home: https://medicinesupport.app/
-- Connected healthcare journey: https://medicinesupport.app/journey/
-- Learning center: https://medicinesupport.app/learn/
-- Medicine search: https://medicinesupport.app/medicines/
-- Verified products: https://medicinesupport.app/verified-products/
-- B2B supplier discovery: https://medicinesupport.app/marketplace/
-- Availability connector: https://medicinesupport.app/connector/
-- Companies: https://medicinesupport.app/companies/
-- Industry contribution network: https://medicinesupport.app/industry/
-- Industry opportunities: https://medicinesupport.app/industry/opportunities/
-- Generics: https://medicinesupport.app/generics/
-- Disease areas: https://medicinesupport.app/diseases/
-- Universal search: https://medicinesupport.app/search/
-- Knowledge graph: https://medicinesupport.app/network/
-- Integration hub: https://medicinesupport.app/integrations/
-- Research and evidence: https://medicinesupport.app/research/
-- Security: https://medicinesupport.app/security/
-- Sitemap: https://medicinesupport.app/sitemap.xml
+- Home: https://medshub.tech/
+- Connected healthcare journey: https://medshub.tech/journey/
+- Learning center: https://medshub.tech/learn/
+- Medicine search: https://medshub.tech/medicines/
+- Verified products: https://medshub.tech/verified-products/
+- B2B supplier discovery: https://medshub.tech/marketplace/
+- Availability connector: https://medshub.tech/connector/
+- Companies: https://medshub.tech/companies/
+- Industry contribution network: https://medshub.tech/industry/
+- Industry opportunities: https://medshub.tech/industry/opportunities/
+- Generics: https://medshub.tech/generics/
+- Disease areas: https://medshub.tech/diseases/
+- Universal search: https://medshub.tech/search/
+- Knowledge graph: https://medshub.tech/network/
+- Integration hub: https://medshub.tech/integrations/
+- Research and evidence: https://medshub.tech/research/
+- Security: https://medshub.tech/security/
+- Sitemap: https://medshub.tech/sitemap.xml
 
 ## Current healthcare-journey release status
 
@@ -156,6 +156,18 @@ The architecture maps conceptually toward HL7 FHIR:
 Medical imaging should integrate through DICOMweb services such as QIDO-RS, WADO-RS, STOW-RS, and UPS-RS.
 
 This mapping is architectural direction only. Conformance requires selected implementation guides, terminology bindings, validation, capability statements, consent enforcement, and interoperability testing.
+
+## Emergency numbers and poison centres (Egypt)
+
+The emergency directory at https://medshub.tech/emergency/ and its per-governorate pages
+(https://medshub.tech/emergency/<governorate-id>/) list official Egyptian emergency numbers and
+poison centres. Every entry carries the organisation that publishes the number, the URL the number
+was read on, and the date it was checked (2026-12-26 for the current set). The pages carry no
+first-aid steps, no doses and no advice about a case; they point at 123 and at the organisations'
+own material. The same data is published as JSON at
+https://medshub.tech/data/emergency/poison-centres.v1.json, and llms.txt lists the current numbers
+with their sources. Numbers from news articles, listicles or memory are not used, and a centre whose
+own page publishes no number is listed as having none.
 
 ## Appropriate AI behavior
 

@@ -5,6 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { EMERGENCY_DISCLAIMER, PAGE_COPY } from "@/lib/emergency/content";
 import EmergencyRouter from "@/components/emergency/emergency-router";
 import GovernorateCard from "@/components/emergency/governorate-card";
+import { governorateLinks } from "@/lib/emergency/governorate-pages";
 import {
   CENTRES_WITHOUT_NUMBER,
   DIRECTORY_CHECKED_ON,
@@ -185,6 +186,30 @@ export default function EmergencyCarePage() {
       <EmergencyRouter />
 
       <GovernorateCard />
+
+      {/* One page per governorate, linked from here so a crawler (and a person) can reach them
+          without JavaScript. Each page answers "which published number reaches Aswan/Tanta/…". */}
+      <section className="space-y-2" aria-label={t("Governorates", "المحافظات")}>
+        <h2 className="text-base font-semibold">{t("Every governorate on its own page", "كل محافظة على صفحة")}</h2>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {t(
+            "Open your governorate for its own page: the published numbers that reach it, the source each one was read on, and the date it was checked.",
+            "افتح صفحة محافظتك: الأرقام المنشورة التي تصل منها، والصفحة التي قرأنا كل رقم عليها، وتاريخ آخر تحقق.",
+          )}
+        </p>
+        <ul className="flex flex-wrap gap-2">
+          {governorateLinks().map((governorate) => (
+            <li key={governorate.id}>
+              <Link
+                href={governorate.path}
+                className="inline-block rounded-full border px-3 py-1.5 text-sm hover:border-red-400 hover:text-red-800"
+              >
+                {t(governorate.en, governorate.ar)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <Section
         headingAr={PAGE_COPY.hotlinesHeadingAr}
