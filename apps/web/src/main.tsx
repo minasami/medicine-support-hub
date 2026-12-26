@@ -7,6 +7,9 @@ import "./mobile-platform.css";
 import { installTolerantUrlInputs } from "./lib/url-inputs";
 import { shouldReloadForBuild } from "./lib/chunk-reload";
 
+/** Replaced at build time by vite.config.ts; identifies the build the service worker came from. */
+declare const __MSH_BUILD_ID__: string | undefined;
+
 // The signed catalog snapshot is a fallback, not a preload: it is fetched only once a live read has
 // actually failed (the search path warms the worker inside its snapshot fallback). Starting the 5.3 MB
 // download/verify at boot made a cold visitor's first live search share the connection and the CPU with
@@ -58,7 +61,12 @@ if ("serviceWorker" in navigator) {
     })();
   } else {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => {
+      // The query string is this build's id. The CDN in front of the site answers /sw.js with a
+      // long shared-cache lifetime, so registering the bare URL can install a worker from an older
+      // deploy; a new URL per build always fetches the worker this page shipped with.
+      const buildId = typeof __MSH_BUILD_ID__ === "string" && __MSH_BUILD_ID__ ? __MSH_BUILD_ID__ : "dev";
+      const workerUrl = `/sw.js?v=${encodeURIComponent(buildId)}`;
+      navigator.serviceWorker.register(workerUrl, { scope: "/" }).catch((error) => {
         console.warn("MedS Hub service worker registration failed", error);
       });
     });
