@@ -17,7 +17,7 @@ const job = {
   source_id: "example-careers",
   employer: "Example & Co.",
   title: "Senior Pharmacist <Care>",
-  location: "Cairo",
+  location: "Cairo, Egypt",
   employment_type: "Full time",
   posted_at: "2026-12-23",
   excerpt: "First line <role> & details\nSecond line stays visible.",
@@ -63,12 +63,45 @@ test("JSON-LD preserves the client JobPosting fields and safely escapes script t
     datePosted: hostile.posted_at,
     employmentType: hostile.employment_type,
     hiringOrganization: { "@type": "Organization", name: hostile.employer },
+    jobLocation: {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Cairo",
+        addressCountry: "EG",
+      },
+    },
     description: hostile.excerpt,
     url: hostile.url,
     directApply: false,
   });
+  assert.deepEqual(jsonLd.jobLocation.address, {
+    "@type": "PostalAddress",
+    addressLocality: "Cairo",
+    addressCountry: "EG",
+  });
   assert.doesNotMatch(match[1], /<\/script/i);
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/i);
+});
+
+test("Saudi Arabia location suffix maps to its country code", () => {
+  const html = renderJobOpeningHtml(
+    { ...job, location: "Riyadh, Saudi Arabia" },
+    "https://medshub.tech",
+  );
+  const match = html.match(
+    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+  );
+  assert.ok(match);
+  assert.equal(JSON.parse(match[1]).jobLocation.address.addressCountry, "SA");
+});
+
+test("entries without a feed location or supported country omit JobPosting JSON-LD", () => {
+  for (const location of [undefined, "Cairo", "Cairo, Unknownland"]) {
+    const html = renderJobOpeningHtml({ ...job, location }, "https://medshub.tech");
+    assert.doesNotMatch(html, /application\/ld\+json/);
+    assert.match(html, /<h1>Senior Pharmacist/);
+  }
 });
 
 test("canonical and sitemap URLs use the public origin and the same encoded job slug", () => {
