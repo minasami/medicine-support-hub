@@ -13,6 +13,7 @@ import {
   poisonHotlinesForGovernorate,
 } from "../apps/web/src/lib/emergency/governorate-pages.ts";
 import { DIRECTORY_CHECKED_ON, hostOf, telHref } from "../apps/web/src/lib/emergency/directory.ts";
+import { stripAnalyticsScripts } from "../apps/web/src/lib/analytics-consent.ts";
 import { CENTRES_WITHOUT_NUMBER } from "../apps/web/src/lib/emergency/directory.ts";
 import { GOVERNORATE_BY_ID } from "../apps/web/src/lib/emergency/governorates.ts";
 
@@ -156,7 +157,9 @@ function injectStaticContent(html, block) {
 const templateHtml = await readFile(path.join(outputDirectory, "index.html"), "utf8");
 
 async function writeShell(relativePath, seo, block, options = {}) {
-  let html = applySeoShell(templateHtml, seo);
+  // No analytics on these pages at all: the document must not carry the Google Tag Manager snippet,
+  // not merely decline to call it. See ANALYTICS_FREE_ROUTES in src/lib/analytics-consent.ts.
+  let html = stripAnalyticsScripts(applySeoShell(templateHtml, seo));
   html = injectStaticContent(html, block);
   if (options.lang) {
     html = html.replace(/<html\b([^>]*)>/i, (_match, attrs) =>
@@ -176,6 +179,25 @@ const written = [];
 
 written.push(
   await writeShell("emergency", staticSeoForPath(EMERGENCY_HUB_PATH), staticHubBlock()),
+);
+
+// /poisoning is an alias of the hub in the router. It gets its own document for the same reason the
+// hub has one: a visitor who opens it with no JavaScript still sees the numbers - and, like every
+// emergency page, it carries no analytics snippet at all.
+written.push(
+  await writeShell(
+    "poisoning",
+    {
+      path: "/poisoning",
+      title: staticSeoForPath(EMERGENCY_HUB_PATH).title,
+      description: staticSeoForPath(EMERGENCY_HUB_PATH).description,
+      type: "website",
+      robots: "noindex,follow",
+      canonicalPath: EMERGENCY_HUB_PATH,
+      jsonLd: null,
+    },
+    staticHubBlock(),
+  ),
 );
 
 for (const page of GOVERNORATE_PAGES) {
