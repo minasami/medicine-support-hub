@@ -66,8 +66,15 @@ test('combined mode tries appwrite then cognito; env wiring; unknown mode reject
 });
 
 test('identityFromEvent: only authorizer context or verified JWT claims', () => {
-  assert.deepEqual(identityFromEvent({ requestContext: { authorizer: { lambda: { authProvider: 'appwrite', authSubject: 'u1' } } } }), { provider: 'appwrite', subject: 'u1' });
-  assert.deepEqual(identityFromEvent({ requestContext: { authorizer: { jwt: { claims: { sub: 's', 'custom:appwrite_id': 'u2' } } } } }), { provider: 'cognito', subject: 'u2' });
+  // withClaims returns both spellings on purpose while callerIdentity() still reads authProvider/authSubject; the two
+  // pairs have to agree, which is what the employer-admin wrapper functions depend on.
+  assert.deepEqual(identityFromEvent({ requestContext: { authorizer: { lambda: { authProvider: 'appwrite', authSubject: 'u1' } } } }),
+    { provider: 'appwrite', subject: 'u1', authProvider: 'appwrite', authSubject: 'u1' });
+  assert.deepEqual(identityFromEvent({ requestContext: { authorizer: { jwt: { claims: { sub: 's', 'custom:appwrite_id': 'u2' } } } } }),
+    { provider: 'cognito', subject: 'u2', authProvider: 'cognito', authSubject: 'u2' });
+  // The email rides along only when the provider vouched for it, and it is what msh.email carries for the admin grants.
+  assert.deepEqual(identityFromEvent({ requestContext: { authorizer: { lambda: { authProvider: 'cognito', authSubject: 'u3', authEmail: 'a@b.test' } } } }).email, 'a@b.test');
+  assert.equal('email' in identityFromEvent({ requestContext: { authorizer: { jwt: { claims: { sub: 's', email: 'x@y.test', email_verified: false } } } } }), false);
   for (const e of [{}, { headers: { 'x-user-id': 'u1' }, body: '{"user_id":"u1"}' }, { requestContext: { authorizer: { lambda: { authProvider: 'other', authSubject: 'u1' } } } }])
     assert.throws(() => identityFromEvent(e), { status: 401 });
 });
