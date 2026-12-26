@@ -14,6 +14,13 @@ const DEFAULT_PUBLIC_DIRECTORY = path.join(
   REPOSITORY_ROOT,
   "apps/web/dist/public",
 );
+// The vacancies that left the feed, kept in the repository so a URL that Google already knows can say
+// "this one is closed" instead of falling back to the app shell and reading as an open vacancy forever.
+// scripts/jobs-ingest/retire.mjs maintains it; this script only renders it.
+const DEFAULT_RETIRED_PATH = path.join(
+  REPOSITORY_ROOT,
+  "apps/web/public/data/jobs-retired.json",
+);
 const DEFAULT_SITE_ORIGIN = "https://medshub.tech";
 const EMPLOYER_JOBS_PATH = "/jobs/employers/";
 
@@ -217,6 +224,64 @@ ${jobPosting ? `<script type="application/ld+json">${safeJson(jobPosting)}</scri
 `;
 }
 
+/**
+ * A vacancy that is no longer in the feed.
+ *
+ * The page stays at the same URL the listing had, says plainly that it is closed, and carries
+ * noindex and no JobPosting block, so a crawler that still holds the old URL drops it instead of
+ * re-reading it as an open role. The marker meta tag is what the Cloudflare Worker reads to answer
+ * 410 Gone rather than 200.
+ */
+export function renderClosedOpeningHtml(entry, origin = normalizeSiteOrigin()) {
+  const slug = String(entry?.slug ?? "");
+  if (!/^[A-Za-z0-9\u0600-\u06FF][A-Za-z0-9\u0600-\u06FF_-]*$/.test(slug)) {
+    throw new Error(`Invalid retired vacancy slug: ${slug}`);
+  }
+  const title = typeof entry.title === "string" ? entry.title.trim() : "";
+  const employer = typeof entry.employer === "string" ? entry.employer.trim() : "";
+  const label = [title, employer].filter(Boolean).join(" — ");
+  const heading = label
+    ? `الوظيفة دي اتقفلت: ${label}`
+    : "الوظيفة دي مش منشورة دلوقتي";
+  const retiredOn =
+    typeof entry.retired_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(entry.retired_on)
+      ? entry.retired_on
+      : "";
+  const retiredLine = retiredOn
+    ? `<p class="note">شلناها من اللوحة في <time datetime="${escapeHtml(retiredOn)}">${escapeHtml(retiredOn)}</time>.</p>`
+    : "";
+
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(`${heading} | MedS Hub Jobs`)}</title>
+<meta name="description" content="${escapeHtml("الإعلان ده مش منشور على ميدس هب دلوقتي. شوف الوظائف المتاحة حالًا على لوحة ميدس هب.")}">
+<meta name="robots" content="noindex,follow">
+<meta name="msh-listing-status" content="closed">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${escapeHtml(heading)}">
+<meta property="og:url" content="${escapeHtml(`${origin}/jobs/opening/${encodeURIComponent(slug)}/`)}">
+<style>${CSS}</style>
+</head>
+<body>
+<header><a href="/jobs">MedS Hub · الوظائف</a></header>
+<main>
+<p class="eyebrow">إعلان قديم</p>
+<h1>${escapeHtml(heading)}</h1>
+<p class="excerpt">الإعلان ده كان منشور على ميدس هب، وبقى مش موجود على صفحة الشركة، فشلناه من اللوحة. سايبين اللينك ده بيقول الحقيقة بدل ما يفضل شغال كأن الوظيفة لسه مفتوحة.</p>
+${retiredLine}
+<p class="note">لو الشركة لسه بتوظف، وظايفها الحالية هتلاقيها على اللوحة.</p>
+<a class="cta" href="/jobs">شوف الوظائف المتاحة دلوقتي</a>
+<p class="back"><a href="/jobs">كل الوظائف على ميدس هب</a></p>
+</main>
+<footer>${escapeHtml(employer ? `الشركة: ${employer}` : "MedS Hub Jobs")}</footer>
+</body>
+</html>
+`;
+}
+
 function escapeXml(value) {
   return String(value).replace(
     /[&<>"']/g,
@@ -240,8 +305,23 @@ export function buildJobsSitemap(jobs, origin = normalizeSiteOrigin()) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
 }
 
+async function readRetiredList(retiredPath) {
+  let raw;
+  try {
+    raw = JSON.parse(await readFile(retiredPath, "utf8"));
+  } catch (error) {
+    if (error && error.code === "ENOENT") return [];
+    throw error;
+  }
+  const listings = Array.isArray(raw?.listings) ? raw.listings : [];
+  return listings.filter(
+    (entry) => entry && typeof entry.slug === "string" && entry.slug.length > 0,
+  );
+}
+
 export async function prerenderJobOpenings({
   feedPath = DEFAULT_FEED_PATH,
+  retiredPath = DEFAULT_RETIRED_PATH,
   publicDirectory = DEFAULT_PUBLIC_DIRECTORY,
   siteOrigin = normalizeSiteOrigin(),
 } = {}) {
@@ -249,6 +329,7 @@ export async function prerenderJobOpenings({
   if (!feed || !Array.isArray(feed.jobs)) {
     throw new Error(`Jobs feed must contain a jobs array: ${feedPath}`);
   }
+  const retired = await readRetiredList(retiredPath);
 
   const openingRoot = path.join(publicDirectory, "jobs", "opening");
   const sitemapPath = path.join(publicDirectory, "sitemaps", "jobs.xml");
@@ -265,6 +346,10 @@ export async function prerenderJobOpenings({
     pages.push({ slug, html: renderJobOpeningHtml(job, siteOrigin) });
   }
 
+  // A slug in the retired list that is back in the feed is open again; the retire step removes those,
+  // but the page is written from the feed either way, so the order here does not matter.
+  const closed = retired.filter((entry) => !seenSlugs.has(entry.slug));
+
   await rm(openingRoot, { recursive: true, force: true });
   await mkdir(openingRoot, { recursive: true });
   for (const page of pages) {
@@ -272,11 +357,24 @@ export async function prerenderJobOpenings({
     await mkdir(pageDirectory, { recursive: true });
     await writeFile(path.join(pageDirectory, "index.html"), page.html, "utf8");
   }
+  const closedSlugs = new Set();
+  for (const entry of closed) {
+    if (closedSlugs.has(entry.slug)) continue;
+    closedSlugs.add(entry.slug);
+    const pageDirectory = path.join(openingRoot, entry.slug);
+    await mkdir(pageDirectory, { recursive: true });
+    await writeFile(
+      path.join(pageDirectory, "index.html"),
+      renderClosedOpeningHtml(entry, siteOrigin),
+      "utf8",
+    );
+  }
 
   await mkdir(path.dirname(sitemapPath), { recursive: true });
   await writeFile(sitemapPath, buildJobsSitemap(feed.jobs, siteOrigin), "utf8");
   return {
     pages: pages.length,
+    closedPages: closedSlugs.size,
     sitemapUrls: pages.length,
     siteOrigin,
     sitemapPath,
@@ -291,7 +389,7 @@ if (isDirectExecution) {
   prerenderJobOpenings()
     .then((result) => {
       console.log(
-        `Prerendered ${result.pages} vacancy pages and refreshed ${result.sitemapPath} for ${result.siteOrigin}.`,
+        `Prerendered ${result.pages} vacancy pages and ${result.closedPages} closed-vacancy pages, and refreshed ${result.sitemapPath} for ${result.siteOrigin}.`,
       );
     })
     .catch((error) => {

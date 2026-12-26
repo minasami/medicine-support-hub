@@ -1,0 +1,74 @@
+{
+  "updated_at": "2026-12-26",
+  "note": "Vacancies that left the jobs board. scripts/jobs-ingest/retire.mjs maintains this list; scripts/prerender-job-openings.mjs renders a closed page for each slug, and the Cloudflare Worker answers 410 for it.",
+  "listings": [
+    {
+      "slug": "assistant-day-abdo-pasha-1vlzdd",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "branch-manager-roxy-1w0cf6",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "legal-affairs-manager-l0o4oq",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "medical-representative-ismailia-suez-m1-jl0rz3",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "medical-representative-mansoura-center-65yase",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "medical-representative-new-cairo-9f6hzy",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "medical-representative-october-zayed-gpo8sq",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "medical-representative-sharkia-zagazig-1j8s5i",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "medical-representative-sharkia-zagazig-1xqypm",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "pharmacist-between-syria-8jlqoi",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "pharmacist-between-zatoon-da6f2l",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "pharmacist-day-abboud-1b7q7q",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "pharmacist-morning-alkasr-alainy-2-lgsb1z",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "product-manager-12pdw9",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "quality-assurance-section-head-v995mr",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "r-d-specialist-vtgvsz",
+      "retired_on": "2026-12-26"
+    },
+    {
+      "slug": "معاون-دجلة-vbxf64",
+      "retired_on": "2026-12-26"
+    }
+  ]
+}

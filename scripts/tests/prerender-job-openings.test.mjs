@@ -9,6 +9,7 @@ import {
   jobSlug,
   normalizeSiteOrigin,
   prerenderJobOpenings,
+  renderClosedOpeningHtml,
   renderJobOpeningHtml,
 } from "../prerender-job-openings.mjs";
 
@@ -158,10 +159,12 @@ test("build output contains current-feed pages only and refreshes the jobs sitem
 
   const result = await prerenderJobOpenings({
     feedPath,
+    retiredPath: path.join(temporaryRoot, "no-retired-list.json"),
     publicDirectory,
     siteOrigin: "https://medshub.tech",
   });
   assert.equal(result.pages, 2);
+  assert.equal(result.closedPages, 0);
   assert.equal(result.sitemapUrls, 2);
   await assert.rejects(readFile(stalePath, "utf8"));
 
@@ -195,4 +198,72 @@ test("build output contains current-feed pages only and refreshes the jobs sitem
     .sort();
   assert.deepEqual(sitemapLocs, expectedSitemapLocs);
   assert.doesNotMatch(sitemap, /stale-listing|jobs\/employers/);
+});
+
+test("a vacancy that left the feed keeps its URL and says it is closed", async (t) => {
+  const temporaryRoot = await mkdtemp(
+    path.join(os.tmpdir(), "jobs-retired-"),
+  );
+  t.after(() => rm(temporaryRoot, { recursive: true, force: true }));
+  const feedPath = path.join(temporaryRoot, "jobs-external.json");
+  const retiredPath = path.join(temporaryRoot, "jobs-retired.json");
+  const publicDirectory = path.join(temporaryRoot, "dist", "public");
+  const closedSlug = "branch-manager-old-abc123";
+  const reopened = { ...job, id: "example-3", title: "Reopened Role" };
+  await writeFile(feedPath, JSON.stringify({ jobs: [job, reopened] }), "utf8");
+  await writeFile(
+    retiredPath,
+    JSON.stringify({
+      listings: [
+        { slug: closedSlug, title: "Branch Manager", employer: "Example & Co.", retired_on: "2026-12-20" },
+        { slug: jobSlug(reopened), title: "Reopened Role", retired_on: "2026-12-01" },
+      ],
+    }),
+    "utf8",
+  );
+
+  const result = await prerenderJobOpenings({
+    feedPath,
+    retiredPath,
+    publicDirectory,
+    siteOrigin: "https://medshub.tech",
+  });
+  assert.equal(result.pages, 2);
+  assert.equal(result.closedPages, 1, "a slug back in the feed is open, not closed");
+
+  const closed = await readFile(
+    path.join(publicDirectory, "jobs", "opening", closedSlug, "index.html"),
+    "utf8",
+  );
+  assert.match(closed, /<meta name="robots" content="noindex,follow">/);
+  assert.match(closed, /<meta name="msh-listing-status" content="closed">/);
+  assert.match(closed, /Branch Manager/);
+  assert.match(closed, /<time datetime="2026-12-20">/);
+  assert.doesNotMatch(closed, /application\/ld\+json/, "a closed page must not carry JobPosting");
+  assert.doesNotMatch(closed, /<link rel="canonical"/);
+
+  const reopenedHtml = await readFile(
+    path.join(publicDirectory, "jobs", "opening", jobSlug(reopened), "index.html"),
+    "utf8",
+  );
+  assert.match(reopenedHtml, /application\/ld\+json/);
+  assert.doesNotMatch(reopenedHtml, /msh-listing-status/);
+
+  const sitemap = await readFile(
+    path.join(publicDirectory, "sitemaps", "jobs.xml"),
+    "utf8",
+  );
+  assert.doesNotMatch(sitemap, new RegExp(closedSlug), "closed pages stay out of the sitemap");
+  assert.equal((sitemap.match(/<url>/g) ?? []).length, 2);
+});
+
+test("a retired slug that could escape its directory is refused", () => {
+  assert.throws(
+    () => renderClosedOpeningHtml({ slug: "../jobs" }, "https://medshub.tech"),
+    /Invalid retired vacancy slug/,
+  );
+  assert.throws(
+    () => renderClosedOpeningHtml({ slug: "a/b" }, "https://medshub.tech"),
+    /Invalid retired vacancy slug/,
+  );
 });
