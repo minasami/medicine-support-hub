@@ -86,8 +86,8 @@ export const PAGE_COPY = {
   offlineCheckedEn: "The numbers in this copy were last checked on",
   offlineMayHaveChangedAr: "قد تكون تغيّرت منذ ذلك الحين. افتح الصفحة مع اتصال لتحصل على أحدث نسخة.",
   offlineMayHaveChangedEn: "They may have changed since. Open this page with a connection to get the latest copy.",
-  offlineBackOnlineAr: "عاد الاتصال. أعد التحميل لأحدث نسخة.",
-  offlineBackOnlineEn: "Back online. Reload for the latest copy.",
+  offlineReloadHintAr: "مع اتصال، لأحدث نسخة.",
+  offlineReloadHintEn: "with a connection, for the latest copy.",
   offlineReloadAr: "إعادة التحميل",
   offlineReloadEn: "Reload",
   offlineFirstVisitAr:
