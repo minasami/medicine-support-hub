@@ -41,11 +41,6 @@
         cursor: pointer;
       }
       #msh-boot .msh-boot-reload:active { opacity: 0.85; }
-      /* The emergency documents carry their numbers in a container of their own, outside #root, so a
-         bundle that never mounts (or mounts into a crash screen) cannot take them off the screen. Once
-         the app has painted the page's own <main>, hide that copy: it is the same numbers twice. The
-         selector asks for <main>, not just any #root content, so a loading state never hides it. */
-      body:has(#root main) #msh-prerendered-fallback { display: none !important; }
     </style>
     <script>
       (function () {
@@ -167,6 +162,33 @@
         }
         setTimeout(function () { if (stillBooting()) showStillWaiting(); }, WAIT_MS);
         setTimeout(function () { if (stillBooting()) showFail(); }, BOOT_MS);
+      })();
+    </script>
+    <script>
+      (function () {
+        // The emergency documents carry their numbers, sources and checked dates in a container of
+        // their own, outside #root, so that a bundle that never mounts (or mounts into a crash
+        // screen) cannot take them off the screen. Once the app has painted the page's own <main>,
+        // remove that copy: it is the same numbers twice.
+        //
+        // This is a classic script in the document on purpose. It has to work in the case it exists
+        // for - the module chunk failing to load - and it must not depend on :has() or on any other
+        // feature a cheap Android WebView may be missing. Removing the element is engine-independent;
+        // the observer callback runs before the next paint, so the copy is never seen twice.
+        var fallback = document.getElementById("msh-prerendered-fallback");
+        var root = document.getElementById("root");
+        if (!fallback || !root) return;
+        var observer = null;
+        function settle() {
+          if (!root.querySelector("main")) return;
+          if (fallback.parentNode) fallback.parentNode.removeChild(fallback);
+          if (observer) observer.disconnect();
+        }
+        if (window.MutationObserver) {
+          observer = new MutationObserver(settle);
+          observer.observe(root, { childList: true, subtree: true });
+        }
+        settle();
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
