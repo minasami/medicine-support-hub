@@ -35,6 +35,11 @@ export const EMERGENCY_RULES = [
   { source: "/emergency/", target: "/emergency/index.html", status: "200" },
   { source: "/emergency/<*>", target: "/emergency/<*>/index.html", status: "200" },
   { source: "/emergency/<*>/", target: "/emergency/<*>/index.html", status: "200" },
+  // The router's alias for the same screen. It has its own prerendered document (noindex, canonical
+  // to /emergency) so that a visitor who opens /poisoning is not sent the site's root document, which
+  // carries the analytics snippet and the home page's title.
+  { source: "/poisoning", target: "/poisoning/index.html", status: "200" },
+  { source: "/poisoning/", target: "/poisoning/index.html", status: "200" },
 ];
 
 const OUR_RULES = [VACANCY_RULE, EMPLOYER_RULE, ...EMERGENCY_RULES];
