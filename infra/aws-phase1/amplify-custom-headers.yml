@@ -18,6 +18,14 @@ customHeaders:
     headers:
       - key: Cache-Control
         value: 'no-store, must-revalidate'
+  # The service worker's own file. A worker cached at the edge is a worker that cannot be updated:
+  # the CDN was answering /sw.js with s-maxage=31536000 and browsers kept installing the December
+  # worker. The page registers /sw.js?v=<build id> so a stale edge copy cannot pin it; the file
+  # itself must not be cached either.
+  - pattern: '/sw.js'
+    headers:
+      - key: Cache-Control
+        value: 'no-store, must-revalidate'
   - pattern: '/.well-known/apple-app-site-association'
     headers:
       - key: Content-Type
