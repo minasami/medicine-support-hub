@@ -50,6 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.rewriteRules' --output json > current.json
+          cat current.json
           sha=$(sha256sum current.json | cut -d' ' -f1)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           {
