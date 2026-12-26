@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { applySeoShell, SITE_ORIGIN, staticSeoForPath } from "./seo-prerender.mjs";
@@ -157,13 +157,55 @@ function staticHubBlock() {
  * numbers. Outside the root the copy survives; the emergency screen removes it once it has rendered
  * (src/lib/emergency/prerendered-fallback.ts).
  */
+/**
+ * The document these pages are, on their own.
+ *
+ * The app's shell is deliberately not used here. It pulls the module bundle, the app's service
+ * worker and the app's first-party calls (appwrite, /config), and on this page none of that buys
+ * anything: the numbers, their sources and the checked dates are already in the document. On a 2G
+ * phone in Aswan every chunk is time before the number a person needs now. So the document carries
+ * its own styles inline, no bundle, and one link back into the app for anyone who wants the rest.
+ */
+const SHELL_TEMPLATE = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#b91c1c" />
+    <title>MedS Hub</title>
+    <style>
+      html, body { margin: 0; padding: 0; background: #ffffff; }
+      body { -webkit-text-size-adjust: 100%; }
+      .msh-app-link { max-width: 46rem; margin: 0 auto; padding: 0.9rem 1.1rem 2.5rem;
+        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; text-align: right;
+        font-size: 0.95rem; color: #4b5563; }
+      .msh-app-link a { color: #0369a1; }
+    </style>
+  </head>
+  <body>
+    <!--MSH_STATIC_BLOCK-->
+    <div class="msh-app-link">
+      <a href="/">بقية منصة MedS Hub</a> — الأدوية والشركات والوظائف
+    </div>
+    <script>
+      // Nothing else on this page runs. The only script is this: for a visitor whose browser already
+      // has the app's service worker installed, ask it to check for a new build, so an old cached copy
+      // of this document cannot sit on the phone forever. With no worker installed this does nothing
+      // and the page stays a single request.
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
+      }
+    </script>
+  </body>
+</html>`;
+
 function injectStaticContent(html, block) {
-  const marker = '<div id="root">';
-  if (!html.includes(marker)) throw new Error("index.html has no #root container to prerender into.");
-  return html.replace(marker, () => `<div id="msh-prerendered-fallback">\n${block}\n</div>\n${marker}`);
+  const marker = "<!--MSH_STATIC_BLOCK-->";
+  if (!html.includes(marker)) throw new Error("the shell template has no block placeholder.");
+  return html.replace(marker, () => block);
 }
 
-const templateHtml = await readFile(path.join(outputDirectory, "index.html"), "utf8");
+const templateHtml = SHELL_TEMPLATE;
 
 async function writeShell(relativePath, seo, block, options = {}) {
   // No analytics on these pages at all: the document must not carry the Google Tag Manager snippet,
