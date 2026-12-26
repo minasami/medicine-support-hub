@@ -122,11 +122,11 @@ ${centreList}
       (neighbour) =>
         `<a href="${EMERGENCY_HUB_PATH}/${neighbour.id}" style="${STYLE.link}">${escapeHtml(neighbour.ar)}</a>`,
     )
-    .join(" · ")}</p>
+    .join("&nbsp;· ")}</p>
 <h2 style="${STYLE.h2}">كل المحافظات</h2>
 <p style="${STYLE.p}">${all
     .map((item) => `<a href="${item.path}" style="${STYLE.link}">${escapeHtml(item.ar)}</a>`)
-    .join(" · ")}</p>
+    .join("&nbsp;· ")}</p>
 <p style="${STYLE.small}"><a href="${EMERGENCY_HUB_PATH}" style="${STYLE.link}">كل الأرقام والمصادر الرسمية للطوارئ والتسمم</a></p>
 </section>`;
 }
@@ -140,7 +140,7 @@ function staticHubBlock() {
 <h2 style="${STYLE.h2}">مراكز السموم حسب المحافظة</h2>
 <p style="${STYLE.p}">${all
     .map((item) => `<a href="${item.path}" style="${STYLE.link}">${escapeHtml(item.ar)}</a>`)
-    .join(" · ")}</p>
+    .join("&nbsp;· ")}</p>
 <h2 style="${STYLE.h2}">أرقام مراكز السموم</h2>
 <ul style="${STYLE.list}">${poisonHotlinesForGovernorate("cairo").map(numberItem).join("")}</ul>
 <p style="${STYLE.small}">آخر تحقق: <time datetime="${escapeHtml(DIRECTORY_CHECKED_ON)}">${escapeHtml(
@@ -188,11 +188,15 @@ const SHELL_TEMPLATE = `<!DOCTYPE html>
       <a href="/">بقية منصة MedS Hub</a> — الأدوية والشركات والوظائف
     </div>
     <script>
-      // Nothing else on this page runs. The only script is this: for a visitor whose browser already
-      // has the app's service worker installed, ask it to check for a new build, so an old cached copy
-      // of this document cannot sit on the phone forever. With no worker installed this does nothing
-      // and the page stays a single request.
+      // The only script on this page. It registers the emergency pages' own small worker, which caches
+      // these documents and nothing else, so the number is still there when the signal is not - and it
+      // asks the network first, so a corrected number reaches the reader on the next visit.
+      // It also nudges any worker already installed (including the app's) to check for a new build, so
+      // an old copy of this document cannot sit on the phone forever. With no worker support, or if
+      // registration fails, the page is still complete: the numbers are in the document.
       if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/emergency-sw.js", { scope: "/emergency" }).catch(function () {});
+        navigator.serviceWorker.register("/emergency-sw.js", { scope: "/poisoning" }).catch(function () {});
         navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
       }
     </script>
