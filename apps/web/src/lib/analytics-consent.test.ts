@@ -4,8 +4,10 @@ import test from "node:test";
 import {
   ANALYTICS_CONSENT_KEY,
   googleAnalyticsCookieNames,
+  isAnalyticsFreeRoute,
   readAnalyticsChoice,
   saveAnalyticsChoice,
+  stripAnalyticsScripts,
 } from "./analytics-consent.ts";
 
 function memory(initial: Record<string, string> = {}) {
@@ -40,4 +42,35 @@ test("index.html loads GTM only through the consent-gated function", () => {
   const gtmUrl = html.indexOf("googletagmanager.com/gtm.js");
   assert.ok(gtmUrl > 0 && gtmUrl < html.indexOf("window.__mshLoadAnalytics = function"), "GTM URL sits inside start(), which only the gate calls");
   assert.equal((html.match(/__mshLoadAnalytics\(\)/g) ?? []).length, 1, "called only from the stored-consent check");
+});
+
+test("the emergency routes are analytics-free, and nothing else is", () => {
+  for (const path of ["/emergency", "/emergency/", "/emergency/aswan/", "/emergency?x=1", "/poisoning", "/poisoning/"]) {
+    assert.equal(isAnalyticsFreeRoute(path), true, path);
+  }
+  for (const path of ["/", "/medicines", "/emergencyy", "/poison", "/companies/emergency"]) {
+    assert.equal(isAnalyticsFreeRoute(path), false, path);
+  }
+});
+
+test("stripping removes the Google Tag Manager block and keeps the app's own scripts", () => {
+  const html = [
+    "<html><head>",
+    "<script>var appOwned = 1;</script>",
+    "<script>(function(){var u='https://www.googletagmanager.com/gtm.js';window.__mshLoadAnalytics=function(){};})();</script>",
+    '<script type="module" src="/assets/index-x.js"></script>',
+    "</head><body></body></html>",
+  ].join("");
+  const out = stripAnalyticsScripts(html);
+  assert.ok(!out.includes("googletagmanager"), "GTM must not survive");
+  assert.ok(!out.includes("__mshLoadAnalytics"), "the consent loader must not survive");
+  assert.ok(out.includes("var appOwned = 1"), "an unrelated inline script was removed");
+  assert.ok(out.includes('src="/assets/index-x.js"'), "the app bundle was removed");
+});
+
+test("index.html refuses to start analytics on the emergency routes", () => {
+  const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(html, /analyticsFreePath === '\/emergency'/);
+  assert.match(html, /analyticsFreePath === '\/poisoning'/);
+  assert.match(html, /if \(!analyticsFree && window\.localStorage\.getItem/);
 });
