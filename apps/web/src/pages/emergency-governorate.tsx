@@ -1,4 +1,4 @@
-import { Link } from "wouter";
+import { Link, useRoute } from "wouter";
 import { ArrowLeft, ExternalLink, Info, Phone, ShieldCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
@@ -97,9 +97,10 @@ function Group({ headingAr, headingEn, entries }: { headingAr: string; headingEn
   );
 }
 
-export default function EmergencyGovernoratePage({ params }: { params?: { governorate?: string } }) {
+export default function EmergencyGovernoratePage() {
   const { t } = useLanguage();
-  const id = params?.governorate || governorateIdFromPath(window.location.pathname) || "";
+  const [, routeParams] = useRoute("/emergency/:governorate");
+  const id = routeParams?.governorate || governorateIdFromPath(window.location.pathname) || "";
   const governorate = GOVERNORATE_BY_ID.get(id);
 
   if (!governorate) {
