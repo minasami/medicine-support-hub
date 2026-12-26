@@ -177,6 +177,14 @@ const seoByPath: Record<string, SeoDefinition> = {
     description:
       "Official emergency numbers and sources. Every number comes from the organisation's own page, with the date it was last checked.",
   },
+  // The router's alias for the emergency screen. Same page and same title; canonical to /emergency so
+  // the two URLs are not read as two pages.
+  "/poisoning": {
+    title: "Emergency and Poisoning | MedS Hub",
+    description:
+      "Official emergency numbers and sources. Every number comes from the organisation's own page, with the date it was last checked.",
+    canonicalPath: "/emergency",
+  },
   "/about": {
     title: "About MedS Hub",
     description:
