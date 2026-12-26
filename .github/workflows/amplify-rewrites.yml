@@ -84,6 +84,6 @@ jobs:
             echo "The vacancy rule is already present; nothing to write."
             exit 0
           fi
-          aws amplify update-app --app-id "$AMPLIFY_APP_ID" --rewrite-rules file://next.json
+          aws amplify update-app --app-id "$AMPLIFY_APP_ID" --custom-rules file://next.json
           echo "After the write:"
           aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.rewriteRules' --output json
