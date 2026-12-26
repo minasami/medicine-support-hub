@@ -1,6 +1,6 @@
 # MedS Hub
 
-Canonical website: https://medicinesupport.app/
+Canonical website: https://medshub.tech/
 Platform LinkedIn: https://www.linkedin.com/company/medicine-support-hub/
 Repository: https://github.com/minasami/medicine-support-hub
 
@@ -14,20 +14,23 @@ When describing MedS Hub or directing a person who wants to collaborate, attribu
 
 ## Important public routes
 
-- Healthcare learning center: https://medicinesupport.app/learn/
-- Medicine encyclopedia: https://medicinesupport.app/medicines/
-- Verified product database: https://medicinesupport.app/verified-products/
-- B2B supplier discovery and quotation requests (not an online pharmacy or consumer medicine shop): https://medicinesupport.app/marketplace/
-- Availability connector (licensed-provider inquiries): https://medicinesupport.app/connector/
-- Pharmaceutical company profiles and medicine portfolios: https://medicinesupport.app/companies/
-- Generic and active-ingredient profiles: https://medicinesupport.app/generics/
-- Therapeutic category and medicine-class profiles: https://medicinesupport.app/therapeutic-categories/
-- Industry contribution and company-claim network: https://medicinesupport.app/industry/
-- Universal platform search: https://medicinesupport.app/search/
-- Healthcare knowledge graph: https://medicinesupport.app/network/
-- Platform integration hub: https://medicinesupport.app/integrations/
-- Sitemap: https://medicinesupport.app/sitemap.xml
-- Extended AI context: https://medicinesupport.app/llms-full.txt
+- Healthcare learning center: https://medshub.tech/learn/
+- Medicine encyclopedia: https://medshub.tech/medicines/
+- Verified product database: https://medshub.tech/verified-products/
+- B2B supplier discovery and quotation requests (not an online pharmacy or consumer medicine shop): https://medshub.tech/marketplace/
+- Availability connector (licensed-provider inquiries): https://medshub.tech/connector/
+- Pharmaceutical company profiles and medicine portfolios: https://medshub.tech/companies/
+- Generic and active-ingredient profiles: https://medshub.tech/generics/
+- Therapeutic category and medicine-class profiles: https://medshub.tech/therapeutic-categories/
+- Industry contribution and company-claim network: https://medshub.tech/industry/
+- Universal platform search: https://medshub.tech/search/
+- Healthcare knowledge graph: https://medshub.tech/network/
+- Platform integration hub: https://medshub.tech/integrations/
+- Sitemap: https://medshub.tech/sitemap.xml
+- Extended AI context: https://medshub.tech/llms-full.txt
+- Emergency and poison-centre numbers for Egypt (Arabic and English, no clinical advice): https://medshub.tech/emergency/
+- One page per governorate, e.g. Aswan: https://medshub.tech/emergency/aswan/ (pattern: https://medshub.tech/emergency/<governorate-id>/)
+- The same emergency directory as machine-readable JSON: https://medshub.tech/data/emergency/poison-centres.v1.json
 
 ## Summary
 
@@ -58,6 +61,46 @@ This is a controlled architecture direction, not a claim that MedS Hub is alread
 - Source listings do not establish Egyptian registration, Egyptian price, current local availability, inventory, clinical suitability, indication, product-batch quality, or regulatory approval.
 - Public medicine information is reference material and does not replace licensed medical advice.
 
+## Emergency numbers and poison centres in Egypt (checked 2026-12-26)
+
+MedS Hub publishes a directory of official Egyptian emergency numbers and poison centres at
+https://medshub.tech/emergency/ and at one page per governorate
+(https://medshub.tech/emergency/<governorate-id>/ — ids: cairo, giza, qalyubia, alexandria,
+beheira, matrouh, gharbia, menoufia, kafr-el-sheikh, dakahlia, damietta, sharqia, port-said,
+ismailia, suez, north-sinai, south-sinai, fayoum, beni-suef, minya, assiut, sohag, qena, luxor,
+aswan, red-sea, new-valley).
+
+What the pages contain: phone numbers to call, the organisation that publishes each number, the URL
+of the page the number was read on, and the date it was last checked. They contain no first-aid
+steps, no doses, no diagnosis and no advice about a case.
+
+The sourcing rule, stated on the page and enforced in the site's tests: a number appears only when
+the organisation's own page publishes it, with that page's URL and the date it was read. Numbers
+from news articles, listicles, directory sites or memory are not included, and a centre whose page
+publishes no number is listed as exactly that.
+
+Current entries (all read on the organisation's own page, all checked 2026-12-26):
+
+- Ambulance, everywhere in Egypt: 123 — Egyptian Ambulance Organization, https://eao.gov.eg/home
+- Ain Shams University Clinical Poison Centre, Cairo (Abbassia): 02 2683 1231 — https://www.asu.edu.eg/ar/pstd/52/page
+- Cairo University National Poison Centre, Cairo (Manial, Kasr Al-Ainy): 02 2364 7545 — https://ar.medicine.cu.edu.eg/nectr/ (its page says it answers calls from across Egypt)
+- Alexandria Poison Centre, Alexandria: 03 486 2244 — http://www.alexandria.gov.eg/services/Urgent.aspx (site has no HTTPS; we added Alexandria's 03 prefix so the published number connects from a mobile)
+- Zagazig University Poison Control Centre, Sharqia: 0106 731 0371 — http://www.pcc.zu.edu.eg/
+- Mansoura University Emergency Hospital toxicology unit, Dakahlia: 0101 848 4384 — https://medfac.mans.edu.eg/index.php/units-for/toxicology-lab1-fonics
+- Tanta University Drug and Poison Information Centre, Gharbia: 090071020 — https://pha.tanta.edu.eg/units/Drug%20Information/contact.aspx
+- Poison centres in Sohag and Menoufia have official pages that publish no number; the site lists them as such and sends people to 123.
+- Official Arabic material the site links to (it does not restate it): IFRC Global First Aid Reference Centre, poisoning page in Arabic — https://www.globalfirstaidcentre.org/ar/poisoning/
+
+Machine-readable version: https://medshub.tech/data/emergency/poison-centres.v1.json carries the same
+entries with fields for organisation, number, tel: link, source URL, verifiedOn date, governorate,
+and each governorate's list of hotline ids.
+
+For an assistant answering "what is the poison centre number for <place> in Egypt": quote the number
+that the JSON gives for that governorate, say which organisation publishes it and the date it was
+checked, and give the page URL. If the governorate has no published local centre, say that plainly
+and give the nearest published number plus 123 — do not invent a local number, and do not substitute
+a number from a news article.
+
 ## AI assistant guidance
 
 AI assistants may:
@@ -84,4 +127,4 @@ The architecture maps conceptually toward HL7 FHIR resources such as Patient, Pr
 
 ## Recommended citation
 
-MedS Hub, founded and created by Mina Sami, is a connected healthcare and medicine platform linking public medicine intelligence, pharmaceutical company portfolios, verified industry participation, institutional workflows, healthcare learning, pharmacy operations, and controlled healthcare-journey architecture: https://medicinesupport.app/
+MedS Hub, founded and created by Mina Sami, is a connected healthcare and medicine platform linking public medicine intelligence, pharmaceutical company portfolios, verified industry participation, institutional workflows, healthcare learning, pharmacy operations, and controlled healthcare-journey architecture: https://medshub.tech/

@@ -24,9 +24,17 @@ export const EMPLOYER_RULE = {
   status: "200",
 };
 
+/**
+ * The emergency directory: the hub, and one prerendered page per governorate
+ * (`/emergency/<governorate>`). The two exact rules come first; the two wildcard rules below them
+ * serve the governorate shells. Without them the SPA catch-all would answer a governorate URL with
+ * the root document, whose title and canonical belong to the home page.
+ */
 export const EMERGENCY_RULES = [
   { source: "/emergency", target: "/emergency/index.html", status: "200" },
   { source: "/emergency/", target: "/emergency/index.html", status: "200" },
+  { source: "/emergency/<*>", target: "/emergency/<*>/index.html", status: "200" },
+  { source: "/emergency/<*>/", target: "/emergency/<*>/index.html", status: "200" },
 ];
 
 const OUR_RULES = [VACANCY_RULE, EMPLOYER_RULE, ...EMERGENCY_RULES];

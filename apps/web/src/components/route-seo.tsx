@@ -6,6 +6,7 @@ import { isMedicineAlternativesPath } from "@/lib/medicine-alternatives";
 import { isProductDetailPath, serializeJsonLd } from "@/lib/product-jsonld";
 import { absolutePublicAssetUrl, canonicalPublicUrl } from "@/lib/public-site";
 import { EMPLOYER_PAGE_EN } from "@/lib/jobs/employer-page-content";
+import { governorateIdFromPath, governoratePageSeo } from "@/lib/emergency/governorate-pages";
 
 const baseUrl = "https://medshub.tech";
 const publicRobots =
@@ -385,6 +386,16 @@ const seoByPath: Record<string, SeoDefinition> = {
     description:
       "Coordinate medicine requests, budgets, procurement, partners, alternatives, and impact through one connected pharmacy operations platform.",
   },
+  // The emergency screen was missing from this map, so the client set "Page Not Found" and
+  // noindex over the prerendered head as soon as the bundle booted. It is the one page here that
+  // must never tell a crawler to drop it.
+  "/emergency": {
+    title: "أرقام الطوارئ والتسمم في مصر — الإسعاف ومراكز السموم | MedS Hub",
+    description:
+      "أرقام رسمية للطوارئ ومراكز السموم في كل محافظات مصر: الإسعاف 123، وأرقام مراكز السموم من صفحات الجهات نفسها مع تاريخ آخر تحقق.",
+    keywords:
+      "أرقام الطوارئ في مصر, مراكز السموم, رقم الإسعاف, تسمم, poison centres Egypt, emergency numbers Egypt",
+  },
 };
 
 const privatePrefixes = [
@@ -566,6 +577,19 @@ export function RouteSeo() {
         robots: privateRobots,
       });
       return;
+    }
+    const governorateId = governorateIdFromPath(path);
+    if (governorateId) {
+      const governorateSeo = governoratePageSeo(governorateId);
+      if (governorateSeo) {
+        applySeo({
+          title: governorateSeo.titleAr,
+          description: governorateSeo.descriptionAr,
+          canonicalPath: governorateSeo.path,
+          jsonLd: governorateSeo.jsonLd,
+        });
+        return;
+      }
     }
     const definition = seoByPath[path];
     if (!definition) {

@@ -10,6 +10,7 @@ import {
   findCompanyCandidates,
 } from "./catalog.mjs";
 import { checkInteractions } from "./interactions.mjs";
+import { poisonCentres } from "./emergency.mjs";
 
 export const SERVER = {
   name: "meds-hub-catalog",
@@ -24,6 +25,7 @@ export const INSTRUCTIONS = [
   "Use search_medicines for any brand, Arabic name or active-ingredient question; get_medicine when you already have an id from a previous result; find_alternatives for same-active-ingredient price comparisons; search_companies and get_company for the companies behind a product.",
   "Always pass the disclaimer when you quote a price, and never state a price the tool did not return. Catalog prices are indicative and are not a pharmacy quote or medical advice.",
   "These tools are read-only and hold no patient data and no account data.",
+  "For an Egyptian emergency or poisoning number use poison_centres. It returns the numbers the organisations themselves publish, with the source URL and the date each was checked; quote them with that date, never invent or substitute a number, and always include the ambulance number 123.",
   "For two or more medicines use check_interactions. It only covers pairs whose label sentence has been verified; when it says a pair is not covered, that means nothing is known about that pair, not that it is safe, and you must say so rather than telling anyone a combination is safe.",
 ].join(" ");
 
@@ -132,6 +134,29 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "poison_centres",
+    title: "Emergency and poison-centre numbers in Egypt",
+    annotations: annotations("Emergency and poison-centre numbers in Egypt"),
+    description:
+      "Official Egyptian emergency numbers and poison-centre numbers, by governorate, taken from the MedS Hub emergency directory (medshub.tech/emergency). Pass a governorate — English name, Arabic name or id, e.g. 'Aswan', 'أسوان', 'dakahlia' — or nothing for the whole country. Each number comes with the organisation that publishes it, the page it was read on and the date it was checked. It is a directory, not medical advice: always include the ambulance number 123, quote the checked date, and if a governorate has no published local centre say so instead of supplying a number.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        governorate: {
+          type: "string",
+          description: "Egyptian governorate: English name, Arabic name or id (cairo, giza, alexandria, aswan, …). Omit for the national list.",
+        },
+        language: {
+          type: "string",
+          enum: ["en", "ar"],
+          default: "en",
+          description: "Language for the fixed wording around the answer; organisation names are always returned in both.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 function ok(payload) {
@@ -201,6 +226,16 @@ export async function callTool(name, args = {}) {
       if (medicines.length > 10) return fail("Check at most 10 medicines at a time.");
       const result = await checkInteractions(medicines, { language: args.language === "ar" ? "ar" : "en" });
       return ok(result);
+    }
+    case "poison_centres": {
+      try {
+        return ok(await poisonCentres({ governorate: args.governorate || "", language: args.language }));
+      } catch (error) {
+        // Fail closed: no number is better than a number from nowhere.
+        return fail(
+          `The emergency directory could not be loaded (${error?.message || "unknown error"}). Do not answer with a number from memory; tell the person to call 123 and to open https://medshub.tech/emergency/ .`,
+        );
+      }
     }
     case "get_company": {
       const company = await findCompanyProfile({ slug: args.slug });
