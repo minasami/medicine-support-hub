@@ -4,12 +4,16 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { makeHandler } from '../handler.mjs';
 import { makeAuthorizer } from '../lambda/authorizer.mjs';
+import { TERMS_VERSION } from '../terms.mjs';
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 const companyA = '10000000-0000-0000-0000-000000000001';
 const companyB = '10000000-0000-0000-0000-000000000002';
 const actorA = '00000000-0000-0000-0000-000000000001';
 const actorB = '00000000-0000-0000-0000-000000000002';
-const vacancy = company_id => ({ company_id, title: 'Pharmacist', description: 'Community pharmacy vacancy' });
+// Publishing is where the employer accepts the fee terms, so the posting has to carry the version this
+// deployment knows; without it the API refuses the publish (400) and nothing else in this suite can run.
+const vacancy = company_id => ({ company_id, title: 'Pharmacist', description: 'Community pharmacy vacancy',
+ terms_version: TERMS_VERSION });
 const event = (subject, routeKey, body, pathParameters) => ({ routeKey, pathParameters, body: body === undefined ? undefined : JSON.stringify(body),
  requestContext: { authorizer: subject ? { lambda: { authProvider: 'appwrite', authSubject: subject } } : undefined } });
 const data = result => JSON.parse(result.body).data;
@@ -51,7 +55,7 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
  await sql.exec(await read('../../aws-core/migrations/001-employer-onboarding.sql'));
  for (const m of ['042-unreached-applications.sql','043-admin-check-owner.sql','044-admin-unreached-into.sql',
    '045-admin-unreached-recruiter-address.sql','046-archive-test-companies.sql','047-medicine-reference-prices.sql',
-   '048-supplier-price-lists.sql','049-pharmalink-api-write-grants.sql'])
+   '048-supplier-price-lists.sql','049-pharmalink-api-write-grants.sql','053-jobs-fee-terms.sql','054-hire-confirmations-owner.sql'])
   await sql.exec(await read('../migrations/'+m));
  await sql.exec("INSERT INTO core.module_roles(membership_id,module,role,granted_by) SELECT id,'pharmalink','recruiter',user_id FROM core.memberships");
  // Every API query executes as the real non-owner role, including identity lookup.
@@ -70,6 +74,9 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
   await t.test('happy path publishes, discovers, applies, lists and reviews with audit', async () => {
    let r = await handler(event('recruiter-a', 'POST /pharmalink/jobs', vacancy(companyA)));
    assert.equal(r.statusCode, 201, r.body); job = data(r);
+   // The acceptance is evidence on the posting itself: the version that was accepted and when.
+   assert.equal(job.terms_version, TERMS_VERSION, 'the posting records the fee terms it was published under');
+   assert.ok(job.terms_accepted_at, 'and the moment it accepted them');
    r = await handler(event('candidate', 'GET /pharmalink/jobs')); assert.equal(data(r)[0].id, job.id);
    r = await handler(event('candidate', 'POST /pharmalink/jobs/{jobId}/applications', { cover_note: 'Experienced pharmacist' }, { jobId: job.id }));
    assert.equal(r.statusCode, 201, r.body); application = data(r);
@@ -129,17 +136,18 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
    r = await handler(event('candidate', 'POST /pharmalink/jobs/{jobId}/applications', { cover_note: 'Late' }, { jobId: job.id }));
    assert.equal(r.statusCode, 404);
    // Non-recruiter / cross-company cannot see closed job (404)
-   assert.equal((await handler(event('candidate', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published' }, { jobId: job.id }))).statusCode, 404);
-   assert.equal((await handler(event('recruiter-b', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published' }, { jobId: job.id }))).statusCode, 404);
+   assert.equal((await handler(event('candidate', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published', terms_version: TERMS_VERSION }, { jobId: job.id }))).statusCode, 404);
+   assert.equal((await handler(event('recruiter-b', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published', terms_version: TERMS_VERSION }, { jobId: job.id }))).statusCode, 404);
    // Reopen vacancy
-   r = await handler(event('recruiter-a', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published' }, { jobId: job.id }));
+   r = await handler(event('recruiter-a', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published', terms_version: TERMS_VERSION }, { jobId: job.id }));
    assert.equal(r.statusCode, 200, r.body); assert.equal(data(r).status, 'published');
+   assert.equal(data(r).terms_version, TERMS_VERSION, 'reopening is a fresh acceptance');
    r = await handler(event('candidate', 'GET /pharmalink/jobs'));
    assert.equal(data(r).some(j => j.id === job.id), true);
    // Convenience action routes
    r = await handler(event('recruiter-a', 'POST /pharmalink/jobs/{jobId}/close', undefined, { jobId: job.id }));
    assert.equal(r.statusCode, 200); assert.equal(data(r).status, 'closed');
-   r = await handler(event('recruiter-a', 'POST /pharmalink/jobs/{jobId}/reopen', undefined, { jobId: job.id }));
+   r = await handler(event('recruiter-a', 'POST /pharmalink/jobs/{jobId}/reopen', { terms_version: TERMS_VERSION }, { jobId: job.id }));
    assert.equal(r.statusCode, 200); assert.equal(data(r).status, 'published');
    // Audit logged jobs.update
    await admin('SELECT 1');
@@ -189,7 +197,7 @@ test('migration, handler and RLS execute together in embedded PostgreSQL', async
    const r = (await sql.query("SELECT rolsuper,rolbypassrls,rolcreaterole FROM pg_roles WHERE rolname='pharmalink_api'")).rows[0];
    assert.deepEqual(r, { rolsuper: false, rolbypassrls: false, rolcreaterole: false });
    const tables = (await sql.query("SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity,r.rolname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='pharmalink' AND c.relkind='r'")).rows;
-   assert.deepEqual(tables.map(r => r.relname).sort(), ['applications','audit','jobs','medicine_reference_prices','supplier_price_lists','supplier_price_rows']);
+   assert.deepEqual(tables.map(r => r.relname).sort(), ['applications','audit','hire_confirmations','jobs','medicine_reference_prices','supplier_price_lists','supplier_price_rows']);
    assert.ok(tables.every(r => r.relrowsecurity && r.relforcerowsecurity && r.rolname === 'pharmalink_owner'));
   });
  } finally { await sql.close(); }
