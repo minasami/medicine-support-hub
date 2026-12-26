@@ -68,7 +68,39 @@ export function findClinicalLeaks(dir, phrases = RETIRED_CLINICAL_PHRASES) {
   return leaks;
 }
 
+/**
+ * The emergency documents must not carry analytics at all: no Google Tag Manager snippet, no consent
+ * loader. Checked on the prerendered files, because those are what a visitor is served.
+ */
+export function findAnalyticsLeaks(dir) {
+  const leaks = [];
+  const walk = (current) => {
+    for (const entry of readdirSync(current)) {
+      const full = join(current, entry);
+      if (statSync(full).isDirectory()) {
+        walk(full);
+        continue;
+      }
+      const emergencyPage = /(^|[\\/])(emergency|poisoning)([\\/]|$)/.test(full.replace(DIST, "")) && entry === "index.html";
+      if (!emergencyPage) continue;
+      const html = readFileSync(full, "utf8");
+      for (const marker of ["googletagmanager", "GTM-WLV5JX7C", "__mshLoadAnalytics"]) {
+        if (html.includes(marker)) leaks.push({ file: full, marker });
+      }
+    }
+  };
+  walk(dir);
+  return leaks;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const analyticsLeaks = findAnalyticsLeaks(DIST);
+  if (analyticsLeaks.length) {
+    console.error(`EMERGENCY BUILD GATE FAILED: ${analyticsLeaks.length} analytics reference(s) in an emergency document.`);
+    for (const leak of analyticsLeaks.slice(0, 10)) console.error(`  ${leak.file}: ${leak.marker}`);
+    console.error("The emergency screen loads nothing from third parties and asks the reader nothing.");
+    process.exit(1);
+  }
   const leaks = findClinicalLeaks(DIST);
   const scanned = listTextFiles(DIST).length;
   if (leaks.length) {
