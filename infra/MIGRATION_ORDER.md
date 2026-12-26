@@ -40,6 +40,8 @@ schema has to exist before the chain runs. A replay reproduces exactly what that
 | 20 | `aws-search-aliases/001-search-aliases.sql` | Search alias tables. |
 | 21 | `aws-search-aliases/001b-search-api-role.sql` | **Needs `rds_iam`**, which the RDS cluster provides and a plain PostgreSQL cluster does not. |
 | 22 | `aws-pharmalink/042` … `050` (numeric order) | The employer desk and archive work. `050` **needs `app_api`** (step 3) for its grant, and drops the policies it creates first so it applies to a database that already has the earlier version. |
+| 23 | `aws-phase2-api/041` … `055` (numeric order) | The B2B guards, the affiliate pay override, the account-erase chain and the audit actor. `053`-`055` are the jobs-side identity erase: they create `core.erase_user` and `pharmalink.scrub_applicant_identity`, then the policies those writes need, so they **need `pharmalink.applications`** (step 5 and `004-applicant-contact`) and **`core.external_ids` / `core.platform_roles`** from `aws-core/000` and `001`. Applied to production on 22 Dec 2026. |
+| 24 | `aws-pharmalink/051` … `055` (numeric order) | Reference prices and the supplier price comparison (`051`, `052`), then the jobs fee: `053` adds the fee acceptance a published posting carries and the `hire_confirmations` record; `054` hands that table to `pharmalink_owner` (owned by the migration runner until then); `055` replaces `publish_company_drafts` so verification publishes only drafts that already carry an acceptance, because `053`'s constraint refuses the rest. `054` and `055` applied to production on 26 Dec 2026. |
 
 ## What production does not run
 
