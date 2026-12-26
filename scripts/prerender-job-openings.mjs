@@ -123,7 +123,33 @@ function absoluteOpeningUrl(job, origin) {
   return `${origin}/jobs/opening/${segment}/`;
 }
 
+function jobLocation(location) {
+  if (typeof location !== "string" || !location.trim()) return null;
+  const parts = location.split(",").map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return null;
+  const countryValue = parts.at(-1).toLowerCase();
+  const addressCountry =
+    countryValue === "egypt" || countryValue === "eg"
+      ? "EG"
+      : countryValue === "saudi arabia" || countryValue === "sa"
+        ? "SA"
+        : null;
+  if (!addressCountry) return null;
+  const addressLocality = parts.slice(0, -1).join(", ");
+  if (!addressLocality) return null;
+  return {
+    "@type": "Place",
+    address: {
+      "@type": "PostalAddress",
+      addressLocality,
+      addressCountry,
+    },
+  };
+}
+
 function buildJobPosting(job) {
+  const location = jobLocation(job.location);
+  if (!location) return null;
   return {
     "@context": "https://schema.org",
     "@type": "JobPosting",
@@ -131,6 +157,7 @@ function buildJobPosting(job) {
     ...(job.posted_at ? { datePosted: job.posted_at } : {}),
     ...(job.employment_type ? { employmentType: job.employment_type } : {}),
     hiringOrganization: { "@type": "Organization", name: job.employer },
+    jobLocation: location,
     description: job.excerpt,
     url: job.url,
     directApply: false,
@@ -143,6 +170,7 @@ export function renderJobOpeningHtml(job, origin = normalizeSiteOrigin()) {
   const description = firstLineDescription(job);
   const ogTitle = `${job.title} — ${job.employer}`;
   const organizationName = job.employer_ar || job.employer;
+  const jobPosting = buildJobPosting(job);
   const location = job.location ? `<li>${escapeHtml(job.location)}</li>` : "";
   const employmentType = job.employment_type
     ? `<li>${escapeHtml(job.employment_type)}</li>`
@@ -165,7 +193,7 @@ export function renderJobOpeningHtml(job, origin = normalizeSiteOrigin()) {
 <meta property="og:title" content="${escapeHtml(ogTitle)}">
 <meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
-<script type="application/ld+json">${safeJson(buildJobPosting(job))}</script>
+${jobPosting ? `<script type="application/ld+json">${safeJson(jobPosting)}</script>` : ""}
 <style>${CSS}</style>
 </head>
 <body>
