@@ -147,11 +147,18 @@ function staticHubBlock() {
 </section>`;
 }
 
-/** Put the plain-HTML content inside #root, before the boot placeholder. React replaces it on mount. */
+/**
+ * Put the plain-HTML content in a container of its own, next to #root and not inside it.
+ *
+ * Inside the root, React would replace it on mount, and a crash (a failed chunk load after a deploy
+ * replaced the chunks an old document asks for) would leave the reader with a crash screen and no
+ * numbers. Outside the root the copy survives; the emergency screen removes it once it has rendered
+ * (src/lib/emergency/prerendered-fallback.ts).
+ */
 function injectStaticContent(html, block) {
   const marker = '<div id="root">';
   if (!html.includes(marker)) throw new Error("index.html has no #root container to prerender into.");
-  return html.replace(marker, () => `${marker}\n${block}`);
+  return html.replace(marker, () => `<div id="msh-prerendered-fallback">\n${block}\n</div>\n${marker}`);
 }
 
 const templateHtml = await readFile(path.join(outputDirectory, "index.html"), "utf8");
