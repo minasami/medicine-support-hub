@@ -45,7 +45,14 @@ export const EMERGENCY_RULES = [
   { source: "/poisoning/", target: "/poisoning/index.html", status: "200" },
 ];
 
-const OUR_RULES = [VACANCY_RULE, EMPLOYER_RULE, ...EMERGENCY_RULES];
+/**
+ * What this workflow may write. Amplify refuses any rule whose source ends in a wildcard followed by
+ * a slash ("The wildcard pattern in custom rules expression is invalid when followed by a /"), which
+ * is why the vacancy rule and the emergency wildcard pair are not in this list: a set containing them
+ * is rejected whole, so the exact rules below could never be written either. They stay above as the
+ * record of what those routes need once their source form is fixed.
+ */
+const OUR_RULES = [EMPLOYER_RULE, ...EMERGENCY_RULES];
 
 /** Amplify's catch-all is written as a regex inside angle brackets, e.g. </^[^.]+$|.../>. */
 const isCatchAll = (rule) => String(rule?.source ?? "").trim().startsWith("<");
