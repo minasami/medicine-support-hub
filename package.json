@@ -36,7 +36,7 @@
     "test:emergency": "node --experimental-strip-types --test apps/web/src/lib/emergency/directory.test.ts apps/web/src/lib/emergency/governorates.test.ts apps/web/src/lib/emergency/bundle-gate.test.ts apps/web/src/lib/emergency/router.test.ts",
     "test:catalog-id-map": "node --experimental-strip-types --test apps/web/src/lib/canonical-id-map-prefetch.test.ts apps/web/src/lib/canonical-id-map-caching.test.ts",
     "test:catalog-search": "node --experimental-strip-types --import ./scripts/tests/register-ts-resolver.mjs --test apps/web/src/lib/catalog-search-core.ingredient.test.ts apps/web/src/lib/catalog-strength.test.ts apps/web/src/lib/price-comparison.test.ts",
-    "test:pwa": "node --experimental-strip-types --test apps/web/src/lib/notification-center-state.test.ts",
+  "test:pwa": "node --experimental-strip-types --test apps/web/src/lib/notification-center-state.test.ts apps/web/src/lib/pwa-install-prompt.test.ts",
     "test:appwrite-auth": "node --experimental-strip-types --test apps/web/src/lib/appwrite-auth-source.test.ts",
     "test:backend-availability": "node --experimental-strip-types --test apps/web/src/lib/backend-availability.test.ts",
     "test:oauth": "node --experimental-strip-types --test apps/web/src/lib/oauth-link.test.ts apps/web/src/lib/oauth-callback.test.ts apps/web/src/lib/appwrite-auth-source.test.ts apps/web/src/lib/auth-adapter/hosted-redirect.test.ts",
