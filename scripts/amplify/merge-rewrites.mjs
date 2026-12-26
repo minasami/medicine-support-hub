@@ -52,6 +52,21 @@ export const EMERGENCY_RULES = [
  * is rejected whole, so the exact rules below could never be written either. They stay above as the
  * record of what those routes need once their source form is fixed.
  */
+/**
+ * The SPA catch-all: every extension-less path no earlier rule claims has to reach the app document.
+ * Without it Amplify answers those URLs with a 404 and an empty body. The set written here always
+ * ends with this rule, so a merge can never leave the app without it. On 26 Dec the read asked for
+ * `app.rewriteRules`, a field the Amplify app object does not have, so it came back null, the merge
+ * started from an empty list, and the write replaced the whole list with the static-route rules
+ * alone: 35 of the 36 public URLs went to a 404 with no body.
+ */
+export const SPA_CATCH_ALL = {
+  source:
+    "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|xml|webmanifest|html|wasm|br)$)([^.]+$)/>",
+  target: "/index.html",
+  status: "200",
+};
+
 const OUR_RULES = [EMPLOYER_RULE, ...EMERGENCY_RULES];
 
 /** Amplify's catch-all is written as a regex inside angle brackets, e.g. </^[^.]+$|.../>. */
@@ -62,10 +77,13 @@ export function mergeRewrites(rules) {
   const missing = OUR_RULES.filter(
     (rule) => !list.some((existing) => String(existing?.source ?? "").trim() === rule.source),
   );
-  if (!missing.length) return { rules: list, changed: false };
+  const hasCatchAll = list.some(isCatchAll);
+  if (!missing.length && hasCatchAll) return { rules: list, changed: false };
   const at = list.findIndex(isCatchAll);
   const next = [...list];
   next.splice(at === -1 ? next.length : at, 0, ...missing.map((rule) => ({ ...rule })));
+  // The catch-all is not optional: a list without it serves 404s for every route that has no file.
+  if (!hasCatchAll) next.push({ ...SPA_CATCH_ALL });
   return { rules: next, changed: true };
 }
 
@@ -74,5 +92,9 @@ if (inputPath && outputPath) {
   const current = JSON.parse(readFileSync(inputPath, "utf8"));
   const { rules, changed } = mergeRewrites(current);
   writeFileSync(outputPath, `${JSON.stringify(rules, null, 2)}\n`, "utf8");
-  console.log(changed ? `inserted ${OUR_RULES.map((rule) => rule.source).join(", ")} before the catch-all` : "rules already present; nothing to do");
+  console.log(
+    changed
+      ? `wrote ${rules.length} rules: ${rules.map((rule) => rule.source).join(", ")}`
+      : "rules already present; nothing to do",
+  );
 }
