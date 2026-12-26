@@ -49,7 +49,7 @@ jobs:
         id: read
         run: |
           set -euo pipefail
-          aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.rewriteRules' --output json > current.json
+          aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.customRules' --output json > current.json
           cat current.json
           sha=$(sha256sum current.json | cut -d' ' -f1)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -87,4 +87,4 @@ jobs:
           fi
           aws amplify update-app --app-id "$AMPLIFY_APP_ID" --custom-rules file://next.json
           echo "After the write:"
-          aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.rewriteRules' --output json
+          aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.customRules' --output json
