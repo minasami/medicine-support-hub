@@ -63,6 +63,7 @@ const STYLE = {
   list: "list-style:none;margin:0;padding:0",
   item: "margin:0 0 .7rem;padding:.6rem .75rem;border:1px solid #e5e7eb;border-radius:.5rem",
   link: "color:#0369a1",
+  chip: "display:inline-block;margin:0 0 .35rem .45rem;padding:.2rem .55rem;border:1px solid #e5e7eb;border-radius:.4rem;color:#0369a1;text-decoration:none;font-size:.95rem",
 };
 
 function numberItem(entry) {
@@ -120,13 +121,13 @@ ${centreList}
 <p style="${STYLE.p}">${neighbours
     .map(
       (neighbour) =>
-        `<a href="${EMERGENCY_HUB_PATH}/${neighbour.id}" style="${STYLE.link}">${escapeHtml(neighbour.ar)}</a>`,
+        `<a href="${EMERGENCY_HUB_PATH}/${neighbour.id}" style="${STYLE.chip}">${escapeHtml(neighbour.ar)}</a>`,
     )
-    .join("&nbsp;· ")}</p>
+    .join("")}</p>
 <h2 style="${STYLE.h2}">كل المحافظات</h2>
 <p style="${STYLE.p}">${all
-    .map((item) => `<a href="${item.path}" style="${STYLE.link}">${escapeHtml(item.ar)}</a>`)
-    .join("&nbsp;· ")}</p>
+    .map((item) => `<a href="${item.path}" style="${STYLE.chip}">${escapeHtml(item.ar)}</a>`)
+    .join("")}</p>
 <p style="${STYLE.small}"><a href="${EMERGENCY_HUB_PATH}" style="${STYLE.link}">كل الأرقام والمصادر الرسمية للطوارئ والتسمم</a></p>
 </section>`;
 }
@@ -139,8 +140,8 @@ function staticHubBlock() {
 <p style="${STYLE.p}">أرقام رسمية ومصادر موثوقة. كل رقم هنا مأخوذ من صفحة الجهة نفسها، ومعه تاريخ آخر تحقق. هذه الصفحة أرقام ومصادر وليست نصيحة طبية عن حالتك.</p>
 <h2 style="${STYLE.h2}">مراكز السموم حسب المحافظة</h2>
 <p style="${STYLE.p}">${all
-    .map((item) => `<a href="${item.path}" style="${STYLE.link}">${escapeHtml(item.ar)}</a>`)
-    .join("&nbsp;· ")}</p>
+    .map((item) => `<a href="${item.path}" style="${STYLE.chip}">${escapeHtml(item.ar)}</a>`)
+    .join("")}</p>
 <h2 style="${STYLE.h2}">أرقام مراكز السموم</h2>
 <ul style="${STYLE.list}">${poisonHotlinesForGovernorate("cairo").map(numberItem).join("")}</ul>
 <p style="${STYLE.small}">آخر تحقق: <time datetime="${escapeHtml(DIRECTORY_CHECKED_ON)}">${escapeHtml(
