@@ -1,0 +1,50 @@
+name: Apply Amplify custom rules (rewrites and redirects)
+
+# The rewrite rules live on the Amplify app, not in the uploaded artifact, so a deploy never carries
+# them. This workflow is the one way to put a known-good set in force without waiting for a build:
+# it applies infra/aws-phase1/amplify-custom-rules.json, and if Amplify rejects a rule it retries
+# without the wildcard-with-trailing-slash rules, then with the catch-all alone, so the site's
+# unmatched routes always come back.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: us-east-1
+  AMPLIFY_APP_ID: d3lqo1ub8r4z29
+  AWS_ROLE_ARN: arn:aws:iam::243894880675:role/meds-hub-gh-amplify-deploy
+
+jobs:
+  apply-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Apply the rule set
+        run: |
+          set -euo pipefail
+          full=infra/aws-phase1/amplify-custom-rules.json
+          jq '[.[] | select(.source | endswith("<*>/") | not)]' "$full" > /tmp/rules-b.json
+          jq '[.[] | select(.source | startswith("</"))]' "$full" > /tmp/rules-c.json
+          applied=""
+          for f in "$full" /tmp/rules-b.json /tmp/rules-c.json; do
+            echo "trying $f"
+            if aws amplify update-app --app-id "$AMPLIFY_APP_ID" --custom-rules "file://$(realpath "$f")" >/dev/null; then
+              applied="$f"
+              break
+            fi
+            echo "Amplify rejected $f"
+          done
+          if [ -z "$applied" ]; then
+            echo "no rule set was accepted" >&2
+            exit 1
+          fi
+          echo "applied: $applied"
+      - name: Show the rules now in force
+        run: aws amplify get-app --app-id "$AMPLIFY_APP_ID" --query 'app.customRules' --output json

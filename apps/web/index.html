@@ -41,6 +41,11 @@
         cursor: pointer;
       }
       #msh-boot .msh-boot-reload:active { opacity: 0.85; }
+      /* The emergency documents carry their numbers in a container of their own, outside #root, so a
+         bundle that never mounts (or mounts into a crash screen) cannot take them off the screen. Once
+         the app has painted the page's own <main>, hide that copy: it is the same numbers twice. The
+         selector asks for <main>, not just any #root content, so a loading state never hides it. */
+      body:has(#root main) #msh-prerendered-fallback { display: none !important; }
     </style>
     <script>
       (function () {

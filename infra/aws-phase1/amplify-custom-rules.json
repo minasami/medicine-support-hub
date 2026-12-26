@@ -1,0 +1,12 @@
+[
+  { "source": "/emergency", "target": "/emergency/index.html", "status": "200" },
+  { "source": "/emergency/", "target": "/emergency/index.html", "status": "200" },
+  { "source": "/poisoning", "target": "/poisoning/index.html", "status": "200" },
+  { "source": "/poisoning/", "target": "/poisoning/index.html", "status": "200" },
+  { "source": "/jobs/employers/", "target": "/jobs/employers/index.html", "status": "200" },
+  { "source": "/emergency/<*>", "target": "/emergency/<*>/index.html", "status": "200" },
+  { "source": "/emergency/<*>/", "target": "/emergency/<*>/index.html", "status": "200" },
+  { "source": "/jobs/opening/<*>", "target": "/jobs/opening/<*>/index.html", "status": "200" },
+  { "source": "/jobs/opening/<*>/", "target": "/jobs/opening/<*>/index.html", "status": "200" },
+  { "source": "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|xml|webmanifest|html|wasm|br)$)([^.]+$)/>", "target": "/index.html", "status": "200" }
+]
