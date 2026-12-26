@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { onboardEmployer } from '../admin/onboard-employer.mjs';
 import { makeHandler } from '../handler.mjs';
+import { TERMS_VERSION } from '../terms.mjs';
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 const adminId = '00000000-0000-0000-0000-000000000010';
 const candidate = '00000000-0000-0000-0000-000000000003';
@@ -32,6 +33,8 @@ test('P3 administrator onboarding against real shared core', async t => {
   await sql.exec(await read('./core-fixture.sql'));
   await sql.exec(await read('../migrations/001-pharmalink.sql'));
  await sql.exec(await read('../migrations/002-employer-drafts.sql'));
+  // 053 adds the fee acceptance a published posting must carry, and the columns the publish writes.
+  await sql.exec(await read('../migrations/053-jobs-fee-terms.sql'));
   await sql.exec(await read('../../aws-core/migrations/001-employer-onboarding.sql'));
   await sql.exec(await read('../../aws-core/migrations/005-provision-on-first-use.sql'));
   // 040/041 replace provision_user with the four-argument definition auth.mjs calls.
@@ -49,7 +52,7 @@ test('P3 administrator onboarding against real shared core', async t => {
   await t.test('payment, role and identity fields cannot confer recruiter rights', async () => {
    for (const extra of [{ payment_status:'paid' },{ module:'crm' },{ role:'recruiter' },{ granted_by:adminId },{ actor_id:adminId },{ status:'verified' }])
      await assert.rejects(onboard(extra), e => e.status === 400);
-   assert.equal((await runtime(event('candidate','POST /pharmalink/jobs',{ company_id:company,title:'x',description:'x' }))).statusCode,403);
+   assert.equal((await runtime(event('candidate','POST /pharmalink/jobs',{ company_id:company,title:'x',description:'x',terms_version:TERMS_VERSION }))).statusCode,403);
   });
   await t.test('self-enrolment, inactive target and missing administrator denied', async () => {
    await assert.rejects(onboard({ recruiter_user_id:adminId }), e => e.code === '42501');
@@ -74,7 +77,7 @@ test('P3 administrator onboarding against real shared core', async t => {
    assert.equal(approval.details.approval_reference,request.approval_reference);
    assert.equal(approval.details.database_principal,'core_employer_admin');
    assert.ok(!JSON.stringify(audits).includes(request.company_name));
-   const published = await runtime(event('candidate','POST /pharmalink/jobs',{company_id:company,title:'Pharmacist',description:'Vacancy'}));
+   const published = await runtime(event('candidate','POST /pharmalink/jobs',{company_id:company,title:'Pharmacist',description:'Vacancy',terms_version:TERMS_VERSION}));
    assert.equal(published.statusCode,201,published.body);
    await runtimePool.connect(); await sql.query("SELECT set_config('msh.user_id',$1,false)",[candidate]);
    assert.equal((await sql.query("SELECT core.has_module_role($1,'crm',ARRAY['crm_manager','crm_sales']) AS ok",[company])).rows[0].ok,false);
