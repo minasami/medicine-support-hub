@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BuildingComplex,
   CircleCheck,
-  HeartHandshake,
   Pill,
   Scan,
   Search,
@@ -186,7 +185,7 @@ export default function Landing() {
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               {
                 icon: Pill,
@@ -217,16 +216,6 @@ export default function Landing() {
                 ),
                 href: "/industry",
                 cta: t("Industry portal", "بوابة الصناعة"),
-              },
-              {
-                icon: HeartHandshake,
-                title: t("NGOs & foundations", "الجمعيات والمؤسسات"),
-                copy: t(
-                  "Coordinate medicine access, donation exchange, and beneficiary support workflows.",
-                  "نسّق إتاحة الدواء، تبادل التبرعات، ومسارات دعم المستفيدين.",
-                ),
-                href: "/ngos",
-                cta: t("NGO network", "شبكة الجمعيات"),
               },
             ].map((card) => (
               <Link
@@ -314,10 +303,6 @@ export default function Landing() {
                   "يمكن لممثلي الشركات طلب الملفات وتحديث المحافظ بعد التحقق الإداري.",
                 ),
                 t(
-                  "NGO donation exchange and support workflows sit beside the same product identity.",
-                  "تبادل تبرعات الجمعيات ومسارات الدعم بجانب نفس هوية المستحضر.",
-                ),
-                t(
                   "Clinical decisions stay with qualified professionals — this is information and coordination infrastructure.",
                   "القرارات السريرية تبقى بيد المتخصصين — هذه بنية معلومات وتنسيق.",
                 ),
@@ -345,10 +330,6 @@ export default function Landing() {
               <Button variant="outline" className="justify-between h-11" onClick={() => navigate("/scan")}>
                 {t("Barcode scanner", "ماسح الباركود")}
                 <Scan className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" className="justify-between h-11" onClick={() => navigate("/request")}>
-                {t("Request medicine support", "طلب دعم دوائي")}
-                <HeartHandshake className="h-4 w-4" />
               </Button>
               <Button variant="ghost" className="justify-between h-11" onClick={() => navigate("/industry")}>
                 {t("Contribute as industry", "ساهم كقطاع صناعي")}
