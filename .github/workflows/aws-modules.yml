@@ -55,6 +55,14 @@ jobs:
               echo "Skipping $d (not present)"
             fi
           done
+      # This folder's own suite was in no workflow: authorizer.test.mjs and mock-db.test.mjs had drifted from the
+      # handler and stayed red with nobody looking, while the two files the step above runs stayed green.
+      - name: npm ci && npm test (aws-phase2-api)
+        run: |
+          set -euo pipefail
+          cd infra/aws-phase2-api
+          npm ci
+          npm test
       - name: cfn-lint
         run: |
           set -euo pipefail
