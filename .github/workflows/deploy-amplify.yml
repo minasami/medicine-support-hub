@@ -107,6 +107,8 @@ jobs:
       - name: Typecheck (a type error must not ship)
         run: pnpm run typecheck
       - run: pnpm run build
+      - name: Prerender public job openings
+        run: node scripts/prerender-job-openings.mjs
       # Brotli q11 copies of the snapshot parts (<part>.br); the plain parts and the signed manifest are unchanged.
       - run: node scripts/precompress-catalog.mjs apps/web/dist/public/data/catalog
       - name: Check build output

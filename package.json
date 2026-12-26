@@ -77,7 +77,7 @@
     "test:product-jsonld": "node --experimental-strip-types --test apps/web/src/lib/product-jsonld.test.ts",
     "test:catalog-meta": "node --test scripts/tests/catalog-meta.test.mjs",
     "test:entity-company-meta": "node --test scripts/tests/entity-company-meta.test.mjs",
-    "test:seo-prerender": "node --experimental-strip-types --test scripts/tests/seo-prerender.test.mjs",
+    "test:seo-prerender": "node --experimental-strip-types --test scripts/tests/seo-prerender.test.mjs scripts/tests/prerender-job-openings.test.mjs",
     "test:amplify-rewrites": "node --test scripts/tests/amplify-rewrites.test.mjs",
     "test:alternatives": "node --experimental-strip-types --test scripts/tests/alternatives.test.mjs",
     "test:product-links": "node --experimental-strip-types --test apps/web/src/lib/catalog-live-links.test.ts apps/web/src/lib/company-profile-fallbacks.test.ts apps/web/src/lib/publication-eligibility.test.ts",
