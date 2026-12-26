@@ -10,7 +10,10 @@ describe("Amplify emergency route rewrites", () => {
 
     assert.equal(changed, true);
     assert.deepEqual(rules[0], existing);
-    assert.deepEqual(rules.filter((rule) => rule.source.startsWith("/emergency")), EMERGENCY_RULES);
+    assert.deepEqual(
+      rules.filter((rule) => rule.source.startsWith("/emergency") || rule.source.startsWith("/poisoning")),
+      EMERGENCY_RULES,
+    );
     assert.ok(
       rules.findIndex((rule) => rule.source === "/emergency") <
         rules.findIndex((rule) => rule.source === catchAll.source),
@@ -19,6 +22,14 @@ describe("Amplify emergency route rewrites", () => {
       rules.findIndex((rule) => rule.source === "/emergency/") <
         rules.findIndex((rule) => rule.source === catchAll.source),
     );
+  });
+
+  it("serves /poisoning its own document, not the site shell", () => {
+    const catchAll = { source: "</^[^.]+$/>", target: "/index.html", status: "200" };
+    const { rules } = mergeRewrites([catchAll]);
+    const poisoning = rules.find((rule) => rule.source === "/poisoning");
+    assert.deepEqual(poisoning, { source: "/poisoning", target: "/poisoning/index.html", status: "200" });
+    assert.ok(rules.indexOf(poisoning) < rules.findIndex((rule) => rule.source === catchAll.source));
   });
 
   it("is idempotent and preserves unrelated current rules", () => {
