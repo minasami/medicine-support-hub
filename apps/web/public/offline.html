@@ -11,7 +11,29 @@
     main{max-width:560px;border:1px solid #cbd5e1;border-radius:24px;background:white;padding:32px;box-shadow:0 18px 60px rgba(15,23,42,.12)}
     img.logo{width:64px;height:64px;border-radius:18px;object-fit:contain;background:#fff}
     h1{font-size:28px;margin:20px 0 10px}p{line-height:1.65;color:#475569}button{border:0;border-radius:12px;background:#0ea5e9;color:white;padding:12px 18px;font-weight:700;cursor:pointer}
+    .emergency{margin:22px 0 0;padding:18px 18px 14px;border:1px solid #fecaca;border-radius:16px;background:#fef2f2}
+    .emergency h2{font-size:17px;margin:0 0 10px;color:#7f1d1d}
+    .emergency a.call{display:block;margin:0 0 10px;padding:14px 16px;border-radius:12px;background:#b91c1c;color:#fff;text-decoration:none;font-weight:700;font-size:20px;text-align:center}
+    .emergency p{margin:0 0 8px;font-size:13px;line-height:1.6;color:#7f1d1d}
+    .emergency .source{color:#9a3412;font-size:12px}
+    .rtl{direction:rtl;text-align:right}
   </style>
 </head>
-<body><main><img class="logo" src="./medicine-support-hub-logo.png" alt="MedS Hub" /><h1>You are offline</h1><p>MedS Hub could not reach the network. Previously opened pages and cached resources may still be available. Reconnect before relying on current medicine prices, availability, company information, or support status.</p><button onclick="location.reload()">Try again</button></main></body>
+<body><main>
+  <img class="logo" src="./medicine-support-hub-logo.png" alt="MedS Hub" />
+  <h1>You are offline</h1>
+  <p>MedS Hub could not reach the network. Previously opened pages and cached resources may still be available. Reconnect before relying on current medicine prices, availability, company information, or support status.</p>
+
+  <section class="emergency">
+    <h2>In an emergency — في حالة طارئة</h2>
+    <a class="call" href="tel:123">123 — Ambulance / الإسعاف</a>
+    <p>Egyptian Ambulance Organization. Works in every governorate, around the clock.</p>
+    <p class="source">Number read on the organisation's page: eao.gov.eg · Checked <time datetime="2026-12-26">2026-12-26</time></p>
+    <p class="rtl">هيئة الإسعاف المصرية. الرقم مأخوذ من صفحة الهيئة: eao.gov.eg · آخر تحقق <time datetime="2026-12-26">2026-12-26</time></p>
+    <p>The emergency page — poison-centre numbers, their sources and the date each was checked, for all 27 governorates — is saved on your device after you open it once with a connection. If you have never opened it, it cannot open without one.</p>
+    <p class="rtl">صفحة الطوارئ — أرقام مراكز السموم ومصادرها وتاريخ التحقق منها في المحافظات الـ27 — تُحفظ على جهازك بعد فتحها مرة واحدة مع اتصال. إن لم تفتحها من قبل، فلن تُفتح بدون اتصال.</p>
+  </section>
+
+  <button onclick="location.reload()">Try again</button>
+</main></body>
 </html>

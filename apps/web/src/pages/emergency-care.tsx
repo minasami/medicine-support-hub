@@ -5,6 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { EMERGENCY_DISCLAIMER, PAGE_COPY } from "@/lib/emergency/content";
 import EmergencyRouter from "@/components/emergency/emergency-router";
 import GovernorateCard from "@/components/emergency/governorate-card";
+import { OfflineAvailabilityNote, OfflineCopyBanner } from "@/components/emergency/offline-notice";
 import { governorateLinks } from "@/lib/emergency/governorate-pages";
 import {
   CENTRES_WITHOUT_NUMBER,
@@ -163,6 +164,9 @@ export default function EmergencyCarePage() {
         <p className="text-sm text-muted-foreground">{t(PAGE_COPY.subtitleEn, PAGE_COPY.subtitleAr)}</p>
       </header>
 
+      {/* Only rendered when the service worker answered with the copy saved on this device. */}
+      <OfflineCopyBanner />
+
       <p role="note" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium leading-relaxed text-red-900">
         {t(EMERGENCY_DISCLAIMER.en, EMERGENCY_DISCLAIMER.ar)}
       </p>
@@ -247,6 +251,7 @@ export default function EmergencyCarePage() {
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             {t(PAGE_COPY.footerEn, PAGE_COPY.footerAr)}
           </p>
+          <OfflineAvailabilityNote />
           <p className="flex items-start gap-2">
             <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             {t(

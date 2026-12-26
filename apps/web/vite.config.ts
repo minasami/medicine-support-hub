@@ -115,6 +115,9 @@ export default defineConfig(async () => {
     // Vite 8's default target is Chrome 111 / Safari 16.4; keep the explicit
     // es2020 + chrome80 floor so Oxc does not emit newer syntax.
     target: ["es2020", "chrome80"],
+    // The offline emergency page is precached from the built file names, so the build has to say
+    // what those names are: scripts/stamp-offline-sw.mjs reads this manifest after the build.
+    manifest: true,
     // Vite 8 minifies with Oxc and no longer depends on esbuild. Keep esbuild
     // (a direct devDependency; peer of Vite 8) so the WebView bundle stays on
     // the minifier this target was shipped with.

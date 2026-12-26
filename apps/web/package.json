@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node ../../scripts/stamp-canonical-id-map.mjs && vite --config vite.config.ts --host 0.0.0.0",
-    "build": "node ../../scripts/stamp-canonical-id-map.mjs && vite build --config vite.config.ts && node --experimental-strip-types ../../scripts/prerender-emergency.mjs && node ../../scripts/sync-apple-app-site-association.mjs && node --experimental-strip-types ../../scripts/emergency-bundle-check.mjs",
+    "build": "node ../../scripts/stamp-canonical-id-map.mjs && vite build --config vite.config.ts && node --experimental-strip-types ../../scripts/prerender-emergency.mjs && node --experimental-strip-types ../../scripts/stamp-offline-sw.mjs && node ../../scripts/sync-apple-app-site-association.mjs && node --experimental-strip-types ../../scripts/emergency-bundle-check.mjs",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "typecheck": "tsc -b tsconfig.json"
   },
