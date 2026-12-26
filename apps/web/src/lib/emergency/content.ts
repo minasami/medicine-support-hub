@@ -76,4 +76,22 @@ export const PAGE_COPY = {
     "This page gives no medical advice, does not work out what is wrong, and does not calculate any amounts. If a number does not answer, call 123. The links open the organisations' own sites; their content is theirs.",
   emptyAr: "لا توجد مصادر متحقق منها الآن.",
   emptyEn: "No verified sources right now.",
+
+  /* Offline copies. The page is saved on the device so it opens with no signal; these strings say
+     what that copy is, when it was saved, and — for someone who never opened it — that it is not
+     there at all. */
+  offlineSavedAr: "هذه نسخة محفوظة على جهازك، حُفظت في",
+  offlineSavedEn: "You are reading a copy saved on this device on",
+  offlineCheckedAr: "آخر تحقق من الأرقام هنا كان في",
+  offlineCheckedEn: "The numbers in this copy were last checked on",
+  offlineMayHaveChangedAr: "قد تكون تغيّرت منذ ذلك الحين. افتح الصفحة مع اتصال لتحصل على أحدث نسخة.",
+  offlineMayHaveChangedEn: "They may have changed since. Open this page with a connection to get the latest copy.",
+  offlineBackOnlineAr: "عاد الاتصال. أعد التحميل لأحدث نسخة.",
+  offlineBackOnlineEn: "Back online. Reload for the latest copy.",
+  offlineReloadAr: "إعادة التحميل",
+  offlineReloadEn: "Reload",
+  offlineFirstVisitAr:
+    "تعمل هذه الصفحة بدون إنترنت بعد أول زيارة: تُحفظ الأرقام ومصادرها وتواريخ التحقق على جهازك. الزيارة الأولى تحتاج اتصالًا — إن لم تفتح الصفحة من قبل، فلن تُفتح بدون اتصال.",
+  offlineFirstVisitEn:
+    "This page works without a signal after the first visit: the numbers, their sources and the checked dates are saved on your device. That first visit needs a connection — if you have never opened this page, it cannot open without one.",
 } as const;

@@ -15,6 +15,7 @@ import {
   neighbouringGovernorates,
 } from "@/lib/emergency/governorate-pages";
 import { GOVERNORATE_BY_ID } from "@/lib/emergency/governorates";
+import { OfflineAvailabilityNote, OfflineCopyBanner } from "@/components/emergency/offline-notice";
 
 /**
  * One governorate's emergency and poison numbers: /emergency/<governorate-id>
@@ -139,6 +140,9 @@ export default function EmergencyGovernoratePage() {
         <p className="text-sm leading-relaxed text-muted-foreground">{t(note.en, note.ar)}</p>
       </header>
 
+      {/* Only rendered when the service worker answered with the copy saved on this device. */}
+      <OfflineCopyBanner />
+
       <p role="note" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium leading-relaxed text-red-900">
         {t(EMERGENCY_DISCLAIMER.en, EMERGENCY_DISCLAIMER.ar)}
       </p>
@@ -210,6 +214,7 @@ export default function EmergencyGovernoratePage() {
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             {t(PAGE_COPY.footerEn, PAGE_COPY.footerAr)}
           </p>
+          <OfflineAvailabilityNote />
           <p className="flex items-start gap-2">
             <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             {t(
