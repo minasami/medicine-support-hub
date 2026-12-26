@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-25T13:40:22.082Z",
+  "generated_at": "2026-12-26T05:47:28.456Z",
   "policy_version": 1,
   "counts": {
-    "listings": 122,
+    "listings": 121,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
-    "stale_dropped": 99,
+    "stale_dropped": 100,
     "by_category": {
       "pharmacy": 17,
-      "pharmacy_adjacent": 52,
+      "pharmacy_adjacent": 51,
       "other": 53
     }
   },
@@ -32,8 +32,8 @@
       "employer": "Eva Pharma",
       "status": "ok",
       "reason": null,
-      "count": 39,
-      "stale_dropped": 53,
+      "count": 38,
+      "stale_dropped": 54,
       "robots": {
         "url": "https://apply.workable.com/robots.txt",
         "allowed": true,
@@ -2062,21 +2062,6 @@
       "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for Health and well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary: We…",
       "category": "other",
       "url": "https://apply.workable.com/eva-pharma/j/B18E3C10A5/",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "eva-pharma:25D1F8F706",
-      "source_id": "eva-pharma",
-      "employer": "Eva Pharma",
-      "employer_ar": "إيفا فارما",
-      "title": "Quality Assurance Section Head",
-      "location": "6th of October City, Giza Governorate, Egypt",
-      "employment_type": "Full-time",
-      "experience": null,
-      "posted_at": "2026-06-29",
-      "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for health and well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary We…",
-      "category": "pharmacy_adjacent",
-      "url": "https://apply.workable.com/eva-pharma/j/25D1F8F706/",
       "first_seen": "2026-12-16"
     }
   ]
