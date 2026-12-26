@@ -206,7 +206,9 @@ self.addEventListener("message", (event) => {
 async function handleEmergencyNavigation(request, url) {
   const cache = await caches.open(CACHE_VERSION);
   try {
-    const response = await fetch(request);
+    // no-store, so the browser's own HTTP cache cannot answer this with a copy it kept: the only
+    // two outcomes are a fresh page from the network, or the copy below with its saved date on it.
+    const response = await fetch(request, { cache: "no-store" });
     if (response.ok) {
       await putWithTimestamp(cache, request, response.clone());
     }
