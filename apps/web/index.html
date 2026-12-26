@@ -168,8 +168,11 @@
       (function () {
         // The emergency documents carry their numbers, sources and checked dates in a container of
         // their own, outside #root, so that a bundle that never mounts (or mounts into a crash
-        // screen) cannot take them off the screen. Once the app has painted the page's own <main>,
-        // remove that copy: it is the same numbers twice.
+        // screen) cannot take them off the screen. Once the app has painted the emergency page's own
+        // container (data-msh-emergency-page, which only that page renders), remove the copy: it is
+        // the same numbers twice. Keying off <main> alone would not do - the site layout puts every
+        // route inside <main id="main-content">, so a crash screen rendered inside that layout would
+        // satisfy it and take the numbers away in exactly the case they exist for.
         //
         // This is a classic script in the document on purpose. It has to work in the case it exists
         // for - the module chunk failing to load - and it must not depend on :has() or on any other
@@ -180,7 +183,7 @@
         if (!fallback || !root) return;
         var observer = null;
         function settle() {
-          if (!root.querySelector("main")) return;
+          if (!root.querySelector("[data-msh-emergency-page]")) return;
           if (fallback.parentNode) fallback.parentNode.removeChild(fallback);
           if (observer) observer.disconnect();
         }
