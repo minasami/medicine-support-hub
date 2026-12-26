@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation } from "wouter";
 import { Bell, BellRing, Check, Download, Settings2, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,6 +43,7 @@ import {
   type NativePermissionState,
 } from "@/lib/native-notifications";
 import { usePatientAuth } from "@/lib/patient-auth";
+import { isInstallPromptSuppressed } from "@/lib/pwa-install-prompt";
 import {
   shouldAutoPromptNotifications,
   shouldLoadPlatformNotificationInbox,
@@ -125,7 +127,10 @@ function isPrompt(permission: PermissionUi) {
 export function PwaExperience() {
   const { t, language } = useLanguage();
   const { supabaseFetch } = usePatientAuth();
+  const [currentPath] = useLocation();
   const native = isNativePlatform();
+  // The emergency screen is a list of numbers; the install ask never covers it.
+  const installPromptSuppressed = isInstallPromptSuppressed(currentPath);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [showInstall, setShowInstall] = useState(false);
@@ -273,13 +278,13 @@ export function PwaExperience() {
     }
     setInstalled(isStandalone());
     let iosTimer: number | undefined;
-    if (iosInstall && !dismissedRecently(INSTALL_DISMISS_KEY)) {
+    if (iosInstall && !installPromptSuppressed && !dismissedRecently(INSTALL_DISMISS_KEY)) {
       iosTimer = window.setTimeout(() => setShowInstall(true), 1800);
     }
     const onInstall = (event: Event) => {
       event.preventDefault();
       setInstallEvent(event as BeforeInstallPromptEvent);
-      if (!dismissedRecently(INSTALL_DISMISS_KEY)) setTimeout(() => setShowInstall(true), 1800);
+      if (!installPromptSuppressed && !dismissedRecently(INSTALL_DISMISS_KEY)) setTimeout(() => setShowInstall(true), 1800);
     };
     const onInstalled = () => {
       setInstalled(true);
@@ -293,7 +298,7 @@ export function PwaExperience() {
       window.removeEventListener("beforeinstallprompt", onInstall);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, [iosInstall, native]);
+  }, [installPromptSuppressed, iosInstall, native]);
 
   useEffect(() => {
     async function hydrate() {
@@ -710,7 +715,7 @@ export function PwaExperience() {
   );
 
   return <>
-    {!native && showInstall && !installed && (installEvent || iosInstall) && (
+    {!native && !installPromptSuppressed && showInstall && !installed && (installEvent || iosInstall) && (
       <Card className="fixed bottom-5 left-5 z-[85] w-[calc(100vw-2.5rem)] max-w-sm border-primary/30 shadow-2xl">
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-4">
