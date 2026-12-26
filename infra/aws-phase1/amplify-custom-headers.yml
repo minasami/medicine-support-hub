@@ -26,6 +26,12 @@ customHeaders:
     headers:
       - key: Cache-Control
         value: 'no-store, must-revalidate'
+  # The emergency pages' own worker, for the same reason as /sw.js: a worker the edge caches is a
+  # worker that cannot be updated, and this one stands between a reader and a corrected number.
+  - pattern: '/emergency-sw.js'
+    headers:
+      - key: Cache-Control
+        value: 'no-store, must-revalidate'
   - pattern: '/.well-known/apple-app-site-association'
     headers:
       - key: Content-Type
