@@ -18,14 +18,24 @@ inside a shipped bundle.
 1. **The line that keeps it honest**, above everything: this page lists official numbers and
    sources, it is not medical advice about your case, and an unresponsive, not breathing or
    heavily bleeding person needs 123 now, not a page.
-2. **Call now**: the hotline numbers as `tel:` buttons — 123, Ain Shams poison centre, Cairo
-   University poison centre. Under each: what it is, the other numbers the organisation publishes,
-   the organisation's own page the number was read on, and the date it was read.
-3. **Official material in Arabic**: the Egyptian Health Council's first-aid guide, the Egyptian
+2. **123, on its own**, directly under the disclaimer: the one number that works in every
+   governorate, before anything else on the page asks a question.
+3. **Your governorate**: one select over Egypt's 27 governorates. It always shows 123 first, then
+   the poison centres inside that governorate, the nearest published ones elsewhere, and the two
+   Cairo centres whose own pages say they answer calls from across Egypt. Where a governorate has
+   no centre with a published number, the card says so; where a centre exists but prints no number,
+   the card names it and links its page. The choice is remembered in `localStorage`.
+4. **Call now**: every hotline number as a `tel:` button — 123, Ain Shams, Cairo University,
+   Alexandria, Zagazig, Mansoura, Tanta. Under each: what it is, where it is, the other numbers the
+   organisation publishes, the organisation's own page the number was read on, and the date it was
+   read.
+5. **Centres with an official page but no published number**: Sohag and Menoufia, named with the
+   link to their own page and the line that we do not print a number a centre does not publish.
+6. **Official material in Arabic**: the Egyptian Health Council's first-aid guide, the Egyptian
    Drug Authority's adverse-reaction reporting service, Egyptian Red Crescent first-aid training.
-4. **International references**: WHO EMRO's Arabic chemical-incident fact sheets, WHO's poisoning
+7. **International references**: WHO EMRO's Arabic chemical-incident fact sheets, WHO's poisoning
    page, the IFRC first-aid guidelines.
-5. A footer that says the page gives no medical advice, works nothing out and calculates nothing,
+8. A footer that says the page gives no medical advice, works nothing out and calculates nothing,
    that a number that does not answer means calling 123, and that the linked sites' content is
    theirs.
 
@@ -42,13 +52,40 @@ Every row shows its host and its check date before anyone taps it.
   patterns, no diagnosis words, no "safe", and 15151 (the number that circulates online as a poison
   line but is Haier customer service) banned outright.
 
-### What ships, and where each number came from (read 2026-12-18)
+### What ships, and where each number came from (read 2026-12-26)
 
 | Number | Organisation | Read on |
 | --- | --- | --- |
 | 123 | Egyptian Ambulance Organization | https://eao.gov.eg/home |
 | 02 2683 1231 | Clinical Poison Centre, Ain Shams University (page also lists 02 2683 1417, 02 2683 1474, 02 2434 6744, 0105 013 6039) | https://www.asu.edu.eg/ar/pstd/52/page |
 | 02 2364 7545 | Cairo University poison centre, Kasr Al-Ainy | https://ar.medicine.cu.edu.eg/nectr/ |
+| 03 486 2244 | Alexandria Poison Centre (governorate page prints 4862244; we added the 03 so it dials from a mobile) | http://www.alexandria.gov.eg/services/Urgent.aspx |
+| 0106 731 0371 | Poison Control Centre, Zagazig University (page also lists 055 238 5032) | http://www.pcc.zu.edu.eg/ |
+| 0101 848 4384 | Clinical Toxicology Unit, Emergency Hospital, Mansoura University (page also lists 050 220 2772; says the line runs 24 hours) | https://medfac.mans.edu.eg/index.php/units-for/toxicology-lab1-fonics |
+| 090071020 | Drug and Poison Information Centre, Faculty of Pharmacy, Tanta University (page also lists 040 3336007 and 040 3331577) | https://pha.tanta.edu.eg/units/Drug%20Information/contact.aspx |
+
+Two of those organisations serve plain HTTP only (Alexandria's governorate portal, Zagazig's
+centre), and the screen says so on their cards rather than dropping a number that works.
+
+### Centres that publish no number
+
+Named on the page with a link to their own site and no dial button:
+
+- **Sohag** — Clinical and Environmental Poison Centre, Sohag University. Official page, no number
+  on it (read 2026-12-26).
+- **Menoufia** — Forensic Medicine and Clinical Toxicology Centre, Menoufia University Hospitals.
+  Official page opens with no content and no number (read 2026-12-26).
+
+Assiut (clinical toxicology department) and Aswan (forensic medicine and clinical toxicology
+department) publish only a faculty fax or a general faculty line, not a poisoning number, so they
+are not on the page; the report that shipped this change lists them.
+
+### Governorates
+
+`apps/web/src/lib/emergency/governorates.ts` maps all 27 governorates to the nearest published
+centres, nearest first. That ordering is geographic, not medical, and the card never claims
+otherwise. Every governorate ends with the two Cairo advice lines, so no governorate is left with
+only a distant number and no way to get advice by phone.
 
 ### What was dropped, and why
 

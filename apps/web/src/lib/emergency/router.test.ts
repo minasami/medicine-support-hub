@@ -10,7 +10,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DIRECTORY, DIRECTORY_CHECKED_ON, hostOf } from "./directory.ts";
+import { DIRECTORY, DIRECTORY_CHECKED_ON, HOTLINES, hostOf } from "./directory.ts";
 import { ROUTER_CHECKED_ON, SITUATIONS, route } from "./router.ts";
 
 const HOTLINE_IDS = new Set(DIRECTORY.filter((e) => e.kind === "hotline").map((e) => e.id));
@@ -107,6 +107,7 @@ test("poisoning offers the ambulance and every poison centre on the page", () =>
   assert.equal(r.callOnly, false);
   assert.equal(r.hotlines[0], "ambulance-123");
   const centres = r.hotlines.filter((id) => id.startsWith("poison-"));
-  assert.equal(centres.length, 3, "all three poison centres are reachable from the poisoning route");
+  const everyPoisonCentre = HOTLINES.filter((h) => h.id !== "ambulance-123").map((h) => h.id);
+  assert.deepEqual(centres, everyPoisonCentre, "every poison centre on the page is reachable from the poisoning route");
   assert.ok(r.guide, "poisoning has a verified Arabic guide");
 });

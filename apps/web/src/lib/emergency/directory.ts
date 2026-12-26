@@ -16,7 +16,12 @@
  */
 
 export type DirectoryScope = "egypt" | "international";
-export type DirectoryKind = "hotline" | "reference";
+/**
+ * `hotline` dials a number. `reference` links material. `centre` is a poison centre whose official
+ * page we read and which publishes no number there — it ships as a link with that said plainly,
+ * because a centre nobody can call is still worth knowing about, and a guessed number is not.
+ */
+export type DirectoryKind = "hotline" | "reference" | "centre";
 
 export type DirectoryEntry = {
   id: string;
@@ -45,6 +50,11 @@ export type DirectoryEntry = {
   noteEn?: string;
   /** Hotlines only: other numbers the organisation publishes, rendered left-to-right as a list. */
   alsoPublished?: string[];
+  /** Hotlines and centres: the governorate the organisation sits in, as an id from governorates.ts. */
+  governorateId?: string;
+  /** Hotlines and centres: where it is, short, in both languages. */
+  placeAr?: string;
+  placeEn?: string;
   /** ISO date this entry was checked live. */
   verifiedOn: string;
   /**
@@ -55,8 +65,8 @@ export type DirectoryEntry = {
   tlsUnavailable?: boolean;
 };
 
-/** Read live on 2026-12-20. Each entry's own verifiedOn carries the same date. */
-export const DIRECTORY_CHECKED_ON = "2026-12-20";
+/** Read live on 2026-12-26. Each entry's own verifiedOn carries the same date. */
+export const DIRECTORY_CHECKED_ON = "2026-12-26";
 
 export const DIRECTORY: DirectoryEntry[] = [
   {
@@ -93,9 +103,12 @@ export const DIRECTORY: DirectoryEntry[] = [
     dial: "0226831231",
     display: "02 2683 1231",
     evidenceUrl: "https://www.asu.edu.eg/ar/pstd/52/page",
-    noteAr: "صفحة المركز تذكر أرقامًا أخرى أيضًا، وهي مذكورة هنا كما وردت:",
-    noteEn: "The centre's page lists other numbers as well, shown here as they appear:",
+    noteAr: "الصفحة تطبع أرقامها بدون مقدمة القاهرة 02؛ أضفناها ليصل الرقم من المحمول، ولم نغيّر أي رقم آخر.",
+    noteEn: "The page prints its numbers without Cairo's 02 prefix; we added it so the number connects from a mobile, and changed nothing else.",
     alsoPublished: ["02 2683 1417", "02 2683 1474", "02 2434 6744", "0105 013 6039"],
+    governorateId: "cairo",
+    placeAr: "القاهرة — العباسية",
+    placeEn: "Cairo — Abbassia",
     verifiedOn: DIRECTORY_CHECKED_ON,
   },
   {
@@ -113,6 +126,11 @@ export const DIRECTORY: DirectoryEntry[] = [
     dial: "0223647545",
     display: "02 2364 7545",
     evidenceUrl: "https://ar.medicine.cu.edu.eg/nectr/",
+    noteAr: "صفحة المركز تقول إن به مركز معلومات للرد على المكالمات التليفونية على مستوى مصر.",
+    noteEn: "The centre's page says it runs an information desk that answers telephone calls from across Egypt.",
+    governorateId: "cairo",
+    placeAr: "القاهرة — المنيل",
+    placeEn: "Cairo — Manial",
     verifiedOn: DIRECTORY_CHECKED_ON,
   },
   {
@@ -132,7 +150,80 @@ export const DIRECTORY: DirectoryEntry[] = [
     evidenceUrl: "http://www.alexandria.gov.eg/services/Urgent.aspx",
     noteAr: "صفحة محافظة الإسكندرية تنشر الرقم 4862244 بدون مقدمة. أضفنا مقدمة الإسكندرية 03 ليصل الرقم من المحمول، وهذا هو الرقم الوحيد في الصفحة الذي أضفنا إليه شيئًا.",
     noteEn: "The governorate's page prints the number as 4862244 without an area code. We added Alexandria's 03 so it connects from a mobile; this is the only number on this page we have added anything to.",
+    governorateId: "alexandria",
+    placeAr: "الإسكندرية",
+    placeEn: "Alexandria",
     tlsUnavailable: true,
+    verifiedOn: DIRECTORY_CHECKED_ON,
+  },
+  {
+    id: "poison-zagazig",
+    kind: "hotline",
+    scope: "egypt",
+    orgAr: "مركز مكافحة السموم — جامعة الزقازيق",
+    orgEn: "Poison Control Centre — Zagazig University",
+    titleAr: "استشارة في حالات التسمم — شرق الدلتا",
+    titleEn: "Poisoning advice — east Delta",
+    whyAr: "مركز سموم جامعي يقول إنه يغطي قطاع شرق الدلتا، وينشر رقم الخط الساخن على صفحته.",
+    whyEn: "A university poison centre that says it covers the east Delta, and prints its hotline on its own page.",
+    lang: "ar",
+    url: "http://www.pcc.zu.edu.eg/",
+    dial: "01067310371",
+    display: "0106 731 0371",
+    evidenceUrl: "http://www.pcc.zu.edu.eg/",
+    noteAr: "الصفحة تنشر الخط الساخن كرقم محمول، ومعه رقم أرضي بالزقازيق.",
+    noteEn: "The page prints the hotline as a mobile number, with a Zagazig landline beside it.",
+    alsoPublished: ["055 238 5032"],
+    governorateId: "sharqia",
+    placeAr: "الزقازيق — الشرقية",
+    placeEn: "Zagazig — Sharqia",
+    tlsUnavailable: true,
+    verifiedOn: DIRECTORY_CHECKED_ON,
+  },
+  {
+    id: "poison-mansoura",
+    kind: "hotline",
+    scope: "egypt",
+    orgAr: "وحدة السموم الإكلينيكية — مستشفى الطوارئ، جامعة المنصورة",
+    orgEn: "Clinical Toxicology Unit — Emergency Hospital, Mansoura University",
+    titleAr: "استشارة في حالات التسمم — الدقهلية والدلتا",
+    titleEn: "Poisoning advice — Dakahlia and the Delta",
+    whyAr: "وحدة سموم في المستشفى الجامعي تنشر خطًا ساخنًا تعمل به على مدار الساعة، وتذكر أنها تستقبل حالات من الدقهلية والمحافظات المجاورة.",
+    whyEn: "A toxicology unit at the university hospital that publishes a round-the-clock hotline and says it receives cases from Dakahlia and the neighbouring governorates.",
+    lang: "ar",
+    url: "https://medfac.mans.edu.eg/index.php/units-for/toxicology-lab1-fonics",
+    dial: "01018484384",
+    display: "0101 848 4384",
+    evidenceUrl: "https://medfac.mans.edu.eg/index.php/units-for/toxicology-lab1-fonics",
+    noteAr: "الصفحة تذكر أن الخط الساخن يعمل 24 ساعة، ومعه رقم أرضي للمستشفى.",
+    noteEn: "The page says the hotline runs 24 hours, with a hospital landline beside it.",
+    alsoPublished: ["050 220 2772"],
+    governorateId: "dakahlia",
+    placeAr: "المنصورة — الدقهلية",
+    placeEn: "Mansoura — Dakahlia",
+    verifiedOn: DIRECTORY_CHECKED_ON,
+  },
+  {
+    id: "poison-tanta",
+    kind: "hotline",
+    scope: "egypt",
+    orgAr: "مركز معلومات الدواء والسموم — كلية الصيدلة، جامعة طنطا",
+    orgEn: "Drug and Poison Information Centre — Faculty of Pharmacy, Tanta University",
+    titleAr: "استشارة في الأدوية والسموم — الغربية",
+    titleEn: "Medicine and poisoning information — Gharbia",
+    whyAr: "مركز معلومات دوائية وسموم في كلية الصيدلة، وينشر خطًا ساخنًا ورقم تليفون على صفحة الاتصال الخاصة به.",
+    whyEn: "A drug and poison information centre at the faculty of pharmacy, publishing a hotline and a phone number on its own contact page.",
+    lang: "ar",
+    url: "https://pha.tanta.edu.eg/units/Drug%20Information/contact.aspx",
+    dial: "090071020",
+    display: "090071020",
+    evidenceUrl: "https://pha.tanta.edu.eg/units/Drug%20Information/contact.aspx",
+    noteAr: "الخط الساخن مكتوب على الصفحة بهذا الشكل، ومعه رقم تليفون الكلية.",
+    noteEn: "The hotline is printed on the page exactly like this, with the faculty's phone number beside it.",
+    alsoPublished: ["040 3336007", "040 3331577"],
+    governorateId: "gharbia",
+    placeAr: "طنطا — الغربية",
+    placeEn: "Tanta — Gharbia",
     verifiedOn: DIRECTORY_CHECKED_ON,
   },
   {
@@ -233,11 +324,57 @@ export const DIRECTORY: DirectoryEntry[] = [
     url: "https://www.ifrc.org/document/international-first-aid-resuscitation-and-education-guidelines",
     verifiedOn: DIRECTORY_CHECKED_ON,
   },
+  // Centres whose own page we read and which print no number there. They are here because a reader
+  // in that governorate deserves to know the centre exists, and because saying "no published number"
+  // is the only honest alternative to inventing one.
+  {
+    id: "centre-sohag",
+    kind: "centre",
+    scope: "egypt",
+    orgAr: "مركز السموم الإكلينيكية والبيئية — جامعة سوهاج",
+    orgEn: "Clinical and Environmental Poison Centre — Sohag University",
+    titleAr: "مركز سموم — بلا رقم منشور",
+    titleEn: "Poison centre — no published number",
+    whyAr: "للمركز صفحة رسمية على موقع الجامعة، ولا نجد عليها رقم تليفون ولا خط ساخن.",
+    whyEn: "The centre has an official page on the university's site, and it carries no phone number or hotline.",
+    lang: "ar",
+    url: "https://env.sohag-univ.edu.eg/%d9%85%d8%b1%d9%83%d8%b2-%d8%a7%d9%84%d8%b3%d9%85%d9%88%d9%85-%d8%a7%d9%84%d8%a7%d9%83%d9%84%d9%8a%d9%86%d9%8a%d9%83%d9%8a%d8%a9-%d9%88%d8%a7%d9%84%d8%a8%d9%8a%d8%a6%d9%8a%d8%a9/",
+    governorateId: "sohag",
+    placeAr: "سوهاج",
+    placeEn: "Sohag",
+    verifiedOn: DIRECTORY_CHECKED_ON,
+  },
+  {
+    id: "centre-menoufia",
+    kind: "centre",
+    scope: "egypt",
+    orgAr: "مركز الطب الشرعي والسموم الإكلينيكية — مستشفيات جامعة المنوفية",
+    orgEn: "Forensic Medicine and Clinical Toxicology Centre — Menoufia University Hospitals",
+    titleAr: "مركز سموم — بلا رقم منشور",
+    titleEn: "Poison centre — no published number",
+    whyAr: "الصفحة الرسمية للمركز على موقع الجامعة لا تعرض بيانات ولا رقمًا عندما فتحناها.",
+    whyEn: "The centre's official page on the university's site showed no content and no number when we opened it.",
+    lang: "ar",
+    url: "https://mu.menofia.edu.eg/hos_forensic/SUHome/ar",
+    governorateId: "menoufia",
+    placeAr: "شبين الكوم — المنوفية",
+    placeEn: "Shebin El Kom — Menoufia",
+    verifiedOn: DIRECTORY_CHECKED_ON,
+  },
 ];
 
 export const HOTLINES = DIRECTORY.filter((e) => e.kind === "hotline");
+export const HOTLINE_BY_ID = new Map(HOTLINES.map((e) => [e.id, e]));
 export const EGYPT_REFERENCES = DIRECTORY.filter((e) => e.kind === "reference" && e.scope === "egypt");
 export const INTERNATIONAL_REFERENCES = DIRECTORY.filter((e) => e.kind === "reference" && e.scope === "international");
+export const CENTRES_WITHOUT_NUMBER = DIRECTORY.filter((e) => e.kind === "centre");
+
+/**
+ * The poison centres whose own pages say they answer calls from beyond their governorate: the two
+ * Cairo centres. They are the telephone advice that works from anywhere in Egypt, so every
+ * governorate's shortlist ends with them.
+ */
+export const NATIONAL_ADVICE_HOTLINE_IDS = ["poison-ain-shams", "poison-cairo-university"];
 
 /** Digits-only dial string for a `tel:` link. */
 export function telHref(dial: string): string {
