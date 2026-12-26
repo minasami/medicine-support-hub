@@ -49,7 +49,7 @@ function useOfflineCopy(): OfflineCopy & { online: boolean } {
 
 export function OfflineCopyBanner() {
   const { t, language } = useLanguage();
-  const { fromCache, cachedAt, online } = useOfflineCopy();
+  const { fromCache, cachedAt } = useOfflineCopy();
   if (!fromCache) return null;
 
   const savedAt = formatCachedAt(cachedAt, language);
@@ -80,18 +80,18 @@ export function OfflineCopyBanner() {
         </span>
         . {t(PAGE_COPY.offlineMayHaveChangedEn, PAGE_COPY.offlineMayHaveChangedAr)}
       </p>
-      {online ? (
-        <p className="ps-6">
-          {t(PAGE_COPY.offlineBackOnlineEn, PAGE_COPY.offlineBackOnlineAr)}{" "}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="rounded-md border border-amber-400 bg-white px-2 py-1 font-semibold text-amber-900"
-          >
-            {t(PAGE_COPY.offlineReloadEn, PAGE_COPY.offlineReloadAr)}
-          </button>
-        </p>
-      ) : null}
+      {/* No claim about the connection: navigator.onLine says a network exists, not that this site
+          is reachable, and a notice about stale numbers must not assert what it cannot check. */}
+      <p className="ps-6">
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="rounded-md border border-amber-400 bg-white px-2 py-1 font-semibold text-amber-900"
+        >
+          {t(PAGE_COPY.offlineReloadEn, PAGE_COPY.offlineReloadAr)}
+        </button>{" "}
+        {t(PAGE_COPY.offlineReloadHintEn, PAGE_COPY.offlineReloadHintAr)}
+      </p>
     </div>
   );
 }
