@@ -17,14 +17,16 @@ test('disabled: 503 and never connects', async () => {
   assert.equal(r.statusCode, 503);
 });
 
-test('sets msh.subject transaction-locally, parameterised, commits and releases', async () => {
+test('sets msh.subject and msh.email transaction-locally, parameterised, commits and releases', async () => {
   const pool = mockPool(sql => (sql.startsWith('SELECT * FROM app.user_profiles') ? [{ id: 'u1', user_id: 'u1', display_name: 'A', created_at: new Date(0), updated_at: new Date(0), extra: {} }] : []));
   const r = await makeHandler({ pool, enabled: true })(ev('GET /v2/profiles/me'));
   assert.equal(r.statusCode, 200);
   assert.equal(r.headers['cache-control'], 'no-store');
   assert.deepEqual(JSON.parse(r.body).data, { $id: 'u1', $createdAt: '1970-01-01T00:00:00.000Z', $updatedAt: '1970-01-01T00:00:00.000Z', user_id: 'u1', display_name: 'A' });
   assert.deepEqual(pool.log.map(l => l[0].split(' ')[0]), ['BEGIN', 'SELECT', 'SELECT', 'COMMIT']);
-  assert.deepEqual(pool.log[1], ["SELECT set_config('msh.subject', $1, true)", ['u1']]);
+  // The subject is set for RLS; msh.email carries the verified email claim, empty when the caller has none, because
+  // app.caller_email() reads it for the email-keyed administrator grants.
+  assert.deepEqual(pool.log[1], ["SELECT set_config('msh.subject', $1, true), set_config('msh.email', $2, true)", ['u1', '']]);
   assert.deepEqual(pool.log[2][1], ['u1']);
   assert.equal(pool.released(), 1);
 });
