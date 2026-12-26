@@ -66,7 +66,9 @@ const STYLE = {
 };
 
 function numberItem(entry) {
-  const dial = entry.dial ? `<a href="${escapeHtml(telHref(entry.dial))}" style="${STYLE.call}">${escapeHtml(
+  // dir="ltr" is not cosmetic: inside the RTL section a bare "02 2364 7545" is reordered to
+  // "7545 2364 02", and the reader dials what they see. The href keeps the real number.
+  const dial = entry.dial ? `<a href="${escapeHtml(telHref(entry.dial))}" dir="ltr" style="${STYLE.call}">${escapeHtml(
     entry.display || entry.dial,
   )}</a>` : "";
   const place = entry.placeAr ? `<div style="${STYLE.small}">${escapeHtml(entry.placeAr)}</div>` : "";
@@ -100,14 +102,14 @@ function staticGovernorateBlock(governorateId) {
               centre.orgAr,
             )}</a></p>`,
         )
-        .join("")}<p style="${STYLE.small}">لا نضع رقمًا لمركز لا ينشره. اتصل بـ123.</p>`
+        .join("")}<p style="${STYLE.small}">لا نضع رقمًا لمركز لا ينشره. اتصل بـ<bdi>123</bdi>.</p>`
     : "";
 
   return `<section id="msh-emergency-static" dir="rtl" lang="ar" style="${STYLE.section}">
 <h1 style="${STYLE.h1}">أرقام السموم والطوارئ في ${escapeHtml(governorate.ar)}</h1>
 <p style="${STYLE.p}">${escapeHtml(note.ar)}</p>
-<a href="tel:123" style="${STYLE.call}">الإسعاف: 123 — يعمل في كل محافظات مصر، ومنها ${escapeHtml(governorate.ar)}</a>
-<p style="${STYLE.p}">هذه صفحة أرقام ومصادر رسمية، وليست نصيحة طبية عن حالتك. إذا كان الشخص لا يستجيب أو لا يتنفس أو ينزف بشدة، اتصل بـ123 الآن.</p>
+<a href="tel:123" style="${STYLE.call}">الإسعاف: <bdi>123</bdi> — يعمل في كل محافظات مصر، ومنها ${escapeHtml(governorate.ar)}</a>
+<p style="${STYLE.p}">هذه صفحة أرقام ومصادر رسمية، وليست نصيحة طبية عن حالتك. إذا كان الشخص لا يستجيب أو لا يتنفس أو ينزف بشدة، اتصل بـ<bdi>123</bdi> الآن.</p>
 <h2 style="${STYLE.h2}">الأرقام المنشورة التي تصل من ${escapeHtml(governorate.ar)}</h2>
 <ul style="${STYLE.list}">${numbers.map(numberItem).join("")}</ul>
 ${centreList}
@@ -133,7 +135,7 @@ function staticHubBlock() {
   const all = governorateLinks();
   return `<section id="msh-emergency-static" dir="rtl" lang="ar" style="${STYLE.section}">
 <h1 style="${STYLE.h1}">الطوارئ والتسمم — أرقام رسمية ومصادر</h1>
-<a href="tel:123" style="${STYLE.call}">الإسعاف: 123 — في كل محافظات مصر</a>
+<a href="tel:123" style="${STYLE.call}">الإسعاف: <bdi>123</bdi> — في كل محافظات مصر</a>
 <p style="${STYLE.p}">أرقام رسمية ومصادر موثوقة. كل رقم هنا مأخوذ من صفحة الجهة نفسها، ومعه تاريخ آخر تحقق. هذه الصفحة أرقام ومصادر وليست نصيحة طبية عن حالتك.</p>
 <h2 style="${STYLE.h2}">مراكز السموم حسب المحافظة</h2>
 <p style="${STYLE.p}">${all
