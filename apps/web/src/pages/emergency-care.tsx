@@ -170,7 +170,10 @@ export default function EmergencyCarePage() {
         href="tel:123"
         className="flex min-h-16 w-full items-center justify-between gap-3 rounded-lg bg-red-700 px-4 py-3 text-white hover:bg-red-800"
       >
-        <span className="text-base font-semibold">{t(PAGE_COPY.ambulanceTopEn, PAGE_COPY.ambulanceTopAr)}</span>
+        <span className="min-w-0">
+          <span className="block text-base font-semibold">{t(PAGE_COPY.ambulanceLabelEn, PAGE_COPY.ambulanceLabelAr)}</span>
+          <span className="block text-xs text-white/85">{t(PAGE_COPY.ambulanceTopEn, PAGE_COPY.ambulanceTopAr)}</span>
+        </span>
         <span className="flex shrink-0 items-center gap-2">
           <span dir="ltr" className="text-2xl font-bold tabular-nums">
             123

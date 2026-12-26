@@ -109,8 +109,3 @@ export function poisonHotlinesForGovernorate(governorateId: string): DirectoryEn
 export function centresWithoutNumberForGovernorate(governorateId: string): DirectoryEntry[] {
   return CENTRES_WITHOUT_NUMBER.filter((c) => c.governorateId === governorateId);
 }
-
-/** True when one of the numbers shown for a governorate is inside that governorate. */
-export function hasCentreInGovernorate(governorateId: string): boolean {
-  return HOTLINES.some((h) => h.governorateId === governorateId) || centresWithoutNumberForGovernorate(governorateId).length > 0;
-}

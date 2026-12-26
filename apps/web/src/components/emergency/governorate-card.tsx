@@ -130,9 +130,11 @@ export default function GovernorateCard() {
           href="tel:123"
           className="flex min-h-14 w-full items-center justify-between gap-3 rounded-md bg-red-700 px-4 py-3 text-white hover:bg-red-800"
         >
-          <span className="text-sm font-semibold">
-            {t(PAGE_COPY.ambulanceTopEn, PAGE_COPY.ambulanceTopAr)}
-            {governorate ? ` — ${t(governorate.en, governorate.ar)}` : ""}
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">{t(PAGE_COPY.ambulanceLabelEn, PAGE_COPY.ambulanceLabelAr)}</span>
+            <span className="block text-xs text-white/85">
+              {governorate ? t(governorate.en, governorate.ar) : t(PAGE_COPY.ambulanceTopEn, PAGE_COPY.ambulanceTopAr)}
+            </span>
           </span>
           <span className="flex shrink-0 items-center gap-2">
             <span dir="ltr" className="text-xl font-bold tabular-nums">
@@ -188,11 +190,6 @@ export default function GovernorateCard() {
               </div>
             ) : null}
 
-            {numbers.nearby.length ? (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {t(PAGE_COPY.governorateElsewhereEn, PAGE_COPY.governorateElsewhereAr)}
-              </p>
-            ) : null}
           </div>
         ) : null}
       </div>
