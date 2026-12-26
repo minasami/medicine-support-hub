@@ -106,7 +106,7 @@ export default function EmergencyGovernoratePage() {
 
   if (!governorate) {
     return (
-      <main className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4">
+      <main data-msh-emergency-page="1" className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4">
         <h1 className="text-2xl font-bold">{t("Governorate not found", "المحافظة غير معروفة")}</h1>
         <p className="text-sm text-muted-foreground">
           {t(
@@ -128,7 +128,7 @@ export default function EmergencyGovernoratePage() {
   const allGovernorates = governorateLinks();
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4">
+    <main data-msh-emergency-page="1" className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4">
       <Link href={EMERGENCY_HUB_PATH} className="inline-flex items-center gap-1 text-sm text-sky-700">
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /> {t("Emergency and poisoning", "الطوارئ والتسمم")}
       </Link>
