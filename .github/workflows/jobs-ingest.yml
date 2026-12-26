@@ -41,10 +41,14 @@ jobs:
           node-version: 22
       - name: Read the employer careers pages
         run: node scripts/jobs-ingest/ingest.mjs
+      # A vacancy that left the feed keeps its URL. Record it, so the page at that URL can say it is
+      # closed instead of falling back to the app shell and reading as an open role forever.
+      - name: Retire the vacancies that left the feed
+        run: node scripts/jobs-ingest/retire.mjs
       - name: Commit the feed when it changed
         id: commit
         run: |
-          if git diff --quiet -- apps/web/public/data/jobs-external.json; then
+          if git diff --quiet -- apps/web/public/data/jobs-external.json apps/web/public/data/jobs-retired.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "No change in the vacancy feed." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -66,7 +70,7 @@ jobs:
           '
           git config user.name "MedS Hub jobs ingest"
           git config user.email "ms@medicinesupport.app"
-          git add apps/web/public/data/jobs-external.json
+          git add apps/web/public/data/jobs-external.json apps/web/public/data/jobs-retired.json
           git commit -m "Refresh the employer vacancy feed on the jobs board"
           git push
           echo "changed=true" >> "$GITHUB_OUTPUT"
