@@ -36,6 +36,15 @@ forces RLS. Runtime `pharmalink_api` is a non-owner, non-superuser, NOBYPASSRLS 
 `pharmalink_owner` is NOLOGIN. The migration refuses unsafe pre-existing roles.
 Do not grant the runtime additional role memberships or ownership later.
 
+## The fee, and where it is accepted
+
+The employer accepts the fee terms when they publish a posting, and the posting records the version and the
+moment (`053-jobs-fee-terms.sql`). That acceptance is the evidence the fee rests on, so nothing else writes one:
+administrator verification does not publish a draft that carries none, and `055` is what enforces that. The
+decision, taken 26 Dec 2026: verification verifies, publishing happens when the employer accepts the terms from
+the desk, and there is deliberately no second place to accept them. If verification should publish a draft in the
+same step again, the acceptance has to be captured where the draft is written first.
+
 Published jobs are discoverable to all active signed-in users across companies.
 Company isolation applies to publishing and recruiter application access, not job
 discovery. Applicants can see only their own applications; recruiters can access
