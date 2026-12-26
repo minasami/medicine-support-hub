@@ -149,7 +149,7 @@ export default function Landing() {
       <section className="border-b bg-emerald-950 text-emerald-50 px-4 py-6">
         <div className="mx-auto grid max-w-5xl gap-4 text-center sm:grid-cols-3">
           <div>
-            <div className="text-2xl font-bold">80,000+</div>
+            <div className="text-2xl font-bold">85,895</div>
             <div className="text-sm text-emerald-200/90">
               {t("Indexed products", "مستحضرات مفهرسة")}
             </div>
