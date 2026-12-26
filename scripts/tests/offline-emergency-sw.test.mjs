@@ -36,11 +36,11 @@ test("every governorate has a page in the cache list, and the hub comes first", 
   assert.equal(new Set(routes).size, routes.length, "a route is listed twice");
 });
 
-test("only pages that are prerendered are required to exist on disk", () => {
+test("every cached page has a prerendered document to serve", () => {
   const prerendered = prerenderedRoutes();
   assert.ok(prerendered.includes("/emergency"));
-  assert.ok(!prerendered.includes("/poisoning"), "/poisoning is served by the SPA rule, not a file");
-  assert.equal(prerendered.length, GOVERNORATES.length + 1);
+  assert.ok(prerendered.includes("/poisoning"), "/poisoning has its own shell so it carries no analytics");
+  assert.equal(prerendered.length, GOVERNORATES.length + 2);
 });
 
 test("stamping fills all three placeholders and the result is valid worker code", () => {

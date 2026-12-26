@@ -44,16 +44,17 @@ export function emergencyRoutes() {
   return [EMERGENCY_HUB_PATH, ...governorateLinks().map((governorate) => governorate.path)];
 }
 
-/** Routes that also need a prerendered document on disk (the alias below is served by the SPA rule). */
-export function prerenderedRoutes() {
-  return emergencyRoutes();
-}
-
 /** /poisoning renders the same screen and is bookmarked by people; it is cached with the rest. */
 export const EMERGENCY_ALIAS_ROUTES = ["/poisoning"];
 
+/** Every route the worker stores for the emergency screen. */
 export function cachedEmergencyRoutes() {
   return [...emergencyRoutes(), ...EMERGENCY_ALIAS_ROUTES];
+}
+
+/** Routes that must also have a prerendered document on disk (the alias has one of its own). */
+export function prerenderedRoutes() {
+  return cachedEmergencyRoutes();
 }
 
 function manifestKeyFor(manifest, suffix) {

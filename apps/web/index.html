@@ -91,7 +91,14 @@
         }
         var started = false;
         window.__mshLoadAnalytics = function () { if (started) return; started = true; start(); };
-        try { if (window.localStorage.getItem('msh_analytics_consent') === 'granted') window.__mshLoadAnalytics(); } catch (e) { /* no storage: no analytics */ }
+        try {
+          // The emergency screen carries no analytics at all (ANALYTICS_FREE_ROUTES in
+          // src/lib/analytics-consent.ts): no third-party request, no consent question, not even for
+          // a visitor who accepted elsewhere.
+          var analyticsFreePath = (location.pathname || '/').replace(/\/+$/, '');
+          var analyticsFree = analyticsFreePath === '/emergency' || analyticsFreePath.indexOf('/emergency/') === 0 || analyticsFreePath === '/poisoning';
+          if (!analyticsFree && window.localStorage.getItem('msh_analytics_consent') === 'granted') window.__mshLoadAnalytics();
+        } catch (e) { /* no storage: no analytics */ }
       })();
     </script>
     <title>MedS Hub | Connected Healthcare and Medicines Platform</title>
