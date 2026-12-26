@@ -199,6 +199,14 @@ const SHELL_TEMPLATE = `<!DOCTYPE html>
         navigator.serviceWorker.register("/emergency-sw.js", { scope: "/poisoning" }).catch(function () {});
         navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
       }
+      // Keep this document on the device now. The worker only starts answering navigations after it
+      // activates, which is after this page has already been fetched, so the first visit would
+      // otherwise leave nothing stored and the second visit - the one with no signal - would find
+      // nothing. caches.add goes through the browser's HTTP cache, so on a repeat visit it costs
+      // nothing. The cache name is the worker's; keep the two in step.
+      if (window.caches) {
+        caches.open("msh-emergency-v1").then(function (c) { return c.add(location.href); }).catch(function () {});
+      }
     </script>
   </body>
 </html>`;
