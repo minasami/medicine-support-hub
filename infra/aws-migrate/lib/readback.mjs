@@ -19,6 +19,10 @@ const RULES = [
   // missing that no database could ever hold. A real statement never has a quote directly after the table name.
   { kind: 'policy', re: new RegExp(String.raw`\bcreate\s+policy\s+(${ID})\s+on\s+${QNAME}(?![A-Za-z0-9_$'".])`, 'gi'), policy: true },
   { kind: 'policy', re: new RegExp(String.raw`\bdrop\s+policy\s+(?:if\s+exists\s+)?(${ID})\s+on\s+${QNAME}(?![A-Za-z0-9_$'".])`, 'gi'), policy: true, dropped: true },
+  // A file that hands a table to another role asserts something existence does not prove, so the owner is read back
+  // and compared. 054 is the reason: its whole content is "this table belongs to pharmalink_owner", and a run that
+  // reported only "the table exists" would have said nothing about the thing it changed.
+  { kind: 'owner', re: new RegExp(String.raw`\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${QNAME}\s+owner\s+to\s+${QNAME}`, 'gi') },
 ];
 
 const unquote = (v) => v.trim().replace(/^"|"$/g, '').replace(/\s+/g, '');
@@ -43,6 +47,14 @@ export function parseObjects(files) {
       rule.re.lastIndex = 0;
       let m;
       while ((m = rule.re.exec(body))) {
+        if (rule.kind === 'owner') {
+          const t = splitName(m[1]);
+          const key = `table:${t.schema}.${t.name}`;
+          const entry = seen.get(key) ?? { kind: 'table', ...t, dropped: false, file: name };
+          entry.expectedOwner = splitName(m[2]).name;
+          seen.set(key, entry);
+          continue;
+        }
         const entry = rule.policy
           ? { kind: 'policy', ...splitName(m[2]), policy: unquote(m[1]), dropped: Boolean(rule.dropped), file: name }
           : rule.onTable
@@ -89,13 +101,20 @@ export async function readback(client, objects) {
     }
     const kinds = o.kind === 'table' ? ['r', 'p'] : o.kind === 'view' ? ['v', 'm'] : ['i'];
     const rows = await q(client,
-      `SELECT c.relrowsecurity AS rls, c.relforcerowsecurity AS forced
+      `SELECT c.relrowsecurity AS rls, c.relforcerowsecurity AS forced, r.rolname AS owner
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         JOIN pg_roles r ON r.oid = c.relowner
         WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind = ANY($3::"char"[])`,
       [o.schema, o.name, kinds]);
     const exists = rows.length > 0;
     const record = { name: `${o.schema}.${o.name}`, exists };
-    if (o.kind === 'table' && exists) { record.rls = rows[0].rls; record.forced = rows[0].forced; }
+    if (o.kind === 'table' && exists) {
+      record.rls = rows[0].rls; record.forced = rows[0].forced; record.owner = rows[0].owner;
+      if (o.expectedOwner && rows[0].owner !== o.expectedOwner) {
+        record.expectedOwner = o.expectedOwner;
+        out.missing.push(`owner of ${o.schema}.${o.name}: expected ${o.expectedOwner}, found ${rows[0].owner}`);
+      }
+    }
     out[o.kind === 'table' ? 'tables' : o.kind === 'view' ? 'views' : 'indexes'].push(record);
     if (!exists) out.missing.push(`${o.kind} ${o.schema}.${o.name}`);
   }
