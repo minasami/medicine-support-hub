@@ -33,8 +33,11 @@ export const EMPLOYER_RULE = {
 export const EMERGENCY_RULES = [
   { source: "/emergency", target: "/emergency/index.html", status: "200" },
   { source: "/emergency/", target: "/emergency/index.html", status: "200" },
-  { source: "/emergency/<*>", target: "/emergency/<*>/index.html", status: "200" },
-  { source: "/emergency/<*>/", target: "/emergency/<*>/index.html", status: "200" },
+  // No wildcard rule here. Amplify rejects a wildcard followed by a slash ("/emergency/<*>"), so
+  // the pair could never be written, and the single wildcard that is valid rewrites a trailing-slash
+  // governorate URL to ".../aswan//index.html". The governorate documents are served today without
+  // these rules; adding half of the pair would risk the pages that work. The exact rules are the ones
+  // that are missing and safe.
   // The router's alias for the same screen. It has its own prerendered document (noindex, canonical
   // to /emergency) so that a visitor who opens /poisoning is not sent the site's root document, which
   // carries the analytics snippet and the home page's title.
