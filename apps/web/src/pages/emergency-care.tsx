@@ -154,7 +154,7 @@ function Section({
 export default function EmergencyCarePage() {
   const { t } = useLanguage();
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4">
+    <main data-msh-emergency-page="1" className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4">
       <Link href="/medicines" className="inline-flex items-center gap-1 text-sm text-sky-700">
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden /> {t("Medicines", "الأدوية")}
       </Link>
