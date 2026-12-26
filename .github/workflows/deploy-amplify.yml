@@ -124,6 +124,15 @@ jobs:
         with:
           role-to-assume: ${{ env.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+      # Custom headers live on the Amplify app, not in the artifact: uploading a build does not apply
+      # the repo's file. The one rule that has to be in force is /sw.js: an edge-cached service worker
+      # cannot be updated, and a stale emergency page is worse than a slow one.
+      - name: Apply custom headers
+        run: |
+          set -euo pipefail
+          aws amplify update-app --app-id "$AMPLIFY_APP_ID" \
+            --custom-headers "$(cat infra/aws-phase1/amplify-custom-headers.yml)" >/dev/null
+          echo "custom headers applied"
       - name: Deploy to Amplify
         run: |
           set -euo pipefail
