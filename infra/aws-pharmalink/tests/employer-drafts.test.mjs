@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { makeHandler } from '../handler.mjs';
+import { TERMS_VERSION } from '../terms.mjs';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 const EMPLOYER = '00000000-0000-0000-0000-000000000004'; // core-fixture.sql: no company yet
@@ -39,7 +40,7 @@ test('a pending employer drafts, and verification is the only thing that publish
   // the price screens and the column-level write grants the routes use.
   for (const m of ['042-unreached-applications.sql','043-admin-check-owner.sql','044-admin-unreached-into.sql',
     '045-admin-unreached-recruiter-address.sql','046-archive-test-companies.sql','047-medicine-reference-prices.sql',
-    '048-supplier-price-lists.sql','049-pharmalink-api-write-grants.sql'])
+    '048-supplier-price-lists.sql','049-pharmalink-api-write-grants.sql','053-jobs-fee-terms.sql','054-hire-confirmations-owner.sql','055-publish-only-accepted-drafts.sql'])
     await sql.exec(await read('../migrations/'+m));
   // The applicant route notifies the company's recruiters through this shared-core function.
   await sql.exec(await read('../../aws-phase2-api/migrations/039-pharmalink-recipients.sql'));
@@ -99,7 +100,7 @@ test('a pending employer drafts, and verification is the only thing that publish
   });
 
   await t.test('publishing needs a verified company, and the row policy refuses it too', async () => {
-    const r = await handler(event('no-company', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published' }, { jobId }));
+    const r = await handler(event('no-company', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published', terms_version: TERMS_VERSION }, { jobId }));
     assert.equal(r.statusCode, 403, r.body);
     // Even straight at the database, as the runtime role, the policy refuses.
     await admin('SELECT 1');
@@ -116,18 +117,28 @@ test('a pending employer drafts, and verification is the only thing that publish
       e => e.code === '22023', 'approval reference is required');
   });
 
-  await t.test('verifying publishes the drafts in the same step, and is idempotent', async () => {
+  await t.test('verifying publishes only the drafts that already carry the fee acceptance, and is idempotent', async () => {
     let out = (await as('app_api', "SELECT core.verify_employer_api('appwrite','admin',$1,'MSH-VERIFY-1') AS r", [companyId])).rows[0].r;
-    assert.deepEqual([out.status, out.published_drafts, out.already_verified], ['verified', 1, false]);
+    // This draft was saved before its employer accepted anything, and publishing it would put a live posting under
+    // fee terms nobody accepted - which is the evidence the whole fee rests on. So verification verifies the company
+    // and leaves that posting a draft (053's constraint refuses the alternative outright, and 055 stops the publish
+    // from trying), until its employer publishes it from the desk, where the terms are accepted.
+    assert.deepEqual([out.status, out.published_drafts, out.already_verified], ['verified', 0, false]);
     let r = await handler(event('candidate', 'GET /pharmalink/jobs'));
-    assert.deepEqual(data(r).map(j => [j.id, j.status]), [[jobId, 'published']], 'the posting is live now');
+    assert.deepEqual(data(r).filter(j => j.id === jobId), [], 'an unaccepted draft is not on the public board');
     out = (await as('app_api', "SELECT core.verify_employer_api('appwrite','admin',$1,'MSH-VERIFY-1') AS r", [companyId])).rows[0].r;
     assert.deepEqual([out.status, out.published_drafts, out.already_verified], ['verified', 0, true]);
+    // The employer's own publish is where the acceptance is given, and it goes live.
+    r = await handler(event('no-company', 'PATCH /pharmalink/jobs/{jobId}', { status: 'published', terms_version: TERMS_VERSION }, { jobId }));
+    assert.equal(r.statusCode, 200, r.body);
+    assert.equal(data(r).terms_version, TERMS_VERSION);
+    r = await handler(event('candidate', 'GET /pharmalink/jobs'));
+    assert.deepEqual(data(r).map(j => [j.id, j.status]), [[jobId, 'published']], 'the posting is live now');
   });
 
   await t.test('after verification the recruiter publishes normally and applicants can apply', async () => {
     let r = await handler(event('no-company', 'POST /pharmalink/jobs',
-      { company_id: companyId, title: 'Pharmacist', description: 'Full time', status: 'published' }));
+      { company_id: companyId, title: 'Pharmacist', description: 'Full time', status: 'published', terms_version: TERMS_VERSION }));
     assert.equal(r.statusCode, 201, r.body);
     const published = data(r);
     assert.equal(published.status, 'published');
