@@ -27,14 +27,14 @@ const seoByPath: Record<string, SeoDefinition> = {
   "/": {
     title: "MedS Hub | Connected Healthcare and Medicines Platform",
     description:
-      "A connected healthcare platform for medicine discovery, verified product intelligence, company profiles, patient support, pharmacy operations, NGO programs, and impact reporting.",
+      "A connected healthcare platform for medicine discovery, verified product intelligence, company profiles, pharmacy operations, prescription requests, and impact reporting.",
     keywords:
-      "medicine support platform, medicine encyclopedia, healthcare platform, NGO healthcare, pharmacy management",
+      "medicine support platform, medicine encyclopedia, healthcare platform, pharmacy operations, pharmacy management",
   },
   "/manifesto": {
     title: "MedS Hub Manifesto | Connected Healthcare by Design",
     description:
-      "Read the principles behind a connected, evidence-led platform for medicines, patient support, pharmacies, NGOs, and healthcare programs.",
+      "Read the principles behind a connected, evidence-led platform for medicines, pharmacies, companies, and healthcare programs.",
     keywords:
       "healthcare platform manifesto, connected healthcare, medicine support",
     type: "article",
@@ -79,17 +79,17 @@ const seoByPath: Record<string, SeoDefinition> = {
   "/vision": {
     title: "Vision | MedS Hub",
     description:
-      "See the vision for an interconnected healthcare platform joining medicines, patients, pharmacies, NGOs, programs, evidence, and impact.",
+      "See the vision for an interconnected healthcare platform joining medicines, patients, pharmacies, companies, evidence, and impact.",
   },
   "/platform": {
     title: "Connected Healthcare Platform | MedS Hub",
     description:
-      "Explore the platform connecting medicine intelligence, patient support, pharmacy operations, NGO programs, procurement, and reporting.",
+      "Explore the platform connecting medicine intelligence, pharmacy operations, company profiles, and reporting.",
   },
   "/solutions": {
     title: "Healthcare Solutions | MedS Hub",
     description:
-      "Discover connected solutions for medicine search, patient assistance, pharmacy operations, NGO delivery, procurement, and impact reporting.",
+      "Discover connected solutions for medicine search, pharmacy operations, company profiles, prescription requests, and impact reporting.",
   },
   "/security": {
     title: "Security and Data Protection | MedS Hub",
@@ -105,7 +105,7 @@ const seoByPath: Record<string, SeoDefinition> = {
   "/contact": {
     title: "Contact MedS Hub",
     description:
-      "Contact MedS Hub about healthcare partnerships, medicine data, NGO programs, pharmacy operations, and platform collaboration.",
+      "Contact MedS Hub about healthcare partnerships, medicine data, pharmacy operations, and platform collaboration.",
   },
   "/brand": {
     title: "MedS Hub Brand",
@@ -128,7 +128,7 @@ const seoByPath: Record<string, SeoDefinition> = {
   },
   "/invite": {
     title: "Invite | MedS Hub",
-    description: "Join MedS Hub via referral invite for medicine intelligence and patient support.",
+    description: "Join MedS Hub via referral invite for medicine intelligence and pharmacy tools.",
     robots: privateRobots,
   },
   "/prescription-ocr": {
@@ -264,7 +264,7 @@ const seoByPath: Record<string, SeoDefinition> = {
     description:
       "Pharmaceutical, medical-product, device, diagnostics, biotech, supplier, distributor, and healthcare companies can claim verified profiles and contribute reviewed evidence, products, resources, and patient-support programs.",
     keywords:
-      "pharmaceutical company profile, medical device company profile, medicine data contribution, healthcare industry platform, patient support programs",
+      "pharmaceutical company profile, medical device company profile, medicine data contribution, healthcare industry platform, pharmacy operations",
   },
   "/industry/eptts": {
     title: "EPTTS CSV Workshop | MedS Hub",
@@ -282,7 +282,7 @@ const seoByPath: Record<string, SeoDefinition> = {
     description:
       "Explore reviewed patient-support, education, and partnership opportunities from verified healthcare companies, while company teams strengthen profile readiness, product connections, and stakeholder visibility.",
     keywords:
-      "healthcare partnerships, pharmaceutical company opportunities, patient support programs, medical education partnerships, industry marketplace",
+      "healthcare partnerships, pharmaceutical company opportunities, medicine data partnerships, medical education partnerships, industry marketplace",
   },
   "/generics": {
     title: "Generic Medicine Directory | MedS Hub",
@@ -381,9 +381,9 @@ const seoByPath: Record<string, SeoDefinition> = {
       "Use a source-aware clinical support workspace connected to medicine records, evidence, and healthcare workflows.",
   },
   "/ngo": {
-    title: "NGO Healthcare Operations | MedS Hub",
+    title: "Pharmacy Operations | MedS Hub",
     description:
-      "Coordinate beneficiaries, medicine requests, budgets, procurement, partners, alternatives, and impact through one connected NGO healthcare platform.",
+      "Coordinate medicine requests, budgets, procurement, partners, alternatives, and impact through one connected pharmacy operations platform.",
   },
 };
 

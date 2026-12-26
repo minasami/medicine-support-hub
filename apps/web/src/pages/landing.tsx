@@ -268,8 +268,8 @@ export default function Landing() {
                 n: "3",
                 title: t("Open the monograph", "افتح السجل التفصيلي"),
                 body: t(
-                  "Go deeper into composition, class, and related products — then share or request support.",
-                  "تعمّق في التركيب والفئة والمستحضرات ذات الصلة — ثم شارك أو اطلب الدعم.",
+                  "Go deeper into composition, class, and related products.",
+                  "تعمّق في التركيب والفئة والمستحضرات ذات الصلة.",
                 ),
               },
             ].map((s) => (
