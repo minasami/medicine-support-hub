@@ -21,6 +21,7 @@ import { passesQualityBar, brandToken, hasText } from "./quality-bar.mjs";
 import { pageFacts } from "./page-data.mjs";
 
 const SLICE_PATH = path.resolve("apps/web/public/data/medicine-pages.json");
+const FIDELITY_PATH = path.resolve("apps/web/public/data/source-fidelity.json");
 const OUTPUT_DIR = path.resolve("apps/web/public/drug");
 
 const FORM_LABEL_AR = {
@@ -178,7 +179,21 @@ ul.links li{margin:0 0 6px}
 footer{max-width:44rem;margin:0 auto;padding:0 20px 40px;font-size:12px;color:#94a3b8}
 `;
 
-export function medicinePageHtml({ page, packs, siblings, sameMaker, canonical, origin }) {
+/**
+ * How the page names its source. A citation that points at the brand's page rather than this
+ * pack's own entry must say so: presenting it as this row's source would be a false claim,
+ * even though the page it links to is real and about the same medicine.
+ */
+export function sourceLine(page, sourceVerdict) {
+  if (!page.source_url) return `<p class="note">المصدر: كتالوج MedS Hub.</p>`;
+  const link = `<a href="${htmlEscape(page.source_url)}" rel="noopener noreferrer nofollow" target="_blank">قاعدة بيانات الأدوية المصرية</a>`;
+  if (sourceVerdict === "brand") {
+    return `<p class="note">المصدر: صفحة العلامة التجارية في ${link} — صفحة العلامة، مش صفحة العبوة دي بالتحديد. بيانات كتالوج MedS Hub.</p>`;
+  }
+  return `<p class="note">المصدر: صفحة المستحضر دي في ${link} — بيانات كتالوج MedS Hub.</p>`;
+}
+
+export function medicinePageHtml({ page, packs, siblings, sameMaker, canonical, origin, sourceVerdict = "exact" }) {
   // The name usually already carries the strength ("AUGMENTIN 375 MG 10 TABS."); only add it
   // when it is missing, so the title never reads "375 MG ... 375mg".
   const heading = productLabel(page);
@@ -271,7 +286,7 @@ ${makerList ? `<h2>من نفس الشركة</h2>
 
 ${page.local_agent ? `<p class="note">بيانات الشركة مكتوبة في المصدر بالترتيب: الشركة المصنعة ثم الوكيل أو الموزع المحلي.</p>` : ""}
 <p class="note">الأسعار استرشادية من كتالوج MedS Hub وليست سعرًا رسميًا ملزمًا — أكّد السعر والتوافر في الصيدلية قبل الشراء.</p>
-${page.source_url ? `<p class="note">المصدر: <a href="${htmlEscape(page.source_url)}" rel="noopener noreferrer nofollow" target="_blank">قاعدة بيانات الأدوية المصرية</a> — بيانات كتالوج MedS Hub.</p>` : `<p class="note">المصدر: كتالوج MedS Hub.</p>`}
+${sourceLine(page, sourceVerdict)}
 
 <div class="card">
 <p><strong>هذه الصفحة للقراءة السريعة.</strong> الصفحة التفاعلية فيها البحث والبدائل والمقارنة ومشاركة الدواء مع الصيدلي.</p>
@@ -292,6 +307,15 @@ ${page.source_url ? `<p class="note">المصدر: <a href="${htmlEscape(page.so
  */
 export async function writeMedicinePages({ baseUrl, log = console.log } = {}) {
   const slice = JSON.parse(await readFile(SLICE_PATH, "utf8"));
+  // Which citations point at the brand's page rather than this pack's own entry, and which
+  // point at a different product entirely (scripts/medicine-pages/source-fidelity.mjs).
+  let fidelity = { exceptions: {} };
+  try {
+    fidelity = JSON.parse(await readFile(FIDELITY_PATH, "utf8"));
+  } catch {
+    fidelity = { exceptions: {} };
+  }
+  const verdictFor = (page) => (page.source_url ? fidelity.exceptions?.[page.source_url] ?? "exact" : "none");
   const pages = Array.isArray(slice?.pages) ? slice.pages : [];
   if (!pages.length) {
     log("medicine pages: no slice file, nothing to render");
@@ -322,9 +346,16 @@ export async function writeMedicinePages({ baseUrl, log = console.log } = {}) {
   };
 
   const rendered = [];
+  let droppedUnrelated = 0;
+  let brandCitations = 0;
   for (const entry of pages) {
     const page = factsFor(entry.id);
     if (!page) continue;
+    // A citation that points at a different product is not a citation. The row loses it.
+    if (verdictFor(page) === "unrelated") {
+      droppedUnrelated += 1;
+      continue;
+    }
     const packs = (entry.packs ?? [])
       .map((pack) => factsFor(pack.id))
       .filter(Boolean);
@@ -359,6 +390,8 @@ export async function writeMedicinePages({ baseUrl, log = console.log } = {}) {
     const sameMaker = (byMaker.get(item.page.manufacturer) ?? [])
       .filter((other) => other.id !== item.page.id && !siblingIds.has(other.id))
       .slice(0, 6);
+    const sourceVerdict = verdictFor(item.page);
+    if (sourceVerdict === "brand") brandCitations += 1;
     const html = medicinePageHtml({
       page: item.page,
       packs: item.packs,
@@ -366,6 +399,7 @@ export async function writeMedicinePages({ baseUrl, log = console.log } = {}) {
       sameMaker,
       canonical,
       origin: baseUrl,
+      sourceVerdict,
     });
     const directory = path.join(OUTPUT_DIR, String(item.page.id));
     await mkdir(directory, { recursive: true });
@@ -373,7 +407,7 @@ export async function writeMedicinePages({ baseUrl, log = console.log } = {}) {
     urls.push(canonical);
   }
   log(
-    `medicine pages: ${urls.length} rendered, ${pages.length - rendered.length} dropped (row gone, hidden or below the bar)`,
+    `medicine pages: ${urls.length} rendered, ${pages.length - rendered.length} dropped (row gone, hidden or below the bar); ${droppedUnrelated} dropped for citing a different product, ${brandCitations} cite the brand page rather than this pack`,
   );
   return urls;
 }
