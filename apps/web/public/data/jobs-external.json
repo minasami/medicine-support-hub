@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-27T08:08:45.316Z",
+  "generated_at": "2026-12-27T12:31:10.950Z",
   "policy_version": 1,
   "counts": {
-    "listings": 120,
+    "listings": 116,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
-    "stale_dropped": 100,
+    "stale_dropped": 99,
     "by_category": {
-      "pharmacy": 16,
-      "pharmacy_adjacent": 51,
-      "other": 53
+      "pharmacy_adjacent": 48,
+      "other": 53,
+      "pharmacy": 15
     }
   },
   "sources": [
@@ -19,8 +19,8 @@
       "employer": "Delmar-Attalla Chain Pharmacies",
       "status": "ok",
       "reason": null,
-      "count": 36,
-      "stale_dropped": 7,
+      "count": 32,
+      "stale_dropped": 6,
       "robots": {
         "url": "https://delmar-attalla.zohorecruit.com/robots.txt",
         "allowed": true,
@@ -249,21 +249,6 @@
     }
   ],
   "jobs": [
-    {
-      "id": "delmar-attalla:848708000002913244",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "Pharmacist-Between-Sherif",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": "1-3 years",
-      "posted_at": "2026-12-24",
-      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
-      "category": "pharmacy",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002913244",
-      "first_seen": "2026-12-25"
-    },
     {
       "id": "delmar-attalla:848708000002902203",
       "source_id": "delmar-attalla",
@@ -610,21 +595,6 @@
       "first_seen": "2026-12-25"
     },
     {
-      "id": "delmar-attalla:848708000002741190",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "مندوب توصيل -عطا لله",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-12-02",
-      "excerpt": ". توصيل الطلبات استلام الطلبات من الصيدلية والتأكد من مطابقتها للفواتير. توصيل الطلبات إلى العملاء في الوقت المحدد. التأكد من تسليم الطلبات بشكل صحيح وآمن. . التعامل مع العملاء التعامل مع العملاء بأسلوب مهذب واحترافي. تحصيل قيمة الطلبات عند التسليم (إن وجدت). الرد على استفسارات العملاء البسيطة أو…",
-      "category": "pharmacy_adjacent",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002741190",
-      "first_seen": "2026-12-16"
-    },
-    {
       "id": "delmar-attalla:848708000002721130",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -742,21 +712,6 @@
       "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
       "category": "pharmacy",
       "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002657001",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "delmar-attalla:848708000002634001",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "Team Leader – Call Center",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": "1-3 years",
-      "posted_at": "2026-11-19",
-      "excerpt": "الإشراف على فريق الكول سنتر من الصيادلة وتوجيههم خلال العمل اليومي. متابعة جودة المكالمات والتأكد من تقديم المعلومات الدوائية الصحيحة. حل المشكلات المعقدة أو الاستفسارات الطبية التي تحتاج خبرة أكبر. متابعة مؤشرات الأداء (KPIs) الخاصة بالفريق وتحسينها. تدريب أعضاء الفريق على الأدوية والمنتجات…",
-      "category": "pharmacy_adjacent",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002634001",
       "first_seen": "2026-12-16"
     },
     {
@@ -1568,21 +1523,6 @@
       "category": "other",
       "url": "https://career.macro-egy.com/jobs/8495596-talent-management-engagement-lead",
       "first_seen": "2026-12-17"
-    },
-    {
-      "id": "delmar-attalla:848708000001719103",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "مندوب توصيل - الفردوس",
-      "location": "6th of October City, Giza, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-10-03",
-      "excerpt": ". توصيل الطلبات استلام الطلبات من الصيدلية والتأكد من مطابقتها للفواتير. توصيل الطلبات إلى العملاء في الوقت المحدد. التأكد من تسليم الطلبات بشكل صحيح وآمن. . التعامل مع العملاء التعامل مع العملاء بأسلوب مهذب واحترافي. تحصيل قيمة الطلبات عند التسليم (إن وجدت). الرد على استفسارات العملاء البسيطة أو…",
-      "category": "pharmacy_adjacent",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000001719103",
-      "first_seen": "2026-12-16"
     },
     {
       "id": "purex-healthcare:797688000002673001",
