@@ -32,6 +32,32 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/**
+ * The page asks for this once, right after the worker is ready, so the first visit is the one that
+ * makes the document available with no signal. The fetch happens here rather than in the page: the
+ * page runs under connect-src 'none' and may not fetch anything, and this context is not bound by
+ * the page's policy.
+ */
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type !== "cache-current" || typeof data.url !== "string") return;
+  event.waitUntil(
+    (async () => {
+      try {
+        const url = new URL(data.url);
+        if (url.origin !== self.location.origin) return;
+        if (!url.pathname.startsWith("/emergency") && !url.pathname.startsWith("/poisoning")) return;
+        const response = await fetch(data.url, { cache: "no-store" });
+        if (!response || !response.ok) return;
+        const cache = await caches.open(CACHE_VERSION);
+        await cache.put(data.url, response.clone());
+      } catch (_) {
+        /* nothing stored; the page is still complete */
+      }
+    })(),
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
