@@ -1,12 +1,402 @@
 [
-  { "source": "/emergency", "target": "/emergency/index.html", "status": "200" },
-  { "source": "/emergency/", "target": "/emergency/index.html", "status": "200" },
-  { "source": "/poisoning", "target": "/poisoning/index.html", "status": "200" },
-  { "source": "/poisoning/", "target": "/poisoning/index.html", "status": "200" },
-  { "source": "/jobs/employers/", "target": "/jobs/employers/index.html", "status": "200" },
-  { "source": "/emergency/<*>", "target": "/emergency/<*>/index.html", "status": "200" },
-  { "source": "/emergency/<*>/", "target": "/emergency/<*>/index.html", "status": "200" },
-  { "source": "/jobs/opening/<*>", "target": "/jobs/opening/<*>/index.html", "status": "200" },
-  { "source": "/jobs/opening/<*>/", "target": "/jobs/opening/<*>/index.html", "status": "200" },
-  { "source": "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|xml|webmanifest|html|wasm|br)$)([^.]+$)/>", "target": "/index.html", "status": "200" }
+  {
+    "source": "/emergency",
+    "target": "/emergency/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/emergency/",
+    "target": "/emergency/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/poisoning",
+    "target": "/poisoning/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/poisoning/",
+    "target": "/poisoning/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/jobs/employers/",
+    "target": "/jobs/employers/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/about",
+    "target": "/about/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/about/",
+    "target": "/about/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/account-deletion",
+    "target": "/account-deletion/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/account-deletion/",
+    "target": "/account-deletion/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/brand",
+    "target": "/brand/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/brand/",
+    "target": "/brand/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/careers-ai",
+    "target": "/careers-ai/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/careers-ai/",
+    "target": "/careers-ai/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/categories",
+    "target": "/categories/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/categories/",
+    "target": "/categories/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/clinical-assistant",
+    "target": "/clinical-assistant/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/clinical-assistant/",
+    "target": "/clinical-assistant/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/combinations",
+    "target": "/combinations/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/combinations/",
+    "target": "/combinations/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/companies",
+    "target": "/companies/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/companies/",
+    "target": "/companies/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/companies/eva-pharma",
+    "target": "/companies/eva-pharma/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/companies/eva-pharma/",
+    "target": "/companies/eva-pharma/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/connector",
+    "target": "/connector/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/connector/",
+    "target": "/connector/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/contact",
+    "target": "/contact/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/contact/",
+    "target": "/contact/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/data-sources/item-export-20260501",
+    "target": "/data-sources/item-export-20260501/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/data-sources/item-export-20260501/",
+    "target": "/data-sources/item-export-20260501/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/disclosures",
+    "target": "/disclosures/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/disclosures/",
+    "target": "/disclosures/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/diseases",
+    "target": "/diseases/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/diseases/",
+    "target": "/diseases/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/formulas",
+    "target": "/formulas/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/formulas/",
+    "target": "/formulas/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/generics",
+    "target": "/generics/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/generics/",
+    "target": "/generics/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/impact",
+    "target": "/impact/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/impact/",
+    "target": "/impact/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/industry",
+    "target": "/industry/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/industry/",
+    "target": "/industry/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/industry/eptts",
+    "target": "/industry/eptts/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/industry/eptts/",
+    "target": "/industry/eptts/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/industry/opportunities",
+    "target": "/industry/opportunities/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/industry/opportunities/",
+    "target": "/industry/opportunities/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/industry/pricing",
+    "target": "/industry/pricing/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/industry/pricing/",
+    "target": "/industry/pricing/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/integrations",
+    "target": "/integrations/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/integrations/",
+    "target": "/integrations/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/jobs",
+    "target": "/jobs/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/jobs/",
+    "target": "/jobs/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/journey",
+    "target": "/journey/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/journey/",
+    "target": "/journey/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/learn",
+    "target": "/learn/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/learn/",
+    "target": "/learn/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/manifesto",
+    "target": "/manifesto/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/manifesto/",
+    "target": "/manifesto/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/marketplace",
+    "target": "/marketplace/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/marketplace/",
+    "target": "/marketplace/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/mcp",
+    "target": "/mcp/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/mcp/",
+    "target": "/mcp/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/medicines",
+    "target": "/medicines/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/medicines/",
+    "target": "/medicines/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/network",
+    "target": "/network/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/network/",
+    "target": "/network/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/ngo",
+    "target": "/ngo/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/ngo/",
+    "target": "/ngo/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/privacy",
+    "target": "/privacy/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/privacy/",
+    "target": "/privacy/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/request",
+    "target": "/request/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/request/",
+    "target": "/request/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/terms",
+    "target": "/terms/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/terms/",
+    "target": "/terms/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/world-search",
+    "target": "/world-search/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/world-search/",
+    "target": "/world-search/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/emergency/<*>",
+    "target": "/emergency/<*>/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/emergency/<*>/",
+    "target": "/emergency/<*>/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/jobs/opening/<*>",
+    "target": "/jobs/opening/<*>/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/jobs/opening/<*>/",
+    "target": "/jobs/opening/<*>/index.html",
+    "status": "200"
+  },
+  {
+    "source": "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|xml|webmanifest|html|wasm|br)$)([^.]+$)/>",
+    "target": "/index.html",
+    "status": "200"
+  }
 ]
