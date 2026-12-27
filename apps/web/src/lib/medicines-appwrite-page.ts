@@ -50,6 +50,7 @@ export type MedicineListItem = {
   route: string | null;
   product_type: string | null;
   current_price_egp: number | null;
+  price_history?: { price?: number; rows?: number[] }[] | null;
   image_url?: string | null;
   public_url?: string | null;
   has_verified_dataset?: boolean;
@@ -162,6 +163,11 @@ function mapDoc(doc: Record<string, unknown>): MedicineListItem {
     product_type: (doc.product_type as string) || null,
     current_price_egp:
       doc.current_price_egp != null ? Number(doc.current_price_egp) : null,
+    // Every amount the catalogue records for this barcode, when duplicate rows disagreed. The product
+    // screen states that more than one price exists instead of letting one stand as the price.
+    price_history: Array.isArray(doc.price_history)
+      ? (doc.price_history as { price?: number; rows?: number[] }[])
+      : null,
     image_url: (doc.image_url as string) || null,
     public_url: (doc.public_url as string) || null,
     has_verified_dataset: Boolean(doc.has_verified_dataset ?? true),

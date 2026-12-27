@@ -72,6 +72,7 @@ type Product = {
   indications?: string | null;
   description?: string | null;
   price_egp?: number | null;
+  prices_recorded?: number[];
   catalog_data_as_of?: string | null;
   image_url?: string | null;
   barcode?: string | null;
@@ -91,6 +92,9 @@ function fromAppwriteItem(item: MedicineListItem): Product {
     dosage_form: item.dosage_form,
     route: item.route,
     price_egp: item.current_price_egp,
+    prices_recorded: Array.isArray(item.price_history)
+      ? [...new Set(item.price_history.map((entry) => Number(entry?.price)).filter((value) => value > 0))].sort((a, b) => a - b)
+      : [],
     catalog_data_as_of: item.catalog_data_as_of,
     image_url: item.image_url,
     barcode: item.barcode,
@@ -713,6 +717,14 @@ export default function MedicineDetailPage() {
                   "استرشادي فقط. مأخوذ من بيانات الكتالوج المستوردة، وليس من هيئة الدواء المصرية. تأكد من السعر لدى الصيدلية.",
                 )}
               </span>
+              {(product.prices_recorded?.length ?? 0) > 1 && (
+                <span className="mt-1 block text-[11px] leading-snug text-amber-700">
+                  {t(
+                    `The catalogue holds ${product.prices_recorded!.length} recorded prices for this barcode: ${product.prices_recorded!.join(" and ")} EGP. Neither is confirmed as current.`,
+                    `الكتالوج يحتوي على ${product.prices_recorded!.length} أسعار مسجّلة لهذا الباركود: ${product.prices_recorded!.join(" و ")} جنيه. لا يمكن تأكيد أيّهما كسعر حالي.`,
+                  )}
+                </span>
+              )}
             </p>
           )}
           <ReferenceAndSupplierPrices productId={String(product.id)} />
