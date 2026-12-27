@@ -36,7 +36,18 @@ customHeaders:
   # what makes frame-ancestors mean anything (a meta tag cannot carry it), and it is what stops a
   # beacon before any script runs. The hash is the documents' own inline script; the prerender step
   # fails the build if this line and that script ever drift apart.
-  - pattern: '/emergency/**'
+  #
+  # Deliberately two exact patterns, not '/emergency/**': that pattern also matches
+  # /emergency-sw.js, and a CSP header on the worker's own script becomes the worker's CSP. With
+  # connect-src 'none' the worker could no longer fetch the document it is supposed to keep, so the
+  # offline copy silently stopped being stored. The governorate pages under /emergency/<id> are
+  # served through the Cloudflare worker, which rebuilds the response without this header anyway;
+  # they carry the same policy in their meta tag.
+  - pattern: '/emergency'
+    headers:
+      - key: Content-Security-Policy
+        value: "default-src 'none'; script-src 'self' 'sha256-5P1C/5nCGN0gqqlCVVJMUbsoZNpbSMbhVWc/xV9Ob0Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+  - pattern: '/emergency/'
     headers:
       - key: Content-Security-Policy
         value: "default-src 'none'; script-src 'self' 'sha256-5P1C/5nCGN0gqqlCVVJMUbsoZNpbSMbhVWc/xV9Ob0Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
