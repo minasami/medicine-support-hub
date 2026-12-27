@@ -1,0 +1,256 @@
+{
+ "id": "duplicate-collapse-v1",
+ "rule": "same brand+strength+form and same barcode",
+ "groups": [
+  {
+   "keep": 3000,
+   "keep_name": "AQUA MASSAGE (CODE 129) اسفنج حمام بيبي",
+   "hide": [
+    3026,
+    36707
+   ],
+   "recorded_prices": [
+    {
+     "price": 13.5,
+     "rows": [
+      3000,
+      36707
+     ]
+    },
+    {
+     "price": 27.0,
+     "rows": [
+      3026
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 4339,
+   "keep_name": "BABYISH EXTRA WET TOWEL WIPES 24 PCSازرق",
+   "hide": [
+    4341,
+    37931
+   ],
+   "recorded_prices": [
+    {
+     "price": 6.9,
+     "rows": [
+      4339,
+      4341,
+      37931
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 4342,
+   "keep_name": "BABYISH EXTRA WET TOWEL WIPES 40 PCSازرق",
+   "hide": [
+    4344,
+    37932
+   ],
+   "recorded_prices": [
+    {
+     "price": 10.9,
+     "rows": [
+      4342,
+      4344,
+      37932
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 1474,
+   "keep_name": "ACC CHEK INSTAN 50 STRIPS",
+   "hide": [
+    35349
+   ],
+   "recorded_prices": [
+    {
+     "price": 327.5,
+     "rows": [
+      1474,
+      35349
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 1822,
+   "keep_name": "AL SHERIF  مبرد اظافر معدن بدون يد",
+   "hide": [
+    1825
+   ],
+   "recorded_prices": [
+    {
+     "price": 20.0,
+     "rows": [
+      1822,
+      1825
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 2118,
+   "keep_name": "ALWAYS COTTON SOFT MAXI THICK EXTRA LONG 7PCS ليلي",
+   "hide": [
+    35905
+   ],
+   "recorded_prices": [
+    {
+     "price": 16.0,
+     "rows": [
+      2118,
+      35905
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 2205,
+   "keep_name": "ALWAYS MAXI THICH 30PCS   OFFER 10",
+   "hide": [
+    2206
+   ],
+   "recorded_prices": [
+    {
+     "price": 30.0,
+     "rows": [
+      2205,
+      2206
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 2269,
+   "keep_name": "ALWAYS ULTRA THIN  EXTRA LONG 7 PCS",
+   "hide": [
+    2275
+   ],
+   "recorded_prices": [
+    {
+     "price": 32.5,
+     "rows": [
+      2269
+     ]
+    },
+    {
+     "price": 50.0,
+     "rows": [
+      2275
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 4347,
+   "keep_name": "BABYISH EXTRA WET TOWEL WIPES 70 PCSبنفسجى",
+   "hide": [
+    37934
+   ],
+   "recorded_prices": [
+    {
+     "price": 17.9,
+     "rows": [
+      4347,
+      37934
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 4377,
+   "keep_name": "BABYJOY 3-4 (CULOTTE) MEDIUM (6-12KG) 44 PCS خصم",
+   "hide": [
+    37937
+   ],
+   "recorded_prices": [
+    {
+     "price": 12.0,
+     "rows": [
+      37937
+     ]
+    },
+    {
+     "price": 119.0,
+     "rows": [
+      4377
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 4538,
+   "keep_name": "BANAT بناتا فرشة اسنان سيلفر فضى",
+   "hide": [
+    38117
+   ],
+   "recorded_prices": [
+    {
+     "price": 5.75,
+     "rows": [
+      4538
+     ]
+    },
+    {
+     "price": 6.5,
+     "rows": [
+      38117
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 5088,
+   "keep_name": "BETTER LIFE  KNEE SUPPORT (M)",
+   "hide": [
+    38650
+   ],
+   "recorded_prices": [
+    {
+     "price": 29.0,
+     "rows": [
+      5088,
+      38650
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 5805,
+   "keep_name": "BM STRETCH GUAZE BANDAGE 10 CM",
+   "hide": [
+    39322
+   ],
+   "recorded_prices": [
+    {
+     "price": 7.0,
+     "rows": [
+      5805,
+      39322
+     ]
+    }
+   ]
+  },
+  {
+   "keep": 9302,
+   "keep_name": "CHICCO.PHYSIO AIR +4 سكاتة",
+   "hide": [
+    42318
+   ],
+   "recorded_prices": [
+    {
+     "price": 135.0,
+     "rows": [
+      9302,
+      42318
+     ]
+    }
+   ]
+  }
+ ]
+}
