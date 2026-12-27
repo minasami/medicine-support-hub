@@ -1,0 +1,72 @@
+name: Apply EgyptDwa citation URLs
+
+# Sets egyptdwa_source_url on the catalogue rows whose EgyptDwa entry the citation lookup matched by
+# exact name (scripts/medicine-pages/data/citation-source-url-plan.json). One field, nothing else.
+#
+# Manual, like migrate-db: a dry run is the default and the word APPLY is what writes. The script reads
+# each document before touching it and skips any row that already carries a source URL, so an accidental
+# second APPLY cannot overwrite a citation and an interrupted run resumes where it stopped.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type APPLY to write to the catalogue. Anything else is a dry run.'
+        required: true
+        default: 'dry'
+        type: string
+      limit:
+        description: 'Optional: stop after N rows (canary). Empty = the whole plan.'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apply-citation-urls
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+
+      - name: Check the key is present
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APPWRITE_API_KEY" ]; then
+            echo "::error::APPWRITE_API_KEY is not set on this repository; nothing can be read or written."
+            exit 1
+          fi
+
+      - name: Apply the plan
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
+          APPWRITE_PROJECT_ID: ${{ secrets.APPWRITE_PROJECT_ID }}
+          APPWRITE_ENDPOINT: ${{ vars.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1' }}
+          CONFIRM: ${{ inputs.confirm }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          set -euo pipefail
+          ARGS="--dry-run"
+          if [ "$CONFIRM" = "APPLY" ]; then ARGS="--write"; fi
+          if [ -n "$LIMIT" ]; then ARGS="$ARGS --limit $LIMIT"; fi
+          echo "running: apply-citation-source-url.mjs $ARGS"
+          node scripts/medicine-pages/apply-citation-source-url.mjs $ARGS --report /tmp/citation-write-report.json | tee /tmp/citation-run.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: citation-write-report
+          path: |
+            /tmp/citation-write-report.json
+            /tmp/citation-run.log
