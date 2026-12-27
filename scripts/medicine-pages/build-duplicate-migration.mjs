@@ -33,7 +33,7 @@ const histories = groups
     history: g.recorded_prices.map((p) => ({ price: p.price, rows: p.rows.map(Number) })),
   }));
 
-const hideList = hide.join(", ");
+const hideList = hide.map((id) => `'${id}'`).join(", ");
 const historyUpdates = histories
   .map(({ keep, history }) => {
     const json = JSON.stringify(history).replace(/'/g, "''");
