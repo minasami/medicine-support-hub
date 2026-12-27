@@ -87,7 +87,43 @@ async function fetchPrerendered(originPath) {
  * the pages this worker served had the weaker of the two policies. Everything except the framing
  * and encoding headers is passed through, and the cache and marker headers are ours.
  */
-function html(body, status, originResponse) {
+/**
+ * The policy these documents carry. The origin sends it as a header for the hub documents, but not
+ * for the governorate documents (their path is not covered by the header rule, and a rule wide
+ * enough to cover them also covers the worker's own script, which turns the worker's CSP into
+ * connect-src 'none' and stops it storing anything). So when the origin did not send one, the
+ * worker derives it from the document it is serving: the hash is computed from the page's own
+ * inline script, which means it cannot drift from the script the way a hand-written hash can.
+ */
+const BASE_POLICY = [
+  "default-src 'none'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+];
+
+async function contentSecurityPolicy(body, originResponse) {
+  const fromOrigin = originResponse?.headers.get("content-security-policy");
+  if (fromOrigin) return fromOrigin;
+  const hashes = [];
+  const inlineScript = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = inlineScript.exec(body))) {
+    const source = match[1];
+    if (!source.trim()) continue;
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
+    const bytes = new Uint8Array(digest);
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    hashes.push(`'sha256-${btoa(binary)}'`);
+  }
+  return ["script-src 'self'", ...hashes, ...BASE_POLICY].join(" ");
+}
+
+async function html(body, status, originResponse) {
   const headers = new Headers();
   if (originResponse) {
     for (const [key, value] of originResponse.headers) {
@@ -98,6 +134,7 @@ function html(body, status, originResponse) {
   headers.set("content-type", "text/html; charset=utf-8");
   headers.set("cache-control", status === 200 ? `public, max-age=${CACHE_SECONDS}` : "public, max-age=60");
   headers.set("x-msh-worker", "pages");
+  headers.set("content-security-policy", await contentSecurityPolicy(body, originResponse));
   return new Response(body, { status, headers });
 }
 
@@ -125,7 +162,7 @@ export default {
     if (hubDocument) {
       const response = await fetchPrerendered(hubDocument);
       if (!response.ok) return fetch(request);
-      return html(await response.text(), 200, response);
+      return await html(await response.text(), 200, response);
     }
 
     const emergency = EMERGENCY_PATH.exec(url.pathname);
@@ -134,19 +171,19 @@ export default {
       if (!GOVERNORATES.has(id)) return fetch(request);
       const response = await fetchPrerendered(`/emergency/${id}/index.html`);
       if (!response.ok) return fetch(request);
-      return html(await response.text(), 200, response);
+      return await html(await response.text(), 200, response);
     }
 
     const opening = OPENING_PATH.exec(url.pathname);
     if (opening) {
       const slug = safeSegment(opening[1]);
-      if (!slug) return html(MISSING_PAGE, 404);
+      if (!slug) return await html(MISSING_PAGE, 404);
       const response = await fetchPrerendered(`/jobs/opening/${slug}/index.html`);
-      if (!response.ok) return html(MISSING_PAGE, 404);
+      if (!response.ok) return await html(MISSING_PAGE, 404);
       const body = await response.text();
       // A closed vacancy keeps its URL but must not read as open. 410 says so to a crawler.
-      if (body.includes(CLOSED_MARKER)) return html(body, 410, response);
-      return html(body, 200, response);
+      if (body.includes(CLOSED_MARKER)) return await html(body, 410, response);
+      return await html(body, 200, response);
     }
 
     return fetch(request);
