@@ -41,6 +41,19 @@ const GOVERNORATES = new Set([
   "minya", "assiut", "sohag", "qena", "luxor", "aswan", "red-sea", "new-valley",
 ]);
 
+/**
+ * The two hubs. Their own URLs are not matched by the governorate pattern above, and until now
+ * they were served by an Amplify rewrite: when that rule was briefly absent the most important
+ * URL in the product answered with the home page's document. The worker now serves them itself,
+ * so the hub does not depend on the Amplify rule layer at all.
+ */
+const HUB_DOCUMENTS = new Map([
+  ["/emergency", "/emergency/index.html"],
+  ["/emergency/", "/emergency/index.html"],
+  ["/poisoning", "/poisoning/index.html"],
+  ["/poisoning/", "/poisoning/index.html"],
+]);
+
 const EMERGENCY_PATH = /^\/emergency\/([a-z][a-z-]*)\/?$/;
 const OPENING_PATH = /^\/jobs\/opening\/([^/]+)\/?$/;
 
@@ -66,15 +79,26 @@ async function fetchPrerendered(originPath) {
   });
 }
 
-function html(body, status) {
-  return new Response(body, {
-    status,
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": status === 200 ? `public, max-age=${CACHE_SECONDS}` : "public, max-age=60",
-      "x-msh-worker": "pages",
-    },
-  });
+/**
+ * Build the response from the origin's own headers, not from scratch.
+ *
+ * The documents carry a Content-Security-Policy header that the origin sets and a meta tag cannot
+ * replace (frame-ancestors is ignored in a meta tag). A response assembled here used to drop it, so
+ * the pages this worker served had the weaker of the two policies. Everything except the framing
+ * and encoding headers is passed through, and the cache and marker headers are ours.
+ */
+function html(body, status, originResponse) {
+  const headers = new Headers();
+  if (originResponse) {
+    for (const [key, value] of originResponse.headers) {
+      if (["content-length", "content-encoding", "transfer-encoding", "connection", "age", "cf-cache-status"].includes(key)) continue;
+      headers.set(key, value);
+    }
+  }
+  headers.set("content-type", "text/html; charset=utf-8");
+  headers.set("cache-control", status === 200 ? `public, max-age=${CACHE_SECONDS}` : "public, max-age=60");
+  headers.set("x-msh-worker", "pages");
+  return new Response(body, { status, headers });
 }
 
 const MISSING_PAGE = `<!doctype html>
@@ -97,13 +121,20 @@ export default {
     const url = new URL(request.url);
     if (request.method !== "GET" && request.method !== "HEAD") return fetch(request);
 
+    const hubDocument = HUB_DOCUMENTS.get(url.pathname);
+    if (hubDocument) {
+      const response = await fetchPrerendered(hubDocument);
+      if (!response.ok) return fetch(request);
+      return html(await response.text(), 200, response);
+    }
+
     const emergency = EMERGENCY_PATH.exec(url.pathname);
     if (emergency) {
       const id = emergency[1];
       if (!GOVERNORATES.has(id)) return fetch(request);
       const response = await fetchPrerendered(`/emergency/${id}/index.html`);
       if (!response.ok) return fetch(request);
-      return html(await response.text(), 200);
+      return html(await response.text(), 200, response);
     }
 
     const opening = OPENING_PATH.exec(url.pathname);
@@ -114,8 +145,8 @@ export default {
       if (!response.ok) return html(MISSING_PAGE, 404);
       const body = await response.text();
       // A closed vacancy keeps its URL but must not read as open. 410 says so to a crawler.
-      if (body.includes(CLOSED_MARKER)) return html(body, 410);
-      return html(body, 200);
+      if (body.includes(CLOSED_MARKER)) return html(body, 410, response);
+      return html(body, 200, response);
     }
 
     return fetch(request);
