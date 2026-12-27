@@ -590,7 +590,9 @@ async function main() {
   // Typed product/company sitemaps are written later by prepare-appwrite-static.mjs
   // (Appwrite Sites only) from a capped Appwrite read. This step stays network-free
   // so Capacitor / `pnpm run build` do not depend on a live catalog fetch.
-  const files = ["static.xml"];
+  // emergency.xml is written by scripts/prerender-emergency.mjs, which runs after this step, and it
+  // is submitted to Search Console, so the index has to name it or nothing discovers it.
+  const files = ["static.xml", "emergency.xml"];
   await writeFile(
     path.join(outputDir, "static.xml"),
     urlSet(staticRoutes.map((route) => canonicalPublicUrl(route, baseUrl))),
