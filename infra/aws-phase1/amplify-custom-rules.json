@@ -1,5 +1,25 @@
 [
   {
+    "source": "/emergency",
+    "target": "/emergency/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/emergency/",
+    "target": "/emergency/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/poisoning",
+    "target": "/poisoning/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/poisoning/",
+    "target": "/poisoning/index.html",
+    "status": "200"
+  },
+  {
     "source": "/jobs/employers/",
     "target": "/jobs/employers/index.html",
     "status": "200"
