@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-26T05:47:28.456Z",
+  "generated_at": "2026-12-27T08:08:45.316Z",
   "policy_version": 1,
   "counts": {
-    "listings": 121,
+    "listings": 120,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
     "stale_dropped": 100,
     "by_category": {
-      "pharmacy": 17,
+      "pharmacy": 16,
       "pharmacy_adjacent": 51,
       "other": 53
     }
@@ -19,7 +19,7 @@
       "employer": "Delmar-Attalla Chain Pharmacies",
       "status": "ok",
       "reason": null,
-      "count": 37,
+      "count": 36,
       "stale_dropped": 7,
       "robots": {
         "url": "https://delmar-attalla.zohorecruit.com/robots.txt",
@@ -667,21 +667,6 @@
       "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for Health and Well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary We…",
       "category": "pharmacy",
       "url": "https://apply.workable.com/eva-pharma/j/C270FA1F05/",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "delmar-attalla:848708000002696183",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "معاون -بيفرلي هيلز",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-11-26",
-      "excerpt": "أعمال النظافة اليومية تنظيف الأرضيات والمكاتب والأسطح بانتظام. تنظيف وتعقيم دورات المياه. جمع القمامة والتخلص منها في الأماكن المخصصة. 2. الحفاظ على نظافة المكان تنظيف المداخل والممرات. ترتيب أماكن العمل والمناطق المشتركة. التأكد من نظافة المكان قبل وبعد ساعات العمل. 3. استخدام أدوات التنظيف…",
-      "category": "pharmacy",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002696183",
       "first_seen": "2026-12-16"
     },
     {
