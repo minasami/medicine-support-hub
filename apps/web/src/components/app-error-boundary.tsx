@@ -11,6 +11,12 @@ type State = {
 /**
  * Visible boot-time error UI. Without this, uncaught render errors produce a
  * blank Capacitor WebView (white screen) with no recovery path.
+ *
+ * The words are for the person holding the phone, not for whoever is testing the build. Two
+ * languages, both short, and the one thing a frightened reader needs to know: the numbers on an
+ * emergency page are in the document itself, so they are still there and still dial. No mention of
+ * app stores, testing channels or caches - none of that is something a reader can act on while
+ * something is happening.
  */
 export class AppErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
@@ -48,27 +54,28 @@ export class AppErrorBoundary extends Component<Props, State> {
           textAlign: "center",
         }}
       >
-        <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>
-          Something went wrong
+        <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }} dir="rtl" lang="ar">
+          حصل خطأ
         </h1>
-        <p style={{ margin: 0, maxWidth: 420, lineHeight: 1.5, color: "#7c2d12" }}>
-          The app hit an error while starting. Tap reload — if it keeps happening,
-          clear the app cache or reinstall from Play Closed testing.
-        </p>
-        <pre
-          style={{
-            margin: 0,
-            maxWidth: "100%",
-            overflow: "auto",
-            padding: 12,
-            borderRadius: 8,
-            background: "#ffedd5",
-            fontSize: 12,
-            textAlign: "left",
-          }}
+        <p
+          dir="rtl"
+          lang="ar"
+          style={{ margin: 0, maxWidth: 420, lineHeight: 1.7, color: "#7c2d12" }}
         >
-          {message}
-        </pre>
+          حصل خطأ وإحنا بنفتح الصفحة. اضغط «إعادة التحميل». لو الصفحة دي صفحة طوارئ، الأرقام اللي
+          فوق لسه شغالة وممكن تتصل بيها.
+        </p>
+        <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }} dir="ltr" lang="en">
+          Something went wrong
+        </h2>
+        <p
+          dir="ltr"
+          lang="en"
+          style={{ margin: 0, maxWidth: 420, lineHeight: 1.6, color: "#7c2d12" }}
+        >
+          The page hit an error while opening. Tap Reload. If this is an emergency page, the numbers
+          above still work and you can call them.
+        </p>
         <button
           type="button"
           onClick={this.reload}
@@ -84,8 +91,39 @@ export class AppErrorBoundary extends Component<Props, State> {
             cursor: "pointer",
           }}
         >
-          Reload
+          <span dir="rtl" lang="ar">
+            إعادة التحميل
+          </span>
+          <span aria-hidden="true"> · </span>
+          <span dir="ltr" lang="en">
+            Reload
+          </span>
         </button>
+        <details style={{ maxWidth: "100%", color: "#7c2d12", fontSize: 12 }}>
+          <summary style={{ cursor: "pointer" }}>
+            <span dir="rtl" lang="ar">
+              تفاصيل تقنية
+            </span>
+            <span aria-hidden="true"> · </span>
+            <span dir="ltr" lang="en">
+              Technical details
+            </span>
+          </summary>
+          <pre
+            style={{
+              margin: "8px 0 0",
+              maxWidth: "100%",
+              overflow: "auto",
+              padding: 12,
+              borderRadius: 8,
+              background: "#ffedd5",
+              fontSize: 12,
+              textAlign: "left",
+            }}
+          >
+            {message}
+          </pre>
+        </details>
       </div>
     );
   }
