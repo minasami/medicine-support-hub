@@ -488,6 +488,20 @@
         "documents.write",
         "teams.read"
       ]
+    },
+    {
+      "$id": "applyCitationUrls",
+      "name": "Apply EgyptDwa citation URLs (one field, temporary)",
+      "runtime": "node-22",
+      "execute": [],
+      "events": [],
+      "schedule": "*/10 * * * *",
+      "timeout": 300,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "functions/applyCitationUrls"
     }
   ]
 }
