@@ -200,6 +200,7 @@ export function medicinePageHtml({ page, packs, siblings, sameMaker, canonical, 
     page.form ? ["الشكل", FORM_LABEL_AR[page.form] ?? page.form] : null,
     page.strength ? ["التركيز", page.strength] : null,
     page.manufacturer ? ["الشركة المصنعة", page.manufacturer] : null,
+    page.local_agent ? ["الوكيل / الموزع المحلي", page.local_agent] : null,
     page.drug_class ? ["التصنيف الدوائي", page.drug_class] : null,
     page.barcode ? ["الباركود", page.barcode] : null,
   ].filter(Boolean);
@@ -268,6 +269,7 @@ ${siblingList ? `<h2>أدوية بنفس المادة الفعالة</h2>
 ${makerList ? `<h2>من نفس الشركة</h2>
 <ul class="links">${makerList}</ul>` : ""}
 
+${page.local_agent ? `<p class="note">بيانات الشركة مكتوبة في المصدر بالترتيب: الشركة المصنعة ثم الوكيل أو الموزع المحلي.</p>` : ""}
 <p class="note">الأسعار استرشادية من كتالوج MedS Hub وليست سعرًا رسميًا ملزمًا — أكّد السعر والتوافر في الصيدلية قبل الشراء.</p>
 ${page.source_url ? `<p class="note">المصدر: <a href="${htmlEscape(page.source_url)}" rel="noopener noreferrer nofollow" target="_blank">قاعدة بيانات الأدوية المصرية</a> — بيانات كتالوج MedS Hub.</p>` : `<p class="note">المصدر: كتالوج MedS Hub.</p>`}
 

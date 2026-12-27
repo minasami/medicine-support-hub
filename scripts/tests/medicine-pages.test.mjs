@@ -8,6 +8,7 @@ import {
   formFromName,
 } from "../medicine-pages/quality-bar.mjs";
 import { medicinePageHtml, displayName, formatEgp, productLabel } from "../medicine-pages/prerender.mjs";
+import { splitManufacturer, pageFacts } from "../medicine-pages/page-data.mjs";
 
 const goodRow = {
   canonical_id: 11845,
@@ -123,4 +124,43 @@ test("the rendered document carries its own canonical, one product JSON-LD, and 
   assert.equal(/undefined|NaN|\[object Object\]/.test(html), false);
   assert.match(html, /egyptdwa\.com\/m\/1132/);
   assert.match(html, /آخر تحديث/);
+});
+
+test("the manufacturer chain splits into manufacturer and local agent", () => {
+  assert.deepEqual(splitManufacturer("SCHWARZ > MINA PHARM"), {
+    manufacturer: "SCHWARZ",
+    localAgent: "MINA PHARM",
+  });
+  assert.deepEqual(splitManufacturer("SANOFI PASTEUR-FRANCE > ETIMEX-EGYPT"), {
+    manufacturer: "SANOFI PASTEUR-FRANCE",
+    localAgent: "ETIMEX-EGYPT",
+  });
+  // No separator: one manufacturer, no agent.
+  assert.deepEqual(splitManufacturer("HIKMA PHARMA"), { manufacturer: "HIKMA PHARMA", localAgent: null });
+  // Empty first segment is a manufacturer with no agent, not an agent on its own.
+  assert.deepEqual(splitManufacturer(" > CIRA PHARMA"), { manufacturer: "CIRA PHARMA", localAgent: null });
+  // A three-part chain keeps the tail together as the agent.
+  assert.deepEqual(splitManufacturer("A > B > C"), { manufacturer: "A", localAgent: "B > C" });
+});
+
+test("a manufacturer chain never reaches the Organization name", () => {
+  const facts = pageFacts({ ...goodRow, manufacturer: "MUP > SMITHKLINE BEECHAM" });
+  assert.equal(facts.manufacturer, "MUP");
+  assert.equal(facts.local_agent, "SMITHKLINE BEECHAM");
+  const html = medicinePageHtml({
+    page: { ...facts, ingredient: facts.ingredient, form: "tablet", price_egp: 36.8, source_url: facts.source_url, updated_at: facts.updated_at, id: 11845 },
+    packs: [facts],
+    siblings: [],
+    sameMaker: [],
+    canonical: "https://medshub.tech/drug/11845",
+    origin: "https://medshub.tech",
+  });
+  const product = JSON.parse(
+    (html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) ?? [])[1],
+  );
+  assert.equal(product.manufacturer.name, "MUP");
+  assert.equal(JSON.stringify(product).includes("SMITHKLINE"), false);
+  // Both parts are still visible to a reader, each labelled.
+  assert.match(html, /الشركة المصنعة<\/dt><dd>MUP<\/dd>/);
+  assert.match(html, /الوكيل \/ الموزع المحلي<\/dt><dd>SMITHKLINE BEECHAM<\/dd>/);
 });
