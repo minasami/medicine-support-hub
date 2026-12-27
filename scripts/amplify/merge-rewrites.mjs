@@ -67,7 +67,18 @@ export const SPA_CATCH_ALL = {
   status: "200",
 };
 
-const OUR_RULES = [EMPLOYER_RULE, ...EMERGENCY_RULES];
+/**
+ * The public static pages (`/about`, `/privacy`, the hub pages ...). One exact rule per URL, in both
+ * the trailing-slash and bare forms, because the sitemap lists the slash form and shared links
+ * arrive without it. The list lives in a JSON file so the prerender step and this merge cannot
+ * drift: scripts/prerender-static-pages.mjs fails the build if a route in INDEXABLE_STATIC_ROUTES
+ * has no rule here.
+ */
+export const STATIC_PAGE_RULES = JSON.parse(
+  readFileSync(new URL("../../infra/aws-phase1/static-page-rules.json", import.meta.url), "utf8"),
+);
+
+const OUR_RULES = [EMPLOYER_RULE, ...STATIC_PAGE_RULES, ...EMERGENCY_RULES];
 
 /** Amplify's catch-all is written as a regex inside angle brackets, e.g. </^[^.]+$|.../>. */
 const isCatchAll = (rule) => String(rule?.source ?? "").trim().startsWith("<");
