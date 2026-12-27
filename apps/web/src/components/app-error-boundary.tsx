@@ -62,8 +62,8 @@ export class AppErrorBoundary extends Component<Props, State> {
           lang="ar"
           style={{ margin: 0, maxWidth: 420, lineHeight: 1.7, color: "#7c2d12" }}
         >
-          حصل خطأ وإحنا بنفتح الصفحة. اضغط «إعادة التحميل». لو الصفحة دي صفحة طوارئ، الأرقام اللي
-          فوق لسه شغالة وممكن تتصل بيها.
+          الصفحة وقفت قبل ما تفتح. اضغط «إعادة التحميل» وجرب تاني. لو الصفحة دي صفحة طوارئ،
+          الأرقام اللي فوق لسه شغالة وممكن تتصل بيها.
         </p>
         <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }} dir="ltr" lang="en">
           Something went wrong
