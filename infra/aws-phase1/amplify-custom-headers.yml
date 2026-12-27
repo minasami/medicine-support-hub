@@ -59,3 +59,8 @@ customHeaders:
     headers:
       - key: Content-Type
         value: application/json
+  # Sitemaps change as pages are published; keep the CDN copy fresh instead of inheriting the default year-long TTL.
+  - pattern: '/sitemaps/**'
+    headers:
+      - key: Cache-Control
+        value: 'public, max-age=300, s-maxage=300'
