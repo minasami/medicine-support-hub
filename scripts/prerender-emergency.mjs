@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { applySeoShell, SITE_ORIGIN, staticSeoForPath } from "./seo-prerender.mjs";
@@ -167,12 +168,34 @@ function staticHubBlock() {
  * phone in Aswan every chunk is time before the number a person needs now. So the document carries
  * its own styles inline, no bundle, and one link back into the app for anyone who wants the rest.
  */
+/**
+ * The one script these documents carry: it registers the emergency worker and keeps a copy of this
+ * document on the device. Its sha256 is what lets the Content-Security-Policy below allow this
+ * script and nothing else - no inline code from anywhere, no third-party script at all.
+ */
+const PAGE_SCRIPT = "\n      // The only script on this page. It registers the emergency pages' own small worker, which caches\n      // these documents and nothing else, so the number is still there when the signal is not - and it\n      // asks the network first, so a corrected number reaches the reader on the next visit.\n      // It also nudges any worker already installed (including the app's) to check for a new build, so\n      // an old copy of this document cannot sit on the phone forever. With no worker support, or if\n      // registration fails, the page is still complete: the numbers are in the document.\n      if (\"serviceWorker\" in navigator) {\n        navigator.serviceWorker.register(\"/emergency-sw.js\", { scope: \"/emergency\" }).catch(function () {});\n        navigator.serviceWorker.register(\"/emergency-sw.js\", { scope: \"/poisoning\" }).catch(function () {});\n        navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});\n      }\n      // Ask the worker to keep this document. The page itself may not fetch anything - connect-src\n      // is 'none' - and it does not need to: the worker fetches on its own side, where this policy\n      // does not apply, and stores the copy. Without this the first visit would store nothing, and\n      // the second visit - the one with no signal - would find nothing.\n      if (\"serviceWorker\" in navigator) {\n        navigator.serviceWorker.ready.then(function (reg) {\n          if (reg.active) reg.active.postMessage({ type: \"cache-current\", url: location.href });\n        }).catch(function () {});\n      }\n";
+
+const PAGE_SCRIPT_HASH = "sha256-" + createHash("sha256").update(PAGE_SCRIPT, "utf8").digest("base64");
+
+/**
+ * Nothing on this page has any business talking to anyone. default-src 'none' plus connect-src
+ * 'none' means no beacon, no font, no analytics, no fetch of any kind; the worker and its script
+ * are 'self', and the one inline script is allowed by its hash. frame-ancestors is ignored in a
+ * meta tag, and is here so the same policy can be sent as a header without a second copy.
+ */
+const CSP_META =
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; ` +
+  `script-src 'self' '${PAGE_SCRIPT_HASH}'; ` +
+  `style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; ` +
+  `form-action 'none'; base-uri 'none'; frame-ancestors 'none'">`;
+
 const SHELL_TEMPLATE = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#b91c1c" />
+    <!--MSH_CSP_META-->
     <title>MedS Hub</title>
     <style>
       html, body { margin: 0; padding: 0; background: #ffffff; }
@@ -188,27 +211,7 @@ const SHELL_TEMPLATE = `<!DOCTYPE html>
     <div class="msh-app-link">
       <a href="/">بقية منصة MedS Hub</a> — الأدوية والشركات والوظائف
     </div>
-    <script>
-      // The only script on this page. It registers the emergency pages' own small worker, which caches
-      // these documents and nothing else, so the number is still there when the signal is not - and it
-      // asks the network first, so a corrected number reaches the reader on the next visit.
-      // It also nudges any worker already installed (including the app's) to check for a new build, so
-      // an old copy of this document cannot sit on the phone forever. With no worker support, or if
-      // registration fails, the page is still complete: the numbers are in the document.
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/emergency-sw.js", { scope: "/emergency" }).catch(function () {});
-        navigator.serviceWorker.register("/emergency-sw.js", { scope: "/poisoning" }).catch(function () {});
-        navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
-      }
-      // Keep this document on the device now. The worker only starts answering navigations after it
-      // activates, which is after this page has already been fetched, so the first visit would
-      // otherwise leave nothing stored and the second visit - the one with no signal - would find
-      // nothing. caches.add goes through the browser's HTTP cache, so on a repeat visit it costs
-      // nothing. The cache name is the worker's; keep the two in step.
-      if (window.caches) {
-        caches.open("msh-emergency-v1").then(function (c) { return c.add(location.href); }).catch(function () {});
-      }
-    </script>
+    <script><!--MSH_PAGE_SCRIPT--></script>
   </body>
 </html>`;
 
@@ -224,6 +227,10 @@ async function writeShell(relativePath, seo, block, options = {}) {
   // No analytics on these pages at all: the document must not carry the Google Tag Manager snippet,
   // not merely decline to call it. See ANALYTICS_FREE_ROUTES in src/lib/analytics-consent.ts.
   let html = stripAnalyticsScripts(applySeoShell(templateHtml, seo));
+  // The policy and the script it authorises, filled in from the constants above so the hash can
+  // never drift from the script it describes.
+  html = html.replace("<!--MSH_CSP_META-->", () => CSP_META);
+  html = html.replace("<!--MSH_PAGE_SCRIPT-->", () => PAGE_SCRIPT);
   html = injectStaticContent(html, block);
   if (options.lang) {
     html = html.replace(/<html\b([^>]*)>/i, (_match, attrs) =>
