@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -222,6 +222,19 @@ function injectStaticContent(html, block) {
 }
 
 const templateHtml = SHELL_TEMPLATE;
+
+// The same policy is sent as a header (infra/aws-phase1/amplify-custom-headers.yml), where the hash
+// is written by hand. If the two ever drift, the header would block the one script these pages have
+// and the offline copy would stop working - so the build stops instead of shipping that.
+const headersYaml = await readFile(
+  path.join(repositoryRoot, "infra/aws-phase1/amplify-custom-headers.yml"),
+  "utf8",
+);
+if (!headersYaml.includes(PAGE_SCRIPT_HASH)) {
+  throw new Error(
+    `infra/aws-phase1/amplify-custom-headers.yml does not carry ${PAGE_SCRIPT_HASH}; update the Content-Security-Policy header there.`,
+  );
+}
 
 async function writeShell(relativePath, seo, block, options = {}) {
   // No analytics on these pages at all: the document must not carry the Google Tag Manager snippet,
