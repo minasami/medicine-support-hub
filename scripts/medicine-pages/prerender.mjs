@@ -315,7 +315,9 @@ export async function writeMedicinePages({ baseUrl, log = console.log } = {}) {
   } catch {
     fidelity = { exceptions: {} };
   }
-  const verdictFor = (page) => (page.source_url ? fidelity.exceptions?.[page.source_url] ?? "exact" : "none");
+  // Keyed by row: one URL can be this pack's entry for one row and a different product for another.
+  const verdictFor = (page) =>
+    page.source_url ? fidelity.exceptions?.[String(page.id)] ?? "exact" : "none";
   const pages = Array.isArray(slice?.pages) ? slice.pages : [];
   if (!pages.length) {
     log("medicine pages: no slice file, nothing to render");

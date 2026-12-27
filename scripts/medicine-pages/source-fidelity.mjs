@@ -132,6 +132,19 @@ async function main() {
     });
   }
   await writeFile("tmp/source-fidelity-report.json", JSON.stringify({ counts, rows: byRow }, null, 2));
+
+  // The build reads exceptions keyed by row, never by URL: 630 URLs are cited by more than one
+  // row, and a URL that is a different product for one row is still this pack's entry for another.
+  const exceptions = {};
+  for (const row of byRow) {
+    if (row.verdict === "exact") continue;
+    exceptions[String(row.id)] = row.verdict;
+  }
+  await writeFile(
+    "apps/web/public/data/source-fidelity.json",
+    `${JSON.stringify({ generatedAt: new Date().toISOString(), counts, exceptions }, null, 1)}\n`,
+    "utf8",
+  );
   console.log("citations:", counts);
   console.log(`cited rows: ${cited.length}`);
   const shared = new Map();
