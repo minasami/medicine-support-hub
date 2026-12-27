@@ -7,7 +7,7 @@ import {
   strengthCorroborated,
   formFromName,
 } from "../medicine-pages/quality-bar.mjs";
-import { medicinePageHtml, displayName, formatEgp, productLabel } from "../medicine-pages/prerender.mjs";
+import { medicinePageHtml, displayName, formatEgp, productLabel, sourceLine } from "../medicine-pages/prerender.mjs";
 import { splitManufacturer, pageFacts } from "../medicine-pages/page-data.mjs";
 
 const goodRow = {
@@ -163,4 +163,18 @@ test("a manufacturer chain never reaches the Organization name", () => {
   // Both parts are still visible to a reader, each labelled.
   assert.match(html, /الشركة المصنعة<\/dt><dd>MUP<\/dd>/);
   assert.match(html, /الوكيل \/ الموزع المحلي<\/dt><dd>SMITHKLINE BEECHAM<\/dd>/);
+});
+
+test("a brand-level citation says it is the brand page, not this pack's entry", () => {
+  const page = { source_url: "https://egyptdwa.com/m/1132" };
+  const exact = sourceLine(page, "exact");
+  const brand = sourceLine(page, "brand");
+  assert.match(exact, /صفحة المستحضر دي/);
+  assert.equal(/مش صفحة العبوة/.test(exact), false);
+  assert.match(brand, /صفحة العلامة التجارية/);
+  assert.match(brand, /مش صفحة العبوة دي بالتحديد/);
+  // Both still link the source and never claim it is missing.
+  for (const line of [exact, brand]) assert.match(line, /egyptdwa\.com\/m\/1132/);
+  // No source at all: no link, no claim.
+  assert.equal(/href/.test(sourceLine({ source_url: null }, "none")), false);
 });
