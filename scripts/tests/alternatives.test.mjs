@@ -190,7 +190,7 @@ describe("alternatives URL and grouping", () => {
     assert.equal(seo.path, "/alternatives/1002");
     assert.equal(seo.canonicalPath, "/alternatives/1002");
     assert.match(JSON.stringify(seo.jsonLd), /alternatives\/1002/);
-    const urls = (seo.jsonLd?.itemListElement || []).map((entry) => entry?.item?.url);
+    const urls = (seo.jsonLd?.itemListElement || []).map((entry) => entry?.url);
     assert.deepEqual([...urls].sort(), [
       "https://medicinesupport.app/drug/1002/",
       "https://medicinesupport.app/drug/8001/",
@@ -230,10 +230,18 @@ describe("alternatives SEO shells", () => {
     assert.equal(seo.jsonLd["@type"], "ItemList");
     assert.equal(seo.jsonLd.numberOfItems, 3);
     const types = JSON.stringify(seo.jsonLd);
-    assert.match(types, /"@type":"Product"/);
+    // Each listed medicine is a plain ListItem. These records carry no price and no offer of their
+    // own, so nothing here may claim to be a Product.
+    assert.doesNotMatch(types, /"@type":"Product"/);
+    assert.match(types, /"@type":"ListItem"/);
     assert.doesNotMatch(types, /Offer/);
     assert.doesNotMatch(types, /"price"/);
     assert.doesNotMatch(types, /availability/);
+    const first = seo.jsonLd.itemListElement[0];
+    assert.equal(first["@type"], "ListItem");
+    assert.equal(first.name, "كونكور $' 5مجم");
+    assert.equal(first.url, "https://medicinesupport.app/drug/100/");
+    assert.equal("item" in first, false);
 
     const html = applySeoShell(template, seo);
     assert.match(html, /<title>بدائل كونكور \$' 5مجم ومثائله \| MedS Hub<\/title>/);

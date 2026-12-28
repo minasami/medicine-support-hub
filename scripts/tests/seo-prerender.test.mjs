@@ -105,6 +105,13 @@ describe("applySeoShell", () => {
         "@context": "https://schema.org",
         "@type": "Product",
         name: "Price $' $& $` $$ tablet",
+        url: "https://medicinesupport.app/drug/9/",
+        offers: {
+          "@type": "Offer",
+          price: "42.00",
+          priceCurrency: "EGP",
+          url: "https://medicinesupport.app/drug/9/",
+        },
       },
     });
     assert.match(html, /<title>Price \$' \$&amp; \$` \$\$ tablet \| MedS Hub<\/title>/);
@@ -113,9 +120,9 @@ describe("applySeoShell", () => {
     assert.doesNotMatch(html, /<body>.*\$&amp;/s);
     assert.match(html, /<script type="application\/ld\+json" data-route-seo="true">/);
     assert.match(html, /"@type":"Product"/);
-    assert.doesNotMatch(html, /"@type":"Offer"/);
-    assert.doesNotMatch(html, /"offers"/);
-    assert.doesNotMatch(html, /"price"/);
+    assert.match(html, /"@type":"Offer"/);
+    assert.match(html, /"price":"42.00"/);
+    assert.match(html, /"priceCurrency":"EGP"/);
   });
 });
 
@@ -161,22 +168,34 @@ describe("canonical public URLs", () => {
 });
 
 describe("product and company shells", () => {
-  it("emits Product JSON-LD with verified fields and no Offer or price", () => {
+  it("emits a MedicalWebPage for a record with no price, and a Product with an Offer when it has one", () => {
     assert.equal(isPublishableProduct(concor), true);
     const seo = productShellSeo(concor);
     assert.equal(seo.path, "/drug/1002");
     assert.match(seo.title, /Concor 5mg/);
-    assert.equal(seo.jsonLd?.["@type"], "Product");
+    assert.equal(seo.jsonLd?.["@type"], "MedicalWebPage");
     assert.equal(seo.jsonLd?.name, "Concor 5mg Film-Coated Tablets");
     assert.equal(seo.jsonLd?.url, "https://medicinesupport.app/drug/1002/");
     assert.ok(!("offers" in seo.jsonLd));
-    assert.ok(!("price" in seo.jsonLd));
     const html = applySeoShell(template, seo);
     assert.match(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/drug\/1002\/"/);
-    assert.match(html, /"@type":"Product"/);
-    assert.match(html, /"gtin13":"4006381333931"/);
+    assert.match(html, /"@type":"MedicalWebPage"/);
+    assert.match(html, /"value":"4006381333931"/);
     assert.doesNotMatch(html, /Offer/);
     assert.doesNotMatch(html, /"price"/);
+
+    const priced = productShellSeo({ ...concor, current_price_egp: 42 });
+    assert.equal(priced.jsonLd?.["@type"], "Product");
+    assert.deepEqual(priced.jsonLd?.offers, {
+      "@type": "Offer",
+      price: "42.00",
+      priceCurrency: "EGP",
+      url: "https://medicinesupport.app/drug/1002/",
+    });
+    const pricedHtml = applySeoShell(template, priced);
+    assert.match(pricedHtml, /"@type":"Offer"/);
+    assert.match(pricedHtml, /"price":"42.00"/);
+    assert.doesNotMatch(pricedHtml, /aggregateRating|ratingValue|reviewCount/);
   });
 
   it("does not emit JSON-LD and noindexes hidden or nameless products", () => {
@@ -280,7 +299,7 @@ describe("sitemaps and prerender output", () => {
       assert.match(medicines, /rel="canonical" href="https:\/\/medicinesupport\.app\/medicines\/"/);
       assert.notEqual(home, medicines);
       assert.match(drug, /<title>Concor 5mg Film-Coated Tablets \| MedS Hub<\/title>/);
-      assert.match(drug, /"@type":"Product"/);
+      assert.match(drug, /"@type":"MedicalWebPage"/);
       assert.doesNotMatch(drug, /Offer/);
       assert.match(company, /<title>KAHIRA \| MedS Hub<\/title>/);
       assert.match(company, /"@type":"Organization"/);

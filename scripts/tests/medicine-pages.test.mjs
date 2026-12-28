@@ -92,7 +92,7 @@ test("price formatting is honest about what the catalogue holds", () => {
   assert.equal(formatEgp(0), null);
 });
 
-test("the rendered document carries its own canonical, one product JSON-LD, and no price in structured data", () => {
+test("the rendered document carries its own canonical, one Product JSON-LD with an offer that matches the price shown", () => {
   const page = {
     ...goodRow,
     ingredient: goodRow.scientific_name,
@@ -119,11 +119,50 @@ test("the rendered document carries its own canonical, one product JSON-LD, and 
   );
   assert.equal(parsed[0]["@type"], "Product");
   assert.equal(parsed[1]["@type"], "BreadcrumbList");
-  assert.equal(JSON.stringify(parsed[0]).includes("price"), false);
-  assert.equal(JSON.stringify(parsed[0]).includes("Offer"), false);
+  // Google requires a Product block to carry an offer; the offer repeats the price this page shows.
+  assert.match(html, /<p class="price">36\.80 جنيه/);
+  assert.deepEqual(parsed[0].offers, {
+    "@type": "Offer",
+    price: "36.80",
+    priceCurrency: "EGP",
+    url: "https://medshub.tech/drug/11845",
+  });
+  assert.equal(/aggregateRating|ratingValue|reviewCount|"review"/.test(JSON.stringify(parsed[0])), false);
   assert.equal(/undefined|NaN|\[object Object\]/.test(html), false);
   assert.match(html, /egyptdwa\.com\/m\/1132/);
   assert.match(html, /آخر تحديث/);
+});
+
+test("a page with no catalogue price is a MedicalWebPage about the medicine, not a Product", () => {
+  const page = {
+    ...goodRow,
+    ingredient: goodRow.scientific_name,
+    form: "tablet",
+    price_egp: null,
+    source_url: goodRow.egyptdwa_source_url,
+    updated_at: goodRow.$updatedAt,
+    id: 11845,
+  };
+  const html = medicinePageHtml({
+    page,
+    packs: [page],
+    siblings: [],
+    sameMaker: [],
+    canonical: "https://medshub.tech/drug/11845",
+    origin: "https://medshub.tech",
+  });
+  assert.doesNotMatch(html, /<p class="price">/);
+  const blocks = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g) ?? [];
+  assert.equal(blocks.length, 2);
+  const parsed = blocks.map((block) =>
+    JSON.parse(block.replace(/^<script[^>]*>/, "").replace(/<\/script>$/, "")),
+  );
+  assert.equal(parsed[0]["@type"], "MedicalWebPage");
+  assert.equal("offers" in parsed[0], false);
+  assert.equal(parsed[0].url, "https://medshub.tech/drug/11845");
+  assert.equal(parsed[0].about["@type"], "MedicalEntity");
+  assert.equal(parsed[0].about.name, "AUGMENTIN 375 MG 10 TABS.");
+  assert.equal(parsed[1]["@type"], "BreadcrumbList");
 });
 
 test("the manufacturer chain splits into manufacturer and local agent", () => {

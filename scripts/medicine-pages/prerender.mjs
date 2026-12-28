@@ -108,22 +108,54 @@ export function ingredientSlug(ingredient) {
     .slice(0, 80);
 }
 
+/**
+ * Structured data for one medicine page.
+ *
+ * Google requires a Product block to carry offers, review or aggregateRating, so a Product block is
+ * only written when this page actually shows a price: the offer then repeats that same price for
+ * this product's own page. Without a price the page is a reference page about the medicine, marked
+ * up as MedicalWebPage, which needs no offer. Drug is not used: schema.org defines Drug as a
+ * subtype of Product, so it would inherit the same requirement. Nothing here is invented - no
+ * reviews, no ratings, no availability the catalogue does not record.
+ */
 function productJsonLd(page, canonical) {
   const name = page.name_en || page.name_ar;
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name,
-    url: canonical,
-  };
   const alternates = [page.name_ar, page.ingredient].filter(
     (value) => hasText(value) && value !== name,
   );
-  if (alternates.length === 1) jsonLd.alternateName = alternates[0];
-  else if (alternates.length > 1) jsonLd.alternateName = alternates;
-  if (page.image_url && /^https?:\/\//i.test(page.image_url)) jsonLd.image = page.image_url;
-  if (page.manufacturer) jsonLd.manufacturer = { "@type": "Organization", name: page.manufacturer };
-  return jsonLd;
+  const price = formatEgp(page.price_egp);
+
+  if (price) {
+    const jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name,
+      url: canonical,
+      offers: {
+        "@type": "Offer",
+        price,
+        priceCurrency: "EGP",
+        url: canonical,
+      },
+    };
+    if (alternates.length === 1) jsonLd.alternateName = alternates[0];
+    else if (alternates.length > 1) jsonLd.alternateName = alternates;
+    if (page.image_url && /^https?:\/\//i.test(page.image_url)) jsonLd.image = page.image_url;
+    if (page.manufacturer) jsonLd.manufacturer = { "@type": "Organization", name: page.manufacturer };
+    return jsonLd;
+  }
+
+  const about = { "@type": "MedicalEntity", name };
+  if (alternates.length === 1) about.alternateName = alternates[0];
+  else if (alternates.length > 1) about.alternateName = alternates;
+  return {
+    "@context": "https://schema.org",
+    "@type": "MedicalWebPage",
+    name,
+    url: canonical,
+    inLanguage: "ar",
+    about,
+  };
 }
 
 function breadcrumbJsonLd(page, canonical, origin) {
