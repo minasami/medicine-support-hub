@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MedS Hub price checker — an open agentic website</title>
+<meta name="description" content="Check what an Egyptian medicine costs against the MedS Hub catalogue: 85,895 records, signed, with the catalogue version and date on every price. Any AI agent can read the same catalogue through this site's published agent network." />
+<link rel="stylesheet" href="./styles.css" />
+<link rel="stylesheet" href="./assistant.css" />
+<link rel="agent-manifest" href="./agent-manifest.json" />
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="https://medshub.tech/">
+    <span class="brand-mark" aria-hidden="true">M</span>
+    <span>MedS Hub</span>
+  </a>
+  <span class="tag">Open agentic website</span>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>A price you can check</h1>
+    <p class="lede">
+      Search the MedS Hub catalogue of Egyptian medicines. Every price comes from a catalogue
+      record, and every answer carries the catalogue version and the date its prices were taken.
+      The same catalogue is published to any AI agent through this site's agent network.
+    </p>
+    <p class="honesty" id="basis">
+      <strong>What a price here is.</strong> An indicative catalogue price in Egyptian pounds.
+      It is not an official Authority price, and the catalogue does not record pack size, so two
+      products cannot be compared per tablet or per box.
+    </p>
+  </section>
+
+  <section class="checker" aria-labelledby="checker-heading">
+    <h2 id="checker-heading">Check a medicine</h2>
+    <form id="search-form" class="search" role="search">
+      <label class="visually-hidden" for="q">Medicine, active ingredient or manufacturer</label>
+      <input id="q" name="q" type="search" autocomplete="off" placeholder="Panadol, paracetamol, Eva Pharma…" />
+      <button type="submit">Check</button>
+    </form>
+    <p class="status-line" id="catalogue-status" role="status">Loading the catalogue…</p>
+    <div id="results" class="results" aria-live="polite"></div>
+    <div id="provenance" class="provenance" hidden></div>
+  </section>
+
+  <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+    <h2 id="assistant-heading">Ask MedS Hub</h2>
+    <p>Ask in English or Arabic: what a medicine costs, what its active ingredient is, what a company makes, or what a cheaper equivalent would be.</p>
+    <p class="assistant-note">Your messages and the catalogue records the assistant reads go to the AI provider you choose in the settings below. Nothing on this page can order, reserve or pay for anything.</p>
+    <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the search above.</p>
+    <div id="agent-app">
+      <div data-ns-slot="header"></div>
+      <div class="assistant-panels">
+        <div data-ns-slot="chat"></div>
+        <div data-ns-slot="agents"></div>
+      </div>
+      <div data-ns-slot="settings"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p>
+    Catalogue: <a href="https://medshub.tech/data/catalog/manifest.json">signed distribution</a> ·
+    <a href="https://medshub.tech/">medshub.tech</a> ·
+    Agent network: <a href="./agent-manifest.json">agent-manifest.json</a>
+  </p>
+  <p class="small">Prices are indicative. Confirm price and availability at the pharmacy.</p>
+</footer>
+
+<script type="module" src="./ui.js"></script>
+<script type="module" src="./site.js"></script>
+</body>
+</html>

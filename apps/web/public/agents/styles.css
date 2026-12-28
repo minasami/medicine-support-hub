@@ -1,0 +1,93 @@
+:root {
+  --ink: #10201d;
+  --muted: #566a66;
+  --line: #d9e3e0;
+  --bg: #f6f9f8;
+  --card: #ffffff;
+  --brand: #0f5c4a;
+  --brand-soft: #e3f0eb;
+  --warn: #8a5a00;
+  --warn-soft: #fdf3e0;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+a { color: var(--brand); }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.site-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 20px; background: #fff; border-bottom: 1px solid var(--line);
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; color: var(--ink); }
+.brand-mark {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+  background: var(--brand); color: #fff; font-weight: 800;
+}
+.tag {
+  font-size: 12px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--brand); background: var(--brand-soft); padding: 5px 10px; border-radius: 999px;
+}
+main { max-width: 880px; margin: 0 auto; padding: 28px 20px 48px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 8px 0 12px; letter-spacing: -0.01em; }
+.lede { color: var(--muted); margin: 0 0 16px; }
+.honesty {
+  background: var(--warn-soft); border-left: 3px solid var(--warn);
+  padding: 12px 14px; border-radius: 8px; color: #4a3407; margin: 0 0 28px; font-size: 15px;
+}
+.checker, .assistant {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 20px; margin-bottom: 22px;
+}
+h2 { font-size: 19px; margin: 0 0 12px; }
+.search { display: flex; gap: 10px; }
+.search input {
+  flex: 1; padding: 12px 14px; font-size: 16px; border: 1px solid var(--line);
+  border-radius: 10px; background: #fff; color: var(--ink);
+}
+.search input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+.search button {
+  padding: 12px 20px; font-size: 16px; font-weight: 600; border: 0; border-radius: 10px;
+  background: var(--brand); color: #fff; cursor: pointer;
+}
+.search button:hover { background: #0b4a3b; }
+.status-line { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+.results { margin-top: 16px; }
+.results .count { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+.results .empty { color: var(--muted); }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.card-title { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.card-title .ar { color: var(--muted); font-size: 15px; unicode-bidi: isolate; }
+.meta { margin: 6px 0 8px; color: var(--muted); font-size: 14px; }
+.price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 0 0 8px; }
+.price .amount { font-size: 20px; font-weight: 700; color: var(--brand); }
+.price .basis { font-size: 12px; color: var(--muted); }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #eef2f1; color: #3c4c48; }
+.badge.ok { background: var(--brand-soft); color: var(--brand); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.record-link { font-size: 13px; }
+.provenance { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.provenance h3 { font-size: 14px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.provenance dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+.provenance dt { color: var(--muted); }
+.provenance dd { margin: 0; word-break: break-word; }
+.assistant-note { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+#assistant-status { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+.site-footer { border-top: 1px solid var(--line); padding: 18px 20px 30px; text-align: center; color: var(--muted); font-size: 13px; }
+.site-footer p { margin: 4px 0; }
+.site-footer .small { font-size: 12px; }
+@media (max-width: 560px) {
+  h1 { font-size: 25px; }
+  .search { flex-direction: column; }
+  .search button { width: 100%; }
+  main { padding: 20px 14px 36px; }
+}

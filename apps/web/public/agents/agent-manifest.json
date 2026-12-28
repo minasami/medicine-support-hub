@@ -1,0 +1,67 @@
+{
+  "brand": "MedS Hub price checker",
+  "networks": [
+    {
+      "name": "meds_hub_catalog",
+      "front_man": "meds_hub_assistant",
+      "hocon": "./meds_hub_catalog.network.json",
+      "description": "Check what an Egyptian medicine costs against the MedS Hub catalogue, with the catalogue version and date on every price.",
+      "tags": ["agentified-website", "health", "egypt", "medicine-prices", "open-data"],
+      "sample_queries": [
+        "How much does Panadol Extra cost?",
+        "What is the active ingredient in Concor 5mg, and what else has it?",
+        "Find a cheaper record with the same active ingredient as Panadol Extra.",
+        "How old are these prices, and are they the official Authority price?",
+        "Is this medicine in stock at a pharmacy near me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Runs its own network and its page's own read actions. It contacts no other origin."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "meds_hub_catalog",
+    "front_man": "meds_hub_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#0f5c4a"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "meds_hub_catalog",
+        "front_man": "meds_hub_assistant",
+        "aliases": ["meds_hub_catalog", "meds_hub_assistant"],
+        "url": "meds_hub_catalog"
+      }
+    ],
+    "imports": [],
+    "link_updates": { "mode": "browser-local" }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["search_medicines", "get_medicine", "find_alternatives", "get_catalog_status"]
+  }
+}
