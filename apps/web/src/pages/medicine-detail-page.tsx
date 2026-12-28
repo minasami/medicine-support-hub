@@ -415,6 +415,8 @@ export default function MedicineDetailPage() {
             manufacturer: product.manufacturer,
             barcode: product.barcode,
             canonical_id: product.canonical_id,
+            // The price the page shows, so a Product block can carry an offer that matches it.
+            price_egp: product.price_egp ?? null,
             id: publicCatalogRouteId({
               canonical_id: product.canonical_id,
               name_en: product.name_en,

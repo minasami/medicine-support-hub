@@ -2,18 +2,29 @@ import { isSyntheticStaticCatalogId, publicCatalogRouteId } from "./catalog-live
 import { drugDeepLink, publicSiteOrigin } from "./public-site.ts";
 
 /**
- * Product-snippet JSON-LD for catalog/medicine pages.
- * Never emits merchant-listing properties (Offer, price, availability, etc.).
- * Only verified fields already on the product record are included.
+ * Structured data for catalog/medicine pages.
+ *
+ * Google requires a Product block to carry offers, review or aggregateRating. There are two honest
+ * ways to satisfy that, and the record decides which one a page gets:
+ *
+ *  - The record holds a catalogue price: schema.org Product with exactly one Offer (price,
+ *    priceCurrency EGP, the page URL). The price is the one the page shows.
+ *  - It does not: a MedicalWebPage about the medicine, which needs no offer and claims nothing
+ *    about buying it. `Drug` is deliberately not used: schema.org defines Drug as a subtype of
+ *    Product, so it inherits the same requirement and would keep the page in the same report.
+ *
+ * Reviews, ratings, shipping, returns and any price that is not this record's own stored price
+ * are never emitted.
  */
 
 export const PRODUCT_JSONLD_FORBIDDEN_KEYS = [
-  "offers",
-  "offer",
-  "price",
-  "priceCurrency",
+  "review",
+  "reviews",
+  "aggregateRating",
+  "ratingValue",
+  "reviewCount",
+  "ratingCount",
   "priceValidUntil",
-  "availability",
   "itemCondition",
   "shippingDetails",
   "hasMerchantReturnPolicy",
@@ -35,13 +46,32 @@ export type ProductJsonLdSource = {
   canonical_id?: string | number | null;
   id?: string | number | null;
   id_source?: string | null;
+  /** The catalogue price for this record, in EGP. An Offer is emitted only from a positive value here. */
+  price_egp?: number | string | null;
+  current_price_egp?: number | string | null;
+  /** Only when the record itself states it; never assumed. */
+  availability?: string | null;
+  /** The page's own URL when the caller already knows it (the prerendered pages do). */
+  url?: string | null;
+  /** BCP 47 tag of the page this block describes, when the caller knows it. */
+  inLanguage?: string | null;
+};
+
+export type OfferJsonLd = {
+  "@type": "Offer";
+  price: string;
+  priceCurrency: "EGP";
+  url: string;
+  availability?: string;
 };
 
 export type ProductJsonLd = {
   "@context": "https://schema.org";
   "@type": "Product";
   name: string;
-  url?: string;
+  url: string;
+  /** Always present: a Product block without an offer is the error this module exists to prevent. */
+  offers: OfferJsonLd;
   alternateName?: string | string[];
   image?: string;
   description?: string;
@@ -53,6 +83,25 @@ export type ProductJsonLd = {
   gtin13?: string;
   gtin14?: string;
 };
+
+/** A medicine page that has no price to offer: a page about the medicine, not a product listing. */
+export type MedicineReferenceJsonLd = {
+  "@context": "https://schema.org";
+  "@type": "MedicalWebPage";
+  name: string;
+  url?: string;
+  description?: string;
+  inLanguage?: string;
+  about?: {
+    "@type": "MedicalEntity";
+    name: string;
+    alternateName?: string | string[];
+    description?: string;
+    identifier?: { "@type": "PropertyValue"; propertyID: string; value: string };
+  };
+};
+
+export type MedicineJsonLd = ProductJsonLd | MedicineReferenceJsonLd;
 
 function trimText(value: unknown): string | null {
   if (value == null) return null;
@@ -170,46 +219,103 @@ export function serializeJsonLd(value: unknown): string {
 }
 
 /**
- * Build schema.org Product JSON-LD from verified catalog fields.
- * Returns null when there is no usable name (nothing is invented).
- * `@type` is Product only — Drug/MedicalEntity is omitted unless a later
- * record can populate those types accurately.
+ * The record's own price, as a decimal string, or null. Only a positive finite number counts;
+ * nothing is derived, converted or guessed.
  */
-export function buildProductJsonLd(source: ProductJsonLdSource): ProductJsonLd | null {
+export function verifiedPriceEgp(source: {
+  price_egp?: number | string | null;
+  current_price_egp?: number | string | null;
+}): string | null {
+  for (const raw of [source.price_egp, source.current_price_egp]) {
+    if (raw == null || raw === "") continue;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value <= 0) continue;
+    return value.toFixed(2);
+  }
+  return null;
+}
+
+/**
+ * Build the structured data for a medicine page from verified catalog fields.
+ * Returns null when there is no usable name (nothing is invented).
+ *
+ * A Product block is only emitted when the record has both a price and a page URL to point the
+ * offer at; otherwise the page is described as a MedicalWebPage.
+ */
+export function buildMedicineJsonLd(source: ProductJsonLdSource): MedicineJsonLd | null {
   const names = uniqueNames(source.name, source.name_en, source.name_ar, source.scientific_name);
   const name = names[0];
   if (!name) return null;
 
-  const jsonLd: ProductJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name,
-  };
-
-  const urlId = productUrlId(source);
-  if (urlId) jsonLd.url = drugDeepLink(urlId);
-
   const alternates = names.slice(1);
-  if (alternates.length === 1) jsonLd.alternateName = alternates[0];
-  else if (alternates.length > 1) jsonLd.alternateName = alternates;
+  const urlId = productUrlId(source);
+  const url = trimText(source.url) ?? (urlId ? drugDeepLink(urlId) : null);
+  const price = verifiedPriceEgp(source);
 
-  const image = absoluteProductImageUrl(source.image_url);
-  if (image) jsonLd.image = image;
+  if (price && url) {
+    const jsonLd: ProductJsonLd = {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name,
+      url,
+      offers: {
+        "@type": "Offer",
+        price,
+        priceCurrency: "EGP",
+        url,
+      },
+    };
+    const availability = trimText(source.availability);
+    // Only a value the record states; availability is never assumed.
+    if (availability) jsonLd.offers.availability = availability;
 
-  const description = trimText(source.description);
-  if (description) jsonLd.description = description;
+    if (alternates.length === 1) jsonLd.alternateName = alternates[0];
+    else if (alternates.length > 1) jsonLd.alternateName = alternates;
 
-  const manufacturer = trimText(source.manufacturer);
-  if (manufacturer) {
-    // Use the stored company string as manufacturer only. It may be a toll or
-    // contract manufacturer, so it is not also copied into brand.
-    jsonLd.manufacturer = { "@type": "Organization", name: manufacturer };
+    const image = absoluteProductImageUrl(source.image_url);
+    if (image) jsonLd.image = image;
+
+    const description = trimText(source.description);
+    if (description) jsonLd.description = description;
+
+    const manufacturer = trimText(source.manufacturer);
+    if (manufacturer) {
+      // Use the stored company string as manufacturer only. It may be a toll or
+      // contract manufacturer, so it is not also copied into brand.
+      jsonLd.manufacturer = { "@type": "Organization", name: manufacturer };
+    }
+
+    const gtin = verifiedGtin(source.barcode);
+    if (gtin) Object.assign(jsonLd, gtinField(gtin));
+
+    return jsonLd;
   }
 
+  const description = trimText(source.description);
+  const about: NonNullable<MedicineReferenceJsonLd["about"]> = { "@type": "MedicalEntity", name };
+  if (alternates.length === 1) about.alternateName = alternates[0];
+  else if (alternates.length > 1) about.alternateName = alternates;
+  if (description) about.description = description;
   const gtin = verifiedGtin(source.barcode);
-  if (gtin) Object.assign(jsonLd, gtinField(gtin));
+  if (gtin) {
+    about.identifier = {
+      "@type": "PropertyValue",
+      propertyID: gtin.length === 13 ? "GTIN-13" : gtin.length === 12 ? "GTIN-12" : gtin.length === 8 ? "GTIN-8" : "GTIN-14",
+      value: gtin,
+    };
+  }
 
-  return jsonLd;
+  const page: MedicineReferenceJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "MedicalWebPage",
+    name,
+    about,
+  };
+  if (url) page.url = url;
+  if (description) page.description = description;
+  const language = trimText(source.inLanguage);
+  if (language) page.inLanguage = language;
+  return page;
 }
 
 export function productJsonLdHasForbiddenKeys(value: unknown): string[] {
@@ -226,7 +332,8 @@ export function productJsonLdHasForbiddenKeys(value: unknown): string[] {
       if (key === "@type") {
         const types = Array.isArray(child) ? child : [child];
         for (const type of types) {
-          if (type === "Offer" || type === "AggregateOffer") found.add(String(type));
+          // A single Offer is the point of a priced block; an AggregateOffer is a merchant listing we cannot back.
+          if (type === "AggregateOffer") found.add(String(type));
         }
       }
       visit(child);
@@ -234,6 +341,43 @@ export function productJsonLdHasForbiddenKeys(value: unknown): string[] {
   };
   visit(value);
   return [...found];
+}
+
+/**
+ * The rules every block we emit must satisfy, checked structurally: no invented reviews or ratings,
+ * a Product block only with a complete offer, and no offer on anything that is not a Product.
+ */
+export function structuredDataProblems(value: unknown): string[] {
+  const problems = new Set<string>(productJsonLdHasForbiddenKeys(value));
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    const record = node as Record<string, unknown>;
+    const types = (Array.isArray(record["@type"]) ? record["@type"] : [record["@type"]]).map(String);
+    const isProduct = types.includes("Product");
+    const offers = record.offers;
+    if (isProduct && !offers) problems.add("Product without offers");
+    if (!isProduct && offers) problems.add(`${types.join("|") || "Thing"} with offers`);
+    if (offers) {
+      const offer = Array.isArray(offers) ? offers[0] : offers;
+      if (!offer || typeof offer !== "object") {
+        problems.add("offers is not an object");
+      } else {
+        const offerRecord = offer as Record<string, unknown>;
+        const price = Number(offerRecord.price);
+        if (!Number.isFinite(price) || price <= 0) problems.add("offer without a positive price");
+        if (offerRecord.priceCurrency !== "EGP") problems.add("offer currency is not EGP");
+        const url = offerRecord.url;
+        if (typeof url !== "string" || !/^https?:\/\//i.test(url)) problems.add("offer without an absolute url");
+      }
+    }
+    for (const child of Object.values(record)) visit(child);
+  };
+  visit(value);
+  return [...problems];
 }
 
 /** Public catalog/medicine detail routes whose SEO is owned by the product page. */
@@ -275,7 +419,7 @@ export type ProductPageSeo = {
   canonicalPath: string;
   type?: "product";
   image?: string | null;
-  jsonLd: ProductJsonLd | null;
+  jsonLd: MedicineJsonLd | null;
 };
 
 /**
@@ -324,7 +468,7 @@ export function buildProductPageSeo(input: ProductPageSeoInput): ProductPageSeo 
     };
   }
 
-  const jsonLd = buildProductJsonLd({
+  const jsonLd = buildMedicineJsonLd({
     ...product,
     name: verifiedVisibleName(product, input.visibleName) || undefined,
   });

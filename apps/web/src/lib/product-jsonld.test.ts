@@ -4,13 +4,17 @@ import test from "node:test";
 import { drugDeepLink } from "./public-site.ts";
 import {
   absoluteProductImageUrl,
-  buildProductJsonLd,
+  buildMedicineJsonLd,
   buildProductPageSeo,
   gtinCheckDigit,
   productJsonLdHasForbiddenKeys,
   serializeJsonLd,
   isProductDetailPath,
+  structuredDataProblems,
   verifiedGtin,
+  verifiedPriceEgp,
+  type MedicineReferenceJsonLd,
+  type ProductJsonLd,
 } from "./product-jsonld.ts";
 
 
@@ -39,8 +43,19 @@ test("valid GTINs are accepted and invalid barcodes are omitted", () => {
   assert.equal(verifiedGtin(null), null);
 });
 
-test("buildProductJsonLd emits only verified Product fields and no offers", () => {
-  const jsonLd = buildProductJsonLd({
+test("verifiedPriceEgp accepts only a positive stored price", () => {
+  assert.equal(verifiedPriceEgp({ price_egp: 36.8 }), "36.80");
+  assert.equal(verifiedPriceEgp({ current_price_egp: 42 }), "42.00");
+  assert.equal(verifiedPriceEgp({ price_egp: 0 }), null);
+  assert.equal(verifiedPriceEgp({ price_egp: -5 }), null);
+  assert.equal(verifiedPriceEgp({ price_egp: Number.NaN }), null);
+  assert.equal(verifiedPriceEgp({ price_egp: "  " }), null);
+  assert.equal(verifiedPriceEgp({ price_egp: null }), null);
+  assert.equal(verifiedPriceEgp({}), null);
+});
+
+test("a priced record is a Product with one real Offer for its own page", () => {
+  const jsonLd = buildMedicineJsonLd({
     name_en: "Concor 5mg",
     name_ar: "كونكور 5 مجم",
     scientific_name: "Bisoprolol",
@@ -49,10 +64,8 @@ test("buildProductJsonLd emits only verified Product fields and no offers", () =
     manufacturer: "Minapharm",
     barcode: GTIN13,
     canonical_id: 1002,
-    // These must never appear in the graph:
     price_egp: 42,
-    current_price_egp: 42,
-  } as Parameters<typeof buildProductJsonLd>[0] & { price_egp: number; current_price_egp: number });
+  }) as ProductJsonLd;
 
   assert.ok(jsonLd);
   assert.equal(jsonLd["@context"], "https://schema.org");
@@ -67,16 +80,56 @@ test("buildProductJsonLd emits only verified Product fields and no offers", () =
   assert.equal(jsonLd.gtin13, GTIN13);
   assert.equal("gtin" in jsonLd, false);
   assert.equal("sku" in jsonLd, false);
+  assert.deepEqual(jsonLd.offers, {
+    "@type": "Offer",
+    price: "42.00",
+    priceCurrency: "EGP",
+    url: drugDeepLink(1002),
+  });
+  assert.equal("availability" in jsonLd.offers, false, "availability is never assumed");
+  assert.deepEqual(structuredDataProblems(jsonLd), []);
   assert.deepEqual(productJsonLdHasForbiddenKeys(jsonLd), []);
-  assert.equal("price_egp" in jsonLd, false);
+});
+
+test("an unpriced record is a MedicalWebPage about the medicine, not a Product", () => {
+  const jsonLd = buildMedicineJsonLd({
+    name_en: "Concor 5mg",
+    name_ar: "كونكور 5 مجم",
+    scientific_name: "Bisoprolol",
+    manufacturer: "Minapharm",
+    barcode: GTIN13,
+    canonical_id: 1002,
+  }) as MedicineReferenceJsonLd;
+
+  assert.ok(jsonLd);
+  assert.equal(jsonLd["@type"], "MedicalWebPage");
+  assert.equal(jsonLd.name, "Concor 5mg");
+  assert.equal(jsonLd.url, drugDeepLink(1002));
+  assert.equal("offers" in jsonLd, false);
+  assert.equal("price" in jsonLd, false);
+  assert.equal("manufacturer" in jsonLd, false);
+  const about = jsonLd.about;
+  assert.ok(about);
+  assert.equal(about["@type"], "MedicalEntity");
+  assert.equal(about.name, "Concor 5mg");
+  assert.deepEqual(about.alternateName, ["كونكور 5 مجم", "Bisoprolol"]);
+  assert.equal(about.identifier?.value, GTIN13);
+  assert.equal(about.identifier?.propertyID, "GTIN-13");
+  assert.deepEqual(structuredDataProblems(jsonLd), []);
+});
+
+test("a price without a page URL never becomes a Product", () => {
+  const jsonLd = buildMedicineJsonLd({ scientific_name: "Bisoprolol", price_egp: 42 });
+  assert.ok(jsonLd);
+  assert.equal(jsonLd["@type"], "MedicalWebPage");
   assert.equal("offers" in jsonLd, false);
 });
 
 test("empty or unknown fields are omitted and missing names yield no JSON-LD", () => {
-  assert.equal(buildProductJsonLd({}), null);
-  assert.equal(buildProductJsonLd({ name_en: "   ", barcode: "n/a" }), null);
+  assert.equal(buildMedicineJsonLd({}), null);
+  assert.equal(buildMedicineJsonLd({ name_en: "   ", barcode: "n/a" }), null);
 
-  const jsonLd = buildProductJsonLd({
+  const jsonLd = buildMedicineJsonLd({
     name_ar: "كونكور 5 مجم",
     name_en: "  ",
     description: "",
@@ -84,39 +137,39 @@ test("empty or unknown fields are omitted and missing names yield no JSON-LD", (
     manufacturer: null,
     barcode: "12345",
     id: "n~Concor 5",
-  });
+  }) as MedicineReferenceJsonLd;
   assert.ok(jsonLd);
   assert.equal(jsonLd.name, "كونكور 5 مجم");
-  assert.equal("alternateName" in jsonLd, false);
-  assert.equal("description" in jsonLd, false);
-  assert.equal("image" in jsonLd, false);
-  assert.equal("brand" in jsonLd, false);
-  assert.equal("manufacturer" in jsonLd, false);
-  assert.equal("gtin" in jsonLd, false);
-  assert.equal("gtin13" in jsonLd, false);
   assert.equal(jsonLd.url, drugDeepLink("n~Concor 5"));
-  assert.deepEqual(productJsonLdHasForbiddenKeys(jsonLd), []);
+  assert.equal("description" in jsonLd, false);
+  assert.equal("inLanguage" in jsonLd, false);
+  const about = jsonLd.about;
+  assert.ok(about);
+  assert.equal("alternateName" in about, false);
+  assert.equal("identifier" in about, false, "a 5-digit barcode is not a GTIN");
+  assert.deepEqual(structuredDataProblems(jsonLd), []);
 });
 
 test("visible name is preferred and scientific_name can be the only name", () => {
-  const titled = buildProductJsonLd({
+  const titled = buildMedicineJsonLd({
     name: "كونكور 5 مجم",
     name_en: "Concor 5mg",
     name_ar: "كونكور 5 مجم",
     canonical_id: 1002,
-  });
+    price_egp: 42,
+  }) as ProductJsonLd;
   assert.ok(titled);
   assert.equal(titled.name, "كونكور 5 مجم");
   assert.equal(titled.alternateName, "Concor 5mg");
 
-  const innOnly = buildProductJsonLd({ scientific_name: "Bisoprolol" });
+  const innOnly = buildMedicineJsonLd({ scientific_name: "Bisoprolol" }) as MedicineReferenceJsonLd;
   assert.ok(innOnly);
   assert.equal(innOnly.name, "Bisoprolol");
   assert.equal("url" in innOnly, false);
 });
 
 test("serializeJsonLd escapes </script> to prevent HTML injection", () => {
-  const jsonLd = buildProductJsonLd({
+  const jsonLd = buildMedicineJsonLd({
     name_en: 'Concor</script><script>alert(1)</script>',
     description: "a </script> note",
     canonical_id: 1,
@@ -140,15 +193,15 @@ test("absoluteProductImageUrl accepts only http(s) or site-relative paths", () =
   assert.equal(absoluteProductImageUrl(""), null);
 });
 
-test("medicine detail page wires Product JSON-LD and keeps the EDA registration label", () => {
+test("medicine detail page wires structured data and passes the price it shows", () => {
   assert.match(detail, /buildProductPageSeo/);
   assert.match(detail, /usePageSeo/);
   assert.match(detail, /productSeo/);
   assert.match(detail, /EDA registration/);
-  // A JSON-LD offers key is forbidden; a snake_case field such as supplier_offers: is not one. The guard keeps
-  // its teeth by requiring the key to start at a boundary, so a real offers: still fails here.
-  assert.doesNotMatch(detail, /(^|[^\w$])offers\s*:/m);
-  assert.doesNotMatch(detail, /"AggregateOffer"|"Offer"/);
+  // The offer must be the price the visitor sees on this page, not a number from somewhere else.
+  assert.match(detail, /price_egp: product\.price_egp/);
+  assert.doesNotMatch(detail, /"AggregateOffer"/);
+  assert.doesNotMatch(detail, /aggregateRating|ratingValue|reviewCount/);
   assert.match(routeSeo, /isProductDetailPath/);
   assert.match(routeSeo, /serializeJsonLd/);
 });
@@ -164,39 +217,62 @@ test("product detail paths are owned by the page, not the generic RouteSeo fallb
   assert.equal(isProductDetailPath("/"), false);
 });
 
-test("productJsonLdHasForbiddenKeys detects merchant-listing properties", () => {
+test("invented reviews and ratings are flagged; a real offer is not", () => {
   const hits = productJsonLdHasForbiddenKeys({
     "@context": "https://schema.org",
     "@type": "Product",
     name: "Concor 5mg",
     offers: {
-      "@type": "AggregateOffer",
-      price: "10",
+      "@type": "Offer",
+      price: "42.00",
       priceCurrency: "EGP",
-      availability: "https://schema.org/InStock",
-      shippingDetails: { "@type": "OfferShippingDetails" },
-      hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy" },
-      lowPrice: "8",
-      offerCount: 2,
+      url: drugDeepLink(1002),
     },
+    aggregateRating: { "@type": "AggregateRating", ratingValue: "4.8", reviewCount: "12" },
+    review: { "@type": "Review" },
   });
-  for (const key of [
-    "offers",
-    "AggregateOffer",
-    "price",
-    "priceCurrency",
-    "availability",
-    "shippingDetails",
-    "hasMerchantReturnPolicy",
-    "lowPrice",
-    "offerCount",
-  ]) {
+  for (const key of ["aggregateRating", "ratingValue", "reviewCount", "review"]) {
     assert.ok(hits.includes(key), `expected to flag ${key}, got ${hits.join(",")}`);
   }
-  assert.deepEqual(productJsonLdHasForbiddenKeys(buildProductJsonLd({ name_en: "Concor 5mg", canonical_id: 1002 })), []);
+  assert.equal(hits.includes("offers"), false, "an Offer is now the point of a priced block");
+  assert.equal(hits.includes("price"), false);
+
+  assert.deepEqual(productJsonLdHasForbiddenKeys(buildMedicineJsonLd({ name_en: "Concor 5mg", canonical_id: 1002 })), []);
 });
 
-test("hidden or unpublished products are noindexed and omit Product JSON-LD", () => {
+test("structuredDataProblems enforces the Product offer rule and nothing invented", () => {
+  // A Product block with no offer is exactly the Search Console error being fixed.
+  assert.ok(
+    structuredDataProblems({ "@type": "Product", name: "Concor 5mg" }).includes("Product without offers"),
+  );
+  // An offer on a non-Product type is a claim the page cannot back.
+  assert.ok(
+    structuredDataProblems({
+      "@type": "MedicalWebPage",
+      name: "Concor 5mg",
+      offers: { "@type": "Offer", price: "42.00", priceCurrency: "EGP", url: drugDeepLink(1002) },
+    }).some((problem) => problem.includes("with offers")),
+  );
+  // A complete offer passes.
+  assert.deepEqual(
+    structuredDataProblems({
+      "@type": "Product",
+      name: "Concor 5mg",
+      offers: { "@type": "Offer", price: "42.00", priceCurrency: "EGP", url: drugDeepLink(1002) },
+    }),
+    [],
+  );
+  // Missing or wrong pieces of an offer are caught.
+  assert.ok(
+    structuredDataProblems({
+      "@type": "Product",
+      name: "Concor 5mg",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", url: "/drug/1002" },
+    }).length >= 3,
+  );
+});
+
+test("hidden or unpublished products are noindexed and omit JSON-LD", () => {
   const record = {
     name_en: "Concor 5mg",
     name_ar: "كونكور 5 مجم",
@@ -234,7 +310,7 @@ test("hidden or unpublished products are noindexed and omit Product JSON-LD", ()
     product: { id: "med_1002", canonical_id: 1002, barcode: GTIN13 },
     visibleName: "med_1002",
   });
-  assert.equal(nameless.jsonLd, null, "internal ids must not become Product.name");
+  assert.equal(nameless.jsonLd, null, "internal ids must not become the block's name");
 
   const live = buildProductPageSeo({
     product: record,
@@ -243,9 +319,24 @@ test("hidden or unpublished products are noindexed and omit Product JSON-LD", ()
   assert.ok(live.jsonLd);
   assert.equal(live.jsonLd?.name, "كونكور 5 مجم");
   assert.equal(live.robots.startsWith("index,"), true);
-  assert.deepEqual(productJsonLdHasForbiddenKeys(live.jsonLd), []);
+  assert.deepEqual(structuredDataProblems(live.jsonLd), []);
 });
 
+test("a product page with a price carries an offer for that same page", () => {
+  const seo = buildProductPageSeo({
+    product: {
+      name_en: "Concor 5mg",
+      canonical_id: 1002,
+      price_egp: 42,
+    },
+    visibleName: "Concor 5mg",
+  }) as { jsonLd: ProductJsonLd };
+  assert.equal(seo.jsonLd["@type"], "Product");
+  assert.equal(seo.jsonLd.offers.price, "42.00");
+  assert.equal(seo.jsonLd.offers.priceCurrency, "EGP");
+  assert.equal(seo.jsonLd.offers.url, drugDeepLink(1002));
+  assert.deepEqual(structuredDataProblems(seo.jsonLd), []);
+});
 
 test("live Maran Assa 90001 canonical and JSON-LD URLs stay live-keyed, not /drug/90001", () => {
   const seo = buildProductPageSeo({

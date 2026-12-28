@@ -45,8 +45,8 @@ import path from "node:path";
 import { liveExclusionReason } from "../apps/web/src/lib/catalog-visibility-policy.mjs";
 import {
   buildProductPageSeo,
-  productJsonLdHasForbiddenKeys,
   serializeJsonLd,
+  structuredDataProblems,
 } from "../apps/web/src/lib/product-jsonld.ts";
 import {
   alternativesShellSeo,
@@ -646,9 +646,10 @@ export function applySeoShell(templateHtml, seo) {
   }
 
   if (seo.jsonLd) {
-    const forbidden = productJsonLdHasForbiddenKeys(seo.jsonLd);
-    if (forbidden.length) {
-      throw new Error(`Refusing to emit forbidden structured-data keys: ${forbidden.join(", ")}`);
+    // Reviews, ratings, and a Product block without a complete offer are what Google rejects.
+    const problems = structuredDataProblems(seo.jsonLd);
+    if (problems.length) {
+      throw new Error(`Refusing to emit invalid structured data: ${problems.join(", ")}`);
     }
     tags.push(
       `<script type="application/ld+json" data-route-seo="true">${serializeJsonLd(seo.jsonLd)}</script>`,

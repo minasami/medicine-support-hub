@@ -6,14 +6,11 @@
  */
 import {
   absoluteProductImageUrl,
-  buildProductJsonLd,
   PRODUCT_INDEX_ROBOTS,
   PRODUCT_NOINDEX_ROBOTS,
   PRODUCT_UNAVAILABLE_ROBOTS,
-  type ProductJsonLd,
-  type ProductJsonLdSource,
 } from "./product-jsonld.ts";
-import { canonicalPublicUrl } from "./public-site.ts";
+import { canonicalPublicUrl, drugDeepLink } from "./public-site.ts";
 import { isClinicallyEligible } from "./clinical-classification.ts";
 
 export const MIN_ALTERNATIVES = 2;
@@ -329,11 +326,21 @@ export function listedAlternativeProducts(
   return [subject, ...groups.flatMap((group) => group.items)];
 }
 
-function productNode(record: AlternativeRecord): ProductJsonLd | null {
-  const jsonLd = buildProductJsonLd(record as ProductJsonLdSource);
-  if (!jsonLd) return null;
-  const { ["@context"]: _context, ...node } = jsonLd;
-  return node as ProductJsonLd;
+/**
+ * One listed medicine, as a plain list entry. These records carry no price and no page of their
+ * own in this context, so they are not marked up as Product: a Product without an offer is the
+ * error this page used to contribute to.
+ */
+function listItemNode(record: AlternativeRecord, position: number): Record<string, unknown> | null {
+  const name = alternativesDisplayName(record);
+  const id = canonicalMedicineId(record);
+  if (!name || id == null) return null;
+  return {
+    "@type": "ListItem",
+    position,
+    name,
+    url: drugDeepLink(id),
+  };
 }
 
 export function buildAlternativesJsonLd(
@@ -347,13 +354,9 @@ export function buildAlternativesJsonLd(
   const path = medicineAlternativesPath(id);
   const elements = [];
   for (const record of listedAlternativeProducts(subject, alternatives)) {
-    const item = productNode(record);
+    const item = listItemNode(record, elements.length + 1);
     if (!item) continue;
-    elements.push({
-      "@type": "ListItem",
-      position: elements.length + 1,
-      item,
-    });
+    elements.push(item);
   }
   if (elements.length < MIN_ALTERNATIVES + 1) return null;
   return {
