@@ -64,3 +64,11 @@ customHeaders:
     headers:
       - key: Cache-Control
         value: 'public, max-age=300, s-maxage=300'
+  # The agentic site at /agents is meant to be read by other origins: its manifest, network file
+  # and links.json are fetched cross-origin by design (that is what makes it an agentic site at
+  # all). Without this header a browser on another site cannot read them, and the organizers'
+  # conformance check fails M2 and N2 for exactly that reason.
+  - pattern: '/agents/**'
+    headers:
+      - key: Access-Control-Allow-Origin
+        value: '*'
