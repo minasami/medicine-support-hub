@@ -62,7 +62,7 @@ export const EMERGENCY_RULES = [
  */
 export const SPA_CATCH_ALL = {
   source:
-    "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|xml|webmanifest|html|wasm|br)$)([^.]+$)/>",
+    "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|xml|webmanifest|html|wasm|mjs|br)$)([^.]+$)/>",
   target: "/index.html",
   status: "200",
 };
