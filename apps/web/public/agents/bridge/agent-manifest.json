@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "meds_hub_catalog"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

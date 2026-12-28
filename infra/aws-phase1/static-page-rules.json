@@ -20,6 +20,16 @@
     "status": "200"
   },
   {
+    "source": "/agents",
+    "target": "/agents/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/agents/",
+    "target": "/agents/index.html",
+    "status": "200"
+  },
+  {
     "source": "/brand",
     "target": "/brand/index.html",
     "status": "200"

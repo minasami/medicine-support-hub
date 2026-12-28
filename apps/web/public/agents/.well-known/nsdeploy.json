@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "meds_hub_catalog",
+      "front_man": "meds_hub_assistant",
+      "aliases": [
+        "meds_hub_catalog",
+        "meds_hub_assistant"
+      ],
+      "url": "meds_hub_catalog"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
