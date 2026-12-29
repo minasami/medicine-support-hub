@@ -1,0 +1,195 @@
+#!/usr/bin/env node
+/**
+ * Builds the SQL for one of the catalogue repair plans in scripts/medicine-pages/data/.
+ *
+ * Every plan row carries a `current_value` that is a PRECONDITION, not a description: the plans were
+ * built from a catalogue snapshot, and the catalogue changes underneath them. The generated statement
+ * therefore reads the live document and refuses the write unless the field still holds exactly that
+ * value. Rows that do not match are skipped, never forced, and the statement raises unless every row
+ * whose precondition held ends up holding its proposed value.
+ *
+ * One field per row, except a row that names several fields (the Evralicare row, whose two name
+ * columns are transposed): those are written together in one jsonb_set chain, or not at all.
+ *
+ * Usage:
+ *   node scripts/medicine-pages/build-catalogue-repair-migration.mjs \
+ *     --plan scripts/medicine-pages/data/catalogue-repair-plan-1-published-strength.json \
+ *     [--stage corrections|takedowns|all] [--out /tmp/generated.sql] [--summary /tmp/generated-summary.json]
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+const args = process.argv.slice(2);
+const flag = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : fallback;
+};
+
+const PLAN = path.resolve(flag("plan", ""));
+const STAGE = flag("stage", "all");
+const OUT = flag("out", "/tmp/generated.sql");
+const SUMMARY = flag("summary", "/tmp/generated-summary.json");
+
+// The only columns this generator will ever write. A plan naming anything else is refused here, before
+// it can reach the database.
+const WRITABLE = new Set(["egyptdwa_source_url", "name_en", "name_ar"]);
+
+if (!flag("plan", "")) throw new Error("--plan is required");
+
+const plan = JSON.parse(readFileSync(PLAN, "utf8"));
+const all = plan.actions;
+if (!Array.isArray(all) || !all.length) throw new Error("plan has no actions");
+
+const wanted = all.filter((a) => {
+  if (STAGE === "all") return true;
+  if (STAGE === "corrections") return a.action === "CORRECT_CITATION";
+  if (STAGE === "takedowns") return a.action === "TAKE_DOWN_CLEAR_CITATION";
+  throw new Error(`unknown --stage ${STAGE}`);
+});
+if (!wanted.length) throw new Error(`stage ${STAGE} selects no rows from ${path.basename(PLAN)}`);
+
+/** One {field, current_value, proposed_value} per row; a row may name several fields. */
+function fieldsOf(action) {
+  if (Array.isArray(action.fields)) return action.fields;
+  return [{ field: action.field, current_value: action.current_value, proposed_value: action.proposed_value }];
+}
+
+const lit = (v) => (v === null || v === undefined ? "NULL" : `'${String(v).replace(/'/g, "''")}'`);
+const jlit = (v) => (v === null || v === undefined ? `'null'::jsonb` : `to_jsonb(${lit(v)}::text)`);
+
+const rows = [];
+const groups = new Map(); // canonical_id -> [{field, current, proposed}]
+const seen = new Set();
+for (const action of wanted) {
+  const cid = Number(action.canonical_id);
+  if (!Number.isInteger(cid) || cid <= 0) throw new Error(`bad canonical id: ${action.canonical_id}`);
+  if (groups.has(cid)) throw new Error(`duplicate canonical id in plan: ${cid}`);
+  const fields = fieldsOf(action);
+  for (const f of fields) {
+    if (!WRITABLE.has(f.field)) throw new Error(`refusing to write field ${f.field} (row ${cid})`);
+    if (f.proposed_value === f.current_value) throw new Error(`row ${cid} proposes no change to ${f.field}`);
+    rows.push([cid, f.field, f.current_value, f.proposed_value]);
+  }
+  groups.set(cid, fields);
+  seen.add(cid);
+}
+
+const values = rows
+  .map(([cid, field, cur, prop]) => `    (${cid}, ${lit(field)}, ${lit(cur)}, ${lit(prop)})`)
+  .join(",\n");
+
+// Multi-field rows: both fields in one SET, so a half-write cannot leave Arabic in both columns.
+const multiField = [...groups.entries()].filter(([, fields]) => fields.length > 1);
+const multiBlocks = multiField
+  .map(([cid, fields]) => {
+    const setChain = fields.reduce(
+      (expr, f) => `jsonb_set(${expr}, '{${f.field}}', ${jlit(f.proposed_value)}, true)`,
+      "m.doc",
+    );
+    const conditions = fields
+      .map((f) => `       AND (m.doc->>${lit(f.field)}) IS NOT DISTINCT FROM ${lit(f.current_value)}`)
+      .join("\n");
+    const fieldsList = fields.map((f) => `'${f.field}'`).join(", ");
+    return `  -- row ${cid}: ${fieldsList} written together or not at all
+  UPDATE catalog."medicines" m
+     SET doc = ${setChain}
+   WHERE m.doc->>'canonical_id' = '${cid}'
+     AND '${cid}'::bigint NOT IN (SELECT canonical_id FROM _repair_skip)
+${conditions};`;
+  })
+  .join("\n\n");
+
+const byClass = wanted.reduce((acc, a) => {
+  const k = a.action ?? "CORRECT_FIELD";
+  acc[k] = (acc[k] ?? 0) + 1;
+  return acc;
+}, {});
+
+const sql = `-- Catalogue repair: ${plan.plan_id} (stage: ${STAGE}) - ${wanted.length} row(s), ${rows.length} field(s).
+-- Generated by scripts/medicine-pages/build-catalogue-repair-migration.mjs from
+-- ${path.relative(process.cwd(), PLAN)}. One column per row, and only where the live document still
+-- holds the planned current value: the precondition is in the WHERE clause, so a row that moved since
+-- the plan was built is left exactly as it is.
+DO $repair$
+DECLARE
+  v_skipped integer := 0;
+  v_expected integer := 0;
+  v_ok integer := 0;
+  v_touched integer := 0;
+  r record;
+BEGIN
+  CREATE TEMP TABLE _repair_plan (
+    canonical_id bigint NOT NULL,
+    field text NOT NULL,
+    current_value text,
+    proposed_value text
+  ) ON COMMIT DROP;
+
+  INSERT INTO _repair_plan (canonical_id, field, current_value, proposed_value) VALUES
+${values};
+
+  -- A row is skipped when its document is gone, or when any field it names no longer holds the value
+  -- the plan was built against. Skipped rows are reported below and never written.
+  CREATE TEMP TABLE _repair_skip ON COMMIT DROP AS
+  SELECT DISTINCT p.canonical_id
+    FROM _repair_plan p
+    LEFT JOIN catalog."medicines" m ON m.doc->>'canonical_id' = p.canonical_id::text
+   WHERE m.doc IS NULL
+      OR (m.doc->>p.field) IS DISTINCT FROM p.current_value;
+
+  SELECT count(*) INTO v_skipped FROM _repair_skip;
+
+  FOR r IN
+    SELECT p.canonical_id, p.field, p.current_value, m.doc->>p.field AS live
+      FROM _repair_plan p
+      LEFT JOIN catalog."medicines" m ON m.doc->>'canonical_id' = p.canonical_id::text
+     WHERE p.canonical_id IN (SELECT canonical_id FROM _repair_skip)
+     ORDER BY p.canonical_id, p.field
+  LOOP
+    RAISE NOTICE 'skipped % %: live=%, planned=%',
+      r.canonical_id, r.field, coalesce(r.live, '<no document>'), coalesce(r.current_value, '<null>');
+  END LOOP;
+
+  -- One field per row, only where the precondition holds.
+  UPDATE catalog."medicines" m
+     SET doc = jsonb_set(m.doc, ARRAY[p.field],
+                CASE WHEN p.proposed_value IS NULL THEN 'null'::jsonb ELSE to_jsonb(p.proposed_value) END,
+                true)
+    FROM _repair_plan p
+   WHERE p.canonical_id NOT IN (SELECT canonical_id FROM _repair_skip)
+     AND (SELECT count(*) FROM _repair_plan q WHERE q.canonical_id = p.canonical_id) = 1
+     AND m.doc->>'canonical_id' = p.canonical_id::text
+     AND (m.doc->>p.field) IS NOT DISTINCT FROM p.current_value;
+  GET DIAGNOSTICS v_touched = ROW_COUNT;
+${multiBlocks ? "\n" + multiBlocks + "\n" : ""}
+  SELECT count(*) INTO v_expected
+    FROM _repair_plan p
+   WHERE p.canonical_id NOT IN (SELECT canonical_id FROM _repair_skip);
+
+  SELECT count(*) INTO v_ok
+    FROM _repair_plan p
+    JOIN catalog."medicines" m ON m.doc->>'canonical_id' = p.canonical_id::text
+   WHERE p.canonical_id NOT IN (SELECT canonical_id FROM _repair_skip)
+     AND (m.doc->>p.field) IS NOT DISTINCT FROM p.proposed_value;
+
+  RAISE NOTICE '% rows written this run; % of % planned fields hold their proposed value; % row(s) skipped',
+    v_touched, v_ok, v_expected, v_skipped;
+
+  IF v_ok <> v_expected THEN
+    RAISE EXCEPTION 'catalogue repair postcondition failed: % of % planned fields hold their proposed value (% rows skipped)', v_ok, v_expected, v_skipped;
+  END IF;
+END
+$repair$;
+`;
+
+writeFileSync(OUT, sql);
+writeFileSync(
+  SUMMARY,
+  JSON.stringify(
+    { plan: plan.plan_id, stage: STAGE, total: wanted.length, by_class: byClass, eligible: rows.length, not_eligible: 0 },
+    null,
+    2,
+  ),
+);
+console.log(`wrote ${OUT}: ${wanted.length} rows, ${rows.length} fields, ${(sql.length / 1024).toFixed(0)} KiB`);
+console.log(JSON.stringify({ plan: plan.plan_id, stage: STAGE, rows: wanted.length, fields: rows.length, by_class: byClass }));

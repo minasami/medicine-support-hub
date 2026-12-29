@@ -1,0 +1,57 @@
+{
+ "generated_at": "2026-12-29T12:59+02:00",
+ "generated_by": "task agent (Arabic-name catalogue repair)",
+ "target": {
+  "system": "RDS catalog table catalog.\"medicines\" (doc jsonb), the store the public catalogue API serves and the site reads. Written only by the migrate-db workflow through meds-hub-migrate.",
+  "database": "medicine_support_hub",
+  "collection": "medicines",
+  "row_key": "doc->>'canonical_id'",
+  "document_id": "the live $id from the catalogue API; canonical_id is what the migration matches on",
+  "note": "The plans were first written against Appwrite. The repo's APPWRITE_API_KEY is blocked for document reads (403 general_resource_blocked on every row, 2026-12-27 run 52078815916), and the Appwrite->RDS sync (SyncSchedule) ships DISABLED, so the live catalogue is RDS and the migration runner is the write path that works. Plan 3's document ids were synthesised as med_<canonical_id>; 285 catalogue rows carry Appwrite-generated ids instead, so every plan 3 id was wrong. They are corrected here from the 2026-12-29 export."
+ },
+ "rules": {
+  "touch_only_the_named_field": true,
+  "never_change_prices": true,
+  "never_change_schema": true,
+  "skip_if_document_missing_or_value_already_equals_proposed": true
+ },
+ "plan_id": "evralicare-transposed-row-v1",
+ "summary": "Row 47641 has its two name columns transposed: Arabic sits in name_en and the English name sits in name_ar. Both fields are corrected from cited sources in one action.",
+ "counts": {
+  "total": 1
+ },
+ "actions": [
+  {
+   "canonical_id": 47641,
+   "document_id": "med_47641",
+   "action": "CORRECT_TWO_FIELDS",
+   "fields": [
+    {
+     "field": "name_en",
+     "current_value": "افراليكير 5 مج 30 قرص F.O.C",
+     "proposed_value": "EVRALICARE 5 MG 30 TAB F.O.C",
+     "source_url": "https://myhealthbox.eu/en/evralicare-5-mg/7712281",
+     "source_note": "EDA-derived record: Evralicare 5 mg, everolimus, Eva Pharma, 30 tablets"
+    },
+    {
+     "field": "name_ar",
+     "current_value": "‫EVRALICARE 5 MG 30 TAB F.O.C‬",
+     "proposed_value": "ايفراليكير 5 مجم 30 قرص F.O.C",
+     "source_url": "https://www.dawaagate.com/medicine/evralicare-5-mg-30-tabs",
+     "source_note": "Arabic trade name ايفراليكير 5 مجم 30 قرص; the F.O.C pack marker kept from the row itself"
+    }
+   ],
+   "row_name_en": "افراليكير 5 مج 30 قرص F.O.C",
+   "row_name_ar": "‫EVRALICARE 5 MG 30 TAB F.O.C‬",
+   "row_barcode": "M29010",
+   "row_price": 1,
+   "why": "the row's name_ar holds Latin text and its name_en holds Arabic; every other row in the same set has Arabic correctly in name_ar",
+   "read_back": "name_en starts with EVRALICARE and contains no Arabic; name_ar contains Arabic and no Latin letters"
+  }
+ ],
+ "executor_notes": [
+  "One document, two fields, one transaction of intent: write both or neither. A half-write leaves the row with Arabic in both columns.",
+  "Do not touch current_price_egp: it reads 1 EGP and is wrong, but prices are out of scope for this plan."
+ ],
+ "document_ids_corrected": 0
+}
