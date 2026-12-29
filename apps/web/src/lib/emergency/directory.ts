@@ -105,7 +105,7 @@ export const DIRECTORY: DirectoryEntry[] = [
     evidenceUrl: "https://www.asu.edu.eg/ar/pstd/52/page",
     noteAr: "الصفحة تطبع أرقامها بدون مقدمة القاهرة 02؛ أضفناها ليصل الرقم من المحمول، ولم نغيّر أي رقم آخر.",
     noteEn: "The page prints its numbers without Cairo's 02 prefix; we added it so the number connects from a mobile, and changed nothing else.",
-    alsoPublished: ["02 2683 1417", "02 2683 1474", "02 2434 6744", "0105 013 6039"],
+    alsoPublished: ["02 2683 1417", "02 2683 1474", "0105 013 6039"],
     governorateId: "cairo",
     placeAr: "القاهرة — العباسية",
     placeEn: "Cairo — Abbassia",

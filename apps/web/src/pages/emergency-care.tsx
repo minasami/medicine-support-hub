@@ -51,7 +51,14 @@ function HotlineCard({ entry }: { entry: DirectoryEntry }) {
       ) : null}
       {entry.alsoPublished?.length ? (
         <p dir="ltr" className="mt-1 text-start text-xs tabular-nums text-muted-foreground">
-          {entry.alsoPublished.join(" · ")}
+          {entry.alsoPublished.map((number, index) => (
+            <span key={number}>
+              {index > 0 ? " · " : null}
+              <a href={telHref(number)} className="text-inherit no-underline">
+                {number}
+              </a>
+            </span>
+          ))}
         </p>
       ) : null}
       {entry.evidenceUrl ? (
