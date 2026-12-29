@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-28T22:23:04.468Z",
+  "generated_at": "2026-12-29T11:10:06.236Z",
   "policy_version": 1,
   "counts": {
-    "listings": 115,
+    "listings": 114,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
     "stale_dropped": 99,
     "by_category": {
-      "pharmacy_adjacent": 48,
+      "pharmacy_adjacent": 47,
       "other": 53,
       "pharmacy": 14
     }
@@ -71,7 +71,7 @@
       "employer": "Macro Group",
       "status": "ok",
       "reason": null,
-      "count": 33,
+      "count": 32,
       "stale_dropped": 0,
       "robots": {
         "url": "https://career.macro-egy.com/robots.txt",
@@ -1028,21 +1028,6 @@
       "category": "other",
       "url": "https://purexhc.zohorecruit.com/jobs/Careers/797688000002732081",
       "first_seen": "2026-12-16"
-    },
-    {
-      "id": "macro-group:8611752",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative",
-      "location": "New Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-10-25",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8611752-medical-representative",
-      "first_seen": "2026-12-17"
     },
     {
       "id": "macro-group:8611751",
