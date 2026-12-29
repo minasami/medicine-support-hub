@@ -60,6 +60,10 @@ import {
   companyPublicPath,
   companyStoredPath,
 } from "../apps/web/src/lib/seo-entities.ts";
+import {
+  EMERGENCY_HUB_DESCRIPTION_AR,
+  EMERGENCY_HUB_TITLE_AR,
+} from "../apps/web/src/lib/emergency/governorate-pages.ts";
 import { absolutePublicAssetUrl, canonicalPublicUrl } from "../apps/web/src/lib/public-site.ts";
 
 export const SITE_ORIGIN = "https://medicinesupport.app";
@@ -276,10 +280,12 @@ export const STATIC_ROUTE_SEO = {
       "Ask licensed providers about medicine availability. MedS Hub does not sell or dispense medicines; any sale happens only at a licensed pharmacy.",
   },
 
+  // Arabic on purpose: this is the page people reach by typing the question in Arabic, and the
+  // document they land on is Arabic. The single source of these strings is
+  // apps/web/src/lib/emergency/governorate-pages.ts, which also builds the page's structured data.
   "/emergency": {
-    title: "Emergency and Poisoning | MedS Hub",
-    description:
-      "Official emergency numbers and sources. Every number comes from the organisation's own page, with the date it was last checked.",
+    title: EMERGENCY_HUB_TITLE_AR,
+    description: EMERGENCY_HUB_DESCRIPTION_AR,
   },
   "/about": {
     title: "About MedS Hub",
@@ -591,6 +597,9 @@ export function applySeoShell(templateHtml, seo) {
       ? null
       : absoluteUrl(seo.canonicalPath ? normalizePublicPath(seo.canonicalPath) : pathname);
   const ogType = type === "product" ? "product" : type === "article" ? "article" : "website";
+  // The page's own language, when the caller knows it. Everywhere else the site is English-titled;
+  // the Arabic pages (the emergency directory) say so here too.
+  const ogLocale = String(seo.locale || "en_US");
   const twitterCard = seo.image ? "summary_large_image" : "summary";
 
   let html = absolutizeRootAssets(templateHtml);
@@ -628,7 +637,7 @@ export function applySeoShell(templateHtml, seo) {
     `<meta property="og:description" content="${escapeAttribute(description)}" />`,
     ...(canonical ? [`<meta property="og:url" content="${escapeAttribute(canonical)}" />`] : []),
     `<meta property="og:image" content="${escapeAttribute(image)}" />`,
-    `<meta property="og:locale" content="en_US" />`,
+    `<meta property="og:locale" content="${escapeAttribute(ogLocale)}" />`,
     `<meta name="twitter:card" content="${escapeAttribute(twitterCard)}" />`,
     `<meta name="twitter:title" content="${escapeAttribute(title)}" />`,
     `<meta name="twitter:description" content="${escapeAttribute(description)}" />`,

@@ -2,11 +2,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { applySeoShell, SITE_ORIGIN, staticSeoForPath } from "./seo-prerender.mjs";
+import { applySeoShell, SITE_ORIGIN } from "./seo-prerender.mjs";
 import {
+  EMERGENCY_HUB_DESCRIPTION_AR,
   EMERGENCY_HUB_PATH,
+  EMERGENCY_HUB_TITLE_AR,
   GOVERNORATE_PAGES,
   arabicDate,
+  emergencyHubJsonLd,
   emergencyMachineData,
   governorateLinks,
   governorateNote,
@@ -280,8 +283,24 @@ async function writeShell(relativePath, seo, block, options = {}) {
 
 const written = [];
 
+// The hub is the page people reach by typing the question in Arabic ("أرقام الطوارئ", "رقم مركز
+// السموم"), so it carries an Arabic title, description and structured data over its Arabic body,
+// and declares Arabic as the document's language. Its English name lives in the structured data.
 written.push(
-  await writeShell("emergency", staticSeoForPath(EMERGENCY_HUB_PATH), staticHubBlock()),
+  await writeShell(
+    "emergency",
+    {
+      path: EMERGENCY_HUB_PATH,
+      title: EMERGENCY_HUB_TITLE_AR,
+      description: EMERGENCY_HUB_DESCRIPTION_AR,
+      robots: "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1",
+      canonicalPath: EMERGENCY_HUB_PATH,
+      locale: "ar_EG",
+      jsonLd: emergencyHubJsonLd(),
+    },
+    staticHubBlock(),
+    { lang: "ar" },
+  ),
 );
 
 // /poisoning is an alias of the hub in the router. It gets its own document for the same reason the
@@ -292,14 +311,16 @@ written.push(
     "poisoning",
     {
       path: "/poisoning",
-      title: staticSeoForPath(EMERGENCY_HUB_PATH).title,
-      description: staticSeoForPath(EMERGENCY_HUB_PATH).description,
+      title: EMERGENCY_HUB_TITLE_AR,
+      description: EMERGENCY_HUB_DESCRIPTION_AR,
       type: "website",
       robots: "noindex,follow",
       canonicalPath: EMERGENCY_HUB_PATH,
+      locale: "ar_EG",
       jsonLd: null,
     },
     staticHubBlock(),
+    { lang: "ar" },
   ),
 );
 
@@ -314,6 +335,7 @@ for (const page of GOVERNORATE_PAGES) {
         type: "article",
         robots: "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1",
         canonicalPath: page.path,
+        locale: "ar_EG",
         jsonLd: page.jsonLd,
       },
       staticGovernorateBlock(page.governorateId),

@@ -289,6 +289,95 @@ export function governorateJsonLd(governorateId: string): Record<string, unknown
   return { "@context": "https://schema.org", "@graph": graph };
 }
 
+/**
+ * The hub's own title, description and structured data.
+ *
+ * The hub is an Arabic page: its static document, its heading and every number on it are Arabic, and
+ * the person looking for it types Arabic ("أرقام الطوارئ", "رقم مركز السموم"). So its head is Arabic
+ * too. An English title over an Arabic body is the one combination that matches neither query, and it
+ * is what this page carried until now. The English name stays as `alternateName` in the structured
+ * data, for anything that reads it rather than the title.
+ */
+export const EMERGENCY_HUB_TITLE_AR = "أرقام الطوارئ ومراكز السموم في مصر — MedS Hub";
+
+export const EMERGENCY_HUB_DESCRIPTION_AR = `الإسعاف 123 يعمل في كل محافظات مصر، وأرقام مراكز السموم الرسمية في القاهرة، وصفحة لكل محافظة بأرقامها ومصادرها. كل رقم مأخوذ من صفحة الجهة نفسها، آخر تحقق ${arabicDate(
+  DIRECTORY_CHECKED_ON,
+)}.`;
+
+/**
+ * Structured data for the hub: the page, the ambulance service that covers the whole country, the
+ * centres whose numbers the hub itself prints, and a link to every governorate page. Same rules as
+ * `governorateJsonLd`: no clinical claim, no offer, no price, and the check date carried as both
+ * `lastReviewed` and the date the page prints.
+ */
+export function emergencyHubJsonLd(): Record<string, unknown> {
+  const url = `https://medshub.tech${EMERGENCY_HUB_PATH}`;
+  const cairo = GOVERNORATE_BY_ID.get("cairo");
+  if (!cairo) throw new Error("Unknown governorate: cairo");
+  const numbers = poisonHotlinesForGovernorate("cairo");
+  const ambulance = HOTLINES.find((entry) => entry.id === "ambulance-123");
+  const pages = governorateLinks();
+
+  const graph: Record<string, unknown>[] = [
+    {
+      "@type": "WebSite",
+      "@id": "https://medshub.tech/#website",
+      name: "MedS Hub",
+      url: "https://medshub.tech/",
+    },
+    {
+      "@type": "MedicalWebPage",
+      "@id": `${url}#webpage`,
+      url,
+      name: "الطوارئ والتسمم — أرقام رسمية ومصادر",
+      alternateName: "Emergency and poisoning — official numbers and sources",
+      inLanguage: "ar",
+      isPartOf: { "@id": "https://medshub.tech/#website" },
+      lastReviewed: DIRECTORY_CHECKED_ON,
+      dateModified: DIRECTORY_CHECKED_ON,
+      about: { "@type": "Country", name: "مصر", alternateName: "Egypt" },
+      significantLink: [
+        ...pages.map((page) => `https://medshub.tech${page.path}`),
+        ...numbers.map((entry) => entry.url),
+      ],
+      citation: numbers.map((entry) => entry.evidenceUrl || entry.url),
+    },
+  ];
+
+  if (ambulance) {
+    graph.push({
+      "@type": "EmergencyService",
+      "@id": `${ambulance.url}#ambulance`,
+      name: ambulance.orgAr,
+      alternateName: ambulance.orgEn,
+      telephone: ambulance.display || ambulance.dial,
+      url: ambulance.url,
+      areaServed: { "@type": "Country", name: "مصر", alternateName: "Egypt" },
+      availableLanguage: ["ar", "en"],
+    });
+  }
+
+  for (const entry of numbers) {
+    graph.push({
+      "@type": "MedicalOrganization",
+      "@id": `${entry.evidenceUrl || entry.url}#centre`,
+      name: entry.orgAr,
+      alternateName: entry.orgEn,
+      telephone: entry.display || entry.dial,
+      url: entry.evidenceUrl || entry.url,
+      sameAs: [entry.evidenceUrl || entry.url],
+      address: postalAddress(entry, cairo),
+      areaServed: [
+        { "@type": "Country", name: "مصر", alternateName: "Egypt" },
+      ],
+      availableLanguage: ["ar"],
+      isPartOf: { "@id": "https://medshub.tech/#website" },
+    });
+  }
+
+  return { "@context": "https://schema.org", "@graph": graph };
+}
+
 export function governoratePageSeo(governorateId: string): GovernoratePageSeo | null {
   const governorate = GOVERNORATE_BY_ID.get(governorateId);
   if (!governorate) return null;
