@@ -2,6 +2,7 @@ import { Link, useRoute } from "wouter";
 import { ArrowLeft, ExternalLink, Info, Phone, ShieldCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
+import EmergencyCopy from "@/components/emergency/emergency-copy";
 import { EMERGENCY_DISCLAIMER, PAGE_COPY } from "@/lib/emergency/content";
 import { DIRECTORY_CHECKED_ON, hostOf, telHref, type DirectoryEntry } from "@/lib/emergency/directory";
 import {
@@ -144,14 +145,16 @@ export default function EmergencyGovernoratePage() {
         <h1 className="text-2xl font-bold">
           {t(`Poison and emergency numbers in ${governorate.en}`, `أرقام السموم والطوارئ في ${governorate.ar}`)}
         </h1>
-        <p className="text-sm leading-relaxed text-muted-foreground">{t(note.en, note.ar)}</p>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          <EmergencyCopy text={t(note.en, note.ar)} />
+        </p>
       </header>
 
       {/* Only rendered when the service worker answered with the copy saved on this device. */}
       <OfflineCopyBanner />
 
       <p role="note" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium leading-relaxed text-red-900">
-        {t(EMERGENCY_DISCLAIMER.en, EMERGENCY_DISCLAIMER.ar)}
+        <EmergencyCopy text={t(EMERGENCY_DISCLAIMER.en, EMERGENCY_DISCLAIMER.ar)} />
       </p>
 
       <a
@@ -211,7 +214,9 @@ export default function EmergencyGovernoratePage() {
               </li>
             ))}
           </ul>
-          <p className="text-xs leading-relaxed text-muted-foreground">{t(PAGE_COPY.noNumberNoteEn, PAGE_COPY.noNumberNoteAr)}</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            <EmergencyCopy text={t(PAGE_COPY.noNumberNoteEn, PAGE_COPY.noNumberNoteAr)} />
+          </p>
         </section>
       ) : null}
 
@@ -219,7 +224,7 @@ export default function EmergencyGovernoratePage() {
         <CardContent className="space-y-2 p-3 text-xs leading-relaxed text-muted-foreground sm:p-4">
           <p className="flex items-start gap-2">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            {t(PAGE_COPY.footerEn, PAGE_COPY.footerAr)}
+            <EmergencyCopy text={t(PAGE_COPY.footerEn, PAGE_COPY.footerAr)} />
           </p>
           <OfflineAvailabilityNote />
           <p className="flex items-start gap-2">

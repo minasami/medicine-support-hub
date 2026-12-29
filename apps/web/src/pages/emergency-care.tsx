@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { ArrowLeft, ExternalLink, Info, Phone, ShieldCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/lib/i18n";
+import EmergencyCopy from "@/components/emergency/emergency-copy";
 import { EMERGENCY_DISCLAIMER, PAGE_COPY } from "@/lib/emergency/content";
 import EmergencyRouter from "@/components/emergency/emergency-router";
 import GovernorateCard from "@/components/emergency/governorate-card";
@@ -175,7 +176,7 @@ export default function EmergencyCarePage() {
       <OfflineCopyBanner />
 
       <p role="note" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium leading-relaxed text-red-900">
-        {t(EMERGENCY_DISCLAIMER.en, EMERGENCY_DISCLAIMER.ar)}
+        <EmergencyCopy text={t(EMERGENCY_DISCLAIMER.en, EMERGENCY_DISCLAIMER.ar)} />
       </p>
 
       <a
@@ -242,7 +243,7 @@ export default function EmergencyCarePage() {
       />
       {CENTRES_WITHOUT_NUMBER.length ? (
         <p className="-mt-2 text-xs leading-relaxed text-muted-foreground">
-          {t(PAGE_COPY.noNumberNoteEn, PAGE_COPY.noNumberNoteAr)}
+          <EmergencyCopy text={t(PAGE_COPY.noNumberNoteEn, PAGE_COPY.noNumberNoteAr)} />
         </p>
       ) : null}
       <Section
@@ -256,7 +257,7 @@ export default function EmergencyCarePage() {
         <CardContent className="space-y-2 p-3 text-xs leading-relaxed text-muted-foreground sm:p-4">
           <p className="flex items-start gap-2">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            {t(PAGE_COPY.footerEn, PAGE_COPY.footerAr)}
+            <EmergencyCopy text={t(PAGE_COPY.footerEn, PAGE_COPY.footerAr)} />
           </p>
           <OfflineAvailabilityNote />
           <p className="flex items-start gap-2">
