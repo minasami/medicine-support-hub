@@ -1,0 +1,47 @@
+{
+ "_comment": "Medicine pages that were published and have since been withdrawn. The edge worker (infra/cloudflare/medicine-pages-worker.mjs) answers these ids 410 Gone when no prerendered document exists for them, so a crawler drops the page instead of re-reading the app shell as if the medicine were still documented. A row that clears the quality bar again gets a document at build time, and the document wins: this list only ever decides the case where there is no page. Remove an id when the row is republished, or leave it, it does no harm.",
+ "retired": [
+  {
+   "id": 11586,
+   "at": "2026-12-29",
+   "name_en": "ARTIXIBAN 5 MG 30 F.C. TABS.",
+   "reason": "citation cleared: no egyptdwa page states the 5 mg 30-tablet pack this row claims"
+  },
+  {
+   "id": 11623,
+   "at": "2026-12-29",
+   "name_en": "ASMALAIR 10MG 10 TAB.",
+   "reason": "citation cleared: no egyptdwa page states the 10 mg 10-tablet pack this row claims"
+  },
+  {
+   "id": 25681,
+   "at": "2026-12-29",
+   "name_en": "NOVACTAM 750 MG 10 F.C.TABS.",
+   "reason": "citation cleared: no egyptdwa page states the 750 mg 10-tablet pack this row claims"
+  },
+  {
+   "id": 27688,
+   "at": "2026-12-29",
+   "name_en": "PREDAPOX 60 MG 6 F.C. TABS.",
+   "reason": "citation cleared: no egyptdwa page states the 60 mg 6-tablet pack this row claims"
+  },
+  {
+   "id": 31866,
+   "at": "2026-12-29",
+   "name_en": "TADALONG 5 MG 30 TABS.",
+   "reason": "citation cleared: no egyptdwa page states the 5 mg 30-tablet pack this row claims"
+  },
+  {
+   "id": 32568,
+   "at": "2026-12-29",
+   "name_en": "TORSERETIC 60 MG 30 TABS.",
+   "reason": "citation cleared: no egyptdwa page states the 60 mg 30-tablet pack this row claims"
+  },
+  {
+   "id": 31710,
+   "at": "2026-12-29",
+   "name_en": "SWEETAL 1G*100 SACHETS",
+   "reason": "citation cleared: no egyptdwa page states the 1 g 100-sachet pack this row claims"
+  }
+ ]
+}
