@@ -93,7 +93,60 @@ export function findAnalyticsLeaks(dir) {
   return leaks;
 }
 
+/**
+ * The offline copy the phone keeps.
+ *
+ * The Android app ships `apps/web/dist/public` as its own copy of the site (`webDir` in
+ * capacitor.config.js), so every document in this directory is on the phone before any network
+ * exists. A document missing here is missing in the app - which is the one place the page matters
+ * most, because a phone with no signal is exactly where someone reaches for it.
+ *
+ * The emergency sitemap is the list of pages, so a governorate added to the directory cannot be
+ * added to the pages and quietly left out of the copy the app carries.
+ *
+ * @returns {{missing: string[], unchecked: string[]}}
+ */
+export function findMissingOfflineDocuments(dir) {
+  const missing = [];
+  const unchecked = [];
+  const sitemapPath = join(dir, "sitemaps", "emergency.xml");
+  if (!statSync(join(dir), { throwIfNoEntry: false })) return { missing: [sitemapPath], unchecked: [] };
+  const sitemap = readFileSync(sitemapPath, "utf8");
+  const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) =>
+    new URL(match[1].trim()).pathname,
+  );
+  if (paths.length < 2) return { missing: [sitemapPath], unchecked: [] };
+  for (const routePath of paths) {
+    const relative = `${routePath.replace(/^\/+|\/+$/g, "")}/index.html`;
+    const file = join(dir, ...relative.split("/"));
+    if (!statSync(file, { throwIfNoEntry: false })) {
+      missing.push(file);
+      continue;
+    }
+    const html = readFileSync(file, "utf8");
+    // The number is the page. If the document a phone holds offline has no tel:123 in it, the
+    // offline copy is a page about numbers rather than the numbers.
+    if (!html.includes('href="tel:123"')) unchecked.push(`${file} (no tel:123)`);
+    if (!/<html[^>]+lang="ar"/.test(html)) unchecked.push(`${file} (not declared Arabic)`);
+  }
+  if (!statSync(join(dir, "emergency-sw.js"), { throwIfNoEntry: false })) {
+    missing.push(join(dir, "emergency-sw.js"));
+  }
+  return { missing, unchecked };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const { missing, unchecked } = findMissingOfflineDocuments(DIST);
+  if (missing.length || unchecked.length) {
+    console.error(
+      `EMERGENCY BUILD GATE FAILED: the offline copy is incomplete (${missing.length} missing, ${unchecked.length} unusable).`,
+    );
+    for (const file of [...missing, ...unchecked].slice(0, 10)) console.error(`  ${file}`);
+    console.error(
+      "The Android app ships this directory as its own copy of the site; a page missing here does not exist on a phone with no signal.",
+    );
+    process.exit(1);
+  }
   const analyticsLeaks = findAnalyticsLeaks(DIST);
   if (analyticsLeaks.length) {
     console.error(`EMERGENCY BUILD GATE FAILED: ${analyticsLeaks.length} analytics reference(s) in an emergency document.`);
