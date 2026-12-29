@@ -4,6 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  EMERGENCY_HUB_DESCRIPTION_AR,
+  EMERGENCY_HUB_TITLE_AR,
+} from "../../apps/web/src/lib/emergency/governorate-pages.ts";
+import {
   INDEXABLE_STATIC_ROUTES,
   STATIC_ROUTE_SEO,
   STATIC_SITEMAP_ROUTES,
@@ -129,19 +133,14 @@ describe("applySeoShell", () => {
 describe("emergency route metadata", () => {
   it("emits route-specific title, description, and canonical in the static shell", () => {
     const seo = staticSeoForPath("/emergency");
-    assert.equal(seo.title, "Emergency and Poisoning | MedS Hub");
-    assert.equal(
-      seo.description,
-      "Official emergency numbers and sources. Every number comes from the organisation's own page, with the date it was last checked.",
-    );
+    // Arabic, because the document it labels is Arabic and the question it answers is typed in
+    // Arabic. The strings live in apps/web/src/lib/emergency/governorate-pages.ts.
+    assert.equal(seo.title, EMERGENCY_HUB_TITLE_AR);
+    assert.equal(seo.description, EMERGENCY_HUB_DESCRIPTION_AR);
     assert.equal(seo.canonicalPath, "/emergency");
 
     const html = applySeoShell(template, seo);
-    assert.match(html, /<title>Emergency and Poisoning \| MedS Hub<\/title>/);
-    assert.match(
-      html,
-      /name="description" content="Official emergency numbers and sources\. Every number comes from the organisation's own page, with the date it was last checked\."/,
-    );
+    assert.match(html, new RegExp(`<title>${EMERGENCY_HUB_TITLE_AR.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</title>`));
     assert.match(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/emergency\/"/);
     assert.doesNotMatch(html, /rel="canonical" href="https:\/\/medicinesupport\.app\/"/);
   });

@@ -6,7 +6,13 @@ import { isMedicineAlternativesPath } from "@/lib/medicine-alternatives";
 import { isProductDetailPath, serializeJsonLd } from "@/lib/product-jsonld";
 import { absolutePublicAssetUrl, canonicalPublicUrl } from "@/lib/public-site";
 import { EMPLOYER_PAGE_EN } from "@/lib/jobs/employer-page-content";
-import { governorateIdFromPath, governoratePageSeo } from "@/lib/emergency/governorate-pages";
+import {
+  EMERGENCY_HUB_DESCRIPTION_AR,
+  EMERGENCY_HUB_TITLE_AR,
+  emergencyHubJsonLd,
+  governorateIdFromPath,
+  governoratePageSeo,
+} from "@/lib/emergency/governorate-pages";
 
 const baseUrl = "https://medshub.tech";
 const publicRobots =
@@ -172,17 +178,18 @@ const seoByPath: Record<string, SeoDefinition> = {
     keywords:
       "medicine availability, licensed pharmacy referral, find nearby medicine, EDA",
   },
+  // Arabic here too: the screen renders in Arabic for the people who search for it in Arabic, and
+  // the prerendered document is Arabic. See EMERGENCY_HUB_TITLE_AR for the reasoning.
   "/emergency": {
-    title: "Emergency and Poisoning | MedS Hub",
-    description:
-      "Official emergency numbers and sources. Every number comes from the organisation's own page, with the date it was last checked.",
+    title: EMERGENCY_HUB_TITLE_AR,
+    description: EMERGENCY_HUB_DESCRIPTION_AR,
+    jsonLd: emergencyHubJsonLd(),
   },
   // The router's alias for the emergency screen. Same page and same title; canonical to /emergency so
   // the two URLs are not read as two pages.
   "/poisoning": {
-    title: "Emergency and Poisoning | MedS Hub",
-    description:
-      "Official emergency numbers and sources. Every number comes from the organisation's own page, with the date it was last checked.",
+    title: EMERGENCY_HUB_TITLE_AR,
+    description: EMERGENCY_HUB_DESCRIPTION_AR,
     canonicalPath: "/emergency",
   },
   "/about": {
