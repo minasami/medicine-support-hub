@@ -16,6 +16,7 @@ import {
 import { DIRECTORY_CHECKED_ON, hostOf, telHref } from "../apps/web/src/lib/emergency/directory.ts";
 import { stripAnalyticsScripts } from "../apps/web/src/lib/analytics-consent.ts";
 import { CENTRES_WITHOUT_NUMBER } from "../apps/web/src/lib/emergency/directory.ts";
+import { EMERGENCY_DISCLAIMER, PAGE_COPY } from "../apps/web/src/lib/emergency/content.ts";
 import { GOVERNORATE_BY_ID } from "../apps/web/src/lib/emergency/governorates.ts";
 
 /**
@@ -94,6 +95,17 @@ function numberItem(entry) {
   return `<li style="${STYLE.item}"><div style="font-weight:700">${escapeHtml(entry.orgAr)}</div>${place}${dial}${also}${source}</li>`;
 }
 
+function emergencyCopyHtml(text) {
+  return text
+    .split(/(123)/g)
+    .map((part) =>
+      part === "123"
+        ? '<a href="tel:123" style="color:inherit;font-weight:700;text-decoration:underline;text-decoration-style:dotted">123</a>'
+        : escapeHtml(part),
+    )
+    .join("");
+}
+
 function staticGovernorateBlock(governorateId) {
   const governorate = GOVERNORATE_BY_ID.get(governorateId);
   if (!governorate) throw new Error(`Unknown governorate: ${governorateId}`);
@@ -111,14 +123,14 @@ function staticGovernorateBlock(governorateId) {
               centre.orgAr,
             )}</a></p>`,
         )
-        .join("")}<p style="${STYLE.small}">لا نضع رقمًا لمركز لا ينشره. اتصل بـ<bdi>123</bdi>.</p>`
+        .join("")}<p style="${STYLE.small}">${emergencyCopyHtml(PAGE_COPY.noNumberNoteAr)}</p>`
     : "";
 
   return `<section id="msh-emergency-static" dir="rtl" lang="ar" style="${STYLE.section}">
 <h1 style="${STYLE.h1}">أرقام السموم والطوارئ في ${escapeHtml(governorate.ar)}</h1>
-<p style="${STYLE.p}">${escapeHtml(note.ar)}</p>
+<p style="${STYLE.p}">${emergencyCopyHtml(note.ar)}</p>
 <a href="tel:123" style="${STYLE.call}">الإسعاف: <bdi>123</bdi> — يعمل في كل محافظات مصر، ومنها ${escapeHtml(governorate.ar)}</a>
-<p style="${STYLE.p}">هذه صفحة أرقام ومصادر رسمية، وليست نصيحة طبية عن حالتك. إذا كان الشخص لا يستجيب أو لا يتنفس أو ينزف بشدة، اتصل بـ<bdi>123</bdi> الآن.</p>
+<p style="${STYLE.p}">${emergencyCopyHtml(EMERGENCY_DISCLAIMER.ar)}</p>
 <h2 style="${STYLE.h2}">الأرقام المنشورة التي تصل من ${escapeHtml(governorate.ar)}</h2>
 <ul style="${STYLE.list}">${numbers.map(numberItem).join("")}</ul>
 ${centreList}
