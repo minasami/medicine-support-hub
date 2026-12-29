@@ -34,6 +34,7 @@ import {
   Briefcase,
   Upload,
   Store,
+  Phone,
 } from "lucide-react";
 
 export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode }) {
@@ -145,6 +146,35 @@ export function PlatformSidebarDrawer({ children }: { children?: React.ReactNode
 
           {/* Navigation Links Group */}
           <div className="p-3 space-y-4 max-h-[calc(100vh-220px)] overflow-y-auto">
+            {/*
+              Emergency first, and set apart in red. This is the one entry someone opens the menu
+              to find while something is happening, and the footer link that carries it on desktop
+              is hidden below the sm breakpoint - so on a phone it was the one thing the menu did
+              not offer. The 123 badge is the number itself, so it is readable before tapping.
+            */}
+            <Link
+              href="/emergency"
+              onClick={() => setOpen(false)}
+              aria-label={t(
+                "Emergency and poisoning: official numbers, ambulance 123",
+                "الطوارئ والتسمم: أرقام رسمية، الإسعاف 123",
+              )}
+              className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-red-600 px-3 py-2.5 text-white shadow-sm transition-colors hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Phone className="h-4 w-4 shrink-0" />
+                <span className="truncate text-xs font-extrabold">
+                  {t("Emergency & poisoning", "الطوارئ والتسمم")}
+                </span>
+              </span>
+              <span
+                dir="ltr"
+                className="shrink-0 rounded-md bg-white/20 px-1.5 py-0.5 text-[11px] font-bold"
+              >
+                123
+              </span>
+            </Link>
+
             {/* Account & Settings */}
             <div className="space-y-1">
               <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
