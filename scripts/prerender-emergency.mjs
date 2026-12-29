@@ -75,7 +75,14 @@ function numberItem(entry) {
   )}</a>` : "";
   const place = entry.placeAr ? `<div style="${STYLE.small}">${escapeHtml(entry.placeAr)}</div>` : "";
   const also = entry.alsoPublished?.length
-    ? `<div style="${STYLE.small}" dir="ltr">${escapeHtml(entry.alsoPublished.join(" · "))}</div>`
+    ? `<div style="${STYLE.small}" dir="ltr">${entry.alsoPublished
+        .map(
+          (number) =>
+            `<a href="${escapeHtml(telHref(number))}" style="color:inherit;text-decoration:none">${escapeHtml(
+              number,
+            )}</a>`,
+        )
+        .join(" · ")}</div>`
     : "";
   const source = entry.evidenceUrl
     ? `<div style="${STYLE.small}">الرقم مأخوذ من صفحة الجهة: <a href="${escapeHtml(
