@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29",
+  "updated_at": "2026-12-30",
   "note": "Vacancies that left the jobs board. scripts/jobs-ingest/retire.mjs maintains this list; scripts/prerender-job-openings.mjs renders a closed page for each slug, and the Cloudflare Worker answers 410 for it.",
   "listings": [
     {
