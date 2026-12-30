@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-29T11:52:08.358Z",
+  "generated_at": "2026-12-30T14:26:57.752Z",
   "policy_version": 1,
   "counts": {
-    "listings": 115,
+    "listings": 116,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
     "stale_dropped": 99,
     "by_category": {
-      "pharmacy": 15,
-      "pharmacy_adjacent": 47,
-      "other": 53
+      "other": 54,
+      "pharmacy": 19,
+      "pharmacy_adjacent": 43
     }
   },
   "sources": [
@@ -19,7 +19,7 @@
       "employer": "Delmar-Attalla Chain Pharmacies",
       "status": "ok",
       "reason": null,
-      "count": 32,
+      "count": 38,
       "stale_dropped": 6,
       "robots": {
         "url": "https://delmar-attalla.zohorecruit.com/robots.txt",
@@ -71,7 +71,7 @@
       "employer": "Macro Group",
       "status": "ok",
       "reason": null,
-      "count": 32,
+      "count": 27,
       "stale_dropped": 0,
       "robots": {
         "url": "https://career.macro-egy.com/robots.txt",
@@ -250,6 +250,66 @@
   ],
   "jobs": [
     {
+      "id": "macro-group:8954512",
+      "source_id": "macro-group",
+      "employer": "Macro Group",
+      "employer_ar": null,
+      "title": "Oracle Fusion Techno-Functional Consultant",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-30",
+      "excerpt": "TRANSFORM | CONNECT | EMPOWER At Macro, transformation is a mindset, leadership is accessible, and talent is empowered to reach its full potential. #Crew_Not_Passengers Ready to Take the Lead and Leave Your Mark? An exciting opportunity to combine strong Oracle Fusion functional expertise with…",
+      "category": "other",
+      "url": "https://career.macro-egy.com/jobs/8954512-oracle-fusion-techno-functional-consultant",
+      "first_seen": "2026-12-30"
+    },
+    {
+      "id": "delmar-attalla:848708000002956001",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Pharmacist-Between-Beverly Hills",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-30",
+      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
+      "category": "pharmacy",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002956001",
+      "first_seen": "2026-12-30"
+    },
+    {
+      "id": "delmar-attalla:848708000002941035",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Pharmacist-Between-Elsherin st",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-29",
+      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
+      "category": "pharmacy",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002941035",
+      "first_seen": "2026-12-30"
+    },
+    {
+      "id": "delmar-attalla:848708000002913352",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Assistant -Between-Shubra",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-27",
+      "excerpt": "مساعدة الصيدلي في إدارة وتشغيل الصيدلية من خلال خدمة العملاء، تجهيز الأدوية، تنظيم المنتجات، ومتابعة المخزون لضمان سير العمل بكفاءة وتقديم خدمة صحية متميزة للعملاء. 1. خدمة العملاء استقبال العملاء داخل الصيدلية والترحيب بهم. مساعدة العملاء في اختيار الأدوية والمستحضرات المناسبة. تقديم معلومات مبسطة…",
+      "category": "pharmacy_adjacent",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002913352",
+      "first_seen": "2026-12-30"
+    },
+    {
       "id": "delmar-attalla:848708000002941021",
       "source_id": "delmar-attalla",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -263,6 +323,51 @@
       "category": "pharmacy",
       "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002941021",
       "first_seen": "2026-12-29"
+    },
+    {
+      "id": "delmar-attalla:848708000002913244",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Pharmacist-Between-Sherif",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-24",
+      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
+      "category": "pharmacy",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002913244",
+      "first_seen": "2026-12-30"
+    },
+    {
+      "id": "delmar-attalla:848708000002913377",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "Pharmacist-Day-Zatoon",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": "1-3 years",
+      "posted_at": "2026-12-24",
+      "excerpt": "Dispense prescription and over-the-counter medications accurately. Counsel patients on proper medication use, side effects, and interactions. Ensure compliance with pharmacy laws, regulations, and company policies. Maintain accurate records and inventory of medications. Collaborate with physicians…",
+      "category": "pharmacy",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002913377",
+      "first_seen": "2026-12-30"
+    },
+    {
+      "id": "delmar-attalla:848708000002913305",
+      "source_id": "delmar-attalla",
+      "employer": "Delmar-Attalla Chain Pharmacies",
+      "employer_ar": "دلمار عطالله",
+      "title": "سائق",
+      "location": "Cairo, Egypt",
+      "employment_type": "Full time",
+      "experience": null,
+      "posted_at": "2026-12-24",
+      "excerpt": "يادة المركبة التابعة للشركة بطريقة آمنة ومسؤولة. توصيل الطلبات أو المستندات أو الموظفين إلى الوجهات المحددة في الوقت المناسب. التأكد من سلامة المركبة قبل وبعد الرحلات. متابعة الصيانة الدورية والإبلاغ عن أي أعطال أو احتياجات صيانة. المحافظة على نظافة المركبة من الداخل والخارج. الالتزام بخطط السير…",
+      "category": "other",
+      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002913305",
+      "first_seen": "2026-12-30"
     },
     {
       "id": "delmar-attalla:848708000002902203",
@@ -670,21 +775,6 @@
       "first_seen": "2026-12-16"
     },
     {
-      "id": "macro-group:8787159",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - Alex East",
-      "location": "Alexandria, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-11-24",
-      "excerpt": "RANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8787159-medical-representative-alex-east",
-      "first_seen": "2026-12-17"
-    },
-    {
       "id": "macro-group:8787293",
       "source_id": "macro-group",
       "employer": "Macro Group",
@@ -940,21 +1030,6 @@
       "first_seen": "2026-12-16"
     },
     {
-      "id": "macro-group:8634077",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - Alex West",
-      "location": "Alexandria, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-10-29",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8634077-medical-representative-alex-west",
-      "first_seen": "2026-12-17"
-    },
-    {
       "id": "macro-group:8631607",
       "source_id": "macro-group",
       "employer": "Macro Group",
@@ -1177,36 +1252,6 @@
       "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Quality Assurance – In-Process Control (IPC) Specialist , you will…",
       "category": "other",
       "url": "https://career.macro-egy.com/jobs/8570856-in-process-control-ipc-specialist",
-      "first_seen": "2026-12-17"
-    },
-    {
-      "id": "macro-group:8569993",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - Dakahlia Center",
-      "location": "Mansoura, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-10-19",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8569993-medical-representative-dakahlia-center",
-      "first_seen": "2026-12-17"
-    },
-    {
-      "id": "macro-group:8569936",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - Nasr City",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-10-19",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8569936-medical-representative-nasr-city",
       "first_seen": "2026-12-17"
     },
     {
@@ -1615,21 +1660,6 @@
       "first_seen": "2026-12-17"
     },
     {
-      "id": "macro-group:8390006",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Medical Representative - October / Zayed",
-      "location": "Sixth of October, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-09-16",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Medical Representative you will play a key role in driving product…",
-      "category": "pharmacy_adjacent",
-      "url": "https://career.macro-egy.com/jobs/8390006-medical-representative-october-zayed",
-      "first_seen": "2026-12-17"
-    },
-    {
       "id": "eva-pharma:DB1425CB5C",
       "source_id": "eva-pharma",
       "employer": "Eva Pharma",
@@ -1763,21 +1793,6 @@
       "category": "other",
       "url": "https://apply.workable.com/eva-pharma/j/1A10660F63/",
       "first_seen": "2026-12-16"
-    },
-    {
-      "id": "macro-group:8293148",
-      "source_id": "macro-group",
-      "employer": "Macro Group",
-      "employer_ar": null,
-      "title": "Territory Manager - Delta East (Sharkia – Dakahlia )",
-      "location": "Mansoura, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-08-31",
-      "excerpt": "TRANSFORM | CONNECT | EMPOWER Macro is where transformation is lived, leadership is close, and talent is stretched into its fullest potential. #Crew_Not_Passengers Ready To Take The Lead & Leave Your Mark! What you'll be doing As a Territory Manager for Delta East (Sharkia – Dakahlia – Damietta –…",
-      "category": "other",
-      "url": "https://career.macro-egy.com/jobs/8293148-territory-manager-delta-east-sharkia-dakahlia",
-      "first_seen": "2026-12-17"
     },
     {
       "id": "eva-pharma:8788F13DB5",

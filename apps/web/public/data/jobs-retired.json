@@ -78,13 +78,6 @@
       "retired_on": "2026-12-27"
     },
     {
-      "slug": "pharmacist-between-sherif-i4bvvi",
-      "title": "Pharmacist-Between-Sherif",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002913244",
-      "retired_on": "2026-12-27"
-    },
-    {
       "slug": "مندوب-توصيل-عطا-لله-mofx61",
       "title": "مندوب توصيل -عطا لله",
       "employer": "Delmar-Attalla Chain Pharmacies",
@@ -118,6 +111,48 @@
       "employer": "Macro Group",
       "url": "https://career.macro-egy.com/jobs/8611752-medical-representative",
       "retired_on": "2026-12-29"
+    },
+    {
+      "slug": "medical-representative-alex-east-jxsm31",
+      "title": "Medical Representative - Alex East",
+      "employer": "Macro Group",
+      "url": "https://career.macro-egy.com/jobs/8787159-medical-representative-alex-east",
+      "retired_on": "2026-12-30"
+    },
+    {
+      "slug": "medical-representative-alex-west-jc85sj",
+      "title": "Medical Representative - Alex West",
+      "employer": "Macro Group",
+      "url": "https://career.macro-egy.com/jobs/8634077-medical-representative-alex-west",
+      "retired_on": "2026-12-30"
+    },
+    {
+      "slug": "medical-representative-dakahlia-center-jqzb7e",
+      "title": "Medical Representative - Dakahlia Center",
+      "employer": "Macro Group",
+      "url": "https://career.macro-egy.com/jobs/8569993-medical-representative-dakahlia-center",
+      "retired_on": "2026-12-30"
+    },
+    {
+      "slug": "medical-representative-nasr-city-uxez9w",
+      "title": "Medical Representative - Nasr City",
+      "employer": "Macro Group",
+      "url": "https://career.macro-egy.com/jobs/8569936-medical-representative-nasr-city",
+      "retired_on": "2026-12-30"
+    },
+    {
+      "slug": "medical-representative-october-zayed-c7ngsm",
+      "title": "Medical Representative - October / Zayed",
+      "employer": "Macro Group",
+      "url": "https://career.macro-egy.com/jobs/8390006-medical-representative-october-zayed",
+      "retired_on": "2026-12-30"
+    },
+    {
+      "slug": "territory-manager-delta-east-sharkia-dakahlia-oa0l9a",
+      "title": "Territory Manager - Delta East (Sharkia – Dakahlia )",
+      "employer": "Macro Group",
+      "url": "https://career.macro-egy.com/jobs/8293148-territory-manager-delta-east-sharkia-dakahlia",
+      "retired_on": "2026-12-30"
     }
   ]
 }
