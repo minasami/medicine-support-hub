@@ -60,6 +60,12 @@
    "at": "2026-12-31",
    "name_en": "CARE BY CARE PLUS CREAM 100 GM",
    "reason": "ingredient withdrawn: the stored oils list and the page the row cites (tretinoin, paraffin oil) do not agree, and no manufacturer label matches the row"
+  },
+  {
+   "id": 28135,
+   "at": "2026-12-31",
+   "name_en": "thiotacid 600mg 20 f.c.tab.",
+   "reason": "Arabic name withdrawn: the row's Arabic name is the Sekem St John's wort product and Eva Pharma publishes no Arabic product page, so there is no manufacturer source for it; ingredient, strength and maker are corrected and sourced"
   }
  ]
 }
