@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-30T14:26:57.752Z",
+  "generated_at": "2026-12-31T14:35:24.799Z",
   "policy_version": 1,
   "counts": {
-    "listings": 116,
+    "listings": 114,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
@@ -10,7 +10,7 @@
     "by_category": {
       "other": 54,
       "pharmacy": 19,
-      "pharmacy_adjacent": 43
+      "pharmacy_adjacent": 41
     }
   },
   "sources": [
@@ -19,7 +19,7 @@
       "employer": "Delmar-Attalla Chain Pharmacies",
       "status": "ok",
       "reason": null,
-      "count": 38,
+      "count": 36,
       "stale_dropped": 6,
       "robots": {
         "url": "https://delmar-attalla.zohorecruit.com/robots.txt",
@@ -520,21 +520,6 @@
       "first_seen": "2026-12-17"
     },
     {
-      "id": "delmar-attalla:848708000002849193",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "Assistant - Night - El Montazah",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": "1-3 years",
-      "posted_at": "2026-12-10",
-      "excerpt": "مساعدة الصيدلي في إدارة وتشغيل الصيدلية من خلال خدمة العملاء، تجهيز الأدوية، تنظيم المنتجات، ومتابعة المخزون لضمان سير العمل بكفاءة وتقديم خدمة صحية متميزة للعملاء. 1. خدمة العملاء استقبال العملاء داخل الصيدلية والترحيب بهم. مساعدة العملاء في اختيار الأدوية والمستحضرات المناسبة. تقديم معلومات مبسطة…",
-      "category": "pharmacy_adjacent",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002849193",
-      "first_seen": "2026-12-16"
-    },
-    {
       "id": "eva-pharma:20754694F1",
       "source_id": "eva-pharma",
       "employer": "Eva Pharma",
@@ -683,21 +668,6 @@
       "category": "pharmacy_adjacent",
       "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002741199",
       "first_seen": "2026-12-16"
-    },
-    {
-      "id": "delmar-attalla:848708000002741181",
-      "source_id": "delmar-attalla",
-      "employer": "Delmar-Attalla Chain Pharmacies",
-      "employer_ar": "دلمار عطالله",
-      "title": "مندوب توصيل -شبرا",
-      "location": "Cairo, Egypt",
-      "employment_type": "Full time",
-      "experience": null,
-      "posted_at": "2026-12-02",
-      "excerpt": ". توصيل الطلبات استلام الطلبات من الصيدلية والتأكد من مطابقتها للفواتير. توصيل الطلبات إلى العملاء في الوقت المحدد. التأكد من تسليم الطلبات بشكل صحيح وآمن. . التعامل مع العملاء التعامل مع العملاء بأسلوب مهذب واحترافي. تحصيل قيمة الطلبات عند التسليم (إن وجدت). الرد على استفسارات العملاء البسيطة أو…",
-      "category": "pharmacy_adjacent",
-      "url": "https://delmar-attalla.zohorecruit.com/jobs/Careers/848708000002741181",
-      "first_seen": "2026-12-25"
     },
     {
       "id": "delmar-attalla:848708000002721130",
