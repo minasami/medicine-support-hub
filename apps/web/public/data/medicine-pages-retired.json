@@ -42,6 +42,24 @@
    "at": "2026-12-29",
    "name_en": "SWEETAL 1G*100 SACHETS",
    "reason": "citation cleared: no egyptdwa page states the 1 g 100-sachet pack this row claims"
+  },
+  {
+   "id": 25947,
+   "at": "2026-12-31",
+   "name_en": "revan cream 30 gm",
+   "reason": "ingredient withdrawn: the stored ingredient (SULPHACETAMIDE 30%, eye-drop route) belongs to a different product, and no manufacturer label was found to state this cream's own composition"
+  },
+  {
+   "id": 29516,
+   "at": "2026-12-31",
+   "name_en": "vitamount antioxidants 10 soft gelatin caps.",
+   "reason": "ingredient withdrawn: the stored ingredient (CEFADROXIL 250mg/5ml, syrup route) belongs to a different product; the row needs a manufacturer or EDA source before it is republished"
+  },
+  {
+   "id": 13703,
+   "at": "2026-12-31",
+   "name_en": "CARE BY CARE PLUS CREAM 100 GM",
+   "reason": "ingredient withdrawn: the stored oils list and the page the row cites (tretinoin, paraffin oil) do not agree, and no manufacturer label matches the row"
   }
  ]
 }
