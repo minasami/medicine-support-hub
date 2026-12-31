@@ -17,7 +17,8 @@
 -- because the page quality bar refuses a row with is_hidden true. The id also goes on
 -- apps/web/public/data/medicine-pages-retired.json so the URL answers 410 instead of the app shell.
 BEGIN;
-SET LOCAL ROLE app_owner;
+-- The migration session role medshub_admin owns catalog.medicines; app_owner only holds SELECT on
+-- it, so the write runs as the session role (proved by the 057 diagnostic run on 31 Dec).
 
 UPDATE catalog.medicines
    SET doc = jsonb_set(doc, '{is_hidden}', 'true'::jsonb, true)
