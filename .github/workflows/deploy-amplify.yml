@@ -61,6 +61,9 @@ jobs:
       VITE_CATALOG_LIVE_QUERY_ENABLED: ${{ vars.VITE_CATALOG_LIVE_QUERY_ENABLED || '' }}
       # The app fetches the brotli copies (<part>.br) written by scripts/precompress-catalog.mjs, falling back to plain parts.
       VITE_CATALOG_BROTLI_PARTS: 'true'
+      # The catalogue manifest the app fetches. Served by the Cloudflare worker meds-hub-catalog-proxy
+      # so every host that serves the app, including medicinesupport.app, reads the same catalogue.
+      VITE_CATALOG_MANIFEST_URL: https://medshub.tech/data/catalog/manifest.json
       # Collaborative search aliases (infra/aws-search-aliases). Empty = OFF. Set as repository variables, not secrets (public values).
       VITE_SEARCH_ALIASES_ENABLED: ${{ vars.VITE_SEARCH_ALIASES_ENABLED || '' }}
       VITE_SEARCH_ALIAS_API_URL: ${{ vars.VITE_SEARCH_ALIAS_API_URL || '' }}
