@@ -6,6 +6,7 @@
 // keeps the page object. Delete the import if reviewDetails() does not need it, as in
 // live URL mode.
 import { App } from "./app.js";
+import { getSelectedByokProfile, loadTabByokSetup, resolveByokRouter } from "./runtime/byok.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -49,6 +50,7 @@ export class AssistantMount {
       booted.engine.onConsent = AssistantMount.consent;
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = AssistantMount.statusText(needsKey, booted.connect);
+      AssistantMount.addProviderControls();
       if (!needsKey) {
         AssistantMount.greet();
       }
@@ -76,9 +78,163 @@ export class AssistantMount {
         + "but could not be finished here. Select Connect with Otari in AI model settings below "
         + "and approve it again.";
     }
-    return needsKey
-      ? "Assistant needs your AI provider key. Add it in AI model settings below."
-      : "Assistant connected to this page.";
+    if (needsKey) {
+      return "Assistant needs your AI provider key. Add it in AI model settings below, or use "
+        + "Advanced settings there to point the assistant at any OpenAI-compatible endpoint.";
+    }
+    const setup = AssistantMount.formSetup();
+    const provider = AssistantMount.providerLabel(setup.router);
+    const named = setup.model ? `${provider} (${setup.model})` : provider;
+    return `Assistant on ${named} — ${AssistantMount.keyState || "key saved, not tested"}.`;
+  }
+
+  /**
+   * The provider a visitor is on, from the endpoint the assistant sends requests to.
+   *
+   * :param router: The provider's base URL.
+   * :return: A short name a visitor recognises.
+   */
+  static providerLabel(router) {
+    const known = [
+      ["eu.api.otari.ai", "Otari (EU)"],
+      ["api.otari.ai", "Otari"],
+      ["openrouter.ai", "OpenRouter"],
+      ["generativelanguage.googleapis.com", "Google AI Studio"],
+      ["api.groq.com", "Groq"],
+      ["api.openai.com", "OpenAI"],
+      ["api.anthropic.com", "Anthropic"],
+    ];
+    const url = String(router || "");
+    for (const [host, name] of known) {
+      if (url.includes(host)) return name;
+    }
+    try {
+      return new URL(url).host || "your provider";
+    } catch {
+      return "your provider";
+    }
+  }
+
+  /**
+   * The key, endpoint and model the panel would use right now: what the visitor typed,
+   * else the setup this tab applied, else the saved profile.
+   *
+   * :return: An object with key, router and model, any of which may be empty.
+   */
+  static formSetup() {
+    const field = (id) => {
+      const node = document.querySelector(id);
+      return node ? String(node.value || "").trim() : "";
+    };
+    const tab = loadTabByokSetup() || {};
+    const profile = getSelectedByokProfile() || {};
+    return {
+      key: field("#ns-key") || tab.key || profile.key || "",
+      router: resolveByokRouter(field("#ns-router") || tab.router || profile.router || ""),
+      model: field("#ns-model") || tab.model || profile.model || "",
+    };
+  }
+
+  /**
+   * Add the two controls the runtime's panel does not have: a visible way in for any
+   * OpenAI-compatible endpoint, and a button that makes one real call so a visitor learns
+   * whether their key works instead of finding out mid-conversation.
+   */
+  static addProviderControls() {
+    try {
+      AssistantMount.addCustomProviderButton();
+      AssistantMount.addTestButton();
+    } catch (error) {
+      console.error("Provider controls failed", error);
+    }
+  }
+
+  /**
+   * Offer "Custom (OpenAI-compatible)" beside the provider buttons, opening the advanced
+   * settings and putting the cursor in the provider URL field.
+   */
+  static addCustomProviderButton() {
+    const row = document.querySelector(".ns-key-providers");
+    if (!row || row.querySelector("[data-custom-provider]")) return;
+    const link = document.createElement("a");
+    link.href = "#";
+    link.dataset.customProvider = "1";
+    link.innerHTML = 'Custom (OpenAI-compatible) <span aria-hidden="true">↗</span>'
+      + "<small>Any OpenAI-compatible endpoint</small>";
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const advanced = document.querySelector(".ns-settings-advanced");
+      if (advanced) advanced.open = true;
+      const router = document.querySelector("#ns-router");
+      if (router) router.focus();
+    });
+    row.append(link);
+  }
+
+  /**
+   * Put "Test connection" beside "Save and start".
+   */
+  static addTestButton() {
+    const apply = document.querySelector("#ns-apply");
+    if (!apply || document.querySelector("#ns-test")) return;
+    const button = document.createElement("button");
+    button.id = "ns-test";
+    button.type = "button";
+    button.className = "ghost";
+    button.textContent = "Test connection";
+    button.addEventListener("click", () => {
+      AssistantMount.testConnection();
+    });
+    apply.after(button);
+  }
+
+  /**
+   * Make one small request with the visitor's own key, so a bad key or a wrong endpoint
+   * says so in a sentence instead of failing silently inside a conversation.
+   */
+  static async testConnection() {
+    const status = document.querySelector("#assistant-status");
+    const { key, router, model } = AssistantMount.formSetup();
+    const provider = AssistantMount.providerLabel(router);
+    if (!key) {
+      AssistantMount.keyState = "no key yet";
+      status.textContent = "Add your API key in AI model settings first, then select Test connection.";
+      return;
+    }
+    if (!router) {
+      AssistantMount.keyState = "no endpoint set";
+      status.textContent = "Set the provider URL in Advanced settings, or pick a provider above, then test again.";
+      return;
+    }
+    status.textContent = `Testing ${provider} with your key…`;
+    try {
+      const response = await fetch(`${router.replace(/\/+$/, "")}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model: model || undefined,
+          messages: [{ role: "user", content: "ping" }],
+          max_tokens: 1,
+        }),
+      });
+      const body = await response.text();
+      let detail = body.slice(0, 300);
+      try {
+        const parsed = JSON.parse(body);
+        detail = parsed?.error?.message || parsed?.error || parsed?.message || detail;
+      } catch {}
+      if (response.ok) {
+        AssistantMount.keyState = "key works";
+        status.textContent = `${provider} answered with your key`
+          + `${model ? ` (model ${model})` : ""}. The assistant is ready to use it.`;
+        return;
+      }
+      AssistantMount.keyState = `key refused: HTTP ${response.status}`;
+      status.textContent = `${provider} refused the key: HTTP ${response.status} — ${detail}`;
+    } catch (error) {
+      AssistantMount.keyState = "could not reach the provider";
+      status.textContent = `Could not reach ${provider}: ${error.message}`;
+    }
   }
 
   /**
