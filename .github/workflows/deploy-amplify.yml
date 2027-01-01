@@ -168,6 +168,9 @@ jobs:
           # SIGPIPEs curl (exit 23); with pipefail that fails the step after a good deploy.
           body=$(curl -fsSL --retry 3 "$base/")
           grep -q '<div id="root"' <<<"$body"
-          curl -fsS -o /dev/null "$base/data/catalog/manifest.json"
+          # The catalogue is not part of this artifact any more: the Cloudflare worker meds-hub-catalog-proxy
+          # serves it from jsDelivr and the app reads it through VITE_CATALOG_MANIFEST_URL. A manifest here
+          # would mean the zip grew the catalogue back.
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/data/catalog/manifest.json")" = "404"
           curl -fsS -o /dev/null "$base/medicines"
           curl -fsS -H "Origin: https://medicinesupport.app" "https://t8s0eaytq4.execute-api.us-east-1.amazonaws.com/health"
