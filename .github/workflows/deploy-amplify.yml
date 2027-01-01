@@ -112,15 +112,25 @@ jobs:
       - run: pnpm run build
       - name: Prerender public job openings
         run: node scripts/prerender-job-openings.mjs
-      # Brotli q11 copies of the snapshot parts (<part>.br); the plain parts and the signed manifest are unchanged.
-      - run: node scripts/precompress-catalog.mjs apps/web/dist/public/data/catalog
+      # The catalogue no longer ships inside this artifact. The Cloudflare worker meds-hub-catalog-proxy
+      # serves it from jsDelivr at the repo main branch, and the app reads it through VITE_CATALOG_MANIFEST_URL,
+      # so the zip that goes to Amplify carries no catalogue at all. The files stay in the repo
+      # (apps/web/public/data/catalog) because jsDelivr serves them from there.
+      - name: Drop the catalogue from the deployed artifact
+        run: |
+          set -euo pipefail
+          rm -rf apps/web/dist/public/data/catalog
+          test ! -e apps/web/dist/public/data/catalog
       - name: Check build output
         run: |
           test -f apps/web/dist/public/index.html
-          test -f apps/web/dist/public/data/catalog/manifest.json
-          if [ -z "$VITE_LOCAL_CATALOG_ENABLED" ]; then echo "offline catalog: ON"; else echo "offline catalog: $VITE_LOCAL_CATALOG_ENABLED"; fi
+          if grep -rq "data/catalog/manifest.json" apps/web/dist/public/assets; then
+            echo "catalogue manifest URL baked into the bundle"
+          else
+            echo "::warning::VITE_CATALOG_MANIFEST_URL did not reach the bundle; the app would fall back to the removed local catalogue"
+          fi
           grep -rq "t8s0eaytq4" apps/web/dist/public/assets
-          ls apps/web/dist/public/data/catalog/snapshot-*.json.br >/dev/null
+          if [ -z "$VITE_LOCAL_CATALOG_ENABLED" ]; then echo "offline catalog: ON"; else echo "offline catalog: $VITE_LOCAL_CATALOG_ENABLED"; fi
       - name: Zip
         run: cd apps/web/dist/public && zip -qr "$GITHUB_WORKSPACE/site.zip" .
       - uses: aws-actions/configure-aws-credentials@v4
