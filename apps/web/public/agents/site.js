@@ -142,10 +142,26 @@ export class AssistantMount {
    */
   static addProviderControls() {
     try {
+      AssistantMount.hideIncompatibleProviders();
       AssistantMount.addCustomProviderButton();
       AssistantMount.addTestButton();
     } catch (error) {
       console.error("Provider controls failed", error);
+    }
+  }
+
+  /**
+   * Take Anthropic out of the provider row. Its API answers at /v1/messages, not the
+   * OpenAI-compatible /chat/completions the rest of the panel and Test connection speak,
+   * so a visitor holding a correct Anthropic key would meet an error. Offering no button
+   * is better than offering one that cannot work; the /v1/messages path can be added later.
+   */
+  static hideIncompatibleProviders() {
+    const row = document.querySelector(".ns-key-providers");
+    if (!row) return;
+    for (const name of ["Anthropic"]) {
+      const link = row.querySelector(`[data-ns-provider="${name}"]`);
+      if (link) link.remove();
     }
   }
 
