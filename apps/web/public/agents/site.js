@@ -6,6 +6,14 @@
 // keeps the page object. Delete the import if reviewDetails() does not need it, as in
 // live URL mode.
 import { App } from "./app.js";
+import {
+  deleteByokProfile,
+  getSelectedByokProfile,
+  loadByokStore,
+  loadTabByokSetup,
+  resolveByokRouter,
+  saveTabByokSetup,
+} from "./runtime/byok.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -49,6 +57,7 @@ export class AssistantMount {
       booted.engine.onConsent = AssistantMount.consent;
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = AssistantMount.statusText(needsKey, booted.connect);
+      AssistantMount.addProviderControls();
       if (!needsKey) {
         AssistantMount.greet();
       }
@@ -76,9 +85,253 @@ export class AssistantMount {
         + "but could not be finished here. Select Connect with Otari in AI model settings below "
         + "and approve it again.";
     }
-    return needsKey
-      ? "Assistant needs your AI provider key. Add it in AI model settings below."
-      : "Assistant connected to this page.";
+    if (needsKey) {
+      return "Assistant needs your AI provider key. Add it in AI model settings below, or use "
+        + "Advanced settings there to point the assistant at any OpenAI-compatible endpoint.";
+    }
+    const setup = AssistantMount.formSetup();
+    const provider = AssistantMount.providerLabel(setup.router);
+    const named = setup.model ? `${provider} (${setup.model})` : provider;
+    return `Assistant on ${named} — ${AssistantMount.keyState || "key saved, not tested"}.`;
+  }
+
+  /**
+   * The provider a visitor is on, from the endpoint the assistant sends requests to.
+   *
+   * :param router: The provider's base URL.
+   * :return: A short name a visitor recognises.
+   */
+  static providerLabel(router) {
+    const known = [
+      ["eu.api.otari.ai", "Otari (EU)"],
+      ["api.otari.ai", "Otari"],
+      ["openrouter.ai", "OpenRouter"],
+      ["generativelanguage.googleapis.com", "Google AI Studio"],
+      ["api.groq.com", "Groq"],
+      ["api.openai.com", "OpenAI"],
+      ["api.anthropic.com", "Anthropic"],
+    ];
+    const url = String(router || "");
+    for (const [host, name] of known) {
+      if (url.includes(host)) return name;
+    }
+    try {
+      return new URL(url).host || "your provider";
+    } catch {
+      return "your provider";
+    }
+  }
+
+  /**
+   * The key, endpoint and model the panel would use right now: what the visitor typed,
+   * else the setup this tab applied, else the saved profile.
+   *
+   * :return: An object with key, router and model, any of which may be empty.
+   */
+  static formSetup() {
+    const field = (id) => {
+      const node = document.querySelector(id);
+      return node ? String(node.value || "").trim() : "";
+    };
+    const tab = loadTabByokSetup() || {};
+    const profile = getSelectedByokProfile() || {};
+    return {
+      key: field("#ns-key") || tab.key || profile.key || "",
+      router: resolveByokRouter(field("#ns-router") || tab.router || profile.router || ""),
+      model: field("#ns-model") || tab.model || profile.model || "",
+    };
+  }
+
+  /**
+   * Add the two controls the runtime's panel does not have: a visible way in for any
+   * OpenAI-compatible endpoint, and a button that makes one real call so a visitor learns
+   * whether their key works instead of finding out mid-conversation.
+   */
+  static addProviderControls() {
+    try {
+      AssistantMount.hideIncompatibleProviders();
+      AssistantMount.revealProviderRow();
+      AssistantMount.addCustomProviderButton();
+      AssistantMount.addTestButton();
+      AssistantMount.addRemoveKeyButton();
+    } catch (error) {
+      console.error("Provider controls failed", error);
+    }
+  }
+
+  /**
+   * Take Anthropic out of the provider row. Its API answers at /v1/messages, not the
+   * OpenAI-compatible /chat/completions the rest of the panel and Test connection speak,
+   * so a visitor holding a correct Anthropic key would meet an error. Offering no button
+   * is better than offering one that cannot work; the /v1/messages path can be added later.
+   */
+  static hideIncompatibleProviders() {
+    const row = document.querySelector(".ns-key-providers");
+    if (!row) return;
+    for (const name of ["Anthropic"]) {
+      const link = row.querySelector(`[data-ns-provider="${name}"]`);
+      if (link) link.remove();
+    }
+  }
+
+  /**
+   * Keep the provider row available once a provider is connected. The runtime hides it as
+   * soon as a key is saved, which leaves a visitor with no way to switch providers without
+   * clearing site data. With a key present it reads "Change provider" and names the one in
+   * use, so it is clear what a switch would replace.
+   */
+  static revealProviderRow() {
+    const help = document.querySelector(".ns-key-help");
+    if (!help) return;
+    const setup = AssistantMount.formSetup();
+    const active = setup.key ? AssistantMount.providerLabel(setup.router) : "";
+    const named = setup.model ? `${active} (${setup.model})` : active;
+    help.hidden = false;
+    const heading = help.querySelector("strong");
+    if (heading) heading.textContent = active ? "Change provider" : "Don't have an API key?";
+    const definition = help.querySelector("p");
+    if (definition) definition.hidden = Boolean(active);
+    const helpLink = help.querySelector("a[href]");
+    if (helpLink) helpLink.hidden = Boolean(active);
+    let line = help.querySelector("[data-active-provider]");
+    if (!line) {
+      line = document.createElement("p");
+      line.dataset.activeProvider = "1";
+      line.className = "ns-hint";
+      help.prepend(line);
+    }
+    line.hidden = !active;
+    line.textContent = active
+      ? `In use now: ${named}. Choosing a provider below and selecting Save and start replaces the key saved in this browser.`
+      : "";
+  }
+
+  /**
+   * Offer "Custom (OpenAI-compatible)" beside the provider buttons, opening the advanced
+   * settings and putting the cursor in the provider URL field.
+   */
+  static addCustomProviderButton() {
+    const row = document.querySelector(".ns-key-providers");
+    if (!row || row.querySelector("[data-custom-provider]")) return;
+    const link = document.createElement("a");
+    link.href = "#";
+    link.dataset.customProvider = "1";
+    link.innerHTML = 'Custom (OpenAI-compatible) <span aria-hidden="true">↗</span>'
+      + "<small>Any OpenAI-compatible endpoint</small>";
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const advanced = document.querySelector(".ns-settings-advanced");
+      if (advanced) advanced.open = true;
+      const router = document.querySelector("#ns-router");
+      if (router) router.focus();
+    });
+    row.append(link);
+  }
+
+  /**
+   * Put "Test connection" beside "Save and start".
+   */
+  static addTestButton() {
+    const apply = document.querySelector("#ns-apply");
+    if (!apply || document.querySelector("#ns-test")) return;
+    const button = document.createElement("button");
+    button.id = "ns-test";
+    button.type = "button";
+    button.className = "ghost";
+    button.textContent = "Test connection";
+    button.addEventListener("click", () => {
+      AssistantMount.testConnection();
+    });
+    apply.after(button);
+  }
+
+  /**
+   * Offer a way to remove the key this browser saved, so switching provider does not mean
+   * clearing site data. The runtime keeps the key in memory for the running chat, so the
+   * page asks for a reload to start clean.
+   */
+  static addRemoveKeyButton() {
+    const test = document.querySelector("#ns-test");
+    if (!test || document.querySelector("#ns-forget")) return;
+    const button = document.createElement("button");
+    button.id = "ns-forget";
+    button.type = "button";
+    button.className = "ghost";
+    button.textContent = "Remove the saved key";
+    button.addEventListener("click", () => {
+      AssistantMount.forgetKey();
+    });
+    test.after(button);
+  }
+
+  /**
+   * Forget the key saved in this browser: the tab's applied setup and the saved profile it
+   * came from. Nothing else on the site is touched.
+   */
+  static forgetKey() {
+    const profile = getSelectedByokProfile(loadByokStore());
+    if (profile && profile.id) deleteByokProfile(profile.id);
+    saveTabByokSetup(null);
+    const keyField = document.querySelector("#ns-key");
+    if (keyField) keyField.value = "";
+    const routerField = document.querySelector("#ns-router");
+    if (routerField) routerField.value = "";
+    AssistantMount.keyState = "no key yet";
+    AssistantMount.revealProviderRow();
+    const status = document.querySelector("#assistant-status");
+    if (status) {
+      status.textContent = "The key saved in this browser was removed. Choose a provider and add a "
+        + "key, or connect one, then reload the page to start a clean chat.";
+    }
+  }
+
+  /**
+   * Make one small request with the visitor's own key, so a bad key or a wrong endpoint
+   * says so in a sentence instead of failing silently inside a conversation.
+   */
+  static async testConnection() {
+    const status = document.querySelector("#assistant-status");
+    const { key, router, model } = AssistantMount.formSetup();
+    const provider = AssistantMount.providerLabel(router);
+    if (!key) {
+      AssistantMount.keyState = "no key yet";
+      status.textContent = "Add your API key in AI model settings first, then select Test connection.";
+      return;
+    }
+    if (!router) {
+      AssistantMount.keyState = "no endpoint set";
+      status.textContent = "Set the provider URL in Advanced settings, or pick a provider above, then test again.";
+      return;
+    }
+    status.textContent = `Testing ${provider} with your key…`;
+    try {
+      const response = await fetch(`${router.replace(/\/+$/, "")}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model: model || undefined,
+          messages: [{ role: "user", content: "ping" }],
+          max_tokens: 1,
+        }),
+      });
+      const body = await response.text();
+      let detail = body.slice(0, 300);
+      try {
+        const parsed = JSON.parse(body);
+        detail = parsed?.error?.message || parsed?.error || parsed?.message || detail;
+      } catch {}
+      if (response.ok) {
+        AssistantMount.keyState = "key works";
+        status.textContent = `${provider} answered with your key`
+          + `${model ? ` (model ${model})` : ""}. The assistant is ready to use it.`;
+        return;
+      }
+      AssistantMount.keyState = `key refused: HTTP ${response.status}`;
+      status.textContent = `${provider} refused the key: HTTP ${response.status} — ${detail}`;
+    } catch (error) {
+      AssistantMount.keyState = "could not reach the provider";
+      status.textContent = `Could not reach ${provider}: ${error.message}`;
+    }
   }
 
   /**
