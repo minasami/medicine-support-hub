@@ -35,14 +35,20 @@ export class OtariConnect {
   static ISSUER = "https://otari.ai";
 
   /**
+   * The hosts a reply may name. otari.ai serves the sign-in page and api.otari.ai the
+   * API, so a reply naming either host came from Otari.
+   */
+  static ISSUER_HOSTS = ["https://otari.ai", "https://api.otari.ai"];
+
+  /**
    * The page that starts the sign-in. It sends the visitor on to otari.ai's consent screen.
    */
-  static AUTHORIZE_URL = "https://otari.ai/api/v1/oauth/apps/authorize";
+  static AUTHORIZE_URL = "https://api.otari.ai/api/v1/oauth/apps/authorize";
 
   /**
    * The endpoint that swaps the one-time code for a key.
    */
-  static TOKEN_URL = "https://otari.ai/api/v1/oauth/apps/token";
+  static TOKEN_URL = "https://api.otari.ai/api/v1/oauth/apps/token";
 
   /**
    * otari.ai's OpenAI-compatible API, where a key from its US region is used.
@@ -220,7 +226,8 @@ export class OtariConnect {
     if (state !== pending.state) {
       return OtariConnect.failure("the reply did not match the sign-in this tab started");
     }
-    if (issuer !== OtariConnect.ISSUER) {
+    const namedHost = String(issuer || "").replace(/\/+$/, "");
+    if (!OtariConnect.ISSUER_HOSTS.includes(namedHost)) {
       return OtariConnect.failure("the reply did not come from otari.ai");
     }
     if (expired) return OtariConnect.failure("it took more than 30 minutes");
