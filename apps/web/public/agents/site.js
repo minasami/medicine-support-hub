@@ -48,9 +48,7 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
       const needsKey = AssistantMount.needsKey(booted.engine);
-      status.textContent = needsKey
-        ? "Assistant needs your AI provider key. Add it in AI model settings below."
-        : "Assistant connected to this page.";
+      status.textContent = AssistantMount.statusText(needsKey, booted.connect);
       if (!needsKey) {
         AssistantMount.greet();
       }
@@ -61,6 +59,26 @@ export class AssistantMount {
       console.error("Assistant startup failed", error);
       return null;
     }
+  }
+
+  /**
+   * The line under "Ask MedS Hub". A sign-in that has just come back says what happened to
+   * it, failure included, so a visitor is never left guessing after approving on Otari.
+   *
+   * :param needsKey: Whether the chat still has no key.
+   * :param signIn: What the runtime's sign-in step returned, or undefined.
+   * :return: The line to show.
+   */
+  static statusText(needsKey, signIn) {
+    if (signIn && signIn.message) return signIn.message;
+    if (needsKey && new URLSearchParams(location.search).get("code")) {
+      return "Assistant needs your AI provider key. The Otari sign-in came back to this page "
+        + "but could not be finished here. Select Connect with Otari in AI model settings below "
+        + "and approve it again.";
+    }
+    return needsKey
+      ? "Assistant needs your AI provider key. Add it in AI model settings below."
+      : "Assistant connected to this page.";
   }
 
   /**
