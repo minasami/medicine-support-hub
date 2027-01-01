@@ -6,7 +6,14 @@
 // keeps the page object. Delete the import if reviewDetails() does not need it, as in
 // live URL mode.
 import { App } from "./app.js";
-import { getSelectedByokProfile, loadTabByokSetup, resolveByokRouter } from "./runtime/byok.js";
+import {
+  deleteByokProfile,
+  getSelectedByokProfile,
+  loadByokStore,
+  loadTabByokSetup,
+  resolveByokRouter,
+  saveTabByokSetup,
+} from "./runtime/byok.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -143,8 +150,10 @@ export class AssistantMount {
   static addProviderControls() {
     try {
       AssistantMount.hideIncompatibleProviders();
+      AssistantMount.revealProviderRow();
       AssistantMount.addCustomProviderButton();
       AssistantMount.addTestButton();
+      AssistantMount.addRemoveKeyButton();
     } catch (error) {
       console.error("Provider controls failed", error);
     }
@@ -163,6 +172,38 @@ export class AssistantMount {
       const link = row.querySelector(`[data-ns-provider="${name}"]`);
       if (link) link.remove();
     }
+  }
+
+  /**
+   * Keep the provider row available once a provider is connected. The runtime hides it as
+   * soon as a key is saved, which leaves a visitor with no way to switch providers without
+   * clearing site data. With a key present it reads "Change provider" and names the one in
+   * use, so it is clear what a switch would replace.
+   */
+  static revealProviderRow() {
+    const help = document.querySelector(".ns-key-help");
+    if (!help) return;
+    const setup = AssistantMount.formSetup();
+    const active = setup.key ? AssistantMount.providerLabel(setup.router) : "";
+    const named = setup.model ? `${active} (${setup.model})` : active;
+    help.hidden = false;
+    const heading = help.querySelector("strong");
+    if (heading) heading.textContent = active ? "Change provider" : "Don't have an API key?";
+    const definition = help.querySelector("p");
+    if (definition) definition.hidden = Boolean(active);
+    const helpLink = help.querySelector("a[href]");
+    if (helpLink) helpLink.hidden = Boolean(active);
+    let line = help.querySelector("[data-active-provider]");
+    if (!line) {
+      line = document.createElement("p");
+      line.dataset.activeProvider = "1";
+      line.className = "ns-hint";
+      help.prepend(line);
+    }
+    line.hidden = !active;
+    line.textContent = active
+      ? `In use now: ${named}. Choosing a provider below and selecting Save and start replaces the key saved in this browser.`
+      : "";
   }
 
   /**
@@ -202,6 +243,46 @@ export class AssistantMount {
       AssistantMount.testConnection();
     });
     apply.after(button);
+  }
+
+  /**
+   * Offer a way to remove the key this browser saved, so switching provider does not mean
+   * clearing site data. The runtime keeps the key in memory for the running chat, so the
+   * page asks for a reload to start clean.
+   */
+  static addRemoveKeyButton() {
+    const test = document.querySelector("#ns-test");
+    if (!test || document.querySelector("#ns-forget")) return;
+    const button = document.createElement("button");
+    button.id = "ns-forget";
+    button.type = "button";
+    button.className = "ghost";
+    button.textContent = "Remove the saved key";
+    button.addEventListener("click", () => {
+      AssistantMount.forgetKey();
+    });
+    test.after(button);
+  }
+
+  /**
+   * Forget the key saved in this browser: the tab's applied setup and the saved profile it
+   * came from. Nothing else on the site is touched.
+   */
+  static forgetKey() {
+    const profile = getSelectedByokProfile(loadByokStore());
+    if (profile && profile.id) deleteByokProfile(profile.id);
+    saveTabByokSetup(null);
+    const keyField = document.querySelector("#ns-key");
+    if (keyField) keyField.value = "";
+    const routerField = document.querySelector("#ns-router");
+    if (routerField) routerField.value = "";
+    AssistantMount.keyState = "no key yet";
+    AssistantMount.revealProviderRow();
+    const status = document.querySelector("#assistant-status");
+    if (status) {
+      status.textContent = "The key saved in this browser was removed. Choose a provider and add a "
+        + "key, or connect one, then reload the page to start a clean chat.";
+    }
   }
 
   /**
