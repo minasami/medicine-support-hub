@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-31T14:35:24.799Z",
+  "generated_at": "2027-01-02T06:01:44.528Z",
   "policy_version": 1,
   "counts": {
-    "listings": 114,
+    "listings": 113,
     "employers": 5,
     "sources_ok": 5,
     "sources_skipped": 0,
-    "stale_dropped": 99,
+    "stale_dropped": 100,
     "by_category": {
-      "other": 54,
+      "other": 53,
       "pharmacy": 19,
       "pharmacy_adjacent": 41
     }
@@ -32,8 +32,8 @@
       "employer": "Eva Pharma",
       "status": "ok",
       "reason": null,
-      "count": 38,
-      "stale_dropped": 54,
+      "count": 37,
+      "stale_dropped": 55,
       "robots": {
         "url": "https://apply.workable.com/robots.txt",
         "allowed": true,
@@ -1942,21 +1942,6 @@
       "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for Health and well-being as a fundamental human right. Recognized and certified as a best place to work, we provide a dynamic and supportive work environment that encourages innovation and professional growth. Job…",
       "category": "other",
       "url": "https://apply.workable.com/eva-pharma/j/0A2F0651F8/",
-      "first_seen": "2026-12-16"
-    },
-    {
-      "id": "eva-pharma:B18E3C10A5",
-      "source_id": "eva-pharma",
-      "employer": "Eva Pharma",
-      "employer_ar": "إيفا فارما",
-      "title": "Senior Planner Specialist",
-      "location": "Giza, El Omraniya, Egypt",
-      "employment_type": "Full-time",
-      "experience": "Mid-Senior level",
-      "posted_at": "2026-07-06",
-      "excerpt": "Join EVA Pharma, a leading pharmaceutical company dedicated to empowering the fight for Health and well-being as a fundamental human right. Recognized and certified as a best place to work, we are committed to fostering a supportive and innovative environment for our team members. Job Summary: We…",
-      "category": "other",
-      "url": "https://apply.workable.com/eva-pharma/j/B18E3C10A5/",
       "first_seen": "2026-12-16"
     }
   ]
