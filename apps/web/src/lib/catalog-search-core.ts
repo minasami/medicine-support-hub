@@ -19,6 +19,7 @@ import { rankMedicineResults } from "./rank-medicine-results";
 import { hasActiveFilters, medicineMatchesFilters, type FilterableMedicine } from "./encyclopedia-filters";
 import { levenshteinRaw } from "./fuzzy-search";
 import { normalizeCompanyName } from "./search-engine";
+import { BrandMatcher } from "./brand-matcher";
 
 export const SEARCH_KEYS_SCHEMA = 2; // 2: placeholder ingredients dropped, brand-family ingredient hints
 /** Normalized per-row keys. Fields are separated by "\n", which normalization never emits. */
@@ -235,6 +236,7 @@ export class CatalogSearchIndex {
   private soundIndex: Map<string, number[]> | null = null;
   private aliasLookup: AliasLookup | null = null;
   private ingrIndex: { exact: Map<string, number[]>; token: Map<string, number[]> } | null = null;
+  private brandMatcher: BrandMatcher | null = null;
 
   /** Pharmacist-approved aliases (whole query → brand name prefixes). Pass null to disable. */
   setAliases(lookup: AliasLookup | null) {
@@ -357,6 +359,16 @@ export class CatalogSearchIndex {
     this.soundIndex = idx;
     return idx;
   }
+  /**
+   * Catalogue-constrained brand matcher, built once on the first query that exact and fuzzy matching
+   * could not answer. Spelling tolerance beyond one edit belongs here, not in the per-keystroke path:
+   * a wrong medicine is worse than no result, so this abstains when two brands are equally close.
+   */
+  private ensureBrandMatcher(): BrandMatcher {
+    if (!this.brandMatcher) this.brandMatcher = new BrandMatcher({ version: this.version, medicines: this.rows });
+    return this.brandMatcher;
+  }
+
   /** Rows having a word that starts with `prefix` (binary search over the sorted vocabulary). */
   private prefixRows(prefix: string, mark: Uint8Array) {
     this.ensureVocab();
@@ -491,6 +503,20 @@ export class CatalogSearchIndex {
         if (perToken.every(r => r[i])) {
           hits.push(i); fuzzy.add(i);
           if (perToken.every(r => r[i] === 2)) strongFuzzy.add(i);
+        }
+      }
+    }
+    // Miss path: nothing exact and no strong typo match, so ask the brand matcher once. Its rows join the
+    // results as typo-strength hits; a correct spelling never reaches this branch.
+    if (strong < FUZZY_MIN_EXACT) {
+      const guess = this.ensureBrandMatcher().match(term);
+      if (guess.answer) {
+        for (const i of guess.answer.fam.rows) {
+          if (mark[i]) continue;
+          mark[i] = 1;
+          hits.push(i);
+          fuzzy.add(i);
+          if (guess.answer.score >= 0.9) strongFuzzy.add(i);
         }
       }
     }
