@@ -508,7 +508,7 @@ export class CatalogSearchIndex {
     }
     // Miss path: nothing exact and no strong typo match, so ask the brand matcher once. Its rows join the
     // results as typo-strength hits; a correct spelling never reaches this branch.
-    if (strong < FUZZY_MIN_EXACT) {
+    if (strong < FUZZY_MIN_EXACT && hits.length === 0) {
       const guess = this.ensureBrandMatcher().match(term);
       if (guess.answer) {
         for (const i of guess.answer.fam.rows) {
