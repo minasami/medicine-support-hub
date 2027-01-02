@@ -44,6 +44,16 @@ const META = { '$id': 'id', '$sequence': 'seq', '$createdAt': 'created_at', '$up
 // InnoDB default full-text stopwords + min token size 3 (Appwrite Cloud runs MariaDB/InnoDB).
 const FT_STOP = new Set('a about an are as at be by com de en for from how i in is it la of on or that the this to was what when where who will with und www'.split(' '));
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Arabic letter variants: the same medicine name is written with or without hamza, with ة or ه, with ى or ي.
+// A patient typing أوجمنتين must find اوجمنتين, so every variant letter in a query matches all of its forms.
+const AR_FORMS = { 'ا': 'اأإآٱ', 'أ': 'اأإآٱ', 'إ': 'اأإآٱ', 'آ': 'اأإآٱ', 'ٱ': 'اأإآٱ', 'ى': 'ىي', 'ي': 'ىي', 'ة': 'ةه', 'ه': 'ةه' };
+const arStrip = x => String(x).replace(/[\u064B-\u065F\u0670\u0640]/g, '');   // harakat + tatweel
+const arPlain = x => arStrip(x).replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
+const wordForms = w => { const plain = arPlain(w); return plain && plain !== w ? [w, plain] : [w]; };
+// The first real word of a name: catalogue names often start with an RLM mark, a '#', or a bracket, and those
+// must not become the "brand" that gets compared.
+const firstWord = x => (arPlain(String(x ?? '')).replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/)[0] || '');
 const err = (code, type, message) => ({ statusCode: code, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message, code, type, version: 'aws-phase1' }) });
 const ok = body => ({ statusCode: 200, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' }, body: JSON.stringify(body) });
 
@@ -61,6 +71,7 @@ function build(queries, col) {
   let searchTruncated = false;
   const p = []; const add = v => { p.push(v); return `$${p.length}`; };
   const where = []; const order = []; let limit = 25, offset = 0, cursor = null, cursorDir = 'after', select = null;
+  const searches = []; let filtered = false;
   const jv = a => META[a] ? META[a] : `NULLIF(doc->'${a.replace(/'/g, "''")}','null'::jsonb)`;
   const tv = a => META[a] ? `${META[a]}::text` : `(doc->>'${a.replace(/'/g, "''")}')`;
   const cmpVal = (a, v) => META[a] ? (a === '$sequence' ? `${add(String(v))}::bigint` : add(v)) : `to_jsonb(${add(typeof v === 'string' ? v : JSON.stringify(v))}::${typeof v === 'string' ? 'text' : 'jsonb'})`;
@@ -80,6 +91,7 @@ function build(queries, col) {
       case 'endsWith': return `${tv(a)} ILIKE ${add('%' + vs[0].replace(/[\\%_]/g, '\\$&'))}`;
       case 'contains': return '(' + vs.map(v => `(CASE WHEN jsonb_typeof(doc->'${a}')='array' THEN doc->'${a}' @> jsonb_build_array(${add(v)}::text) ELSE ${tv(a)} ILIKE ${add('%' + String(v).replace(/[\\%_]/g, '\\$&') + '%')} END)`).join(' OR ') + ')';
       case 'search': {
+        searches.push({ attribute: a, value: String(vs[0] ?? '') });
         if (!FULLTEXT[col]?.has(a)) throw Object.assign(new Error(`Searching by attribute "${a}" requires a fulltext index.`), { status: 400 });
         // MariaDB boolean-mode emulation as Appwrite builds it: special chars stripped, words OR'ed, last word prefix-matched.
         const raw = String(vs[0] ?? '');
@@ -87,9 +99,9 @@ function build(queries, col) {
         const clean = raw.replace(/[@+\-*)(<>~"]/g, ' ').replace(/\s+/g, ' ').trim();
         if (!clean) return 'false';
         const col_ = x => SCOL[col]?.[x] || `catalog.ft_norm(${tv(x)})`;
-        if (exact) return `${col_(a)} ~* ${add('(^|[^[:alnum:]_])' + reEsc(clean) + '($|[^[:alnum:]_])')}`;
+        if (exact) return '(' + wordForms(clean).map(f => `${col_(a)} ~* ${add('(^|[^[:alnum:]_])' + reEsc(f) + '($|[^[:alnum:]_])')}`).join(' OR ') + ')';
         // MariaDB utf8mb4 general collation ignores Arabic diacritics (harakat); strip them on both sides.
-        const AR_MARKS = /[\u064B-\u065F\u0670]/g;
+        const AR_MARKS = /[\u064B-\u065F\u0670\u0640]/g;
         const allWords = clean.replace(AR_MARKS, '').split(' ').filter(Boolean);
         // Cap before any predicate is built: ranking inside the cap is untouched, because the words used are
         // exactly the first words the visitor typed.
@@ -107,7 +119,9 @@ function build(queries, col) {
           // char, and ~10x cheaper for case-insensitive matching (same matches verified on the full table).
           const head = /^[\p{L}\p{N}_]/u.test(w) ? '\\m' : '(^|[^[:alnum:]_])';
           const tl = !last && /[\p{L}\p{N}_]$/u.test(w) ? '\\M' : tail;
-          return `${col_(a)} ~* ${add(head + neg + reEsc(w) + tl)}`;
+          // The word as typed, and its plain form with hamza / ta-marbuta / alef-maqsura folded, so أوجمنتين finds
+          // اوجمنتين. Both patterns stay literal, so the trigram indexes still serve them.
+          return '(' + wordForms(w).map(f => `${col_(a)} ~* ${add(head + neg + reEsc(f) + tl)}`).join(' OR ') + ')';
         }).filter(Boolean);
         return conds.length ? '(' + conds.join(' OR ') + ')' : 'false';
       }
@@ -127,7 +141,7 @@ function build(queries, col) {
       case 'orderDesc': order.push([q.attribute, 'DESC']); break;
       case 'orderRandom': order.push(['__random', '']); break;
       case 'select': select = q.values; break;
-      default: where.push(filter(q));
+      default: if (q.method !== 'or' && q.method !== 'and') filtered = true; where.push(filter(q));
     }
   }
   // Strings sort like MariaDB utf8mb4_general_ci (case-insensitive, code-point order: ' ' < '&' < '.' < digits < letters),
@@ -141,7 +155,78 @@ function build(queries, col) {
     return `(CASE WHEN jsonb_typeof(doc->'${k}')='string' THEN upper(doc->>'${k}') END) COLLATE "C" ${d} ${nulls}, NULLIF(doc->'${k}','null'::jsonb) ${d} ${nulls}`;
   });
   if (!order.some(([a]) => a === '$sequence' || a === '$id')) ob.push('seq ASC'); // Appwrite tiebreak: internal sequence ascending (verified against prod)
-  return { p, add, where: where.length ? 'WHERE ' + where.join(' AND ') : '', ob: ob.join(', '), limit, offset, cursor, cursorDir, select, searchTruncated };
+  return { p, add, where: where.length ? 'WHERE ' + where.join(' AND ') : '', ob: ob.join(', '), limit, offset, cursor, cursorDir, select, searchTruncated, searches, filtered };
+}
+// ---- Brand rescue ----------------------------------------------------------------------------------------
+// The live medicines page answers from Postgres fulltext: a misspelling returns nothing, and a near-name
+// returns the wrong neighbour. When the top hit is not the brand the visitor typed, match the leading brand
+// word against the catalogue's own brand words and answer with that brand family - or with nothing, because a
+// wrong medicine is worse than no answer. Filters and paging are never overridden.
+const OSA_MAX = 1;
+function osaDistance(a, b) {
+  const m = a.length, n = b.length;
+  if (Math.abs(m - n) > OSA_MAX) return OSA_MAX + 1;
+  let prev2 = null, prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+      cur[j] = v;
+    }
+    prev2 = prev; prev = cur;
+  }
+  return prev[n];
+}
+// One edit is a typo; two are a guess. Short brands must be near-exact, the same floors the client matcher uses.
+function brandScore(q, tok) {
+  const d = osaDistance(q, tok);
+  if (d > 1) return 0;
+  const score = 1 - d / Math.max(q.length, tok.length);
+  const floor = tok.length <= 4 ? 0.95 : tok.length === 5 ? 0.85 : 0.80;
+  return score >= floor ? score : 0;
+}
+async function brandRescue(b, topDocs, limit, offset) {
+  if (!b.searches.length || b.filtered || b.cursor) return null;
+  const q0 = firstWord(b.searches[0].value.replace(/[@+\-*)(<>~"]/g, ' '));
+  const arabic = /[\u0600-\u06FF]/.test(q0);
+  if (!q0 || q0.length < (arabic ? 4 : 5)) return null;
+  // What the catalogue itself answered, scored the same way: the leading brand word of its first few hits.
+  // The brand lookup only replaces that answer when it is clearly better, so a query the catalogue already
+  // answers with the right brand is never touched.
+  const topScore = topDocs.slice(0, 3)
+    .flatMap(d => [firstWord(d.name_ar), firstWord(d.name_en)])
+    .filter(Boolean)
+    .reduce((m, t) => Math.max(m, brandScore(q0, t)), 0);
+  const probes = [...new Set([q0.slice(0, 3), arStrip(String(b.searches[0].value)).trim().toLowerCase().slice(0, 3)])].filter(x => x.length >= 3);
+  if (!probes.length) return null;
+  let best = null, second = null;
+  const seen = new Set();
+  for (const probe of probes) {
+    const cand = await pool.query(`SELECT DISTINCT split_part(s_name_ar,' ',1) AS ar, split_part(coalesce(s_name_en,''),' ',1) AS en FROM catalog.medicines WHERE s_name_ar ILIKE $1 OR s_name_en ILIKE $1 LIMIT 4000`, ['%' + probe + '%']);
+    for (const row of cand.rows) for (const raw of [row.ar, row.en]) {
+      const tok = firstWord(raw);
+      if (!tok || tok.length < 3 || seen.has(tok)) continue;
+      seen.add(tok);
+      const sc = brandScore(q0, tok);
+      if (!sc) continue;
+      if (!best || sc > best.score) { if (best) second = best; best = { tok, score: sc }; }
+      else if (!second || sc > second.score) second = { tok, score: sc };
+    }
+  }
+  if (!best) return null;
+  if (best.score <= topScore + 0.1) return null;                 // the catalogue's own answer is at least as good
+  if (second && best.score - second.score < 0.02) return null;   // two brands equally close: answer nothing
+  // Word-start match, not a prefix match: catalogue names often start with an RLM mark, a '#' or a bracket, and a
+  // prefix match would then miss the brand's own family.
+  const pat = '\\m' + reEsc(best.tok);
+  const rowsSql = `SELECT doc FROM catalog.medicines WHERE s_name_ar ~* $1 OR s_name_en ~* $1 ORDER BY s_search_score DESC NULLS LAST, seq ASC LIMIT ${limit} OFFSET ${offset}`;
+  const cntSql = `SELECT count(*)::int n FROM (SELECT 1 FROM catalog.medicines WHERE s_name_ar ~* $1 OR s_name_en ~* $1 LIMIT 5000) x`;
+  const [rr, cc] = await Promise.all([pool.query(rowsSql, [pat]), pool.query(cntSql, [pat])]);
+  if (!rr.rows.length) return null;
+  console.log(JSON.stringify({ msg: 'brandrescue', q: q0, tok: best.tok, score: Number(best.score.toFixed(3)), n: rr.rows.length }));
+  return { rows: rr.rows, total: cc.rows[0].n };
 }
 function project(doc, select) {
   if (!select || select.includes('*')) return doc;
@@ -210,8 +295,13 @@ const handle = async (ev) => {
     console.log(JSON.stringify({ msg: 'timing', col, q: tq, count: tc, n: rows.rows.length }));
     if (tq > SLOW_MS || tc > SLOW_MS) slow(col, sql, params, tq, tc, rows.rows.length);
     let docs = rows.rows.map(r => project(r.doc, b.select));
+    let total = cnt.rows[0].n;
+    if (col === 'medicines' && b.limit > 0) {
+      const rescue = await brandRescue(b, rows.rows.map(r => r.doc), b.limit, b.offset);
+      if (rescue) { docs = rescue.rows.map(r => project(r.doc, b.select)); total = rescue.total; }
+    }
     if (b.cursor && b.cursorDir === 'before') docs = docs.reverse();
-    return ok({ total: cnt.rows[0].n, documents: docs, ...(b.searchTruncated ? { search_truncated: true } : {}) });
+    return ok({ total, documents: docs, ...(b.searchTruncated ? { search_truncated: true } : {}) });
   } catch (e) {
     console.error(e);
     console.log(JSON.stringify({ msg: 'queryfail', col, code: e.code || null, message: String(e.message || '').slice(0, 200), ...(dbg || {}) }));
