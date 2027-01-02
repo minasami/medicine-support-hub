@@ -75,6 +75,14 @@ export function editBudget(len: number): number {
 }
 
 export class BrandMatcher {
+  private version: string;
+  private minScore: number;
+  private strongScore: number;
+  private margin: number;
+  private families: Map<string, BrandFamily>;
+  private rowFamily: Map<number, string>;
+  private formList: Array<BrandForm & { fam: BrandFamily }> = [];
+
   /**
    * @param {{version:string,dataAsOf?:string,medicines:Array<object>}} snapshot
    */
@@ -91,8 +99,10 @@ export class BrandMatcher {
   build(rows: BrandRow[]) {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
-      const arTokens = hasArabicScript(row.name_ar) ? brandTokens(row.name_ar) : [];
-      const enTokens = /[a-z]/i.test(String(row.name_en || '')) ? brandTokens(row.name_en) : [];
+      const arName = String(row.name_ar || '');
+      const arTokens = hasArabicScript(arName) ? brandTokens(arName) : [];
+      const enName = String(row.name_en || '');
+      const enTokens = /[a-z]/i.test(enName) ? brandTokens(enName) : [];
       if (!arTokens.length && !enTokens.length) continue;
       const key = arTokens.length ? 'ar:' + skeletonOf(arTokens) : 'en:' + latinSoundOf(enTokens);
       let fam = this.families.get(key);
@@ -117,7 +127,7 @@ export class BrandMatcher {
       this.rowFamily.set(i, key);
     }
     // Every distinct brand string, for the scan; families keep their own record.
-    this.formList = [] as Array<BrandForm & { fam: BrandFamily }>;
+    this.formList = [];
     for (const fam of this.families.values()) for (const f of fam.forms) this.formList.push({ ...f, fam });
     this.formList.sort((a, b) => a.s.length - b.s.length);
   }
@@ -126,9 +136,9 @@ export class BrandMatcher {
 
   /** Query forms: the normalised query plus the repo's spelling/transliteration variants. */
   queryForms(query: string): string[] {
-    const out = [];
-    const seen = new Set();
-    const push = (s) => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    const push = (s: string) => {
       const { core } = splitFormWords(normalizeSearchKey(s));
       const q = (core || normalizeSearchKey(s)).trim();
       if (!q || seen.has(q)) return;
@@ -181,7 +191,7 @@ export class BrandMatcher {
           if (best && best.fam !== f.fam) second = best;
           best = { score: sc, fam: f.fam, form: f.s };
         } else if (sc > (second?.score ?? 0) && f.fam !== best.fam &&
-                   ![...f.fam.sig].some(x => best.fam.sig.has(x))) {
+                   ![...f.fam.sig].some(x => best!.fam.sig.has(x))) {
           second = { score: sc, fam: f.fam, form: f.s };
         }
       }
